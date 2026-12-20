@@ -5,6 +5,7 @@
 //   node tests/offline-page.js [base address]
 // Parts: A first visit kept; B a reload offline; C a map not kept; D the editor offline; E online again; F a new page
 // taken at the next load.
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -28,7 +29,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   var shown = function () { return page.evaluate(function () { var i = document.getElementById('m2-img'); return !!i && i.style.visibility !== 'hidden' && (i.naturalWidth > 0 || i.tagName.toLowerCase() === 'svg'); }); };
 
   // A: the first visit
-  await page.goto(base + '#test-glycolysis-graphml');
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'));
   await page.waitForFunction(function () { return navigator.serviceWorker && navigator.serviceWorker.controller; }, null, { timeout: 30000 }).catch(function () {});
   ok('A a worker controls the page', await page.evaluate(function () { return !!navigator.serviceWorker.controller; }));
   await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.visibility !== 'hidden'; }, null, { timeout: 30000 }).catch(function () {});

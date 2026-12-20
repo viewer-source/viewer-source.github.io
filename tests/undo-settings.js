@@ -5,6 +5,7 @@
 // GitHub as tabs, and the Website tab offers no New folder.
 //   node tests/undo-settings.js [base address] [--local] --data=<clone of the data repository>
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/edit-reload.js).
+var mapAddr = require('./lib/map-id.js');
 require('./lib/notation-open.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -121,7 +122,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   await key(true); ok('Cmd+Shift+Z: 24 again', (await page.$eval('#m2-set-pad-comp', function (x) { return x.value; })) === '24');
 
   console.log('-- outside editing');
-  await page.goto(base + '#' + id, { waitUntil: 'load' }); await page.evaluate(function () { localStorage.setItem('atlas-info-side', 'left'); }); await page.reload({ waitUntil: 'load' }); await settle();
+  await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.evaluate(function () { localStorage.setItem('atlas-info-side', 'left'); }); await page.reload({ waitUntil: 'load' }); await settle();
   if (await page.evaluate(function () { return document.querySelector('.m2').classList.contains('m2-editing'); })) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800); }
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
   var f0 = await page.$eval('#m2-set-formats', function (x) { return x.checked; });

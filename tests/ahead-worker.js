@@ -7,6 +7,7 @@
 // Files named: those files in place of the demo's maps, each with the GraphML the editor makes of a reader's own file
 // (renderers/converter/sbgnml_read.js, as sbgn.js sbOwn), as files from other tools come in by Add map from file.
 // The working tree's renderers are routed into the page (the worker and sbgn_edit.js), unless --live. Exit 1 on a difference.
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), path = require('path'), fs = require('fs');
 var args = process.argv.slice(2), live = args.indexOf('--live') >= 0;
 args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
@@ -19,7 +20,7 @@ var given = files.map(function (f) { return { id: path.basename(f), text: fs.rea
     var f = path.join(here, 'renderers', r.request().url().split('/renderers/')[1].split('?')[0]);
     if (fs.existsSync(f)) r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(f, 'utf8') }); else r.continue();
   });
-  await page.goto(base + 'index.json');
+  await page.goto(await mapAddr.url(base + 'index.json'));
   var out = await page.evaluate(async function (given) {
     var maps = given.length ? given : (await (await fetch('index.json', { cache: 'no-cache' })).json()).filter(function (m) {
       var d = m.downloads && m.downloads[0];

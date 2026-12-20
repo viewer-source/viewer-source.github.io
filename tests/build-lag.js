@@ -9,6 +9,7 @@
 //   4. Make a copy: the copy shown, no name field open.
 //   5. Cut and Paste, Cmd+Z: its page back with its order; the move's build arriving after the undo changes nothing.
 //   node tests/build-lag.js [base address] [--local]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
 var clip = require('./lib/clip.js');
@@ -107,7 +108,7 @@ function viewerHunks() {
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await page.waitForTimeout(300); await page.click('.m2-cx button:text-is("' + item + '")'); await page.waitForTimeout(2000); };
   var moveTo = async function (g) { await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-id="' + SID + '"]', g); };   // Cut, then Paste on the group's heading
-  var load = async function () { await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
+  var load = async function () { await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); await list(); };
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   await page.goto(base, { waitUntil: 'load' }); await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });

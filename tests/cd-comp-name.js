@@ -5,6 +5,7 @@
 // within 20 px of the compartment's top; the moves and resizes checked in the file's bounds. Nothing is saved (no
 // token). No script error.
 //   node tests/cd-comp-name.js [address]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var url = process.argv[2] || 'https://viewer-source.github.io/#f001-glycolysis';
@@ -14,7 +15,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#f001-glycolysis';
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var ids = function () { return page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); }); };
   var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(1500); };
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="cd:COMPARTMENT"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(3000);
   var view = await page.$eval('#m2-view', function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });

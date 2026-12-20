@@ -3,6 +3,7 @@
 // (Cmd+A) and moved by the arrow keys; read from the editor's text, nothing saved (no token). On eNOS GraphML the
 // editor before the fix rewrote all 23 groups' insets.
 //   node tests/insets-kept.js [map id] [--local]   (default enos-graphml; --local: the working tree's editor routed in)
+var mapAddr = require('./lib/map-id.js');
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), here = path.join(__dirname, '..'), editorNow = require('./editor-now.js');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var id = args[0] || 'test-enos-graphml', base = 'https://viewer-source.github.io/';
@@ -17,7 +18,7 @@ var id = args[0] || 'test-enos-graphml', base = 'https://viewer-source.github.io
   }
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-info-side'); });
-  await page.goto(base + '#' + id, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);
+  await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);
   await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, id, { timeout: 60000 }); await page.waitForTimeout(1500);
   var txt = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };

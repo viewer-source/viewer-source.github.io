@@ -4,6 +4,7 @@
 //   2. A name typed and Enter: the group named so, still first. 3. New folder then Esc: no group left behind.
 //   4. New folder again, named Second: after My set (the last of the reader's), before the website's folders.
 //   node tests/add-group.js [base address] [--local]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');
@@ -17,7 +18,7 @@ function editorNow() {
   page.on('pageerror', function (e) { errs.push(e.message); });
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
   if (local) { var ed = editorNow(); await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); }); }
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });

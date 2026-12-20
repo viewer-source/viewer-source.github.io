@@ -3,6 +3,7 @@
 // root page, the triacylglycerol map (CellDesigner, red HSL) and SREBP (SBGN-ML). Read from the editor's drawing (every
 // fill and stroke in order). Nothing is saved (no token).
 //   node tests/original.js [base address] [viewer folder: its editor served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var chromium = require('playwright').chromium, fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -16,7 +17,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     await page.route(/\/renderers\/converter\/(sbgn_edit|cd_make)\.js/, function (r) { var f = /(sbgn_edit|cd_make)\.js/.exec(r.request().url())[0]; r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'renderers/converter', f), 'utf8') }); });
   }
   page.on('pageerror', function (e) { errs.push(e.message); });
-  await page.goto(base + '#test-tag-celldesigner', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-tag-celldesigner'), { waitUntil: 'load' });
   await page.evaluate(function () { ['atlas-edit-map-choices', 'atlas-edit-originals'].forEach(function (k) { localStorage.removeItem(k); }); });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await page.click('.m2-ri[data-win="edit"]');
@@ -28,7 +29,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     return Array.from(d.querySelectorAll('[fill],[stroke]')).map(function (e) { return (e.getAttribute('fill') || '') + '/' + (e.getAttribute('stroke') || ''); }).join(' ').toLowerCase();
   }); };
   var open = async function (id) {
-    await page.evaluate(function (h) { location.hash = h; }, id);
+    await page.evaluate(function (h) { location.hash = h; }, await mapAddr.hash(page, id));
     await page.waitForFunction(function (h) { var n = window.m2EditNow && window.m2EditNow(); return n && location.hash === '#' + h && n.text && n.text.length > 100; }, id, { timeout: 30000 });
     await page.waitForTimeout(3000);
   };

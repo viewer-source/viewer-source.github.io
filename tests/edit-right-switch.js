@@ -6,6 +6,7 @@
 // The Edit panel on the right: opened and closed, the map on screen does not move; a map chosen while it is open opens
 // centred in the map window between the two panels. GitHub played by the script.
 //   node tests/edit-right-centre.js <base address> <clone of the site's data repository> [--local]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -71,7 +72,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.removeItem('atlas-info-side'); });
   var id = process.env.MAP || 'test-glycolysis-celldesigner', next = process.env.NEXT || 'test-glycolysis-graphml';
-  await page.goto(base + '#' + id, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(2000);
   var cs = await page.$$eval('#m2-img [data-n]', function (l) { var out = []; for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1100 && r.bottom < 850) out.push([r.left + r.width / 2, r.top + r.height / 2]); } return out; });

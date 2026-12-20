@@ -7,6 +7,7 @@
 // by, and nothing is said in view mode.
 //   node tests/error-catch.js [base address] [--local]
 // --local: the editor of the working tree routed into the live page, to check before a release.
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -33,7 +34,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   var consoled = []; page.on('console', function (c) { consoled.push(c.text()); });
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); });
-  await page.goto(base + '#' + (process.env.MAP || 'test-glycolysis-graphml'), { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#' + (process.env.MAP || 'test-glycolysis-graphml')), { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500);
   await page.addScriptTag({ url: BOOM });
 

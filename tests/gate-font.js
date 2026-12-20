@@ -3,6 +3,7 @@
 // sbgn_edit restyle), the letters drawn at it; undone by Cmd+Z, the file as before; Apply to all of this kind carrying
 // it to the other gates of its kind. Nothing is saved (no token). No script error.
 //   node tests/gate-font.js [address] [viewer folder: its editor and renderers served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var url = process.argv[2] || 'https://viewer-source.github.io/#1w2zvr/app-breakdown', local = process.argv[3];
@@ -24,7 +25,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#1w2zvr/app-breakd
     var P = await page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
     await page.mouse.click(P[0], P[1]); await page.waitForTimeout(500);
   };
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await page.click('.m2-ri[data-win="edit"]');   // the Edit window (its palette may be folded under Notation)
   await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(4000);
   var t0 = await now(), gates = [], re = /<(?:\w+:)?glyph\b[^>]*>/g, m;

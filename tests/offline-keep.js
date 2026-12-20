@@ -7,6 +7,7 @@
 //   D the list's empty space: Keep for offline (<size>) while the list is over 10 MB; not chosen (the demo's is 46 MB).
 //   E offline: no Keep for offline; Stop keeping still there.
 //   node tests/offline-keep.js [base address]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
@@ -37,7 +38,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   var pick = async function (name) { await page.click('.m2-cx button:has-text("' + name + '")'); await wait(300); };
   var offItem = function (items) { return items.filter(function (t) { return /offline/.test(t); }); };
 
-  await page.goto(base + '#test-glycolysis-graphml');
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'));
   await page.waitForFunction(function () { return navigator.serviceWorker && navigator.serviceWorker.controller; }, null, { timeout: 30000 }).catch(function () {});
   ok('a worker controls the page', await page.evaluate(function () { return !!navigator.serviceWorker.controller; }));
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); await wait(4000);

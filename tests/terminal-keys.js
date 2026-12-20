@@ -5,6 +5,7 @@
 // back; a run of keys is one undo step, the terminal still selected after it; dragged along its side near a corner it is dropped as shown during the drag; a resize of the submap keeps a terminal at a corner on its side. No grey
 // fill over the terminal selected, at rest or dragged (the handles alone). No script error.
 //   node tests/terminal-keys.js [address] [viewer folder: its editor served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', local = process.argv[3];
@@ -37,7 +38,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
     await page.keyboard.up(key); await page.waitForTimeout(600);
   };
   var greys = function () { return page.$$eval('#m2-img .m2-ed-dark', function (l) { return l.length; }); };   // grey fills put over selected nodes
-  await page.goto(url, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });

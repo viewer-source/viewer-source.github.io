@@ -3,6 +3,7 @@
 // symbol PDPK1 as its name too; a second symbol leaves the name; two symbols pasted at once on another unnamed protein
 // name nothing; a molecule is never named by an identifier. Nothing is saved (no token). No script error.
 //   node tests/ann-name.js [base address] [viewer folder: its editor and renderers served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
@@ -18,7 +19,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   var ids = function () { return page.$$eval('#m2-img [data-n]', function (l) { return Array.from(new Set(l.map(function (x) { return x.getAttribute('data-n'); }))); }); };
   var at = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); };
   var open = async function (hash, mark) {
-    await page.goto('about:blank'); await page.goto(base + '#' + hash, { waitUntil: 'load' });
+    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin button[data-make="' + mark + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);

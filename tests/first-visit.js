@@ -9,6 +9,7 @@
 //      Switch where maps are saved.
 //   4. Ten minutes of editing (the count set just under it): the next change brings the bar.
 //   node tests/first-visit.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path'), fs = require('fs');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -29,7 +30,7 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
     var save = async function () { await page.keyboard.press('Control+s'); await page.waitForTimeout(400); };
     var head = function () { return page.textContent('#m2-ask-h', { timeout: 2000 }).catch(function () { return ''; }); };
     var cards = function () { return page.$$eval('.m2-ask-pick .m2-ask-opt > button:first-child', function (l) { return l.map(function (x) { return x.querySelector('b').textContent + (x.disabled ? ' [off]' : ''); }); }); };
-    await page.goto(base + '#test-glycolysis-sbgn', { waitUntil: 'load' });
+    await page.goto(await mapAddr.url(base + '#test-glycolysis-sbgn'), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(2500);
     if (!(await page.isVisible('#m2-editwin'))) await page.click('.m2-ri[data-win="edit"]');
     if (await page.isVisible('#m2-ed-this')) await page.click('#m2-ed-this');

@@ -1,6 +1,7 @@
 // The viewer on a phone (iPhone 13 size), on the live demo: the annotation panel as a sheet at the screen's foot and
 // the list above the text ending at a whole row; wider windows keep the panel as before.
 // node tests/phone.js [site address]
+var mapAddr = require('./lib/map-id.js');
 const { chromium, devices } = require('playwright');
 const SITE = process.argv[2] || 'https://viewer-source.github.io/';
 const out = []; const ok = (c, m) => out.push((c ? 'ok   ' : 'WRONG ') + m);
@@ -9,7 +10,7 @@ const out = []; const ok = (c, m) => out.push((c ? 'ok   ' : 'WRONG ') + m);
   async function page(opts) {
     const ctx = await b.newContext(opts);
     const p = await ctx.newPage(); p.on('pageerror', e => out.push('ERR ' + e.message));
-    await p.goto(SITE, { waitUntil: 'networkidle' }); await p.waitForTimeout(2500); return p; }
+    await p.goto(await mapAddr.url(SITE), { waitUntil: 'networkidle' }); await p.waitForTimeout(2500); return p; }
   const p = await page({ ...devices['iPhone 13'] });
   const H = p.viewportSize().height;
   const cut = () => p.evaluate(() => { const l = document.getElementById('m2-list'), lb = l.getBoundingClientRect();

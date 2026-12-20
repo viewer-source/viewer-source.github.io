@@ -13,6 +13,7 @@
 //      its MINERVA zip the PNG alone.
 //   node tests/combine-live.js <clone of the data repository> [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page.
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os'), clip = require('./lib/clip.js'), MSG = require('./lib/messages.js');
@@ -70,7 +71,7 @@ var SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBo
   var imagesDrawn = function () {   // the images in the map's drawing (an <img> of its SVG in view mode)
     return page.evaluate(async function () { var i = document.getElementById('m2-img'), t = i.tagName === 'IMG' ? await (await fetch(i.src)).text() : i.innerHTML; return (t.match(/<image\b[^>]*\shref="data:image\//g) || []).length; });
   };
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await page.reload({ waitUntil: 'load' }); await ready();
   // 1
@@ -107,7 +108,7 @@ var SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBo
   var mi = await menuItems(); await page.keyboard.press('Escape');
   ok('5. a map\'s right-click: Download as MINERVA zip, then Download as COMBINE archive', mi.indexOf('Download as COMBINE archive') === mi.indexOf('Download as MINERVA zip') + 1 && mi.indexOf('Download as MINERVA zip') > 0, mi.join(' | '));
   // 6
-  await page.goto(base + '#test-srebp-sbgn', { waitUntil: 'load' }); await ready();
+  await page.goto(await mapAddr.url(base + '#test-srebp-sbgn'), { waitUntil: 'load' }); await ready();
   if (!(await page.$('#m2-editwin button[data-make="macromolecule"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="macromolecule"]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2500);
   var r = await page.$eval('#m2-img [data-n="n2__n2"]', function (g) { var x = g.getBoundingClientRect(); return [x.left, x.top]; });

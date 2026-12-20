@@ -5,6 +5,7 @@
 // that move undone and out at once: editing again starts from the draft, not from the undone move. The folder is
 // played by the browser's private file system.
 //   node tests/quick-leave.js [base address] [map id] [viewer folder: its editor served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -28,7 +29,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
       await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(1500);
     };
     var nudge = async function (n) { for (var i = 0; i < n; i++) { await page.keyboard.press('Shift+ArrowRight'); await page.waitForTimeout(100); } };
-    await page.goto(base + '#' + id, { waitUntil: 'load' });
+    await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' });
     await page.evaluate(function () { localStorage.clear(); }); await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
     await edit();

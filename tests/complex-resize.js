@@ -6,6 +6,7 @@
 // on a page of its own (about:blank first: a hash change keeps the old map's state). Nothing is saved (no token). No
 // script error.
 //   node tests/complex-resize.js [base address] [viewer folder: its editor and edit renderers served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
@@ -32,7 +33,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   var memberBox = function (id) { return page.evaluate(function (id) { var g = document.querySelector('#m2-img [data-n="' + id + '"]'); if (!g) return null; var r = g.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, id); };
   var near = function (a, c, t) { return !!a && !!c && a.every(function (v, j) { return Math.abs(v - c[j]) <= (t || 1.5); }); };
   for (var h of ['test-glycolysis-sbgn', 'test-glycolysis-celldesigner']) {
-    await page.goto('about:blank'); await page.goto(base + '#' + h, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
+    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     await page.waitForTimeout(2500); if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(5000);   // edit mode kept over a reload: not toggled off
     var spot = await page.evaluate(function () {   // a complex on screen, a point inside it on no member, one member
       var all = Array.prototype.slice.call(document.querySelectorAll('#m2-img [data-n]')), rs = all.map(function (g) { return [g, g.getBoundingClientRect()]; });

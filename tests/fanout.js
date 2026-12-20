@@ -3,6 +3,7 @@
 // arcs from the gate; a NOT gate keeps one line out; the map's Strict SBGN ticked in the edit panel: a third line out
 // refused, the two the map holds stay; unticked again (Cmd+Z), a third line made. Nothing is saved (no token).
 //   node tests/fanout.js [address]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var url = process.argv[2] || 'https://viewer-source.github.io/#camkii-shuttle-pd-orthogonal';
@@ -24,7 +25,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#camkii-shuttle-pd
     return ((await text()).match(/<arc /g) || []).length - n0;
   };
   var strict = async function () { await page.click('#m2-editwin .m2-ed-pfoldb[aria-expanded="false"]').catch(function () {}); await page.waitForTimeout(200); await page.click('#m2-editwin .m2-ed-psbgn input'); await page.waitForTimeout(800); return page.isChecked('#m2-editwin .m2-ed-psbgn input'); };   // the map's own Strict SBGN, in the edit panel's Notation fold
-  await page.goto(url, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.click('.m2-ri[data-win="edit"]');

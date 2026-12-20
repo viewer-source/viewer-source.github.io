@@ -8,6 +8,7 @@
 //   23 CellDesigner compatible's hover names all it adds
 // Nothing is saved (no token).
 //   node tests/limits-by-map.js [address] [viewer folder: its editor, renderers and page changes served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 require('./lib/notation-open.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), MSG = require('./lib/messages.js');
@@ -51,7 +52,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   var clear = async function () { await page.focus('#m2-view'); await page.keyboard.press('Meta+a'); await page.keyboard.press('Delete'); await page.waitForTimeout(1500); await page.keyboard.press('Escape'); };
   var key = async function (k) { await page.focus('#m2-view'); await page.keyboard.press(k); await page.waitForTimeout(1200); };
   var said = async function () { return (await MSG.list(page)).map(function (m) { return m.text; }).join(' | ') + ' ' + (await MSG.status(page)); };
-  await page.goto(url, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-palette'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.click('.m2-ri[data-win="edit"]');

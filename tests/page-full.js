@@ -2,6 +2,7 @@
 // the site's top bar kept and the map window from under it down to the screen's bottom; a second click or Esc back.
 //   node tests/page-full.js [page address] [--local]
 // --local: the live page with the change not yet released applied to its text, to check before a release.
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright');
 var URL0 = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/#test-glycolysis-sbgn';
 var local = process.argv.indexOf('--local') > 0;
@@ -19,7 +20,7 @@ var LOCAL = [
     LOCAL.forEach(function (x) { if (t.indexOf(x[0]) < 0) errs.push('local: not found ' + x[0].slice(0, 50)); t = t.replace(x[0], x[1]); });
     route.fulfill({ response: r, body: t });
   });
-  await page.goto(URL0, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(URL0), { waitUntil: 'load' });
   await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.width; }, null, { timeout: 30000 });
   await page.waitForTimeout(1500);
   var sign = '#m2-rail .m2-ri[data-win="full"]';

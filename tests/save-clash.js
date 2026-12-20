@@ -13,6 +13,7 @@
 // On the root page, Glycolysis (GraphML) moved by the arrow keys.
 //   node tests/save-clash.js <base address> <clone of the site's data repository> [--local]
 // --local: the editor of the working tree routed into the live page, to check before a release.
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -41,7 +42,7 @@ function helpers(page) {
     for (var i = 0; i < 2; i++) { await page.keyboard.press(keys || 'Shift+ArrowRight'); await page.waitForTimeout(120); }
     await page.waitForTimeout(400);
   };
-  h.open = async function () { await page.goto(base + '#' + MAP, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500); };
+  h.open = async function () { await page.goto(await mapAddr.url(base + '#' + MAP), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500); };
   h.listed = function (re) { return page.$$eval('#m2-list .m2-map', function (l, s) { var r = new RegExp(s, 'i'); return l.filter(function (e) { return r.test(e.textContent); }).length; }, re.source).catch(function () { return 0; }); };
   return h;
 }

@@ -7,6 +7,7 @@
 // every text and no node. Cmd+A, Cmd+C, Cmd+V paste nodes and texts; the right click on a text of the group gives Cut,
 // Copy and Delete.
 //   node tests/free-text-group.js [base address] [--local]   (--local: the editor and renderers of the working tree routed in)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0;
@@ -18,7 +19,7 @@ var MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   if (local) { var ed = require(here + '/tests/editor-now.js')(here); await page.route(/\/editor\/editor\.js/, r => r.fulfill({ contentType: 'application/javascript', body: ed }));
     await page.route(/\/renderers\/converter\/[a-z_]+\.js/, r => { var f = new URL(r.request().url()).pathname.split('/').pop(); r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(here, 'renderers', 'converter', f), 'utf8') }); }); }
   await page.goto(base, { waitUntil: 'load' }); await page.evaluate(() => { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
-  await page.goto('about:blank'); await page.goto(base + '#test-pdh-celldesigner', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+  await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#test-pdh-celldesigner'), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:COMPARTMENT"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="cd:COMPARTMENT"]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2000);
   var text = () => page.evaluate(() => window.m2EditNow().text);

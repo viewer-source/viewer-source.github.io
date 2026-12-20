@@ -5,6 +5,7 @@
 // annotations' card over the map): the map ends before the card. Left chosen, and a phone: no room kept, the map in
 // the window's middle. View only, no data repository.
 //   node tests/panel-room.js <base address> [--local]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -35,7 +36,7 @@ async function open(b, width, store, map) {
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
     });
   }
-  await page.goto(base + '#' + map, { waitUntil: 'networkidle' });
+  await page.goto(await mapAddr.url(base + '#' + map), { waitUntil: 'networkidle' });
   await page.waitForFunction(function () { var i = document.querySelector('#m2-view img'); return i && i.complete && i.naturalWidth > 0; });
   await page.waitForTimeout(1200);
   return page;

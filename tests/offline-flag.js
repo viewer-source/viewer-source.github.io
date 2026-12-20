@@ -2,6 +2,7 @@
 // tells the page (sw.js net), so the list greys what is not kept, a chosen map not kept says Not available offline, and
 // editing a map whose file is not kept says so; online again, nothing grey. Live, with the site's worker.
 //   node tests/offline-flag.js [base address]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright');
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var bad = 0;
@@ -16,7 +17,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   var page = await ctx.newPage(), errs = [];
   page.on('pageerror', function (e) { errs.push(e.message); });
   var rows = function () { return page.$$eval('#m2-list .m2-map', function (bs) { return bs.map(function (x) { return { id: x.dataset.id, off: x.classList.contains('m2-off') }; }); }); };
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'domcontentloaded' });
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(function () { return navigator.serviceWorker && navigator.serviceWorker.controller; }, null, { timeout: 30000 }).catch(function () {});
   ok('a worker controls the page', await page.evaluate(function () { return !!navigator.serviceWorker.controller; }));
   await wait(8000);   // the page and its list kept

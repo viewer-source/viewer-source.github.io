@@ -3,6 +3,7 @@
 // (another computer), opening the map as saved, gets them back with Original. GitHub is played by this script (a
 // repository in memory, shared by the two browsers). On the root page, the triacylglycerol map (CellDesigner).
 //   node tests/original-github.js [base address] [viewer folder: its editor served in place of the page's] [clone of the data repository]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
@@ -44,7 +45,7 @@ async function computer(b) {
     }
     return json(404, { message: 'Not Found' });
   });
-  await page.goto(base + '#test-tag-celldesigner', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-tag-celldesigner'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });

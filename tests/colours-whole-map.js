@@ -3,6 +3,7 @@
 // Default colours, No colours every species white, Confetti every protein a colour of its own, Original puts the map's own colours back,
 // one undo takes a choice back. Read from the editor's drawing (the role classes c-<role>). Nothing is saved (no token).
 //   node tests/colours-whole-map.js [base address] [viewer folder: its editor served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var chromium = require('playwright').chromium, fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
@@ -15,7 +16,7 @@ async function run(b, map, kind, protein, link) {
     await page.route(/\/renderers\/converter\/(sbgn_edit|cd_make)\.js/, function (r) { var f = /(sbgn_edit|cd_make)\.js/.exec(r.request().url())[0]; r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'renderers/converter', f), 'utf8') }); });
   }
   page.on('pageerror', function (e) { errs.push(e.message); });
-  await page.goto(base + '#' + map, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#' + map), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-map-choices'); });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await page.click('.m2-ri[data-win="edit"]');

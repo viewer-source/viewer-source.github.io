@@ -3,6 +3,7 @@
 // map window's height, as the list's column on the left does; neither stays pinned at the window's top, and the text
 // under the map stays between the two columns.
 //   node tests/side-scroll.js <base address> [--local]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -34,7 +35,7 @@ var near = function (a, b, d) { return Math.abs(a - b) <= (d || 2); };
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
     });
   }
-  await page.goto(base + '#glycolysis', { waitUntil: 'networkidle' });
+  await page.goto(await mapAddr.url(base + '#glycolysis'), { waitUntil: 'networkidle' });
   await page.waitForFunction(function () { var i = document.querySelector('#m2-view img'); return i && i.complete && i.naturalWidth > 0; });
   await page.waitForTimeout(1200);
   await page.click('#m2-rail .m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);

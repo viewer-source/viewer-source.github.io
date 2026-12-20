@@ -25,6 +25,7 @@
 //      is the only one after a save (the page wrote in the last 15 minutes).
 //   No script error.
 //   node tests/private-maps.js [base address] [viewer folder: its editor served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto');
 var base = process.argv[2] || 'https://viewer-source.github.io/?style=default-edit';
@@ -90,7 +91,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     return page;
   };
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
-  var load = async function (page, h) { await page.goto(base + '#' + h, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); await list(page); };
+  var load = async function (page, h) { await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); await list(page); };
   var menuOf = async function (page, id) {
     await list(page); var row = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await page.waitForTimeout(300);
     var l = await page.$$eval('.m2-cx[role="menu"] > *', function (l) { return l.map(function (x) { return x.tagName === 'BUTTON' ? x.textContent.trim() : x.classList.contains('m2-cx-sub') ? x.firstChild.textContent.trim() : '|'; }); });
@@ -223,7 +224,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var r7 = await rows(page);
   ok('7. its new name shown', r7.some(function (x) { return x.id === changedOne && x.name === 'Private three renamed'; }), JSON.stringify(r7.filter(function (x) { return /^priv-/.test(x.id); })));
   // 7b. an address naming a private map, after a reload
-  await page.goto(base + '#priv-two', { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(8000);
+  await page.goto(await mapAddr.url(base + '#priv-two'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(8000);
   var h7 = await page.evaluate(function () { return location.hash; });
   var pic7 = await page.evaluate(function () { return Array.prototype.some.call(document.querySelectorAll('img'), function (x) { return x.src.indexOf('blob:') === 0 && /priv-two\.svg/.test(x.src) && x.getBoundingClientRect().width > 200; }); });
   ok('7. #priv-two after a reload: that map shown', h7 === '#priv-two' && pic7, h7);

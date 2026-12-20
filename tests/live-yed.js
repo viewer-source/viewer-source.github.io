@@ -6,6 +6,7 @@
 // itself dragged, a bend point dragged, the arrow keys. The working tree's editor and renderers routed into the live
 // root page.
 //   node tests/live-yed.js [viewer folder]   (needs Playwright; run from viewer/; LIVE=1: the page's own code, not routed)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var here = process.argv[2] || path.join(__dirname, '..'), URL = 'https://viewer-source.github.io/#';
@@ -20,7 +21,7 @@ async function open(browser, map) {
   });
   p.on('pageerror', function (e) { errs.push(e.message); });
   await p.addInitScript(function () { try { localStorage.setItem('atlas-edit-level', 'full'); } catch (e) {} });
-  await p.goto(URL + map, { waitUntil: 'load' });
+  await p.goto(await mapAddr.url(URL + map), { waitUntil: 'load' });
   await p.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await p.click('.m2-ri[data-win="edit"]');
   await p.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()) && !!document.querySelector('#m2-img [data-e]'); }, null, { timeout: 60000 });

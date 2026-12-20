@@ -11,6 +11,7 @@
 //   node tests/pageless-delete.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (the page's changes since REV,
 // default HEAD), as tests/website-delete-next.js
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -71,7 +72,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   });
   await page.goto(base + Q, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-space', 'mine'); localStorage.setItem('atlas-say-test', '1'); });
-  await page.goto(base + Q + '#paged-one', { waitUntil: 'load' }); await page.waitForTimeout(7000);
+  await page.goto(await mapAddr.url(base + Q + '#paged-one'), { waitUntil: 'load' }); await page.waitForTimeout(7000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   var row = function (id, binned) { return page.$('#m2-list .m2-map' + (binned ? '.m2-binned' : ':not(.m2-binned)') + '[data-id="' + id + '"]').then(function (x) { return !!x; }); };

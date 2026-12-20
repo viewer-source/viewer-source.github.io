@@ -7,6 +7,7 @@
 // port X and Y typed are kept as typed, undone and redone by the keys. A production's end at the process stays locked,
 // its row saying why. Nothing is saved (no token). No script error.
 //   node tests/modifier-ends.js --data=<clone of the data repository> [base address] [viewer folder: its editor and renderers served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
@@ -150,7 +151,7 @@ var dataDir = (process.argv.filter(function (a) { return /^--data=/.test(a); })[
   }
 
   // SBGN-ML: PKA-C's catalysis on its process
-  await page.goto('about:blank'); await page.goto(base + '#test-glycolysis-sbgn', { waitUntil: 'load' });
+  await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#test-glycolysis-sbgn'), { waitUntil: 'load' });
   await enterEdit();
   var flux = await page.evaluate(function () {   // an arc at the process's antenna: [id, whether the process is its source]
     var t = window.m2EditNow().text, d = new DOMParser().parseFromString(t, 'text/xml'), r = null;

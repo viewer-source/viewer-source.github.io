@@ -4,6 +4,7 @@
 // window's ? opens the editor's own help, the one source of the editing rows, its mark drawn as the Settings one, in the
 // same place and width. Both draw keys as key caps and close by the description window's cross.
 //   node tests/help-sign.js [page address]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright');
 var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn';
 (async function () {
@@ -11,7 +12,7 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   var ok = function (what, v) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what); };
   var page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
   page.on('pageerror', function (e) { errs.push(e.message); });
-  await page.goto(URL0, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(URL0), { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await page.waitForTimeout(2000);
   var sign = '#m2-set-help', shown = function (id) { return page.evaluate(function (id) { var x = document.getElementById(id); return !!(x && !x.hidden); }, id); };

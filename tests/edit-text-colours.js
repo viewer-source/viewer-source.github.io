@@ -3,6 +3,7 @@
 // field or a dropdown #202124; every tick box there 12 px with the same grey tick. SBGN-ML, CellDesigner and GraphML,
 // a node selected so Properties shows (GraphML has no palette here). No script error.
 //   node tests/edit-text-colours.js [site address]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
@@ -12,7 +13,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
   for (var m of ['test-glycolysis-sbgn', 'test-acly-celldesigner', 'test-glycogen-muscle-graphml']) {
     var page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
-    await page.goto(base + '#' + m, { waitUntil: 'load' });
+    await page.goto(await mapAddr.url(base + '#' + m), { waitUntil: 'load' });
     await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'full'); }); await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     if (!(await page.$('#m2-ed-gsize:visible'))) await page.click('.m2-ri[data-win="edit"]');

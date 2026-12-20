@@ -2,6 +2,7 @@
 // area, in view and edit mode; the area's right-click menu zooms to it or copies it as PNG; a click clears it; Shift with the wheel moves the map
 // sideways only; Space held with the wheel scrolls the page and leaves the map still.
 //   node tests/gestures.js [page address]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=webkit or firefox: the same test in another engine
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
@@ -12,7 +13,7 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   var ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, permissions: (process.env.BROWSER || 'chromium') === 'chromium' ? ['clipboard-read', 'clipboard-write'] : [] });   // other engines name no such permission
   var page = await ctx.newPage();
   page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
-  await page.goto(URL0, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(URL0), { waitUntil: 'load' });
   await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.width; }, null, { timeout: 30000 });
   await page.waitForTimeout(2500);
   ok('the page has the area element', !!(await page.$('#m2-area')));
@@ -90,7 +91,7 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   // Settings, Gestures: Drag selects an area ticked; a drag then selects an area in both modes; unticked again, back
   var p2 = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
   p2.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
-  await p2.goto(URL0, { waitUntil: 'load' });
+  await p2.goto(await mapAddr.url(URL0), { waitUntil: 'load' });
   await p2.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.width; }, null, { timeout: 30000 }); await p2.waitForTimeout(2500);
   await p2.click('.m2-ri[data-win="set"]'); await p2.waitForTimeout(300);
   ok('Settings: Drag selects an area unticked at first, (recommended) in its name, no Default or Recommended buttons', await p2.evaluate(function () { var l = document.getElementById('m2-set-grab').closest('label'); return !document.getElementById('m2-set-grab').checked && !document.getElementById('m2-set-gest') && /Drag selects an area \(recommended\)/.test(l.textContent); }));

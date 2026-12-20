@@ -25,6 +25,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/clip-live.js [base address] [--local] --data=<clone of the data repository>   (--local: the working tree's
 //   editor, renderers and page routed in; Testing Glycolysis from its test set, added as a person adds a file)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), cp = require('child_process'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
@@ -163,7 +164,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
   // 5. another map, reached by the list (the clipboard kept)
   var id2 = await OM.resolve(page, base, MAP2);
   var go = async function (id) {   // another map in the same page (its address in the list's link), the clipboard kept
-    await page.evaluate(function (id) { location.hash = '#' + id; }, id); await page.waitForTimeout(3000);
+    await page.evaluate(function (id) { location.hash = '#' + id; }, await mapAddr.hash(page, id)); await page.waitForTimeout(3000);
     var on = await page.evaluate(function () { var e = document.querySelector('#m2-list .m2-item.m2-on'); return e && e.getAttribute('data-id'); });
     if (on !== id) return false;
     await edit(); return true;

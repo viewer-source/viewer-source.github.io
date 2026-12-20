@@ -9,6 +9,7 @@
 // units from the bend point's Shift move of 10), and the bend point made by a drag on the lattice (the arc's next point
 // in the file). CellDesigner maps have no line grid (F.fixedEnds, celldesigner.js), not tested here. Nothing is saved (no token). No script error.
 //   node tests/line-grid.js [base address] [--local]   (--local: the working tree's editor routed in)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var path = require('path'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
@@ -47,7 +48,7 @@ var STEPS = [[8, 4], [16, 8], [10, 5]];
       return o; }); };
     var changed = function (A, B) { var out = []; A.forEach(function (a, i) { if (JSON.stringify(a) !== JSON.stringify(B[i])) out.push([a, B[i]]); }); return out; };
 
-    await page.goto(base + '#' + h, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
+    await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-e]').length > 0; }, null, { timeout: 30000 }); await page.waitForTimeout(3000);
     // the longest drawn line between two nodes

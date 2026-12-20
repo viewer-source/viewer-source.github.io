@@ -14,6 +14,7 @@
 //   7. A GraphML map selected with it: Download 2 maps as MINERVA zip not offered, nothing downloaded.
 //   node tests/minerva-pack-live.js <folder of the zips> <folder of reference packs, ref-<zip>.zip> <pathwayforge clone> [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first).
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os'), clip = require('./lib/clip.js'), MSG = require('./lib/messages.js');
 var zips = process.argv[2], refs = process.argv[3], forge = process.argv[4], base = process.argv[5] && process.argv[5][0] !== '-' ? process.argv[5] : 'https://viewer-source.github.io/';
@@ -73,7 +74,7 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
     var d = await dl; if (!d) return { file: null, items: items };
     var f = path.join(tmp, d.suggestedFilename()); await d.saveAs(f); return { file: f, name: d.suggestedFilename(), items: items };
   };
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await page.reload({ waitUntil: 'load' }); await ready();
   // 1

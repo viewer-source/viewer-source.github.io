@@ -13,6 +13,7 @@
 // What happens to the reader's version after a refusal as changed (kept beside the map): tests/save-clash.js.
 //   node tests/save-paths.js <base address> <clone of the site's data repository> [--local]
 // --local: the editor of the working tree routed into the live page, to check before a release.
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');   // BROWSER=webkit or firefox: the same test in another engine
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -44,7 +45,7 @@ function helpers(page) {
     await page.waitForTimeout(400);
     if ((await h.now()) === before) console.log('note  a move changed nothing');
   };
-  h.open = async function () { await page.goto(base + '#' + MAP, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500); };
+  h.open = async function () { await page.goto(await mapAddr.url(base + '#' + MAP), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500); };
   return h;
 }
 

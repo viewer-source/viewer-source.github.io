@@ -9,6 +9,7 @@
 // when sent later (its page gone meanwhile): let go, the list back as GitHub has it; I Restore offline; J a new map of the
 // reader's made and renamed offline, sent once the connection is back; K what still needs the connection (Restore example
 // maps, Make a copy of a site map not read): said once, nothing kept; H with nothing waiting, no line.
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -106,7 +107,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   var ops = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-ops', 1); q.onupgradeneeded = function () { q.result.createObjectStore('ops', { keyPath: 'seq', autoIncrement: true }); }; q.onsuccess = function () { var d = q.result; if (!d.objectStoreNames.contains('ops')) { d.close(); return res([]); } var g = d.transaction('ops').objectStore('ops').getAll(); g.onsuccess = function () { d.close(); res(g.result.map(function (o) { return o.kind + ':' + (o.ids || []).join(','); })); }; }; q.onerror = function () { res([]); }; }); }); };
   var fm = function (id, k) { var x = (f['maps/' + id + '.md'] || '').match(new RegExp('^' + k + ':[ \\t]*([^\\n]*)', 'm')); return x ? x[1].replace(/^"(.*)"$/, '$1') : null; };
   var load = async function (h) {
-    await page.goto(base + '#' + (h || GLY), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // a goto to the same address is no new page
+    await page.goto(await mapAddr.url(base + '#' + (h || GLY)), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // a goto to the same address is no new page
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3500);
   };
   var online = async function () { await page.evaluate(function () { dispatchEvent(new Event('online')); }); await page.waitForTimeout(5000); };

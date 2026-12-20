@@ -3,6 +3,7 @@
 // Properties shows, and compares every visible control's place and size. Runs on a page with the editor, by default
 // the root page on an SBGN-ML map; [css] adds a style sheet first (to try a change before it is pushed).
 //   node tests/panel-width.js [address] [css]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', css = process.argv[3];
@@ -10,7 +11,7 @@ var WIDE = 520, NODE = 'ADCY';
 async function shot(browser, wide, win) {
   var page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   if (wide) await page.addInitScript(function (w) { localStorage.setItem('atlas-list-width:' + location.pathname, String(w)); }, WIDE);
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForSelector('#m2-img', { state: 'attached', timeout: 30000 });
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('#m2-img', { state: 'attached', timeout: 30000 });
   if (css) await page.addStyleTag({ content: fs.readFileSync(css, 'utf8') });
   await page.click('.m2-ri[data-win="' + win + '"]');
   if (win === 'edit') {

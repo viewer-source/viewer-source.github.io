@@ -5,6 +5,7 @@
 // (GraphML, drawn partly at negative places: the move to zero is by design and said nowhere), no token. Nothing is saved.
 //   node tests/messages.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
 // --local: the editor of the working tree routed into the live page, to check before a release.
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path');
 var M = require('./lib/messages.js');
@@ -24,7 +25,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   }
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-where-asked', '1'); localStorage.setItem('atlas-say-test', '1'); });   // the viewer's own windows, as a person meets them
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500);
   await page.mouse.move(700, 500);
   await page.click('.m2-ri[data-win="edit"]');

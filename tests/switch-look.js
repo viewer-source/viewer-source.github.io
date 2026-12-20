@@ -6,6 +6,7 @@
 //   No script error.
 // GitHub played by tests/lib/gh-mock.js (the site's maps are the owner's website maps); the website window off.
 //   node tests/switch-look.js [base address] [viewer folder: its editor served in place of the site's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
@@ -18,9 +19,9 @@ var A = 'sbml-first-reactome-r-hsa-5675221-negative-regulation-mapk', B = 'sbml-
   page.on('dialog', function (d) { d.accept().catch(function () {}); });
   if (local) { var ed = require('./editor-now.js')(local); await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); }); }
   await require('./lib/gh-mock.js')(page, ctx, base);
-  await page.goto(base + '?style=site-and-my-maps', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '?style=site-and-my-maps'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-remind-off', '{"site":1}'); });
-  await page.goto('about:blank'); await page.goto(base + '?style=site-and-my-maps#' + A, { waitUntil: 'load' }); await page.waitForTimeout(6000);
+  await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '?style=site-and-my-maps#' + A), { waitUntil: 'load' }); await page.waitForTimeout(6000);
   await page.mouse.click(700, 450); await page.keyboard.press('e');
   await page.waitForFunction(function () { return !!document.querySelector('.m2-editing'); }, null, { timeout: 20000 }).catch(function () {});
   await page.waitForTimeout(1500);
@@ -39,7 +40,7 @@ var A = 'sbml-first-reactome-r-hsa-5675221-negative-regulation-mapk', B = 'sbml-
         })();
         location.hash = id;
       });
-    }, id);
+    }, await mapAddr.hash(page, id));
   };
   for (var i = 0; i < 2; i++) {
     var to = i ? A : B, s = await sw(to), gaps = s.filter(function (x) { return !x.frame || !x.grid; }), last = s[s.length - 1];

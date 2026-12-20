@@ -8,6 +8,7 @@
 //   4. Switch where maps are saved: GitHub offered, a data repository never named.
 //   No script error.
 //   node tests/one-repo.js [base address] [viewer folder: its editor served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -61,7 +62,7 @@ var FLAG = 'var ONE_REPO = !CLOSED && null === \'one\'';
       return route.fulfill({ response: r, body: t.replace(FLAG, 'var ONE_REPO = !CLOSED && "one" === \'one\'') });
     });
     if (edNow) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: edNow }); });
-    await page.goto(base + '#test-acly-graphml', { waitUntil: 'load' });   // its group (Tests, closed at first) opened by the address
+    await page.goto(await mapAddr.url(base + '#test-acly-graphml'), { waitUntil: 'load' });   // its group (Tests, closed at first) opened by the address
     await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
     await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(4000);

@@ -5,6 +5,7 @@
 // Properties shows, a picture put on so Remove shows). [css] adds a style sheet first (to try a change before it is
 // pushed).
 //   node tests/edit-quiet.js [base address] [css]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs');
 var base = process.argv[2] && !/\.css$/.test(process.argv[2]) ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -33,7 +34,7 @@ function coloured(v) {   // 'rgb(65, 131, 196)' -> true; transparent and greys -
   var browser = await chromium.launch(), bad = 0, seen = 0;
   for (var cs of CASES) {
     var page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-    await page.goto(base + '#' + cs[0], { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+    await page.goto(await mapAddr.url(base + '#' + cs[0]), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     if (css) await page.addStyleTag({ content: fs.readFileSync(css, 'utf8') });
     await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);
     var box = await page.getByText(cs[1], { exact: true }).first().boundingBox();

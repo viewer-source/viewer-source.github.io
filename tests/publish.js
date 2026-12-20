@@ -24,6 +24,7 @@
 //   SAY=1: the viewer's own window in place of the browser's confirm and alert (editor/src/say.js; atlas-say-test set),
 //   answered by clicking its buttons; adds 3. Cancel writes nothing, and the page behind not darkened (live only).
 //   node tests/publish.js [base address] [viewer folder: its editor served in place of the site's]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), crypto = require('crypto');
 var msgs = require('./lib/messages.js');
 var Q = '?style=default-edit';   // Default Edit: hidden in the picker, the sites' own list
@@ -98,7 +99,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
     return page;
   };
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
-  var load = async function (page, h) { await page.goto(base + Q + (h ? '#' + h : ''), { waitUntil: 'load' }); await page.waitForTimeout(6000); };
+  var load = async function (page, h) { await page.goto(await mapAddr.url(base + Q + (h ? '#' + h : '')), { waitUntil: 'load' }); await page.waitForTimeout(6000); };
   var row = async function (page, id) { await list(page); return page.$('#m2-list .m2-map[data-id="' + id + '"]'); };
   var menuOf = async function (page, id) {
     var x = await row(page, id); if (!x) return ['(no row)'];

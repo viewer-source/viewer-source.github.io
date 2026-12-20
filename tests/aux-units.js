@@ -11,6 +11,7 @@
 //   CellDesigner map: a simple molecule offers Add unit of information and no Add structural state; a protein still both.
 // Nothing is saved (no token).
 //   node tests/aux-units.js [address] [viewer folder: its editor, renderers and page changes served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 require('./lib/notation-open.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), MSG = require('./lib/messages.js');
@@ -39,7 +40,7 @@ var cdUrl = url.replace(/#.*$/, '#test-acly-celldesigner');
   var rows = function () { return page.$$eval('.m2-ed-pnode tr[data-k]', function (l) { return l.filter(function (r) { return !r.hidden && !r.closest('[hidden]'); }).map(function (r) { return r.dataset.k; }); }); };
   var select = async function (id) { await esc(); await page.keyboard.press('Escape'); var P = await mid(id); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(700); };
   var has = function (L, x) { return L.indexOf(x) >= 0; };
-  await page.goto(url, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-palette'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.click('.m2-ri[data-win="edit"]');
@@ -135,7 +136,7 @@ var cdUrl = url.replace(/#.*$/, '#test-acly-celldesigner');
   ok('CellDesigner compatible: a nucleic acid feature with its state variable pasted into a map within it is undone, with the reason', (await ids()).length === n0 && /CellDesigner compatible/.test(said), (await ids()).length + ' ' + n0 + ' ' + said);
   await tick('.m2-ed-pcdc', false);
   // the CellDesigner map: a simple molecule takes a unit, no structural state
-  await page.goto(cdUrl, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+  await page.goto(await mapAddr.url(cdUrl), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:SIMPLE_MOLECULE"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="cd:SIMPLE_MOLECULE"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
   var sm = await make('cd:SIMPLE_MOLECULE', 1150, 250), pr = await make('cd:PROTEIN', 1150, 450);

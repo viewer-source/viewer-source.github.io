@@ -12,6 +12,7 @@
 //   node tests/drop-group.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first; REV the
 // release the live page is, default HEAD).
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -66,7 +67,7 @@ function viewerHunks() {
   var rowOf = function (n) { return page.waitForFunction(function (n) { var x = Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-map'), function (b) { return b.querySelector('.m2-name').textContent === n; })[0]; return x ? { group: x.dataset.group, id: x.dataset.id } : null; }, n, { timeout: 30000 }).then(function (h) { return h.jsonValue(); }).catch(function () { return null; }); };
   var groupNames = function (g) { return page.$$eval('#m2-list .m2-map', function (l, g) { return l.filter(function (x) { return x.dataset.group === g; }).map(function (x) { return x.querySelector('.m2-name').textContent; }); }, g); };
 
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
   await page.evaluate(function (g) { localStorage.setItem('atlas-mine-groups', JSON.stringify([g])); }, G);
   await page.reload({ waitUntil: 'load' }); await open();
   var H = '#m2-list .m2-group[data-group="' + G + '"]';

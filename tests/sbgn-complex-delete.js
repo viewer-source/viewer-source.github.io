@@ -1,6 +1,7 @@
 // A complex with members deleted on an SBGN-ML map with them and every line at them: by the Delete key and the menu's
 // Delete, one undo step each; Cmd+A then Delete leaves no complex, compartments with contents stay. Nothing is saved.
 //   node tests/sbgn-complex-delete.js [address] [--local: the working tree's editor and renderers served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), local = process.argv.indexOf('--local') > 0, base = process.argv[2] && process.argv[2] !== '--local' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -14,7 +15,7 @@ var ed = local ? require('./editor-now.js')(here) : null;
   var sbgn = () => page.evaluate(() => { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : ''; });
   var glyphs = t => (t.match(/<glyph /g) || []).length, arcs = t => (t.match(/<arc /g) || []).length;
   var MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
-  await page.goto(base + '#test-glycogen-muscle-sbgn', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-glycogen-muscle-sbgn'), { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
   await page.keyboard.press('e'); await page.waitForSelector('#m2-editwin button[data-make="macromolecule"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(2000);
   // a complex with members, and a point inside it off its members

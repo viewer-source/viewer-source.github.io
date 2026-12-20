@@ -5,6 +5,7 @@
 // bbox and the stroke-width of its style; CellDesigner: the alias's bounds and its singleLine width), shown at the limit
 // in its field, no warning in the Edit window's status line. Nothing is saved (no token). No script error.
 //   node tests/props-range.js [base address]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=webkit or firefox: the same test in another engine
 var Msg = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -33,7 +34,7 @@ var MAPS = [['test-glycolysis-sbgn', 'macromolecule'], ['test-glycolysis-celldes
 
   for (var M of MAPS) {
     var h = M[0], fmt = /celldesigner/.test(h) ? 'cd' : 'sb';
-    await page.goto('about:blank'); await page.goto(base + '#' + h, { waitUntil: 'load' });
+    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin button[data-make="' + M[1] + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(3000);

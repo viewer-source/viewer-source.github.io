@@ -16,6 +16,7 @@
 //   9. No page of a map written in 2 to 5, 8; every write a file places.js reads with no problem.
 //   No script error.
 //   node tests/places-website.js [base address] [--local]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -103,7 +104,7 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
     return page;
   };
   var page = await mk();
-  var load = async function (h) { start(); await page.evaluate(function () { localStorage.removeItem('atlas-bin-pending'); localStorage.removeItem('atlas-gh-groups'); localStorage.removeItem('atlas-places'); }).catch(function () {}); await page.goto('about:blank'); await page.goto(base + Q + '#' + h, { waitUntil: 'load' }); await page.waitForTimeout(6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
+  var load = async function (h) { start(); await page.evaluate(function () { localStorage.removeItem('atlas-bin-pending'); localStorage.removeItem('atlas-gh-groups'); localStorage.removeItem('atlas-places'); }).catch(function () {}); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await page.waitForTimeout(6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var tab = function () { return page.evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'); return t ? t.getAttribute('data-space') : ''; }); };
   var toTab = async function (s) { if ((await tab()) !== s) { await page.click('.m2-space-sw [data-space="' + s + '"]'); await page.waitForTimeout(2000); } };
   var labels = function () { return page.$$eval('.m2-cx[role="menu"] > button', function (l) { return l.map(function (x) { return x.firstChild ? x.firstChild.textContent.trim() : ''; }); }); };
@@ -216,7 +217,7 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
     var vc = await b.newContext({ viewport: { width: 1400, height: 900 } }), vp = await vc.newPage();
     await vp.route('**/index.json*', async function (route) { var r = await route.fetch(), l = await r.json(); var x = extra.map(function (e) { return Object.assign({}, e, { folderIds: [FW] }); }); return route.fulfill({ response: r, contentType: 'application/json', body: JSON.stringify(l.concat(x)) }); });
     if (local) { var ed2 = require('./editor-now.js')(here), hk = viewerHunks(); await vp.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed2 }); }); await vp.route(function (u) { return u.href.split('#')[0].split('?')[0] === base.split('#')[0]; }, async function (r) { var res = await r.fetch(), t = await res.text(); hk.forEach(function (h) { t = t.replace(h[0], function () { return h[1]; }); }); r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); }); }
-    await vp.goto(base + Q + '#' + FW, { waitUntil: 'load' }); await vp.waitForTimeout(6000);
+    await vp.goto(await mapAddr.url(base + Q + '#' + FW), { waitUntil: 'load' }); await vp.waitForTimeout(6000);
     var h = await vp.evaluate(function () { return location.hash; });
     ok('7. a visitor opening it: a map of Folder A shown', h.indexOf(P[0]) >= 0 || h.indexOf(P[1]) >= 0, h);
     await vc.close();

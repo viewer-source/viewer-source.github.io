@@ -4,6 +4,7 @@
 //   1. The first group (the ERK maps', its name read from the site) renamed (only a letter's case changed, then a new name): each time the first heading, holding
 //      the same maps, every other heading where it was. No script error.
 //   node tests/group-rename-place.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
 var { chromium } = require('playwright'), path = require('path'), fs = require('fs');
@@ -18,7 +19,7 @@ var G0;   // the folder of the ERK maps, read from the site's list (its name has
   if (local) { var ed = require('./editor-now.js')(here); await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); }); }
   await require('./lib/gh-mock.js')(page, ctx, base, KEEP);
   if (process.env.PAGE) await page.route(function (u) { return u.origin + u.pathname === base.replace(/\/$/, '') + '/'; }, function (r) { r.fulfill({ status: 200, contentType: 'text/html', body: fs.readFileSync(process.env.PAGE, 'utf8') }); });
-  await page.goto(base + '#test-colour-test', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-colour-test'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-show-hidden', '1'); localStorage.setItem('atlas-edit-token', 'test-token'); });
   await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(4000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');

@@ -7,6 +7,7 @@
 //   4. Delete alone on a deleted map: kept (it cannot be undone, so the key keeps its modifier).
 //   No script error.
 //   node tests/deleted-key.js [base address] [--local]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process'), SL = require('./lib/site-list.js');
 require('./lib/show-hidden.js');
 var clip = require('./lib/clip.js');
@@ -49,7 +50,7 @@ function viewerHunks() {
   var choose = async function (id) { if (!(await page.$('#m2-list .m2-map.m2-on[data-id="' + id + '"]'))) await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await page.waitForTimeout(1500); };   // a click on the map already shown would open its name field
   var made = async function () { await page.keyboard.press('Escape'); await page.waitForTimeout(300); if (await page.$('.m2-editing')) { await page.keyboard.press('e'); await page.waitForTimeout(1500); } await list(); return hash(); };
 
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
   await list();
 

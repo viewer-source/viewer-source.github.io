@@ -17,6 +17,7 @@
 //  12. A search for the map in Deep, Outer closed: the map shown with Outer, Mid and Deep above it.
 //  13. Reload: the groups and the map in Deep kept.
 //   node tests/nested-groups.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');
@@ -32,7 +33,7 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   var wait = function (t) { return page.waitForTimeout(t || 600); };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-show-hidden', '1'); });
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await wait(3000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });

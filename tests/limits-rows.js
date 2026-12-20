@@ -10,6 +10,7 @@
 //      allowed (Testing ACLY's reduced notation ends on a phenotype, which SBGN allows: nothing beyond it)
 // Nothing is saved (no token).
 //   node tests/limits-rows.js [address] [viewer folder: its editor, renderers and page changes served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 require('./lib/notation-open.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), MSG = require('./lib/messages.js');
@@ -51,13 +52,13 @@ var site = url.replace(/#.*$/, '');
     return [S[0], S[1]];
   };
   var openEdit = async function (id) {   // a site map by its address, the editor open on it, Settings read again
-    await page.goto(site + '#' + id, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
+    await page.goto(await mapAddr.url(site + '#' + id), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500);
     var mine = function () { return page.evaluate(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!n && n.id === id && !!n.text; }, id); };
     if (!(await mine())) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!n && n.id === id && !!n.text; }, id, { timeout: 60000 }); await page.waitForTimeout(2500);
   };
-  await page.goto(url, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-palette'); localStorage.removeItem('atlas-work-within'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.click('.m2-ri[data-win="edit"]');

@@ -14,6 +14,7 @@
 //      the same undo step (sbcreate.js iconTwins).
 // Nothing is saved to GitHub (no token). No script error.
 //   node tests/icon-props-live.js [base address] [--local]   (--local: the editor and renderers of the working tree routed into the page)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -35,7 +36,7 @@ var ROWS = ['ifont', 'itcol', 'iw', 'ih', 'ifill', 'iline', 'iwidth'];
   }
   var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var enter = async function (hash, btn) {   // the page opened anew, in edit mode
-    await page.goto('about:blank'); await page.goto(base + '#' + hash, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     await page.waitForTimeout(1500);
     if (!(await page.$('#m2-editwin button[data-make]:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin button[data-make]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2500);

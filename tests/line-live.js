@@ -6,6 +6,7 @@
 // a slant (about 15 degrees). Checked on the drawn path's two ends against the nodes' boxes on screen, 2 px tolerance.
 // GraphML maps have no palette, so no line is drawn there. Nothing is saved (no token). No script error.
 //   node tests/line-live.js [base address] [--local]   (--local: the working tree's editor and renderers routed in)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var path = require('path'), fs = require('fs'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
@@ -41,7 +42,7 @@ var MAPS = [['test-glycolysis-sbgn', 'macromolecule', 'production'], ['test-glyc
 
   for (var M of MAPS) {
     var h = M[0];
-    await page.goto('about:blank'); await page.goto(base + '#' + h, { waitUntil: 'load' });
+    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin button[data-make="' + M[1] + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(3000);

@@ -8,6 +8,7 @@
 // GraphML, SBGN-ML.
 // Each copy is written into its group's folder inside the folder (own.js diskSync).
 //   node tests/gh-to-folder.js [base address] [viewer folder: its editor served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -60,7 +61,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   };
   var askOff = async function () { await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('#m2-ed-gh-off', { state: 'visible', timeout: 30000 }); await page.click('#m2-ed-gh-off'); await page.waitForSelector('.m2-ask', { timeout: 10000 }); };
 
-  await page.goto(base + '#test-colour-test', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-colour-test'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   await open(); await list();
   var before = await ids();

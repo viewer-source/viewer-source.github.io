@@ -7,6 +7,7 @@
 // added to the file): since b2816439 the versions are joined, not written over: GitHub's change and the new move both
 // in the file saved, silently, as the two changed different items.
 //   node tests/save-failed.js <base address> <clone of the site's data repository>
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -61,7 +62,7 @@ if (!data) { console.log('usage: node tests/save-failed.js <base address> <clone
   };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await page.waitForTimeout(1500);
   await edit();
   var t0 = await now();

@@ -2,6 +2,7 @@
 // the map the list shows as chosen (an address of a map no longer listed opens another map, which would otherwise be
 // tested under the wrong name), or a file from the test set added by Add map from file, as a person outside adds one.
 // The format is read from the map shown (its extension in the list), never from the address.
+var mapAddr = require('./map-id.js');
 var path = require('path'), fs = require('fs'), os = require('os');
 var FORMAT = { '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.graphml': 'GraphML' };
 // the map the list shows as chosen: { id, name, ext, format }
@@ -14,7 +15,7 @@ async function shown(page) {
 }
 // a site map by its address; throws when the list shows another map
 async function byAddress(page, base, id) {
-  await page.goto(base + '#' + id, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' });
   await page.waitForSelector('#m2-list .m2-item.m2-on', { state: 'attached', timeout: 30000 });   // the list may be behind the Edit window
   var s = await shown(page);
   if (!s || s.id !== id) throw new Error('asked for the map ' + id + ', the list shows ' + (s ? s.id + ' (' + s.name + s.ext + ')' : 'none') + ': not listed any more?');

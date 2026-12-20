@@ -11,6 +11,7 @@
 // connection back sends at once, and the map opens from GitHub's new version; G the map open in the editor sent when the
 // connection is back; I another tab's newer text sent, not this tab's older one; J the token pasted again sends what
 // waits; H no token: nothing sent when the connection comes back.
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -95,7 +96,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   var cloud = function () { return page.$('#m2-list .m2-map[data-id="' + ID + '"] .m2-cloud').then(function (x) { return !!x; }); };
   var box = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-outbox'); q.onupgradeneeded = function () { q.result.createObjectStore('saves'); }; q.onsuccess = function () { var g = q.result.transaction('saves').objectStore('saves').getAll(); g.onsuccess = function () { var o = {}; g.result.forEach(function (r) { o[r.id] = r; }); q.result.close(); res(o); }; }; q.onerror = function () { res({}); }; }); }); };
   var load = async function () {
-    await page.goto(base + '#' + ID, { waitUntil: 'load' }).catch(function () {});
+    await page.goto(await mapAddr.url(base + '#' + ID), { waitUntil: 'load' }).catch(function () {});
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
   };
   var reload = async function () { await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(4000); };

@@ -7,6 +7,7 @@
 //   node tests/rules-agree.js [address] [viewer folder: its editor and renderers served in place of the page's] [out.json]
 // It lists and exits 0; with --check it exits 1 on any question answered differently: since drawing and dragging ask the
 // table (plan 3 step 6, item 6) every question should agree, and tests/run-browser.sh runs it so.
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
@@ -31,7 +32,7 @@ var url = args[0] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', lo
     await page.mouse.move(B[0] + B[2] / 2, B[1] + B[3] / 2, { steps: 12 }); await page.waitForTimeout(150); await page.mouse.up(); await page.waitForTimeout(1000);
     await page.keyboard.press('Escape');
   };
-  await page.goto(url, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.click('.m2-ri[data-win="edit"]');

@@ -16,6 +16,7 @@
 //   node tests/new-folder-anywhere.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (the page's changes since REV,
 // default HEAD), as tests/website-delete-next.js
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -92,7 +93,7 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
     return page;
   };
   var page = await mk();
-  var load = async function (h) { start(); await page.evaluate(function () { localStorage.removeItem('atlas-bin-pending'); localStorage.removeItem('atlas-gh-groups'); }).catch(function () {}); await page.goto('about:blank'); await page.goto(base + Q + '#' + h, { waitUntil: 'load' }); await page.waitForTimeout(6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
+  var load = async function (h) { start(); await page.evaluate(function () { localStorage.removeItem('atlas-bin-pending'); localStorage.removeItem('atlas-gh-groups'); }).catch(function () {}); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await page.waitForTimeout(6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var tab = function () { return page.evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'); return t ? t.getAttribute('data-space') : ''; }); };
   var toTab = async function (s) { if ((await tab()) !== s) { await page.click('.m2-space-sw [data-space="' + s + '"]'); await page.waitForTimeout(2000); } };
   var labels = function () { return page.$$eval('.m2-cx[role="menu"] > button', function (l) { return l.map(function (x) { return x.firstChild ? x.firstChild.textContent.trim() : ''; }); }); };

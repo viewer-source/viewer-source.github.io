@@ -8,6 +8,7 @@
 // ticked: no Tag in the palette. Read from the SBGN-ML text the editor would save. Nothing is saved (no token). No
 // script error.
 //   node tests/tags-live.js [address] [viewer folder: its editor and renderers served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', local = process.argv[3];
@@ -44,7 +45,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
     await page.mouse.move(to[0], to[1], { steps: 10 }); await page.waitForTimeout(150); await page.mouse.up(); await page.waitForTimeout(1500);
   };
   var undo = async function () { await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
-  await page.goto(url, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });

@@ -10,6 +10,7 @@
 //   3. The build caught up (the record's file is the build's): the build's picture, and the record let go.
 // The build's picture is served with PFKFB2 red, as before the save; no GitHub token.
 //   node tests/kept-public-reload.js [base address]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var ADDR = '#hw4gvp/glycolysis', OWN = 'glycolysis-2-celldesigner', PUB = 'glycolysis', MARK = '#0a7b3e';
@@ -32,7 +33,7 @@ var ADDR = '#hw4gvp/glycolysis', OWN = 'glycolysis-2-celldesigner', PUB = 'glyco
       if (a) { var all = {}; all[a.key] = a.rec; localStorage.setItem('atlas-edit-kept', JSON.stringify(all)); }
     }, rec);
     var seen = [];
-    page.goto(base + ADDR).catch(function () {});
+    page.goto(await mapAddr.url(base + ADDR)).catch(function () {});
     for (var i = 0; i < 100; i++) {
       await page.waitForTimeout(30);
       var s = await page.evaluate(async function () {

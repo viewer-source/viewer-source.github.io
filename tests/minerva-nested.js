@@ -14,6 +14,7 @@
 //   6. A group of the reader's packed once (no zip opened in it): its first map marked top level; renamed, the mark
 //      stays; undone.
 //   node tests/minerva-nested.js [base address] [--local]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), zlib = require('zlib'), clip = require('./lib/clip.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -59,7 +60,7 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
     ok('   ' + sel.replace(/^.*data-group="([^"]+)".*$/, '$1') + ': manifest.xml and .minervaignore in the zip', arc.every(function (x) { return all.indexOf(x) >= 0; }), all.join(' | '));
     return all.filter(function (x) { return arc.indexOf(x) < 0; });
   };
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await page.reload({ waitUntil: 'load' }); await ready();
 

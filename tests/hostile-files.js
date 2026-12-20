@@ -7,6 +7,7 @@
 // strict policy as Report-Only (nothing blocked), every violation is collected, and the policy the page would need
 // is printed with the counts behind each source. Printed, not checked.
 //   node tests/hostile-files.js <clone of the site's data repository> [base address] [viewer folder: its editor and renderers served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');   // BROWSER=webkit or firefox: the same test in another engine
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -86,7 +87,7 @@ function sbgnml() {
     ok(when + ': nothing ran', !r.ran && !said.length, r.ran ? 'ran: ' + r.ran : said.join(' | '));
     ok(when + ': no live handler or script in the page', !r.hits.length, r.hits.slice(0, 4).join(', '));
   };
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);

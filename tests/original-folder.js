@@ -4,6 +4,7 @@
 // this browser's own record is gone. The folder is played by the browser's private file system (navigator.storage),
 // handed out by showDirectoryPicker. Nothing is saved to the site.
 //   node tests/original-folder.js [base address] [viewer folder: its editor served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -30,7 +31,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     await page.waitForSelector(F, { state: 'visible', timeout: 30000 });
     await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return n && n.svg; }, null, { timeout: 30000 }); await page.waitForTimeout(2000);
   };
-  await page.goto(base + '?style=default-edit#test-tag-celldesigner', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '?style=default-edit#test-tag-celldesigner'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-where-asked', '1'); localStorage.setItem('atlas-keep-active', '{"ms":600000}'); });   // the bar's ten minutes reached   // where maps are saved: answered (tests/first-visit.js asks it)
   await page.reload({ waitUntil: 'load' }); await open();
   var p0 = await paint();

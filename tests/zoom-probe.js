@@ -4,6 +4,7 @@
 // Glycolysis (GraphML), edit mode. Prints the numbers; fails when a click on a node's drawn centre selects another or
 // none, or when the zoom an element reports differs from the one its boxes show.
 //   node tests/zoom-probe.js [base address]      BROWSER=webkit or firefox: the same in another engine
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];
 var base = process.argv[2] || 'https://viewer-source.github.io/', bad = 0;
@@ -12,7 +13,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   var b = await engine.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } });
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); });
-  await page.goto(base + '#' + (process.env.MAP || 'test-glycolysis-graphml'), { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#' + (process.env.MAP || 'test-glycolysis-graphml')), { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500);
   await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(1500);

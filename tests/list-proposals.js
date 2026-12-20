@@ -18,6 +18,7 @@
 //       visitor's copy of a site folder: a folder of their own with as many maps, undone.
 //   Every write sound. No script error.
 //   node tests/list-proposals.js [base address] [--local]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -144,7 +145,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   };
   var page = await mk();
   var listUp = async function (p) { p = p || page; if (!(await p.$('#m2-list .m2-map:visible'))) await p.click('.m2-ri[data-win="list"]'); await p.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
-  var reload = async function (h, p) { p = p || page; await p.goto('about:blank'); await p.goto(base + Q + '#' + h, { waitUntil: 'load' }); await p.waitForTimeout(6000); await listUp(p); };
+  var reload = async function (h, p) { p = p || page; await p.goto('about:blank'); await p.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await p.waitForTimeout(6000); await listUp(p); };
   var load = async function (h) { start(); await page.evaluate(function () { ['atlas-bin-pending', 'atlas-gh-groups', 'atlas-places', 'atlas-space-last'].forEach(function (k) { localStorage.removeItem(k); }); }).catch(function () {}); await reload(h); };
   var tab = function (p) { return (p || page).evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'); return t ? t.getAttribute('data-space') : ''; }); };
   var toTab = async function (s, p) { p = p || page; if ((await tab(p)) !== s) { await p.click('.m2-space-sw [data-space="' + s + '"]'); await p.waitForTimeout(2000); } };
@@ -290,7 +291,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   var vrow = await vp.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return [x.dataset.id, x.getAttribute('data-group') || '']; }); });
   var vlast = vrow[vrow.length - 1];
   var vl = await linkOf(R(vlast[0]), vp);
-  var fresh = await mk(true); await fresh.goto('about:blank'); await fresh.goto(vl, { waitUntil: 'load' }); await fresh.waitForTimeout(6000);
+  var fresh = await mk(true); await fresh.goto('about:blank'); await fresh.goto(await mapAddr.url(vl), { waitUntil: 'load' }); await fresh.waitForTimeout(6000);
   if (!(await fresh.$('#m2-list .m2-map:visible'))) await fresh.click('.m2-ri[data-win="list"]').catch(function () {});
   await fresh.waitForTimeout(1000);
   ok('P2. a visitor\'s Copy link opens that map in a fresh browser', (await lit(fresh)) === vlast[0], vl + ' -> ' + (await lit(fresh)));

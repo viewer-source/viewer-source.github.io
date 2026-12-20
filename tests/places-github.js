@@ -16,8 +16,8 @@
 //  11. A folder dragged among the top level (Other before Private work): its row's position; the headings in the file's order.
 //  12. Copy link on Private work: #<its ID> alone (book Map identity, The address is the ID alone).
 //  13. Private work renamed Work renamed, the link opened: one of its maps shown at the map's own address, its heading open.
-//  14. Box/Moved moved out of Box, its link with stale words (#folder=<ID>/old-words): Private four shown.
-//  15. An old path link (#folder=Moved) still opens Moved's map.
+//  14. Box/Moved moved out of Box, its link (#<its ID>): Private four shown.
+//  15. An old path link (#folder=Moved) is not read (book Map identity, The address is the ID alone): said under the title.
 //   No script error.
 //   node tests/places-github.js [base address] [--local]
 require('./lib/side-left.js');
@@ -219,13 +219,14 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   var sh = await openLink('pw0000');
   ok('13. its map shown at its own address, in Work renamed', /^priv-/.test(sh[0]) && sh[1] === 'Work renamed', sh.join(' | '));
   // 14.
-  await openLink('folder=bm0000');   // Box opened (the link to Work renamed closed the others)
+  await openLink('bm0000');   // Box opened (the link to Work renamed closed the others)
   ok('14. Move out of this folder on Box/Moved', await menu(G('Box/Moved'), ['Move out of this folder'])); await settle();
-  sh = await openLink('folder=bm0000/old-words');
+  sh = await openLink('bm0000');
   ok('14. Private four shown, in Moved', sh[0] === 'priv-four' && sh[1] === 'Moved', sh.join(' | '));
   // 15.
   sh = await openLink('folder=Moved');
-  ok('15. an old path link opens Moved', sh[0] === 'priv-four', sh.join(' | '));
+  var said15 = await page.$eval('#m2-mapid', function (x) { return x.hidden ? '' : x.textContent; }).catch(function () { return ''; });
+  ok('15. an old path link not read, said', said15 === 'No map named folder=Moved.', said15 + ' | ' + sh.join(' | '));
   // 8.
   watch();
   ok('8. every write read with no problem (' + writes + ' writes)', writes > 0 && sound === 0, rows().problems.join('; '));

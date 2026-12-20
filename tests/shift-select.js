@@ -7,6 +7,7 @@
 // it (these maps have no compartment), then Shift with a drag from the compartment's inside round the protein: the
 // protein selected, the compartment not, nothing moved. Nothing is saved (no token). No script error.
 //   node tests/shift-select.js [base address]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
@@ -66,7 +67,7 @@ var MAPS = [['test-glycolysis-sbgn', 'compartment', 'macromolecule'], ['test-gly
 
   for (var M of MAPS) {
     var h = M[0];
-    await page.goto('about:blank'); await page.goto(base + '#' + h, { waitUntil: 'load' });
+    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-n]').length > 0; }, null, { timeout: 30000 }); await page.waitForTimeout(3000);

@@ -9,6 +9,7 @@
 // The folder is played by the browser's private file system, GitHub by tests/lib/gh-mock.js. The Website tab's rows
 // (public versions) offer no Delete map: tests/spaces.js, 6.
 //   node tests/delete-editing.js [base address] [viewer folder: its editor served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var { chromium } = require('playwright'), path = require('path');
@@ -46,7 +47,7 @@ var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
     var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await page.waitForTimeout(300); await page.click('.m2-cx button:text-is("' + item + '")'); };
     var mineTab = async function () { var t = await page.$('.m2-space-sw button[data-space="mine"][aria-pressed="false"]'); if (t) { await t.click(); await page.waitForTimeout(800); } };
     var openBin = async function () { var h = await page.$('#m2-list .m2-bin.m2-shut'); if (h) { await h.click(); await page.waitForTimeout(300); } };
-    var load = async function (h) { await page.goto(base + '#' + h, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); };
+    var load = async function (h) { await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); };
     var editOn = async function () { await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('.m2-editing', { timeout: 30000 }); await page.waitForTimeout(2500); };
     var move = async function () { await page.mouse.click(700, 500); await page.keyboard.press(mod + '+a'); await page.waitForTimeout(200); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150); };
     var folderFiles = function () { return page.evaluate(async function () { var out = []; var d = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps', { create: true }); async function walk(h, pre) { for await (var [n, x] of h.entries()) { if (x.kind === 'file') out.push(pre + n); else if (n !== '.viewer') await walk(x, pre + n + '/'); } } await walk(d, ''); return out; }); };

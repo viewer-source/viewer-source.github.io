@@ -5,6 +5,7 @@
 // unticked by default), a process takes a second catalysis, an empty set a second consumption. Ticked: each of these refused, the lines the map holds kept, Process Description only pale and in force with its tick kept; Cmd+Z
 // unticks it again. Nothing is saved (no token).
 //   node tests/strict-sbgn.js [address] [viewer folder: its editor and renderers served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 require('./lib/notation-open.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -31,7 +32,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
     return (await arcs()) - n0;
   };
   var box = function (c) { return page.evaluate(function (c) { var d = document.querySelector('#m2-editwin ' + c), i = d.querySelector('input'); return { shown: !d.hidden, on: i.checked, off: i.disabled, pale: d.classList.contains('m2-ed-poff') }; }, c); };
-  await page.goto(url, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-palette'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.click('.m2-ri[data-win="edit"]');

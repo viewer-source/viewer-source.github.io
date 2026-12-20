@@ -6,6 +6,7 @@
 //   3. A site map moved by Cut and Paste into Project, a group of the reader's that only holds Project/Sub: in Project in the
 //      list, its page not given "Project".
 //   node tests/group-token.js [base address] [--local]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
 var { chromium } = require('playwright'), path = require('path'), clip = require('./lib/clip.js');
@@ -39,7 +40,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
     await wait(500);
   };
-  await page.goto(base + '#test-colour-test', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-colour-test'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-show-hidden', '1'); localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-mine-groups', JSON.stringify(['Mine', 'Project/Sub'])); });
   await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await wait(4000);
   await list();

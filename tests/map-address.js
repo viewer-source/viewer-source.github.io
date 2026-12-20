@@ -4,7 +4,7 @@
 //   1. Private one opened from the list: the address #<its ID>, the line under the title ID <its ID>.
 //   2. Renamed (Rename map): the address the same; its page's map-id unchanged.
 //   3. Moved into Other (Cut, Paste): the address the same.
-//   4. Its old address, the file name (#priv-one), opens it and becomes #<its ID>.
+//   4. Its old address, the file name (#priv-one), is not read: Private one not opened, the line under the title naming the address.
 //   5. Opened afresh by #<its ID> after a reload: Private one, the GitHub tab.
 //   6. Make a copy: the new page in GitHub has a map-id of its own (six characters, not Private one's, no folder's);
 //      the copy opened: #<the copy's ID>, ID <the copy's ID> under its title.
@@ -158,8 +158,9 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   await page.click(M('priv-two')); await wait(1500);
   await page.evaluate(function () { location.hash = 'priv-one'; }); await wait(2500);
   var on4 = await page.$eval('#m2-list .m2-map.m2-on', function (x) { return x.getAttribute('data-id'); }).catch(function () { return null; });
-  ok('4. #priv-one opens Private one', on4 === 'priv-one', on4);
-  ok('4. the address becomes #<its ID>', (await cur()) === MID, await cur());
+  ok('4. #priv-one does not open Private one', on4 !== 'priv-one', on4);
+  var said4 = await page.$eval('#m2-mapid', function (x) { return x.hidden ? '' : x.textContent; }).catch(function () { return ''; });
+  ok('4. "No map named priv-one." under the title', said4 === 'No map named priv-one.', said4);
   // 5.
   await page.evaluate(function () { location.hash = ''; }); await page.reload({ waitUntil: 'load' });
   await page.goto(base + '#' + MID, { waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-map', { state: 'attached', timeout: 30000 }); await wait(6000);

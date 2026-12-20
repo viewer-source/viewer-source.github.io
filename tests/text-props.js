@@ -4,6 +4,7 @@
 // (names white in its file) a white name shows #ffffff and stays white after another row is changed. A process has
 // neither. Nothing is saved (no token). No script error.
 //   node tests/text-props.js [viewer folder: its editor and renderers served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var local = process.argv[2], BASE = 'https://viewer-source.github.io/';
@@ -32,7 +33,7 @@ var local = process.argv[2], BASE = 'https://viewer-source.github.io/';
     await page.mouse.click(P[0], P[1]); await page.waitForTimeout(500);
   };
   var open = async function (hash) {
-    await page.goto(BASE + '#' + hash, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(3000); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+    await page.goto(await mapAddr.url(BASE + '#' + hash), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(3000); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     if (!(await page.$('#m2-editwin button[data-make="compartment"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin button[data-make="compartment"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
   };

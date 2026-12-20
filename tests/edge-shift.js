@@ -3,11 +3,12 @@
 // a move past the edge left a shift pending; undo and redo across those shifts keep the map still; no negative place in
 // the file. On Glycolysis (SBGN-ML) a node moved past the edge, undone and redone, the map still. Nothing is saved.
 //   node tests/edge-shift.js [viewer folder: its editor served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var local = process.argv[2];
 async function sbgn(page, ok) {   // a node moved past the edge on an SBGN-ML map, undone and redone
-  await page.goto('https://viewer-source.github.io/#test-glycolysis-sbgn', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url('https://viewer-source.github.io/#test-glycolysis-sbgn'), { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await page.waitForTimeout(1500);
   if (!(await page.$('#m2-editwin button[data-make]:visible'))) await page.click('.m2-ri[data-win="edit"]');
@@ -35,7 +36,7 @@ async function sbgn(page, ok) {   // a node moved past the edge on an SBGN-ML ma
     await page.route('**/editor/editor.js*', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }));
   }
   page.on('pageerror', e => console.log('ERR', e.message));
-  await page.goto('https://viewer-source.github.io/#test-glycolysis-celldesigner', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url('https://viewer-source.github.io/#test-glycolysis-celldesigner'), { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:COMPARTMENT"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="cd:COMPARTMENT"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(2000);

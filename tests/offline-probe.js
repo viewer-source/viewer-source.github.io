@@ -3,6 +3,7 @@
 // fails every request to it as a lost connection would (route.abort), "refused" answers 401. Part T: with a token.
 // Part F: no token, a folder (the browser's private file system), the whole browser offline (context.setOffline).
 //   node tests/offline-probe.js [base address] [T|F]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -92,7 +93,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     T.groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { var g = x.previousElementSibling; while (g && !g.classList.contains('m2-grp') && !g.classList.contains('m2-group') && !g.classList.contains('m2-bin')) g = g.previousElementSibling; return g ? g.textContent.trim() : '(top)'; }).catch(function () { return '(gone)'; }); };
     T.hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
     T.load = async function (h) {
-      await page.goto(base + '#' + (h || 'test-glycolysis-graphml'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
+      await page.goto(await mapAddr.url(base + '#' + (h || 'test-glycolysis-graphml')), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
       await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
     };
     T.rename = async function (sel, to) {

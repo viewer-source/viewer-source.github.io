@@ -6,6 +6,7 @@
 // elsewhere meanwhile is joined with them by element, as after a lost connection (a clash or a file that cannot be joined: GitHub's version kept beside as the other version, said in a window). GitHub is played by this script. On the root page, the
 // tag map (CellDesigner).
 //   node tests/gh-disconnect.js [base address] [viewer folder: its editor served in place of the page's] [clone of the data repository]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -71,7 +72,7 @@ var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g)
     await page.waitForSelector('.m2-ask-tin', { state: 'visible', timeout: 10000 }); await page.fill('.m2-ask-tin', 'test-token'); await page.keyboard.press('Enter');
     await page.waitForTimeout(6000); await page.click('.m2-ask-ok').catch(function () {}); await page.waitForTimeout(1500);
   };
-  await page.goto(base + '#test-tag-celldesigner', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-tag-celldesigner'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });

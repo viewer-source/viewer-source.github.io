@@ -2,6 +2,7 @@
 // to that entity in the SBGN-ML text, one undo step; its tag end dragged elsewhere and its entity end onto a process stay
 // where they are (an end let go there goes back onto its own node, a port move of its own). On Testing Glycolysis SBGN-ML, a tag and two macromolecules made. Nothing is saved (no token).
 //   node tests/tag-line-move.js [address] [viewer folder: its editor served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', local = process.argv[3];
@@ -29,7 +30,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
     await page.mouse.move(sq[0], sq[1]); await page.mouse.down(); await page.mouse.move(sq[0] + 10, sq[1] + 10, { steps: 4 }); await page.mouse.move(to[0], to[1], { steps: 12 });
     await page.waitForTimeout(200); await page.mouse.up(); await page.waitForTimeout(1500); await page.keyboard.press('Escape');
   };
-  await page.goto(url, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.click('.m2-ri[data-win="edit"]');

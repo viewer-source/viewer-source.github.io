@@ -13,6 +13,7 @@
 //   7. A click (plain or with Shift) on a group's heading selects the folder: the heading lit, its first map shown with its row
 //      unlit, the arrow in its middle; Cmd+Delete then deletes the folder, Cmd+Z brings it back.
 //   node tests/delete-group.js [base address] [--local]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), SL = require('./lib/site-list.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -114,7 +115,7 @@ function viewerHunks() {
   var mineTab = function () { return tab('mine'); };
   var openBin = async function () { if (/shut/.test(await head())) { await page.click('#m2-list .m2-bin'); await page.waitForTimeout(300); } };
   var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
-  var load = async function (h) { await page.goto(base + '#' + (h || 'test-glycolysis-graphml'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // the same address with its # alone is no reload
+  var load = async function (h) { await page.goto(await mapAddr.url(base + '#' + (h || 'test-glycolysis-graphml')), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // the same address with its # alone is no reload
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); };
   var title = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-name', function (x) { return x.textContent; }).catch(function () { return null; }); };
 

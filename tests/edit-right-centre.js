@@ -3,6 +3,7 @@
 // The SBGN-ML colour test is a file of the test set, added by Add map from file before the token is set (with a token
 // the file would go to GitHub and get no address of this browser).
 //   node tests/edit-right-centre.js [base address] --data=<clone of the site's data repository> [--local]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var pos = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
@@ -75,7 +76,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   for (var i = 0; i < others.length; i++) others[i] = await OM.resolve(page, base, others[i]);   // test-set names to their addresses here
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.removeItem('atlas-info-side'); });
   var id = process.env.MAP || 'test-glycolysis-graphml';
-  await page.goto(base + '#' + id, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
   var a = await off();
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);

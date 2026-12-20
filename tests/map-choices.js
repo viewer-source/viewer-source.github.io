@@ -4,6 +4,7 @@
 // a recolour undone shows the map as it is again. CellDesigner and SBGN-ML. Nothing is saved (no token).
 // The SBGN-ML colour test is a file of the test set, added by Add map from file before the test starts.
 //   node tests/map-choices.js [base address] [viewer folder: its editor served in place of the page's] --data=<clone of the data repository>
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var chromium = require('playwright').chromium, fs = require('fs'), path = require('path'), OM = require('./lib/open-map.js'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -28,7 +29,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   await page.waitForSelector(F, { state: 'visible', timeout: 30000 }); await page.waitForTimeout(2000);
   var val = function (sel) { return page.$eval(sel, function (e) { return e.firstChild.textContent; }); };
   var open = async function (id) {
-    await page.evaluate(function (h) { location.hash = h; }, id);
+    await page.evaluate(function (h) { location.hash = h; }, await mapAddr.hash(page, id));
     await page.waitForFunction(function (h) { var n = window.m2EditNow && window.m2EditNow(); return n && n.id === h && n.text && n.text.length > 100; }, id, { timeout: 30000 });   // by the editor's map id: a website map's address is its short ID and public name
     await page.waitForTimeout(3000);
   };

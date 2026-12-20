@@ -1,6 +1,7 @@
 // Download as MINERVA zip while one is being made (own.js packItem): the menu item greyed and saying so, in place of the
 // pop-up it gave before; back to itself once the zip is downloaded. No token, a demo map.
 //   node tests/minerva-busy.js [base address] [viewer folder: its editor served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
@@ -10,7 +11,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   if (local) { var ed = require('./editor-now.js')(local); await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); }); }
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { if (d.type() !== 'beforeunload') said.push(d.message()); d.dismiss().catch(function () {}); });
-  await page.goto(base + '#test-colour-test', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-colour-test'), { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="list"]', { timeout: 30000 }); await page.waitForTimeout(3000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   var row = '#m2-list .m2-map[data-id="test-colour-test"]';

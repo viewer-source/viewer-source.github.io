@@ -3,6 +3,7 @@
 //   node tests/list-reload.js [address] [--local]
 // --local: the viewer of the working tree routed into the live page (the page's changes since REV, default HEAD;
 // build the editor first)
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
 var url = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -34,7 +35,7 @@ function viewerHunks() {
       return { top: box.scrollTop, y: on ? Math.round(on.getBoundingClientRect().top - box.getBoundingClientRect().top) : null, name: on && on.textContent.trim() };
     });
   };
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-on', { timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-on', { timeout: 30000 }); await page.waitForTimeout(1500);
   // the shown map near the list's top
   await page.evaluate(function () { var box = document.getElementById('m2-list'), on = box.querySelector('.m2-on'); box.scrollTop += on.getBoundingClientRect().top - box.getBoundingClientRect().top - 40; });
   await page.waitForTimeout(300);
@@ -43,7 +44,7 @@ function viewerHunks() {
   var c = await where();
   ok('the list kept over a reload', Math.abs(a.top - c.top) <= 2 && Math.abs(a.y - c.y) <= 2, JSON.stringify(a) + ' -> ' + JSON.stringify(c));
   // a new visit (not a reload) still shows the map in view as before
-  await page.goto('about:blank'); await page.goto(url, { waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-on', { timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.goto('about:blank'); await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-on', { timeout: 30000 }); await page.waitForTimeout(1500);
   var d = await where(), h = await page.evaluate(function () { return document.getElementById('m2-list').clientHeight; });
   ok('a new visit: the shown map in sight', d.y >= 0 && d.y < h, JSON.stringify(d));
   // after the reload, arrow keys move on as before (the list follows the map again)

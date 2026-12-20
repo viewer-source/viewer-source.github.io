@@ -7,6 +7,7 @@
 // each node's centre (GraphML maps have no Properties: there the selection alone is checked). Maps: Testing
 // Glycolysis (SBGN-ML), Glycolysis (CellDesigner), Glycolysis (GraphML). Nothing is saved (no token). No script error.
 //   node tests/select-kind.js [base address] [--local]   (--local: the working tree's editor and renderers routed in)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var path = require('path'), fs = require('fs'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
@@ -26,7 +27,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var open = async function (hash) {
-    await page.goto('about:blank'); await page.goto(base + '#' + hash, { waitUntil: 'load' });
+    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await page.waitForTimeout(3000);

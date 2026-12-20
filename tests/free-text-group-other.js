@@ -1,6 +1,7 @@
 // The free texts' group hooks on maps with no free text (core.js ownGroup), live: on a GraphML and an SBGN-ML map a node
 // selected, dragged and nudged by the arrows with no page error, the file changed, one undo back.
 //   node tests/free-text-group-other.js [base address] [--local]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0;
@@ -12,7 +13,7 @@ var MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
     var page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage(), errs = [];
     page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.dismiss());
     if (local) { var ed = require(here + '/tests/editor-now.js')(here); await page.route(/\/editor\/editor\.js/, r => r.fulfill({ contentType: 'application/javascript', body: ed })); }
-    await page.goto(base + '#' + id, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+    await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(6000);
     var t0 = await page.evaluate(() => window.m2EditNow().text);
     var P = await page.evaluate(() => { var e = Array.prototype.find.call(document.querySelectorAll('#m2-img [data-n]'), x => { var r = x.getBoundingClientRect(); return r.width > 20 && r.width < 200; }), r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });

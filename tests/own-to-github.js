@@ -11,6 +11,7 @@
 //      5b. Make a copy of it: the copy committed at once.
 //   6. Disconnected while editing: the moves kept in this browser; the page opened connected again sends them.
 //   node tests/own-to-github.js [base address] [viewer folder: its editor served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -88,7 +89,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
 
   // 1. made without a token, sent once a token is in
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500);
   await listMenu('New SBGN-ML map'); await palette();
   ok('1. no token: the new map kept in this browser, nothing on GitHub', commits === 0 && (await recs()).length === 1 && !(await recs())[0].site);
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
@@ -162,7 +163,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
 
   // 6. Work in this browser while editing (the switch window): the maps copied here, the move made next kept in this
   // browser on the map's copy; Work on GitHub with the token again sends it to the map's file (own.js moveBack)
-  await page.goto(base + '#' + id4, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
+  await page.goto(await mapAddr.url(base + '#' + id4), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
   await edit();
   var path4 = ((await recs()).filter(function (r) { return r.id === id4; })[0] || {}).path;
   await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300); await page.click('.m2-ask-yes');

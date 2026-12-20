@@ -15,6 +15,7 @@
 //  10. fg-a deleted: its file in Deleted/; restored: back in Box/.
 //  11. Delete folder Box: both files in Deleted/, Box gone; undone: back in Box/.
 //   node tests/folder-groups.js [base address] [--local]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');
@@ -75,13 +76,13 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   };
 
   // 1. the folder read with its folders inside
-  await page.goto(base + '?style=default-edit', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '?style=default-edit'), { waitUntil: 'load' });
   await page.evaluate(function () {
     localStorage.clear(); localStorage.setItem('atlas-show-hidden', '1'); localStorage.setItem('atlas-where-asked', '1'); localStorage.setItem('atlas-keep-active', '{"ms":600000}');
     return navigator.storage.getDirectory().then(function (r) { return r.removeEntry('fg-maps', { recursive: true }).catch(function () {}); });
   });
   await put({ 'Project/Sub/fg-a.xml': MAP, 'Project/Notes/readme.xml': '<notes>not a map</notes>' });
-  await page.goto(base + '?style=default-edit#test-tag-celldesigner', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '?style=default-edit#test-tag-celldesigner'), { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await wait(3000);
   await edit();
   await M.chooseFolder(page); await wait(4000);

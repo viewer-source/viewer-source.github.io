@@ -7,6 +7,7 @@
 // CellDesigner (Testing Glycolysis): a click on a reactant's box selects its line, a drag is not done, says nothing and changes
 // nothing, Delete then takes out the number (not the line). Nothing is saved (no token). No script error.
 //   node tests/cardinality-drag.js [base address] [viewer folder: its editor and renderers served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -24,7 +25,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(1200); };
   var shown = function (k) { return page.$eval('#m2-ed-' + k, function (f) { return !f.closest('tr').hidden && !f.closest('[hidden]') ? f.value : null; }).catch(function () { return null; }); };
   var open = async function (hash, mark) {
-    await page.goto('about:blank'); await page.goto(base + '#' + hash, { waitUntil: 'load' });
+    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin button[data-make="' + mark + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);

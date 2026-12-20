@@ -17,6 +17,7 @@
 // answered 502); --file: the map's text
 // to start from (default the data repository's test-maps/kept-for-tests/pdh-compartments-celldesigner.xml, played as maps/pdh-celldesigner.xml); a .sbgn file is played as an SBGN-ML map of the
 // owner's (the examples' extra/pdh-graphml/pdh-graphml.sbgn), its leftmost glyph moved
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var fs = require('fs'), path = require('path'), crypto = require('crypto'), { chromium } = require('playwright'), editorNow = require('./editor-now.js');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, pos = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
@@ -91,7 +92,7 @@ var COMP = comps.filter(function (c) { return c[0] !== 'ca_n0'; }).sort(function
   var place = function (c) { return page.evaluate(function (o) { var c = o.c, re = o.re; var t = window.m2EditNow().text; if (o.sb) { var g = new DOMParser().parseFromString(t, 'text/xml').querySelector('glyph[id="' + c + '"]'), b = g && [].filter.call(g.children, function (x) { return x.localName === 'bbox'; })[0]; return b ? b.getAttribute('x') + ',' + b.getAttribute('y') : null; } var m = new RegExp(re.replace('ID', c)).exec(t); return m[1] + ',' + m[2]; }, { c: c, re: BOXRE, sb: SB }); };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); });
-  await page.goto(base + '#' + ID, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#' + ID), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('#m2-list .m2-item.m2-on[data-id="' + ID + '"]', { state: 'attached', timeout: 60000 }); await page.waitForTimeout(4000);
   var moves = [[-40, 0], [90, -60], [-50, 50]], lastText = null, leftAt = null, viewShot = await shot();
   for (var k = 0; k < moves.length; k++) {

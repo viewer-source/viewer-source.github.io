@@ -9,6 +9,7 @@
 //   6. A group of the reader's: Cut on its heading, Paste folder on another group: inside it.
 //   No script error, no dialog.
 //   node tests/list-clipboard.js [base address] [--local]   (--local: the working tree's editor and viewer routed in)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
@@ -53,7 +54,7 @@ function viewerHunks() {   // the working tree's changes to the viewer, laid ove
   var named = function (n, g) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, a) { return l.filter(function (x) { return x.querySelector('.m2-name').textContent === a[0] && (x.dataset.group || '') === a[1]; }).map(function (x) { return x.dataset.id; }); }, [n, g]); };
   var key = async function (k) { await page.keyboard.press(MOD + '+' + k); await page.waitForTimeout(2500); };
   var A = 'test-acly-graphml';
-  await page.goto(base + '#' + A, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); await list();
+  await page.goto(await mapAddr.url(base + '#' + A), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); await list();
   var r0 = await row(A), gA = r0[1], name = r0[0];
   var gB = await page.$$eval('#m2-list .m2-group:not(.m2-link-group)', function (l, a) { var x = l.find(function (h) { return h.dataset.group && h.dataset.group !== a && h.dataset.group.indexOf('/') < 0; }); return x ? x.dataset.group : ''; }, gA);
   ok('0. the map in a group, another group to paste into', !!gA && !!gB, gA + ' / ' + gB);

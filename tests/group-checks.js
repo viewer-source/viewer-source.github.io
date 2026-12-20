@@ -11,6 +11,7 @@
 //      menu: its maps and those of the group inside it into Deleted, one undo puts them all back.
 //   6. A page without the editor: a click on a heading's name opens and closes it.
 //   node tests/group-checks.js [base address] [--local]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');
@@ -30,7 +31,7 @@ var SITE = 'CellDesigner samples';   // a site group of one map
   var start = async function (p, ls) {
     await p.goto(base, { waitUntil: 'load' });
     await p.evaluate(function (ls) { localStorage.clear(); localStorage.setItem('atlas-show-hidden', '1'); Object.keys(ls).forEach(function (k) { localStorage.setItem(k, ls[k]); }); }, ls || {});
-    await p.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
+    await p.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
     await p.waitForSelector('.m2-ri[data-win="list"]', { state: 'attached', timeout: 30000 }); await p.waitForTimeout(3000);
     if (!(await p.$('#m2-list .m2-map:visible'))) await p.click('.m2-ri[data-win="list"]');
     await p.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });

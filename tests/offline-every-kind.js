@@ -8,6 +8,7 @@
 //     pictures), one of them drawn; any grey one says Not available offline.
 //   No page error.
 //   node tests/offline-every-kind.js [base address]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), clip = require('./lib/clip.js');
 require('./lib/side-left.js');
 var M = require('./lib/messages.js');
@@ -124,7 +125,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // N: no token, a map added from a file and the Website tab
   console.log('# N: no token, a browser map and a Website-tab map');
   var S2 = {}, N = await mk(false, S2, {}); page = N.page; h = helpers(page);
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
   ok('N a worker controls the page', await h.worker());
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await wait(3000);
   await h.list();

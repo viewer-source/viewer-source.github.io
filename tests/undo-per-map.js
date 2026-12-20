@@ -5,6 +5,7 @@
 // again later: the same. A map whose file changed on GitHub while it was left: its history dropped, Cmd+Z does nothing.
 //   node tests/undo-per-map.js <base address> <clone of the site's data repository> [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/edit-reload.js).
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -90,7 +91,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   for (var mi = 0; mi < maps.length; mi++) {
     var id = maps[mi];
     console.log('-- ' + id + ', Edit window on the right');
-    if (!mi) { await page.goto(base + '#' + id, { waitUntil: 'load' }); await settle(); await page.click('.m2-ri[data-win="edit"]'); await waitEdit(); }
+    if (!mi) { await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await settle(); await page.click('.m2-ri[data-win="edit"]'); await waitEdit(); }
     else await choose(id);   // the page stays (a new # alone does not reload it)
     if (!mi) { await editNode(); await undoKey(); await page.waitForTimeout(5000); }   // the same for the first map (yEd's example has negative places)
     var a0 = await now(); await editNode(); var a1 = await now();
@@ -139,7 +140,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   console.log('-- Edit window on the left');
   await page.evaluate(function () { localStorage.setItem('atlas-info-side', 'left'); });
   var id2 = maps[0];
-  await page.goto(base + '#' + id2, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await settle();
+  await page.goto(await mapAddr.url(base + '#' + id2), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await settle();
   if (await editing()) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800); }
   await page.click('.m2-ri[data-win="edit"]'); await waitEdit();
   var l0 = await now(); await editNode(); var l1 = await now();

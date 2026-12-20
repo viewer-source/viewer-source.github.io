@@ -34,6 +34,7 @@
 //   (Parts numbered by the findings of notes/list-review.md.)
 //   No script error.
 //   node tests/list-review-fixes.js [base address] [--local]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -160,7 +161,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   };
   var page = await mk();
   var listUp = async function (p) { p = p || page; if (!(await p.$('#m2-list .m2-map:visible'))) await p.click('.m2-ri[data-win="list"]'); await p.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
-  var reload = async function (h, p) { p = p || page; await p.goto('about:blank'); await p.goto(base + Q + '#' + h, { waitUntil: 'load' }); await p.waitForTimeout(6000); await listUp(p); };
+  var reload = async function (h, p) { p = p || page; await p.goto('about:blank'); await p.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await p.waitForTimeout(6000); await listUp(p); };
   var load = async function (h) { start(); await page.evaluate(function () { ['atlas-bin-pending', 'atlas-gh-groups', 'atlas-places', 'atlas-space-last'].forEach(function (k) { localStorage.removeItem(k); }); }).catch(function () {}); await reload(h); };
   var tab = function (p) { return (p || page).evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'); return t ? t.getAttribute('data-space') : ''; }); };
   var toTab = async function (s, p) { p = p || page; if ((await tab(p)) !== s) { await p.click('.m2-space-sw [data-space="' + s + '"]'); await p.waitForTimeout(2000); } };
@@ -368,7 +369,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   ok('10. Copy link on it moved: still the site folder\'s ID', new RegExp('#' + fids[vg] + '$').test(l10c), l10c);
   await vp.reload({ waitUntil: 'load' }); await vUp();
   ok('10. the visitor\'s arrangement kept after a reload', (await vHeads()).indexOf(vin + '/Visitor renamed') >= 0);
-  var fresh = await mk(true); await fresh.goto('about:blank'); await fresh.goto(l10c, { waitUntil: 'load' }); await fresh.waitForTimeout(6000);
+  var fresh = await mk(true); await fresh.goto('about:blank'); await fresh.goto(await mapAddr.url(l10c), { waitUntil: 'load' }); await fresh.waitForTimeout(6000);
   var shown = await fresh.evaluate(function () { return (location.hash.match(/^#([a-z0-9]{6})/) || [])[1] || ''; });
   ok('10. the link opened in a fresh browser: a map of ' + vg, idx.some(function (x) { return x.mapId === shown && x.group === vg; }) || idx.some(function (x) { return x.group === vg && (x.mapId || '').indexOf(shown) === 0 && shown; }), shown + ' ' + (await fresh.evaluate(function () { return location.hash; })));
 

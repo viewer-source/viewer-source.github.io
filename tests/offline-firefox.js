@@ -4,6 +4,7 @@
 //   PLAYWRIGHT_BROWSERS_PATH=<folder with Playwright's Firefox> node tests/offline-firefox.js [base address] [--map=<id>]
 // Each run starts from an empty profile. Behind a proxy with its own certificate authority (CA_BUNDLE, a PEM file),
 // the authority is put into that profile with certutil, as Firefox refuses a worker on a site it does not trust.
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { firefox } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 var args = process.argv.slice(2);
@@ -52,7 +53,7 @@ async function run(how, onLine, after) {
   }, onLine === 'true');
   var page = ctx.pages()[0] || await ctx.newPage(), errs = [];
   page.on('pageerror', function (e) { errs.push(e.message); });
-  await page.goto(base + (how === 'address' ? '#' + ID : ''), { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + (how === 'address' ? '#' + ID : '')), { waitUntil: 'load' });
   await page.waitForFunction(function () { return navigator.serviceWorker && navigator.serviceWorker.controller; }, null, { timeout: 30000 }).catch(function () {});
   ok(name + ': a worker controls the page', await page.evaluate(function () { return !!(navigator.serviceWorker && navigator.serviceWorker.controller); }));
   if (how === 'list') {

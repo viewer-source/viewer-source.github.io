@@ -9,6 +9,7 @@
 // inhibitions), which the paste selects with its reactions. Nothing is saved (no token). No script error.
 //   node tests/group-drag.js [base address]      (run from viewer/, after node editor/build.js; OLD=1: the committed editor,
 //   to see a case fail before a change; MAPS=<id>,<id>: those maps only)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
@@ -53,7 +54,7 @@ var ED = process.env.OLD ? require('child_process').execSync('git show HEAD:view
   var D = [60, 40];
 
   for (var h of MAPS) {
-    await page.goto('about:blank'); await page.goto(base + '#' + h, { waitUntil: 'load' });
+    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-n]').length > 0; }, null, { timeout: 30000 }); await page.waitForTimeout(3000);

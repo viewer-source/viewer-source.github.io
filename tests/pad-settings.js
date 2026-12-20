@@ -9,6 +9,7 @@
 // in map units (the protein's Width in Properties against its width on screen), within 1.5. Nothing is saved (no token).
 // No script error.
 //   node tests/pad-settings.js [base address]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
@@ -31,7 +32,7 @@ var MAPS = [['test-glycolysis-sbgn', 'complex', 'macromolecule', 'compartment', 
     var sel = async function (id) { var r = await rect(id); await page.keyboard.press('Escape'); await page.mouse.click((r[0] + r[2]) / 2, r[1] + 4); await page.waitForTimeout(500); };
     var keys = async function (k, n) { for (var j = 0; j < n; j++) await page.keyboard.press(k); await page.waitForTimeout(1800); };
     var unit = async function (id) { await sel(id); var w = parseFloat(await page.inputValue('#m2-ed-w')), r = await rect(id); return (r[2] - r[0]) / w; };
-    await page.goto(base + '#' + h, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
+    await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     var lists = await page.evaluate(function () { var o = function (id) { var s = document.getElementById(id); return [s.value, Array.prototype.map.call(s.options, function (x) { return x.value; }).join(',')]; }; return [o('m2-set-pad-comp'), o('m2-set-pad-cx')]; });
     ok(h + ': Compartments 12 shown, 0 to 64 in steps of 4', lists[0][0] === '12' && lists[0][1] === '0,4,8,12,16,24,32,48,64', JSON.stringify(lists[0]));
     ok(h + ': Complexes repack shown, then 0 to 32', lists[1][0] === 'repack' && lists[1][1] === 'repack,0,4,8,12,16,24,32', JSON.stringify(lists[1]));

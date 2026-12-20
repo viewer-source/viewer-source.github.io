@@ -4,6 +4,7 @@
 // the other, and a side handle dragged, leave it square; a macromolecule keeps Width and Height and its handles still
 // stretch it. Nothing is saved (no token). No script error.
 //   node tests/process-square.js [address] [viewer folder: its editor and edit renderers served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', local = process.argv[3];
@@ -43,7 +44,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   };
   var drag = async function (P, dx, dy) { await page.mouse.move(P[0], P[1]); await page.mouse.down(); await page.mouse.move(P[0] + dx, P[1] + dy, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(2000); };
   var sq = function (q) { return !!q && Math.abs(q[2] - q[3]) < 0.01; };
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="compartment"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="compartment"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
 

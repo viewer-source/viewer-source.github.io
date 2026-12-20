@@ -3,6 +3,7 @@
 // dragged under Below the map is not used (and comes back with Below the map); a taller or shorter browser window is
 // followed; Cmd+Z of the setting gives the same heights back.
 //   node tests/map-full-height.js [base address] [--local]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
 var NOISE = require('./lib/noise.js');
 var args = process.argv.slice(2).filter(function (a) { return a !== '--local'; });
@@ -38,7 +39,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
     });
   }
   var load = async function (first) {
-    if (first) await page.goto(base + '#' + MAP, { waitUntil: 'load' }); else await page.reload({ waitUntil: 'load' });
+    if (first) await page.goto(await mapAddr.url(base + '#' + MAP), { waitUntil: 'load' }); else await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.width && document.getElementById('m2-title').textContent; }, null, { timeout: 30000 });
     await page.waitForTimeout(1500);
   };

@@ -2,6 +2,7 @@
 // a map with SBGN's circles and clone markers opens as its file draws them, also for a browser that had the former
 // Display ticks or the older Generic choice kept (their keys let go on loading).
 //   node tests/notation-allowed.js [base address] [map id]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 (async function () {
@@ -24,7 +25,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
   }
   await page.goto(base, { waitUntil: 'networkidle' });
   await page.evaluate(function () { localStorage.setItem('atlas-hide-binding', 'on'); localStorage.setItem('atlas-hide-clones', 'on'); localStorage.setItem('atlas-sbgn-shapes', 'process'); });
-  await page.goto(base + '#' + both, { waitUntil: 'networkidle' }); await page.reload({ waitUntil: 'networkidle' });
+  await page.goto(await mapAddr.url(base + '#' + both), { waitUntil: 'networkidle' }); await page.reload({ waitUntil: 'networkidle' });
   var p = await picture();
   ok('drawn as the file says, former ticks kept or not (no style put in)', p && !p.blob && /class="sbgn-association"|class="sbgn-dissociation"/.test(p.text) && /class="sbgn-clone"/.test(p.text));
   ok('the former keys let go', (await page.evaluate(function () { return ['atlas-hide-binding', 'atlas-hide-clones', 'atlas-sbgn-shapes'].map(function (k) { return localStorage.getItem(k); }).join(); })) === ',,');

@@ -10,6 +10,7 @@
 //      while over it, C's page says that group, C leaves Order test (as Cut and Paste there).
 //   No script error.
 //   node tests/website-order.js [base address] [--local]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -86,7 +87,7 @@ var page0 = function (title, order, extra) { return '---\ntitle: "' + title + '"
     return page;
   };
   var page = await mk();
-  var load = async function (h, keep) { if (!keep) start(); await page.goto('about:blank'); await page.goto(base + Q + '#' + h, { waitUntil: 'load' }); await page.waitForTimeout(6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map[data-id="' + P[0] + '"]', { state: 'visible', timeout: 30000 }); };
+  var load = async function (h, keep) { if (!keep) start(); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await page.waitForTimeout(6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map[data-id="' + P[0] + '"]', { state: 'visible', timeout: 30000 }); };
   var rows = function () { return page.$$eval('#m2-list .m2-map[data-group="Order test"]', function (l) { return l.map(function (b) { return b.dataset.id; }); }); };
   var want = function (ix) { return ix.map(function (i) { return P[i]; }).join(); };
   var ord = function (i) { var x = (D.files['maps/' + W[i] + '.md'] || '').match(/^order: *(-?\d+)/m); return x ? +x[1] : null; };

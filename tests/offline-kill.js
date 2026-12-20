@@ -10,6 +10,7 @@
 // B's 8 s catch the page making the dropped store again (offOpen) only when the page reads its copies in that time: 1 of
 // 2 runs without the fix; a deterministic check needs a tab that a KILL worker controls, which KILL never
 // claims.
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), http = require('http'), cp = require('child_process');
 if ((process.env.HTTPS_PROXY || process.env.https_proxy) && !process.env.NODE_USE_ENV_PROXY) {   // Node's fetch takes the proxy only when told at start
   var run = cp.spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: Object.assign({}, process.env, { NODE_USE_ENV_PROXY: '1', NODE_NO_WARNINGS: '1' }) });
@@ -102,7 +103,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     return got;
   };
   // A: a visit keeps the page
-  await page.goto(at, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto(await mapAddr.url(at), { waitUntil: 'domcontentloaded', timeout: 60000 });
   var st = await until(async function () { var s = await state(); return s.control && s; }, 30000);
   ok('A a worker controls the page', st && st.control);
   var k = await until(async function () { var p = await kept(); return p.indexOf(scope) >= 0 && p.indexOf(scope + 'index.json') >= 0 && p; }, 60000);
@@ -120,7 +121,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   await page.close();
   page = await ctx.newPage();
   page.on('pageerror', function (e) { errs.push(e.message); });
-  await page.goto(at, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto(await mapAddr.url(at), { waitUntil: 'domcontentloaded', timeout: 60000 });
   st = await until(async function () { var s = await state(); return !s.workers && !s.caches.length && s; }, 30000);
   if (st) { await wait(8000); st = await state(); }   // and stays so
   ok('B no worker after the next visit', st && !st.workers, st ? st.workers + ' workers' : 'still there');
@@ -133,7 +134,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   // C: KILL false again
   S.kill = false;
-  await page.goto(at, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto(await mapAddr.url(at), { waitUntil: 'domcontentloaded', timeout: 60000 });
   st = await until(async function () { var s = await state(); return s.control && s; }, 30000);
   ok('C the worker back', st && st.control);
   k = await until(async function () { var p = await kept(); return p.indexOf(scope) >= 0 && p.indexOf(scope + 'index.json') >= 0 && p; }, 60000);

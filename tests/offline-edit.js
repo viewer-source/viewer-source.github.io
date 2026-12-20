@@ -2,6 +2,7 @@
 // the Edit window says in one line that the file is not kept and how to have it, never the browser's own error.
 //   node tests/offline-edit.js [base address] [--local]
 // --local: the editor of the working tree routed into the live page.
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -26,7 +27,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 });
     await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.visibility !== 'hidden'; }, null, { timeout: 30000 }).catch(function () {});
   };
-  await page.goto(base + '#' + OTHER, { waitUntil: 'load' }); await ready();
+  await page.goto(await mapAddr.url(base + '#' + OTHER), { waitUntil: 'load' }); await ready();
   await page.keyboard.press('e');
   await page.waitForFunction(function () { return document.querySelector('.m2-editing'); }, null, { timeout: 30000 }).catch(function () {});
   await page.waitForTimeout(3000);
@@ -34,7 +35,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   await page.route(function (u) { return u.pathname.indexOf(ID) >= 0 && !/\.(svg|png)$|\/data\/|atlas-data\/[^/]+\.json$/.test(u.pathname); }, function (r) { r.abort('internetdisconnected'); });
   await page.route('https://api.github.com/**', function (r) { r.abort('internetdisconnected'); });
   await page.evaluate(function () { window.__off = true; dispatchEvent(new Event('offline')); });
-  await page.evaluate(function (id) { location.hash = id; }, ID); await ready(); await page.waitForTimeout(1500);
+  await page.evaluate(function (id) { location.hash = id; }, await mapAddr.hash(page, ID)); await ready(); await page.waitForTimeout(1500);
   await page.keyboard.press('e');
   await page.waitForFunction(function () { return !!window.m2Messages && / is not in this browser/.test(window.m2Messages.now()); }, null, { timeout: 20000 }).catch(function () {});
   var said = await M.status(page), how = await page.evaluate(function () { var l = window.m2Messages && window.m2Messages.list ? window.m2Messages.list() : []; return l.length ? l[l.length - 1].where : ''; });

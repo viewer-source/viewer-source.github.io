@@ -4,6 +4,7 @@
 // complex (aux-cx-plain.sbgn): nothing said about complexes.
 //   node tests/minerva-complexes-live.js <clone of the data repository> [base address] [--local]
 // --local: the editor of the working tree routed into the live page.
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), clip = require('./lib/clip.js'), MSG = require('./lib/messages.js');
 var data = process.argv[2], base = process.argv[3] && process.argv[3][0] !== '-' ? process.argv[3] : 'https://viewer-source.github.io/';
@@ -17,7 +18,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   if (local) { var ed = require('./editor-now.js')(here); await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); }); }
   var heard = 0, mark = async function () { said = []; heard = (await MSG.list(page)).length; };
   var hear = async function () { var l = await MSG.list(page); if (l.length < heard) heard = 0; said = said.concat(l.slice(heard).map(function (m) { return m.text; })); heard = l.length; };
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);

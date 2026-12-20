@@ -9,6 +9,7 @@
 //   4. The groups and the rows keep their order through the rename.
 //   5. The GitHub tab: the groups in the order they had before the rename. No script error.
 //   node tests/group-case-website.js [base address]   (PAGE=<built page>: served in place of the site's root page)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), fs = require('fs');
 var Q = '?style=site-and-my-maps', base = process.argv[2] || 'https://viewer-source.github.io/';
@@ -47,7 +48,7 @@ var page0 = function (title, g, pn) { return '---\ntitle: "' + title + '"\ntopic
   });
   await page.goto(base + Q, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-space', 'site'); localStorage.setItem('atlas-show-hidden', '1'); });
-  await page.goto('about:blank'); await page.goto(base + Q + '#' + PNS[0], { waitUntil: 'load' });
+  await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + PNS[0]), { waitUntil: 'load' });
   await page.waitForSelector('#m2-list .m2-map[data-id="' + PNS[1] + '"]', { state: 'attached', timeout: 30000 }).catch(function () {});
   await page.waitForTimeout(3000);
   if (!(await page.$('#m2-list .m2-map[data-id="' + PNS[1] + '"]:visible'))) { await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800); }

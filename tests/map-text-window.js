@@ -2,6 +2,7 @@
 // among the icons; Floating panel moves them into a window over the map, opened by the (i), closed by Esc, the cross or a press outside it; it stays open while
 // a map is chosen in the list, its text following; the list and the right panel dragged leave its place and width; the choice is kept on reloading, undone by Cmd+Z, and back to Below the map puts them back.
 //   node tests/map-text-window.js [page address]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];
 var NOISE = require('./lib/noise.js');
@@ -12,7 +13,7 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   var page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
   page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
   var load = async function () {
-    if (page.url() === 'about:blank') await page.goto(URL0, { waitUntil: 'load' }); else await page.reload({ waitUntil: 'load' });   // a goto to the same address with a hash does not load the page again
+    if (page.url() === 'about:blank') await page.goto(await mapAddr.url(URL0), { waitUntil: 'load' }); else await page.reload({ waitUntil: 'load' });   // a goto to the same address with a hash does not load the page again
     await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.width && document.getElementById('m2-title').textContent; }, null, { timeout: 30000 });
     await page.waitForTimeout(1500);
   };

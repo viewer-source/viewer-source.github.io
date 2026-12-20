@@ -4,6 +4,7 @@
 // light square of a palette sign seen against the panel, the choice kept over a reload and set before the page is
 // painted, undo and redo of it, the right-click menu the panel colour, the SVG download the same in both themes.
 //   node tests/themes.js [base address] [--local] --data=<clone of the data repository>   (default: the root page; --local routes the working tree's viewer in)
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
@@ -162,7 +163,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('the Edit panel on the right linen', (await page.$eval('#m2-epanel', function (e) { return !!e.offsetParent; })) && (await bg('#m2-epanel')) === LINEN, await bg('#m2-epanel'));
 
   console.log('-- a dark style in Linen');
-  await page.goto(base + '?style=default-panel-dark#' + MAP, { waitUntil: 'load' }); await page.waitForTimeout(4000);
+  await page.goto(await mapAddr.url(base + '?style=default-panel-dark#' + MAP), { waitUntil: 'load' }); await page.waitForTimeout(4000);
   var tx = await page.evaluate(function () { var e = document.querySelector('.m2-item:not(.m2-on)'); return e && getComputedStyle(e).color; });
   var lum = tx ? tx.match(/\d+/g).slice(0, 3).reduce(function (a, v) { return a + +v; }, 0) / 3 : 255;
   ok('the list\'s text dark on the linen', (await bg('.m2-nav')) === LINEN && lum < 100, tx);

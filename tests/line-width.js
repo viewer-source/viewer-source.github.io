@@ -4,6 +4,7 @@
 // wide, shown in the field; 50 typed sets 6 (the limit, the owner's widest line, silently); undo puts the file back as it was. Nothing is saved
 // (no token). No script error.
 //   node tests/line-width.js [base address] [viewer folder: its editor and renderers served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
@@ -27,7 +28,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     var q = all.filter(function (x) { return x.getTotalLength; }).sort(function (u, v) { return v.getTotalLength() - u.getTotalLength(); })[0], pt = q.getPointAtLength(q.getTotalLength() / 2), m = q.getScreenCTM();
     return [m.a * pt.x + m.c * pt.y + m.e, m.b * pt.x + m.d * pt.y + m.f]; }, id); };
   var open = async function (hash, mark) {
-    await page.goto('about:blank'); await page.goto(base + '#' + hash, { waitUntil: 'load' });   // a page of its own, not a hash change await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
+    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' });   // a page of its own, not a hash change await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin button[data-make="' + mark + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
   };

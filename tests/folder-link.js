@@ -1,4 +1,5 @@
-// A link to a folder (Copy link on a folder's right-click, for everyone): #folder=<path>, each part encoded.
+// A link to a folder (Copy link on a folder's right-click, for everyone): #<its ID>; a folder with none (the test's
+// own, added to the site's list) #folder=<path>, each part encoded.
 // Opened, the folder and the folders holding it open, the others closed, the list brought to its heading, which is
 // selected (in the accent, no map row lit until a press outside the list, a map, Esc or an arrow key); the folder's first map shown at its own address (its own maps before the folders
 // inside it); a folder no map is in: the first map, and under its title a line naming the folder. No token (a visitor).
@@ -19,6 +20,7 @@
 //  10. the down arrow after a folder's click: the folder's first map shown and lit, no folder selected
 //   node tests/folder-link.js [base address] [--local]
 // --local: the viewer of the working tree routed into the live page
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -64,7 +66,7 @@ function viewerHunks() {
         tests: lb.querySelectorAll('.m2-group[data-group="Tests"], .m2-map[data-group="Tests"]').length, title: document.title };
     });
   };
-  var open = async function (h) { await page.goto('about:blank'); await page.goto(base + h); await page.waitForSelector('#m2-list .m2-map, #m2-list .m2-group', { timeout: 30000 }); await page.waitForTimeout(3000); return state(); };   // a heading too: a hidden folder's link leaves every folder shown closed, no map row drawn
+  var open = async function (h) { await page.goto('about:blank'); await page.goto(await mapAddr.url(base + h)); await page.waitForSelector('#m2-list .m2-map, #m2-list .m2-group', { timeout: 30000 }); await page.waitForTimeout(3000); return state(); };   // a heading too: a hidden folder's link leaves every folder shown closed, no map row drawn
   var enc = function (f) { return f.split('/').map(encodeURIComponent).join('/'); };
   var s = await open('#folder=' + enc(sub));
   ok('1. its first map shown, no map row lit', s.shown === sub && !s.onId, s);

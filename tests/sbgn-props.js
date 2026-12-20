@@ -5,6 +5,7 @@
 // (Label, Width, Height and the colours), its fill written; its Shape set to Oval, undone, redone and set back to Rectangle. Each read back from the SBGN-ML text the editor would save.
 // Nothing is saved (no token). No script error.
 //   node tests/sbgn-props.js [address] [viewer folder: its editor and renderers served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', local = process.argv[3];
@@ -32,7 +33,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
     var P = await page.$eval('#m2-img [data-n="' + id + '"]', function (g, a) { var r = g.getBoundingClientRect(); return [r.left + r.width * a[0], r.top + r.height * a[1]]; }, at || [0.5, 0.5]);
     await page.mouse.click(P[0], P[1]); await page.waitForTimeout(500);
   };
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="compartment"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="compartment"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
 

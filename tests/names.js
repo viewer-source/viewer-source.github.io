@@ -11,6 +11,7 @@
 //   7. Case as on a Mac: a name differing only in case is taken; a map renamed to its own name in other case is fine.
 //   node tests/names.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), SL = require('./lib/site-list.js'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -60,7 +61,7 @@ function viewerHunks() {
   var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
   var row = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { var n = x.querySelector('.m2-name'), f = x.querySelector('.m2-fx'); return [n ? n.textContent : '', f ? '.' + f.textContent : '', x.dataset.group]; }).catch(function () { return null; }); };
   var toList = async function () { await page.keyboard.press('Escape'); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800); if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="edit"]').catch(function () {}); await page.waitForTimeout(800); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800); } await list(); };
-  await page.goto(base + '#test-acly-graphml', { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-acly-graphml'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
 
   // 1. new maps

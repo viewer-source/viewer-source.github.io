@@ -11,6 +11,7 @@
 //      reader's; Restore example maps then keeps them under new ids and brings the examples back beside them.
 //   node tests/examples.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first)
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown   // the group Tests, left out of the demo's list, shown again for the test
@@ -113,7 +114,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
     await page.click(sel, { button: 'right' }); await page.waitForTimeout(300);
     await page.click('.m2-cx button:text-is("' + item + '")'); await page.waitForTimeout(2000);
   };
-  var load = async function (h) { await page.goto(base + '#' + (h || 'test-acly-graphml'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
+  var load = async function (h) { await page.goto(await mapAddr.url(base + '#' + (h || 'test-acly-graphml')), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); };
 
   // 1. no hiding offered

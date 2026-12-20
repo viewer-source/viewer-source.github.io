@@ -2,6 +2,7 @@
 // window, on an SBGN-ML and a CellDesigner map, is hovered, and the pressed ones read at rest; its sign against the
 // square or panel under it must reach 3:1. Written for Dark, where signs written as greys for a white panel vanished.
 //   node tests/theme-contrast.js [base address] [--themes=dark,default]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright');
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var themes = ((process.argv.find(function (a) { return /^--themes=/.test(a); }) || '--themes=dark,default').split('=')[1]).split(',');
@@ -15,7 +16,7 @@ function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + .05)
     page.on('pageerror', function (e) { errs.push(e.message); });
     await page.addInitScript(function (t) { localStorage.setItem('atlas-tips-seen', '1'); localStorage.setItem('atlas-theme', t === 'default' ? 'white' : t); }, th);
     for (var id of MAPS) {
-      await page.goto(base + '#' + id, { waitUntil: 'load' }); await page.waitForTimeout(5000);
+      await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.waitForTimeout(5000);
       for (var w of ['set', 'edit']) if (!(await page.$eval('.m2-ri[data-win="' + w + '"]', function (e) { return e.classList.contains('m2-open'); }))) { await page.click('.m2-ri[data-win="' + w + '"]'); await page.waitForTimeout(w === 'edit' ? 2500 : 600); }
       var n = await page.evaluate(function () {
         document.querySelectorAll('[data-hv]').forEach(function (e) { e.removeAttribute('data-hv'); });

@@ -3,6 +3,7 @@
 //   node tests/left-win-reload.js [address] [--local]
 // --local: the viewer of the working tree routed into the live page (the page's changes since REV, default HEAD;
 // build the editor first)
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
 var url = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -29,7 +30,7 @@ function viewerHunks() {
     });
   }
   var shown = function () { return page.evaluate(function () { var g = document.querySelector('.m2'); return ['list', 'search', 'info', 'dl', 'ext', 'set'].filter(function (w) { return g.classList.contains('m2-win-' + w); }).join(',') + (g.classList.contains('m2-list-shut') ? ' shut' : ''); }); };
-  var load = async function (how) { if (how === 'reload') await page.reload({ waitUntil: 'load' }); else { await page.goto('about:blank'); await page.goto(url, { waitUntil: 'load' }); } await page.waitForSelector('#m2-list .m2-on', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(1500); };
+  var load = async function (how) { if (how === 'reload') await page.reload({ waitUntil: 'load' }); else { await page.goto('about:blank'); await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); } await page.waitForSelector('#m2-list .m2-on', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(1500); };
   var click = async function (w) { await page.click('#m2-rail .m2-ri[data-win="' + w + '"]'); await page.waitForTimeout(400); };
   await load('visit');
   ok('a first visit: Maps', (await shown()) === 'list', await shown());

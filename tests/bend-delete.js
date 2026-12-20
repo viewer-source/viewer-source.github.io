@@ -4,6 +4,7 @@
 // brings the bend back; Delete on the line selected with no bend point picked still removes the whole line.
 // Nothing is saved (no token). No script error.
 //   node tests/bend-delete.js [base address] [map addresses, comma-separated] [--local]   (--local: the working tree's editor routed in)
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright');
 var path = require('path'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
@@ -38,7 +39,7 @@ var MAPS = args[1] ? args[1].split(',') : ['regulation-of-glycolysis-sbgn', 'ino
   var marks = function () { return page.$$eval('rect.m2-ed-bend', function (l) { return l.length; }); };
   for (var map of MAPS) {
     console.log('-- ' + map);
-    await page.goto('about:blank'); await page.goto(base + '#' + map, { waitUntil: 'networkidle' }); await page.waitForTimeout(2500);
+    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + map), { waitUntil: 'networkidle' }); await page.waitForTimeout(2500);
     await page.click('button[data-win="edit"]');
     await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
     var L = await line();

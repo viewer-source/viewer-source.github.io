@@ -2275,13 +2275,11 @@ page, so its styles keep the base they were made on).
     document.getElementById('m2-set-formats').checked = !FORMATS_OFF;
   }
   document.getElementById('m2-set-formats').addEventListener('change', function () { setFormats(!this.checked); });
-  // the address of a map with a short ID (map_ids: yes): words (the default), the ID with its name's words; id, the ID
-  // alone; name, its public name as before IDs. Kept in this browser (a setting of the site's owner later)
   try { localStorage.removeItem('atlas-addr'); } catch (e) {}   // Settings' Address, gone: one form, the ID alone (book Map identity, The address is the ID alone)
-  // an address that names a short ID: six characters of Crockford's base32, a version .N, words after a slash; read
+  // an address that names a short ID: six characters of Crockford's base32 and a version .N, nothing after them; read
   // as Crockford's (capitals as small letters, i and l as 1, o as 0); null where it is not one
   function idAddr(h) {
-    var x = /^([0-9A-Za-z]{6})(?:\.([1-9][0-9]*))?(?:\/.*)?$/.exec(h || '');
+    var x = /^([0-9A-Za-z]{6})(?:\.([1-9][0-9]*))?$/.exec(h || '');
     if (!x || !MAP_IDS) return null;
     var b = x[1].toLowerCase().replace(/[il]/g, '1').replace(/o/g, '0');
     return /u/.test(b) ? null : { id: b, v: x[2] ? +x[2] : 0, typed: x[1] };
@@ -4322,14 +4320,21 @@ page, so its styles keep the base they were made on).
   // opened, the folder open, the others closed, its first map shown at that map's own address
   var folderSel = null, folderMiss = null, folderJust = null, folderStay = false;   // folderSel: the folder selected (a click on its name, its link), its heading in the accent and no map row lit, its first map shown (the map on screen kept when it is in the folder); gone once a map is chosen, a press outside the list, Esc or an arrow key; folderMiss: a folder no map is in, said under the title
   var FOLDER_ID = /^([0-9a-hjkmnp-tv-z]{6})(?:\/.*)?$/;
-  function folderLink(f) {
+  function folderIdOf(f) {   // a folder's ID, null for a folder with none (kept in this browser, a site without places.tsv)
     var web = !own || !own.folderId || !(own.placesOn && own.placesOn()) || (twoSpaces() && space === 'site');   // the Website tab and visitors: the website's folder IDs
-    var id = !web ? own.folderId(f) : (own && own.webFolderId ? own.webFolderId(f) : null) || idxFolders().id[f] || idxFolders().id[siteFolderOf(f)] || null;
+    return !web ? own.folderId(f) : (own && own.webFolderId ? own.webFolderId(f) : null) || idxFolders().id[f] || idxFolders().id[siteFolderOf(f)] || null;
+  }
+  function folderLink(f) {
+    var id = folderIdOf(f);
     return location.origin + location.pathname + '#' + (id ? (MAP_IDS ? '' : 'folder=') + id : 'folder=' + f.split('/').map(encodeURIComponent).join('/'));
   }
   function folderOf(h) {
     var x = /^folder=(.+)$/.exec(h || ''), bare = !x && MAP_IDS && /^[0-9A-Za-z]{6}$/.test(h || '') ? [h, h.toLowerCase()] : null;   // #<ID>: a folder's when a folder has it, else a map's (route)
     if (!x && !bare) return null;
+    if (x && MAP_IDS) {   // a site of short IDs: a folder with an ID is opened by its ID alone (#<ID>), a path only names a folder with none
+      var fp; try { fp = gNorm(decodeURIComponent(x[1])); } catch (e) { fp = gNorm(x[1]); }
+      return folderIdOf(fp) ? null : fp;
+    }
     var fi = bare || FOLDER_ID.exec(x[1]), byFid = fi && own && own.folderPath ? own.folderPath(fi[1]) : null;
     if (fi && byFid === null && own && own.webFolderPath) byFid = own.webFolderPath(fi[1]);   // a Website folder's ID (places.tsv)
     if (fi && byFid === null && idxFolders().path[fi[1]] != null) byFid = idxFolders().path[fi[1]];   // a visitor: the IDs the build gave the website's folders (index.json folderIds)
@@ -5708,6 +5713,16 @@ page, so its styles keep the base they were made on).
     if (location.hash.slice(1) !== h) location.hash = h;
     route();
   }
+  // the map an address names other than by a short ID: a map's list id (kept in this browser, on a site without short
+  // IDs), a public name, a Website row's id; on a site of short IDs never a map that has one, which its ID alone opens
+  // (book Map identity, The address is the ID alone); arrived: a map of this browser the site lists since, its address
+  // following it (refreshMine)
+  function named(h) {
+    if (!h) return null;
+    var m = (spacesFlow() && siteVers[h]) || byId[akaOf[h]] || byId[h] || null;
+    if (m && MAP_IDS && m.mapId) m = null;
+    return m || byId[arrived[h]] || null;
+  }
   function route(e) {
     // no map named: the first map; in development mode the first map of an open group, so a group closed at first
     // stays closed
@@ -5728,25 +5743,25 @@ page, so its styles keep the base they were made on).
       folderJust = null;
       return;
     }
-    var h0 = location.hash.slice(1), ia = idAddr(h0), byIdA = ia && !byId[h0] && !byId[akaOf[h0]] ? byId[idTo(ia.id)] : null;   // an address with a short ID
-    var m = (spacesFlow() && siteVers[h0]) || byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]] || byIdA || firstMap();
+    var h0 = location.hash.slice(1), nm0 = named(h0), ia = idAddr(h0), byIdA = ia && !nm0 ? byId[idTo(ia.id)] : null;   // an address with a short ID
+    var m = nm0 || byIdA || firstMap();
     if (!m) { editorIn(); return m2Shown(); }   // no map to wait for
     // a reader's own map named in the address after a reload (own.js's ids start mine-): their maps are read first, never
     // the first map shown for a moment meanwhile; the editor may start only once the style is in, after
     // the list, so the address decides; at most 3 s (no editor on this page, or it failed), then the first map
-    if (/^mine-/.test(h0) && !byId[h0] && !byId[arrived[h0]] && !ownIn) {
+    if (/^mine-/.test(h0) && !nm0 && !ownIn) {
       if (editorAfter === 'wait') editorLoad(true);   // the reader's maps come through the editor: no first view to wait for
       if (!ownWait) ownWait = setTimeout(function () { ownIn = true; if (!chosen) route(); }, 3000);
       return buildList(document.getElementById('m2-search').value);
     }
-    if (h0 && !privIn && !byId[h0] && !byId[arrived[h0]] && !byId[akaOf[h0]] && !byIdA) {   // a private map named in the address: the same wait, for the editor's reading of them (at most 10 s)
+    if (h0 && !privIn && !nm0 && !byIdA && !((spacesFlow() && siteVers[h0]) || byId[akaOf[h0]] || byId[h0])) {   // a private map named in the address: the same wait, for the editor's reading of them (at most 10 s); none for a listed map's own name, which is not read on a site of short IDs
       if (!privWait) privWait = setTimeout(function () { privIn = true; if (!chosen) route(); }, 10000);
       return buildList(document.getElementById('m2-search').value);
     }
-    idAsked = ia && (byIdA === m || !byIdA && /^[0-9A-Za-z]{6}$/.test(ia.typed) && !byId[h0]) ? Object.assign({ found: byIdA === m, at: m.id }, ia) : null;   // said under the title: a version not kept, an ID no map has
-    nameMiss = h0 && !idAsked && !byIdA && !((spacesFlow() && siteVers[h0]) || byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]]) ? { name: h0, at: m.id } : null;   // a name no map has: the map shown instead, said under its title
-    if (byIdA === m && addr(m.id) !== h0 && !ia.v) location.replace('#' + addr(m.id));   // the address in the form Settings' Address says (a version asked for stays as typed)
-    else if (h0 && !byIdA && m.mapId && MAP_IDS && addr(m.id) !== h0 && m === ((spacesFlow() && siteVers[h0]) || byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]])) location.replace('#' + addr(m.id));   // a map with an ID opened by its name: the same form
+    idAsked = ia && (byIdA === m || !byIdA && /^[0-9A-Za-z]{6}$/.test(ia.typed) && !nm0) ? Object.assign({ found: byIdA === m, at: m.id }, ia) : null;   // said under the title: a version not kept, an ID no map has
+    nameMiss = h0 && !idAsked && !byIdA && !nm0 ? { name: h0, at: m.id } : null;   // an address no map has (on a site of short IDs, also a name of a map with an ID): the map shown instead, said under its title
+    if (byIdA === m && addr(m.id) !== h0 && !ia.v) location.replace('#' + addr(m.id));   // the ID as the site writes it (small letters; a version asked for stays as typed)
+    else if (m === nm0 && MAP_IDS && m.mapId && addr(m.id) !== h0) location.replace('#' + addr(m.id));   // a map of this browser the site now lists (arrived): its ID
     if (e && e.type === 'hashchange' && m === chosen) { if (current === m) idLine(m); return; } // already routed by go() or an arrow key (the line under the title for the address now)
     if (!pending) lastHit = null; // chosen from the map list, not a search result
     if (closed[m.group] && !folderStay) { closed[m.group] = false; saveClosed(); } // the chosen map's group is always open (not for a folder's click, which leaves it open or closed)
@@ -5789,8 +5804,8 @@ page, so its styles keep the base they were made on).
   // public (not site.maps: that is the collection of the maps' pages)
   var ONE_REPO = !CLOSED && {{ site.repositories | jsonify }} === 'one';
   // map_ids: yes in _config.yml (the demo; book Map identity): every map shown has a short ID, given when it is first
-  // shown (Publish, or the working repository's tools/map-ids/give.py), which opens it (#cxnegq, #cxnegq/<name words>,
-  // #cxnegq.3) and shows under its title
+  // shown (Publish, or the working repository's tools/map-ids/give.py), which alone opens it (#cxnegq,
+  // #cxnegq.3; no other form of address is read for it) and shows under its title
   var MAP_IDS = !CLOSED && {{ site.map_ids | jsonify }} === true;   // YAML reads yes as true
   var PUBLISH_ALL = !!CLOSED || ONE_REPO || {{ site.publish | jsonify }} === 'all', privList = [], privIn = PUBLISH_ALL || !(function () { try { return localStorage.getItem('atlas-edit-token'); } catch (e) { return null; } })();
   // the owner's list waits for their private maps (setPrivate), at most 3 s, so a reload never shows the list without them

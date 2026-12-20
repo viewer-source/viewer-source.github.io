@@ -4,6 +4,7 @@
 //   node tests/undo-place.js [base address] [--local]
 // No token: with one the list shows Website and GitHub as tabs, and the Website tab offers no New folder.
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/edit-reload.js).
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -69,7 +70,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-info-side'); });
   var id = process.env.MAP || 'test-glycolysis-celldesigner';
-  await page.goto(base + '#' + id, { waitUntil: 'load' }); await settle();
+  await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await settle();
   await page.click('.m2-ri[data-win="edit"]'); await waitEdit();
   ok('the list shown beside the Edit window', await page.$eval('#m2-list', function (l) { return !!l.offsetParent; }));
 

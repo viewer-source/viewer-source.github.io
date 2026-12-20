@@ -2,6 +2,7 @@
 // Settings, Right: the panel on the right open and editing, Settings still open on the left. Then Settings, Left: the
 // Edit window in Settings' place, still editing, the map not moved (also after a change to it). GitHub played by the script.
 //   node tests/edit-side-switch.js <base address> <clone of the site's data repository> [--local]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var data = process.argv[3], local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -67,7 +68,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-info-side', 'left'); });
   var id = process.env.MAP || 'test-glycolysis-graphml';
-  await page.goto(base + '#' + id, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
   await page.click('.m2-ri[data-win="edit"]'); await waitEdit(); await page.waitForTimeout(1000);
   var s0 = await st();

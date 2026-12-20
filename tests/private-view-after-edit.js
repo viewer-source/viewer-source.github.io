@@ -16,6 +16,7 @@
 // GitHub is played by this script.
 //   node tests/private-view-after-edit.js [base address] [--local] --data=<clone of the site's data repository>
 // --local: the working tree's editor routed in
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var fs = require('fs'), path = require('path'), crypto = require('crypto'), { chromium } = require('playwright'), editorNow = require('./editor-now.js');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, pos = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
@@ -57,7 +58,7 @@ Object.keys(files).forEach(function (k) { blobs[gitSha(files[k])] = files[k]; })
     return json(200, { type: 'file', path: p, sha: gitSha(text), content: Buffer.from(text).toString('base64') });
   });
   var open = async function () {
-    await page.goto(base + '#' + ID, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
+    await page.goto(await mapAddr.url(base + '#' + ID), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('#m2-list .m2-item.m2-on[data-id="' + ID + '"]', { state: 'attached', timeout: 60000 }); await page.waitForTimeout(4000);
   };
   // what view mode shows: the compartments of the picture on screen (an inline drawing or the image's file), and where the

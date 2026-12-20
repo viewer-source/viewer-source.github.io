@@ -34,6 +34,7 @@
 //      there.
 //   No script error.
 //   node tests/spaces.js [base address] [viewer folder: its editor served in place of the site's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto'), clip = require('./lib/clip.js');
 var Q = '?style=site-and-my-maps';
@@ -110,7 +111,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
     return page;
   };
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
-  var load = async function (page, h) { await page.goto('about:blank'); await page.goto(base + Q + (h ? '#' + h : ''), { waitUntil: 'load' }); await page.waitForTimeout(6000); };   // a full load each time: an address differing by its # alone would not reload the page
+  var load = async function (page, h) { await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + (h ? '#' + h : '')), { waitUntil: 'load' }); await page.waitForTimeout(6000); };   // a full load each time: an address differing by its # alone would not reload the page
   var row = async function (page, id) { await list(page); return page.$('#m2-list .m2-map[data-id="' + id + '"]'); };
   var menuOf = async function (page, id) {
     var x = await row(page, id); if (!x) return ['(no row)'];
@@ -216,7 +217,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var editing = function (page) { return page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }); };
   await load(page, ID); await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);   // E in GitHub
   ok('9. editing the working version first', await editing(page));
-  await page.evaluate(function (pn) { location.hash = pn; }, PN); await page.waitForTimeout(4000);   // the website row opened while editing (the list beside the Edit panel, as in a wide window; here the list would take the Edit window's place, which ends editing)
+  await page.evaluate(function (pn) { location.hash = pn; }, await mapAddr.hash(page, PN)); await page.waitForTimeout(4000);   // the website row opened while editing (the list beside the Edit panel, as in a wide window; here the list would take the Edit window's place, which ends editing)
   ok('9. editing goes on, the map in Site at its public name', (await on(page)) === PN && (await editing(page)) && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await editing(page)) + ' ' + (await sw(page)));
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(2000);
 
@@ -249,15 +250,15 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var was = page.url();
   await page.mouse.click(700, 450); await page.keyboard.press(']'); await page.waitForTimeout(1500);
   ok('12. ] at the root changes nothing', page.url() === was, page.url());
-  await page.goto('about:blank'); await page.goto(base + 'picker/', { waitUntil: 'load' }); await page.waitForTimeout(4000);
+  await page.goto('about:blank'); await page.goto(await mapAddr.url(base + 'picker/'), { waitUntil: 'load' }); await page.waitForTimeout(4000);
   var pick = await page.$$eval('#sp-menu button', function (l) { return l.map(function (x) { return x.textContent; }); });
   ok('12. /picker/: Default Code first, no Default, Default Edit or Names Only', pick[0] === 'Default Code' && pick.indexOf('Default') < 0 && pick.indexOf('Default Edit') < 0 && pick.indexOf('Names Only') < 0, pick.slice(0, 3).join(' / '));
   ok('12. /picker/ shows Default Code', /style=default-panel-code/.test(page.url()) && /Default Code/.test(await page.$eval('#sp-name', function (x) { return x.textContent; })), page.url());
   await page.mouse.click(700, 450); await page.keyboard.press(']'); await page.waitForTimeout(3000);
   ok('12. ] steps to Default Code Linen', /\/picker\/\?style=default-panel-code-linen/.test(page.url()), page.url());
-  await page.goto('about:blank'); await page.goto(base + '?style=minerva#' + PN, { waitUntil: 'load' }); await page.waitForTimeout(4000);
+  await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '?style=minerva#' + PN), { waitUntil: 'load' }); await page.waitForTimeout(4000);
   ok('12. an old root address of a style opens it on /picker/, the map kept', /\/picker\/\?style=minerva#/.test(page.url()), page.url());
-  await page.goto('about:blank'); await page.goto(base + '?style=default-edit#' + ID, { waitUntil: 'load' }); await page.waitForTimeout(6000);
+  await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '?style=default-edit#' + ID), { waitUntil: 'load' }); await page.waitForTimeout(6000);
   ok('12. Default Edit by its address: the owner\'s map, the public version not listed apart, no switch', (await on(page)) === ID && (await count(page, PN)) === 0 && (await sw(page)) === '', (await on(page)) + ' ' + (await count(page, PN)) + ' ' + (await sw(page)));
 
   // 13. an SBGN-ML map's public version in Website
@@ -350,7 +351,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('17. its working map renamed, the row too', /topic: "Space test map renamed"/.test(D.files['maps/' + ID + '.md']) && (await name(PN)) === 'Space test map renamed', D.files['maps/' + ID + '.md'] + ' | ' + (await name(PN)));
   await page.click('#m2-list .m2-spaces button:has-text("GitHub")'); await page.waitForTimeout(3000);
   ok('17. the GitHub tab: no row of the working map, its public version following it (the website\'s, in Website only)', !(await row(page, ID)) && !(await row(page, PN)), String(await name(ID)));
-  await page.evaluate(function (id) { location.hash = id; }, ID); await page.waitForTimeout(3000);
+  await page.evaluate(function (id) { location.hash = id; }, await mapAddr.hash(page, ID)); await page.waitForTimeout(3000);
   var lit17 = await page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map.m2-on'); return r ? r.dataset.id : ''; });
   ok('17. its own ID opens it in Website, on its Website row', (await sw(page)) === 'Website* GitHub' && lit17 === PN, (await sw(page)) + ' ' + lit17);
   var r17 = await row(page, PN); await r17.click({ button: 'right' }); await page.waitForTimeout(300);

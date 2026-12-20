@@ -4,6 +4,7 @@
 //    120 by 60 in Properties, one species moved.
 // 2. GraphML (Glycolysis): two nodes moved by the arrow keys (the GraphML editor moves, it makes nothing).
 //   node tests/make-check-files.js <out folder> [base address]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var out = process.argv[2], base = process.argv[3] || 'https://viewer-source.github.io/';
@@ -14,7 +15,7 @@ fs.mkdirSync(out, { recursive: true });   // the out folder made when it is miss
   var ids = function () { return page.$$eval('#m2-img [data-n]', function (l) { return Array.from(new Set(l.map(function (x) { return x.getAttribute('data-n'); }))); }); };
   var at = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); };
   var start = async function (h, sign) {
-    await page.goto(base + '#' + h, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+    await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     if (!(await page.$('#m2-editwin button[data-make="' + sign + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin button[data-make="' + sign + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
   };
@@ -39,7 +40,7 @@ fs.mkdirSync(out, { recursive: true });   // the out folder made when it is miss
   console.log('CellDesigner: complex ' + cx + ', members ' + members + ', resized protein ' + p + ': ' + /w="120\.?0*" h="60\.?0*"|h="60\.?0*" w="120/.test(cd));
   fs.writeFileSync(path.join(out, 'glycolysis-celldesigner-edited-v01.xml'), cd);
 
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   // the Edit window stays open across maps (a hash change keeps the page): opened only when it is not, as start() does
   await page.waitForTimeout(1500); if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { var e = window.m2EditNow(); return !!e && /<graphml/.test(e.text); }, null, { timeout: 30000 }); await page.waitForTimeout(2000);

@@ -8,6 +8,7 @@
 // which fits no two entities or species: a stimulation (SBGN-ML), a reduced physical stimulation (CellDesigner); taken
 // for one line, nothing. Nothing is saved.
 //   node tests/sign-in-hand.js [viewer folder: its editor served in place of the page's] [base address]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var local = process.argv[2], base = process.argv[3] || 'https://viewer-source.github.io/';
@@ -46,7 +47,7 @@ var local = process.argv[2], base = process.argv[3] || 'https://viewer-source.gi
   };
   var signs = function () { return page.$$eval('#m2-editwin .m2-ed-psigns button', function (l) { return l.filter(function (x) { return x.offsetParent; }).map(function (x) { return x.dataset.make; }); }); };
   var start = async function (hash, first) {
-    await fresh(); await page.goto(base + hash, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+    await fresh(); await page.goto(await mapAddr.url(base + hash), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     if (!(await page.$('#m2-editwin button[data-make="' + first + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin button[data-make="' + first + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
   };

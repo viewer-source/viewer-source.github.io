@@ -14,6 +14,7 @@
 //   [FROM3=1] node tests/minerva-draw-live.js <folder of the zips> [base address] [--local]   (FROM3: cases 3 to 5 only)
 // The zips: pathwayforge sources/minerva/ (open projects). --local: the editor and the renderers of the working tree
 // routed into the live page (build the editor first).
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -74,7 +75,7 @@ var t0 = Date.now(), ok = function (what, v, more) { if (!v) bad++; console.log(
   var dropBrowserPictures = function () {   // the projects' pictures kept in this browser taken out (another place must give them)
     return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { var t = q.result.transaction('folder', 'readwrite'), st = t.objectStore('folder'), g = st.getAllKeys(); g.onsuccess = function () { g.result.filter(function (k) { return /^minerva:/.test(k); }).forEach(function (k) { st.delete(k); }); }; t.oncomplete = function () { q.result.close(); res(); }; }; }); });
   };
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await page.reload({ waitUntil: 'load' }); await ready();
   if (!process.env.FROM3) {   // FROM3=1: cases 3 to 5 only

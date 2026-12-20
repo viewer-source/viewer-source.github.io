@@ -21,6 +21,7 @@
 //      Download: the map's file, then no window on the next visit.
 //   No script error.
 //   node tests/keeping.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path'), fs = require('fs');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -39,7 +40,7 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
     return ctx;
   };
   var pageOf = async function (ctx) { var p = await ctx.newPage(); p.on('pageerror', function (e) { errs.push(e.message); }); return p; };
-  var open = async function (p, id) { await p.goto(base + '#' + id, { waitUntil: 'load' }); await p.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await p.waitForTimeout(2500); };
+  var open = async function (p, id) { await p.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await p.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await p.waitForTimeout(2500); };
   var editOn = async function (p) {
     if (!(await p.isVisible('#m2-editwin'))) await p.click('.m2-ri[data-win="edit"]');
     if (await p.isVisible('#m2-ed-this')) await p.click('#m2-ed-this');

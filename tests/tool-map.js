@@ -11,6 +11,7 @@
 // Glycolysis (GraphML).
 //   node tests/tool-map.js <base address> <clone of the site's data repository> [--local]
 // --local: the editor of the working tree routed into the live page, to check before a release.
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -32,7 +33,7 @@ async function open(ctx, setup) {
   page.on('dialog', function (d) { d.accept().catch(function () {}); });
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(setup || function () { localStorage.clear(); });
-  await page.goto(base + '#' + MAP, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#' + MAP), { waitUntil: 'load' });
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(function () { return !!window.m2Tools; }, null, { timeout: 60000 });
   await page.waitForTimeout(2000);
@@ -164,7 +165,7 @@ async function browser(b) {
   ok('Cmd+Z in the list: the last map made (the other editor\'s SBGN-ML) goes to Deleted, the others stay', after.some(function (x) { return /-other\.sbgn$/.test(x.file) && x.hidden; }) && after.every(function (x) { return /-other\.sbgn$/.test(x.file) || !x.hidden; }) && after.some(function (x) { return x.text.indexOf(MARK) >= 0; }), JSON.stringify(after.map(function (x) { return x.file + (x.hidden ? ' hidden' : ''); })));
   var gone = after.filter(function (x) { return x.hidden; })[0];
   if (gone) {
-    await P.page.evaluate(function (id) { location.hash = '#' + id; }, gone.id); await P.page.waitForTimeout(1500);
+    await P.page.evaluate(function (id) { location.hash = '#' + id; }, await mapAddr.hash(P.page, gone.id)); await P.page.waitForTimeout(1500);
     var no2 = await P.page.evaluate(function (id) { return window.m2Tools.forMap().length && location.hash === '#' + id ? window.m2Tools.run('to-sbgn').then(function () { return 'made'; }, function (e) { return e.message; }) : 'not shown'; }, gone.id);
     ok('a map in Deleted is no tool\'s source', /in Deleted/.test(no2), no2);
   }

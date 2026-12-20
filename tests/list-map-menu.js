@@ -17,6 +17,7 @@
 //   8. Cut, then Paste on another group's heading: its page's group written too, the map first in that group in the list.
 //   No script error, no dialog.
 //   node tests/list-map-menu.js [base address] [--local]   (--local: the working tree's editor routed in)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -37,7 +38,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     var o = {};
     o.list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
     o.load = async function (h) {
-      await page.goto('about:blank'); await page.goto(base + '#' + h, { waitUntil: 'load' });
+      await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' });
       await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); await o.list();
     };
     o.menuOf = async function (sel) {   // the menu's lines: names, '|' for a line

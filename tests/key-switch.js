@@ -1,6 +1,7 @@
 // An arrow key pressed just before another map is clicked (within the keys' 150 ms settle): the move settles on the
 // map it was made on, the next map's text untouched (core.js stop, keyFlush). GraphML, whose opening is at once.
 //   node tests/key-switch.js [--local]   (--local: the working tree's editor and renderers routed in)
+var mapAddr = require('./lib/map-id.js');
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), here = path.join(__dirname, '..'), editorNow = require('./editor-now.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var local = process.argv.indexOf('--local') > 0, base = 'https://viewer-source.github.io/';
@@ -16,7 +17,7 @@ var local = process.argv.indexOf('--local') > 0, base = 'https://viewer-source.g
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-info-side'); });
   var on = function (id) { return page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, id, { timeout: 60000 }).then(function () { return page.waitForTimeout(1500); }); };
   var txt = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);
   await page.click('.m2-ri[data-win="edit"]'); await on('test-glycolysis-graphml');
   await page.click('.m2-map[data-id="test-glycogen-muscle-graphml"]'); await on('test-glycogen-muscle-graphml');
   var b0 = await txt();

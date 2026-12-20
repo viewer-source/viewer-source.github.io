@@ -2,6 +2,7 @@
 // when it moves onto the button's icon (the window it opened stays clear); once the pointer has left and comes back,
 // the label shows as before.
 //   node tests/tip-after-click.js [page address]
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright');
 var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn';
 (async function () {
@@ -9,7 +10,7 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   var ok = function (what, v) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what); };
   var page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
   page.on('pageerror', function (e) { errs.push(e.message); });
-  await page.goto(URL0, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(URL0), { waitUntil: 'load' });
   await page.waitForSelector('#m2-set-help', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(2000);
   var on = function () { return page.evaluate(function () { var t = document.getElementById('m2-tip'); return !!(t && t.classList.contains('m2-on')); }); };
   var btn = '#m2-rail .m2-ri[data-win="set"]', r = await page.$eval(btn, function (x) { var q = x.getBoundingClientRect(); return { x: q.left, y: q.top, w: q.width, h: q.height }; });

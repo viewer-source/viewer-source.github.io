@@ -2,13 +2,14 @@
 // the sign buttons: the light grey square, no frame, the sign unchanged. Runs on a page with the
 // editor, by default the root page on an SBGN-ML map (Editing on Full, so the palette shows); on a CellDesigner map its own palette.
 //   node tests/hover.js [address]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn';
 var WANT = { bg: 'rgb(241, 243, 244)', border: 'rgba(0, 0, 0, 0)', color: 'rgb(128, 134, 139)' };
 (async function () {
   var browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });   // not networkidle: the page loads every map quietly after the first
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });   // not networkidle: the page loads every map quietly after the first
   await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { var b = document.querySelector('#m2-ed-undo'); return b && document.querySelectorAll('#m2-editwin .m2-ed-psigns button').length > 0; }, null, { timeout: 30000 }).catch(function () {});
   var sel = '#m2-editwin .m2-ed-tools button, #m2-editwin .m2-ed-palette .m2-ed-psigns button, #m2-editwin .m2-ed-pnot button', n = await page.locator(sel).count(), bad = 0, seen = 0;

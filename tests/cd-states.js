@@ -10,6 +10,7 @@
 // The map's Show sites ticked first, so a site typed is written as the residue's name (tests/sites-per-map.js: hidden).
 // Nothing is saved (no token). No script error.
 //   node tests/cd-states.js [address] [viewer folder: its editor and renderers served in place of the page's]
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -36,7 +37,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   var speciesText = function (t, sid) { var m = new RegExp('<species [^>]*id="' + sid + '"[\\s\\S]*?</species>').exec(t); return m ? m[0] : ''; };
   var aliasText = function (t, a) { var m = new RegExp('<celldesigner:speciesAlias id="' + a + '"[\\s\\S]*?</celldesigner:speciesAlias>').exec(t); return m ? m[0] : ''; };
 
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
   if (await page.$eval('.m2-ed-pfoldb', function (e) { return e.getAttribute('aria-expanded') !== 'true'; })) { await page.click('.m2-ed-pfoldb'); await page.waitForTimeout(200); }

@@ -12,6 +12,7 @@
 // difference there is run again before it is believed. After the change is committed, pass the commit before it. Maps are the site's, read live: the two runs of a case follow each
 // other, so a map changed on the site between them shows as a difference (run again).
 //   node tests/live-drag.js [commit]        (needs Playwright; run from viewer/; ONLY=<part of a case's name> runs those)
+var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var here = path.join(__dirname, '..'), rev = process.argv[2] || 'HEAD', URL = 'https://viewer-source.github.io/#';
@@ -33,7 +34,7 @@ async function open(browser, which, map, wait) {
   });
   p.on('pageerror', function (e) { errs.push(e.message); });
   await p.addInitScript(function () { try { localStorage.setItem('atlas-edit-level', 'full'); } catch (e) {} });
-  await p.goto(URL + map, { waitUntil: 'load' });
+  await p.goto(await mapAddr.url(URL + map), { waitUntil: 'load' });
   await p.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await p.click('.m2-ri[data-win="edit"]');
   await p.waitForFunction(function (id) { return !!document.querySelector('[data-n="' + id + '"]'); }, wait, { timeout: 60000 });

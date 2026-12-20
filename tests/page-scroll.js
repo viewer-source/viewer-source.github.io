@@ -2,6 +2,7 @@
 // over the map, the top bar, the row under the map or a list at its end; Space held with the wheel does; once the
 // page is down, the wheel over the text under the map scrolls it; a list that can scroll still scrolls.
 //   node tests/page-scroll.js [page address]
+var mapAddr = require('./lib/map-id.js');
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];
 var NOISE = require('./lib/noise.js');
 var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn';
@@ -11,7 +12,7 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   var page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
   page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
   if (global.PATCH) await global.PATCH(page);
-  await page.goto(URL0, { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(URL0), { waitUntil: 'load' });
   await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.width; }, null, { timeout: 30000 });
   await page.waitForTimeout(2500);
   var Y = function () { return page.evaluate(function () { return window.scrollY; }); };
