@@ -9,7 +9,7 @@ require('./lib/side-left.js');   // written for the Edit window in the list's pl
 var { firefox } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 var args = process.argv.slice(2);
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
-var ID = (args.filter(function (a) { return /^--map=/.test(a); })[0] || '--map=asthmamap-mast-cell-celldesigner').slice(6);
+var ID = (args.filter(function (a) { return /^--map=/.test(a); })[0] || '--map=test-asthmamap-mast-cell-celldesigner').slice(6);
 var bad = 0;
 function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); }
 
