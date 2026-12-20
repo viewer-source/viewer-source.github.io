@@ -3387,7 +3387,7 @@ import Places from '../../places.js';
       }, function () { if (pl) plBack = placesDo(pl, 'Folder deleted in the viewer: ' + name); fwd = Promise.resolve(ks.length ? binKeys(ks, true) : null).then(function () { empty(ks.length); ghGo(); }); return fwd; });
       return fwd;
     }
-    // Cmd+Delete (Ctrl+Delete elsewhere; Delete or Backspace, the Mac's delete key) on the map shown, with the list in
+    // Cmd+Delete (Ctrl+Delete elsewhere; Delete or Backspace, the Mac's delete key) on the folder selected in the list, else on the map shown, with the list in
     // sight, in edit mode too when nothing on the map is selected (editing ends first, binU): Delete map, as the list's menu offers it (on maps selected
     // Delete N maps); the next map of its group shown first (the one above at the group's end; nextRow), as a mailbox goes on to the next
     // message. The key alone does nothing here, as in Finder: in edit mode it removes what is selected, so one key never
@@ -3401,6 +3401,8 @@ import Places from '../../places.js';
       if (V.grid.classList.contains('m2-editing') && (shared.selN.length || shared.selP.length || shared.selE.length || shared.svSel || (shared.cdBgOn && shared.cdBgOn()))) return;   // something selected on the map: the key is not for the whole map (Esc first)
       if (e.target.closest && e.target.closest('input, select, textarea, [contenteditable]')) return;
       var list = document.getElementById('m2-list'), m = V.chosen && V.byId[V.chosen.id], sel = V.picked();
+      var fs = V.folderSel;   // a folder selected in the list: Delete folder, as its menu offers it (its maps into Deleted, one undo step)
+      if (fs && list && list.offsetParent) { var fg = groupMaps(fs, !!(repo() && token())); if (fg && fg.length) { e.preventDefault(); deleteGroupU(fs, fg); } return; }
       if ((sel.length > 1 || (sel.length === 1 && (!m || sel[0] !== m.id))) && list && list.offsetParent) {   // maps selected in the list (not the one shown alone): those that can be deleted
         var ms = workMaps(sel.map(function (id) { return V.byId[id]; }).filter(Boolean)).filter(function (x) { return !x.binned && canDelete(x, !!(repo() && token())); });
         if (ms.length) { e.preventDefault(); binU(ms, true); }

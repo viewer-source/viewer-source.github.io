@@ -17080,6 +17080,15 @@
       if (V.grid.classList.contains("m2-editing") && (shared.selN.length || shared.selP.length || shared.selE.length || shared.svSel || shared.cdBgOn && shared.cdBgOn())) return;
       if (e.target.closest && e.target.closest("input, select, textarea, [contenteditable]")) return;
       var list3 = document.getElementById("m2-list"), m = V.chosen && V.byId[V.chosen.id], sel2 = V.picked();
+      var fs = V.folderSel;
+      if (fs && list3 && list3.offsetParent) {
+        var fg = groupMaps(fs, !!(repo() && token()));
+        if (fg && fg.length) {
+          e.preventDefault();
+          deleteGroupU(fs, fg);
+        }
+        return;
+      }
       if ((sel2.length > 1 || sel2.length === 1 && (!m || sel2[0] !== m.id)) && list3 && list3.offsetParent) {
         var ms = workMaps(sel2.map(function(id) {
           return V.byId[id];

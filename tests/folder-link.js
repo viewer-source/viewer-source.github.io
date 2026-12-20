@@ -1,6 +1,6 @@
 // A link to a folder (Copy link on a folder's right-click, for everyone): #folder=<path>, each part encoded.
 // Opened, the folder and the folders holding it open, the others closed, the list brought to its heading, which is
-// marked while its maps are shown; the folder's first map shown at its own address (its own maps before the folders
+// selected (in the accent, no map row lit, the map on screen kept until a press outside the list, a map, Esc or an arrow key); the folder's first map shown at its own address (its own maps before the folders
 // inside it); a folder no map is in: the first map, and under its title a line naming the folder. No token (a visitor).
 //   1. a folder inside a folder: its first map lit, its heading marked and at the list's top (or the list scrolled to
 //      its end, when it is shorter), the one holding it open,
@@ -11,6 +11,10 @@
 //   4. a folder no map is in: a map shown, the line under the title
 //   5. the right-click on a heading offers Copy link, which copies the folder's link
 //   6. a hidden folder (Tests) by its link: one of its maps shown, nothing of the folder listed, no row lit
+//   7. a click on a folder's name: the folder selected, no map row lit, the map on screen and the address kept
+//   8. a press in the map: the map's row lit again, no folder selected
+//   9. Esc after a folder's click: the same
+//  10. the down arrow after a folder's click: the folder's first map shown and lit, no folder selected
 //   node tests/folder-link.js [base address] [--local]
 // --local: the viewer of the working tree routed into the live page
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
@@ -50,9 +54,9 @@ function viewerHunks() {
   await page.route('**/index.json*', async function (r) { var x = await r.fetch(), l = await x.json(); r.fulfill({ response: x, contentType: 'application/json', body: JSON.stringify(made.concat(l)) }); });
   var state = function () {
     return page.evaluate(function () {
-      var lb = document.getElementById('m2-list'), lk = lb.querySelector('.m2-group.m2-linked'), on = lb.querySelector('.m2-map.m2-on');
+      var lb = document.getElementById('m2-list'), lk = lb.querySelector('.m2-group.m2-on'), on = lb.querySelector('.m2-map.m2-on'), h = decodeURIComponent(location.hash.slice(1)), sh = h && lb.querySelector('.m2-map[data-id="' + CSS.escape(h) + '"]');
       var shut = {}; Array.prototype.forEach.call(lb.querySelectorAll('.m2-group[data-group]'), function (g) { shut[g.dataset.group] = g.classList.contains('m2-shut'); });
-      return { hash: location.hash, on: on ? on.dataset.group : null, onId: on && on.dataset.id, linked: lk ? lk.dataset.group : null,
+      return { hash: location.hash, on: on ? on.dataset.group : null, onId: on && on.dataset.id, shown: sh ? sh.dataset.group : null, shownId: sh && sh.dataset.id, linked: lk ? lk.dataset.group : null,
         linkedTop: lk ? Math.round(lk.getBoundingClientRect().top - lb.getBoundingClientRect().top) : null, atEnd: lb.scrollTop >= lb.scrollHeight - lb.clientHeight - 1, shut: shut,
         line: document.getElementById('m2-mapid').hidden ? '' : document.getElementById('m2-mapid').textContent,
         tests: lb.querySelectorAll('.m2-group[data-group="Tests"], .m2-map[data-group="Tests"]').length, title: document.title };
@@ -61,17 +65,34 @@ function viewerHunks() {
   var open = async function (h) { await page.goto('about:blank'); await page.goto(base + h); await page.waitForSelector('#m2-list .m2-map, #m2-list .m2-group', { timeout: 30000 }); await page.waitForTimeout(3000); return state(); };   // a heading too: a hidden folder's link leaves every folder shown closed, no map row drawn
   var enc = function (f) { return f.split('/').map(encodeURIComponent).join('/'); };
   var s = await open('#folder=' + enc(sub));
-  ok('1. its first map lit', s.on === sub, s);
-  ok('1. its heading marked', s.linked === sub, s.linked);
+  ok('1. its first map shown, no map row lit', s.shown === sub && !s.onId, s);
+  ok('1. its heading selected', s.linked === sub, s.linked);
   ok('1. its heading at the list\'s top, or the list scrolled to its end', s.linkedTop !== null && s.linkedTop >= 0 && (s.linkedTop < 40 || s.atEnd), [s.linkedTop, s.atEnd]);
   ok('1. the folder holding it open, another closed', s.shut[P] === false && s.shut[OTHER] === true, s.shut);
   ok('1. the address the map\'s own', !/^#folder=/.test(s.hash) && s.hash.length > 1, s.hash);
   s = await open('#folder=' + enc(P));
-  ok('2. one of its own maps first', s.on === P && s.onId === 'lt-own' && s.linked === P, s);
+  ok('2. one of its own maps first', s.shownId === 'lt-own' && s.linked === P, s);
   if (s.shut[OTHER]) { await page.click('#m2-list .m2-group[data-group="' + OTHER + '"] .m2-gx'); await page.waitForTimeout(500); }
   await page.click('#m2-list .m2-map[data-group="' + OTHER + '"] >> nth=0'); await page.waitForTimeout(2500);
   s = await state();
-  ok('3. a map outside opened: no heading marked', s.on === OTHER && !s.linked, s);
+  ok('3. a map outside opened: lit, no heading selected', s.on === OTHER && !s.linked, s);
+  var was = s.hash;
+  await page.click('#m2-list .m2-group[data-group="' + P + '"]', { position: { x: 20, y: 8 } }); await page.waitForTimeout(600);
+  s = await state();
+  ok('7. a folder\'s name clicked: selected, no map row lit, the map and address kept', s.linked === P && !s.onId && s.hash === was && s.shown === OTHER, s);
+  await page.mouse.click(700, 450); await page.waitForTimeout(600);
+  s = await state();
+  ok('8. a press in the map: its row lit again, no folder selected', !s.linked && s.on === OTHER && s.hash === was, s);
+  await page.waitForTimeout(3200);   // past the 3 s in which a second click on the same name renames it
+  await page.click('#m2-list .m2-group[data-group="' + P + '"]', { position: { x: 20, y: 8 } }); await page.waitForTimeout(600);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(600);
+  s = await state();
+  ok('9. Esc after a folder\'s click: the map lit again', !s.linked && s.on === OTHER, s);
+  await page.waitForTimeout(3200);   // past the 3 s in which a second click on the same name renames it
+  await page.click('#m2-list .m2-group[data-group="' + P + '"]', { position: { x: 20, y: 8 } }); await page.waitForTimeout(600);
+  await page.keyboard.press('ArrowDown'); await page.waitForTimeout(2500);
+  s = await state();
+  ok('10. the down arrow after a folder\'s click: its first map shown and lit', !s.linked && s.onId === 'lt-own' && s.shownId === 'lt-own', s);
   s = await open('#folder=No%20such%20folder');
   ok('4. a folder no map is in: a map shown, the line under the title', !!s.onId && s.line === 'No folder named No such folder.', s);
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
