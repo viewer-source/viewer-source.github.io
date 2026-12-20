@@ -13,7 +13,7 @@ function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + .05)
   for (var th of themes) {
     var page = await b.newPage({ viewport: { width: 1400, height: 900 } });
     page.on('pageerror', function (e) { errs.push(e.message); });
-    await page.addInitScript(function (t) { localStorage.setItem('atlas-tips-seen', '1'); if (t !== 'default') localStorage.setItem('atlas-theme', t); }, th);
+    await page.addInitScript(function (t) { localStorage.setItem('atlas-tips-seen', '1'); localStorage.setItem('atlas-theme', t === 'default' ? 'white' : t); }, th);
     for (var id of MAPS) {
       await page.goto(base + '#' + id, { waitUntil: 'load' }); await page.waitForTimeout(5000);
       for (var w of ['set', 'edit']) if (!(await page.$eval('.m2-ri[data-win="' + w + '"]', function (e) { return e.classList.contains('m2-open'); }))) { await page.click('.m2-ri[data-win="' + w + '"]'); await page.waitForTimeout(w === 'edit' ? 2500 : 600); }

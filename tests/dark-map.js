@@ -139,7 +139,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
 
   console.log('-- back to White and blue');
   if (!(await page.$eval('#m2-set-theme', function (x) { return !!x.offsetParent; }))) { await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(600); }
-  await page.selectOption('#m2-set-theme', 'default'); await page.waitForTimeout(2500);
+  await page.selectOption('#m2-set-theme', 'white'); await page.waitForTimeout(2500);
   p = await pic();
   ok('the map window white, the picture the file itself', (await bg('#m2-view')) === 'rgb(255, 255, 255)' && !/^blob:/.test(p.src) && p.text.indexOf('data-dk') < 0, p.src.slice(0, 60));
   await page.selectOption('#m2-set-theme', 'dark'); await page.waitForTimeout(2500);
@@ -189,7 +189,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   var shownAs = async function () { return page.evaluate(function () { var i = document.getElementById('m2-img'); return i.tagName !== 'IMG' ? 'svg' : fetch(i.src).then(function (r) { return r.text(); }).then(function (t) { return t.indexOf('data-dkf') >= 0 ? 'dark' : 'plain'; }); }); };
   var a1 = await shownAs();
   if (!(await page.$eval('#m2-set-theme', function (x) { return !!x.offsetParent; }))) { await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(600); }
-  await page.selectOption('#m2-set-theme', 'default'); await page.waitForTimeout(2500);
+  await page.selectOption('#m2-set-theme', 'white'); await page.waitForTimeout(2500);
   var a2 = await shownAs();
   await page.selectOption('#m2-set-theme', 'dark'); await page.waitForTimeout(2500);
   var a3 = await shownAs();
@@ -199,7 +199,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, SB); await page.waitForTimeout(3000);
   var box = function () { return page.evaluate(function () { var r = document.getElementById('m2-img').getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); }); };
   var at = [await box()];
-  for (var th of ['default', 'dark', 'fog', 'dark']) { await page.selectOption('#m2-set-theme', th); await page.waitForTimeout(2500); at.push(await box()); }
+  for (var th of ['white', 'dark', 'fog', 'dark']) { await page.selectOption('#m2-set-theme', th); await page.waitForTimeout(2500); at.push(await box()); }
   ok('the same size and place in Dark, Default, Dark, Fog and Dark', at.every(function (x) { return x === at[0]; }), at.join(' | '));
 
   console.log('-- what counts as a unit');
