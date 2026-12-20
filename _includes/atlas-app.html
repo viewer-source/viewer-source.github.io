@@ -4318,7 +4318,7 @@ page, so its styles keep the base they were made on).
   // across maps and folders; book Map identity, The address is the ID alone); elsewhere #folder=<ID>; a folder with no ID
   // (no places.tsv) #folder=A/B, each part of the path encoded; found by the ID alone, so it survives a rename and a move;
   // opened, the folder open, the others closed, its first map shown at that map's own address
-  var folderSel = null, folderMiss = null, folderJust = null, folderStay = false;   // folderSel: the folder selected (a click on its name, its link), its heading in the accent and no map row lit, its first map shown (the map on screen kept when it is in the folder); gone once a map is chosen, a press outside the list, Esc or an arrow key; folderMiss: a folder no map is in, said under the title
+  var folderSel = null, folderMiss = null, folderJust = null, folderStay = false, folderClick = false;   // folderSel: the folder selected (a click on its name, its link), its heading in the accent and no map row lit, its first map shown (the map on screen kept when it is in the folder); gone once a map is chosen, a press outside the list, Esc or an arrow key; folderMiss: a folder no map is in, said under the title
   var FOLDER_ID = /^([0-9a-hjkmnp-tv-z]{6})(?:\/.*)?$/;
   function folderIdOf(f) {   // a folder's ID, null for a folder with none (kept in this browser, a site without places.tsv)
     var web = !own || !own.folderId || !(own.placesOn && own.placesOn()) || (twoSpaces() && space === 'site');   // the Website tab and visitors: the website's folder IDs
@@ -4382,11 +4382,12 @@ page, so its styles keep the base they were made on).
     folderSel = g;
     var fm = folderFirst(g), cur = chosen || current;
     if (fm && fm !== cur && !(cur && !cur.binned && gIn(gNorm(cur.group || ''), g))) {   // the folder kept open or closed as it is
-      var h = addr(fm.id);
-      folderJust = g; folderStay = true;
+      var h = addr(fm.id), h0 = document.querySelector('#m2-list .m2-group[data-group="' + CSS.escape(g) + '"]');
+      if (h0) holdHead(h0);   // the heading left where it was clicked, so a double-click's second click lands on it (Finder never moves the list under the pointer)
+      folderJust = g; folderStay = true; folderClick = true;
       if (location.hash.slice(1) !== h) location.hash = h;
       route();   // builds the list: the heading lit, no map row
-      folderJust = null; folderStay = false;
+      folderJust = null; folderStay = false; folderClick = false;
       return;
     }
     document.querySelectorAll('#m2-list .m2-group').forEach(function (h) { h.classList.toggle('m2-on', h.getAttribute('data-group') === g); });
@@ -5781,7 +5782,7 @@ page, so its styles keep the base they were made on).
     if (twoSpaces() && !m.binned) setSpace(inMine(m) && !isHeld(m) ? 'mine' : 'site');   // the switch follows the map opened; a map in Deleted, which both tabs show, keeps the tab
     show(m);
     buildList(document.getElementById('m2-search').value);
-    if (folderJust) {   // opened by a folder's link: the list brought to the folder's heading
+    if (folderJust && !folderClick) {   // opened by a folder's link: the list brought to the folder's heading (a click on it leaves it where it is)
       var lb = document.getElementById('m2-list'), fh = lb.querySelector('.m2-group[data-group="' + CSS.escape(folderJust) + '"]');
       if (fh) lb.scrollTop += fh.getBoundingClientRect().top - lb.getBoundingClientRect().top;
     }
