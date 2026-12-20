@@ -2,7 +2,7 @@
 // end-of-block run it belongs to (1 to 10, run by Compare renderers on the live site), its place in the smoke set run
 // after every release (1 to 3, or -), and the arguments it is run with, or "manual" and why it cannot run there.
 // Arguments use {base} (the live site's address), {data} (a clone of the site's data repository) and {out} (an empty
-// folder of its own).
+// folder of its own); NAME=value at their start sets an environment variable, '' is an empty argument.
 //   node tests/browser-list.js check   prints a line for each browser test not in the list and each line naming no test
 //   node tests/browser-list.js write   adds the browser tests not yet listed (arguments read from their usage line, the
 //                                      part with the fewest tests) and drops lines naming no test; lines kept as written
@@ -61,6 +61,10 @@ if (cmd === 'check') {
   var bad = [];
   tests.forEach(function (t) { if (!have[t]) bad.push('tests/' + t + ': a browser test in no line of tests/browser-list.tsv (node tests/browser-list.js write)'); });
   rows.forEach(function (r) { if (tests.indexOf(r.test) < 0) bad.push('tests/browser-list.tsv: ' + r.test + ' is no browser test of tests/'); });
+  rows.forEach(function (r) {
+    if (!/^([1-9]|10|manual)$/.test(r.part)) bad.push('tests/browser-list.tsv: ' + r.test + ' has part ' + r.part + ' (1 to 10 or manual)');
+    if (!/^([123]|-)$/.test(r.smoke)) bad.push('tests/browser-list.tsv: ' + r.test + ' has smoke ' + r.smoke + ' (1 to 3 or -)');
+  });
   bad.forEach(function (l) { console.log(l); });
   process.exit(bad.length ? 1 : 0);
 } else if (cmd === 'write') {

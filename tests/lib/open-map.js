@@ -57,8 +57,8 @@ var TESTSET = {
   'external-newt-unstable-atm-mediated-phosphorylation-of-repair-proteins-nwt': 'test-maps/sbgn-ml/pd/newt-unstable/atm_mediated_phosphorylation_of_repair_proteins.nwt',
   'external-sbgn-website-downloads-examples-insulin-like-growth-factor-signaling-withsubmap-mapk-cascade-sbgn': 'test-maps/sbgn-ml/pd/sbgn-website/downloads/examples/insulin-like_growth_factor_signaling_withSubmap_mapk_cascade.sbgn'
 };
-function dataDir() {   // --data=<clone of the site's data repository> on the test's command line
-  var a = process.argv.filter(function (x) { return /^--data=/.test(x); })[0];
+function dataDir() {   // --data=<clone of the site's data repository> on the test's command line, else VIEWER_DATA (set by tests/run-browser-list.js)
+  var a = process.argv.filter(function (x) { return /^--data=/.test(x); })[0] || (process.env.VIEWER_DATA ? '--data=' + process.env.VIEWER_DATA : '');
   var root = path.join(__dirname, '..', '..', '..'), beside = path.join(root, '..', path.basename(path.resolve(root)) + '-data');   // else the data clone beside this repository, named after it
   if (!a && fs.existsSync(beside)) return beside;
   if (!a) throw new Error('give --data=<clone of the site\'s data repository> (its test set)');

@@ -11,7 +11,7 @@
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto'), cp = require('child_process');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var dataArg = process.argv.filter(function (x) { return /^--data=/.test(x); })[0], root = path.join(here, '..');
-var DATA = dataArg ? dataArg.slice(7) : path.join(root, '..', path.basename(path.resolve(root)) + '-data');   // else the data clone beside this repository, named after it
+var DATA = dataArg ? dataArg.slice(7) : process.env.VIEWER_DATA || path.join(root, '..', path.basename(path.resolve(root)) + '-data');   // else the data clone beside this repository, named after it
 if (!fs.existsSync(path.join(DATA, 'places.tsv'))) { console.log('WRONG the data repository is not cloned at ' + DATA); process.exit(1); }
 var gitSha = function (t) { var b = Buffer.isBuffer(t) ? t : Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 var isDir = function (p) { if (p === '') return true; try { return fs.statSync(path.join(DATA, p)).isDirectory(); } catch (e) { return false; } };
