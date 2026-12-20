@@ -1845,6 +1845,14 @@ import { livePose, poseNodes, unshift } from './live.js';
           riders(D.ms, nb, circleOf(c), D.rd, true, null, F.C);
           Object.keys(nb).forEach(function (j) { j = +j; if (out[j] || sets.n.has(j)) return; var t = isProc(j) && D.ms.indexOf(j) >= 0 ? wrapPi(F.At[nodes2[j].id] - angleOf(circleOf(c), centre(j))) * 180 / Math.PI : 0; out[j] = { box: nb[j], turn: t }; });
           D.ms.forEach(function (j) { if (!isProc(j) && out[j] && !sets.n.has(j)) { var P = molPorts(j, D.k, out[j].box, F.C, circleOf(c)); if (P) out[j].ports = P; } });   // its circle lines' ends where the fitted circle leaves its box, as the drop's (molEnds), so they are drawn as arcs of it
+          D.X.forEach(function (x) {   // a crossing molecule (the one dragged, the other at rest): its lines of this circle end where the fitted circle leaves its box, as the drop's, so they are drawn as arcs of it, not bent
+            var j = ix[x.id];
+            if (j == null || isProc(j)) return;
+            var o = out[j] || (j === R.i ? { box: (function (b) { return [b[0] + s[0], b[1] + s[1], b[2], b[3]]; })(boxOf(j)), turn: 0 } : { box: boxOf(j), turn: 0 });
+            var P = molPorts(j, D.k, o.box, F.C, circleOf(c));
+            if (!P) return;
+            o.ports = Object.assign({}, o.ports || {}, P); out[j] = o;
+          });
           shared.ringAs[c.id] = F.C;
           return;
         }

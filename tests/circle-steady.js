@@ -3,7 +3,8 @@
 // round arginine). On the demo's map circle-urea-citrulline-no (the site's data repository), opened by Add map from file:
 // citrulline dragged 60 px along the urea circle; while the button is held and after the drop, the NO circle's own
 // items (NOS3's two steps, N-hydroxyarginine) each moved at most 0.6 of citrulline\'s move (before the change: up to 1.4), arginine where it was,
-// every member on its circles; one undo step back byte for byte. Nothing is saved (no token). No script error.
+// every member on its circles; the drawing while held the same as after the drop (the owner's second report: the NO
+// circle's lines bent while dragging, snapping into a circle on release); one undo step back byte for byte. Nothing is saved (no token). No script error.
 //   node tests/circle-steady.js [base address] [viewer folder] --data=<clone of the site's data repository>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
@@ -34,8 +35,18 @@ if (!data) throw new Error('give --data=<clone of the site\'s data repository>')
   for (var s = 1; s <= 40; s++) { await page.mouse.move(P0.cit[0] - s * 1.5, P0.cit[1] + s * 0.6); await page.waitForTimeout(40); }
   await page.waitForTimeout(300);
   check('while held', P0, await drawn());
+  var clip = { x: Math.max(0, P0.cit[0] - 120), y: Math.max(0, P0.cit[1] - 200), width: 560, height: 520 };
+  var held = (await page.screenshot({ clip: clip })).toString('base64');
   await page.mouse.up(); await page.waitForTimeout(1800);
   check('dropped', P0, await drawn());
+  var dropped = (await page.screenshot({ clip: clip })).toString('base64');
+  var diff = await page.evaluate(async function (o) {   // pixels that differ clearly between the two pictures
+    var load = function (b) { return new Promise(function (res) { var i = new Image(); i.onload = function () { var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); res(x.getImageData(0, 0, i.width, i.height).data); }; i.src = 'data:image/png;base64,' + b; }); };
+    var a = await load(o.a), b = await load(o.b), n = 0;
+    for (var k = 0; k < a.length; k += 4) if (Math.abs(a[k] + a[k + 1] + a[k + 2] - b[k] - b[k + 1] - b[k + 2]) > 180) n++;
+    return n;
+  }, { a: held, b: dropped });
+  ok('the drawing while held is the drop\'s (the NO circle\'s lines on its circle, not bent): ' + diff + ' pixels differ', diff < 150, 'before the fix: about 1,100');
   var L = await page.evaluate(function () { return window.m2EditCircles(); });
   var B = await page.evaluate(function () { var d = new DOMParser().parseFromString(window.m2EditNow().ed, 'text/xml'), o = {}; Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) { var bb = Array.prototype.filter.call(g.children, function (c) { return c.localName === 'bbox'; })[0]; if (bb && g.parentNode.localName === 'map') o[g.getAttribute('id')] = ['x', 'y', 'w', 'h'].map(function (k) { return parseFloat(bb.getAttribute(k)); }); }); return o; });
   var mol = function (c, id) { var b = B[id], p = [b[0] + b[2] / 2, b[1] + b[3] / 2]; return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r) <= 2; };

@@ -36098,6 +36098,17 @@
             if (P) out[j].ports = P;
           }
         });
+        D.X.forEach(function(x) {
+          var j = ix[x.id];
+          if (j == null || isProc(j)) return;
+          var o = out[j] || (j === R.i ? { box: function(b) {
+            return [b[0] + s[0], b[1] + s[1], b[2], b[3]];
+          }(boxOf(j)), turn: 0 } : { box: boxOf(j), turn: 0 });
+          var P = molPorts(j, D.k, o.box, F.C, circleOf(c));
+          if (!P) return;
+          o.ports = Object.assign({}, o.ports || {}, P);
+          out[j] = o;
+        });
         shared.ringAs[c.id] = F.C;
         return;
       }
