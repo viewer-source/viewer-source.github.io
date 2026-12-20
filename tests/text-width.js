@@ -1,7 +1,7 @@
 // The map's name, ID and description below the map at one width: the map column's with the list and the panel on the
 // right at their usual widths. With both there they line up with the map window (its left edge, and its right edge with the
 // panel open); the panel shut, opened or dragged wider (360 px) and the list dragged wider (420 px) leave their place and
-// width on the page as they are. On regulation-of-glycogen-metabolism-muscle; no script error.
+// width on the page as they are. On test-glycogen-muscle-graphml (the glycogen muscle map that left the website had it before); no script error.
 //   node tests/text-width.js [base address] [viewer folder: its page's hunks applied to the page served]
 var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), cp = require('child_process');
@@ -24,7 +24,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
       if (miss) console.log('note: ' + miss + ' of ' + hunks.length + ' hunks of the page not applied');
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
   }
-  await page.goto(await mapAddr.url(base + '#9drtc1.1'), { waitUntil: 'networkidle' }); await page.waitForTimeout(2500);
+  await page.goto(await mapAddr.url(base + '#test-glycogen-muscle-graphml'), { waitUntil: 'networkidle' });   // by its list id, turned into its ID (map-id.js) await page.waitForTimeout(2500);
   var at = function () { return page.evaluate(function () {
     var r = function (id) { var b = document.getElementById(id).getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; };
     return { text: r('m2-text'), title: r('m2-title'), view: r('m2-view'), page: document.documentElement.clientWidth,

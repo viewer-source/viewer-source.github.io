@@ -115,7 +115,8 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   H = await rect(tr);
   ok('held far out of the submap, it stays on its border', H[0] >= S[0] - 2 && H[0] + H[2] <= S[0] + S[2] + 2 && H[1] >= S[1] - 2 && H[1] + H[3] <= S[1] + S[3] + 2, JSON.stringify([H, S]));
   await page.mouse.move(R[0] + R[2] / 2, R[1] + R[3] / 2, { steps: 8 }); await page.waitForTimeout(150); await page.mouse.up(); await page.waitForTimeout(1500);
-  R = await rect(tr); await page.mouse.click(R[0] + R[2] / 2, R[1] + R[3] / 2); await page.waitForTimeout(500); await page.keyboard.down('Shift'); await page.mouse.move(R[0] + R[2] / 2, R[1] + R[3] / 2); await page.mouse.down(); await page.mouse.move(R[0] + R[2] / 2 - 6, R[1] + R[3] / 2 - 6, { steps: 3 });
+  R = await rect(tr); if (!(await page.$$eval('.m2-ed-handle', function (l) { return l.length; }))) { await page.mouse.click(R[0] + R[2] / 2, R[1] + R[3] / 2); await page.waitForTimeout(500); }   // selected (a second click on what is selected lets it go)
+  await page.keyboard.down('Shift'); await page.mouse.move(R[0] + R[2] / 2, R[1] + R[3] / 2); await page.mouse.down(); await page.mouse.move(R[0] + R[2] / 2 - 6, R[1] + R[3] / 2 - 6, { steps: 3 });
   await page.mouse.move(R[0] - 150, R[1] - 120, { steps: 8 }); await page.waitForTimeout(150);
   H = await rect(tr);
   ok('with Shift, it follows the pointer out of the submap', H[0] + H[2] < S[0] - 20, JSON.stringify([H, S]));
