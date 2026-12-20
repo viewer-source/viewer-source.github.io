@@ -73,22 +73,20 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with White and blue (default), White and grey, Linen and blue, Linen and grey, Fog, Fog, grey top bar, Fog, dark top bar, Dark (experimental)', opts.join() === 'White and blue (default),White and grey,Linen and blue,Linen and grey,Fog,Fog, grey top bar,Fog, dark top bar,Dark (experimental)', opts.join());
+  ok('Settings, Display: Theme, a drop-down with White and blue (default), White and grey, Linen and blue, Fog, Fog, grey top bar, Fog, dark top bar, Dark (experimental)', opts.join() === 'White and blue (default),White and grey,Linen and blue,Fog,Fog, grey top bar,Fog, dark top bar,Dark (experimental)', opts.join());
   ok('Default chosen, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'default' && (await theme()) === null);
   ok('Default: the chosen map in the accent blue', (await chosenBg()) === BLUE, await chosenBg());
   ok('Default: the list\'s column the page\'s own white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0, await bg('.m2-nav'));
   var svgD = await svg();
 
-  console.log('-- Linen');
-  await openSet(); await page.selectOption('#m2-set-theme', 'linen'); await page.waitForTimeout(400);
-  ok('Linen chosen: kept in the browser', (await theme()) === 'linen' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'linen');
-  ok('the chosen map in grey #71777c', (await chosenBg()) === GREY, await chosenBg());
+  console.log('-- Linen and blue');
+  await openSet(); await page.selectOption('#m2-set-theme', 'linen-blue'); await page.waitForTimeout(400);
+  ok('Linen and blue chosen: kept in the browser', (await theme()) === 'linen-blue' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'linen-blue');
+  ok('the chosen map in the accent blue', (await chosenBg()) === BLUE, await chosenBg());
   ok('the list\'s column linen', (await bg('.m2-nav')) === LINEN, await bg('.m2-nav'));
   ok('the map window white', (await bg('#m2-view')) === WHITE, await bg('#m2-view'));
   ok('the annotation panel beside the map linen', (await bg('.m2-info')) === LINEN, await bg('.m2-info'));
   ok('the Theme drop-down white on the linen', (await bg('#m2-set-theme')) === WHITE, await bg('#m2-set-theme'));
-  var bl = await blues();
-  ok('no accent blue left outside the map', bl.length === 0, bl.slice(0, 5).join(' '));
   await page.click('.m2-ri[data-win="maps"]').catch(function () {}); await page.waitForTimeout(300);
   await page.click('.m2-ri[data-win="search"]').catch(function () {}); await page.waitForTimeout(400);
   ok('the search field white', (await bg('#m2-search')) === WHITE, await bg('#m2-search'));
@@ -130,16 +128,16 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   console.log('-- Dark');
   await page.selectOption('#m2-set-theme', 'dark'); await page.waitForTimeout(400);
   ok('Dark: the panels and the page dark grey, the map window darker (tests/dark-map.js), the list\'s names light', (await theme()) === 'dark' && (await bg('.m2-nav')) === 'rgb(70, 73, 79)' && (await bg('body')) === 'rgb(70, 73, 79)' && (await bg('#m2-view')) === 'rgb(43, 45, 49)' && (await page.$eval('.m2-item:not(.m2-on)', function (e) { return getComputedStyle(e).color; })) === 'rgb(236, 237, 237)', await bg('.m2-nav') + ' ' + await bg('#m2-view'));
-  await page.selectOption('#m2-set-theme', 'linen'); await page.waitForTimeout(300);
+  await page.selectOption('#m2-set-theme', 'linen-blue'); await page.waitForTimeout(300);
 
   console.log('-- reload, undo, redo');
   await page.reload({ waitUntil: 'load' }); await settle();
-  ok('a reload keeps Linen', (await theme()) === 'linen' && (await bg('.m2-nav')) === LINEN);
-  ok('Linen set before the viewer is in the page', (await page.evaluate(function () { return window.__th0; })) === 'linen');
+  ok('a reload keeps Linen and blue', (await theme()) === 'linen-blue' && (await bg('.m2-nav')) === LINEN);
+  ok('Linen and blue set before the viewer is in the page', (await page.evaluate(function () { return window.__th0; })) === 'linen-blue');
   await openSet(); await page.selectOption('#m2-set-theme', 'default'); await page.waitForTimeout(300);
   ok('Default again: the blue back', (await chosenBg()) === BLUE && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.mouse.click(5, 880); await page.keyboard.press('Control+KeyZ'); await page.waitForTimeout(400);
-  ok('Cmd+Z: Linen back, the drop-down with it', (await theme()) === 'linen' && (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'linen');
+  ok('Cmd+Z: Linen and blue back, the drop-down with it', (await theme()) === 'linen-blue' && (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'linen-blue');
   await page.keyboard.press('Control+Shift+KeyZ'); await page.waitForTimeout(400);
   ok('Cmd+Shift+Z: Default again', (await theme()) === null && (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'default');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'gone'); }); await page.reload({ waitUntil: 'load' }); await settle();
@@ -147,8 +145,10 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'pathwaydesigner'); }); await page.reload({ waitUntil: 'load' }); await settle();
   ok('PathwayDesigner, no longer offered: Default, its key dropped', (await theme()) === null && (await chosenBg()) === BLUE && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
 
+  await page.evaluate(function () { localStorage.setItem('atlas-theme', 'linen'); }); await page.reload({ waitUntil: 'load' }); await settle();
+  ok('Linen and grey, no longer offered: Linen and blue', (await theme()) === 'linen-blue' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'linen-blue');
   console.log('-- Edit window in Linen');
-  await page.evaluate(function () { localStorage.setItem('atlas-theme', 'linen'); localStorage.setItem('atlas-info-side', 'left'); localStorage.setItem('atlas-edit-level', 'full'); }); await page.reload({ waitUntil: 'load' }); await settle();
+  await page.evaluate(function () { localStorage.setItem('atlas-theme', 'linen-blue'); localStorage.setItem('atlas-info-side', 'left'); localStorage.setItem('atlas-edit-level', 'full'); }); await page.reload({ waitUntil: 'load' }); await settle();
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(3500);
   var pal = await page.$('#m2-editwin .m2-ed-palette button:not(.m2-ed-pinfo):not([aria-pressed="true"])');
   if (pal) { await pal.hover(); await page.waitForTimeout(200); }
