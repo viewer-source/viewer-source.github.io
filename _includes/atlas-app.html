@@ -105,7 +105,7 @@ page, so its styles keep the base they were made on).
      the style's. Default sets none. The map window, the
      map, fields and buttons stay white in every theme, what floats over the page takes --m2-pop; the editor's marks on the map
      (the selection's blue, CellDesigner's magenta) and links keep their colours. */
-  html[data-theme="linen-blue"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #faf9f7; --m2-sw-bg: #faf9f7; --m2-soft: #edebe7; --m2-pop: #faf9f7; --m2-tip: #555; --m2-tip-edge: #606060; --m2-tip-text: #f3f3f3; --m2-tip-shadow: none;   /* Linen's panels with Default's blue */
+  html[data-theme="linen-blue"] { --m2-accent: #4183c4; --m2-top: #faf9f7; --m2-on-accent: #fff; --m2-side: #faf9f7; --m2-sw-bg: #faf9f7; --m2-soft: #edebe7; --m2-pop: #faf9f7; --m2-tip: #555; --m2-tip-edge: #606060; --m2-tip-text: #f3f3f3; --m2-tip-shadow: none;   /* Linen's panels with Default's blue */
     --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
   html[data-theme="grey"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: transparent; --m2-soft: #f1f3f4; --m2-pop: #fff; --m2-tip: #71777c; --m2-tip-edge: #71777c; --m2-tip-text: #f3f3f3; --m2-tip-shadow: none;   /* Linen's grey on white */
@@ -122,7 +122,7 @@ page, so its styles keep the base they were made on).
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
   /* the top bar in its own colour (--m2-top), for the themes that give one: on a dark one the name and the pages light; the
      drop-down menus of a site header keep their white */
-  :is(html[data-theme="fog"], html[data-theme="fog-grey"], html[data-theme="fog-dark"]) .wrapper-masthead { background: var(--m2-top); }
+  :is(html[data-theme="linen-blue"], html[data-theme="fog"], html[data-theme="fog-grey"], html[data-theme="fog-dark"]) .wrapper-masthead { background: var(--m2-top); }
   :is(html[data-theme="fog-grey"], html[data-theme="fog-dark"]) .site-name a, :is(html[data-theme="fog-grey"], html[data-theme="fog-dark"]) .site-name a:hover,
   :is(html[data-theme="fog-grey"], html[data-theme="fog-dark"]) nav > a, :is(html[data-theme="fog-grey"], html[data-theme="fog-dark"]) nav > a.active, :is(html[data-theme="fog-grey"], html[data-theme="fog-dark"]) nav .navdd > summary { color: var(--m2-top-text); }
   html[data-theme="dark"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #46494f; --m2-sw-bg: #46494f; --m2-soft: #5c6068; --m2-pop: #50535a; --m2-sign: #d0d2d5; --m2-sign-hover: #d0d2d5; --m2-sign-on: #d0d2d5; --m2-sign-edge: #a7aaae; --m2-sign-strong: #d0d2d5; --m2-tip: #50535a; --m2-tip-edge: #64676c; --m2-tip-text: #eceded; --m2-tip-shadow: none;   /* Dark: the colours of the style Default Panel Dark, a mid grey page; the map window stays white (--m2-view-bg), as maps are drawn for a white ground */

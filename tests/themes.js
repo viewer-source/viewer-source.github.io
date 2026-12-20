@@ -108,7 +108,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
 
   console.log('-- Linen and blue');
   await page.selectOption('#m2-set-theme', 'linen-blue'); await page.waitForTimeout(400);
-  ok('Linen and blue: the chosen map blue, the panels linen, the map window white', (await theme()) === 'linen-blue' && (await chosenBg()) === BLUE && (await bg('.m2-nav')) === LINEN && (await bg('#m2-view')) === WHITE, await chosenBg() + ' ' + await bg('.m2-nav'));
+  ok('Linen and blue: the chosen map blue, the panels and the top bar linen, the map window white', (await theme()) === 'linen-blue' && (await chosenBg()) === BLUE && (await bg('.m2-nav')) === LINEN && (await bg('.wrapper-masthead')) === LINEN && (await bg('#m2-view')) === WHITE, await chosenBg() + ' ' + await bg('.m2-nav'));
 
   console.log('-- Fog');
   await page.selectOption('#m2-set-theme', 'fog'); await page.waitForTimeout(400);
