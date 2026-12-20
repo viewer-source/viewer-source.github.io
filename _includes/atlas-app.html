@@ -2385,9 +2385,9 @@ page, so its styles keep the base they were made on).
     { id: 'edit-cd-unit', cd: true, head: 'Map, edit mode', name: 'Unit of information or structural state (CellDesigner)', items: ['Save changes', '|', 'Edit', 'Change unit', '|', 'Delete'] },
     { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Save changes', '|', 'Edit label', 'Cut', 'Copy', 'Paste', '|', 'Place name', 'Bring forward', 'Send backward', 'Add unit of information', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|'].concat(MENU_EDITPAGE, 'Delete') },
     { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', '|'].concat(MENU_EDITPAGE) },
-    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Cut', 'Copy', 'Paste', 'Make a copy', 'Set as top level', "Back to the website's version", '|', 'New folder', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download as COMBINE archive', 'Download annotation table (CSV)', 'Download references (CSV)', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
+    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Cut', 'Copy', 'Paste', 'Make a copy', 'Set as top level', "Back to the website's version", '|', 'New folder', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download as COMBINE archive', 'Download annotation table (CSV)', 'Download references (CSV)', 'Copy link', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
     { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Cut', 'Copy', 'Paste', '|', 'New folder', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|', 'Delete map'] },
-    { id: 'list-group', head: 'Map list', name: 'A folder\'s heading', items: ['Rename folder', 'New folder inside', 'Cut', 'Paste', 'Move out of this folder', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|'].concat(MENU_LISTNEW, '|', 'Copy link', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete folder') },
+    { id: 'list-group', head: 'Map list', name: 'A folder\'s heading', items: ['Rename folder', 'New folder inside', 'Cut', 'Paste', 'Make a copy', 'Move out of this folder', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|'].concat(MENU_LISTNEW, '|', 'Copy link', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete folder') },
     { id: 'list-empty', head: 'Map list', name: 'Empty list space', items: ['Paste', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW) },
     { id: 'list-deleted-map', head: 'Map list', name: 'A map in Deleted', items: ['Restore', '|', 'Delete forever'] },
     { id: 'list-deleted-head', head: 'Map list', name: 'Deleted\'s heading', items: ['Delete all forever'] }
@@ -2758,6 +2758,7 @@ page, so its styles keep the base they were made on).
     var gEl = grp || (!row && !inBin && e.target.closest('.m2-empty[data-group]'));   // a folder's heading, or its No maps yet: the folder's own items alike
     // Keep for offline: on one map after its downloads (both take the map to this device); on a group or the list a group of its own
     var off = one ? offItems(dm) : !row && !inBin && !e.target.closest('.m2-link-group') ? offItems(null, grp ? grp.dataset.group : null) : [];   // a group of links keeps nothing
+    if (one) off = [['Copy link', function () { copyText(location.origin + location.pathname + '#' + addr(dm.id)); }]].concat(off);   // the map's own address, as a folder's Copy link: first of the items that take it elsewhere
     if (one && mapDownloads) {
       var rect = { left: e.clientX, top: e.clientY }, dls = mapDownloads(dm).map(function (d) { return [d[0], function () { d[1](rect); }, d[2]]; }).concat(off), dmUrl = {};
       (dm.downloads || []).forEach(function (d) { dmUrl[d.label] = d.url; });
@@ -4616,12 +4617,13 @@ page, so its styles keep the base they were made on).
   // heading's), Deleted's maps in Deleted; with no map clicked yet, the group of the map shown. Never the browser's
   // select all of the page's text (it lit the whole list and stayed, as a click on a row never clears a text
   // selection). Taken before the editor's own Cmd+A, which is the map's after a click on the map
-  var listAt = null, listLast = false;   // listAt: the row or heading last pressed in the list; listLast: the list pressed last
+  var listAt = null, listLast = false, headAt = null;   // listAt: the row or heading last pressed in the list; listLast: the list pressed last; headAt: a heading pressed since a map was last chosen (Return renames it)
   document.addEventListener('pointerdown', function (e) {
     var inList = !!e.target.closest && !!e.target.closest('#m2-list');
     listLast = inList;
     if (!inList) return;
     listAt = e.target.closest('#m2-list .m2-map, #m2-list .m2-group') || listAt;
+    headAt = e.target.closest('#m2-list .m2-group') || (e.target.closest('#m2-list .m2-map') ? null : headAt);
     var s = window.getSelection();   // a text selection left on the list (a click on a row, a button, never clears it)
     if (s && !s.isCollapsed && !e.target.closest('input, textarea, [contenteditable]')) s.removeAllRanges();
   }, true);
@@ -4641,6 +4643,28 @@ page, so its styles keep the base they were made on).
     var g = at.getAttribute('data-group') || '', mineToo = at.classList.contains('m2-mine');
     pickSet(pickRows().filter(function (b) { return !b.classList.contains('m2-binned') && (b.getAttribute('data-group') || '') === g && (g || b.classList.contains('m2-mine') === mineToo); }).map(function (b) { return b.dataset.id; }));
   }, true);
+  // Return after a press in the list, as Finder: renames the folder whose heading was pressed last, else the map shown
+  // (its lit row, one map: not with several selected), as Rename folder and Rename map do. A map chosen since (a click,
+  // the arrow keys) takes it from the heading. Not in a field, a menu or a name being typed; where the name cannot be
+  // changed here, nothing (no row is opened either)
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
+    if (!own || !listLast || typingText() || document.querySelector('.m2-cx') || (own.naming && own.naming())) return;
+    var list = document.getElementById('m2-list'); if (!list || !list.offsetParent) return;
+    var h = headAt && headAt.isConnected ? headAt : null;
+    if (h) {
+      var g = h.getAttribute('data-group');
+      if (!g || h.classList.contains('m2-bin') || h.classList.contains('m2-link-group')) return;
+      e.preventDefault();   // not the heading's own click as a button
+      if (own.canRenameGroup && own.canRenameGroup(g)) own.rename(g);
+      return;
+    }
+    var lit = list.querySelectorAll('.m2-map.m2-on:not(.m2-binned)');
+    if (picked.length > 1 || lit.length !== 1) return;
+    var m = byId[lit[0].dataset.id];
+    e.preventDefault();
+    if (m && own.canRename(m, !!editor && editor.hasToken())) own.renameMap(m.id);
+  });
   (function () {   // the selection box
     var box = document.getElementById('m2-list'), at = null, marq = null, base = [];
     box.addEventListener('pointerdown', function (e) {
@@ -5399,6 +5423,8 @@ page, so its styles keep the base they were made on).
         var b = el('button', 'm2-item m2-map m2-sub m2-binned' + ((picked.length ? picked.indexOf(m.id) >= 0 : m === (chosen || current)) ? ' m2-on' : ''));
         b.appendChild(el('span', 'm2-name', label(m)));
         if (bin.some(function (x) { return x !== m && label(x) === label(m); })) b.appendChild(el('span', 'm2-when', when));
+        var bfx = !FORMATS_OFF && formatOf(m);   // its extension and ··· as every map's row: the ··· its own menu (Restore, Delete forever)
+        if (bfx) { b.appendChild(el('span', 'm2-fx', bfx.slice(1))); moreButton(b, b.lastChild); }
         b.type = 'button'; b.setAttribute('data-id', m.id);
         b.title = label(m) + ', deleted ' + when + '. Right-click to restore';
         b.addEventListener('click', function (e) {
@@ -5653,6 +5679,7 @@ page, so its styles keep the base they were made on).
   }   // a published map's address: its public name, which opens the owner's map (akaOf); in Website and GitHub its own ID, the public name being the site's state
   function go(id) {
     picked = []; pickFrom = id;   // a map opened: the list's selection is that map again (also when it is shown already)
+    headAt = null;   // Return renames the map now, not a heading pressed before
     var h = addr(id);
     if (location.hash.slice(1) !== h) location.hash = h;
     route();

@@ -516,6 +516,7 @@ import Places from '../../places.js';
         if (!webTab() || privOn()) gi.push(['New folder inside', function () { renameGroup(null, hg); }]);   // as New folder; in the Website tab kept in groups.json's web
         gi.push(['Cut', function () { clipSet({ cut: true, group: hg, rows: [], web: webTab() }); }]);   // no key shown: no folder is ever selected, so Cmd+X cuts the map shown
         if (clip) gi.push(pasteItem(hg));
+        if (folderCopyCan(hg)) gi.push(['Make a copy', function () { folderCopy(hg); }]);   // as a map's Make a copy: "<name> copy" right after it
         if (gUp(hg)) gi.push(['Move out of this folder', function () { groupMove(hg, gUp(gUp(hg)), besideAfter(gUp(hg))); }, !groupCan(hg, gUp(gUp(hg)))]);
         items = gi.concat([null], items);
       }
@@ -646,6 +647,52 @@ import Places from '../../places.js';
           return p.then(function () { return copyOf(m, null, ((m.group || '') === g ? 'Copy of ' : '') + mapName(m), false, null, g); });
         }, Promise.resolve()).catch(function (e) { warn('No copy made (' + (e && e.message ? e.message : e) + ').'); });
       });
+    }
+    // Make a copy on a folder's heading, as Finder's Duplicate: a new folder "<name> copy" ("<name> copy 2", ... where
+    // that is taken) right after it beside it, the folders inside it made again in their order (with places.tsv, the empty
+    // ones too) and a copy of every map in it in the same place there, under its own name (in Website as that tab's Make
+    // a copy makes one: public, following its map, its GitHub row right under its original's). One step of the list's
+    // undo: the copies into Deleted and the folders made gone, as Delete folder; redone, both back
+    function folderCopyName(g) { var b = gJoin(gUp(g), gLeaf(g) + ' copy'), to = b; for (var k = 2; groupTaken(to); k++) to = b + ' ' + k; return to; }
+    function folderCopyMaps(g, web) {   // the folder's maps in the tab, in the list's order, those that can be copied
+      return V.listRows().filter(function (r) { return gIn(r[1], g); }).map(function (r) { return V.byId[r[0]]; })
+        .filter(function (m) { if (!m || m.binned) return false; if (!web) return canCopy(m); var w = webOk(m) || webBare(m); return !!w && canCopy(w); });
+    }
+    function folderCopyCan(g) { var web = webTab(), sp = web ? 'website' : 'github'; return folderCopyMaps(g, web).length > 0 || (placesOn() && (!web || webOn()) && !!placesFid(g, sp)); }
+    function folderCopy(g) {
+      if (naming) naming(true);
+      var web = webTab(), sp = web ? 'website' : 'github', to = folderCopyName(g), ms = folderCopyMaps(g, web);
+      var into = function (p) { return to + p.slice(g.length); };
+      if (placesOn() && (!web || webOn())) {   // the folders first, so the copy stands right after the original and keeps the empty ones
+        var t = Places.tree(plc.rows, sp), subs = t.folders.filter(function (p) { return gIn(p, g) && p !== g; }), sib = t.folders.filter(function (p) { return gUp(p) === gUp(g); }), nx = sib[sib.indexOf(g) + 1] || null, acts = [];   // nx: the folder after it beside it in the file (an empty one too)
+        var taken = placesTaken(), ids = {};
+        [g].concat(subs).forEach(function (p) {
+          var q = into(p), id = Places.folderId(taken); taken[id] = 1; ids[q] = id;
+          acts.push({ do: 'put', kind: 'folder', id: id, space: sp, folder: q === to ? placesFid(gUp(g), sp) || '' : ids[gUp(q)], before: q === to ? (nx ? placesFid(nx, sp) : null) : null, name: gLeaf(q) });
+        });
+        placesDo(acts, 'Folder copied in the viewer: ' + to);
+        V.refreshMine();
+      } else if (!(repo() && token())) groupMade(to);   // kept in this browser: a folder of the reader's
+      if (V.closed[to]) { delete V.closed[to]; V.saveClosed(); }
+      var gone = null, run = function () {
+        return ms.reduce(function (p, m) {
+          return p.then(function () { return web ? webCopyOf(m, into(m.group || '')) : copyOf(m, null, mapName(m), false, null, into(m.group || '')); });
+        }, Promise.resolve()).catch(function (e) { warn('Not every map copied (' + (e && e.message ? e.message : e) + ').'); });
+      };
+      var drop = function () {   // the folders made: gone as Delete folder takes them (dated while a copy in Deleted is in them)
+        plWebAt = web; var a = placesGone(to, []); plWebAt = null;
+        gone = a ? placesDo(a, 'Folder copy undone in the viewer: ' + to) : null;
+        if (!placesOn()) groupGo(to);
+      };
+      var back = function () { if (gone) placesDo(gone, 'Folder copied in the viewer: ' + to); else if (!placesOn() && !(repo() && token())) groupMade(to); gone = null; };
+      if (!ms.length) {   // an empty folder (places.tsv): the folders alone, one step
+        listDid(function () { drop(); V.refreshMine(); return Promise.resolve(); }, function () { back(); V.refreshMine(); return Promise.resolve(); });
+        return Promise.resolve();
+      }
+      var fwd = listMade(run), e = listPast[listPast.length - 1], u = e.undo, r = e.redo;
+      e.undo = function () { return Promise.resolve(u()).then(function () { drop(); V.refreshMine(); }); };
+      e.redo = function () { back(); return r(); };
+      return fwd;
     }
     // a cut taken in the Website tab and pasted there, with the website's rows in places.tsv: the rows move, their working
     // maps stay where they are in GitHub (the two tabs arranged apart)

@@ -12161,6 +12161,9 @@
         clipSet({ cut: true, group: hg, rows: [], web: webTab() });
       }]);
       if (clip) gi.push(pasteItem(hg));
+      if (folderCopyCan(hg)) gi.push(["Make a copy", function() {
+        folderCopy(hg);
+      }]);
       if (gUp(hg)) gi.push(["Move out of this folder", function() {
         groupMove(hg, gUp(gUp(hg)), besideAfter(gUp(hg)));
       }, !groupCan(hg, gUp(gUp(hg)))]);
@@ -12344,6 +12347,99 @@
         warn("No copy made (" + (e && e.message ? e.message : e) + ").");
       });
     });
+  }
+  function folderCopyName(g) {
+    var b = gJoin(gUp(g), gLeaf(g) + " copy"), to = b;
+    for (var k = 2; groupTaken(to); k++) to = b + " " + k;
+    return to;
+  }
+  function folderCopyMaps(g, web) {
+    return V.listRows().filter(function(r) {
+      return gIn(r[1], g);
+    }).map(function(r) {
+      return V.byId[r[0]];
+    }).filter(function(m) {
+      if (!m || m.binned) return false;
+      if (!web) return canCopy(m);
+      var w = webOk(m) || webBare(m);
+      return !!w && canCopy(w);
+    });
+  }
+  function folderCopyCan(g) {
+    var web = webTab(), sp = web ? "website" : "github";
+    return folderCopyMaps(g, web).length > 0 || placesOn() && (!web || webOn()) && !!placesFid(g, sp);
+  }
+  function folderCopy(g) {
+    if (naming) naming(true);
+    var web = webTab(), sp = web ? "website" : "github", to = folderCopyName(g), ms = folderCopyMaps(g, web);
+    var into = function(p) {
+      return to + p.slice(g.length);
+    };
+    if (placesOn() && (!web || webOn())) {
+      var t = import_places.default.tree(plc.rows, sp), subs = t.folders.filter(function(p) {
+        return gIn(p, g) && p !== g;
+      }), sib = t.folders.filter(function(p) {
+        return gUp(p) === gUp(g);
+      }), nx = sib[sib.indexOf(g) + 1] || null, acts = [];
+      var taken2 = placesTaken(), ids = {};
+      [g].concat(subs).forEach(function(p) {
+        var q = into(p), id = import_places.default.folderId(taken2);
+        taken2[id] = 1;
+        ids[q] = id;
+        acts.push({ do: "put", kind: "folder", id, space: sp, folder: q === to ? placesFid(gUp(g), sp) || "" : ids[gUp(q)], before: q === to ? nx ? placesFid(nx, sp) : null : null, name: gLeaf(q) });
+      });
+      placesDo(acts, "Folder copied in the viewer: " + to);
+      V.refreshMine();
+    } else if (!(repo() && token())) groupMade(to);
+    if (V.closed[to]) {
+      delete V.closed[to];
+      V.saveClosed();
+    }
+    var gone = null, run = function() {
+      return ms.reduce(function(p, m) {
+        return p.then(function() {
+          return web ? webCopyOf(m, into(m.group || "")) : copyOf(m, null, mapName(m), false, null, into(m.group || ""));
+        });
+      }, Promise.resolve()).catch(function(e2) {
+        warn("Not every map copied (" + (e2 && e2.message ? e2.message : e2) + ").");
+      });
+    };
+    var drop = function() {
+      plWebAt = web;
+      var a = placesGone(to, []);
+      plWebAt = null;
+      gone = a ? placesDo(a, "Folder copy undone in the viewer: " + to) : null;
+      if (!placesOn()) groupGo(to);
+    };
+    var back2 = function() {
+      if (gone) placesDo(gone, "Folder copied in the viewer: " + to);
+      else if (!placesOn() && !(repo() && token())) groupMade(to);
+      gone = null;
+    };
+    if (!ms.length) {
+      listDid(function() {
+        drop();
+        V.refreshMine();
+        return Promise.resolve();
+      }, function() {
+        back2();
+        V.refreshMine();
+        return Promise.resolve();
+      });
+      return Promise.resolve();
+    }
+    var fwd = listMade(run), e = listPast[listPast.length - 1], u = e.undo, r = e.redo;
+    e.undo = function() {
+      return Promise.resolve(u()).then(function() {
+        drop();
+        V.refreshMine();
+      });
+    };
+    e.redo = function() {
+      back2();
+      return r();
+    };
+    return fwd;
   }
   function webCut(c) {
     return !!c && c.cut && c.web && webOn() && plWeb();
