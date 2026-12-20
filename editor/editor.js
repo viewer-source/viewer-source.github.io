@@ -13760,6 +13760,11 @@
   }
   function unpublish(p) {
     var want = ["published/" + p.sid + p.ext, "published/" + p.sid + ".md"];
+    var addrs = [p.sid, p.rec].filter(Boolean);
+    addrs.slice().forEach(function(k) {
+      var x = V.byId && V.byId[k];
+      if (x && x.mapId) addrs.push(x.mapId);
+    });
     return siteApi("/contents/published?ref=main").then(function(r) {
       return r.status === 404 ? [] : ghJson(r);
     }).then(function(d) {
@@ -13787,7 +13792,7 @@
         }, "mine").catch(function() {
         });
       }
-      if (location.hash.slice(1) === p.sid || location.hash.slice(1) === p.rec) leaveIf([{ id: p.rec || p.sid, site: p.sid }]);
+      if (addrs.indexOf(location.hash.slice(1)) >= 0) leaveIf([{ id: p.rec || p.sid, site: p.sid }]);
       V.refreshMine();
     });
   }

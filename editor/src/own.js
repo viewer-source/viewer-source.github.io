@@ -1524,6 +1524,8 @@ import Places from '../../places.js';
     }
     function unpublish(p) {   // the copy's files off the site (those still there: GitHub refuses a tree deleting a missing path); the list without it at once (hiddenGone until the build no longer lists it)
       var want = ['published/' + p.sid + p.ext, 'published/' + p.sid + '.md'];
+      var addrs = [p.sid, p.rec].filter(Boolean);   // the addresses that show it: its list ids, and its ID (the address of a map with one)
+      addrs.slice().forEach(function (k) { var x = V.byId && V.byId[k]; if (x && x.mapId) addrs.push(x.mapId); });
       return siteApi('/contents/published?ref=main').then(function (r) { return r.status === 404 ? [] : ghJson(r); }).then(function (d) {
         var there = (d || []).map(function (f) { return f.path; }).filter(function (q) { return want.indexOf(q) >= 0; });
         return there.length ? siteCommit(there.map(function (q) { return { path: q, gone: true }; }), 'Map unpublished in the viewer: ' + p.sid + p.ext) : null;
@@ -1534,7 +1536,7 @@ import Places from '../../places.js';
           delete mine[p.rec]; delete mineURLs[p.rec]; mineFlag();
           V.draftDo('readwrite', function (st) { return st.delete(p.rec); }, 'mine').catch(function () {});
         }
-        if (location.hash.slice(1) === p.sid || location.hash.slice(1) === p.rec) leaveIf([{ id: p.rec || p.sid, site: p.sid }]);
+        if (addrs.indexOf(location.hash.slice(1)) >= 0) leaveIf([{ id: p.rec || p.sid, site: p.sid }]);
         V.refreshMine();
       });
     }
