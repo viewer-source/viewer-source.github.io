@@ -501,13 +501,12 @@ def binned(eid, e):
 # The data repository's places.tsv (copied beside this file by the workflow, as maps/ is), read through places.js, the
 # one reader and writer of the file (the viewer's too). Each tab moves over to it whole (the map list chain, pieces 2c
 # and 2d): until then its folders and order come from the pages' group: and order: lines, and PLACES_SPACES names the
-# spaces the build already takes from the file (github since 2c part 3, the GitHub tab writing and reading it: a
-# publish: all site's list; VIEWER_PLACES=github,website takes both, for the check that the file gives the lists as
-# they are). Taken: every entry's group and order from its row in the space this site
+# spaces the build takes from the file (github since 2c part 3, the GitHub tab writing and reading it: a publish: all
+# site's list; website since 2d, the Website tab writing and reading it; VIEWER_PLACES='' turns both off). Taken: every entry's group and order from its row in the space this site
 # shows (website, or github where publish: all draws the whole data repository); a map with no row there stays in its
 # usual folder, after that folder's maps, said by count. Deleted, Restore and Delete forever stay with the pages and
 # maps/deleted.json until piece 2e. The log says counts only: the run's log is public
-PLACES_SPACES = tuple(x for x in os.environ.get('VIEWER_PLACES', 'github').split(',') if x)
+PLACES_SPACES = tuple(x for x in os.environ.get('VIEWER_PLACES', 'github,website').split(',') if x)
 PLACES = None
 PLACE_OF = {}   # a public version's entry id -> its map's id (stage_public's source:), the row it is placed by
 
@@ -548,8 +547,12 @@ def place_all(data):
         entries[os.path.basename(f)[:-3]] = (e, body)
     mid = lambda eid: PLACE_OF.get(eid, eid)
     seq = sorted((eid for eid in entries if mid(eid) in row), key=lambda eid: rank[mid(eid)])
-    for eid in seq:   # each placed map in its row's folder
-        entries[eid][0]['group'] = row[mid(eid)]['path']
+    pid = {p: i for i, p in tree['path'].items()}   # a folder's path -> its ID
+    for eid in seq:   # each placed map in its row's folder, with the IDs of its folder and those above it (folder links by ID)
+        p = row[mid(eid)]['path']
+        entries[eid][0]['group'] = p
+        parts = p.split('/') if p else []
+        entries[eid][0]['folder_ids'] = [pid.get('/'.join(parts[:k + 1]), '') for k in range(len(parts))]
     left = sorted((eid for eid in entries if mid(eid) not in row), key=lambda i: (entries[i][0].get('order', 0), i))
     fat = {p: k for k, p in enumerate(tree['folders'])}   # each folder's place in the tree ('' the top, first)
     fat[''] = -1

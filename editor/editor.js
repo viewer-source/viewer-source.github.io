@@ -11519,9 +11519,9 @@
       minePut(r).catch(function() {
       });
     });
-    var plFile = placesOn() && !plWeb();
+    var plFile = placesOn() && !plWeb(), plWebFile = plWeb() && webOn();
     (V.siteList || []).forEach(function(m) {
-      if (plFile && m.placed) return;
+      if (plWebFile || plFile && m.placed) return;
       var mg = m.placed ? m.pageGroup || "" : m.group || "";
       var mv2 = V.movedOf(m.id), g = mv2 === null ? mg : mv2, n = fn(g);
       if (n === null) return;
@@ -11765,7 +11765,8 @@
       fresh2 = was = gJoin(inside3 || "", "New folder");
       for (var k = 2; groupTaken(was); k++) was = fresh2 + " " + k;
       fresh2 = was;
-      if (webNew) ghWebKeep(webWas.concat([was]), true);
+      if (webNew && webOn()) webNewAt = was;
+      else if (webNew) ghWebKeep(webWas.concat([was]), true);
       else if (ghNew) {
         ghWas = ghGs && ghGs.repo === repo() ? ghGs.groups.slice() : [];
         var now = ghGsNow(), gi = inside3 ? now.indexOf(inside3) + 1 : now.length;
@@ -11776,6 +11777,8 @@
     }
     var unmade = function() {
       plNew = null;
+      webNewAt = null;
+      if (webNew && webOn()) return;
       if (webNew) ghWebKeep(webWas);
       else if (ghNew) ghGsKeep(ghWas);
       else mineGroupsSet(mineGroups().filter(function(g) {
@@ -11806,6 +11809,21 @@
       end: function(v) {
         var to = v && !why(v) ? path(v) : null;
         if (fresh2 && !to) return unmade();
+        if (fresh2 && webNew && webOn()) {
+          webNewAt = null;
+          var wn = placesNew(to, !!inside3, "website");
+          if (wn) listDid(function() {
+            placesDo(wn.back, "Folder made in the viewer undone: " + to);
+            V.refreshMine();
+            return Promise.resolve();
+          }, function() {
+            wn.back = placesDo(wn.fwd, "Folder made in the viewer: " + to) || wn.back;
+            V.refreshMine();
+            return Promise.resolve();
+          });
+          V.refreshMine();
+          return;
+        }
         if (fresh2 && webNew) {
           var wmade = webWas.concat([to]);
           ghWebKeep(webWas, true);
@@ -12091,7 +12109,7 @@
     var dg = t && !m && tg && !t.dataset.bin ? groupMaps(tg, gh2) : null;
     if (dg && (dg.length || (onGroup || ghGsList().some(function(x2) {
       return gIn(x2, tg);
-    })) && !inGroup(tg, true).length || webTab() && ghWebList().indexOf(tg) >= 0 && !V.listRows().some(function(r) {
+    })) && !inGroup(tg, true).length || webTab() && webKept().indexOf(tg) >= 0 && !V.listRows().some(function(r) {
       return gIn(r[1], tg);
     }))) (items2.last = items2.last || []).push(["Delete folder", function() {
       deleteGroupU(tg, dg);
@@ -12194,7 +12212,7 @@
     st.textContent = sel2.length ? sel2.join(", ") + " { opacity: .45; }" : "";
   }
   function clipOf(ms, cut3) {
-    var c = { cut: cut3, ids: [], live: [], rows: [] };
+    var c = { cut: cut3, ids: [], live: [], rows: [], web: webTab() };
     ms.forEach(function(m) {
       var w = webOk(m), x = w || m;
       if (!x || x.binned || (cut3 ? !movable(x) : w || !canCopy(x))) return;
@@ -12217,6 +12235,7 @@
   function pasteCan(g) {
     if (!clip) return false;
     if (clip.group != null) return knownGroup(clip.group) && g !== clip.group && g !== gUp(clip.group) && groupCan(clip.group, g);
+    if (webCut(clip)) return webCutRows(clip, g).length > 0;
     return clip.ids.some(function(id) {
       var m = V.byId[id];
       return m && !m.binned && (!clip.cut || (m.group || "") !== g);
@@ -12257,7 +12276,25 @@
       });
     });
   }
+  function webCut(c) {
+    return !!c && c.cut && c.web && webOn() && plWeb();
+  }
+  function webCutRows(c, g) {
+    return c.rows.map(function(id) {
+      return V.byId[id];
+    }).filter(function(m) {
+      return m && !m.binned && !m.priv && (m.group || "") !== (g || "");
+    });
+  }
   function cutTo(c, ms, g) {
+    if (webCut(c)) {
+      var rs = webCutRows(c, g), f = rs.length && placesFolder(g || "", "website");
+      if (!f) return;
+      placesStep(f.acts.concat(rs.map(function(m) {
+        return { do: "put", kind: "map", id: webRowId(m), space: "website", folder: f.id, before: null };
+      })), "Moved on the website in the viewer: " + rs.map(webRowId).join(", "));
+      return Promise.resolve();
+    }
     var go = ms.filter(function(m) {
       return movable(m) && (m.group || "") !== g;
     }), live = go.filter(function(m) {
@@ -12273,14 +12310,23 @@
     });
   }
   function webMoveCan(id, g) {
-    var m = V.byId[id], c = m && clipOf([m], true);
+    var m = V.byId[id];
+    if (webOn()) return !!m && !m.binned && (m.group || "") !== (g || "") && !!(repo() && token());
+    var c = m && clipOf([m], true);
     return !!c && c.ids.some(function(x) {
       var w = V.byId[x];
       return w && !w.binned && (w.group || "") !== (g || "");
     });
   }
   function webMove(id, g) {
-    var m = V.byId[id], c = m && clipOf([m], true);
+    var m = V.byId[id];
+    if (webOn()) {
+      var f = m && placesFolder(g || "", "website");
+      if (!f) return;
+      placesStep(f.acts.concat([{ do: "put", kind: "map", id: webRowId(m), space: "website", folder: f.id, before: null }]), "Map moved on the website in the viewer: " + webRowId(m));
+      return Promise.resolve();
+    }
+    var c = m && clipOf([m], true);
     if (!c || !webMoveCan(id, g)) return;
     return cutTo(c, c.ids.map(function(x) {
       return V.byId[x];
@@ -13368,6 +13414,15 @@
         if (shared.dirty) throw new Error("its latest changes are not on GitHub yet. Try again in a moment");
       }) : null;
     };
+    var on2 = what !== "unpublish", plB = placesPublish(m, on2);
+    if (plB) V.refreshMine();
+    var plUndo = function() {
+      if (plB) {
+        placesDo(plB, on2 ? "Map unpublished in the viewer: " + id : "Map published again in the viewer: " + id);
+        plB = null;
+        V.refreshMine();
+      }
+    };
     var fwd = (what === "unpublish" ? write2(off2, msg) : Promise.resolve().then(saved).then(queued).then(siteHead).then(function(h) {
       at2 = h;
       return markOnGh(m, h);
@@ -13375,14 +13430,18 @@
       return write2(lines2(at2, nx), msg);
     })).catch(function(err) {
       if (err === WAIT) return;
+      plUndo();
       listPast.splice(listPast.indexOf(e) >>> 0, 1);
       warn(pubSay(err, what === "unpublish" ? "Not unpublished" : "Not published", true));
       throw err;
     });
     var back2 = function() {
+      plUndo();
       return what === "publish" ? write2(off2, "Map unpublished in the viewer") : write2(lines2(was, ib), what === "changes" ? "Published version put back in the viewer" : "Map published again in the viewer");
     };
     var again = function() {
+      plB = placesPublish(V.byId[id] || m, on2);
+      if (plB) V.refreshMine();
       return what === "unpublish" ? write2(off2, msg) : write2(lines2(at2, nx), msg);
     };
     e = { undo: function() {
@@ -13606,6 +13665,7 @@
     return !m.mine && !m.priv && canRename(m, true) ? { id: m.id, pub: false } : null;
   }
   function webOrderCan(ids) {
+    if (webOn()) return ids.length > 1 && !!(repo() && token());
     return ids.length > 1 && ids.every(function(id) {
       return !!webPage(V.byId[id]);
     });
@@ -13651,12 +13711,17 @@
     }));
   }
   function webOrder(ids, moved) {
+    if (webOn()) {
+      var m = V.byId[moved], k = ids.indexOf(moved), nx = k >= 0 && k < ids.length - 1 ? webRowId(V.byId[ids[k + 1]]) : null, f = m && placesFolder(m.group || "", "website");
+      if (f) placesStep(f.acts.concat([{ do: "put", kind: "map", id: webRowId(m), space: "website", folder: f.id, before: nx }]), "Map moved on the website in the viewer: " + webRowId(m));
+      return Promise.resolve();
+    }
     if (!webOrderCan(ids)) return Promise.resolve();
     var at2 = {}, rows = {};
     ids.forEach(function(id) {
-      var m = V.byId[id];
-      at2[id] = V.webOrderOf(m);
-      rows[id] = webPage(m);
+      var m2 = V.byId[id];
+      at2[id] = V.webOrderOf(m2);
+      rows[id] = webPage(m2);
     });
     var fwd = webNumbers(ids, at2, moved), back2 = {};
     if (!Object.keys(fwd).length) return Promise.resolve();
@@ -13671,6 +13736,7 @@
     return webPut(fwd, rows);
   }
   function webGroupCan(ids) {
+    if (webOn()) return !!(repo() && token());
     return ids.length > 0 && ids.every(function(id) {
       return !!webPage(V.byId[id]);
     });
@@ -13754,6 +13820,20 @@
         pubGiven = pubGiven || {};
         pubGiven[sid] = name2;
         liveNow[sid] = 1;
+        if (webOn()) {
+          var o = plc.rows.filter(function(x) {
+            return x.kind === "map" && x.space === "website" && x.id === webRowId(m) && !x.deleted;
+          })[0];
+          if (o) {
+            var nx = plc.rows.filter(function(x) {
+              return x.kind === "map" && x.space === "website" && (x.folder || "") === (o.folder || "") && !x.deleted && x.position > o.position;
+            }).sort(function(a, b) {
+              return a.position - b.position;
+            })[0];
+            placesDo([{ do: "put", kind: "map", id: sid, space: "website", folder: o.folder || "", before: nx ? nx.id : null, name: r.title || "" }], "Map copied on the website in the viewer: " + sid);
+            V.refreshMine();
+          }
+        }
         return siteFront(sid, { set: { public: JSON.stringify(name2), published: JSON.stringify("live") } }, "Map copied on the website in the viewer").then(function() {
           privSoon();
           if (!privRun) privRead();
@@ -13771,7 +13851,7 @@
   function webDelete(m) {
     var w = webOk(m);
     if (!w || !canDelete(w, true)) return;
-    return binU([w], false, [m.id, w.id], { place: webFirstGoes(m) });
+    return binU([w], false, [m.id, w.id], { place: webOn() ? null : webFirstGoes(m) });
   }
   function webFirstGoes(m) {
     var g = m.group || "", at2 = V.webOrderOf(m), rest = V.listRows().filter(function(r) {
@@ -16319,6 +16399,8 @@
     plSend = null;
     plWebAt = null;
     plNew = null;
+    webTreeMemo = { rows: null, t: null };
+    webNewAt = null;
     plc = function() {
       try {
         var o = JSON.parse(localStorage.getItem(PLC_KEY) || "null");
@@ -16452,10 +16534,10 @@
       return x.id;
     }).join(", ");
   }
-  function placesFid(path) {
+  function placesFid(path, space) {
     if (!path) return "";
     if (!placesOn()) return null;
-    var t = import_places.default.tree(plc.rows, "github"), ids = Object.keys(t.path);
+    var t = import_places.default.tree(plc.rows, space || "github"), ids = Object.keys(t.path);
     for (var i = 0; i < ids.length; i++) if (t.path[ids[i]] === path) return ids[i];
     return null;
   }
@@ -16486,6 +16568,78 @@
     if (plNew && f.indexOf(plNew.path) < 0) f.splice(plNew.inside ? f.indexOf(plNew.inside) + 1 : f.length, 0, plNew.path);
     return f;
   }
+  function webOn() {
+    return placesOn() && plc.rows.some(function(r) {
+      return r.space === "website";
+    });
+  }
+  function webRowId(m) {
+    if (!m) return null;
+    var w = siteWork(m);
+    return (w || m).id.replace(/@site$/, "");
+  }
+  var webTreeMemo;
+  function webTree() {
+    if (webTreeMemo.rows !== plc.rows) webTreeMemo = { rows: plc.rows, t: import_places.default.tree(plc.rows, "website") };
+    return webTreeMemo.t;
+  }
+  function webAt(id) {
+    if (!id || !webOn()) return null;
+    var t = webTree(), k = -1;
+    for (var i = 0; i < t.maps.length; i++) if (t.maps[i].id === id) {
+      k = i;
+      break;
+    }
+    return k < 0 ? null : { group: t.maps[k].path, order: k };
+  }
+  function webPlaced(list3) {
+    if (!webOn()) return list3;
+    return list3.map(function(m) {
+      if (m.priv || m.mine) return m;
+      var a = webAt(m.id);
+      return a ? Object.assign({}, m, a) : m;
+    });
+  }
+  var webNewAt;
+  function webKept() {
+    if (!webOn()) return ghWebList();
+    var f = webTree().folders.slice();
+    if (webNewAt && f.indexOf(webNewAt) < 0) f.push(webNewAt);
+    return f;
+  }
+  function placesStep(acts, message) {
+    var back2 = placesDo(acts, message);
+    if (!back2) return null;
+    V.refreshMine();
+    listDid(
+      function() {
+        var f = placesDo(back2, message);
+        if (f) acts = f;
+        V.refreshMine();
+        return Promise.resolve();
+      },
+      function() {
+        var b = placesDo(acts, message);
+        if (b) back2 = b;
+        V.refreshMine();
+        return Promise.resolve();
+      }
+    );
+    return back2;
+  }
+  function placesPublish(m, on2) {
+    if (!webOn() || !m) return null;
+    var id = m.id, has = plc.rows.some(function(r) {
+      return r.kind === "map" && r.space === "website" && r.id === id;
+    });
+    if (!on2) return has ? placesDo([{ do: "drop", kind: "map", id, space: "website" }], "Map unpublished in the viewer: " + id) : null;
+    if (has) return null;
+    var g = m.placed ? m.group || "" : m.pageGroup !== void 0 ? m.pageGroup || "" : m.group || "";
+    if (ownGroup2(g)) g = "";
+    var f = placesFolder(g, "website");
+    if (!f) return null;
+    return placesDo(f.acts.concat([{ do: "put", kind: "map", id, space: "website", folder: f.id, before: null, name: mapName(m) }]), "Map published in the viewer: " + id);
+  }
   function placesTaken() {
     var o = {};
     if (plc) plc.rows.forEach(function(r) {
@@ -16499,16 +16653,16 @@
     });
     return o;
   }
-  function placesFolder(path) {
+  function placesFolder(path, space) {
     if (!placesOn()) return null;
-    var acts = [], up2 = "", id = "", taken2 = null, parts = path ? path.split("/") : [];
+    var sp = space || "github", acts = [], up2 = "", id = "", taken2 = null, parts = path ? path.split("/") : [];
     for (var i = 0; i < parts.length; i++) {
-      var p = (up2 ? up2 + "/" : "") + parts[i], f = acts.length ? null : placesFid(p);
+      var p = (up2 ? up2 + "/" : "") + parts[i], f = acts.length ? null : placesFid(p, sp);
       if (f === null) {
         taken2 = taken2 || placesTaken();
         f = import_places.default.folderId(taken2);
         taken2[f] = 1;
-        acts.push({ do: "put", kind: "folder", id: f, space: "github", folder: id, before: null, name: parts[i] });
+        acts.push({ do: "put", kind: "folder", id: f, space: sp, folder: id, before: null, name: parts[i] });
       }
       id = f;
       up2 = p;
@@ -16664,6 +16818,7 @@
     var fwd = Promise.resolve(ms.length ? binMany(ms) : null).then(function() {
       empty(ms.length);
       ghGo();
+      if (plBack) V.refreshMine();
     });
     listDid(function() {
       return fwd.then(function() {
@@ -17688,8 +17843,9 @@
     } };
   }
   function placesRemap(fn) {
-    if (!placesOn() || plWeb()) return null;
-    var t = import_places.default.tree(plc.rows, "github"), byPath = {}, acts = [];
+    var sp = plWeb() ? "website" : "github";
+    if (!placesOn() || sp === "website" && !webOn()) return null;
+    var t = import_places.default.tree(plc.rows, sp), byPath = {}, acts = [];
     Object.keys(t.path).forEach(function(id) {
       byPath[t.path[id]] = id;
     });
@@ -17700,44 +17856,45 @@
       if (up2 && fn(up2) !== null) return;
       var id = byPath[p], nu = gUp(n), into = nu ? byPath[nu] : "", there = byPath[n];
       if (into === void 0) {
-        var mk = placesFolder(nu);
+        var mk = placesFolder(nu, sp);
         if (!mk) return;
         acts = acts.concat(mk.acts);
         into = byPath[nu] = mk.id;
       }
       if (there && there !== id) {
         plc.rows.filter(function(r) {
-          return r.space === "github" && r.folder === id;
+          return r.space === sp && r.folder === id;
         }).forEach(function(r) {
-          acts.push({ do: "put", kind: r.kind, id: r.id, space: "github", folder: there, before: null });
+          acts.push({ do: "put", kind: r.kind, id: r.id, space: sp, folder: there, before: null });
         });
-        acts.push({ do: "drop", kind: "folder", id, space: "github" });
-      } else if (nu !== up2) acts.push({ do: "put", kind: "folder", id, space: "github", folder: into, before: null, name: gLeaf(n) });
-      else acts.push({ do: "name", kind: "folder", id, space: "github", name: gLeaf(n) });
+        acts.push({ do: "drop", kind: "folder", id, space: sp });
+      } else if (nu !== up2) acts.push({ do: "put", kind: "folder", id, space: sp, folder: into, before: null, name: gLeaf(n) });
+      else acts.push({ do: "name", kind: "folder", id, space: sp, name: gLeaf(n) });
     });
     return acts.length ? placesDo(acts, "Folder changed in the viewer") : null;
   }
   function placesGroupAt(g, before) {
-    if (!placesOn() || plWeb()) return null;
-    var id = placesFid(g), b = before ? placesFid(before) : null;
+    var sp = plWeb() ? "website" : "github";
+    if (!placesOn() || sp === "website" && !webOn()) return null;
+    var id = placesFid(g, sp), b = before ? placesFid(before, sp) : null;
     if (!id) return null;
     var row = plc.rows.filter(function(r) {
-      return r.kind === "folder" && r.id === id && r.space === "github";
+      return r.kind === "folder" && r.id === id && r.space === sp;
     })[0];
     if (b && !plc.rows.some(function(r) {
-      return r.kind === "folder" && r.id === b && r.space === "github" && (r.folder || "") === (row.folder || "");
+      return r.kind === "folder" && r.id === b && r.space === sp && (r.folder || "") === (row.folder || "");
     })) b = null;
-    return placesDo([{ do: "put", kind: "folder", id, space: "github", before: b }], "Folder moved in the viewer");
+    return placesDo([{ do: "put", kind: "folder", id, space: sp, before: b }], "Folder moved in the viewer");
   }
-  function placesNew(to, first) {
+  function placesNew(to, first, space) {
     if (!placesOn()) return null;
-    var f = placesFolder(gUp(to));
+    var f = placesFolder(gUp(to), space);
     if (!f) return null;
     var taken2 = placesTaken();
     f.acts.forEach(function(a) {
       taken2[a.id] = 1;
     });
-    var fwd = f.acts.concat([{ do: "put", kind: "folder", id: import_places.default.folderId(taken2), space: "github", folder: f.id, before: first ? "^" : null, name: gLeaf(to) }]);
+    var fwd = f.acts.concat([{ do: "put", kind: "folder", id: import_places.default.folderId(taken2), space: space || "github", folder: f.id, before: first ? "^" : null, name: gLeaf(to) }]);
     var back2 = placesDo(fwd, "Folder made in the viewer: " + to);
     return back2 ? { fwd, back: back2 } : null;
   }
@@ -17752,6 +17909,30 @@
       })) acts.push({ do: "mark", kind: "map", id: x, deleted });
     });
     if (!acts.length) return;
+    if (deleted && deleted !== "forever") {
+      var gone = {};
+      acts.forEach(function(a) {
+        gone[a.id] = 1;
+      });
+      var live = function(f) {
+        return plc.rows.some(function(r) {
+          return r.space === "website" && r.folder === f && !r.deleted && !(r.kind === "map" && gone[r.id]) && !(r.kind === "folder" && gone["f:" + r.id]);
+        });
+      };
+      plc.rows.filter(function(r) {
+        return r.kind === "map" && r.space === "website" && gone[r.id] && !r.deleted;
+      }).forEach(function(r) {
+        for (var f = r.folder, n = 0; f && n < 64; n++) {
+          var fr = plc.rows.filter(function(x) {
+            return x.kind === "folder" && x.space === "website" && x.id === f;
+          })[0];
+          if (!fr || fr.deleted || gone["f:" + f] || live(f)) break;
+          gone["f:" + f] = 1;
+          acts.push({ do: "mark", kind: "folder", id: f, space: "website", deleted });
+          f = fr.folder;
+        }
+      });
+    }
     if (!deleted) {
       var byId = {};
       plc.rows.forEach(function(r) {
@@ -17768,23 +17949,24 @@
     placesDo(acts, null);
   }
   function placesGone(path, ids) {
-    if (!placesOn() || plWeb()) return null;
-    var id = placesFid(path);
+    var sp = plWeb() ? "website" : "github";
+    if (!placesOn() || sp === "website" && !webOn()) return null;
+    var id = placesFid(path, sp);
     if (!id) return null;
-    var t = import_places.default.tree(plc.rows, "github"), date = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10), acts = [];
+    var t = import_places.default.tree(plc.rows, sp), date = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10), acts = [];
     Object.keys(t.path).forEach(function(f) {
       if (!gIn(t.path[f], path)) return;
       if (t.maps.some(function(m) {
         return gIn(m.path, t.path[f]) && ids.indexOf(m.id) < 0;
       })) return;
       var holds2 = plc.rows.some(function(r) {
-        return r.space === "github" && r.folder === f && r.deleted !== "forever" && !(r.kind === "folder" && !t.maps.some(function(m) {
+        return r.space === sp && r.folder === f && r.deleted !== "forever" && !(r.kind === "folder" && !t.maps.some(function(m) {
           return gIn(m.path, t.path[r.id] || "");
         }) && !plc.rows.some(function(x) {
           return x.folder === r.id && x.kind === "map";
         }));
       });
-      acts.push(holds2 ? { do: "mark", kind: "folder", id: f, space: "github", deleted: date } : { do: "drop", kind: "folder", id: f, space: "github" });
+      acts.push(holds2 ? { do: "mark", kind: "folder", id: f, space: sp, deleted: date } : { do: "drop", kind: "folder", id: f, space: sp });
     });
     return acts.length ? acts : null;
   }
@@ -18317,7 +18499,18 @@
         var t = import_places.default.tree(plc.rows, "github");
         return t.path[id] != null ? t.path[id] : null;
       },
-      webKept: ghWebList,
+      webKept,
+      webOn,
+      webAt,
+      webPlaced,
+      webFolderId: function(path) {
+        return webOn() && path ? placesFid(path, "website") : null;
+      },
+      webFolderPath: function(id) {
+        if (!webOn()) return null;
+        var t = webTree();
+        return t.path[id] != null ? t.path[id] : null;
+      },
       // kept: the GitHub tab's groups that stay when empty; order: every group the reader made, on the site or not, in their order
       withMine,
       addPaint,
