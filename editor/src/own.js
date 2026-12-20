@@ -1058,12 +1058,14 @@ import Places from '../../places.js';
     }
     function examplesAll(ids) { return ids.concat(ids.filter(function (id) { return /-graphml$/.test(id); }).map(twinOf)); }   // with their SBGN-ML twins
     function examplesWas(ids) {   // what a restore lets go: the list's records of these examples and this browser's kept edits
-      var was = { ids: ids, at: Date.now(), pend: binPending(), hidden: siteHidden(), moved: {}, renamed: {}, gone: {}, drafts: {} };
+      var was = { ids: ids, at: Date.now(), pend: binPending(), hidden: siteHidden(), moved: {}, renamed: {}, gone: {}, drafts: {}, pd: placesDeleted() };   // pd: places.tsv's deleted column
       examplesAll(ids).forEach(function (id) { was.moved[id] = V.movedOf(id); was.renamed[id] = renamed[id]; was.gone[id] = hiddenGone[id]; if (V.drafts[id]) was.drafts[id] = V.drafts[id]; });
       return was;
     }
     function examplesPut(was) {   // the list and the kept edits as they were before a restore
       binPendingSet(was.pend); hiddenSet(was.hidden);
+      var pd = placesDeleted();   // the examples' rows as they were (a restore refused, or undone)
+      if (pd && was.pd) Object.keys(was.moved).forEach(function (id) { if (id in was.pd && was.pd[id] && pd[id] !== was.pd[id]) placesMark(id, was.pd[id]); });
       Object.keys(was.moved).forEach(function (id) {
         V.setMoved(id, was.moved[id]);
         if (was.renamed[id]) renamed[id] = was.renamed[id]; else delete renamed[id];
@@ -2900,11 +2902,12 @@ import Places from '../../places.js';
     function siteBin(id, on, topic) {   // a site map into Deleted (on) or out of it (its new name, when its own was taken)
       var day = new Date().toISOString().slice(0, 10);
       if (placesHas(id)) {   // places.tsv's deleted column alone; a restore under a new name still writes it as the page's topic (what a map is stays in its page)
+        var dWas = (placesDeleted() || {})[id] || day;   // its date in Deleted, put back if the topic is refused
         placesMark(id, on ? day : '');
         if (on || !topic || pageless((V.siteList || []).filter(function (x) { return x.id === id; })[0])) return Promise.resolve();
         var rn = renamed[id], sp = { set: { topic: JSON.stringify(topic.replace(/["\\]/g, '')) }, follow: true };
         if (rn) sp.show = { was: rn.was, to: rn.to };
-        return siteFront(id, sp, 'Map restored in the viewer').catch(function (e) { placesMark(id, day); V.refreshMine(); throw e; });
+        return siteFront(id, sp, 'Map restored in the viewer').catch(function (e) { placesMark(id, dWas); V.refreshMine(); throw e; });
       }
       placesMark(id, on ? day : '');
       if (pageless((V.siteList || []).filter(function (x) { return x.id === id; })[0])) return pagelessBin(id, on);   // its line in maps/deleted.json
@@ -3380,7 +3383,7 @@ import Places from '../../places.js';
     }
     // the group SBGN-ML's maps (build.py sbgn_map: <name>-sbgn, edited at maps/sbgn-ml/<name>-sbgn.sbgn) are their GraphML
     // map's twins, with no page of their own: in Deleted with it, restored and deleted forever with it; a twin deleted on
-    // its own goes alone (maps/deleted.json)
+    // its own goes alone (its own row of places.tsv; maps/deleted.json on a site without the file)
     function twinOf(id) { return id.replace(/-graphml$/, '') + '-sbgn'; }   // a GraphML map's SBGN-ML twin (build.py sbgn_map)
     function twinBase(m) { return m && !m.mine && /^maps\/sbgn-ml\/[^/]+-sbgn\.sbgn$/.test(m.editPath || '') ? m.id.replace(/-sbgn$/, '') : null; }
     function parentOf(m) {
@@ -3447,11 +3450,12 @@ import Places from '../../places.js';
           return api('/git/ref/heads/main').then(ghJson).then(function (ref) {
             // maps/deleted.json as this commit has it (a write meanwhile refuses the commit, which is then made again):
             // forever for the build's own maps, no line left for a map erased with a page (nor for its twin)
-            if (placesOn()) return ref;   // Deleted forever is places.tsv's deleted column (placesMark): maps/deleted.json not written
+            var gj = gone.filter(function (g) { return !placesHas(g.id); });   // Deleted forever is places.tsv's deleted column where the map has a row (placesMark): maps/deleted.json only for one without
+            if (placesOn() && !gj.length) return ref;
             return binFileGet(ref.object.sha).then(function (d) {
               var o = binFileRead(d), was = binFileText(o), at = new Date().toISOString();
-              ids.forEach(function (id) { delete o[id]; if (/-graphml$/.test(id)) delete o[twinOf(id)]; });
-              gone.forEach(function (g) { o[g.id] = { deleted: 'forever', written: at }; });
+              if (!placesOn()) ids.forEach(function (id) { delete o[id]; if (/-graphml$/.test(id)) delete o[twinOf(id)]; });
+              gj.forEach(function (g) { o[g.id] = { deleted: 'forever', written: at }; });
               if (binFileText(o) !== was) tree.push({ path: BIN_FILE, mode: '100644', type: 'blob', content: binFileText(o) });
               return ref;
             });
@@ -3665,11 +3669,12 @@ import Places from '../../places.js';
         } else { site.push(m.id); if (pageless(m)) gone.push({ id: m.id, path: m.editPath }); }
       });
       if (!site.length) return V.refreshMine();
+      var pdWas = placesDeleted() || {};   // each row's date in Deleted, put back if GitHub refuses the commit
       site.forEach(function (id) { hiddenGone[id] = 1; binClear(id); delete renamed[id]; draftDrop(id); placesMark(id, 'forever'); });
       namedSave();
       V.refreshMine();
       opSend('erase', { ids: site, gone: gone }, site).catch(function (e) {
-        site.forEach(function (id) { delete hiddenGone[id]; });
+        site.forEach(function (id) { delete hiddenGone[id]; if (pdWas[id] !== undefined) placesMark(id, pdWas[id] && pdWas[id] !== 'forever' ? pdWas[id] : new Date().toISOString().slice(0, 10)); });   // its files still there: in Deleted again, at its date
         V.refreshMine();
         warn('Not deleted forever (' + (e && e.message ? e.message : e) + '). The map stays in Deleted.');
       });
@@ -3881,7 +3886,7 @@ import Places from '../../places.js';
       if (!placesOn()) return;
       var acts = [];
       [id, twinOf(id)].forEach(function (x, i) {   // a GraphML map's SBGN-ML twin goes into Deleted and back with it (binMany, parentOf)
-        if (i && x === id) return;
+        if (i && (x === id || !twinBase((V.siteList || []).filter(function (y) { return y.id === x; })[0]))) return;   // a map of its own with a twin's name (foo-sbgn.sbgn beside foo-graphml) is not its twin
         if (plc.rows.some(function (r) { return r.kind === 'map' && r.id === x; })) acts.push({ do: 'mark', kind: 'map', id: x, deleted: deleted });
       });
       if (!acts.length) return;

@@ -13019,7 +13019,7 @@
     }).map(twinOf));
   }
   function examplesWas(ids) {
-    var was = { ids, at: Date.now(), pend: binPending(), hidden: siteHidden(), moved: {}, renamed: {}, gone: {}, drafts: {} };
+    var was = { ids, at: Date.now(), pend: binPending(), hidden: siteHidden(), moved: {}, renamed: {}, gone: {}, drafts: {}, pd: placesDeleted() };
     examplesAll(ids).forEach(function(id) {
       was.moved[id] = V.movedOf(id);
       was.renamed[id] = renamed[id];
@@ -13031,6 +13031,10 @@
   function examplesPut(was) {
     binPendingSet(was.pend);
     hiddenSet(was.hidden);
+    var pd = placesDeleted();
+    if (pd && was.pd) Object.keys(was.moved).forEach(function(id) {
+      if (id in was.pd && was.pd[id] && pd[id] !== was.pd[id]) placesMark(id, was.pd[id]);
+    });
     Object.keys(was.moved).forEach(function(id) {
       V.setMoved(id, was.moved[id]);
       if (was.renamed[id]) renamed[id] = was.renamed[id];
@@ -16197,6 +16201,7 @@
   function siteBin(id, on2, topic) {
     var day = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     if (placesHas(id)) {
+      var dWas = (placesDeleted() || {})[id] || day;
       placesMark(id, on2 ? day : "");
       if (on2 || !topic || pageless((V.siteList || []).filter(function(x) {
         return x.id === id;
@@ -16204,7 +16209,7 @@
       var rn = renamed[id], sp = { set: { topic: JSON.stringify(topic.replace(/["\\]/g, "")) }, follow: true };
       if (rn) sp.show = { was: rn.was, to: rn.to };
       return siteFront(id, sp, "Map restored in the viewer").catch(function(e) {
-        placesMark(id, day);
+        placesMark(id, dWas);
         V.refreshMine();
         throw e;
       });
@@ -17173,14 +17178,17 @@
         });
       }).then(function(tree) {
         return api("/git/ref/heads/main").then(ghJson).then(function(ref) {
-          if (placesOn()) return ref;
+          var gj = gone.filter(function(g) {
+            return !placesHas(g.id);
+          });
+          if (placesOn() && !gj.length) return ref;
           return binFileGet(ref.object.sha).then(function(d) {
             var o = binFileRead(d), was = binFileText(o), at2 = (/* @__PURE__ */ new Date()).toISOString();
-            ids.forEach(function(id) {
+            if (!placesOn()) ids.forEach(function(id) {
               delete o[id];
               if (/-graphml$/.test(id)) delete o[twinOf(id)];
             });
-            gone.forEach(function(g) {
+            gj.forEach(function(g) {
               o[g.id] = { deleted: "forever", written: at2 };
             });
             if (binFileText(o) !== was) tree.push({ path: BIN_FILE, mode: "100644", type: "blob", content: binFileText(o) });
@@ -17595,6 +17603,7 @@
       }
     });
     if (!site2.length) return V.refreshMine();
+    var pdWas = placesDeleted() || {};
     site2.forEach(function(id) {
       hiddenGone[id] = 1;
       binClear(id);
@@ -17607,6 +17616,7 @@
     opSend("erase", { ids: site2, gone }, site2).catch(function(e) {
       site2.forEach(function(id) {
         delete hiddenGone[id];
+        if (pdWas[id] !== void 0) placesMark(id, pdWas[id] && pdWas[id] !== "forever" ? pdWas[id] : (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
       });
       V.refreshMine();
       warn("Not deleted forever (" + (e && e.message ? e.message : e) + "). The map stays in Deleted.");
@@ -17988,7 +17998,9 @@
     if (!placesOn()) return;
     var acts = [];
     [id, twinOf(id)].forEach(function(x, i) {
-      if (i && x === id) return;
+      if (i && (x === id || !twinBase((V.siteList || []).filter(function(y) {
+        return y.id === x;
+      })[0]))) return;
       if (plc.rows.some(function(r) {
         return r.kind === "map" && r.id === x;
       })) acts.push({ do: "mark", kind: "map", id: x, deleted });

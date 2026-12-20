@@ -21,7 +21,8 @@
 #   deleted: <date> puts the map in the list's Deleted (the viewer's Delete map, its group kept for Restore);
 #   maps/deleted.json does the same for the maps made here with no page of their own (an SBGN-ML twin, an external
 #   example): id -> {"deleted": <date>, "written": <when>}; "deleted": "forever" leaves the map out (the viewer's Delete
-#   map and Delete forever on them; Restore example maps takes the examples' entries out);
+#   map and Delete forever on them; Restore example maps takes the examples' entries out). Where the data repository
+#   has places.tsv, its rows hold a map's folder, order and Deleted state in their place (places() below);
 #   example: true marks one of the site's example maps (the list's Hide example maps leaves them out; every other map is
 #   the reader's, however it was made; its SBGN-ML twin below is an example with it); with
 #   newt: true a Newt link opens the map's SBGN-ML on the demo, minerva: <address> a MINERVA link.
@@ -509,12 +510,13 @@ def binned(eid, e):
 # ---------- places.tsv: where every folder and map sits (book/map-places.md) ----------
 # The data repository's places.tsv (copied beside this file by the workflow, as maps/ is), read through places.js, the
 # one reader and writer of the file (the viewer's too). Each tab moves over to it whole (the map list chain, pieces 2c
-# and 2d): until then its folders and order come from the pages' group: and order: lines, and PLACES_SPACES names the
-# spaces the build takes from the file (github since 2c part 3, the GitHub tab writing and reading it: a publish: all
-# site's list; website since 2d, the Website tab writing and reading it; VIEWER_PLACES='' turns both off). Taken: every entry's group and order from its row in the space this site
-# shows (website, or github where publish: all draws the whole data repository); a map with no row there stays in its
-# usual folder, after that folder's maps, said by count. Deleted, Restore and Delete forever stay with the pages and
-# maps/deleted.json until piece 2e. The log says counts only: the run's log is public
+# and 2d); PLACES_SPACES names the spaces whose folders and order the build takes from the file (github: a publish: all
+# site's list; website: the website's; VIEWER_PLACES='' turns the order off, never Deleted nor the folders deleted_of and
+# group_of read, as the pages no longer hold them). Taken: every entry's group and order from its row in the space this
+# site shows (website, or github where publish: all draws the whole data repository); a map with no row there stays in
+# its usual folder, after that folder's maps, said by count. Deleted and Delete forever: the github rows' deleted column
+# (deleted_of). A site without the file keeps the pages' group:, order:, deleted: and maps/deleted.json. The log says
+# counts only: the run's log is public
 PLACES_SPACES = tuple(x for x in os.environ.get('VIEWER_PLACES', 'github,website').split(',') if x)
 PLACES = None
 PLACE_OF = {}   # a public version's entry id -> its map's id (stage_public's source:), the row it is placed by
@@ -553,8 +555,16 @@ def group_of(mid, meta):
     # its page's group:; what the build decides by folder (Tests, the group GraphML's twins) reads it here
     got = places()
     if got:
-        if 'gpath' not in got:
-            got['gpath'] = {m['id']: m['path'] for m in got['trees']['github']['maps']}
+        if 'gpath' not in got:   # from the rows themselves, so a map in a folder that is in Deleted keeps its folder (the tree leaves those out)
+            fold = {r['id']: r for r in got['rows'] if r['kind'] == 'folder' and r['space'] == 'github'}
+
+            def path(fid, n=0):
+                f = fold.get(fid)
+                if not f or n > 64:
+                    return ''
+                up = path(f.get('folder') or '', n + 1)
+                return (up + '/' if up else '') + f['name'].replace('/', '-')
+            got['gpath'] = {r['id']: path(r.get('folder') or '') for r in got['rows'] if r['kind'] == 'map' and r['space'] == 'github'}
         if mid in got['gpath']:
             return got['gpath'][mid]
     return meta.get('group', '')
@@ -984,8 +994,9 @@ def main():
             fm['shapes'] = True
         if d.get('clones'):
             fm['clones'] = True
-        if deleted_of(mid, meta):
-            fm['deleted'] = deleted_of(mid, meta)
+        dl = deleted_of(mid, meta)
+        if dl:
+            fm['deleted'] = dl
         if meta.get('example') == 'true':
             fm['example'] = True
         fm.update(shown_ids(meta, data))
@@ -1034,7 +1045,7 @@ def main():
         search += search_entries(mid, nodes)
         title = meta.get('title', mid)
         e = entry_of(title, group_of(mid, meta), int(meta.get('order', 0)), d, topic=meta.get('topic', title), written=meta.get('written', ''),
-                     **({'deleted': deleted_of(mid, meta)} if deleted_of(mid, meta) else {}), **({} if data else {'tag': 'public'}), **shown_ids(meta, data))
+                     **({'deleted': dl} if (dl := deleted_of(mid, meta)) else {}), **({} if data else {'tag': 'public'}), **shown_ids(meta, data))
         write_entry(mid, sbml_entry(e) if ext == '.sbml' else e, body)
         print('%s: %s, %d clickable' % (mid, 'SBML' if ext == '.sbml' else 'SBGN-ML', len(nodes)))
     for f in sorted(glob.glob(os.path.join(ROOT, 'maps', 'sbgn-ml', '*.sbgn'))) if data else []:   # an edited copy whose GraphML map went
