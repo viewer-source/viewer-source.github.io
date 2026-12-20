@@ -9,7 +9,7 @@ var fs = require('fs'), path = require('path'), here = path.join(__dirname, '..'
 var cdr = require(path.join(here, 'renderers/converter/cdrender.js')), DP = require('@xmldom/xmldom').DOMParser;
 global.DOMParser = DP; global.cdrender = cdr;
 var mk = require(path.join(here, 'renderers/converter/cd_make.js'));
-var t = fs.readFileSync(path.join(here, 'maps/test-acly-celldesigner.xml'), 'utf8'), bad = 0, n = 0;
+var t = fs.readFileSync(path.join(here, 'test-maps/kept-for-tests/test-acly-celldesigner.xml'), 'utf8'), bad = 0, n = 0;
 function is(what, ok) { n++; if (!ok) { bad++; console.log('WRONG ' + what); } }
 function draw(x) { return cdr.render(x, { DOMParser: DP, classes: true }); }
 var sp = /<species [^>]*name="citrate"[\s\S]*?<\/species>/.exec(t)[0];
