@@ -2,11 +2,10 @@
 // played by this script (the mock of tests/list-places.js). The data repository: GitHub tab Folder A (lp-cd published,
 // lp-gm), Folder A/Inner (lp-c2), Other (empty), Built; Website tab Empty, Folder A (public version, CaSQ model, SBGN-ML
 // copy), Second (an outside file).
-//   1. A click on a folder's heading, then a Shift+click on it a moment later: no name field (a click with a modifier is
-//      never the second click of a rename, as in Finder).
-//   2. A click on the name of the map shown renames it only as Finder does: after a press on the map, a click on its lit
-//      row's name gives no name field; a click on the row beside its name (its extension) gives none; a click on its name
-//      with the list's press before it gives the field.
+//   1. A click on a folder's heading, then a Shift+click on it a moment later: no name field, and the Shift+click neither
+//      opens nor closes it (step 7: a click with a modifier does nothing).
+//   2. A click on the lit row of the map shown never opens its name field (step 7: renaming by the menu only), with or
+//      without a press in the list before, on its name or beside it.
 //   8. No maps yet (an empty folder's row): its right-click holds Copy link, as its heading's.
 //   7. Website tab, the public version and the outside file selected (a click, a Cmd+click): the menu says Delete 2 maps;
 //      Cmd+Delete dates both working maps' rows; Cmd+Z clears both.
@@ -193,8 +192,10 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
 
   // 1.
   await page.click(H('Other')); await page.waitForTimeout(1200);
+  var shut1 = await page.$eval(H('Other'), function (h) { return h.classList.contains('m2-shut'); });
   await page.click(H('Other'), { modifiers: ['Shift'] }); await page.waitForTimeout(900);
-  ok('1. a click, then a Shift+click on a heading: no name field', !(await naming()));
+  ok('1. a click, then a Shift+click on a heading: no name field, not opened or closed by the Shift+click', !(await naming()) && (await page.$eval(H('Other'), function (h) { return h.classList.contains('m2-shut'); })) === shut1);
+  await page.waitForTimeout(500); await page.click(H('Other')); await page.waitForTimeout(800);   // back as it was (a click opens or closes)
   await esc();
 
   // 2.
@@ -210,7 +211,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   await esc();
   await page.waitForTimeout(3200);
   await page.click(R(GM) + ' .m2-name'); await page.waitForTimeout(900);
-  ok('2. a click on the lit row\'s name, the list pressed before: the name field', await naming());
+  ok('2. a click on the lit row\'s name, the list pressed before: no name field', !(await naming()));
   await esc();
 
   // 8.

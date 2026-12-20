@@ -320,11 +320,11 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   tip17 = await page.$eval('#m2-list .m2-map[data-id="' + ID3 + '@site"]', function (x) { return x.getAttribute('data-tip') || ''; });
   ok('17. the Website row\'s hover tells no gesture', !/click/i.test(tip17), tip17);
   var w0 = puts.length;
-  var nm17 = '#m2-list .m2-map[data-id="' + ID3 + '@site"] .m2-name';   // the map shown: a click on its name, the list pressed before, renames it, as in Finder (list-review R2)
-  await page.click(nm17); await page.waitForTimeout(1500); await page.keyboard.press('Escape'); await page.waitForTimeout(3200);
-  await page.click(nm17); await page.waitForTimeout(800);
+  var nm17 = '#m2-list .m2-map[data-id="' + ID3 + '@site"] .m2-name';   // the map shown: Rename map on its menu (renaming by the menu only)
+  await page.click(nm17, { button: 'right' }); await page.waitForTimeout(300);
+  await page.click('.m2-cx button:text-is("Rename map")'); await page.waitForTimeout(800);
   var field = await page.$eval('#m2-list input.m2-map-edit', function (f) { return f.value; }).catch(function () { return null; });
-  ok('17. a click on the map shown: the name in a field in place', field === 'Space test same', field);
+  ok('17. Rename map on the map shown: the name in a field in place', field === 'Space test same', field);
   await page.fill('#m2-list input.m2-map-edit', NEW3); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
   var soon = await name(ID3 + '@site');
   ok('17. the Website row\'s new name a moment after Enter, before the private maps are read again', soon === NEW3, soon);

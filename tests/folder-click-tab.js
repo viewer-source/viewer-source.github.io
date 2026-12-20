@@ -1,4 +1,4 @@
-// A click on a folder's name shows nothing (step 6): it never shows a map of a folder of the same name in
+// A click on a folder's name opens or closes it (step 7): it never shows a map of a folder of the same name in
 // the other tab, nor switches the tab. GitHub played by this script from the site's data repository cloned beside this one
 // (its maps, pages and places.tsv; or --data=<its clone>), the owner signed in.
 // Case: the Website tab's empty folder CellDesigner, clicked; GitHub's folder CellDesigner holds maps, and its first

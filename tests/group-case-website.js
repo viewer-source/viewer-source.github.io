@@ -3,9 +3,9 @@
 // one of them without Rename folder, and rows moved between them. The site's data played here: three maps of the group
 // Case test, each published at a commit.
 //   1. Website: one heading Case test, three rows under it.
-//   2. Its name double-clicked, typed Case Test, a click on a map row ends it: one heading Case
+//   2. Rename folder on its menu, typed Case Test, a click on a map row ends it: one heading Case
 //      Test, the three rows under it, no heading Case test left, every page on GitHub given Case Test.
-//   3. The heading's menu offers Rename folder, and a double-click on its name opens the name field again.
+//   3. The heading's menu offers Rename folder, which opens the name field again.
 //   4. The groups and the rows keep their order through the rename.
 //   5. The GitHub tab: the groups in the order they had before the rename. No script error.
 //   node tests/group-case-website.js [base address]   (PAGE=<built page>: served in place of the site's root page)
@@ -64,7 +64,7 @@ var page0 = function (title, g, pn) { return '---\ntitle: "' + title + '"\ntopic
   ok('1. one heading ' + G0, (await heads()) === G0, await heads());
   ok('1. three rows under it', before === under(G0), before);
   // 2
-  var name = async function (g) { var h = await page.$(H(g) + ' .m2-gname') || await page.$(H(g)); await h.click(); await page.waitForTimeout(700); h = await page.$(H(g) + ' .m2-gname') || await page.$(H(g)); await h.click(); await page.waitForTimeout(800); return page.$('#m2-list .m2-group-edit input, #m2-list input.m2-group-edit, #m2-list .m2-group-edit'); };
+  var name = async function (g) { await page.click(H(g), { button: 'right' }); await page.waitForTimeout(400); await page.evaluate(function () { var x = Array.prototype.filter.call(document.querySelectorAll('.m2-cx button'), function (b) { return b.firstChild && b.firstChild.textContent.trim() === 'Rename folder'; })[0]; if (x) x.click(); }); await page.waitForTimeout(800); return page.$('#m2-list input.m2-group-edit'); };   // Rename folder on its menu (renaming by the menu only)
   var f = await name(G0);
   ok('2. the name field open', !!f);
   if (f) { await page.keyboard.press('Meta+A'); await page.keyboard.press('Control+A'); await page.keyboard.type(G1); }
@@ -79,7 +79,7 @@ var page0 = function (title, g, pn) { return '---\ntitle: "' + title + '"\ntopic
   if (await page.$(H(G1))) { await page.click(H(G1), { button: 'right' }); await page.waitForTimeout(400); items = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.firstChild ? x.firstChild.textContent.trim() : ''; }); }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); }
   ok('3. Rename folder in the heading\'s menu', items.indexOf('Rename folder') >= 0, items.join(' | '));
   var f2 = (await page.$(H(G1))) && await name(G1);
-  ok('3. a second click a moment after the first opens the name field again', !!f2);
+  ok('3. Rename folder opens the name field again', !!f2);
   if (f2) { await page.keyboard.press('Escape'); await page.waitForTimeout(500); }
   // 4
   var gAfter = await order();

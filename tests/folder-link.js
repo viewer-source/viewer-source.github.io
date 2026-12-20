@@ -12,9 +12,10 @@
 //   4. a folder no map is in: a map shown, the line under the title
 //   5. the right-click on a heading offers Copy link, which copies the folder's link
 //   6. a hidden folder (Tests) by its link: one of its maps shown, nothing of the folder listed, no row lit
-//   7. one click on a folder's name: nothing changes (the map shown, its lit row, the address, open or closed)
-//   8. a double-click on it: the folder closes; another opens it again; no heading lit
-//   9. click, pause, click on it: its name field opens; Esc leaves it as it was
+//   7. one click on a folder's name (step 7): it opens or closes, the map shown, its lit row and the address kept, nothing
+//      moved; a click with Cmd: nothing
+//   8. a double-click on it: opens or closes once; another: back; no heading lit
+//   9. click, pause, click on it: opens or closes twice (back as it was), no name field
 //  10. a map shown by its address while its folder and the one holding it are closed: both open, its row lit; the
 //      arrow keys go on from it, each map shown lit
 //   node tests/folder-link.js [base address] [--local]
@@ -77,42 +78,46 @@ function viewerHunks() {
   ok('1. the address the map\'s own', !/^#folder=/.test(s.hash) && s.hash.length > 1, s.hash);
   s = await open('#folder=' + enc(P));
   ok('2. one of its own maps first, lit', s.shownId === 'lt-own' && s.onId === 'lt-own' && !s.linked, s);
-  if (s.shut[OTHER]) { await page.click(head(OTHER) + ' .m2-gx'); await page.waitForTimeout(500); }
+  if (s.shut[OTHER]) { await page.$eval(head(OTHER) + ' .m2-gx', function (a) { a.click(); }); await page.waitForTimeout(500); }
   await page.click('#m2-list .m2-map[data-group="' + OTHER + '"] >> nth=0'); await page.waitForTimeout(2500);
   s = await state();
   ok('3. a map outside opened: lit, no heading lit', s.on === OTHER && !s.linked, s);
   var was = s.hash, wasShut = s.shut, wasOn = s.onId;
-  await page.waitForTimeout(3200);   // past the 3 s in which a second click renames
+  var order = function () { return page.$$eval('#m2-list .m2-group[data-group], #m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.group + ':' + (x.dataset.id || ''); }).join('|'); }); };
+  var o7 = await order();
   await page.click(head(P), { position: { x: 20, y: 8 } }); await page.waitForTimeout(1500);
   s = await state();
-  ok('7. one click on a folder\'s name: nothing changes', !s.linked && s.onId === wasOn && s.hash === was && JSON.stringify(s.shut) === JSON.stringify(wasShut) && !(await field()), s);
-  await page.waitForTimeout(3200);
-  var sh0 = s.shut[P];
+  ok('7. one click on a folder\'s name: ' + (wasShut[P] ? 'opened' : 'closed') + ', the map and its row kept', s.shut[P] === !wasShut[P] && !s.linked && s.onId === wasOn && s.hash === was && !(await field()), s);
+  await page.click(head(P), { position: { x: 20, y: 8 } }); await page.waitForTimeout(1500);
+  ok('7. another click: back, nothing moved', (await state()).shut[P] === wasShut[P] && (await order()) === o7, (await order()) + ' | ' + o7);
+  await page.click(head(P), { position: { x: 20, y: 8 }, modifiers: ['Meta'] }); await page.waitForTimeout(800);
+  await page.click(head(P), { position: { x: 20, y: 8 }, modifiers: ['Control'] }); await page.waitForTimeout(800);
+  ok('7. a click with Cmd or Ctrl: nothing', (await state()).shut[P] === wasShut[P] && !(await state()).linked, await state());
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  var sh0 = (await state()).shut[P];
   await page.dblclick(head(P), { position: { x: 20, y: 8 } }); await page.waitForTimeout(800);
   s = await state();
-  ok('8. a double-click: the folder ' + (sh0 ? 'opened' : 'closed') + ', no heading lit, the map kept', s.shut[P] === !sh0 && !s.linked && s.hash === was && !(await field()), s);
-  await page.waitForTimeout(3200);
+  ok('8. a double-click: ' + (sh0 ? 'opened' : 'closed') + ' once, no heading lit, the map kept', s.shut[P] === !sh0 && !s.linked && s.hash === was && !(await field()), s);
+  await page.waitForTimeout(500);
   await page.dblclick(head(P), { position: { x: 20, y: 8 } }); await page.waitForTimeout(800);
   s = await state();
   ok('8. another: back as it was', s.shut[P] === sh0 && !s.linked, s);
-  await page.waitForTimeout(3200);
+  await page.waitForTimeout(500);
   await page.click(head(P), { position: { x: 20, y: 8 } }); await page.waitForTimeout(1000);
   await page.click(head(P), { position: { x: 20, y: 8 } }); await page.waitForTimeout(900);
-  ok('9. click, pause, click: its name field', (await field()) === 'folder:' + P.split('/').pop(), await field());
-  await page.keyboard.press('Escape'); await page.waitForTimeout(500);
   s = await state();
-  ok('9. Esc: the name field gone, the folder as it was', !(await field()) && !!(await page.$(head(P))) && s.hash === was, s);
+  ok('9. click, pause, click: toggled twice, no name field', s.shut[P] === sh0 && !(await field()) && s.hash === was, s);
   // 10. a map shown by its address opens its folder and the one holding it
   s = await state();
-  if (s.shut[sub] === false) { await page.click(head(sub) + ' .m2-gx'); await page.waitForTimeout(500); }
+  if (s.shut[sub] === false) { await page.$eval(head(sub) + ' .m2-gx', function (a) { a.click(); }); await page.waitForTimeout(500); }
   s = await state();
-  if (s.shut[P] === false) { await page.click(head(P) + ' .m2-gx'); await page.waitForTimeout(500); }
+  if (s.shut[P] === false) { await page.$eval(head(P) + ' .m2-gx', function (a) { a.click(); }); await page.waitForTimeout(500); }
   s = await state();
   ok('10. both folders closed first', s.shut[P] === true, s.shut);
   await page.evaluate(function () { location.hash = 'lt-inner-a'; }); await page.waitForTimeout(2500);
   s = await state();
   ok('10. the map shown by its address: its folder and the one holding it open, its row lit', s.shut[P] === false && s.shut[sub] === false && s.onId === 'lt-inner-a' && !s.linked, s);
-  await page.click(head(sub) + ' .m2-gx'); await page.waitForTimeout(600);
+  await page.$eval(head(sub) + ' .m2-gx', function (a) { a.click(); }); await page.waitForTimeout(600);
   s = await state();
   ok('10. its folder closed afterwards stays closed, nothing lit', s.shut[sub] === true && !s.onId && !s.linked && s.hash === '#lt-inner-a', s);
   await page.click('#m2-list .m2-map[data-id="lt-own"]'); await page.waitForTimeout(2500);

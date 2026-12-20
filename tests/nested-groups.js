@@ -3,12 +3,14 @@
 //   1. New folder Outer, New folder inside Mid, inside it Deep: headings at 0, 12, 24 px, each one row, the paths kept.
 //   2. Three maps added to Outer from files; one moved by Cut and Paste on Outer/Mid/Deep: in Deep, 9 px in from Deep's
 //      heading as every map is from its own. Undone and redone.
-//   3. The arrow opens and closes: Outer closed hides all it holds; a click on the name toggles nothing; Enter on the
-//      arrow opens it again. A double-click on a name opens its rename field.
+//   3. The arrow opens and closes: Outer closed hides all it holds; a click on the name opens it again (step 7), nothing
+//      moved; Enter on the arrow closes it, a click opens it. A double-click on a name opens or closes once; click, pause,
+//      click toggles twice and opens no rename field.
 //   4. A map dropped on the middle of Mid's heading goes into Mid; while held there the heading shaded, its text colour
 //      kept. Undone.
 //   5. A map dropped on the top edge of Deep's heading: the line at the indent of Mid's maps, the map last in Mid.
-//   6. Mid dragged into a new top-level group Other: Mid and Deep and their maps go with it. Undone.
+//   6. Mid dragged into a new top-level group Other: Mid and Deep and their maps go with it, Mid still open (the release
+//      after a drag neither opens nor closes). Undone. Other, closed, dragged above Outer: still closed. Undone.
 //   7. Outer dragged over Deep (inside it): no mark at all, and the drop moves nothing.
 //   8. Move out of this folder on Deep: Deep one level up, beside Mid. Undone.
 //   9. Rename folder Outer to Top: every group inside and every map follow. Undone.
@@ -105,23 +107,26 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   await undo(true);
   ok('2e. redone: in Deep', find(await ours(), 'M nested-a').indexOf('[Outer/Mid/Deep]') > 0);
 
-  // 3. the arrow alone opens and closes
-  await page.click(G('Outer') + ' .m2-gx'); await wait();
+  // 3. the arrow and a click on the name open and close
+  await page.$eval(G('Outer') + ' .m2-gx', function (a) { a.click(); }); await wait();
   var r3 = await ours();
   ok('3a. Outer closed by its arrow: nothing inside shown', r3.length === 1 && r3[0].indexOf('G Outer @') === 0, r3.join(' | '));
   await page.click(G('Outer'), {}); await wait();
-  ok('3b. a click on the name: still closed', (await ours()).length === 1);
-  await page.focus(G('Outer') + ' .m2-gx'); await page.keyboard.press('Enter'); await wait();
-  ok('3c. Enter on the arrow: open again', (await ours()).length === r2b.length);
+  var r3b = await ours();
+  ok('3b. a click on the name: open again, nothing moved', r3b.join('|') === r2b.join('|'), r3b.join(' | '));
+  await page.waitForTimeout(500); await page.focus(G('Outer') + ' .m2-gx'); await page.keyboard.press('Enter'); await wait();
+  ok('3c. Enter on the arrow: closed', (await ours()).length === 1);
+  await page.waitForTimeout(500); await page.click(G('Outer'), {}); await wait();
+  ok('3c. a click on the name: open', (await ours()).length === r2b.length);
   var midOpen = async function () { return (await ours()).some(function (r) { return r.indexOf('G Outer/Mid/Deep') === 0; }); };
   await page.dblclick(G('Outer/Mid'), {}); await wait();
   ok('3d. a double-click on the name: closed, no rename field', !(await midOpen()) && !(await page.$('#m2-list input.m2-group-edit')));
   await page.waitForTimeout(500); await page.dblclick(G('Outer/Mid'), {}); await wait();
   ok('3d. a double-click again: open', await midOpen());
-  await page.waitForTimeout(500); await page.click(G('Outer/Mid'), {}); await page.waitForTimeout(700); await page.click(G('Outer/Mid'), {}); await page.waitForTimeout(700);
-  var field = await page.$('#m2-list input.m2-group-edit');
-  ok('3d. a second click a moment after the first: its rename field, the group still open', !!field && await midOpen());
-  await page.keyboard.press('Escape'); await wait();
+  await page.waitForTimeout(500); await page.click(G('Outer/Mid'), {}); await page.waitForTimeout(700);
+  ok('3d. a click: closed', !(await midOpen()));
+  await page.click(G('Outer/Mid'), {}); await page.waitForTimeout(700);
+  ok('3d. a second click a moment after: open again, no rename field', await midOpen() && !(await page.$('#m2-list input.m2-group-edit')));
 
   // 4. into a heading
   var col = await page.$eval(G('Outer/Mid'), function (x) { return getComputedStyle(x).color; });
@@ -147,9 +152,17 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   await hold(G('Outer/Mid'), { sel: G('Other'), f: 0.5 }); await page.mouse.up(); await wait(1500);
   var r6 = await ours();
   ok('6a. Mid into Other: Other/Mid at 12 px, Other/Mid/Deep at 24 px, the maps with them', ind(find(r6, 'G Other/Mid @')) === 12 && ind(find(r6, 'G Other/Mid/Deep @')) === 24 && find(r6, 'M nested-a').indexOf('[Other/Mid/Deep]') > 0 && find(r6, 'M nested-c').indexOf('[Other/Mid]') > 0 && !find(r6, 'G Outer/Mid'), r6.join(' | '));
+  ok('6a. Mid still open after the drop', !!find(r6, 'G Other/Mid/Deep @'), r6.join(' | '));
   await undo();
   var r6b = await ours();
   ok('6b. undone: Mid back in Outer, with all it held', find(r6b, 'M nested-a').indexOf('[Outer/Mid/Deep]') > 0 && !find(r6b, 'G Other/'), r6b.join(' | '));
+  var otherShut = function () { return page.$eval(G('Other'), function (h) { return h.classList.contains('m2-shut'); }); };
+  if (!(await otherShut())) { await page.$eval(G('Other') + ' .m2-gx', function (a) { a.click(); }); await wait(); }
+  var top6 = function () { return page.$$eval('#m2-list .m2-group', function (l) { return l.map(function (x) { return x.dataset.group; }).filter(function (n) { return n === 'Other' || n === 'Outer'; }); }); };
+  var o6 = (await top6()).join();
+  await hold(G('Other'), { sel: G('Outer'), f: 0.1 }); await page.mouse.up(); await wait(1500);
+  ok('6c. Other, closed, dragged above Outer: moved, still closed', (await top6()).join() !== o6 && (await otherShut()), o6 + ' -> ' + (await top6()).join() + ' shut ' + await otherShut());
+  await undo();
 
   // 7. a group over its own descendant
   var before7 = (await ours()).join('|');
@@ -183,7 +196,7 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   ok('10b. undone: Mid back with Deep and its map', find(r10b, 'M nested-a').indexOf('[Outer/Mid/Deep]') > 0 && find(r10b, 'M nested-c').indexOf('[Outer/Mid]') > 0, r10b.join(' | '));
 
   // 11. a closed group held open
-  await page.click(G('Outer/Mid/Deep') + ' .m2-gx'); await wait();
+  await page.$eval(G('Outer/Mid/Deep') + ' .m2-gx', function (a) { a.click(); }); await wait();
   await hold(M('nested-b'), { sel: G('Outer/Mid/Deep'), f: 0.5 }, 1200);
   var open11 = await page.$eval(G('Outer/Mid/Deep'), function (x) { return !x.classList.contains('m2-shut'); });
   ok('11a. held 0.7 s over closed Deep: opened', open11);
@@ -191,13 +204,13 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   ok('11b. dropped: the map in Deep', find(await ours(), 'M nested-b').indexOf('[Outer/Mid/Deep]') > 0);
 
   // 12. search shows the ancestors
-  await page.click(G('Outer') + ' .m2-gx'); await wait();
+  await page.$eval(G('Outer') + ' .m2-gx', function (a) { a.click(); }); await wait();
   if (!(await page.locator('#m2-search').isVisible())) await page.locator('[data-win="search"]:visible').first().click();
   await page.fill('#m2-search', 'nested-a'); await wait(1200);
   var r12 = await rows();
   ok('12. searched: Outer, Mid, Deep above the map', r12.length >= 4 && r12.slice(-4).map(function (r) { return r.split(' ')[1].replace(/\.?xml$/, ''); }).join(',') === 'Outer,Outer/Mid,Outer/Mid/Deep,nested-a', r12.join(' | '));
   await page.fill('#m2-search', ''); await wait(800);
-  await page.click(G('Outer') + ' .m2-gx'); await wait();
+  await page.$eval(G('Outer') + ' .m2-gx', function (a) { a.click(); }); await wait();
 
   // 13. reload
   var before13 = (await ours()).filter(function (r) { return r[0] === 'G'; }).join('|');

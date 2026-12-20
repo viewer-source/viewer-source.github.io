@@ -46,7 +46,7 @@ function viewerHunks() {
   var shut = function () { return page.$$eval('#m2-list .m2-group:not(.m2-bin)', function (l) { return l.map(function (h) { return h.dataset.group + (h.classList.contains('m2-shut') ? ':shut' : ':open'); }).join('|'); }); };
   var rowsOf = function (g) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (b) { return (b.getAttribute('data-group') || '') === g; }).map(function (b) { return b.dataset.id; }); }, g); };
   var groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (b) { return b.getAttribute('data-group') || ''; }); };
-  var fold = async function (g) { await page.click('#m2-list .m2-group[data-group="' + g + '"] .m2-gx'); await page.waitForTimeout(500); };
+  var fold = async function (g) { await page.$eval('#m2-list .m2-group[data-group="' + g + '"] .m2-gx', function (a) { a.click(); }); await page.waitForTimeout(500); };
   var choose = async function (id) { if (!(await page.$('#m2-list .m2-map.m2-on[data-id="' + id + '"]'))) await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await page.waitForTimeout(1500); };   // a click on the map already shown would open its name field
   var made = async function () { await page.keyboard.press('Escape'); await page.waitForTimeout(300); if (await page.$('.m2-editing')) { await page.keyboard.press('e'); await page.waitForTimeout(1500); } await list(); return hash(); };
 
@@ -55,7 +55,7 @@ function viewerHunks() {
   await list();
 
   var binRows = function () { return page.$$eval('#m2-list .m2-map.m2-binned', function (l) { return l.map(function (b) { return b.dataset.id; }); }); };
-  var openBin = async function () { if (/shut$/.test(await head())) { await page.click('#m2-list .m2-bin .m2-gx'); await page.waitForTimeout(500); } };
+  var openBin = async function () { if (/shut$/.test(await head())) { await page.$eval('#m2-list .m2-bin .m2-gx', function (a) { a.click(); }); await page.waitForTimeout(500); } };
   await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); var a = await made();
   await choose(a); await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(2500);
   await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); var c = await made();

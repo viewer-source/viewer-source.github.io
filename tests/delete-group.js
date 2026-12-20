@@ -10,9 +10,9 @@
 //      it; Cmd+Z after Delete folder brings both back.
 //   5. Delete folder on a group of the build's own maps: one write to maps/deleted.json, one for its undo.
 //   6. A GraphML map and its twin selected and deleted together: the twin goes with it, no line of its own.
-//   7. A click (plain or with Shift) on a group's heading shows nothing (step 6): no heading lit, the map shown kept with its
-//      row lit, the folder neither opened nor closed, the arrow in its middle; Cmd+Delete then deletes the map shown, never
-//      the folder; Cmd+Z brings it back.
+//   7. A click on a group's heading opens or closes it, a click with Shift does nothing (step 7): no heading lit, the map
+//      shown kept with its row lit, the arrow in its middle; Cmd+Delete then deletes the map shown, never the folder;
+//      Cmd+Z brings it back.
 //   node tests/delete-group.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
@@ -211,8 +211,8 @@ function viewerHunks() {
   ok('6. the twin not written on its own, the GraphML map\'s page deleted', !binFile()[GT] && /deleted:/.test(files['maps/test-pdh-graphml.md'] || ''), files['maps/deleted.json']);
   await page.keyboard.press(mod + '+z'); await page.waitForTimeout(2500);
 
-  // 7. a click on a group's heading shows nothing (step 6, one blue: the map on screen): no heading lit, the map shown
-  // and its lit row kept, the folder neither opened nor closed; Cmd+Delete then deletes the map shown, never the folder,
+  // 7. a click on a group's heading opens or closes it (step 7), no heading lit, the map shown and its lit row kept;
+  // a click with Shift does nothing; Cmd+Delete then deletes the map shown, never the folder,
   // Cmd+Z brings it back
   // the reader's map of part 4 let go, so the list has no tabs and Deleted is in sight with the site's maps
   await tab('mine'); await menu('#m2-list .m2-map[data-id="' + id4 + '"]', 'Delete map'); await openBin();
@@ -225,11 +225,12 @@ function viewerHunks() {
   var anyHead = function () { return page.$$eval('#m2-list .m2-group.m2-on', function (l) { return l.length; }); };
   var was7 = await lit(), s7 = await shownLit(), h7 = await page.evaluate(function () { return location.hash; });
   await page.click(AH); await page.waitForTimeout(600);
-  ok('7. a click on the heading: nothing lit, not opened or closed', (await lit()) === was7 && /^false/.test(was7) && !(await anyHead()), was7 + ' -> ' + await lit());
+  ok('7. a click on the heading: opened or closed, nothing lit', (await lit()) === 'false ' + !/true$/.test(was7) && /^false/.test(was7) && !(await anyHead()), was7 + ' -> ' + await lit());
+  var was7b = await lit();
   ok('7. the map shown kept, its row lit', s7 && s7.indexOf(',') < 0 && (await shownLit()) === s7 && (await page.evaluate(function () { return location.hash; })) === h7, s7 + ' -> ' + await shownLit());
   await page.waitForTimeout(3200);   // apart from the click before: a second click within 3 s renames (atlas-app.html rowClick)
   await page.click(AH, { modifiers: ['Shift'] }); await page.waitForTimeout(300);
-  ok('7. Shift with a click: still nothing lit but the map shown', !(await anyHead()) && (await shownLit()) === s7, await lit() + ' ' + await shownLit());
+  ok('7. Shift with a click: nothing opened or closed, nothing lit but the map shown', (await lit()) === was7b && !(await anyHead()) && (await shownLit()) === s7, await lit() + ' ' + await shownLit());
   var arrowCentred = await page.$eval(AH, function (h) { var r = h.getBoundingClientRect(), g = h.querySelector('.m2-gx').getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - (g.top + g.bottom) / 2); });
   ok('7. the arrow in the heading\'s middle', arrowCentred < 0.5, arrowCentred.toFixed(2) + 'px off');
   await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(2500);

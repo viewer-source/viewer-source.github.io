@@ -185,7 +185,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   // P4.
   ok('P4. Delete map on List GM', await choose(R(GM), 'Delete map')); await page.waitForTimeout(3000);
   var binH = '#m2-list .m2-bin';
-  if (await page.$eval(binH, function (x) { return x.classList.contains('m2-shut'); })) { await page.click(binH + ' .m2-gx'); await page.waitForTimeout(800); }
+  if (await page.$eval(binH, function (x) { return x.classList.contains('m2-shut'); })) { await page.$eval(binH + ' .m2-gx', function (a) { a.click(); }); await page.waitForTimeout(800); }
   var binRow = '#m2-list .m2-map.m2-binned[data-id="' + GM + '"]';
   ok('P4. its row in Deleted has the ···', !!(await page.$(binRow + ' .m2-more')));
   var it4 = await moreItems(binRow + ' .m2-more');

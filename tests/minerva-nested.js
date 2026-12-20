@@ -131,8 +131,7 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
   await page.click('.m2-cx button:text-is("Rename folder")'); await wait(500);
   await page.keyboard.press('Control+a'); await page.keyboard.type('Packed2'); await page.keyboard.press('Enter'); await wait(1500);
   ok('6. renamed: the mark stays', (await groupMaps('Packed2')).join() === 'Lone [top level]', JSON.stringify(await groupMaps('Packed2')));
-  // no press on Lone's row: it is the map shown, so a click there opens its name field (a second click renames) and the
-  // keys would go to that field; outside editing the keys go to the list's undo
+  // no press on Lone's row: outside editing the keys go to the list's undo
   await page.keyboard.press('Control+KeyZ'); await wait(2000);
   ok('6. undone: Packed again, marked', (await groupMaps('Packed')).join() === 'Lone [top level]', JSON.stringify([await groupMaps('Packed'), await groupMaps('Packed2'), await groups()]));
 

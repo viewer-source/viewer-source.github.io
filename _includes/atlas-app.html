@@ -822,8 +822,8 @@ page, so its styles keep the base they were made on).
   .m2-map.m2-more-open .m2-more, .m2-map .m2-more:focus-visible { visibility: visible; }
   .m2-map.m2-more-open .m2-fx { color: transparent; }
   .m2-group > .m2-more { position: absolute; right: 4px; top: 50%; margin-top: -10px; }
-  .m2-group.m2-has-more, .m2-group.m2-dots-col { padding-right: 54px; }   /* the arrow, then the ···: the name cut before both, never moving under the pointer */
-  .m2-group.m2-has-more .m2-gx, .m2-group.m2-dots-col .m2-gx { right: 28px; }   /* a group of links, with no ···: its arrow in the same column as every heading's. File extensions off: no heading has the ···, the arrow at the row's end and the name the whole width, as a map's row */
+  .m2-group.m2-has-more, .m2-group.m2-dots-col { padding-right: 28px; }   /* the arrow at the row's end, the ··· in its place under the pointer: the name cut before them, never moving under the pointer */
+  .m2-group.m2-more-open > .m2-gx, .m2-group:has(> .m2-more:focus-visible) > .m2-gx { visibility: hidden; }   /* the ··· in the arrow's place: one at a time */
   .m2-group.m2-more-open > .m2-more, .m2-group > .m2-more:focus-visible { visibility: visible; }
   /* with a mouse or trackpad the dots show only under the pointer, not on the whole row: on a map in the extension's
      place (the extension gives way), on a group after the arrow; hidden again once the pointer leaves the
@@ -832,6 +832,7 @@ page, so its styles keep the base they were made on).
     .m2-map .m2-more, .m2-group > .m2-more { visibility: visible; opacity: 0; }
     .m2-more:hover, .m2-map .m2-fx:hover > .m2-more, .m2-more-open .m2-more, .m2-more-open > .m2-more, .m2-more:focus-visible { opacity: 1; }
     .m2-map .m2-fx:hover { color: transparent; }
+    .m2-group:has(> .m2-more:hover) > .m2-gx { visibility: hidden; }   /* a folder's ··· in its arrow's place, under the pointer */
   }
   .m2-map .m2-edited { flex: none; white-space: nowrap; margin-left: .35em; color: var(--m2-muted); }   /* a website map changed in this view, after the extension */
   .m2-map.m2-on .m2-edited { color: inherit; }
@@ -5207,9 +5208,20 @@ page, so its styles keep the base they were made on).
     g.addEventListener('keydown', function (e) {
       if ((e.key === 'ArrowRight' && g.classList.contains('m2-shut')) || (e.key === 'ArrowLeft' && !g.classList.contains('m2-shut'))) { e.preventDefault(); e.stopPropagation(); go(); }
     });
-    if (whole) g.addEventListener('click', go);
+    // a click on the row (its name) opens or closes it, for everyone; clicks that follow within 400 ms of the one before
+    // (a double-click) count as that one, so a double-click opens and does not close again; a click with Shift, Cmd,
+    // Ctrl or Alt does nothing; the release after a drag never comes here (swallow)
+    g.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.m2-gx, .m2-more')) return;
+      if (!e.detail && !whole) return;   // Enter or Space on the heading where the Edit tab is: not a click (the arrow and the arrow keys open and close)
+      if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+      var key = g.getAttribute('data-group') || (g.hasAttribute('data-bin') ? '\nbin' : g.textContent), t = Date.now(), quick = e.detail && foldLast.key === key && t - foldLast.at < 400;
+      foldLast = { key: key, at: t };
+      if (!quick) go();
+    });
     g.insertBefore(a, g.firstChild);
   }
+  var foldLast = { key: null, at: 0 };
   function buildList(filter, still) {   // still: a heading opened or closed, the list kept where it is (no scroll to the chosen map)
     if (listTip) listTip.hide();   // its row is about to go
     if (own && own.naming()) return;   // a name being typed in the list (own.js inPlace): built again when it is kept or left
@@ -5273,18 +5285,11 @@ page, so its styles keep the base they were made on).
       g.style.setProperty('--m2-lv', gDepth(name) - 1);
       g.setAttribute('data-group', name);
       var mg = !!own && own.isGroup(name);
-      var rn = !!own && own.canRenameGroup && own.canRenameGroup(name);   // any group, the site's too, where the Edit tab is
       if (mg) g.classList.add('m2-mine');   // the reader's group
       movable(g, { group: name, web: inSite });   // a Website folder: its place is the website's (own.webGroupOrder)
-      g.setAttribute('data-tip', '');   // the list's own hover (listTip): the name, only when cut; the gestures (a second click a moment after the first to rename, a double-click to open or close, drag to move) are learnt, not told
+      g.setAttribute('data-tip', '');   // the list's own hover (listTip): the name, only when cut; the gestures (a click to open or close, drag to move, the right-click to rename) are learnt, not told
       foldArrow(g, function () { closed[name] = !closed[name]; saveClosed(); }, !own);
       if (!FORMATS_OFF && !g.classList.contains('m2-link-group')) { moreButton(g, g); g.classList.add('m2-has-more'); }   // the ··· as on the maps' rows: only with the extensions shown, else the menu by the right-click alone
-      if (own) g.addEventListener('click', function (e) {   // on the name, as Finder's clicks with nothing selected: one click shows nothing, a double-click opens or closes, a second click a moment after the first renames
-        if (e.target.closest('.m2-gx') || !e.detail) return;   // Enter or Space on the heading: not a click of the mouse's (its arrow keys open and close)
-        if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) { if (renameSoon) { clearTimeout(renameSoon); renameSoon = null; } lastClick = { key: null, at: 0 }; return; }   // a click with a modifier is never a first or second click of a rename, as in Finder
-        var arrow = g.querySelector('.m2-gx');
-        rowClick('g:' + name, false, arrow ? function () { arrow.click(); } : null, rn ? function () { own.rename(name); } : null);
-      });
       box.appendChild(g);
     }
     function mapRow(m) {
@@ -5311,14 +5316,10 @@ page, so its styles keep the base they were made on).
       if (namesOnly && FORMATS_OFF && formatOf(m)) tips.push({ '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.graphml': 'GraphML', '.sbml': 'SBML' }[formatOf(m)]);
       if (m.imageError) { b.insertAdjacentHTML('beforeend', ERROR_ICON); tips.push('Images not made from the current GraphML'); }
       if (offKept && !m.mine && !m.priv && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js); the reader's maps and the data repository's are kept in this browser (own.js), not by the worker
-      var named = !!own && own.canRename(m, ghNow);   // a map whose name can be changed here (own.js; a Website row by its working map): a click on it shown, not said in the hover
       b.setAttribute('data-tip', tips.join(', '));
       b.addEventListener('click', function (e) {
         if (own && (e.metaKey || e.ctrlKey || e.shiftKey) && !isSite(m)) return pickClick(m.id, e);   // several maps selected, as in Finder (a public version in Website: not, it is acted on in GitHub)
-        // as in Finder: a click on the name of the map shown (lit) renames it once no second click follows, when the list had the press
-        // before (a click coming back from the map only takes the list); a double-click does no more than a click
-        var lit = !picked.length && b.classList.contains('m2-on') && pressList[0], onName = !!(e.target.closest && e.target.closest('.m2-name'));   // the row lit as the map shown (a Website row edited in GitHub too), the list's the press before
-        if (e.detail) rowClick('m:' + m.id, lit, null, named && onName ? function () { if (!picked.length && document.querySelector('#m2-list .m2-map.m2-on[data-id="' + CSS.escape(m.id) + '"]')) own.renameMap(m.id); } : null);   // still the map shown when the rename comes (not after the arrow keys, a Cmd-click or another map)
+        // a second click on the map shown does no more than show it: a map is renamed by its menu (Rename map) or Return
         go(m.id);
       });
       box.appendChild(b);
@@ -6784,24 +6785,7 @@ page, so its styles keep the base they were made on).
     });
     // The reader's own maps (the third layer): kept, listed and managed by the editor (editor/src/own.js),
     // only where the Edit tab is; the viewer asks it (own) for the list's entries and their groups once it is loaded
-    var own = null, lastClick = { key: null, at: 0 }, renameSoon = null;
-    // the press before this one was in the list: as Finder, a click on the map shown renames it only while the list already had the
-    // pointer's last press, a click coming from the map or a panel only takes the list back
-    var pressList = [false, false];
-    document.addEventListener('pointerdown', function (e) { var t = e.target && e.target.closest ? e.target : null; if (t && t.closest('.m2-cx')) return; pressList = [pressList[1], !!(t && t.closest('#m2-list'))]; }, true);
-    // the list's clicks as Finder's (a group's heading, a map's row): the list is built again after each click, so the
-    // second click lands on a new button, one record for both. Two clicks on the same row within 400 ms are a double-click
-    // (dbl); a click on a row already chosen (lit), or a second click on the same row up to 3 s after the first, renames
-    // (ren) 400 ms later, unless a second click makes it a double-click first
-    function rowClick(key, lit, dbl, ren) {
-      var t = Date.now(), quick = lastClick.key === key && t - lastClick.at < 400, again = lastClick.key === key && t - lastClick.at < 3000;
-      if (renameSoon) { clearTimeout(renameSoon); renameSoon = null; }
-      if (quick && lastClick.dbl) { lastClick.at = t; return; }   // a third click straight after a double-click: part of it
-      if (quick) { lastClick = { key: key, at: t, dbl: true }; if (dbl) dbl(); return; }
-      if (lastClick.dbl) again = false;   // a click a moment after a double-click starts again
-      lastClick = { key: key, at: t };
-      if (ren && (lit || again)) renameSoon = setTimeout(function () { renameSoon = null; if (lastClick.key !== key) return; lastClick = { key: null, at: 0 }; ren(); }, 400);
-    }
+    var own = null;
     // with a token a map added goes to the site: once the site lists it, the reader's record of it gives way (own.js),
     // its old id to the site's here, so the map shown and its address follow
     var arrived = {};

@@ -6,7 +6,8 @@
 //   4. Extensions shown: the ··· in the extension's place under the pointer, the name unchanged by it.
 //   5. Extensions hidden: no ··· on any folder's heading either, every heading's arrow at the row's end and its name
 //      cut only before the arrow; the right-click on a heading opens its menu.
-//   6. Extensions shown: every folder's heading but a group of links has its ···, the arrows in one column.
+//   6. Extensions shown: every folder's heading but a group of links has its ···, every arrow at the row's end (step 7);
+//      the pointer on a heading's arrow: its ··· shown there, the arrow hidden.
 //   No script error.
 //   node tests/list-more-name.js [base address]   PAGE=<built page> serves a page with the working tree's atlas-app.html
 var { chromium } = require('playwright'), fs = require('fs');
@@ -63,7 +64,11 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
     ok('4. extensions shown: ··· in the extension\'s place, the name unchanged', op === '1' && Math.abs(w1.name - w0.name) < 0.5, JSON.stringify([w0, w1, op]));
   }
   var h6 = await heads(page);
-  ok('6. extensions shown: every folder\'s heading but a group of links has its ···, the arrows in one column', h6.length > 0 && h6.every(function (h) { return h.dots === !h.link && h.gap === h6[0].gap && h.gap > 20; }), JSON.stringify(h6.filter(function (h) { return h.dots !== !h.link || h.gap !== h6[0].gap || h.gap <= 20; }).slice(0, 3)));
+  ok('6. extensions shown: every folder\'s heading but a group of links has its ···, every arrow at the row\'s end', h6.length > 0 && h6.every(function (h) { return h.dots === !h.link && h.gap === h6[0].gap && h.gap < 8; }), JSON.stringify(h6.filter(function (h) { return h.dots !== !h.link || h.gap !== h6[0].gap || h.gap <= 20; }).slice(0, 3)));
+  var gx = await page.$('#m2-list .m2-group.m2-has-more[data-group] .m2-gx');
+  if (gx) { await gx.scrollIntoViewIfNeeded(); var gb = await gx.boundingBox(); await page.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2); await page.waitForTimeout(200); }
+  var hv = gx && await page.evaluate(function (a) { var g = a.closest('.m2-group'); return { dots: getComputedStyle(g.querySelector(':scope > .m2-more')).opacity, arrow: getComputedStyle(a).visibility }; }, gx);
+  ok('6. the pointer on a heading\'s arrow: its ··· there, the arrow hidden', !!hv && hv.dots === '1' && hv.arrow === 'hidden', JSON.stringify(hv));
   ok('no script error', errs.length === 0, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');

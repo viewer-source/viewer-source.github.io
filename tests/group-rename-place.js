@@ -28,7 +28,8 @@ var G0;   // the folder of the ERK maps, read from the site's list (its name has
   var rename = async function (from, to) {
     var sel = '#m2-list .m2-group[data-group="' + from + '"]', h = await page.$(sel + ' .m2-gname') || await page.$(sel);
     if (!h) return false;
-    await h.click(); await page.waitForTimeout(700); h = await page.$(sel + " .m2-gname") || await page.$(sel); await h.click(); await page.waitForTimeout(800);   // a second click a moment after the first: rename, as in Finder
+    await h.click({ button: 'right' }); await page.waitForTimeout(300);   // Rename folder on its menu (renaming by the menu only)
+    await page.evaluate(function () { var x = Array.prototype.filter.call(document.querySelectorAll('.m2-cx[role="menu"] button'), function (b) { return b.firstChild && b.firstChild.textContent.trim() === 'Rename folder'; })[0]; if (x) x.click(); }); await page.waitForTimeout(800);
     if (!(await page.$('#m2-list .m2-group-edit'))) return false;
     await page.keyboard.press('Control+A'); await page.keyboard.type(to); await page.keyboard.press('Enter'); await page.waitForTimeout(2500);
     return true;

@@ -41,7 +41,7 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
   });
   ok('a folder with maps low in the list', !!pick, pick && pick.n + ' maps');
   await page.goto(await mapAddr.url(base + '#' + pick.id), { waitUntil: 'load' }); await page.waitForTimeout(3000);
-  var head = function () { return page.evaluate(function (i) { var box = document.getElementById('m2-list'), h = box.querySelectorAll('.m2-group')[i], a = h.querySelector('.m2-gx').getBoundingClientRect(); return { top: box.scrollTop, y: Math.round(h.getBoundingClientRect().top), x: Math.round(a.left + a.width / 2), cy: Math.round(a.top + a.height / 2), shut: h.classList.contains('m2-shut'), on: !!box.querySelector('.m2-on'), h: box.clientHeight, bt: Math.round(box.getBoundingClientRect().top) }; }, pick.i); };
+  var head = function () { return page.evaluate(function (i) { var box = document.getElementById('m2-list'), h = box.querySelectorAll('.m2-group')[i], a = h.querySelector('.m2-gx').getBoundingClientRect(); return { top: box.scrollTop, y: Math.round(h.getBoundingClientRect().top), x: Math.round(h.getBoundingClientRect().left + 20), cy: Math.round(a.top + a.height / 2), shut: h.classList.contains('m2-shut'), on: !!box.querySelector('.m2-on'), h: box.clientHeight, bt: Math.round(box.getBoundingClientRect().top) }; }, pick.i); };
   // the heading near the box's bottom, then its folder closed and opened by its arrow
   await page.evaluate(function (i) { var box = document.getElementById('m2-list'), h = box.querySelectorAll('.m2-group')[i]; box.scrollTop = Math.max(0, h.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight + 3 * h.offsetHeight); }, pick.i);
   await page.waitForTimeout(300);
