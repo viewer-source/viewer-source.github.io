@@ -4368,19 +4368,21 @@ page, so its styles keep the base they were made on).
     });
     return one ? at : null;
   }
-  function folderFirst(f) {   // the folder's first map as the list draws it: its own maps before the folders inside it, the tab in sight first
+  function folderFirst(f, tabOnly) {   // the folder's first map as the list draws it: its own maps before the folders inside it, the tab in sight first; tabOnly: the tab in sight alone (a click on a heading: a folder of the same name in the other tab is another folder)
     var hid = !showHidden && HIDE.some(function (n) { return gIn(f, n); });   // a hidden folder asked for by name: its maps, as a hidden map opened by its address
     var c = maps.filter(function (m) { return !m.binned && gIn(gNorm(m.group || ''), f) && (hid || !hiddenHere(m)); });
     if (!c.length) return null;
     var at = {}; groupNames().forEach(function (n, i) { at[n] = i; });
     var away = function (m) { return twoSpaces() && (space === 'site' ? inMine(m) : !inGitHub(m)) ? 1 : 0; };
+    if (tabOnly) c = c.filter(function (m) { return !away(m); });
+    if (!c.length) return null;
     var rank = function (m) { var g = gNorm(m.group || ''); return g === f ? -1 : g in at ? at[g] : 1e6; };
     return c.map(function (m, i) { return [away(m), rank(m), i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; })[0][3];
   }
   function folderPick(g) {   // a folder selected: its heading in the accent, the map row unlit; its first map shown, unless the map on screen is in it already
     picked = [];
     folderSel = g;
-    var fm = folderFirst(g), cur = chosen || current;
+    var fm = folderFirst(g, true), cur = chosen || current;   // an empty folder: selected, the map on screen kept
     if (fm && fm !== cur && !(cur && !cur.binned && gIn(gNorm(cur.group || ''), g))) {   // the folder kept open or closed as it is
       var h = addr(fm.id), h0 = document.querySelector('#m2-list .m2-group[data-group="' + CSS.escape(g) + '"]');
       if (h0) holdHead(h0);   // the heading left where it was clicked, so a double-click's second click lands on it (Finder never moves the list under the pointer)

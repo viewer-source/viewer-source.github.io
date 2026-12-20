@@ -16,7 +16,8 @@
 //  10. Don't show again on the bar: the bar gone, the note where it comes back, its row in Settings, Warnings unticked
 //      (the Safari row not there in Chrome); Cmd+Z brings it back; the row ticked again brings it back too.
 //  11. Safari (atlas-safari-test): the window on a visit after 5 days away with changes not downloaded, its words; none
-//      after 3 days; Don't show this again with Not now: the row unticked, Cmd+Z ticks it, redo unticks it, no window on
+//      after 3 days; Don't show this again with Not now: the row unticked (the bar's row shown ticked beside it, as
+//      every Warnings row always is), Cmd+Z ticks it, redo unticks it, no window on
 //      the next visit; ticked in Settings, the window again;
 //      Download: the map's file, then no window on the next visit.
 //   No script error.
@@ -151,6 +152,7 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   bn = await binned(p);
   ok('7. four copies in Deleted in all', bn.filter(function (n) { return / \(your changes\)( \(\d+\))?$/.test(n); }).length === 4, bn.join(' / '));
   // 9. a map of one's own
+  await p.$eval('#m2-list .m2-group:not(.m2-link-group)', function (l) { l.scrollIntoView({ block: 'nearest' }); }); await p.waitForTimeout(300);   // the list scrolled down by now: the heading brought into sight, as a person scrolls to it
   var box = await p.$eval('#m2-list .m2-group:not(.m2-link-group)', function (l) { var r = l.getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]; });   // the list's items: on a heading
   await p.mouse.click(box[0], box[1], { button: 'right' }); await p.waitForTimeout(300);
   var nb = await p.$('.m2-cx button:has-text("New SBGN-ML map")');
@@ -195,17 +197,17 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   v = await visit(5);
   ok('11. Safari, 5 days away, changes not downloaded: the window, its words', /^Changes from \w+day \d+ \w+ kept in this browser only, and Safari deletes them after a week without a visit\. Download them\.$/.test(v.text), v.text);
   await v.q.click('.m2-safari input[type="checkbox"]'); await v.q.click('.m2-safari .m2-say-no'); await v.q.waitForTimeout(400);
-  ok('11. Don\'t show this again, Not now: the window gone, the Safari row unticked', !(await v.q.$('.m2-safari')) && (await rows(v.q)) === 'bar:hidden safari:off', await rows(v.q));
+  ok('11. Don\'t show this again, Not now: the window gone, the Safari row unticked', !(await v.q.$('.m2-safari')) && (await rows(v.q)) === 'bar:on safari:off', await rows(v.q));
   await v.q.mouse.click(760, 520); await v.q.keyboard.press('Control+z'); await v.q.waitForTimeout(400);
   var r1 = await rows(v.q);
   await v.q.keyboard.press('Control+Shift+z'); await v.q.waitForTimeout(400);
-  ok('11. Cmd+Z ticks the Safari row again, redo unticks it', r1 === 'bar:hidden safari:on' && (await rows(v.q)) === 'bar:hidden safari:off', r1 + ' / ' + (await rows(v.q)));
+  ok('11. Cmd+Z ticks the Safari row again, redo unticks it', r1 === 'bar:on safari:on' && (await rows(v.q)) === 'bar:on safari:off', r1 + ' / ' + (await rows(v.q)));
   await v.q.close();
   v = await visit(5);
   ok('11. turned off: no window on the next visit', !v.text, v.text);
   await v.q.click('.m2-ri[data-win="set"]').catch(function () {}); await v.q.waitForTimeout(400);
   await v.q.click('#m2-setwin .m2-set-rm[data-rm="safari"] input').catch(function () {}); await v.q.waitForTimeout(300);
-  ok('11. the Safari row ticked in Settings', (await rows(v.q)) === 'bar:hidden safari:on', await rows(v.q));
+  ok('11. the Safari row ticked in Settings', (await rows(v.q)) === 'bar:on safari:on', await rows(v.q));
   await v.q.close();
   v = await visit(5);
   ok('11. on again: the window', !!v.text);
