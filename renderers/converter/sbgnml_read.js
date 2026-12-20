@@ -16,6 +16,10 @@
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
+  function unitPart(v) {   // a unit's part attribute "a b" -> [a, b] with 0 <= a < b <= 1, not the whole; else null
+    var p = String(v || '').trim().split(/\s+/).map(Number);
+    return p.length === 2 && p.every(isFinite) && p[0] >= 0 && p[1] <= 1 && p[0] < p[1] && (p[0] > 0 || p[1] < 1) ? p : null;
+  }
   var RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
   var GNS = 'http://graphml.graphdrawing.org/xmlns', YNS = 'http://www.yworks.com/xml/graphml', YED = 'http://www.yworks.com/xml/yed/3';
   var EQUIV = '\u2261', DELAY = '\u03c4';
@@ -491,6 +495,9 @@
         if (ub0 && w && h) data['SBGN unit at'] = repr((num(get(ub0, 'x')) + num(get(ub0, 'w')) / 2 - x - w / 2) / w) + ' ' + repr((num(get(ub0, 'y')) + num(get(ub0, 'h')) / 2 - y - h / 2) / h) + ' ' + repr(num(get(ub0, 'w')) / w) + ' ' + repr(num(get(ub0, 'h')) / h);   // a unit with no text (not kept as a unit): its centre on the box, as unit_at, then its size as ratios of the box's
         var ul = u0 && !label(u0) ? iconLook(u0) : null, hx = function (c) { return c && /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(c) ? c : '-'; };
         if (ul && (hx(ul.fill) !== '-' || hx(ul.line) !== '-' || ul.weight != null)) data['SBGN unit look'] = hx(ul.fill) + ' ' + hx(ul.line) + ' ' + (ul.weight != null ? repr(ul.weight) : '-');   // its own look from a style naming it: fill, outline colour and width ('-' the default: white, the activity's outline)
+        var upd = u0 && !label(u0) ? sKids(u0, 'extension').map(function (x) { return kids(x).filter(function (e) { return e.localName === 'drawing' && e.namespaceURI === DRAWING; })[0]; }).filter(Boolean)[0] : null;
+        var upt = upd ? unitPart(get(upd, 'part')) : null;
+        if (upt) data['SBGN unit part'] = repr(upt[0]) + ' ' + repr(upt[1]);   // a fragment of the molecule (experimental): the stretch from a to b, as fractions of the unit's width
       }
       if (shared.has(oid)) { if (!same.has(oid)) same.set(oid, []); same.get(oid).push(i); }
       var small = null, smallWeight = null;
