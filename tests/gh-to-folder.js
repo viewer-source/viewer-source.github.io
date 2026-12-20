@@ -38,7 +38,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     return all;
   };
   var ids = function () { return rows(function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
-  var titles = function () { return rows(function (l) { return l.map(function (x) { return x.textContent.trim(); }); }); };
+  var titles = function () { return rows(function (l) { return l.map(function (x) { var n = x.querySelector('.m2-name'); return (n || x).textContent.trim(); }); }); };   // the name alone, not the extension beside it
   var twice = function (a) { return [].concat.apply([], (a.parts || [a]).map(function (p) { return p.filter(function (x, i) { return p.indexOf(x) !== i; }); })); };   // listed twice within one tab
   var recs = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { try { var g = q.result.transaction('mine').objectStore('mine').getAll(); g.onsuccess = function () { res(g.result); }; } catch (e) { res([]); } }; q.onerror = function () { res([]); }; }); }); };
   // the folder's files by name, in the folder itself and the folders inside it (each map's in its group's), not Deleted/
