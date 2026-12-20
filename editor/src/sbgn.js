@@ -397,7 +397,7 @@ import { sbJoinEnds } from './sbjoin.js';
     // its icons at the map's size, its widths and fonts whole numbers (sbgn_edit standardSizes), one undo step; the zoom
     // follows, so the view looks the same just after (core.js scaleView). The new file is opened as a file is (the
     // reader's GraphML of it, then opened()), so what the reader works out from the map's scale (the font of a glyph with
-    // no style of its own) is as a reopening shows it; that GraphML is the map's base from then on (sb.g0; an undo leaves it, as the base serves only a draft's reading).
+    // no style of its own) is as a reopening shows it; that GraphML is the map's base from then on (sb.g0, left as it is by an undo: the base GraphML serves only the reading of a draft).
     // Nothing said when nothing changes
     function stdItems() { return full() && sitesOk() && sbJs.standardSizes ? [['Standard sizes', stdSizes]] : []; }
     function stdSizes() {
