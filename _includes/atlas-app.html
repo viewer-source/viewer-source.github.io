@@ -23,7 +23,7 @@ page, so its styles keep the base they were made on).
   window.m2Shown = function () { document.documentElement.classList.remove('m2-hold'); };
   setTimeout(window.m2Shown, 1000);
   // the theme (Settings, Display) set before anything is painted, so the page never shows another theme's colours first
-  try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'fog-new') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* the blue top bar, gone: the light one */ if (m2Th === 'fog-blue') { m2Th = 'fog-light'; localStorage.setItem('atlas-theme', m2Th); }   /* the second Fog is Fog */ if (m2Th === 'neutral' || m2Th === 'pathwaydesigner') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* themes no longer offered: Default */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) {}
+  try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'fog-new') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* the blue and the light top bar, gone: Fog, whose top bar is its panels' grey */ if (m2Th === 'fog-blue' || m2Th === 'fog-light') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* the second Fog is Fog */ if (m2Th === 'neutral' || m2Th === 'pathwaydesigner') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* themes no longer offered: Default */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) {}
   // --zoom (style.scss) undoes the page's zoom for window-based sizes (calc(100vw / var(--zoom))). Engines differ: Chrome
   // draws 100vw zoomed like everything else, so the stylesheet's 0.9 is right; Safari draws it at the window's full
   // width, where 0.9 made the page a ninth wider than the window. Measured here against the page's own width, both in
@@ -114,10 +114,10 @@ page, so its styles keep the base they were made on).
   html[data-theme="grey"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: transparent; --m2-soft: #f1f3f4; --m2-pop: #fff; --m2-tip: #71777c; --m2-tip-edge: #71777c; --m2-tip-text: #f3f3f3; --m2-tip-shadow: none;   /* Linen's grey on white */
     --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
-  html[data-theme="fog"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #f8f8f8; --m2-sw-bg: #f8f8f8; --m2-soft: #e9e9e9; --m2-pop: #f8f8f8; --m2-tip: #555; --m2-tip-edge: #606060; --m2-tip-text: #f3f3f3; --m2-tip-shadow: none;   /* Fog: Default's blue, neutral grey panels and pop-ups; the square a step darker so it shows on them */
+  html[data-theme="fog"] { --m2-accent: #4183c4; --m2-top: #f8f8f8; --m2-on-accent: #fff; --m2-side: #f8f8f8; --m2-sw-bg: #f8f8f8; --m2-soft: #e9e9e9; --m2-pop: #f8f8f8; --m2-tip: #555; --m2-tip-edge: #606060; --m2-tip-text: #f3f3f3; --m2-tip-shadow: none;   /* Fog: Default's blue, neutral grey panels and pop-ups; the square a step darker so it shows on them */
     --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
-  html[data-theme="fog-light"] { --m2-accent: #4183c4; --m2-top: #f8f8f8; --m2-on-accent: #fff; --m2-side: #f8f8f8; --m2-sw-bg: #f8f8f8; --m2-soft: #e9e9e9; --m2-pop: #f8f8f8; --m2-tip: #555; --m2-tip-edge: #606060; --m2-tip-text: #f3f3f3; --m2-tip-shadow: none;   /* Fog with the top bar in Fog's panel grey */
+  html[data-theme="fog-grey"] { --m2-accent: #4183c4; --m2-top: #5f6368; --m2-top-text: #fff; --m2-on-accent: #fff; --m2-side: #f8f8f8; --m2-sw-bg: #f8f8f8; --m2-soft: #e9e9e9; --m2-pop: #f8f8f8; --m2-tip: #555; --m2-tip-edge: #606060; --m2-tip-text: #f3f3f3; --m2-tip-shadow: none;   /* Fog with the top bar in the icons' grey family, a step darker */
     --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
   html[data-theme="fog-dark"] { --m2-accent: #4183c4; --m2-top: #46494f; --m2-top-text: #fff; --m2-on-accent: #fff; --m2-side: #f8f8f8; --m2-sw-bg: #f8f8f8; --m2-soft: #e9e9e9; --m2-pop: #f8f8f8; --m2-tip: #555; --m2-tip-edge: #606060; --m2-tip-text: #f3f3f3; --m2-tip-shadow: none;   /* Fog with the top bar in Dark's panel grey */
@@ -125,9 +125,9 @@ page, so its styles keep the base they were made on).
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
   /* the top bar in its own colour (--m2-top), for the themes that give one: on a dark one the name and the pages light; the
      drop-down menus of a site header keep their white */
-  :is(html[data-theme="fog-light"], html[data-theme="fog-dark"]) .wrapper-masthead { background: var(--m2-top); }
-  :is(html[data-theme="fog-dark"]) .site-name a, :is(html[data-theme="fog-dark"]) .site-name a:hover,
-  :is(html[data-theme="fog-dark"]) nav > a, :is(html[data-theme="fog-dark"]) nav > a.active, :is(html[data-theme="fog-dark"]) nav .navdd > summary { color: var(--m2-top-text); }
+  :is(html[data-theme="fog"], html[data-theme="fog-grey"], html[data-theme="fog-dark"]) .wrapper-masthead { background: var(--m2-top); }
+  :is(html[data-theme="fog-grey"], html[data-theme="fog-dark"]) .site-name a, :is(html[data-theme="fog-grey"], html[data-theme="fog-dark"]) .site-name a:hover,
+  :is(html[data-theme="fog-grey"], html[data-theme="fog-dark"]) nav > a, :is(html[data-theme="fog-grey"], html[data-theme="fog-dark"]) nav > a.active, :is(html[data-theme="fog-grey"], html[data-theme="fog-dark"]) nav .navdd > summary { color: var(--m2-top-text); }
   html[data-theme="dark"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #46494f; --m2-sw-bg: #46494f; --m2-soft: #5c6068; --m2-pop: #50535a; --m2-sign: #d0d2d5; --m2-sign-hover: #d0d2d5; --m2-sign-on: #d0d2d5; --m2-sign-edge: #a7aaae; --m2-sign-strong: #d0d2d5; --m2-tip: #50535a; --m2-tip-edge: #64676c; --m2-tip-text: #eceded; --m2-tip-shadow: none;   /* Dark: the colours of the style Default Panel Dark, a mid grey page; the map window stays white (--m2-view-bg), as maps are drawn for a white ground */
     --m2-text: #eceded; --m2-text-soft: #e2e3e4; --m2-muted: #c0c2c5; --m2-faint: #a7aaae; --m2-button: #cfd1d4; --m2-line: #64676c;
     --m2-frame: #64676c; --m2-bg: #50535a; --m2-view-bg: #2b2d31; --m2-control-bg: #5c6068; --m2-link: #a8cbee; color-scheme: dark; }
@@ -1932,7 +1932,7 @@ page, so its styles keep the base they were made on).
   });
   // Theme (Settings, Display): the colours of the panels and buttons (the html[data-theme] blocks in the style above),
   // kept in the browser (atlas-theme, none for Default) and set in the page's head before it is painted
-  var THEMES = [['default', 'White and blue (default)'], ['grey', 'White and grey'], ['linen-blue', 'Linen and blue'], ['linen', 'Linen and grey'], ['fog', 'Fog'], ['fog-light', 'Fog, light top bar'], ['fog-dark', 'Fog, dark top bar'], ['dark', 'Dark (experimental)']];
+  var THEMES = [['default', 'White and blue (default)'], ['grey', 'White and grey'], ['linen-blue', 'Linen and blue'], ['linen', 'Linen and grey'], ['fog', 'Fog'], ['fog-grey', 'Fog, grey top bar'], ['fog-dark', 'Fog, dark top bar'], ['dark', 'Dark (experimental)']];
   function themeNow() { var v = document.documentElement.getAttribute('data-theme'); return THEMES.some(function (x) { return x[0] === v; }) ? v : 'default'; }
   function setTheme(v) {
     var was = themeNow();

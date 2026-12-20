@@ -73,7 +73,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with White and blue (default), White and grey, Linen and blue, Linen and grey, Fog, Fog, light top bar, Fog, dark top bar, Dark (experimental)', opts.join() === 'White and blue (default),White and grey,Linen and blue,Linen and grey,Fog,Fog, light top bar,Fog, dark top bar,Dark (experimental)', opts.join());
+  ok('Settings, Display: Theme, a drop-down with White and blue (default), White and grey, Linen and blue, Linen and grey, Fog, Fog, grey top bar, Fog, dark top bar, Dark (experimental)', opts.join() === 'White and blue (default),White and grey,Linen and blue,Linen and grey,Fog,Fog, grey top bar,Fog, dark top bar,Dark (experimental)', opts.join());
   ok('Default chosen, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'default' && (await theme()) === null);
   ok('Default: the chosen map in the accent blue', (await chosenBg()) === BLUE, await chosenBg());
   ok('Default: the list\'s column the page\'s own white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0, await bg('.m2-nav'));
@@ -120,13 +120,13 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   console.log('-- Fog, the panels neutral');
   await page.selectOption('#m2-set-theme', 'fog'); await page.waitForTimeout(400);
   ok('Fog: the chosen map blue, the panels and pop-ups neutral grey, the map window white', (await theme()) === 'fog' && (await chosenBg()) === BLUE && (await bg('.m2-nav')) === PDGREY && (await page.evaluate(function () { var d = document.createElement('div'); d.className = 'm2-cx'; document.body.appendChild(d); var c = getComputedStyle(d).backgroundColor; d.remove(); return c; })) === PDGREY && (await bg('#m2-view')) === WHITE, await bg('.m2-nav'));
-  console.log('-- Fog, light and dark top bar');
-  await page.selectOption('#m2-set-theme', 'fog-light'); await page.waitForTimeout(400);
-  ok('Fog, light top bar: the top bar Fog\'s panel grey, the site name as in Fog, the panels Fog\'s grey, the chosen map blue, the map window white', (await theme()) === 'fog-light' && (await bg('.wrapper-masthead')) === PDGREY && (await page.$eval('.site-name a', function (e) { return getComputedStyle(e).color; })) !== WHITE && (await bg('.m2-nav')) === PDGREY && (await chosenBg()) === BLUE && (await bg('#m2-view')) === WHITE, await bg('.wrapper-masthead'));
+  console.log('-- Fog\'s top bar, grey and dark top bar');
+  await page.selectOption('#m2-set-theme', 'fog-grey'); await page.waitForTimeout(400);
+  ok('Fog, grey top bar: the top bar #5f6368, the site name white, the panels Fog\'s grey, the map window white', (await theme()) === 'fog-grey' && (await bg('.wrapper-masthead')) === 'rgb(95, 99, 104)' && (await page.$eval('.site-name a', function (e) { return getComputedStyle(e).color; })) === WHITE && (await bg('.m2-nav')) === PDGREY && (await bg('#m2-view')) === WHITE, await bg('.wrapper-masthead'));
   await page.selectOption('#m2-set-theme', 'fog-dark'); await page.waitForTimeout(400);
   ok('Fog, dark top bar: the top bar Dark\'s panel grey, the site name white, the panels Fog\'s grey, the map window white', (await theme()) === 'fog-dark' && (await bg('.wrapper-masthead')) === 'rgb(70, 73, 79)' && (await page.$eval('.site-name a', function (e) { return getComputedStyle(e).color; })) === WHITE && (await bg('.m2-nav')) === PDGREY && (await bg('#m2-view')) === WHITE, await bg('.wrapper-masthead'));
   await page.selectOption('#m2-set-theme', 'fog'); await page.waitForTimeout(400);
-  ok('Fog: the top bar keeps no colour of its own', (await bg('.wrapper-masthead')) === 'rgba(0, 0, 0, 0)', await bg('.wrapper-masthead'));
+  ok('Fog: the top bar in its panels\' grey, the site name not white', (await bg('.wrapper-masthead')) === PDGREY && (await page.$eval('.site-name a', function (e) { return getComputedStyle(e).color; })) !== WHITE, await bg('.wrapper-masthead'));
   console.log('-- Dark');
   await page.selectOption('#m2-set-theme', 'dark'); await page.waitForTimeout(400);
   ok('Dark: the panels and the page dark grey, the map window darker (tests/dark-map.js), the list\'s names light', (await theme()) === 'dark' && (await bg('.m2-nav')) === 'rgb(70, 73, 79)' && (await bg('body')) === 'rgb(70, 73, 79)' && (await bg('#m2-view')) === 'rgb(43, 45, 49)' && (await page.$eval('.m2-item:not(.m2-on)', function (e) { return getComputedStyle(e).color; })) === 'rgb(236, 237, 237)', await bg('.m2-nav') + ' ' + await bg('#m2-view'));
