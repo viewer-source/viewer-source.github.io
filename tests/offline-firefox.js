@@ -57,8 +57,13 @@ async function run(how, onLine, after) {
   await page.waitForFunction(function () { return navigator.serviceWorker && navigator.serviceWorker.controller; }, null, { timeout: 30000 }).catch(function () {});
   ok(name + ': a worker controls the page', await page.evaluate(function () { return !!(navigator.serviceWorker && navigator.serviceWorker.controller); }));
   if (how === 'list') {
-    await page.waitForSelector('#m2-list .m2-map[data-id="' + ID + '"]', { timeout: 30000 });
-    await page.click('#m2-list .m2-map[data-id="' + ID + '"]');
+    var row = '#m2-list .m2-map[data-id="' + ID + '"]';
+    await page.waitForSelector(row, { state: 'attached', timeout: 30000 });
+    if (!(await page.isVisible(row))) {   // in a closed folder (the list opens the first map's alone): its arrow pressed, as a person opens it
+      var g = await page.getAttribute(row, 'data-group');
+      await page.click('#m2-list .m2-group[data-group=' + JSON.stringify(g) + '] .m2-gx'); await page.waitForTimeout(500);
+    }
+    await page.click(row);
   }
   var f = await fileKept(page, ID, 60000);
   ok(name + ': the map\'s file kept', f.at >= 0, f.at >= 0 ? 'in ' + Math.round(f.at / 1000) + ' s' : f.k.join(', '));
