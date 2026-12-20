@@ -11,7 +11,7 @@ require('./lib/side-left.js');
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
-var A = 'sbml-first-reactome-r-hsa-5675221-negative-regulation-mapk', B = 'sbml-first-reactome-r-hsa-74751-insulin-receptor-signalling';
+var A = 'casq-hemedan2023-mtor-casq-file-no-lines', B = 'casq-hemedan2023-mtor-casq-file-lines-from-rules';   // two website maps next to each other in the list
 (async function () {
   var b = await chromium.launch(), errs = [];
   var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();

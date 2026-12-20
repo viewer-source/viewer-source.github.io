@@ -50,6 +50,7 @@ var TESTSET = {
   'aspirin-stacked-celldesigner': 'test-maps/kept-for-tests/aspirin-stacked-celldesigner.xml',
   'hidden-lines-on-back-copy-sbgn': 'test-maps/kept-for-tests/hidden-lines-on-back-copy-sbgn.sbgn',
   'circle-urea-cycle-sbgn': 'test-maps/kept-for-tests/circle-urea-cycle-sbgn.sbgn',
+  'camkii-shuttle-pd': 'test-maps/kept-for-tests/camkii-shuttle-pd-sbgn.sbgn',
   'test-acly-celldesigner': 'test-maps/kept-for-tests/test-acly-celldesigner.xml',
   'autophagy-quick': 'test-maps/sets/quick/Autophagy.xml',
   'pd2af-n024-glycolysis-alt-af': 'test-maps/sbgn-ml/af/pd2af-engine/static/generated/N024-glycolysis_alt.af.sbgn',
