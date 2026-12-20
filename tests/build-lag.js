@@ -148,8 +148,7 @@ function viewerHunks() {
   var o4 = files['maps/' + SID + '.md'].match(/^order: (-?\d+)$/m)[1];
   await moveTo('Tests');
   var b5 = snap();
-  await page.click('#m2-list .m2-map[data-id="' + SID + '"] .m2-name'); await page.waitForTimeout(500);
-  await page.keyboard.press(mod + '+z'); await page.waitForTimeout(3000);
+  await page.keyboard.press(mod + '+z'); await page.waitForTimeout(3000);   // right after the paste: a click on the shown map's name would open its rename field
   var b6 = snap();
   ok('5. Cmd+Z: its page back in CellDesigner, its order as before', b6.group === 'CellDesigner' && files['maps/' + SID + '.md'].match(/^order: (-?\d+)$/m)[1] === o4, b6.group + ' ' + o4);
   built = b5; await load();
