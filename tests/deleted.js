@@ -8,7 +8,7 @@
 //   3. The same site map deleted, the page opened without a token: not in the list at all.
 //   3b. A GraphML map in Deleted with its SBGN-ML twin (no page of its own): Restore on the twin restores the GraphML map.
 //   4. An older version's hidden site map (atlas-hidden-maps) moved into Deleted once with a token.
-//   5. Cmd+Delete (Ctrl+Delete elsewhere; Delete or Backspace) on the map shown: into Deleted, the next map of its group shown
+//   5. Cmd+Delete (Ctrl+Delete elsewhere; Delete or Backspace; off a Mac Delete alone after a press in the list) on the map shown: into Deleted, the next map of its group shown
 //      (else the map stays, lit in Deleted opened); Delete or
 //      Backspace alone: kept, as in Finder; the menu's Delete map shows the key; on the map being edited too (menu and
 //      key, nothing selected on it): editing ends, the map in Deleted; not on a map that cannot be deleted (a site map
@@ -209,7 +209,7 @@ function viewerHunks() {
   await load(); await page.waitForTimeout(4000);
   ok('4. the hidden map marked deleted on its page, the old key gone', /^deleted: /m.test(files['maps/test-glycolysis-graphml.md']) && !(await page.evaluate(function () { return localStorage.getItem('atlas-hidden-maps'); })), files['maps/test-glycolysis-graphml.md']);
 
-  // 5. Cmd+Delete (Ctrl+Delete elsewhere); Delete alone keeps the map, as in Finder
+  // 5. Cmd+Delete (Ctrl+Delete elsewhere); Delete alone keeps the map on a Mac, as in Finder, and deletes it elsewhere
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-token'); localStorage.removeItem('atlas-bin-pending'); });
   await load(); await list();
@@ -238,12 +238,26 @@ function viewerHunks() {
     var r = document.querySelector('#m2-list .m2-map:not(.m2-binned)[data-id="' + k + '"]'), g = r.getAttribute('data-group') || '';
     return Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)'), function (b) { return (b.getAttribute('data-group') || '') === g; }).map(function (b) { return b.dataset.id; });
   }, k1), at = sameGroup.indexOf(k1);
-  await page.keyboard.press('Delete'); await page.waitForTimeout(800);
   await page.keyboard.press('Backspace'); await page.waitForTimeout(800);
-  ok('5. Delete or Backspace alone on the map shown: kept, as in Finder', (await ids()).indexOf(k1) >= 0 && (await hash()) === k1, await hash());
+  ok('5. Backspace alone on the map shown: kept', (await ids()).indexOf(k1) >= 0 && (await hash()) === k1, await hash());
+  // Delete alone: kept on a Mac, as in Finder; elsewhere, after a press in the list, into Deleted, as in File Explorer
+  // (undone, so the steps below have the map), and nothing after a press on the map
+  await page.click('#m2-list .m2-map[data-id="' + k1 + '"]'); await page.waitForTimeout(700); await page.keyboard.press('Escape'); await page.waitForTimeout(300);   // a press in the list (on the map shown it opens the name field, let go)
+  await page.keyboard.press('Delete'); await page.waitForTimeout(1500);
+  if (mod === 'Meta') ok('5. Delete alone on the map shown: kept, as in Finder', (await ids()).indexOf(k1) >= 0 && (await hash()) === k1, await hash());
+  else {
+    ok('5. Delete alone after a press in the list: the map in Deleted, as in File Explorer', (await ids()).indexOf(k1) < 0 && (await hash()) !== k1, await hash());
+    await page.keyboard.press(mod + '+z'); await page.waitForTimeout(2000);
+    ok('5. ' + mod + '+Z after it: the map back', (await ids()).indexOf(k1) >= 0, (await ids()).join(' '));
+    await choose(k1); await page.waitForTimeout(800);
+    var vb = await page.$eval('#m2-view', function (v) { var r = v.getBoundingClientRect(); return { x: r.left + 20, y: r.top + 20 }; });
+    await page.mouse.click(vb.x, vb.y); await page.waitForTimeout(500);
+    await page.keyboard.press('Delete'); await page.waitForTimeout(1500);
+    ok('5. Delete alone after a press on the map: kept', (await ids()).indexOf(k1) >= 0 && (await hash()) === k1, await hash());
+  }
   await page.click('#m2-list .m2-map[data-id="' + k1 + '"]', { button: 'right' }); await page.waitForTimeout(300);
   var dk = await page.$eval('.m2-cx button:text-is("Delete map")', function (x) { return x.dataset.key || ''; }).catch(function () { return ''; });
-  ok('5. the menu\'s Delete map shows its key', dk === '\u2318\u232B' || dk === 'Ctrl+Del', JSON.stringify(dk));
+  ok('5. the menu\'s Delete map shows its key', dk === (mod === 'Meta' ? '\u2318\u232B' : 'Del'), JSON.stringify(dk));
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.keyboard.press(mod + '+Backspace'); await page.waitForTimeout(1500);
   ok('5. ' + mod + '+Backspace on the map shown: in Deleted, out of the list', (await ids()).indexOf(k1) < 0 && /Deleted \(\d+\)/.test(await head()), await head());

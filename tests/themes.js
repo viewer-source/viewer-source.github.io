@@ -127,7 +127,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Fog: the top bar in its panels\' grey, the site name not white', (await bg('.wrapper-masthead')) === PDGREY && (await page.$eval('.site-name a', function (e) { return getComputedStyle(e).color; })) !== WHITE, await bg('.wrapper-masthead'));
   console.log('-- Dark');
   await page.selectOption('#m2-set-theme', 'dark'); await page.waitForTimeout(400);
-  ok('Dark: the panels and the page dark grey, the map window darker (tests/dark-map.js), the list\'s names light', (await theme()) === 'dark' && (await bg('.m2-nav')) === 'rgb(70, 73, 79)' && (await bg('body')) === 'rgb(70, 73, 79)' && (await bg('#m2-view')) === 'rgb(43, 45, 49)' && (await page.$eval('.m2-item:not(.m2-on)', function (e) { return getComputedStyle(e).color; })) === 'rgb(236, 237, 237)', await bg('.m2-nav') + ' ' + await bg('#m2-view'));
+  ok('Dark: the panels and the page dark grey, the map window darker (tests/dark-map.js), the list\'s names light', (await theme()) === 'dark' && (await bg('.m2-nav')) === 'rgb(54, 57, 62)' && (await bg('body')) === 'rgb(54, 57, 62)' && (await bg('#m2-view')) === 'rgb(43, 45, 49)' && (await page.$eval('.m2-item:not(.m2-on)', function (e) { return getComputedStyle(e).color; })) === 'rgb(236, 237, 237)', await bg('.m2-nav') + ' ' + await bg('#m2-view'));
   await page.selectOption('#m2-set-theme', 'linen-blue'); await page.waitForTimeout(300);
 
   console.log('-- reload, undo, redo');

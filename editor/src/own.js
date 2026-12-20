@@ -461,9 +461,9 @@ import Places from '../../places.js';
         if (bsel.indexOf(m.id) < 0) V.pickSet([]);
         else if (bsel.length > 1) {
           var bms = bsel.map(function (id) { return V.byId[id]; }).filter(function (x) { return x && x.binned; });
-          var bm = [['Restore ' + bms.length + ' maps', function () { restoreManyU(bms); }]]; bm.last = [['Delete ' + bms.length + ' maps forever', function () { erase(bms); }, false, DEL_KEY]]; return bm;
+          var bm = [['Restore ' + bms.length + ' maps', function () { restoreManyU(bms); }]]; bm.last = [['Delete ' + bms.length + ' maps forever', function () { erase(bms); }, false, ERASE_KEY]]; return bm;
         }
-        var bi = [['Restore', function () { restoreU(m); }]]; bi.last = [['Delete forever', function () { erase([m]); }, false, DEL_KEY]]; return bi;
+        var bi = [['Restore', function () { restoreU(m); }]]; bi.last = [['Delete forever', function () { erase([m]); }, false, ERASE_KEY]]; return bi;
       }
       if (t && t.dataset.bin) { var bh = [], gone = V.maps.filter(function (x) { return x.binned; }); if (gone.length) bh.last = [['Delete all forever', function () { erase(gone); }]]; return bh; }   // an empty Deleted: nothing to delete
       // on a map: Rename map, Cut, Copy, Paste, Make a copy, at the top; Delete map last of all, under a line of its own, away
@@ -3394,18 +3394,22 @@ import Places from '../../places.js';
       }, function () { if (pl) plBack = placesDo(pl, 'Folder deleted in the viewer: ' + name); fwd = Promise.resolve(ks.length ? binKeys(ks, true) : null).then(function () { empty(ks.length); ghGo(); }); return fwd; });
       return fwd;
     }
-    // Cmd+Delete (Ctrl+Delete elsewhere; Delete or Backspace, the Mac's delete key) on the folder selected in the list, else on the map shown, with the list in
+    // Cmd+Delete (Ctrl+Delete elsewhere; Delete or Backspace, the Mac's delete key; off a Mac also Delete alone, as File
+    // Explorer, while the list holds the last press, listLast, the place the list's undo goes by) on the folder selected in the list, else on the map shown, with the list in
     // sight, in edit mode too when nothing on the map is selected (editing ends first, binU): Delete map, as the list's menu offers it (on maps selected
     // Delete N maps); the next map of its group shown first (the one above at the group's end; nextRow), as a mailbox goes on to the next
     // message. The key alone does nothing here, as in Finder: in edit mode it removes what is selected, so one key never
     // means both an object and the whole map. Not in a field, a menu or a name being given. On maps in Deleted (the one
     // shown, or those selected there): Delete forever, as their menu offers it, with no dialog (the key pressed again on
-    // a deleted map means it); the next map of Deleted shown, as after Delete map
-    var DEL_KEY;
+    // a deleted map means it); the next map of Deleted shown, as after Delete map. Delete alone never deletes forever: that
+    // cannot be undone, so it keeps the modifier
+    var DEL_KEY, DEL_MAC, ERASE_KEY;   // ERASE_KEY: Delete forever's, the modifier kept on every system
     function __run25() {   // run at start, in order (__start)
-    DEL_KEY = /mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent) ? '\u2318\u232B' : 'Ctrl+Del';
+    DEL_MAC = /mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent);
+    DEL_KEY = DEL_MAC ? '\u2318\u232B' : 'Del'; ERASE_KEY = DEL_MAC ? DEL_KEY : 'Ctrl+Del';
     document.addEventListener('keydown', function (e) {
-      if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey)) return;
+      var bare = !DEL_MAC && e.key === 'Delete' && !e.ctrlKey && !e.metaKey;   // Delete alone, off a Mac: only after a press in the list
+      if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.defaultPrevented || e.altKey || e.shiftKey || (!(e.ctrlKey || e.metaKey) && !(bare && listLast))) return;
       if (naming || document.querySelector('.m2-cx')) return;
       if (V.grid.classList.contains('m2-editing') && (shared.selN.length || shared.selP.length || shared.selE.length || shared.svSel || (shared.cdBgOn && shared.cdBgOn()))) return;   // something selected on the map: the key is not for the whole map (Esc first)
       if (e.target.closest && e.target.closest('input, select, textarea, [contenteditable]')) return;
@@ -3413,7 +3417,7 @@ import Places from '../../places.js';
       var fs = V.folderSel;   // a folder selected in the list: Delete folder, as its menu offers it (its maps into Deleted, one undo step)
       if (fs && list && list.offsetParent) { var fg = groupMaps(fs, !!(repo() && token())); if (fg && fg.length) { e.preventDefault(); deleteGroupU(fs, fg); } return; }
       var bs = (sel.length > 1 || (sel.length === 1 && (!m || sel[0] !== m.id)) ? sel.map(function (id) { return V.byId[id]; }) : [m]).filter(Boolean);
-      if (bs.length && list && list.offsetParent && bs.every(function (x) { return x.binned; })) { e.preventDefault(); eraseKey(bs); return; }
+      if (bs.length && list && list.offsetParent && bs.every(function (x) { return x.binned; })) { if (!bare) { e.preventDefault(); eraseKey(bs); } return; }
       if ((sel.length > 1 || (sel.length === 1 && (!m || sel[0] !== m.id))) && list && list.offsetParent) {   // maps selected in the list (not the one shown alone): those that can be deleted
         var ms = workMaps(sel.map(function (id) { return V.byId[id]; }).filter(Boolean)).filter(function (x) { return !x.binned && canDelete(x, !!(repo() && token())); });
         if (ms.length) { e.preventDefault(); binU(ms, true); }

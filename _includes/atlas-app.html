@@ -125,17 +125,17 @@ page, so its styles keep the base they were made on).
   :is(html[data-theme="linen-blue"], html[data-theme="fog"], html[data-theme="fog-grey"], html[data-theme="fog-dark"]) .wrapper-masthead { background: var(--m2-top); }
   :is(html[data-theme="fog-grey"], html[data-theme="fog-dark"]) .site-name a, :is(html[data-theme="fog-grey"], html[data-theme="fog-dark"]) .site-name a:hover,
   :is(html[data-theme="fog-grey"], html[data-theme="fog-dark"]) nav > a, :is(html[data-theme="fog-grey"], html[data-theme="fog-dark"]) nav > a.active, :is(html[data-theme="fog-grey"], html[data-theme="fog-dark"]) nav .navdd > summary { color: var(--m2-top-text); }
-  html[data-theme="dark"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #46494f; --m2-sw-bg: #46494f; --m2-soft: #5c6068; --m2-pop: #50535a; --m2-sign: #d0d2d5; --m2-sign-hover: #d0d2d5; --m2-sign-on: #d0d2d5; --m2-sign-edge: #a7aaae; --m2-sign-strong: #d0d2d5; --m2-tip: #50535a; --m2-tip-edge: #64676c; --m2-tip-text: #eceded; --m2-tip-shadow: none;   /* Dark: the colours of the style Default Panel Dark, a mid grey page; the map window stays white (--m2-view-bg), as maps are drawn for a white ground */
+  html[data-theme="dark"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #36393e; --m2-sw-bg: #36393e; --m2-soft: #4c5056; --m2-pop: #41444a; --m2-sign: #d0d2d5; --m2-sign-hover: #d0d2d5; --m2-sign-on: #d0d2d5; --m2-sign-edge: #a7aaae; --m2-sign-strong: #d0d2d5; --m2-tip: #41444a; --m2-tip-edge: #55585e; --m2-tip-text: #eceded; --m2-tip-shadow: none;   /* Dark: the colours of the style Default Panel Dark, a mid grey page; the map window stays white (--m2-view-bg), as maps are drawn for a white ground */
     --m2-text: #eceded; --m2-text-soft: #e2e3e4; --m2-muted: #c0c2c5; --m2-faint: #a7aaae; --m2-button: #cfd1d4; --m2-line: #64676c;
-    --m2-frame: #64676c; --m2-bg: #50535a; --m2-view-bg: #2b2d31; --m2-control-bg: #5c6068; --m2-link: #a8cbee; color-scheme: dark; }
-  html[data-theme="dark"] body { background: #46494f; color: var(--m2-text-soft); }   /* the page itself, top bar included */
+    --m2-frame: #4c5056; --m2-bg: #41444a; --m2-view-bg: #2b2d31; --m2-control-bg: #4c5056; --m2-link: #a8cbee; color-scheme: dark; }
+  html[data-theme="dark"] body { background: #36393e; color: var(--m2-text-soft); }   /* the page itself, top bar included; a smaller step above the map window (#2b2d31) */
   html[data-theme="dark"] h1, html[data-theme="dark"] h2, html[data-theme="dark"] h3, html[data-theme="dark"] .site-name a { color: var(--m2-text); }
   html[data-theme="dark"] #m2-editwin, html[data-theme="dark"] #m2-setwin { --m2-ed-name: #c0c2c5; --m2-ed-value: #eceded; }
   /* the info window's greys, written in the look for a white panel */
   html[data-theme="dark"] #m2-infowin, html[data-theme="dark"] #m2-infowin .m2-pi-name { color: var(--m2-muted); }
   html[data-theme="dark"] .m2-item:not(.m2-on), html[data-theme="dark"] .m2-group { color: var(--m2-text); }   /* the look writes the list's names dark */
-  html[data-theme="dark"] input[type="checkbox"]:not(:checked) { background: #5c6068; }
-  html[data-theme="dark"] #m2-set-size { --m2-track: #5c6068; }   /* Map size's empty part in the controls' grey, as an unticked box */   /* an unticked box in the controls' grey, not white */
+  html[data-theme="dark"] input[type="checkbox"]:not(:checked) { background: #4c5056; }
+  html[data-theme="dark"] #m2-set-size { --m2-track: #4c5056; }   /* Map size's empty part in the controls' grey, as an unticked box */   /* an unticked box in the controls' grey, not white */
   html[data-theme="dark"] #m2-zoom { color: #c0c2c5; }   /* the zoom value and buttons sit on the dark map window */
   html[data-theme="dark"] .m2-ctrl button { border-color: #6b6e74; }
   .m2-nav, #m2-epanel, .m2-info:not(.m2-over) { background: var(--m2-side); }
@@ -3009,10 +3009,11 @@ page, so its styles keep the base they were made on).
       ].concat(ARRANGE ? [['Shift + drag in the list', 'puts a map or a folder in another place' + (own ? ' (where the Edit tab is, a plain drag on its name too)' : '')]] : [], [
         ['S', 'outside editing: the map’s own file or its SBGN-ML (Settings, Source)'],
         ['Esc', 'clears the selection, closes a window or a menu']].concat(document.getElementById('sp-chip') ? [['[ and ]', 'the previous or the next style']] : [], own ? [
-        ['Click the map shown, or a folder’s name twice with a pause', 'renames it in the list, as in Finder'],
+        ['Click the map shown, or a folder’s name twice with a pause', 'renames it in the list, as in ' + (MOD === 'Cmd' ? 'Finder' : 'File Explorer')],
         ['Double-click a folder’s name', 'opens or closes the folder'],
         [MOD + ' + Z, ' + MOD + ' + Shift + Z in the list', 'undo, redo the list’s last change: a move, Delete, Restore, a name, a folder, a new map (while editing: after a click in the list)'],
-        [MOD + ' + Delete', 'with the list in sight and nothing selected on the map: puts the map shown, or the maps selected in the list, in Deleted and shows the next one; Delete alone does not, as in Finder']] : []))));
+        MOD === 'Cmd' ? [MOD + ' + Delete', 'with the list in sight and nothing selected on the map: puts the map shown, or the maps selected in the list, in Deleted and shows the next one; Delete alone does not, as in Finder']
+          : ['Delete, or Ctrl + Delete', 'after a click in the list, with nothing selected on the map: puts the map shown, or the maps selected in the list, in Deleted and shows the next one, as in File Explorer; on a map in Deleted, Ctrl + Delete deletes it forever']] : []))));
     document.body.appendChild(tipsBox);
     tipsBox.querySelector('.m2-tips-x').addEventListener('click', function () { tips(false); });
   }

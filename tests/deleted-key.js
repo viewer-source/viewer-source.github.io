@@ -3,7 +3,8 @@
 //   1. Two new maps put into Deleted by the key; the first chosen there, the key again: gone from the list, the second
 //      map (the next in Deleted) shown.
 //   2. The key on that one: gone too, Deleted empty of both.
-//   3. Delete forever's menu item shows the key.
+//   3. Delete forever's menu item shows the key (Ctrl+Del off a Mac, where Del alone is Delete map's).
+//   4. Delete alone on a deleted map: kept (it cannot be undone, so the key keeps its modifier).
 //   No script error.
 //   node tests/deleted-key.js [base address] [--local]
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process'), SL = require('./lib/site-list.js');
@@ -65,10 +66,12 @@ function viewerHunks() {
   // 3 first, on the row's menu
   await page.click('#m2-list .m2-map[data-id="' + first + '"]', { button: 'right' }); await page.waitForTimeout(300);
   var item = await page.$eval('.m2-cx', function (x) { return Array.prototype.map.call(x.querySelectorAll('button'), function (b) { return b.textContent + ' ' + (b.dataset.key || ''); }).filter(function (t) { return /^Delete forever/.test(t); })[0] || ''; }).catch(function () { return ''; });
-  ok('3. Delete forever shows the key', /Delete forever/.test(item) && /\u2318\u232B|Ctrl\+Del/.test(item), JSON.stringify(item));
+  ok('3. Delete forever shows the key', /Delete forever/.test(item) && (mod === 'Meta' ? /\u2318\u232B/ : /Ctrl\+Del/).test(item), JSON.stringify(item));
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await choose(first);
   ok('1. the first deleted map shown', (await lit()) === first + ' binned', await lit());
+  await page.keyboard.press('Delete'); await page.waitForTimeout(2000);   // Delete alone never deletes forever (off a Mac it puts a map in Deleted)
+  ok('4. Delete alone on a deleted map: kept', !!(await page.$('#m2-list .m2-map[data-id="' + first + '"]')), (await binRows()).join(','));
   await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(2500);
   ok('1. gone from the list', !(await page.$('#m2-list .m2-map[data-id="' + first + '"]')), (await binRows()).join(','));
   ok('1. the next map in Deleted shown', (await lit()) === second + ' binned' && (await hash()) === second, (await lit()) + ' ' + (await hash()));

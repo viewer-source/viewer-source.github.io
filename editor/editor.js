@@ -12051,7 +12051,7 @@
         }]];
         bm.last = [["Delete " + bms.length + " maps forever", function() {
           erase(bms);
-        }, false, DEL_KEY]];
+        }, false, ERASE_KEY]];
         return bm;
       }
       var bi = [["Restore", function() {
@@ -12059,7 +12059,7 @@
       }]];
       bi.last = [["Delete forever", function() {
         erase([m]);
-      }, false, DEL_KEY]];
+      }, false, ERASE_KEY]];
       return bi;
     }
     if (t && t.dataset.bin) {
@@ -17090,10 +17090,15 @@
     return fwd;
   }
   var DEL_KEY;
+  var DEL_MAC;
+  var ERASE_KEY;
   function __run252() {
-    DEL_KEY = /mac|iphone|ipad|ipod/i.test(navigator.userAgentData && navigator.userAgentData.platform || navigator.platform || navigator.userAgent) ? "\u2318\u232B" : "Ctrl+Del";
+    DEL_MAC = /mac|iphone|ipad|ipod/i.test(navigator.userAgentData && navigator.userAgentData.platform || navigator.platform || navigator.userAgent);
+    DEL_KEY = DEL_MAC ? "\u2318\u232B" : "Del";
+    ERASE_KEY = DEL_MAC ? DEL_KEY : "Ctrl+Del";
     document.addEventListener("keydown", function(e) {
-      if (e.key !== "Delete" && e.key !== "Backspace" || e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey)) return;
+      var bare2 = !DEL_MAC && e.key === "Delete" && !e.ctrlKey && !e.metaKey;
+      if (e.key !== "Delete" && e.key !== "Backspace" || e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) && !(bare2 && listLast)) return;
       if (naming || document.querySelector(".m2-cx")) return;
       if (V.grid.classList.contains("m2-editing") && (shared.selN.length || shared.selP.length || shared.selE.length || shared.svSel || shared.cdBgOn && shared.cdBgOn())) return;
       if (e.target.closest && e.target.closest("input, select, textarea, [contenteditable]")) return;
@@ -17113,8 +17118,10 @@
       if (bs.length && list3 && list3.offsetParent && bs.every(function(x) {
         return x.binned;
       })) {
-        e.preventDefault();
-        eraseKey(bs);
+        if (!bare2) {
+          e.preventDefault();
+          eraseKey(bs);
+        }
         return;
       }
       if ((sel2.length > 1 || sel2.length === 1 && (!m || sel2[0] !== m.id)) && list3 && list3.offsetParent) {
