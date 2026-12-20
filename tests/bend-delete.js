@@ -1,5 +1,5 @@
 // Delete on a bend point picked on a selected line (core.js, the bend point's Delete before the formats' own): on
-// Regulation of glycolysis, SBGN (SBGN-ML) and iNOS pathway (CellDesigner), the first drawn line with a bend in view is
+// Testing Glycolysis SBGN-ML and iNOS pathway (CellDesigner), the first drawn line with a bend in view is
 // selected, its bend point clicked, Delete pressed: the line stays, with one bend fewer and still selected; Ctrl+Z
 // brings the bend back; Delete on the line selected with no bend point picked still removes the whole line.
 // Nothing is saved (no token). No script error.
@@ -9,20 +9,21 @@ var { chromium } = require('playwright');
 var path = require('path'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var base = args[0] || 'https://viewer-source.github.io/';
-var MAPS = args[1] ? args[1].split(',') : ['regulation-of-glycolysis-sbgn', 'inos-pathway'];
+var MAPS = args[1] ? args[1].split(',') : ['test-glycolysis-sbgn', 'inos-pathway'];
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
   if (local) { var ed = editorNow(here); await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); }); }
   page.on('pageerror', function (e) { errs.push(e.message); });
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
-  var line = function (id) { return page.evaluate(function (id) {   // a drawn line with a bend (the given one, else the first in view): its points on screen
+  var line = function (id, skip) { return page.evaluate(function (a) { var id = a[0], skip = a[1] || [];   // a drawn line with a bend (the given one, else the first in view): its points on screen
     var r = document.getElementById('m2-img').getBoundingClientRect(), seen = {};
     var inView = function (p) { return p[0] > r.left + 20 && p[0] < Math.min(r.right, 1380) - 20 && p[1] > r.top + 40 && p[1] < Math.min(r.bottom, 860) - 20 && !document.elementFromPoint(p[0], p[1]).closest('.m2-win, #m2-editwin, #m2-list, aside, [role=dialog]'); };   // on the map, not under a window
     var els = document.querySelectorAll('#m2-img [data-e]');
     for (var i = 0; i < els.length; i++) {
       var k = els[i].getAttribute('data-e');
       if (id && k !== id) continue;
+      if (!id && skip.indexOf(k) >= 0) continue;
       var qs = [els[i]].concat(Array.prototype.slice.call(els[i].querySelectorAll('path, polyline'))).filter(function (q) { return /^(path|polyline)$/.test(q.tagName); });
       var best = null;
       qs.forEach(function (q) {
@@ -35,14 +36,24 @@ var MAPS = args[1] ? args[1].split(',') : ['regulation-of-glycolysis-sbgn', 'ino
       if (best && best.length >= 3 && best.slice(0, 3).every(inView) && Math.hypot(best[1][0] - best[0][0], best[1][1] - best[0][1]) > 20 && Math.hypot(best[2][0] - best[1][0], best[2][1] - best[1][1]) > 20) return { id: k, pts: best };
     }
     return id ? (seen[id] ? { id: id, pts: seen[id] } : { id: id, pts: [], gone: true }) : null;
-  }, id); };
+  }, [id, skip]); };
   var marks = function () { return page.$$eval('rect.m2-ed-bend', function (l) { return l.length; }); };
   for (var map of MAPS) {
     console.log('-- ' + map);
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + map), { waitUntil: 'networkidle' }); await page.waitForTimeout(2500);
     await page.click('button[data-win="edit"]');
     await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
-    var L = await line();
+    // a line whose second point is a bend point (a mark shown there once the line is selected), not a reaction's
+    // process square on a CellDesigner map, which is drawn on the line too
+    var L = null, tried = [];
+    for (var k = 0; k < 12; k++) {
+      var c = await line(null, tried); if (!c) break; tried.push(c.id);
+      var cm = [(c.pts[1][0] + c.pts[2][0]) / 2, (c.pts[1][1] + c.pts[2][1]) / 2];
+      await page.mouse.click(cm[0], cm[1]); await page.waitForTimeout(600);
+      var at = await page.$$eval('rect.m2-ed-bend', function (l, p) { return l.some(function (r) { var b = r.getBoundingClientRect(); return Math.abs(b.x + b.width / 2 - p[0]) < 4 && Math.abs(b.y + b.height / 2 - p[1]) < 4; }); }, c.pts[1]);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      if (at) { L = c; break; }
+    }
     ok('a line with a bend in view', !!L, await page.evaluate(function () { return document.querySelectorAll('#m2-img [data-e]').length + ' lines drawn, the map ' + (window.m2EditNow() || {}).id; })); if (!L) continue;
     var n0 = L.pts.length, t0 = await now();
     var mid = [(L.pts[1][0] + L.pts[2][0]) / 2, (L.pts[1][1] + L.pts[2][1]) / 2];   // the second part: lines from one node often share their first

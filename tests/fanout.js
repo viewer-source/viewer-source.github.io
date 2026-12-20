@@ -6,7 +6,7 @@
 var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
-var url = process.argv[2] || 'https://viewer-source.github.io/#camkii-shuttle-pd-orthogonal';
+var url = process.argv[2] || 'https://viewer-source.github.io/#test-aspirin-sbgn';   // a public PD map with room on the right for the test's glyphs
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
