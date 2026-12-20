@@ -271,9 +271,12 @@ import Places from '../../places.js';
       return go();
     }
     function remapU(fn, also, disk) {   // one step of the list's undo: the paths changed (fn), then also() (a place in the order); disk: [from, to], the group's folder moved with it
-      var log = null, run = function () {
-        log = fn ? remap(fn) : { gs: mineGroups(), recs: {}, moved: {}, pages: {}, pubs: {}, ex: [], order: V.orderNow(), closed: Object.assign({}, V.closed), sent: Promise.resolve() };
-        if (also) { var ab = also(); if (ab && ab.places) log.plAlso = ab.places; V.refreshMine(); }
+      var log = null, web = webTab(), run = function () {   // web: the tab of the step, kept for its redo whatever tab is shown then
+        plWebAt = web;
+        try {
+          log = fn ? remap(fn) : { gs: mineGroups(), recs: {}, moved: {}, pages: {}, pubs: {}, ex: [], order: V.orderNow(), closed: Object.assign({}, V.closed), sent: Promise.resolve() };
+          if (also) { var ab = also(); if (ab && ab.places) log.plAlso = ab.places; V.refreshMine(); }
+        } finally { plWebAt = null; }
         return disk ? Promise.all([log.sent, diskGroup(disk[0], disk[1])]) : log.sent;
       };
       var fwd = run();
@@ -2990,25 +2993,34 @@ import Places from '../../places.js';
     // to be sent (opsWait, kind places) applied on top. Every list change of the GitHub tab is an action on the rows
     // (placesDo: applied here at once, then sent through the outbox, kind places, made again on GitHub's file when it
     // changed meanwhile), undone by the actions apply gave back
-    var PLC_KEY, plc, plcWrote;
+    var PLC_KEY, plc, plcWrote, plcTag;   // plcTag: GitHub's ETag of the file last read
     function __run35() {   // run at start, in order (__start)
-    PLC_KEY = 'atlas-places'; plcWrote = { shas: {}, at: 0 }; plMarks = null;
+    PLC_KEY = 'atlas-places'; plcWrote = { shas: {}, at: 0 }; plcTag = null; plSend = null; plWebAt = null;
     plc = (function () { try { var o = JSON.parse(localStorage.getItem(PLC_KEY) || 'null'); return o && typeof o.text === 'string' ? { repo: o.repo, sha: o.sha || null, rows: Places.parse(o.text).rows } : null; } catch (e) { return null; } })();
     }
+    var plWebAt;   // the tab a step was made in, while its redo runs (remapU); set in __run35
+    function plWeb() { return plWebAt !== null ? plWebAt : webTab(); }
     function placesOn() { return privOn() && !!plc && plc.repo === repo() && plc.rows.length > 0; }
     function placesKeep(rows, sha) {
       var same = !!plc && plc.repo === repo();
       plc = { repo: repo(), rows: rows, sha: sha !== undefined ? sha : same ? plc.sha : null };
       try { localStorage.setItem(PLC_KEY, JSON.stringify({ repo: plc.repo, sha: plc.sha, text: Places.write(rows) })); } catch (e) {}
     }
-    function placesStale() { if (plc) plc.sha = null; plcWrote.at = 0; }   // a write refused: the rows read again from GitHub, whole
+    function placesStale() { if (plc) plc.sha = null; plcWrote.at = 0; plcTag = null; }   // a write refused: the rows read again from GitHub, whole
     function placesWaiting(rows, sent) {   // the actions not yet on GitHub, applied on top of what was read; one that no longer applies is left out; sent: the actions just written, still in opsWait until the round lets them go
       opsWait.filter(function (o) { return o.kind === 'places' && o.args.acts !== sent; }).forEach(function (o) { try { rows = Places.apply(rows, o.args.acts).rows; } catch (e) {} });
       return rows;
     }
     function placesRead() {   // privRead: true when the rows changed
       if (Date.now() - plcWrote.at < 300000 && plc && plc.repo === repo()) return Promise.resolve(false);   // GitHub may still answer with the file of before this browser's write
-      return api('/contents/places.tsv?ref=main').then(function (r) { return r.status === 404 ? {} : ghJson(r); }).then(function (d) {
+      var at = plcWrote.at, tag = plc && plc.repo === repo() && plc.sha ? plcTag : null;
+      return api('/contents/places.tsv?ref=main', tag ? { headers: { 'If-None-Match': tag } } : undefined).then(function (r) {   // unchanged since the last read: 304, nothing sent again
+        if (r.status === 304) return null;
+        if (r.status === 404) return {};
+        var e = r.headers && r.headers.get ? r.headers.get('ETag') : null;
+        return ghJson(r).then(function (d) { if (e && d && d.sha) plcTag = e; return d; });
+      }).then(function (d) {
+        if (!d || plcWrote.at !== at) return false;   // not changed; or a change made here while it was read: its rows stay, read again next time
         if (!d.sha) { var had = !!(plc && plc.repo === repo() && plc.rows.length); placesKeep([], null); return had; }
         if (plc && plc.repo === repo() && plc.sha === d.sha) return false;
         if (plcWrote.shas[d.sha] && plc && plc.repo === repo() && plc.sha) { plc.sha = d.sha; return false; }   // its own write (not after a refusal: then read whole)
@@ -3042,8 +3054,21 @@ import Places from '../../places.js';
       var got;
       try { got = Places.apply(plc.rows, acts); } catch (e) { warn('Places not changed (' + (e.places ? e.places[0] : e.message) + ').'); return null; }
       placesKeep(got.rows); plcWrote.at = Date.now();
-      opSend('places', { acts: acts, message: message || 'Places changed in the viewer' }, []).catch(function (e) { placesStale(); privSoon(); warn('Places changed in this browser only. Not on GitHub (' + (e && e.message ? e.message : e) + ').'); });
+      if (!plSend) {   // every change of one step (Delete folder and its maps' marks, a folder renamed and put in its place) in one write
+        plSend = { acts: [], message: null };
+        setTimeout(function () {
+          var s = plSend; plSend = null;
+          opSend('places', { acts: s.acts, message: s.message || marksSay(s.acts) }, []).catch(function (e) { placesStale(); privSoon(); warn('Places changed in this browser only. Not on GitHub (' + (e && e.message ? e.message : e) + ').'); });
+        }, 0);
+      }
+      plSend.acts = plSend.acts.concat(acts);
+      if (message && !plSend.message) plSend.message = message;
       return got.back;
+    }
+    function marksSay(acts) {   // a write of marks alone: its commit message by what they did
+      var ms = acts.filter(function (a) { return a.do === 'mark' && a.kind === 'map'; }), d = ms.length ? ms[0].deleted : null;
+      if (!ms.length) return 'Places changed in the viewer';
+      return (d === 'forever' ? 'Deleted forever in the viewer: ' : d ? 'Deleted in the viewer: ' : 'Restored in the viewer: ') + ms.map(function (x) { return x.id; }).join(', ');
     }
     // a GitHub-tab folder's ID by its path in the list ('' the top), null when the file has none of that path
     function placesFid(path) {
@@ -3679,14 +3704,17 @@ import Places from '../../places.js';
     // into an empty one of the same path (remap joins the two): what it holds goes into that one, and it goes. Gives the
     // undo's actions, or null
     function placesRemap(fn) {
-      if (!placesOn() || webTab()) return null;
+      if (!placesOn() || plWeb()) return null;
       var t = Places.tree(plc.rows, 'github'), byPath = {}, acts = [];
       Object.keys(t.path).forEach(function (id) { byPath[t.path[id]] = id; });
       Object.keys(byPath).forEach(function (p) {
         var n = fn(p); if (n === null || n === p || ownGroup(n)) return;
         var up = gUp(p); if (up && fn(up) !== null) return;   // carried by the folder above it
         var id = byPath[p], nu = gUp(n), into = nu ? byPath[nu] : '', there = byPath[n];
-        if (into === undefined) return;
+        if (into === undefined) {   // into a folder the file has no row for (one of the old records only): made first, as a move into it makes it
+          var mk = placesFolder(nu); if (!mk) return;
+          acts = acts.concat(mk.acts); into = byPath[nu] = mk.id;
+        }
         if (there && there !== id) {   // joined: its rows into the folder of that path, at its end, then it goes
           plc.rows.filter(function (r) { return r.space === 'github' && r.folder === id; }).forEach(function (r) { acts.push({ do: 'put', kind: r.kind, id: r.id, space: 'github', folder: there, before: null }); });
           acts.push({ do: 'drop', kind: 'folder', id: id, space: 'github' });
@@ -3698,7 +3726,7 @@ import Places from '../../places.js';
     // the folder of path g put before the folder `before` (a path) beside it, else after the last there: its order in
     // places.tsv (groupPlace's); gives the undo's actions, or null
     function placesGroupAt(g, before) {
-      if (!placesOn() || webTab()) return null;
+      if (!placesOn() || plWeb()) return null;
       var id = placesFid(g), b = before ? placesFid(before) : null;
       if (!id) return null;
       var row = plc.rows.filter(function (r) { return r.kind === 'folder' && r.id === id && r.space === 'github'; })[0];
@@ -3717,16 +3745,27 @@ import Places from '../../places.js';
     }
     // a map into Deleted (a date), out of it ('') or deleted forever: its rows in both tabs marked; the marks of one step
     // (Delete folder, Delete N maps, their undo) gathered into one write
-    var plMarks;   // set in __run35
+    var plSend;   // set in __run35: the actions of this step, sent together (placesDo)
     function placesMark(id, deleted) {
-      if (!placesOn() || !plc.rows.some(function (r) { return r.kind === 'map' && r.id === id; })) return;
-      if (!plMarks) { plMarks = []; setTimeout(function () { var a = plMarks; plMarks = null; placesDo(a, (a[0].deleted === 'forever' ? 'Deleted forever in the viewer: ' : a[0].deleted ? 'Deleted in the viewer: ' : 'Restored in the viewer: ') + a.map(function (x) { return x.id; }).join(', ')); }, 0); }
-      plMarks.push({ do: 'mark', kind: 'map', id: id, deleted: deleted });
+      if (!placesOn()) return;
+      var acts = [];
+      [id, twinOf(id)].forEach(function (x, i) {   // a GraphML map's SBGN-ML twin goes into Deleted and back with it (binMany, parentOf)
+        if (i && x === id) return;
+        if (plc.rows.some(function (r) { return r.kind === 'map' && r.id === x; })) acts.push({ do: 'mark', kind: 'map', id: x, deleted: deleted });
+      });
+      if (!acts.length) return;
+      if (!deleted) {   // restored into a folder that went into Deleted with it: the folder and those above it back too, or the map would show nowhere
+        var byId = {}; plc.rows.forEach(function (r) { if (r.kind === 'folder') byId[r.id] = r; });
+        plc.rows.filter(function (r) { return r.kind === 'map' && r.id === id && r.deleted !== 'forever'; }).forEach(function (r) {
+          for (var f = byId[r.folder], n = 0; f && n < 64; f = byId[f.folder], n++) if (f.deleted && f.deleted !== 'forever' && !acts.some(function (a) { return a.kind === 'folder' && a.id === f.id; })) acts.unshift({ do: 'mark', kind: 'folder', id: f.id, space: f.space, deleted: '' });
+        });
+      }
+      placesDo(acts, null);
     }
     // Delete folder in the GitHub tab: the folder's row and those of the folders inside it dated (their maps are dated
     // one by one, as they go into Deleted), an empty one dropped; null where the file has no such folder
     function placesGone(path, ids) {   // ids: the maps going into Deleted with it; a folder still holding another live map (the one edited, one a search hid) stays live
-      if (!placesOn() || webTab()) return null;
+      if (!placesOn() || plWeb()) return null;
       var id = placesFid(path); if (!id) return null;
       var t = Places.tree(plc.rows, 'github'), date = new Date().toISOString().slice(0, 10), acts = [];
       Object.keys(t.path).forEach(function (f) {
@@ -3762,7 +3801,7 @@ import Places from '../../places.js';
     // the GitHub tab's maps ids moved into group g, before the map `before` there (true: first; none: at the end), as
     // actions on places.tsv; null in the Website tab (its rows are 2d's), into a group of this browser's, or with no file
     function placesMove(ids, g, before) {
-      if (!placesOn() || webTab() || ownGroup(g || '')) return null;
+      if (!placesOn() || plWeb() || ownGroup(g || '')) return null;
       var ps = ids.map(function (id) { var m = V.byId[id]; return !m ? null : m.mine ? (mine[id] && mine[id].site) || null : id; }).filter(Boolean);   // a reader's own map by its id on GitHub
       var f = placesFolder(g || ''); if (!f || !ps.length) return null;
       var acts = f.acts.slice(), b = before === true ? '^' : before ? (mine[before] ? mine[before].site || null : before) : null;   // a reader's own map by its id on GitHub
