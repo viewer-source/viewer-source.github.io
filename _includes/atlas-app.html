@@ -5321,11 +5321,19 @@ page, so its styles keep the base they were made on).
       if (at < 0) for (var j2 = i + 1; j2 < kg.length && at < 0; j2++) { var k2 = fl.indexOf(kg[j2]); if (k2 >= cut) at = k2; }
       fl.splice(at < 0 ? cut : at, 0, name); empty[name] = 'kept';
     });
-    // the Website tab's folders made there and waiting for a map (own.js, maps/groups.json's web): the owner's, at the
-    // top level's bottom, or first inside the folder holding it (not while searching, not on the GitHub tab)
-    var wk = own && own.webKept && !q && inSite ? own.webKept() : [];
-    wk.forEach(function (name) {
+    // the Website tab's folders made there and waiting for a map (not while searching, not on the GitHub tab): with
+    // places.tsv every website folder in the file's order, so an empty one is drawn where its row is (after the folder
+    // before it there, else before the folder after it); else (maps/groups.json's web) at the top level's bottom, or first
+    // inside the folder holding it
+    var wk = own && own.webKept && !q && inSite ? own.webKept() : [], wkRows = !!(own && own.webOn && own.webOn());
+    wk.forEach(function (name, i) {
       if (hasMap[name] || fl.some(function (x) { return gIn(x, name); })) return;
+      if (wkRows) {
+        var at = -1;
+        for (var j = i - 1; j >= 0 && at < 0; j--) { var k0 = fl.indexOf(wk[j]); if (k0 >= 0) { at = k0 + 1; if (!gIn(name, wk[j])) while (at < fl.length && gIn(fl[at], wk[j])) at++; } }   // after the folder before it and those inside that one (its own folder: first inside)
+        if (at < 0) for (var j2 = i + 1; j2 < wk.length && at < 0; j2++) { var k2 = fl.indexOf(wk[j2]); if (k2 >= 0) at = k2; }
+        fl.splice(at < 0 ? fl.length : at, 0, name); empty[name] = 'kept'; return;
+      }
       var up = gUp(name), k = up ? fl.findIndex(function (x) { return gIn(x, up); }) : -1;   // first inside: after its folder's own entry, else before the first folder inside it
       if (k < 0) fl.push(name); else fl.splice(fl[k] === up ? k + 1 : k, 0, name);
       empty[name] = 'kept';
