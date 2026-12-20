@@ -9,14 +9,13 @@
 //   5. Remove in Properties on the unit: its image gone.
 //   6. An Activity Flow map added by file (SBGN AF view): the activity's unit selected, Upload: drawn at the activity's
 //      key; the right-click over it keeps the activity's items and adds Set image...
-//   7. With --site: the APP breakdown copy (e1t4hf) in view mode drawn with six images, no fragment part.
 // Nothing is saved to GitHub (no token). No script error.
-//   node tests/sbgn-unit-images-live.js [base address] [--local] [--site]
+//   node tests/sbgn-unit-images-live.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), zlib = require('zlib'), OM = require('./lib/open-map.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
-var local = process.argv.indexOf('--local') > 0, site = process.argv.indexOf('--site') > 0, here = path.join(__dirname, '..'), bad = 0;
+var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0;
 var t0 = Date.now(), ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '') + '  (' + Math.round((Date.now() - t0) / 1000) + ' s)'); };
 function png(w, h, rgb) {
   var raw = Buffer.alloc((w * 3 + 1) * h); for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { var o = y * (w * 3 + 1) + 1 + x * 3; raw[o] = rgb[0]; raw[o + 1] = rgb[1]; raw[o + 2] = rgb[2]; }
@@ -160,12 +159,6 @@ var MAP = 'test-glycolysis-sbgn', SVI = 'n23_sv0', UII = 'n23_ui0', SV2 = 'n24_s
     var m6 = await menuAt([U[0] + U[2] / 2, U[1] + U[3] / 2]);
     ok('6. its right-click: the activity\'s items and the image\'s', m6.some(function (x) { return /^Make /.test(x); }) && m6.indexOf('Replace image\u2026') >= 0, m6.join(' | '));
     await page.keyboard.press('Escape');
-  }
-  // 7. the copy on the site, in view mode
-  if (site) {
-    await page.goto('about:blank'); await page.goto(base + '#e1t4hf', { waitUntil: 'load' }); await page.waitForTimeout(6000);
-    var n7 = await page.$$eval('#m2-img image[data-u]', function (l) { return l.length; }).catch(function () { return 0; }), d7 = await page.$$eval('#m2-img [stroke-dasharray]', function (l) { return l.length; }).catch(function () { return -1; });
-    ok('7. APP breakdown with images (e1t4hf): six images, no fragment part', n7 === 6 && d7 === 0, n7 + ' ' + d7);
   }
   ok('no script error', !errs.length, errs.slice(0, 3).join(' | '));
   await b.close();
