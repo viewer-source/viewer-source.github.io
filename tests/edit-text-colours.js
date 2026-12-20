@@ -1,5 +1,5 @@
 // The Edit window's text in two colours on every format (atlas-app.html, --m2-ed-name and --m2-ed-value): names,
-// headings and tick boxes' labels in the palette, the map's choices, Properties and Grid size #5f6368; a value in a
+// headings and tick boxes' labels in the palette, the map's choices, Properties and Grid size #5f6368 (a fold's summary, Notation's Default, the muted grey); a value in a
 // field or a dropdown #202124; every tick box there 12 px with the same grey tick. SBGN-ML, CellDesigner and GraphML,
 // a node selected so Properties shows (GraphML has no palette here). No script error.
 //   node tests/edit-text-colours.js [site address]
@@ -21,20 +21,23 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
     var P = await page.$eval('#m2-img [data-n]', function (g) { var r = g.getBoundingClientRect(); return [r.left + 4, r.top + 4]; });
     await page.mouse.click(P[0], P[1]); await page.waitForTimeout(800);
     var r = await page.evaluate(function () {
-      var names = {}, values = {}, ticks = {}, props = 0, z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zoom')) || 1;
+      var names = {}, values = {}, ticks = {}, fold = {}, muted = '', props = 0, z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zoom')) || 1;
       document.querySelectorAll('#m2-editwin .m2-ed-palette *, #m2-editwin .m2-ed-pmap *, #m2-editwin .m2-ed-props *, #m2-editwin .m2-ed-gsize *').forEach(function (e) {
         if (!e.offsetParent || e.closest('svg')) return;
         var cs = getComputedStyle(e);
         if (e.closest('.m2-ed-props')) props++;
         if (e.tagName === 'INPUT' && e.type === 'checkbox') { var k = Math.round(e.getBoundingClientRect().width / z) + 'px ' + cs.accentColor; (ticks[k] = ticks[k] || []).push(e.id || e.className); return; }
         if (e.tagName === 'SELECT' || (e.tagName === 'INPUT' && /^(text|number)$/.test(e.type) && !e.disabled) || (e.tagName === 'SPAN' && e.closest('.m2-ed-pdd'))) { (values[cs.color] = values[cs.color] || []).push(e.id || e.className || e.tagName); return; }
+        if (e.matches('.m2-ed-pfoldv')) { (fold[cs.color] = fold[cs.color] || []).push(e.textContent.trim()); return; }   // a fold's summary of its choices (Notation: Default, Custom), muted
         var own = [].some.call(e.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); });
         if (own && !(e.tagName === 'BUTTON' && e.matches('.m2-ed-pdef, .m2-ed-pall, .m2-ed-pstd, .m2-ed-ppic button')) && !e.closest('button.m2-ed-pinfo') && !e.matches('.m2-ed-ppicname')) { var t = [].map.call(e.childNodes, function (n) { return n.nodeType === 3 ? n.textContent.trim() : ''; }).join('').slice(0, 20); (names[cs.color] = names[cs.color] || []).push(t); }
       });
-      return { names: names, values: values, ticks: ticks, props: props };
+      var mt = document.createElement('span'); mt.style.color = 'var(--m2-muted)'; document.getElementById('m2-editwin').appendChild(mt); muted = getComputedStyle(mt).color; mt.remove();
+      return { names: names, values: values, ticks: ticks, fold: fold, muted: muted, props: props };
     });
     if (!/graphml/.test(m)) ok(m + ': Properties shown', r.props > 0);
     ok(m + ': names one grey', Object.keys(r.names).join() === 'rgb(95, 99, 104)', JSON.stringify(r.names));
+    ok(m + ': the Notation fold\'s summary in the panel\'s muted grey', !Object.keys(r.fold).length || Object.keys(r.fold).join() === r.muted, JSON.stringify(r.fold) + ' muted ' + r.muted);
     ok(m + ': values one colour', Object.keys(r.values).join() === 'rgb(32, 33, 36)', JSON.stringify(r.values));
     ok(m + ': tick boxes one size and tick', Object.keys(r.ticks).length <= 1 && Object.keys(r.ticks).every(function (k) { return k === '12px rgb(112, 117, 122)'; }), JSON.stringify(r.ticks));
   }

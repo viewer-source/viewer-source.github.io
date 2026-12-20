@@ -6,12 +6,13 @@ var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn';
-var WANT = { bg: 'rgb(241, 243, 244)', border: 'rgba(0, 0, 0, 0)', color: 'rgb(128, 134, 139)' };
+var WANT = { bg: null, border: 'rgba(0, 0, 0, 0)', color: 'rgb(128, 134, 139)' };
 (async function () {
   var browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });   // not networkidle: the page loads every map quietly after the first
   await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { var b = document.querySelector('#m2-ed-undo'); return b && document.querySelectorAll('#m2-editwin .m2-ed-psigns button').length > 0; }, null, { timeout: 30000 }).catch(function () {});
+  WANT.bg = await page.evaluate(function () { var t = document.createElement('span'); t.style.backgroundColor = 'var(--m2-soft, #f1f3f4)'; document.getElementById('m2-editwin').appendChild(t); var c = getComputedStyle(t).backgroundColor; t.remove(); return c; });   // the theme's light square (Fog's #e9e9e9, Default's #f1f3f4)
   var sel = '#m2-editwin .m2-ed-tools button, #m2-editwin .m2-ed-palette .m2-ed-psigns button, #m2-editwin .m2-ed-pnot button', n = await page.locator(sel).count(), bad = 0, seen = 0;
   for (var i = 0; i < n; i++) {
     var b = page.locator(sel).nth(i);
