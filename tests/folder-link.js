@@ -44,7 +44,7 @@ function viewerHunks() {
   var L0 = await (await fetch(base + 'index.json')).json(), tpl = L0.filter(function (m) { return !m.deleted && m.group !== 'Tests' && m.downloads && m.downloads.length && m.image; })[0];
   var made = [['lt-own', P], ['lt-inner-a', sub], ['lt-inner-b', sub], ['lt-other', OTHER]].map(function (x, i) {
     var m = Object.assign({}, tpl, { id: x[0], title: 'Link ' + x[0].slice(3), topic: 'Link ' + x[0].slice(3), group: x[1], order: -1000 + i, published: false, example: false });
-    delete m.mapId; delete m.mapVersion; delete m.mapVersions;
+    delete m.mapId; delete m.mapVersion; delete m.mapVersions; delete m.folderIds;   // the test's folders have no website ID: path links
     return m;
   });
   await page.route('**/index.json*', async function (r) { var x = await r.fetch(), l = await x.json(); r.fulfill({ response: x, contentType: 'application/json', body: JSON.stringify(made.concat(l)) }); });

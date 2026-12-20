@@ -4321,8 +4321,8 @@ page, so its styles keep the base they were made on).
   var folderAt = null, folderMiss = null, folderJust = null;   // folderAt: the folder a link opened, its heading marked while its maps are shown; folderMiss: a folder no map is in, said under the title
   var FOLDER_ID = /^([0-9a-hjkmnp-tv-z]{6})(?:\/.*)?$/;
   function folderLink(f) {
-    var web = !own || !own.folderId || (twoSpaces() && space === 'site');   // the Website tab and visitors: the website's folder IDs
-    var id = !web ? own.folderId(f) : (own && own.webFolderId ? own.webFolderId(f) : null) || idxFolders().id[f] || null, w = id && ADDR === 'words' ? words(gLeaf(f)) : '';
+    var web = !own || !own.folderId || !(own.placesOn && own.placesOn()) || (twoSpaces() && space === 'site');   // the Website tab and visitors: the website's folder IDs
+    var id = !web ? own.folderId(f) : (own && own.webFolderId ? own.webFolderId(f) : null) || idxFolders().id[f] || idxFolders().id[siteFolderOf(f)] || null, w = id && ADDR === 'words' ? words(gLeaf(f)) : '';
     return location.origin + location.pathname + '#folder=' + (id ? id + (w ? '/' + w : '') : f.split('/').map(encodeURIComponent).join('/'));
   }
   function folderOf(h) {
@@ -4341,11 +4341,23 @@ page, so its styles keep the base they were made on).
     if (idxFoldMemo && idxFoldMemo.n === all.length && idxFoldMemo.m === maps) return idxFoldMemo;
     var o = { id: {}, path: {}, n: all.length, m: maps };
     all.forEach(function (m) {
-      var ids = m.folderIds, parts = (m.group || '').split('/');
-      if (!Array.isArray(ids) || !m.group || ids.length !== parts.length) return;
+      var g = m.siteGroup != null ? m.siteGroup : m.group, ids = m.folderIds, parts = (g || '').split('/');   // the site's folder, not where the reader moved the map
+      if (!Array.isArray(ids) || !g || ids.length !== parts.length) return;
       ids.forEach(function (fid, i) { var p = parts.slice(0, i + 1).join('/'); if (fid && !(p in o.id)) { o.id[p] = fid; o.path[fid] = p; } });
     });
     return (idxFoldMemo = o);
+  }
+  // a folder the reader arranged in this browser (renamed or moved: its maps' siteGroup): the site's folder its maps come
+  // from, when they all come from one; null otherwise
+  function siteFolderOf(f) {
+    var at = null, one = true;
+    (maps || []).forEach(function (m) {
+      var g = m.group || ''; if (!one || m.mine || (g !== f && g.indexOf(f + '/') !== 0)) return;
+      var d = g === f ? 0 : g.slice(f.length + 1).split('/').length, sp = (m.siteGroup != null ? m.siteGroup : g).split('/');
+      var s = sp.length > d ? sp.slice(0, sp.length - d).join('/') : null;
+      if (!s || (at !== null && at !== s)) one = false; else at = s;
+    });
+    return one ? at : null;
   }
   function folderFirst(f) {   // the folder's first map as the list draws it: its own maps before the folders inside it, the tab in sight first
     var hid = !showHidden && HIDE.some(function (n) { return gIn(f, n); });   // a hidden folder asked for by name: its maps, as a hidden map opened by its address

@@ -17,6 +17,10 @@
 //      Website on the public version, the outside file, the CaSQ model and the SBGN-ML copy, each a page Copy of <name>,
 //      public and following its map (published: live), its website row and its github row right under the original's
 //      (a row with no working map is copied as a public version's is); every write sound.
+//  10. A visitor (no token, the live site's list): Copy link on a site folder gives its website ID (index.json folderIds);
+//      Rename folder and Cut and Paste arrange the reader's own view, kept after a reload, undone by Cmd+Z; Copy link on
+//      the folder renamed so still gives the site folder's ID, and that link opened in a fresh browser shows one of the
+//      folder's maps.
 //   (Parts numbered by the findings of notes/list-review.md.)
 //   No script error.
 //   node tests/list-review-fixes.js [base address] [--local]
@@ -82,8 +86,8 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
     Object.assign({}, tCq, bare, { id: CASQ, title: 'List CaSQ', topic: 'List CaSQ', group: 'CaSQ models', pageless: true, tag: undefined, order: 2 }),
     Object.assign({}, tSb, bare, { id: SB, title: 'List GM', topic: 'List GM', group: 'Folder A', pageless: true, editPath: 'maps/sbgn-ml/' + SB + '.sbgn', tag: undefined, order: 3 }),
     Object.assign({}, tSb, bare, { id: OUT, title: 'List outside', topic: 'List outside', group: 'Second', pageless: true, editPath: 'test-maps/sbgn-ml/lp-out.sbgn', tag: undefined, order: 4 })];
-  var mk = async function () {
-    var ctx = await b.newContext({ viewport: { width: 1500, height: 900 } }), page = await ctx.newPage();
+  var mk = async function (visitor) {   // visitor: no token, the live site's own list
+    var ctx = await b.newContext({ viewport: { width: 1500, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
     page.on('dialog', function (d) { d.accept().catch(function () {}); });
     await page.addInitScript(function () {   // the viewer's own window answered yes (Publish's confirm when it asks there)
@@ -100,6 +104,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
         r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
       });
     }
+    if (visitor) { await page.goto(base + Q, { waitUntil: 'load' }); return page; }
     await page.route('**/index.json*', async function (route) { var r = await route.fetch(), l = await r.json(); return route.fulfill({ response: r, contentType: 'application/json', body: JSON.stringify(l.concat(extra)) }); });
     await page.route('https://api.github.com/**', async function (route) {
       if (D.down) return route.abort('internetdisconnected');
@@ -264,6 +269,33 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   }
   ok('9. every write sound', !sound, sound + ' of ' + writes);
   await toTab('mine');
+
+  // 10.
+  var vp = await mk(true), vurl = base + Q;
+  var vUp = async function () { await vp.waitForTimeout(5000); if (!(await vp.$('#m2-list .m2-map:visible'))) await vp.click('.m2-ri[data-win="list"]'); await vp.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); await vp.waitForTimeout(1000); };
+  await vUp();
+  var vHeads = function () { return vp.$$eval('#m2-list .m2-group:not(.m2-bin):not(.m2-link-group)', function (l) { return l.map(function (x) { return x.getAttribute('data-group'); }); }); };
+  var vLink = async function (g) { await vp.click(H(g), { button: 'right' }); await vp.waitForTimeout(300); var r = await clip.pick(vp, 'Copy link'); await vp.waitForTimeout(500); return r === true ? vp.evaluate(function () { return navigator.clipboard.readText(); }) : ''; };
+  var fids = {}; idx.forEach(function (x) { (x.folderIds || []).forEach(function (fid, i) { fids[(x.group || '').split('/').slice(0, i + 1).join('/')] = fid; }); });
+  var vtop = (await vHeads()).filter(function (g) { return g.indexOf('/') < 0 && fids[g]; }), vg = vtop[vtop.length - 1], vin = vtop[0];
+  var l10 = await vLink(vg);
+  ok('10. a visitor\'s Copy link on ' + vg + ': its website ID', new RegExp('#folder=' + fids[vg] + '(/|$)').test(l10), l10 + ' (ID ' + fids[vg] + ')');
+  await vp.click(H(vg), { button: 'right' }); await vp.waitForTimeout(300); await clip.pick(vp, 'Rename folder'); await vp.waitForTimeout(400);
+  await vp.keyboard.press(mod + '+a'); await vp.keyboard.type('Visitor renamed'); await vp.keyboard.press('Enter'); await vp.waitForTimeout(1500);
+  ok('10. a visitor\'s Rename folder', (await vHeads()).indexOf('Visitor renamed') >= 0);
+  var l10b = await vLink('Visitor renamed');
+  ok('10. Copy link on the renamed folder: the site folder\'s ID', new RegExp('#folder=' + fids[vg] + '(/|$)').test(l10b), l10b);
+  await vp.mouse.click(800, 600); await vp.keyboard.press(mod + '+z'); await vp.waitForTimeout(2000);
+  ok('10. Cmd+Z: the site\'s name back', (await vHeads()).indexOf(vg) >= 0);
+  await vp.keyboard.press(mod + '+Shift+z'); await vp.waitForTimeout(2000);
+  ok('10. Cut and Paste of the renamed folder into ' + vin, (await clip.cutPaste(vp, H('Visitor renamed'), vin, 2500)) === true && (await vHeads()).indexOf(vin + '/Visitor renamed') >= 0);
+  var l10c = await vLink(vin + '/Visitor renamed');
+  ok('10. Copy link on it moved: still the site folder\'s ID', new RegExp('#folder=' + fids[vg] + '(/|$)').test(l10c), l10c);
+  await vp.reload({ waitUntil: 'load' }); await vUp();
+  ok('10. the visitor\'s arrangement kept after a reload', (await vHeads()).indexOf(vin + '/Visitor renamed') >= 0);
+  var fresh = await mk(true); await fresh.goto('about:blank'); await fresh.goto(l10c, { waitUntil: 'load' }); await fresh.waitForTimeout(6000);
+  var shown = await fresh.evaluate(function () { return (location.hash.match(/^#([a-z0-9]{6})/) || [])[1] || ''; });
+  ok('10. the link opened in a fresh browser: a map of ' + vg, idx.some(function (x) { return x.mapId === shown && x.group === vg; }) || idx.some(function (x) { return x.group === vg && (x.mapId || '').indexOf(shown) === 0 && shown; }), shown + ' ' + (await fresh.evaluate(function () { return location.hash; })));
 
   ok('no script error', !errs.length, errs.join(' / '));
   await b.close(); process.exit(bad ? 1 : 0);
