@@ -116,7 +116,10 @@ made.forEach(function (m, i) {
     if (q[1] === 'StateVariable') {   // a state variable of its text made on the same glyph: the made size
       var t4 = se.state(g3, q[0], labelOf(g3, q) || text, 0.5, 0, opt), n4 = icons(t4).filter(function (x) { return x[0] === q[0] && x[1] === q[1]; }).length - 1;
       fresh = se.iconPropsOf(t4, q[0], n4, q[1], opt);
-    } else { var tx = labelOf(g3, q); fresh = { w: Math.max(3, tx.length) * 7, h: 15 }; }
+    } else {   // a unit of its text made on the same glyph: the made size (the map's usual unit size, sbgn_edit fileIconSize)
+      var t5 = se.unit(g3, q[0], labelOf(g3, q), opt), n5 = icons(t5).filter(function (x) { return x[0] === q[0] && x[1] === q[1]; }).length - 1;
+      fresh = se.iconPropsOf(t5, q[0], n5, q[1], opt);
+    }
     if (!p || !ed || Math.abs(p.w - ed.w) > 0.01 || Math.abs(p.h - ed.h) > 0.01) why.push(k + ' Back to default read back as ' + show(p) + ', set ' + show(ed));
     else if (!fresh || Math.abs(p.w - fresh.w) > 0.01 || Math.abs(p.h - fresh.h) > 0.01) why.push(k + ' Back to default is ' + p.w + ' x ' + p.h + ', a new one ' + (fresh ? fresh.w + ' x ' + fresh.h : 'none'));
   });

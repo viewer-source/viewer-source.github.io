@@ -881,7 +881,7 @@
       if (want != null && g.el.getAttribute('class') === 'biological activity' && (want !== fileUnit(g.el) || (af && actText(G, id) !== fileUText(g.el)))) aChanged[id] = want;
     });
     // units of information changed in the editor (one added, deleted or retyped): all of the glyph's written again where
-    // the GraphML has them (uBoxAt, layout.decorations' size); untouched ones stay as the file has them
+    // the GraphML has them (fileIconSize, the map's usual unit size); untouched ones stay as the file has them
     var uChanged = {};
     Object.keys(S.glyph).forEach(function (id) {
       var g = S.glyph[id];
@@ -976,10 +976,12 @@
     });
     // names and state variables set in the editor, and glyphs it made
     var svTexts = null;   // the map's state variables, whose shared width a new or moved one takes (layout.decorations)
+    var mapSizes = null, iconSizes = function () { return mapSizes || (mapSizes = mapIconSizes(G)); };   // the size a new icon takes: its kind's most usual on the map (fileIconSize)
+    var uBox = function (txt, b, rx, ry) { var sz = fileIconSize(G, txt, 'UnitOfInformation', null, iconSizes()); return [b[0] + (0.5 + rx) * b[2] - sz[0] / 2, b[1] + (0.5 + ry) * b[3] - sz[1] / 2, sz[0], sz[1]]; };
     var svBox = function (txt, b, rx, ry) {
       if (!svTexts) { svTexts = []; Object.keys(G.node).forEach(function (id) { iconsOf(id).forEach(function (q) { svTexts.push(q[0]); }); }); }
-      var sw = Math.round(stateWidth(svTexts, txt) * 15 / 18 * 100) / 100;
-      return [b[0] + b[2] / 2 + rx * b[2] - sw / 2, b[1] + b[3] / 2 + ry * b[3] - 7.5, sw, 15];
+      var sz = fileIconSize(G, txt, 'StateVariable', svTexts, iconSizes());
+      return [b[0] + b[2] / 2 + rx * b[2] - sz[0] / 2, b[1] + b[3] / 2 + ry * b[3] - sz[1] / 2, sz[0], sz[1]];
     };
     var bboxXml = function (b) { return '<' + pre + 'bbox x="' + num(b[0]) + '" y="' + num(b[1]) + '" w="' + num(b[2]) + '" h="' + num(b[3]) + '"/>'; };
     var madeIc = [];   // the icons written new: [id, its icon in the GraphML (iconsOf), kind], for their looks below
@@ -1046,7 +1048,7 @@
       if (uChanged[id]) {   // units of information: their text, all placed as the converter draws them, new ones written
         hu.slice(ui.length).forEach(function (c) { T.cut(c); cutEls.push(c); });
         ui.forEach(function (q, k) {
-          var ub = uBoxAt(q[0], n.box, q[1], q[2]);
+          var ub = uBox(q[0], n.box, q[1], q[2]);
           if (k >= hu.length) { moreU += uiXml(id, k, q[0], ub, T.indent(g.bbox), q); return; }
           var cb2 = kid(hu[k], 'bbox'), lab2 = kid(hu[k], 'label');
           if (unitText(hu[k]) !== q[0]) {
@@ -1161,7 +1163,7 @@
         (name ? '\n' + ind0 + '  <' + pre + 'label text="' + esc(name) + '"' + (cls === 'compartment' && labelBbox(id) ? '>\n' + ind0 + '    ' + labelBbox(id) + '\n' + ind0 + '  </' + pre + 'label>' : '/>') : '') + '\n' + ind0 + '  ' + bboxXml(n.box) +
         (act != null ? (act || (fu[0] && fu[0][0]) ? actUnitXml(id, act, n.box, ind0 + '  ', null, fu[0] ? fu[0][0] : '') : '') :   // under AF no state variables, one unit with its text
         iconsOf(id).map(function (q, k) { return svXml(id, k, q, n.box, ind0 + '  '); }).join('') +
-        fu.map(function (q, k) { return uiXml(id, k, q[0], uBoxAt(q[0], n.box, q[1], q[2]), ind0 + '  ', q); }).join('')) + (termXml[id] || '') + '\n' + ind0 + '</' + pre + 'glyph>';
+        fu.map(function (q, k) { return uiXml(id, k, q[0], uBox(q[0], n.box, q[1], q[2]), ind0 + '  ', q); }).join('')) + (termXml[id] || '') + '\n' + ind0 + '</' + pre + 'glyph>';
       if (act == null && madeIc.length) iconLists.push(madeIc.map(function (m) { return [m[0], m[1], m[2], null]; }));
       if (cls === 'compartment') front += xml; else fresh += xml;   // a compartment before the glyphs, as the editor draws it under them
       var lf = L.main ? F(L.main.getAttribute('fontSize')) || 12 : null, own = lf != null && (NAMED.test(cls) ? lf !== mapFont() : GLT.test(cls) && lf !== gateFont());   // a font of its own, not the map's (a gate's letters: not the converter's)
@@ -1649,7 +1651,7 @@
     kind = kind || 'StateVariable'; look = look || ICON_LOOK;
     var G = gml(t, opt), R = resources(G), id = null, max = 0, fs = small ? String(small) : '10', k = (small || 10) / 10;
     var svTexts = function () { return Object.keys(R).filter(function (q) { return R[q].kind === 'StateVariable'; }).map(function (q) { return R[q].text || ''; }); };
-    var want = Array.isArray(file) ? file : file ? (kind === 'UnitOfInformation' ? [Math.max(3, text.length) * 7, 15] : [Math.round(stateWidth(svTexts().concat([text]), text) * 15 / 18 * 100) / 100, 15]) : null;   // the writer's box (svBox, uBoxAt), or the size asked
+    var want = Array.isArray(file) ? file : file ? fileIconSize(G, text, kind, svTexts().concat([text])) : null;   // the writer's box (svBox, uBoxAt), or the size asked
     var fits = function (q) { return !want || (Math.abs(R[q].size[0] - want[0]) < 1e-6 && Math.abs(R[q].size[1] - want[1]) < 1e-6); };   // an SBGN-ML map's icon of that text at another size (another glyph's own) is not taken
     Object.keys(R).forEach(function (q) { max = Math.max(max, parseInt(q, 10) || 0); if (R[q].kind === kind && R[q].text === text && R[q].font === fs && (look === ICON_LOOK && !exact ? plainLook(R[q].look) : R[q].look === look) && (R[q].tcol || null) === (tcol || null) && fits(q)) id = id || q; });
     if (id) return [id, t, R[id].size];
@@ -1870,7 +1872,8 @@
   // editor finds room for it before it is made
   function newIconSize(t, text, kind, opt) {
     text = text || '';
-    if (kind === 'UnitOfInformation') return fileOf(opt) ? [Math.max(3, text.length) * 7, 15] : [Math.ceil(Math.max(text.length, 3) * ICON_CHAR + 8), 16];
+    if (fileOf(opt)) return fileIconSize(gml(t, opt), text, kind);
+    if (kind === 'UnitOfInformation') return [Math.ceil(Math.max(text.length, 3) * ICON_CHAR + 8), 16];
     var R = resources(gml(t, opt)), texts = Object.keys(R).filter(function (q) { return R[q].kind === 'StateVariable'; }).map(function (q) { return R[q].text || ''; });
     return fileOf(opt) ? [Math.round(stateWidth(texts.concat([text]), text) * 15 / 18 * 100) / 100, 15] : svSize(text, 1, texts);
   }
@@ -1920,13 +1923,40 @@
              width: bs && bs.getAttribute('width') ? F(bs.getAttribute('width')) : 1, text: textCol(l) || '#000000', font: F(q.font) || 10 };
   }
   function sameLook(a, b) { return a.fill === b.fill && a.line === b.line && a.text === b.text && Math.abs(a.width - b.width) < 1e-6 && Math.abs(a.font - b.font) < 1e-6; }
-  // the size a new icon of that text gets on the map: on an SBGN-ML map the box the writer gives a new one (svBox: the
-  // state variables on the map's width at 15 high; uBoxAt), else newIconSize
-  function madeSize(t, G, text, kind, opt) {
+  // the size a new icon of that text gets on the map: on an SBGN-ML map the box the writer gives a new one (svBox,
+  // uBoxAt: fileIconSize), else newIconSize
+  function madeSize(t, G, text, kind, opt, skip) {   // skip: the icon given Back to default, its own size not counted
     if (!fileOf(opt)) return newIconSize(t, text, kind, opt);
-    if (kind === 'UnitOfInformation') return [Math.max(3, text.length) * 7, 15];
-    var texts = []; G.ids.forEach(function (id) { if (G.node[id]) labelsOf(G, id).icons.forEach(function (q) { if (q[1].kind === 'StateVariable') texts.push(q[1].text || ''); }); });
-    return [Math.round(stateWidth(texts, text) * 15 / 18 * 100) / 100, 15];
+    return fileIconSize(G, text, kind, null, mapIconSizes(G, skip));
+  }
+  // An SBGN-ML map's new icon follows the map: the size its kind has most often on the map, 15 high where the map
+  // has none.
+  // A state variable: the height most of the map's state variables have; a text of up to two characters (a circle) the
+  // width and height most of the short ones have; a longer text its width from its text at that height. A unit of information: the height most units have, its width from its text at that height.
+  function mapIconSizes(G, skip) {   // skip: an icon's label not counted (Back to default: its own size is not the map's)
+    var cnt = { sv: {}, svH: {}, uH: {} }, first = {}, k = 0;
+    var add = function (m, key) { m[key] = (m[key] || 0) + 1; if (!(key in first)) first[key] = k++; };
+    G.ids.forEach(function (id) {
+      if (!G.node[id]) return;
+      labelsOf(G, id).icons.forEach(function (q) {
+        var w = F(q[0].getAttribute('width')), h = F(q[0].getAttribute('height')), r = function (v) { return Math.round(v * 100) / 100; };
+        if (!(w > 0 && h > 0) || q[0] === skip) return;
+        if (q[1].kind === 'UnitOfInformation') add(cnt.uH, 'u' + r(h));
+        else if (q[1].kind === 'StateVariable') { add(cnt.svH, 'h' + r(h)); if (Array.from(q[1].text || '').length <= 2) add(cnt.sv, 's' + r(w) + ',' + r(h)); }
+      });
+    });
+    var top = function (m) { var best = null; Object.keys(m).forEach(function (key) { if (best === null || m[key] > m[best] || (m[key] === m[best] && first[key] < first[best])) best = key; }); return best; };
+    var s = top(cnt.sv), h = top(cnt.svH), u = top(cnt.uH);
+    return { sv: s ? s.slice(1).split(',').map(Number) : null, svH: h ? +h.slice(1) : null, uH: u ? +u.slice(1) : null };
+  }
+  function fileIconSize(G, text, kind, texts, M) {   // texts: the map's state variables' texts (stateWidth), else read; M: mapIconSizes(G), else read
+    text = text || ''; M = M || mapIconSizes(G);
+    var r = function (v) { return Math.round(v * 100) / 100; };
+    if (kind === 'UnitOfInformation') { var uh = M.uH || 15; return [r(Math.max(3, text.length) * 7 * uh / 15), uh]; }
+    if (!texts) { texts = []; G.ids.forEach(function (id) { if (G.node[id]) labelsOf(G, id).icons.forEach(function (q) { if (q[1].kind === 'StateVariable') texts.push(q[1].text || ''); }); }); }
+    var h = M.svH || 15, need = r(stateWidth(texts, text) * h / 18);
+    if (Array.from(text).length <= 2 && M.sv) return M.sv.slice();   // a circle's text (P, Ub, none): the map's circle as it is
+    return [need, h];
   }
   //   iconProps(g, id, j, kind, o) -> g with node id's j-th state variable (kind UnitOfInformation: unit of information)
   //   given o: any of w, h (its size, its centre kept), fill, line (the outline's colour), width (the outline's), text (the
@@ -1938,7 +1968,7 @@
     if (!q && n && kind === 'UnitOfInformation' && j === 0 && bareAct(G, id)) return actUnitProps(t, G, id, o, opt);
     if (!q || !q[1].el) return t;
     var cur = iconLookOf(q[1]), lk = Object.assign({}, cur), text = q[1].text || '', size = [F(q[0].getAttribute('width')), F(q[0].getAttribute('height'))];
-    if (o === null) size = madeSize(t, G, text, kind, opt);
+    if (o === null) size = madeSize(t, G, text, kind, opt, q[0]);
     else {
       o = o || {};
       if (F(o.w) > 0) size[0] = F(o.w);
@@ -3325,15 +3355,15 @@
   }
   function unit(t, id, value, opt) { return unitsAtFile(withText(respace(state(atGone(t, id, opt), id, value, 0, -0.5, opt, 'UnitOfInformation'), id, opt), id, value, opt), id, opt); }
   // after a unit of information is added, given a text or taken away, the writer writes every unit of the node again at
-  // its box (uBoxAt): each unit drawn at that size, its centre kept (an activity's unit, written as afUnitBox, aside)
+  // its box (fileIconSize: the map's usual unit size): each unit drawn at that size, its centre kept (an activity's unit, written as afUnitBox, aside)
   function unitsAtFile(t, id, opt) {
     if (!fileOf(opt)) return t;
     var G = gml(t, opt);
     if (!G.node[id] || actOf(G, id) != null) return t;
-    var n = labelsOf(G, id).icons.filter(function (q) { return q[1].kind === 'UnitOfInformation'; }).length;
+    var n = labelsOf(G, id).icons.filter(function (q) { return q[1].kind === 'UnitOfInformation'; }).length, M = mapIconSizes(G);   // M: the map's usual sizes before these units are written again (fileIconSize)
     for (var j = 0; j < n; j++) {
       G = gml(t, opt);
-      var q = labelsOf(G, id).icons.filter(function (x) { return x[1].kind === 'UnitOfInformation'; })[j], tx = q[1].text || '', want = [Math.max(3, tx.length) * 7, 15];
+      var q = labelsOf(G, id).icons.filter(function (x) { return x[1].kind === 'UnitOfInformation'; })[j], tx = q[1].text || '', want = fileIconSize(G, tx, 'UnitOfInformation', null, M);
       if (Math.abs(F(q[0].getAttribute('width')) - want[0]) < 1e-6 && Math.abs(F(q[0].getAttribute('height')) - want[1]) < 1e-6 && q[1].size && Math.abs(q[1].size[0] - want[0]) < 1e-6) continue;
       var r = svIcon(t, tx, opt, q[1].font ? F(q[1].font) : smallOf(t, id, opt, G), 'UnitOfInformation', q[1].look, want, q[1].tcol); t = r[1];
       var G2 = gml(t, opt), q2 = labelsOf(G2, id).icons.filter(function (x) { return x[1].kind === 'UnitOfInformation'; })[j], box = G2.node[id].box, T = new Tags(t, G2.doc);
