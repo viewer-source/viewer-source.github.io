@@ -126,6 +126,7 @@ import { liveOff, sizeOff } from './live.js';
       if (k === 'shape') return c !== 'compartment';   // a compartment's outline, Rectangle or Oval
       if (TAGS.test(c)) return !/^(label|font|tcol|bold|w|h|fill|line|width)$/.test(k);   // Font size as every named glyph (NAMED has tag and terminal)
       if (k === 'label' && procName(i)) return false;   // a process's name its file gives (Reactome's), shown, not typed (nameFixed)
+      if (k === 'font' && sbJs.GLT.test(c)) return false;   // AND, OR and NOT: their letters' size (sbgn_edit writes it as the gate's own font-size)
       if (k === 'label' || k === 'font' || k === 'tcol' || k === 'bold') return !sbJs.NAMED.test(c);   // a name's size, colour and bold where there is a name
       if (k === 'multimer') return !multiOk(i);   // as the menu's Make multimer
       if (k === 'ant') return !hubGroup(i) || sbAnts()[nodes2[i].id] == null;   // a process's or gate's antenna, once it has ports

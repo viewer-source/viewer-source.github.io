@@ -3675,6 +3675,7 @@
     if (k === "shape") return c !== "compartment";
     if (TAGS.test(c)) return !/^(label|font|tcol|bold|w|h|fill|line|width)$/.test(k);
     if (k === "label" && procName(i)) return false;
+    if (k === "font" && sbJs.GLT.test(c)) return false;
     if (k === "label" || k === "font" || k === "tcol" || k === "bold") return !sbJs.NAMED.test(c);
     if (k === "multimer") return !multiOk(i);
     if (k === "ant") return !hubGroup(i) || sbAnts()[nodes2[i].id] == null;
