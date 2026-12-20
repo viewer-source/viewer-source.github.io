@@ -4490,15 +4490,15 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
 
     // an end of a line moved by the keys, as a drag sets it: round a glyph or a node's fixed places (F.places) to the next
-    // place; on the ports' grid (portStep); else among the node's five places, from the centre to the side the arrow points to, from a side the
+    // place; on the ports' grid (portStep) by 1, Shift 10; else among the node's five places, from the centre to the side the arrow points to, from a side the
     // opposite arrow back to the centre, another to its side
     function portKey(pp, d, fine) {
       if (pp.hub) return;   // at a process's or gate's port: it goes with the process
       var e = edges2[pp.k], a = pp.end ? ['tx', 'ty'] : ['sx', 'sy'], b = bx(pp.n), u = [Math.sign(d[0]), Math.sign(d[1])];
       var off = [num(e.path, a[0]) || 0, num(e.path, a[1]) || 0], G = procSpots(pp) || hubSides(pp), N = G ? null : places(pp.n), S = G || (N && [[0, 0]].concat(N));
-      if (!S && !shared.F.fixedEnds) {   // plain arrows a step of the line step, Shift 1; the same key again goes on round the outline the same way
+      if (!S && !shared.F.fixedEnds) {   // plain arrows 1, Shift 10, as for nodes and bend points (the drag keeps the line step); the same key again goes on round the outline the same way
         var rn = pp.run, go = rn && rn.u + '' === u + '' && Math.abs(rn.to[0] - off[0]) < 0.01 && Math.abs(rn.to[1] - off[1]) < 0.01 ? rn.di : null;   // the run lives on the pressed end: a new press, undo or Esc ends it
-        var g2 = portStep(pp.n, off, u, fine ? 1 : lineStep(), go);
+        var g2 = portStep(pp.n, off, u, fine ? 10 : 1, go);
         pp.run = g2 && g2.di != null ? { u: u, di: g2.di, to: g2.to } : null;
         if (g2) setPort({ k: pp.k, end: pp.end, n: pp.n, to: g2.to }, true);
         return;

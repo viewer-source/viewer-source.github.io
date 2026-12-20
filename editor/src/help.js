@@ -37,7 +37,7 @@ import { box, on } from './core.js';
           ['Click a state variable already selected', 'types its text in place (P, P@S505)', 'SBGN-ML'],
           ['Alt held while dragging or resizing', 'no snapping: any place, any size', 'all'],
           ['Esc during a drag', 'puts it back: nothing moved, resized, bent or made', 'all'],
-          ['Click a line\u2019s end square, then arrow keys', 'moves its port round the node\u2019s outline', 'all'],
+          ['Click a line\u2019s end square, then arrow keys', 'moves its port by 1, with Shift by 10, round the node\u2019s outline or inside it (a CellDesigner line\u2019s end steps among its fixed places)', 'all'],
           ['Click a state variable, then arrow keys', 'moves it round the node\u2019s outline', 'SBGN-ML, CellDesigner'],
           ['Right click on a line', 'adds a bend point there, or removes the one clicked', 'all'],
           ['Right click on empty space', 'Remove all bend points, Snap map to grid, Repack all complexes; Save changes while the changes are in this browser only', 'all'],

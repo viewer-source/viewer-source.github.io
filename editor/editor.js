@@ -24658,7 +24658,7 @@
         ["Click a state variable already selected", "types its text in place (P, P@S505)", "SBGN-ML"],
         ["Alt held while dragging or resizing", "no snapping: any place, any size", "all"],
         ["Esc during a drag", "puts it back: nothing moved, resized, bent or made", "all"],
-        ["Click a line\u2019s end square, then arrow keys", "moves its port round the node\u2019s outline", "all"],
+        ["Click a line\u2019s end square, then arrow keys", "moves its port by 1, with Shift by 10, round the node\u2019s outline or inside it (a CellDesigner line\u2019s end steps among its fixed places)", "all"],
         ["Click a state variable, then arrow keys", "moves it round the node\u2019s outline", "SBGN-ML, CellDesigner"],
         ["Right click on a line", "adds a bend point there, or removes the one clicked", "all"],
         ["Right click on empty space", "Remove all bend points, Snap map to grid, Repack all complexes; Save changes while the changes are in this browser only", "all"],
@@ -32194,7 +32194,7 @@
     var off2 = [num(e.path, a[0]) || 0, num(e.path, a[1]) || 0], G2 = procSpots(pp) || hubSides(pp), N = G2 ? null : places2(pp.n), S = G2 || N && [[0, 0]].concat(N);
     if (!S && !shared.F.fixedEnds) {
       var rn = pp.run, go = rn && rn.u + "" === u + "" && Math.abs(rn.to[0] - off2[0]) < 0.01 && Math.abs(rn.to[1] - off2[1]) < 0.01 ? rn.di : null;
-      var g2 = portStep(pp.n, off2, u, fine ? 1 : lineStep(), go);
+      var g2 = portStep(pp.n, off2, u, fine ? 10 : 1, go);
       pp.run = g2 && g2.di != null ? { u, di: g2.di, to: g2.to } : null;
       if (g2) setPort({ k: pp.k, end: pp.end, n: pp.n, to: g2.to }, true);
       return;

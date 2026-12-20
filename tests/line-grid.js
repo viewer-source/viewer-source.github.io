@@ -1,16 +1,19 @@
 // Line grid in the browser (core.js lineStep, portStep, gridSpot): ports and bend points step by the line grid that
 // follows Grid size (Grid size 8: 4, 16: 8, 10: 5), set in this browser before the page loads with Snap to grid on.
 // Glycolysis (GraphML): the longest line selected, its source end clicked (the end the keys move), Left pressed three
-// times: each press after the first moves the port (sx, sy in the file, the offset from the node's centre) by the step,
-// to a place on the step's lattice, and the end then dragged a few px with Snap on lands on the lattice in x and y; a bend point made by dragging the line with Snap on lands on the lattice (y:Point x
+// times: each press after the first moves the port (sx, sy in the file, the offset from the node's centre) by 1, as nodes
+// and bend points (the keys for precision, the drag for the step); Shift with Left then takes it to
+// the next multiple of 10, at most 10 away; and the end then dragged a few px with Snap on lands on the lattice in x and y; a bend point made by dragging the line with Snap on lands on the lattice (y:Point x
 // and y multiples of the step); the arrow keys on that bend point move it by 1, Shift 10, as nodes (as designed, not the
 // step). Testing Glycolysis (SBGN-ML): the same port presses, measured on screen by the four marks round the end (map
 // units from the bend point's Shift move of 10), and the bend point made by a drag on the lattice (the arc's next point
 // in the file). CellDesigner maps have no line grid (F.fixedEnds, celldesigner.js), not tested here. Nothing is saved (no token). No script error.
-//   node tests/line-grid.js [base address]
+//   node tests/line-grid.js [base address] [--local]   (--local: the working tree's editor routed in)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
-var base = process.argv[2] || 'https://viewer-source.github.io/';
+var path = require('path'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
+var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
+var base = args[0] || 'https://viewer-source.github.io/', ed = local ? editorNow(here) : null;
 var STEPS = [[8, 4], [16, 8], [10, 5]];
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
@@ -21,6 +24,7 @@ var STEPS = [[8, 4], [16, 8], [10, 5]];
     var g = G[0], st = G[1], tag = h + ', Grid size ' + g;
     var page = await b.newPage({ viewport: { width: 1400, height: 900 } });
     page.on('pageerror', function (e) { errs.push(e.message); });
+    if (local) await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
     await page.addInitScript(function (g) { try { localStorage.setItem('atlas-edit-grid', JSON.stringify({ shown: true, snap: true, step: g })); } catch (e) {} }, g);
     var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
     var lineAt = function (id, at) { return page.evaluate(function (a) {   // a point at share a[1] along the line's longest drawn part, on screen
@@ -61,17 +65,17 @@ var STEPS = [[8, 4], [16, 8], [10, 5]];
     await page.mouse.click(end[0], end[1]); await page.waitForTimeout(500);
     var g0 = await geo(), p0 = await partAt(), ps = [p0], gs = [g0];
     ok(tag + ': its end clicked, the four marks round it', !!p0);
-    for (var j = 0; j < 3; j++) { await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(900); ps.push(await partAt()); gs.push(await geo()); }
+    for (var j = 0; j < 4; j++) { await page.keyboard.press(j < 3 ? 'ArrowLeft' : 'Shift+ArrowLeft'); await page.waitForTimeout(900); ps.push(await partAt()); gs.push(await geo()); }
     if (/graphml/.test(h)) {
       var ch = gs.slice(1).map(function (G2, j) { return changed(gs[j], G2); });
       var xs = ch.map(function (c) { return c.length === 1 ? c[0][1].port : null; });
       var d1 = ch[1].length === 1 ? Math.hypot(ch[1][0][1].port[0] - ch[1][0][0].port[0], ch[1][0][1].port[1] - ch[1][0][0].port[1]) + Math.hypot(ch[1][0][1].port[2] - ch[1][0][0].port[2], ch[1][0][1].port[3] - ch[1][0][0].port[3]) : null;
       var d2 = ch[2].length === 1 ? Math.hypot(ch[2][0][1].port[0] - ch[2][0][0].port[0], ch[2][0][1].port[1] - ch[2][0][0].port[1]) + Math.hypot(ch[2][0][1].port[2] - ch[2][0][0].port[2], ch[2][0][1].port[3] - ch[2][0][0].port[3]) : null;
-      ok(tag + ': Left, the second and third presses each move the port by ' + st, d1 != null && near(d1, st) && d2 != null && near(d2, st), JSON.stringify(ch.map(function (c) { return c.map(function (q) { return [q[0].port, q[1].port]; }); })));
-      var c3 = ch[2][0], xi = c3 && (c3[1].port[0] !== c3[0].port[0] ? 0 : 2), xv = c3 ? c3[1].port[xi] : null;
-      ok(tag + ': the port moved along x, on the lattice of ' + st + ' (' + xv + ')', xv != null && onLat(xv, st), JSON.stringify(c3));
+      ok(tag + ': Left, the second and third presses each move the port by 1', d1 != null && near(d1, 1) && d2 != null && near(d2, 1), JSON.stringify(ch.map(function (c) { return c.map(function (q) { return [q[0].port, q[1].port]; }); })));
+      var c3 = ch[3] && ch[3][0], xi = c3 && (c3[1].port[0] !== c3[0].port[0] ? 0 : 2), xv = c3 ? c3[1].port[xi] : null, dx3 = c3 ? c3[0].port[xi] - xv : null;
+      ok(tag + ': Shift with Left, the port moved along x to a multiple of 10, at most 10 (' + xv + ')', xv != null && onLat(xv, 10) && dx3 > 0.01 && dx3 <= 10.02, JSON.stringify(c3));
       // the end dragged a little inside its node, Snap on: lands on the lattice in x and y
-      var pe = ps[3], G3 = gs[3];
+      var pe = ps[4], G3 = gs[4];
       if (pe) {
         await page.mouse.move(pe[0], pe[1]); await page.mouse.down(); await page.mouse.move(pe[0] + 3, pe[1] + 2, { steps: 3 }); await page.mouse.move(pe[0] + 7, pe[1] + 5, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(1500);
         var cd2 = changed(G3, await geo()), pp = cd2.length === 1 ? cd2[0][1].port : null, pv = pp && [pp[xi], pp[xi + 1]];
@@ -100,7 +104,7 @@ var STEPS = [[8, 4], [16, 8], [10, 5]];
       ok(tag + ': Shift with Down moves it by 10', !!m3 && !!moved && near(m3[1] - moved[1], 10) && near(m3[0], moved[0]), JSON.stringify([moved, m3]));
       if (portMoves && s2 && s3) {   // the end's moves on screen in map units, the unit from the bend point's 10
         var unit = Math.abs(s3[1] - s2[1]) / 10, dd = portMoves.slice(1).map(function (p, j) { return p && portMoves[j] ? Math.hypot(p[0] - portMoves[j][0], p[1] - portMoves[j][1]) / unit : null; });
-        ok(tag + ': Left, the second and third presses each move the end by ' + st + ' (' + dd.map(function (v) { return v == null ? '-' : v.toFixed(2); }).join(', ') + ')', dd[1] != null && near(dd[1], st, 0.15) && near(dd[2], st, 0.15));
+        ok(tag + ': Left, the second and third presses each move the end by 1 (' + dd.map(function (v) { return v == null ? '-' : v.toFixed(2); }).join(', ') + ')', dd[1] != null && near(dd[1], 1, 0.15) && near(dd[2], 1, 0.15));
       }
     }
     await page.close();

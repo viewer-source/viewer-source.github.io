@@ -45,7 +45,9 @@ ok('circle, inside (5,15), Down (meets the outline)', run('sm', [5, 15], [D]), '
 ok('protein, top, Right x8 then the corner', run('pr', [0, -20], [R, R, R, R, R, R, R, R, R]), '5,-20 10,-20 15,-20 20,-20 25,-20 30,-20 35,-20 38.75,-18.75 40,-15');
 ok('protein, corner, Down x2 onto the side', run('pr', [38.75, -18.75], [D, D, D]), '40,-15 40,-10 40,-5');
 ok('protein, right side to the bottom corner', run('pr', [40, 10], [D, D, D]), '40,15 38.75,18.75 35,20');
-ok('protein, top, Shift: 1 px', run('pr', [0, -20], [R, R], 1), '1,-20 2,-20');
+ok('protein, top, a plain arrow (step 1): 1 px', run('pr', [0, -20], [R, R], 1), '1,-20 2,-20');
+ok('protein, off the lattice, Shift (step 10): to the next 10', run('pr', [3, -20], [R, R], 10), '10,-20 20,-20');
+ok('circle, top, step 1: fourteen presses of 1, the fifteenth to the 45 degree point, the sixteenth on round by 1 in y', run('sm', [0, -20], Array(16).fill(R), 1).split(' ').slice(13).join(' '), '14,-14.28 14.14,-14.14 14.28,-14');
 ok('protein, centre, Up x5', run('pr', [0, 0], [U, U, U, U, U]), '0,-5 0,-10 0,-15 0,-20 stop');
 ok('protein 83 by 43: the side reached', (shapes.p2 = { sh: shapes.pr.sh, w: 83, h: 43 }, run('p2', [35, 0], [R, R])), '40,0 41.5,0');
 ok('protein 83 by 43: inward from the top', run('p2', [0, -21.5], [D]), '0,-20');
