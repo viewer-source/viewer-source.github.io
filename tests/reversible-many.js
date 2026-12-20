@@ -5,7 +5,7 @@
 // step. A process and a molecule selected: no Reversible. CellDesigner (ACLY): two reactions selected by their main
 // lines, the same tick box both ways and its undo; the right-click of one main line turns both. No script error.
 //   node tests/reversible-many.js [viewer folder: its editor and renderers served in place of the page's]
-var mapAddr = require('./lib/map-id.js');
+var mapAddr = require('./lib/map-id.js'), OM = require('./lib/open-map.js');   // ACLY from the test set (kept-for-tests), added as a person adds a file
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), { DOMParser } = require('@xmldom/xmldom');
 var local = process.argv[2];
@@ -30,7 +30,7 @@ var local = process.argv[2];
     return items;
   };
   var open = async function (url) {
-    await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
+    await page.goto(await OM.url(page, url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
     if (!(await page.$('#m2-editwin [data-make]:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin [data-make]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
   };

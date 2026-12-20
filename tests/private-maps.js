@@ -224,10 +224,12 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var r7 = await rows(page);
   ok('7. its new name shown', r7.some(function (x) { return x.id === changedOne && x.name === 'Private three renamed'; }), JSON.stringify(r7.filter(function (x) { return /^priv-/.test(x.id); })));
   // 7b. an address naming a private map, after a reload
-  await page.goto(await mapAddr.url(base + '#priv-two'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(8000);
+  // published at 6, so it has its short ID, the only address the page reads for it (book/map-identity.md, The address is the ID alone)
+  var id7 = (/^map-id: "([0-9a-z]{6})"$/m.exec(R('data').files['maps/priv-two.md'] || '') || [])[1], a7 = '#' + (id7 || 'priv-two');
+  await page.goto(base + a7, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(8000);
   var h7 = await page.evaluate(function () { return location.hash; });
   var pic7 = await page.evaluate(function () { return Array.prototype.some.call(document.querySelectorAll('img'), function (x) { return x.src.indexOf('blob:') === 0 && /priv-two\.svg/.test(x.src) && x.getBoundingClientRect().width > 200; }); });
-  ok('7. #priv-two after a reload: that map shown', h7 === '#priv-two' && pic7, h7);
+  ok('7. #priv-two by its ID after a reload: that map shown', !!id7 && h7 === a7 && pic7, a7 + ' ' + h7);
   // 8. Disconnect
   await page.evaluate(function () { var t = document.querySelector('#m2-ed-gh-off'); if (t) t.click(); });
   await page.waitForTimeout(800);
@@ -248,7 +250,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   refuseData = true;
   await page2.reload({ waitUntil: 'load' }); await page2.waitForTimeout(6000);
   ok('8. a token refused at load: the private maps out of this browser', (await stored(page2)) === null, JSON.stringify(await stored(page2)));
-  ok('8. and out of the list', !(await rows(page2)).some(function (x) { return /^priv-/.test(x.id) && x.tag !== 'public'; }));
+  ok('8. and out of the list', !(await rows(page2)).some(function (x) { return /^priv-/.test(x.id) && x.tag !== 'public'; }), JSON.stringify((await rows(page2)).filter(function (x) { return /^priv-/.test(x.id); })));
   refuseData = false;
   await page2.context().close();
   await page.context().close();

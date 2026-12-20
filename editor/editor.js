@@ -18502,13 +18502,14 @@
   function privRead() {
     if (!privOn()) return privOff(false);
     if (privRun) return privRun;
-    var kept = V.draftDo("readonly", function(st) {
+    var refused = false, kept = V.draftDo("readonly", function(st) {
       return st.get(PRIV_KEY);
     }, "folder").catch(function() {
       return null;
     });
     var list3 = api("/contents/maps?ref=main").then(function(r) {
       if (r.status === 401 || r.status === 403) {
+        refused = true;
         privOff(true);
         throw new Error("refused");
       }
@@ -18521,7 +18522,7 @@
     });
     kept.then(function(k) {
       var ks = k && k.maps, ids = ks ? Object.keys(ks) : [];
-      if (privShown || !ids.length || !privOn() || ids.some(function(id) {
+      if (refused || privShown || !ids.length || !privOn() || ids.some(function(id) {
         return !ks[id].checked;
       })) return;
       privShow(ks, false, 0);

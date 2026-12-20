@@ -4147,9 +4147,9 @@ import Places from '../../places.js';
     function privRead() {   // the data repository's maps into the list; the run under way given to a second caller
       if (!privOn()) return privOff(false);
       if (privRun) return privRun;
-      var kept = V.draftDo('readonly', function (st) { return st.get(PRIV_KEY); }, 'folder').catch(function () { return null; });
+      var refused = false, kept = V.draftDo('readonly', function (st) { return st.get(PRIV_KEY); }, 'folder').catch(function () { return null; });
       var list = api('/contents/maps?ref=main').then(function (r) {
-        if (r.status === 401 || r.status === 403) { privOff(true); throw new Error('refused'); }   // a token GitHub no longer takes: nothing private kept here
+        if (r.status === 401 || r.status === 403) { refused = true; privOff(true); throw new Error('refused'); }   // a token GitHub no longer takes: nothing private kept here
         return ghJson(r);
       });
       var clicks = api('/contents/atlas-data?ref=click-data').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });   // none before the first build that wrote it
@@ -4157,7 +4157,7 @@ import Places from '../../places.js';
       // so a reload has the owner's list in its place without waiting for GitHub; only drawings checked against their sha
       kept.then(function (k) {
         var ks = k && k.maps, ids = ks ? Object.keys(ks) : [];
-        if (privShown || !ids.length || !privOn() || ids.some(function (id) { return !ks[id].checked; })) return;
+        if (refused || privShown || !ids.length || !privOn() || ids.some(function (id) { return !ks[id].checked; })) return;   // refused: GitHub answered first, the kept maps already let go
         privShow(ks, false, 0);
       });
       var p = privRun = Promise.all([list, kept, clicks]).then(function (x) {
