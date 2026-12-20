@@ -2017,6 +2017,72 @@
     if ((pl ? ownText(pl).trim() : null) !== lt) P['SBGN unit look'] = lt;
     return Object.keys(P).length ? setProps(t, id, P, opt) : t;
   }
+  // ---------- Standard sizes (the map's right-click, empty space): the whole map at the protein scale ----------
+  //   standardSizes(t) -> { text, f }: every place, size, bend point and circle times f, so that the map's macromolecules
+  //   (the median height; else its biological activities', else its simple chemicals') are 40 high, the editor's own
+  //   80 by 40, for which its corners, cuts and heads are made (book/samples.md, Placement). Fonts times f, as whole
+  //   numbers. Line and border widths in the map's styles: 2 where the commonest width times f is 1.5 or more, else 1; a
+  //   width 2.5 times the commonest or more (a compartment's, a thick phenotype border) keeps its weight, times f, as a
+  //   whole number. Every state variable and unit of information at the size a new one gets on the map (fileIconSize, the
+  //   map's commonest after the scaling), its centre kept; an activity's unit where the editor draws it (afUnitBox), its
+  //   own look kept. f 1 for a map with none of the three kinds. The text unchanged when nothing changes
+  var STD_H = 40;
+  function standardSizes(t, opt) {
+    var S = sbgn(t, opt), all = S.doc.getElementsByTagName('*'), T = new Tags(t, S.doc), r2 = function (v) { return Math.round(v * 100) / 100; };
+    var cls = function (el) { return (el.getAttribute('class') || '').replace(/ multimer$/, ''); };
+    var gl = Array.prototype.filter.call(all, function (el) { return el.localName === 'glyph' && el.namespaceURI === S.doc.documentElement.namespaceURI; });   // every map's (a file may hold several)
+    var hs = function (k) { return gl.filter(function (el) { return cls(el) === k; }).map(function (el) { var b = kid(el, 'bbox'); return b ? F(b.getAttribute('h')) : 0; }).filter(function (h) { return h > 0; }).sort(function (a, b) { return a - b; }); };
+    var H = [hs('macromolecule'), hs('biological activity'), hs('simple chemical')].filter(function (a) { return a.length; })[0];
+    var med = H ? (H.length % 2 ? H[(H.length - 1) / 2] : (H[H.length / 2 - 1] + H[H.length / 2]) / 2) : STD_H, f = STD_H / med;
+    if (Math.abs(f - 1) < 0.001) f = 1;   // already at the scale (its numbers rounded when written)
+    var set = function (el, k, v) { if (el.getAttribute(k) !== v) T.set(el, k, v); };
+    // state variables and units of information: their boxes worked out at the scaled places first (own), set once below
+    var B = function (el) { var b = kid(el, 'bbox'); return b ? ['x', 'y', 'w', 'h'].map(function (k) { return F(num(F(b.getAttribute(k)) * f)); }) : null; };   // as written
+    var svs = [], us = [], acts = [], own = new Map();
+    gl.forEach(function (el) {
+      var u0 = cls(el) === 'biological activity' ? kids(el, 'glyph').filter(function (c) { return c.getAttribute('class') === 'unit of information'; })[0] : null;
+      kids(el, 'glyph').forEach(function (c) {
+        var k = c.getAttribute('class'), b = B(c);
+        if (!b || !(b[2] > 0 && b[3] > 0)) return;
+        if (c === u0) acts.push([c, el]);
+        else if (k === 'state variable') { var st = kid(c, 'state'); svs.push([c, b, st ? svText(st.getAttribute('value'), st.getAttribute('variable')) : '']); }
+        else if (k === 'unit of information') us.push([c, b, unitText(c)]);
+      });
+    });
+    // one height for every state variable and one for every unit (the commonest); a circle (a text of up to two
+    // characters) the commonest circle's shape at that height, a longer text its width from its text (fileIconSize's rule)
+    var top = function (L) { var c = {}, best = null; L.forEach(function (v) { c[v] = (c[v] || 0) + 1; if (best == null || c[v] > c[best]) best = v; }); return best; };
+    var short = function (q) { return Array.from(q[2]).length <= 2; };
+    var svH = top(svs.map(function (q) { return r2(q[1][3]); })), uH = top(us.map(function (q) { return r2(q[1][3]); }));
+    svH = svH != null ? Number(svH) : 15; uH = uH != null ? Number(uH) : 15;
+    var sh = top(svs.filter(short).map(function (q) { return r2(q[1][2] / q[1][3] * 1000) / 1000; })), texts = svs.map(function (q) { return q[2]; });
+    var at = function (c, b, w, h) { own.set(kid(c, 'bbox'), [b[0] + b[2] / 2 - w / 2, b[1] + b[3] / 2 - h / 2, w, h]); };
+    svs.forEach(function (q) { at(q[0], q[1], short(q) && sh != null ? r2(Number(sh) * svH) : r2(stateWidth(texts, q[2]) * svH / 18), svH); });
+    us.forEach(function (q) { at(q[0], q[1], r2(Math.max(3, q[2].length) * 7 * uH / 15), uH); });
+    acts.forEach(function (q) { var a = B(q[1]), z = a && afUnitBox(a, fileUnit(q[1]), unitText(q[0])); if (z) own.set(kid(q[0], 'bbox'), z); });
+    // every place and size times f
+    var times = function (el, ks) { ks.forEach(function (k) { var a = el.getAttribute(k); if (a == null || a === '' || /%/.test(a) || !isFinite(F(a))) return; set(el, k, num(F(a) * f)); }); };
+    var ns = S.doc.documentElement.namespaceURI, DRW_SCALED = { circle: ['cx', 'cy', 'r'], background: ['x', 'y', 'w', 'h'] };
+    Array.prototype.forEach.call(all, function (el) {
+      var n = el.localName;
+      if (n === 'bbox' && own.has(el)) own.get(el).forEach(function (v, j) { set(el, 'xywh'[j], num(v)); });
+      else if (n === 'bbox') times(el, ['x', 'y', 'w', 'h']);
+      else if (/^(start|end|next|point|port)$/.test(n) && el.namespaceURI === ns) times(el, ['x', 'y']);
+      else if (el.namespaceURI === DRW && DRW_SCALED[n]) times(el, DRW_SCALED[n]);
+    });
+    // the styles' widths and fonts (SBML Render's names, and the camel-case ones some tools write)
+    var gs = Array.prototype.filter.call(all, function (el) { return el.localName === 'g' && el.parentNode && el.parentNode.localName === 'style'; });
+    var WS = ['stroke-width', 'strokeWidth'], FS = ['font-size', 'fontSize'];   // a tool may write both names on one g: each set
+    var first = function (g, ks) { for (var i = 0; i < ks.length; i++) if (anode(g, ks[i])) return F(av(g, ks[i])); return null; };
+    var cnt = {}, main = null;
+    gs.forEach(function (g) { var w = first(g, WS); if (w > 0) { cnt[w] = (cnt[w] || 0) + 1; if (main == null || cnt[w] > cnt[main]) main = w; } });
+    var lw = main != null && main * f >= 1.5 ? 2 : 1;
+    gs.forEach(function (g) {
+      WS.forEach(function (k) { var a = anode(g, k), w = a && F(a.value); if (w > 0) set(g, a.name, String(w >= 2.5 * main ? Math.max(1, Math.round(w * f)) : lw)); });
+      FS.forEach(function (k) { var a = anode(g, k), v = a && F(a.value); if (v > 0) set(g, a.name, String(Math.max(1, Math.round(v * f)))); });
+    });
+    return { text: T.text(), f: f };
+  }
   // the writer's part: for one glyph's icons in the file's order ([id, its icon (write0's iconsOf), kind, the file's
   // element or null for a new one]), the look each is drawn with in the editor set into looks wherever the reader would
   // draw the file otherwise. The reader takes an icon's own style, else the glyph's icons' text size (the first icon
@@ -5440,7 +5506,7 @@
 
   function flat(f) { return f && f.indexOf('>') > 0 ? middle.apply(null, f.split('>')) : f; }   // one colour for a look's fill: a gradient's middle
   var api = { imagesOf: imagesOf, graphmlBackground: graphmlBackground, backgroundIn: backgroundIn, setImage: setImage, iconsBack: iconsBack, iconsFrom: iconsFrom, newIconSize: newIconSize, tipOf: tipOf, outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadLive: beadLive, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, clipCircles: clipCircles, pasteCircles: pasteCircles, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
-              unit: unit, unitValue: unitValue, iconProps: iconProps, iconPropsOf: iconPropsOf, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
+              unit: unit, unitValue: unitValue, iconProps: iconProps, iconPropsOf: iconPropsOf, standardSizes: standardSizes, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,

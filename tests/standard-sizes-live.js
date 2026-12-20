@@ -1,0 +1,85 @@
+// Standard sizes on the map's right-click (empty map space, SBGN-ML maps in Full editing), in the browser on maps added
+// as a reader adds them (Add map from file): offered after the map's tools, one step; the saved file sbgn_edit's
+// standardSizes of the file (macromolecules 40 high); the map looks the same on screen just after (a node's box on screen
+// kept within 2 px), after Cmd+Z (the file back byte for byte) and after Cmd+Shift+Z (the step's file byte for byte); not
+// offered on a CellDesigner or GraphML map.
+//   node tests/standard-sizes-live.js <the site's data folder> [base address] [--local]   (--local: this tree's editor and renderers)
+require('./lib/side-left.js');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var args = process.argv.slice(2), local = args.indexOf('--local') >= 0;
+args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
+var data = args[0], base = args[1] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..'), bad = 0;
+if (!data) { console.log('usage: node tests/standard-sizes-live.js <the site\'s data folder> [base] [--local]'); process.exit(2); }
+var ok = function (w, v, m) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + w + (v ? '' : '  ' + (m || ''))); };
+var MOD = process.platform === 'darwin' ? 'Meta' : 'Control', ITEM = 'Standard sizes';
+var se = require(path.join(here, 'renderers/converter/sbgn_edit.js')), DP = require('@xmldom/xmldom').DOMParser;
+var SB = ['maps/sample-glycolysis.sbgn', 'maps/sample-camkii-af.sbgn'], NOT = ['maps/acly-celldesigner.xml', 'maps/acly-graphml.graphml'];
+(async function () {
+  var b = await chromium.launch(), page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage(), errs = [];
+  page.setDefaultTimeout(60000);
+  page.on('pageerror', function (e) { errs.push(e.message); }); page.on('dialog', function (d) { d.dismiss(); });
+  if (local) {
+    var ed = require('./editor-now.js')(here);
+    await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
+    await page.route(/\/renderers\/(converter|yrender|layout|cdrender)\/[a-z_]+\.js/, function (r) {
+      var f = path.join(here, 'renderers', /\/renderers\/(.+\.js)/.exec(new URL(r.request().url()).pathname)[1]);
+      if (fs.existsSync(f)) r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(f, 'utf8') }); else r.continue();
+    });
+  }
+  await page.goto(base, { waitUntil: 'load' }); await page.evaluate(function () { localStorage.clear(); }); await page.reload({ waitUntil: 'load' });
+  await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' }); await page.waitForTimeout(2500);
+  var now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n ? [n.text, n.ed] : null; }); };
+  var settle = async function () { await page.waitForTimeout(1200); var a = await now(); for (var i = 0; i < 20; i++) { await page.waitForTimeout(500); var c = await now(); if (c[0] === a[0] && c[1] === a[1]) return c; a = c; } return a; };
+  var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(400);
+    return page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim(); }); }); };
+  var open = async function (m) {
+    var was = await page.evaluate(function () { return location.hash; });
+    if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1200); }
+    await page.setInputFiles('input[type=file][accept*=".sbgn"]', path.join(data, m));
+    await page.waitForFunction(function (was) { return location.hash.indexOf('#mine') === 0 && location.hash !== was; }, was, { polling: 200 });
+    await page.waitForTimeout(1500); await page.keyboard.press('e');
+    await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
+    var vr = await page.evaluate(function () { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }), spots = [];
+    for (var gx = 0.05; gx < 1; gx += 0.15) for (var gy = 0.06; gy < 1; gy += 0.15) spots.push([vr[0] + vr[2] * gx, vr[1] + vr[3] * gy]);
+    for (var p of spots) { var L = await menuAt(p); if (L.some(function (x) { return x.indexOf('Snap map to grid') === 0; })) return L; }
+    return null;
+  };
+  var seen = function (id) { return page.evaluate(function (id) { var g = document.querySelector('#m2-img [data-n="' + id + '"]'); if (!g) return null; var r = g.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }, id); };
+  var same = function (a, c) { return !!a && !!c && a.every(function (v, j) { return Math.abs(v - c[j]) <= 2; }); };
+  for (var m of SB) {
+    var name = path.basename(m);
+    if (!fs.existsSync(path.join(data, m))) { console.log('skip  ' + name + ' (not in the data folder)'); continue; }
+    var L = await open(m);
+    if (!L) { ok(name + ': empty map space found for the right-click', false); continue; }
+    var at = L.indexOf(ITEM);
+    ok(name + ': ' + ITEM + ' offered, after the map\'s tools', at > L.indexOf('Snap to grid') && at > L.indexOf('Repack all complexes'), L.join(' | '));
+    if (at < 0) continue;
+    var t0 = await settle(), want = se.standardSizes(t0[0], { DOMParser: DP });
+    var node = await page.evaluate(function () {   // a node well inside the view, its box measured before and after
+      var v = document.getElementById('m2-view').getBoundingClientRect(), best = null;
+      Array.prototype.forEach.call(document.querySelectorAll('#m2-img [data-n]'), function (g) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.left > v.left + 60 && r.top > v.top + 60 && r.right < v.right - 60 && r.bottom < v.bottom - 60 && !best) best = g.getAttribute('data-n'); });
+      return best; });
+    var s0 = node && await seen(node);
+    await page.evaluate(function (w) { var x = Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), function (q) { return q.textContent.trim() === w; }); x.click(); }, ITEM);
+    var t1 = await settle(), s1 = node && await seen(node);
+    ok(name + ': the saved file is standardSizes of the file (f ' + want.f.toFixed(3) + ')', t1[0] === want.text);
+    ok(name + ': the map looks the same on screen just after (' + node + ')', same(s0, s1), JSON.stringify([s0, s1]));
+    await page.keyboard.press(MOD + '+z'); var t2 = await settle(), s2 = node && await seen(node);
+    ok(name + ': undone, the file back byte for byte', t2[0] === t0[0] && t2[1] === t0[1]);
+    ok(name + ': and the map the same on screen', same(s0, s2), JSON.stringify([s0, s2]));
+    await page.keyboard.press(MOD + '+Shift+z'); var t3 = await settle(), s3 = node && await seen(node);
+    ok(name + ': redone, the step\'s file byte for byte', t3[0] === t1[0] && t3[1] === t1[1], t3[0] === t1[0] ? 'editor form differs' : 'saved form differs');
+    ok(name + ': and the map the same on screen', same(s0, s3), JSON.stringify([s0, s3]));
+    var said = await page.evaluate(function () { return window.m2Messages ? window.m2Messages.list().slice(-3).map(function (e) { return e.text; }).join(' | ') : ''; });
+    ok(name + ': nothing said wrong', !/Not changed|Not done|Not drawn/.test(said), said);
+  }
+  for (var m2 of NOT) {
+    if (!fs.existsSync(path.join(data, m2))) { console.log('skip  ' + path.basename(m2) + ' (not in the data folder)'); continue; }
+    var L2 = await open(m2);
+    ok(path.basename(m2) + ': ' + ITEM + ' not offered', !!L2 && L2.indexOf(ITEM) < 0, L2 ? L2.join(' | ') : 'no empty space found');
+  }
+  ok('no page errors', !errs.length, errs.slice(0, 3).join(' | '));
+  await b.close();
+  console.log(bad ? bad + ' wrong' : 'all ok');
+  process.exit(bad ? 1 : 0);
+})().catch(function (e) { console.log('ERROR ' + (e && e.stack || e)); process.exit(1); });

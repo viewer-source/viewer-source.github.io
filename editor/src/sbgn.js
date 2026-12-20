@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { commit, drag, layout, paint, parse, render, setText, src, srcEd, warn } from './core.js';
+import { commit, drag, full, layout, paint, parse, render, scaleView, setText, src, srcEd, warn } from './core.js';
 import { liveY, yr } from './drawing.js';
 import { sbJs, sbScript, sbpy } from './engines.js';
 import { sbJoinEnds } from './sbjoin.js';
@@ -393,8 +393,30 @@ import { sbJoinEnds } from './sbjoin.js';
       if (f2 === s) return;
       sb.base = f2; shared.sbLast = null; setText(sbJs.graphml(f2, shared.text)); parse();
     }
+    // Standard sizes, on empty map space in Full editing (core.js m2EditMapItems): the whole map at the protein scale,
+    // its icons at the map's size, its widths and fonts whole numbers (sbgn_edit standardSizes), one undo step; the zoom
+    // follows, so the view looks the same just after (core.js scaleView). The new file is opened as a file is (the
+    // reader's GraphML of it, then opened()), so what the reader works out from the map's scale (the font of a glyph with
+    // no style of its own) is as a reopening shows it; that GraphML is the map's base from then on (sb.g0; an undo leaves it, as the base serves only a draft's reading).
+    // Nothing said when nothing changes
+    function stdItems() { return full() && sitesOk() && sbJs.standardSizes ? [['Standard sizes', stdSizes]] : []; }
+    function stdSizes() {
+      var sb = shared.sb, s = srcEd(), m0 = V.current, r;
+      try { r = sbJs.standardSizes(s); } catch (err) { warn('Not changed (' + (err && err.message || err) + ').'); return Promise.resolve(false); }
+      if (r.text === s) return Promise.resolve(false);
+      var still = function () { return V.current === m0 && shared.sb === sb && srcEd() === s; };   // the map left or changed meanwhile: nothing done
+      var g1;
+      return sbReader(r.text).then(function () { if (!still()) return null; g1 = sbOwn(r.text); return opened(r.text, g1); }).then(function (o) {
+        if (!o || !still()) return false;
+        var g0 = shared.text;
+        if (!commit(o.g, { name: 'standard sizes', write: function () { sb.base = o.t; sb.g0 = g1; shared.sbLast = null; setText(o.g); } })) return false;
+        scaleView(g0, shared.text, r.f);
+        return true;
+      }).catch(function (err) { warn('Not changed (' + (err && err.message || err) + ').'); return false; });
+    }
     function sbFormat() {
       return { name: 'sb', load: yr, engineCd: false, now: sbFile, nowEd: sbNow, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, sbgnLook: true, stacks: true, insets: true, get fileType() { return shared.sb && isSbml(shared.sb.base) ? { description: 'SBML', accept: { 'application/xml': ['.sbml', '.xml'] } } : { description: 'SBGN-ML', accept: { 'application/xml': ['.sbgn', '.nwt'] } }; }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
+        mapItems: stdItems,   // empty map space's items of its own (core.js m2EditMapItems): Standard sizes
         ports: sbNow,   // the file whose ports give a process's in and out sides (sbgn_edit revSides), for Put on line as for Make reversible
         beads: function () { return !!shared.sb && isSb(shared.sb.base || ''); },   // a process put on its line (Process on its line, experimental; core.js m2EditTurn), kept in its glyph's extension (sbgn_edit beadsOut); not an SBML layout's
         bends: function () { return !!shared.sb && isSb(shared.sb.base || ''); },   // a line's bends, kept in the arc's extension (sbgn_edit bendsOut); not an SBML layout's

@@ -1604,8 +1604,8 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var t;
       try { t = take(from); } catch (e) { from.length = 0; from.rb = []; from.ts = []; tookShift = null; warn('Undo history lost.'); return; }
       clearTimeout(timer); keyDue = null; keyRun = null;   // the keys' run undone: nothing settled on top of it
-      var was = undoText(), selN = shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }), selE = shared.selE.map(function (k) { return edges2[k] && edges2[k].id; });
-      step(to, was); setText(fromUndo(t)); shared.lastChange = { name: from === undo ? 'undo' : 'redo', ids: [] }; nudgeAt = 0; shared.cdGate = null; parse(true); keptFrame = shared.text; shared.selP = []; shared.part = null; shared.svSel = null;   // an icon's place in its glyph's list may have changed (as Cmd+Z drops it, create.js)
+      var g0 = shared.text, was = undoText(), selN = shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }), selE = shared.selE.map(function (k) { return edges2[k] && edges2[k].id; });
+      step(to, was); setText(fromUndo(t)); scaledSteps.forEach(function (q) { if (q.b === g0 && q.a === shared.text) viewScale = { f: 1 / q.f }; else if (q.a === g0 && q.b === shared.text) viewScale = { f: q.f }; }); shared.lastChange = { name: from === undo ? 'undo' : 'redo', ids: [] }; nudgeAt = 0; shared.cdGate = null; parse(true); keptFrame = shared.text; shared.selP = []; shared.part = null; shared.svSel = null;   // an icon's place in its glyph's list may have changed (as Cmd+Z drops it, create.js)
       // the selection stays as it was, by id (places in the lists may change), so Properties stays on it; what the step
       // changed is not selected for it
       shared.selN = []; nodes2.forEach(function (q, i) { if (selN.indexOf(q.id) >= 0) shared.selN.push(i); });
@@ -1654,6 +1654,12 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         var w = svg.match(/ width="([\d.]+)" height="([\d.]+)"/);
         var nx = -parseFloat(m[1]), ny = -parseFloat(m[2]), first = !map.width;
         if (frameTake) { frameTake = false; x0 = nx; y0 = ny; }   // begin: the picture on screen already in this drawing's places
+        if (!first && viewScale) {   // the map scaled by f (Standard sizes, its undo and redo): the zoom divided by f, so the view looks the same
+          var vf = viewScale.f, z0 = V.z, cw = V.view.clientWidth / V.pz() / 2, ch = V.view.clientHeight / V.pz() / 2;   // the view's centre kept (all of it, unless the zoom meets its limits)
+          var cx = (cw - V.tx) / z0 + x0, cy = (ch - V.ty) / z0 + y0;
+          V.z = z0 / vf; V.tx = cw - (vf * cx - x0) * V.z; V.ty = ch - (vf * cy - y0) * V.z;
+        }
+        viewScale = null;
         if (!first) { V.tx += (nx - x0) * V.z; V.ty += (ny - y0) * V.z; }
         x0 = nx; y0 = ny; map.width = parseFloat(w[1]); map.height = parseFloat(w[2]);
         (function () {
@@ -1693,7 +1699,15 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     // another map is opened before it is done (else leaving at once leaves edit mode on, autosave armed)
     var opening;
     function __run19() {   // run at start, in order (__start)
-    opening = 0;
+    opening = 0; viewScale = null; scaledSteps = [];
+    }
+    // a change that scales the whole map by f (Standard sizes): its next drawing divides the zoom by f, its undo
+    // multiplies it back and its redo divides it again, so the map looks the same on screen just after each
+    var viewScale, scaledSteps;   // viewScale { f }: taken by the next drawing (the change's own render); scaledSteps [{ a: GraphML before, b: after, f }], the last few
+    function scaleView(a, b, f) {
+      if (!(f > 0) || Math.abs(f - 1) < 1e-9) return;
+      viewScale = { f: f };
+      scaledSteps = scaledSteps.filter(function (q) { return q.a !== a || q.b !== b; }).concat([{ a: a, b: b, f: f }]).slice(-8);
     }
     function start(t, n, h, s, same, g0) {   // the file is first made into the GraphML the editor edits, its format's own way (F.open); g0: an SBGN-ML map's GraphML as the build made it
       if (shared.typing) shared.typing.done(true);
@@ -4589,4 +4603,4 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { between, mirrorLines, mirrorPick, mirrorShow, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, savedNow, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { between, mirrorLines, mirrorPick, mirrorShow, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, savedNow, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

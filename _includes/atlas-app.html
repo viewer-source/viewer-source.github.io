@@ -6769,7 +6769,7 @@ page, so its styles keep the base they were made on).
     lsDid: { get: function () { return lsDid; } }, setFirst: { get: function () { return setFirst; } }, typing: { get: function () { return typingText; } }, letter: { get: function () { return letter; } },
     current: { get: function () { return current; }, set: function (v) { current = v; } },
     view: { get: function () { return view; } },
-    z: { get: function () { return z; } },
+    z: { get: function () { return z; }, set: function (v) { z = Math.max(MIN, Math.min(MAX, v)); moved = true; } },   // set by the editor when the map is scaled (Standard sizes), within the zoom's limits
     tx: { get: function () { return tx; }, set: function (v) { tx = v; } },
     ty: { get: function () { return ty; }, set: function (v) { ty = v; } },
     byId: { get: function () { return byId; } },

@@ -3242,6 +3242,42 @@
     setText(sbJs.graphml(f2, shared.text));
     parse();
   }
+  function stdItems() {
+    return full() && sitesOk() && sbJs.standardSizes ? [["Standard sizes", stdSizes]] : [];
+  }
+  function stdSizes() {
+    var sb = shared.sb, s = srcEd(), m0 = V.current, r;
+    try {
+      r = sbJs.standardSizes(s);
+    } catch (err) {
+      warn("Not changed (" + (err && err.message || err) + ").");
+      return Promise.resolve(false);
+    }
+    if (r.text === s) return Promise.resolve(false);
+    var still = function() {
+      return V.current === m0 && shared.sb === sb && srcEd() === s;
+    };
+    var g1;
+    return sbReader(r.text).then(function() {
+      if (!still()) return null;
+      g1 = sbOwn(r.text);
+      return opened(r.text, g1);
+    }).then(function(o) {
+      if (!o || !still()) return false;
+      var g0 = shared.text;
+      if (!commit(o.g, { name: "standard sizes", write: function() {
+        sb.base = o.t;
+        sb.g0 = g1;
+        shared.sbLast = null;
+        setText(o.g);
+      } })) return false;
+      scaleView(g0, shared.text, r.f);
+      return true;
+    }).catch(function(err) {
+      warn("Not changed (" + (err && err.message || err) + ").");
+      return false;
+    });
+  }
   function sbFormat() {
     return {
       name: "sb",
@@ -3270,6 +3306,8 @@
       beside: function() {
         return null;
       },
+      mapItems: stdItems,
+      // empty map space's items of its own (core.js m2EditMapItems): Standard sizes
       ports: sbNow,
       // the file whose ports give a process's in and out sides (sbgn_edit revSides), for Put on line as for Make reversible
       beads: function() {
@@ -24854,7 +24892,7 @@
         ["Click a line\u2019s end square, then arrow keys", "moves its port by 1, with Shift by 10, round the node\u2019s outline or inside it (a CellDesigner line\u2019s end steps among its fixed places)", "all"],
         ["Click a state variable, then arrow keys", "moves it round the node\u2019s outline", "SBGN-ML, CellDesigner"],
         ["Right click on a line", "adds a bend point there, or removes the one clicked", "all"],
-        ["Right click on empty space", "Remove all bend points, Snap map to grid, Repack all complexes; Save changes while the changes are in this browser only", "all"],
+        ["Right click on empty space", "Remove all bend points, Snap map to grid, Repack all complexes, Standard sizes (SBGN-ML: proteins 40 high, the view kept); Save changes while the changes are in this browser only", "all"],
         ["Right click on empty space, Replace with SBGN glyphs", "turns the CellDesigner-only shapes (receptor, ion channel, truncated protein, ion, drug) into SBGN glyphs, one undo step", "CellDesigner"],
         ["Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click", "a line\u2019s bends drawn sharp, rounded or curved, offered once it has bend points; the right click acts on the lines selected with it; Apply to all lines gives every line its bends and width (a straight line its width)", "SBGN-ML, GraphML"],
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
@@ -28211,13 +28249,17 @@
     clearTimeout(timer);
     keyDue = null;
     keyRun = null;
-    var was = undoText(), selN = shared.selN.map(function(i) {
+    var g0 = shared.text, was = undoText(), selN = shared.selN.map(function(i) {
       return nodes2[i] && nodes2[i].id;
     }), selE = shared.selE.map(function(k) {
       return edges2[k] && edges2[k].id;
     });
     step(to, was);
     setText(fromUndo(t));
+    scaledSteps.forEach(function(q) {
+      if (q.b === g0 && q.a === shared.text) viewScale = { f: 1 / q.f };
+      else if (q.a === g0 && q.b === shared.text) viewScale = { f: q.f };
+    });
     shared.lastChange = { name: from === undo ? "undo" : "redo", ids: [] };
     nudgeAt = 0;
     shared.cdGate = null;
@@ -28299,6 +28341,14 @@
       x0 = nx;
       y0 = ny;
     }
+    if (!first && viewScale) {
+      var vf = viewScale.f, z0 = V.z, cw = V.view.clientWidth / V.pz() / 2, ch = V.view.clientHeight / V.pz() / 2;
+      var cx = (cw - V.tx) / z0 + x0, cy = (ch - V.ty) / z0 + y0;
+      V.z = z0 / vf;
+      V.tx = cw - (vf * cx - x0) * V.z;
+      V.ty = ch - (vf * cy - y0) * V.z;
+    }
+    viewScale = null;
     if (!first) {
       V.tx += (nx - x0) * V.z;
       V.ty += (ny - y0) * V.z;
@@ -28354,6 +28404,17 @@
   var opening2;
   function __run193() {
     opening2 = 0;
+    viewScale = null;
+    scaledSteps = [];
+  }
+  var viewScale;
+  var scaledSteps;
+  function scaleView(a, b, f) {
+    if (!(f > 0) || Math.abs(f - 1) < 1e-9) return;
+    viewScale = { f };
+    scaledSteps = scaledSteps.filter(function(q) {
+      return q.a !== a || q.b !== b;
+    }).concat([{ a, b, f }]).slice(-8);
   }
   function start(t, n, h, s, same2, g0) {
     if (shared.typing) shared.typing.done(true);
