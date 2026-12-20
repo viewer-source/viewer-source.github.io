@@ -2292,7 +2292,7 @@
   function imagesAsk(svg) {
     var L = imgList(), f = L.length ? images() : null;
     if (f && svg && L.some(function(q) {
-      return f(q.id) && svg.indexOf(q.box ? '<g data-bg="1"><image ' : 'data-n="' + q.id + '"><image ') < 0;
+      return f(q.id) && svg.indexOf(q.box ? '<g data-bg="1"><image ' : q.unit ? '<image data-u="' + q.id + '"' : 'data-n="' + q.id + '"><image ') < 0;
     })) render();
   }
   function imgKey() {
@@ -3467,9 +3467,9 @@
       // images in place of glyphs' outlines, kept in the file's render styles (sbgn_edit imagesOf, setImage; drawing.js images):
       // read once per file text, written into the file the GraphML is written over, so an undo step carries them
       images: { stamp: function() {
-        return shared.sb ? shared.sb.base + "|" + sbBack(shared.text) : null;
+        return shared.sb ? shared.sb.base + "|" + (sbIconPics(shared.sb.base) ? shared.text : "") + "|" + sbBack(shared.text) : null;
       }, read: function() {
-        var b = shared.sb && shared.sb.base, L = b && isSb(b) ? sbImages(b) : [], gb = sbBack(shared.text);
+        var L = sbImagesNow(), gb = sbBack(shared.text);
         return gb ? L.map(function(q) {
           return q.box ? { id: q.id, href: q.href, box: gb.split(" ").map(Number) } : q;
         }) : L;
@@ -3493,6 +3493,30 @@
     var v = m ? m[1].trim().split(/\s+/).join(" ") : "";
     sbBack.memo = [g, /^\S+ \S+ \S+ \S+$/.test(v) ? v : ""];
     return sbBack.memo[1];
+  }
+  function sbIconPics(b) {
+    var m = sbIconPics.memo;
+    if (m && m[0] === b) return m[1];
+    sbIconPics.memo = [b, !!b && isSb(b) && sbImages(b).some(function(q) {
+      return q.unit;
+    })];
+    return sbIconPics.memo[1];
+  }
+  function sbImagesNow() {
+    var b = shared.sb && shared.sb.base;
+    if (!b || !isSb(b)) return [];
+    var g = sbIconPics(b) ? shared.text : null, m = sbImagesNow.memo;
+    if (m && m[0] === b && m[1] === g) return m[2];
+    var t = b;
+    if (g !== null) {
+      try {
+        t = srcEd();
+      } catch (e) {
+        t = b;
+      }
+    }
+    sbImagesNow.memo = [b, g, sbImages(t)];
+    return sbImagesNow.memo[2];
   }
   function sbImages(t) {
     try {
@@ -3569,8 +3593,8 @@
       // glyphs' borders and lines' widths together (create.js bothSet)
       off: sbOff2,
       nameFixed: procName,
-      icon: { of: sbIconOf, set: sbIconSet },
-      // a state variable's or unit of information's own rows (create.js iconShow, iconSet)
+      icon: { of: sbIconOf, set: sbIconSet, pic: { of: sbIconPicLook, set: sbIconPicSet } },
+      // a state variable's or unit of information's own rows (create.js iconShow, iconSet), its Image row
       pic: { ids: sbPicIds, set: sbPicSet },
       // the Image row's buttons (cdcreate.js, create.js picChoose)
       clip: { fmt: "sbgn", name: "SBGN-ML", out: sbClipOut, put: sbClipIn, why: sbClipWhy },
@@ -4447,7 +4471,7 @@
     c.width = {};
     c.img = {};
     if (isSb(raw)) sbImages(raw).forEach(function(q) {
-      if (all[q.id]) c.img[q.id] = q.href;
+      if (all[q.unit ? q.of : q.id]) c.img[q.unit || q.id] = q.href;
     });
     nodes2.forEach(function(n) {
       var r = all[n.id] && realizerOf(n.el);
@@ -4528,13 +4552,18 @@
       })) return;
       e.preventDefault();
       e.stopPropagation();
-      var h = hit(at(e)), i = h && h.n != null && h.p == null ? h.n : -1;
+      var P = at(e), sq2 = svAt(P) || afUnitAt(P), h = hit(P), i = h && h.n != null && h.p == null ? h.n : -1;
       if (fs.length > 1) {
         warn("One image at a time.");
         return;
       }
+      if (sq2) {
+        var sqe = sq2[2] ? afEntryOf(sq2[0]) : svList(sq2[0])[sq2[1]];
+        if (sqe) sbIconPicSet(sq2[0], sqe, fs[0]);
+        return;
+      }
       if (i >= 0 && sbPicAble(i)) sbPicSet([nodes2[i].id], fs[0]);
-      else warn("An image goes on an entity pool, a complex, a compartment, a phenotype or a submap.");
+      else warn("An image goes on an entity pool, a complex, a compartment, a phenotype, a submap, a state variable or a unit of information.");
     }, true);
   }
   function sbPicAble(i) {
@@ -4544,13 +4573,13 @@
     return true;
   }
   function sbPicOf(id) {
-    var b = shared.sb ? shared.sb.base : null;
-    if (picMemo[0] !== b) {
+    var L = sbImagesNow();
+    if (picMemo[0] !== L) {
       var by = {};
-      if (b && isSb(b)) sbImages(b).forEach(function(q) {
+      L.forEach(function(q) {
         by[q.id] = q.href;
       });
-      picMemo = [b, by];
+      picMemo = [L, by];
     }
     return Object.prototype.hasOwnProperty.call(picMemo[1], id) ? picMemo[1][id] : null;
   }
@@ -4629,6 +4658,106 @@
       sbPicFit(i);
     }], ["Remove image", function() {
       sbPicSet([id], null);
+    }]);
+    return out;
+  }
+  function sbIconKey(i, q) {
+    return nodes2[i].id + "#" + (q[3] === UI ? "u" : "s") + (q[5] ? 0 : q[4]);
+  }
+  function sbIconPicLook(i, q) {
+    var h = sbPicOf(sbIconKey(i, q));
+    return h ? { name: h, src: shared.pics ? shared.pics.url(h) : null } : null;
+  }
+  function sbIconPicSet(i, q, f) {
+    if (!f) return sbIconPicWrite(i, q, null);
+    var m0 = map, id = nodes2[i].id, uid = sbIconUid(i, q);
+    if (!shared.pics) {
+      warn("Image not added (images cannot be kept on this page).");
+      return;
+    }
+    return shared.pics.keep(f).then(function(r) {
+      var k = nodes2.findIndex(function(n) {
+        return n.id === id;
+      });
+      if (!(on && V.current === m0 && palOn()) || k < 0) {
+        warn("Image not added: the map was closed before it was ready.");
+        return;
+      }
+      if (sbIconUid(k, q) !== uid) {
+        warn("Image not added: the " + (q[3] === UI ? "unit of information" : "state variable") + " changed place while the image was read.");
+        return;
+      }
+      sbIconPicWrite(k, q, r.note);
+    }, function(e) {
+      warn("Image not added (" + String(e && e.message ? e.message : e).replace(/\.$/, "") + ").");
+    });
+  }
+  function sbIconUid(i, q) {
+    try {
+      return sbJs.iconId(srcEd(), nodes2[i].id, q[3], q[5] ? 0 : q[4], sbO());
+    } catch (e) {
+      return null;
+    }
+  }
+  function sbIconPicWrite(i, q, href) {
+    var sb = shared.sb, s = srcEd(), id = nodes2[i].id, f2, t2, uid;
+    try {
+      uid = sbJs.iconId(s, id, q[3], q[5] ? 0 : q[4], sbO());
+      if (!uid) {
+        warn("Image not " + (href ? "added" : "removed") + " (the " + (q[3] === UI ? "unit of information" : "state variable") + " has no id in the file).");
+        return false;
+      }
+      f2 = sbJs.setImage(s, [uid], href);
+      t2 = f2 === s ? shared.text : sbJs.graphml(f2, shared.text);
+    } catch (e) {
+      warn("Image not " + (href ? "added" : "removed") + " (" + (e && e.message || e) + ").");
+      return false;
+    }
+    if (f2 === s) {
+      if (!href && sbPicOf(sbIconKey(i, q))) warn("Image not removed: the file gives it to every " + (q[3] === UI ? "unit of information." : "state variable."));
+      return false;
+    }
+    return commit(t2, { name: href ? "image" : "image removed", write: function() {
+      sb.base = f2;
+      shared.sbLast = null;
+      setText(t2);
+    }, ids: [id], quiet: true });
+  }
+  function sbIconPicFit(i, q) {
+    var id = nodes2[i].id, uid = sbIconUid(i, q), src2 = shared.pics ? shared.pics.url(sbPicOf(sbIconKey(i, q))) : null, m0 = map;
+    if (!src2) {
+      warn("Image still loading. Try again when it shows.");
+      return;
+    }
+    picDims(src2).then(function(d) {
+      var k = nodes2.findIndex(function(n) {
+        return n.id === id;
+      });
+      if (!d || k < 0 || !on || V.current !== m0 || sbIconUid(k, q) !== uid) return;
+      var w = q[2][0], h = Math.round(w * d[1] / d[0] * 100) / 100;
+      if (Math.abs(h - q[2][1]) >= 5e-3) sbIconSet(k, q, { h });
+    });
+  }
+  function afEntryOf(i) {
+    var e = shared.svSel;
+    shared.svSel = { id: nodes2[i].id, j: 0, af: true };
+    var q = svQ(i);
+    shared.svSel = e;
+    return q;
+  }
+  function sbIconPicItems(P) {
+    var sq2 = palOn() && P ? svAt(P) || afUnitAt(P) : null, q = sq2 ? sq2[2] ? afEntryOf(sq2[0]) : svList(sq2[0])[sq2[1]] : null;
+    if (!q) return [];
+    var i = sq2[0], has = !!sbPicOf(sbIconKey(i, q));
+    var out = [[has ? "Replace image\u2026" : "Set image\u2026", function() {
+      picChoose(function(f) {
+        sbIconPicSet(i, q, f);
+      });
+    }]];
+    if (has) out.push(["Fit box to image", function() {
+      sbIconPicFit(i, q);
+    }], ["Remove image", function() {
+      sbIconPicSet(i, q, null);
     }]);
     return out;
   }
@@ -20874,7 +21003,12 @@
   }
   function nodeItems() {
     if (cdPal()) return cdItems();
-    var it = sbNodeItems(), h = rclick && palOn() && !svAt(rclick) ? hit(rclick) : null, pi = h && h.n != null && h.p == null ? sbPicItems(h.n) : [];
+    var ii = rclick ? sbIconPicItems(rclick) : [];
+    if (ii.length && svAt(rclick)) {
+      ii.late = true;
+      return ii;
+    }
+    var it = sbNodeItems(), h = rclick && palOn() && !svAt(rclick) ? hit(rclick) : null, pi = ii.length ? ii : h && h.n != null && h.p == null ? sbPicItems(h.n) : [];
     if (!pi.length) return it;
     var out = (it || []).concat(pi);
     out.late = it ? !!it.late : true;
@@ -23134,7 +23268,8 @@
       ["ih", "Height", "num"],
       ["ifill", "Fill colour", "colour"],
       ["iline", "Border colour", "colour"],
-      ["iwidth", "Border width", "num", ' min="0.25" max="20"']
+      ["iwidth", "Border width", "num", ' min="0.25" max="20"'],
+      ["ipic", "Image", "pic", "", "PNG or SVG, stretched to the box"]
     ];
     AROWS = [["awid", "Line width", "num", ' min="0.25" max="20"', "Every border and line selected"]];
   }
@@ -23321,7 +23456,11 @@
       props.querySelector('.m2-ed-picon tr[data-k="' + k + '"]').hidden = !!L.bare;
     });
     var v = { iw: r2(L.w), ih: r2(L.h), ifill: col(L.fill, "#ffffff"), iline: col(L.line, "#000000"), iwidth: r2(L.width), itcol: col(L.text, "#000000"), ifont: r2(L.font) };
+    var ip = propFmt().icon.pic;
+    props.querySelector('.m2-ed-picon tr[data-k="ipic"]').hidden = !ip;
+    if (ip) picShow(field("ipic"), ip.of(c[0], c[1]));
     IROWS.forEach(function(r) {
+      if (r[2] === "pic") return;
       var f = field(r[0]);
       if (!all && document.activeElement === f) return;
       if (f.value !== v[r[0]]) f.value = v[r[0]];
@@ -24337,6 +24476,7 @@
   function __run552() {
     ROWS.forEach(propListen);
     IROWS.forEach(function(r) {
+      if (r[2] === "pic") return;
       var f = field(r[0]);
       f.addEventListener("change", function() {
         iconSet(r[0]);
@@ -24345,6 +24485,16 @@
         f.value = e.target.value;
         iconSet(r[0]);
       });
+    });
+    field("ipic").addEventListener("click", function() {
+      var c = iconNow(), P = propFmt();
+      if (c && P.icon.pic) picChoose(function(f) {
+        P.icon.pic.set(c[0], c[1], f);
+      });
+    });
+    field("ipic").parentNode.querySelector(".m2-ed-ppicoff").addEventListener("click", function() {
+      var c = iconNow(), P = propFmt();
+      if (c && P.icon.pic) P.icon.pic.set(c[0], c[1], null);
     });
     field("awid").addEventListener("change", bothSet);
     props.querySelector(".m2-ed-pidef").addEventListener("click", function(e) {

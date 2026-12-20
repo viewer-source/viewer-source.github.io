@@ -2239,10 +2239,24 @@
       words(av(st, 'typeList')).forEach(function (c) { by.type[key(c)] = h; });
     });
     Object.keys(S.glyph).forEach(function (id) {
-      var c = key(S.glyph[id].el.getAttribute('class') || ''), h = by.id[id] || by.role[c] || by.type[c];
-      if (h) out.push({ id: id, href: h });
+      var el = S.glyph[id].el, c = key(el.getAttribute('class') || ''), h = by.id[id] || by.role[c] || by.type[c], at = h ? iconPlace(el) : null;
+      if (h) out.push(at ? { id: at[0] + '#' + at[1] + at[2], href: h, unit: id, of: at[0] } : { id: id, href: h });
     });
     return out;
+  }
+  // a state variable's or unit of information's place on its glyph: [glyph id, 's' or 'u', j], j its place among the
+  // glyph's children of its class, the order the editor's icons are written in (an activity's one unit 0); null for any other glyph
+  function iconPlace(el) {
+    var cls = el.getAttribute('class'), k = cls === 'state variable' ? 's' : cls === 'unit of information' ? 'u' : null, p = el.parentNode;
+    if (!k || !p || p.localName !== 'glyph' || !p.getAttribute('id')) return null;
+    return [p.getAttribute('id'), k, kids(p, 'glyph').filter(function (c) { return c.getAttribute('class') === cls; }).indexOf(el)];
+  }
+  // iconId(text, id, kind, j) -> the file's id of glyph id's j-th state variable (kind 'UnitOfInformation': unit of
+  // information), null where it has none or none with an id
+  function iconId(t, id, kind, j, opt) {
+    var S = sbgn(t, opt), g = S.glyph[id], cls = kind === 'UnitOfInformation' ? 'unit of information' : 'state variable';
+    var c = g ? kids(g.el, 'glyph').filter(function (x) { return x.getAttribute('class') === cls; })[j] : null;
+    return c && c.getAttribute('id') && S.glyph[c.getAttribute('id')] ? c.getAttribute('id') : null;
   }
   // setImage(text, ids, href) -> the text with those glyphs drawn with the image href (null: none): each taken out of
   // every image style naming it by id (a style left naming none goes; the images' render information too, and an
@@ -5599,7 +5613,7 @@
   }
 
   function flat(f) { return f && f.indexOf('>') > 0 ? middle.apply(null, f.split('>')) : f; }   // one colour for a look's fill: a gradient's middle
-  var api = { imagesOf: imagesOf, graphmlBackground: graphmlBackground, backgroundIn: backgroundIn, setImage: setImage, iconsBack: iconsBack, iconsFrom: iconsFrom, newIconSize: newIconSize, tipOf: tipOf, outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadLive: beadLive, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, clipCircles: clipCircles, pasteCircles: pasteCircles, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
+  var api = { imagesOf: imagesOf, iconId: iconId, graphmlBackground: graphmlBackground, backgroundIn: backgroundIn, setImage: setImage, iconsBack: iconsBack, iconsFrom: iconsFrom, newIconSize: newIconSize, tipOf: tipOf, outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadLive: beadLive, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, clipCircles: clipCircles, pasteCircles: pasteCircles, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, iconProps: iconProps, iconPropsOf: iconPropsOf, standardSizes: standardSizes, actUnitBoxes: actUnitBoxes, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,

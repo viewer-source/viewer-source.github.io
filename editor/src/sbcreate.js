@@ -1,8 +1,8 @@
 import { shared, V } from './state.js';
 import { at, boxOf, commit, edgeAt, edges2, f1, hit, holds, ownCursors, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, roomy, setBoxes, setText, srcEd, warn } from './core.js';
 import { sbJs } from './engines.js';
-import { isSb, sbClasses, sbImages, sbKind, sbO } from './sbgn.js';
-import { countOff, multiOk, picChoose, picDims, picFitBox, svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
+import { isSb, sbClasses, sbImages, sbImagesNow, sbKind, sbO } from './sbgn.js';
+import { afUnitAt, countOff, multiOk, picChoose, picDims, picFitBox, svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svAt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
 import { liveOff, sizeOff } from './live.js';
 
     // ---------- the SBGN-ML palette's own part (editor/src/sbcreate.js) ----------
@@ -29,7 +29,7 @@ import { liveOff, sizeOff } from './live.js';
         many: sbLinesSet },   // several lines' colour, width or cardinality (linesSet)
       widths: sbWidths,   // glyphs' borders and lines' widths together (create.js bothSet)
       off: sbOff, nameFixed: procName,
-      icon: { of: sbIconOf, set: sbIconSet },   // a state variable's or unit of information's own rows (create.js iconShow, iconSet)
+      icon: { of: sbIconOf, set: sbIconSet, pic: { of: sbIconPicLook, set: sbIconPicSet } },   // a state variable's or unit of information's own rows (create.js iconShow, iconSet), its Image row
       pic: { ids: sbPicIds, set: sbPicSet },   // the Image row's buttons (cdcreate.js, create.js picChoose)
       clip: { fmt: 'sbgn', name: 'SBGN-ML', out: sbClipOut, put: sbClipIn, why: sbClipWhy },   // copy and paste (create.js, notes/copy-paste.md)
       look: function (i) {
@@ -589,7 +589,7 @@ import { liveOff, sizeOff } from './live.js';
       c.all.forEach(function (id) { all[id] = 1; }); c.arcs.forEach(function (a) { if (a.id) arcs[a.id] = 1; });
       c.said = 'SBGN-ML';   // its format, said where a map cannot take it (create.js clipWhy)
       c.look = {}; c.line = {}; c.width = {}; c.img = {};
-      if (isSb(raw)) sbImages(raw).forEach(function (q) { if (all[q.id]) c.img[q.id] = q.href; });   // its images go with it
+      if (isSb(raw)) sbImages(raw).forEach(function (q) { if (all[q.unit ? q.of : q.id]) c.img[q.unit || q.id] = q.href; });   // its images go with it, its state variables' and units' by their own ids (clipIn renames them)
       nodes2.forEach(function (n) { var r = all[n.id] && realizerOf(n.el); if (r) { var lk = sbJs.lookOf(r); delete lk.multimer; c.look[n.id] = lk; } });
       edges2.forEach(function (e, k) { if (!arcs[e.id]) return; var el = sbEdgeEl(k); c.line[e.id] = sbJs.lineOf(el); var w = sbJs.widthOf(el); if (w !== 1) c.width[e.id] = w; });
       return c;
@@ -635,10 +635,11 @@ import { liveOff, sizeOff } from './live.js';
       if (!fs.length || !palOn() || !isSb(shared.sb.base || '') || !V.view.contains(e.target)) return;
       if (!fs.every(function (f) { return /\.(png|svg)$/i.test(f.name) || /^image\/(png|svg\+xml)$/.test(f.type); })) return;
       e.preventDefault(); e.stopPropagation();
-      var h = hit(at(e)), i = h && h.n != null && h.p == null ? h.n : -1;
+      var P = at(e), sq = svAt(P) || afUnitAt(P), h = hit(P), i = h && h.n != null && h.p == null ? h.n : -1;
       if (fs.length > 1) { warn('One image at a time.'); return; }
+      if (sq) { var sqe = sq[2] ? afEntryOf(sq[0]) : svList(sq[0])[sq[1]]; if (sqe) sbIconPicSet(sq[0], sqe, fs[0]); return; }   // a state variable or unit under it: on it
       if (i >= 0 && sbPicAble(i)) sbPicSet([nodes2[i].id], fs[0]);
-      else warn('An image goes on an entity pool, a complex, a compartment, a phenotype or a submap.');
+      else warn('An image goes on an entity pool, a complex, a compartment, a phenotype, a submap, a state variable or a unit of information.');
     }, true);
     }
     function sbPicAble(i) {
@@ -648,8 +649,8 @@ import { liveOff, sizeOff } from './live.js';
       return true;
     }
     function sbPicOf(id) {   // the image a glyph is drawn with (its name in the file), null for none; read once per file text
-      var b = shared.sb ? shared.sb.base : null;
-      if (picMemo[0] !== b) { var by = {}; if (b && isSb(b)) sbImages(b).forEach(function (q) { by[q.id] = q.href; }); picMemo = [b, by]; }
+      var L = sbImagesNow();
+      if (picMemo[0] !== L) { var by = {}; L.forEach(function (q) { by[q.id] = q.href; }); picMemo = [L, by]; }
       return Object.prototype.hasOwnProperty.call(picMemo[1], id) ? picMemo[1][id] : null;
     }
     function sbPicLook(i) { var h = sbPicOf(nodes2[i].id); return h ? { name: h, src: shared.pics ? shared.pics.url(h) : null } : null; }   // Properties' Image row
@@ -688,6 +689,59 @@ import { liveOff, sizeOff } from './live.js';
       var id = nodes2[i].id, has = !!sbPicOf(id);
       var out = [[has ? 'Replace image\u2026' : 'Set image\u2026', function () { picChoose(function (f) { sbPicSet([id], f); }); }]];
       if (has) out.push(['Fit box to image', function () { sbPicFit(i); }], ['Remove image', function () { sbPicSet([id], null); }]);
+      return out;
+    }
+    // ---------- images on a state variable or unit of information (notes/unit-images-plan.md) ----------
+    // As a glyph's: Properties' Image row, the right-click's Set image... or Replace image..., Fit box to image and
+    // Remove image, a PNG or SVG dropped on it; kept in the file's render styles by the icon's own id (sbgn_edit
+    // setImage), drawn by yrender at the icon's key, '<glyph>#s<j>' or '<glyph>#u<j>' (sbgn_edit imagesOf); q its
+    // svList entry ([text, centre, size, kind, index among its kind], an Activity Flow unit's with true: afEntry)
+    function sbIconKey(i, q) { return nodes2[i].id + '#' + (q[3] === UI ? 'u' : 's') + (q[5] ? 0 : q[4]); }
+    function sbIconPicLook(i, q) { var h = sbPicOf(sbIconKey(i, q)); return h ? { name: h, src: shared.pics ? shared.pics.url(h) : null } : null; }   // its Image row
+    function sbIconPicSet(i, q, f) {   // f a File: kept, then put on the icon; null: taken off
+      if (!f) return sbIconPicWrite(i, q, null);
+      var m0 = map, id = nodes2[i].id, uid = sbIconUid(i, q);
+      if (!shared.pics) { warn('Image not added (images cannot be kept on this page).'); return; }
+      return shared.pics.keep(f).then(function (r) {
+        var k = nodes2.findIndex(function (n) { return n.id === id; });
+        if (!(on && V.current === m0 && palOn()) || k < 0) { warn('Image not added: the map was closed before it was ready.'); return; }
+        if (sbIconUid(k, q) !== uid) { warn('Image not added: the ' + (q[3] === UI ? 'unit of information' : 'state variable') + ' changed place while the image was read.'); return; }
+        sbIconPicWrite(k, q, r.note);
+      }, function (e) { warn('Image not added (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').'); });
+    }
+    // the icon's own id in the file as written now (null when none): what an image waiting for its file checks it still names
+    function sbIconUid(i, q) { try { return sbJs.iconId(srcEd(), nodes2[i].id, q[3], q[5] ? 0 : q[4], sbO()); } catch (e) { return null; } }
+    function sbIconPicWrite(i, q, href) {   // one undo step, the icon kept selected: written into the file as written now (an icon made since opening is in it)
+      var sb = shared.sb, s = srcEd(), id = nodes2[i].id, f2, t2, uid;
+      try {
+        uid = sbJs.iconId(s, id, q[3], q[5] ? 0 : q[4], sbO());
+        if (!uid) { warn('Image not ' + (href ? 'added' : 'removed') + ' (the ' + (q[3] === UI ? 'unit of information' : 'state variable') + ' has no id in the file).'); return false; }
+        f2 = sbJs.setImage(s, [uid], href); t2 = f2 === s ? shared.text : sbJs.graphml(f2, shared.text);
+      } catch (e) { warn('Image not ' + (href ? 'added' : 'removed') + ' (' + (e && e.message || e) + ').'); return false; }
+      if (f2 === s) {
+        if (!href && sbPicOf(sbIconKey(i, q))) warn('Image not removed: the file gives it to every ' + (q[3] === UI ? 'unit of information.' : 'state variable.'));
+        return false;
+      }
+      return commit(t2, { name: href ? 'image' : 'image removed', write: function () { sb.base = f2; shared.sbLast = null; setText(t2); }, ids: [id], quiet: true });
+    }
+    function sbIconPicFit(i, q) {   // its box given the image's proportions, its centre and width kept, one undo step
+      var id = nodes2[i].id, uid = sbIconUid(i, q), src = shared.pics ? shared.pics.url(sbPicOf(sbIconKey(i, q))) : null, m0 = map;
+      if (!src) { warn('Image still loading. Try again when it shows.'); return; }
+      picDims(src).then(function (d) {
+        var k = nodes2.findIndex(function (n) { return n.id === id; });
+        if (!d || k < 0 || !on || V.current !== m0 || sbIconUid(k, q) !== uid) return;
+        var w = q[2][0], h = Math.round(w * d[1] / d[0] * 100) / 100;
+        if (Math.abs(h - q[2][1]) >= 0.005) sbIconSet(k, q, { h: h });
+      });
+    }
+    function afEntryOf(i) { var e = shared.svSel; shared.svSel = { id: nodes2[i].id, j: 0, af: true }; var q = svQ(i); shared.svSel = e; return q; }   // node i's Activity Flow unit as an svList entry (create.js afEntry)
+    // the icon's image items on its right-click (its own menu, create.js nodeItems): SBGN-ML maps in Full editing
+    function sbIconPicItems(P) {
+      var sq = palOn() && P ? svAt(P) || afUnitAt(P) : null, q = sq ? (sq[2] ? afEntryOf(sq[0]) : svList(sq[0])[sq[1]]) : null;
+      if (!q) return [];
+      var i = sq[0], has = !!sbPicOf(sbIconKey(i, q));
+      var out = [[has ? 'Replace image\u2026' : 'Set image\u2026', function () { picChoose(function (f) { sbIconPicSet(i, q, f); }); }]];
+      if (has) out.push(['Fit box to image', function () { sbIconPicFit(i, q); }], ['Remove image', function () { sbIconPicSet(i, q, null); }]);
       return out;
     }
     // the map's own notation choices (sbgn_edit.choices): association and dissociation drawn as their glyphs where the
@@ -759,4 +813,4 @@ import { liveOff, sizeOff } from './live.js';
       return commit(t2, { name: 'clone marker colour', write: function () { sb.base = b2; shared.sbLast = null; setText(t2); } });
     }
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6b(); __run6(); __run7(); __run8(); __run9(); }   // the part's statements, in their order
-    export { sbPicItems, afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText, sbNotation, sbNotationSet, sbCloneColour, sbLimits };
+    export { sbPicItems, sbIconPicItems, afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText, sbNotation, sbNotationSet, sbCloneColour, sbLimits };

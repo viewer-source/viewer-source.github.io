@@ -2,7 +2,7 @@ import { shared, V } from './state.js';
 import { ownClips, ownDo, ownAny, bendLocked, madeFix, twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, ownSels, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, srcEd, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO, sbO } from './sbgn.js';
-import { sbPicItems, afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbNotation, sbNotationSet, sbCloneColour, sbLimits, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
+import { sbPicItems, sbIconPicItems, afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbNotation, sbNotationSet, sbCloneColour, sbLimits, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
 import { sbJs } from './engines.js';
 import { CD_DEF_KEY, CD_GATE, PF_CD, cdClick, cdDeleteItem, cdFill, cdGateMarks, cdGhost, cdInfo, cdItems, cdKind, cdMake, cdNameDown, cdOverMarks, cdPal } from './cdcreate.js';
 import { origAll, origKeep, origGh, origPut } from './own.js';
@@ -1340,8 +1340,11 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     function nodeItems() {
       if (cdPal()) return cdItems();   // a CellDesigner map's (cdcreate.js): a residue's or unit's own items among them
-      // an SBGN-ML glyph's: its own, then its image's (sbcreate.js sbPicItems), rarely used: after the common items
-      var it = sbNodeItems(), h = rclick && palOn() && !svAt(rclick) ? hit(rclick) : null, pi = h && h.n != null && h.p == null ? sbPicItems(h.n) : [];
+      var ii = rclick ? sbIconPicItems(rclick) : [];   // over a state variable or unit of an SBGN-ML map: its image's items (sbcreate.js)
+      if (ii.length && svAt(rclick)) { ii.late = true; return ii; }   // its own menu alone
+      // an SBGN-ML glyph's: its own, then its image's (sbcreate.js sbPicItems), rarely used: after the common items; over
+      // an Activity Flow activity's unit (SBGN AF view) the unit's image items after the activity's
+      var it = sbNodeItems(), h = rclick && palOn() && !svAt(rclick) ? hit(rclick) : null, pi = ii.length ? ii : h && h.n != null && h.p == null ? sbPicItems(h.n) : [];
       if (!pi.length) return it;
       var out = (it || []).concat(pi); out.late = it ? !!it.late : true;
       return out;
@@ -2917,7 +2920,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // icon's answers (PF_SB.icon): as a glyph's, its text's size and colour, its size, fill and border; Back to default
     // gives it the size a new one has on the map (its colours kept)
     IROWS = [['ifont', 'Font size', 'num', ' min="1" max="200"', 'The text\u2019s size'], ['itcol', 'Text colour', 'colour', '', 'The text\u2019s colour'], ['iw', 'Width', 'num'], ['ih', 'Height', 'num'],
-      ['ifill', 'Fill colour', 'colour'], ['iline', 'Border colour', 'colour'], ['iwidth', 'Border width', 'num', ' min="0.25" max="20"']];
+      ['ifill', 'Fill colour', 'colour'], ['iline', 'Border colour', 'colour'], ['iwidth', 'Border width', 'num', ' min="0.25" max="20"'], ['ipic', 'Image', 'pic', '', 'PNG or SVG, stretched to the box']];   // Image: the format's (pf.icon.pic: SBGN-ML maps)
     // glyphs and lines selected together (Select all): one row, the width of every border and line selected (bothShow, bothSet)
     AROWS = [['awid', 'Line width', 'num', ' min="0.25" max="20"', 'Every border and line selected']];
     }
@@ -3036,7 +3039,11 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var L = c[2], col = function (v, d) { return (v || d).slice(0, 7).toLowerCase(); };
       ['ifont', 'itcol'].forEach(function (k) { props.querySelector('.m2-ed-picon tr[data-k="' + k + '"]').hidden = !!L.bare; });   // an Activity Flow unit with no text: no text to size or colour
       var v = { iw: r2(L.w), ih: r2(L.h), ifill: col(L.fill, '#ffffff'), iline: col(L.line, '#000000'), iwidth: r2(L.width), itcol: col(L.text, '#000000'), ifont: r2(L.font) };
+      var ip = propFmt().icon.pic;   // its image (the format's: an SBGN-ML map's)
+      props.querySelector('.m2-ed-picon tr[data-k="ipic"]').hidden = !ip;
+      if (ip) picShow(field('ipic'), ip.of(c[0], c[1]));
       IROWS.forEach(function (r) {
+        if (r[2] === 'pic') return;
         var f = field(r[0]);
         if (!all && document.activeElement === f) return;
         if (f.value !== v[r[0]]) f.value = v[r[0]];
@@ -3680,10 +3687,14 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function __run55() {   // run at start, in order (__start)
     ROWS.forEach(propListen);
     IROWS.forEach(function (r) {   // an icon's rows (iconSet)
+      if (r[2] === 'pic') return;   // its Image row: the format's (below)
       var f = field(r[0]);
       f.addEventListener('change', function () { iconSet(r[0]); });
       if (r[2] === 'colour') f.previousElementSibling.addEventListener('change', function (e) { f.value = e.target.value; iconSet(r[0]); });
     });
+    // an icon's Image row: Upload and Remove ask the format's part (pf.icon.pic), the file chosen by picChoose
+    field('ipic').addEventListener('click', function () { var c = iconNow(), P = propFmt(); if (c && P.icon.pic) picChoose(function (f) { P.icon.pic.set(c[0], c[1], f); }); });
+    field('ipic').parentNode.querySelector('.m2-ed-ppicoff').addEventListener('click', function () { var c = iconNow(), P = propFmt(); if (c && P.icon.pic) P.icon.pic.set(c[0], c[1], null); });
     field('awid').addEventListener('change', bothSet);   // glyphs and lines together (bothShow)
     props.querySelector('.m2-ed-pidef').addEventListener('click', function (e) { e.target.blur(); var c = iconNow(); if (c) propFmt().icon.set(c[0], c[1], null); });   // its size back to a new one's
     // a format's part adds rows of its own after Border width, each call after the rows added before (its off() hides them where they do not apply; other parts' off() by EXTRA)
@@ -3817,4 +3828,4 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run65(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
-    export { foldName, limitOn, countOff, multiOk, picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };
+    export { afUnitAt, foldName, limitOn, countOff, multiOk, picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };

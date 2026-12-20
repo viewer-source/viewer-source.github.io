@@ -478,8 +478,8 @@ import { sbJoinEnds } from './sbjoin.js';
         } },
         // images in place of glyphs' outlines, kept in the file's render styles (sbgn_edit imagesOf, setImage; drawing.js images):
         // read once per file text, written into the file the GraphML is written over, so an undo step carries them
-        images: { stamp: function () { return shared.sb ? shared.sb.base + '|' + sbBack(shared.text) : null; }, read: function () {
-          var b = shared.sb && shared.sb.base, L = b && isSb(b) ? sbImages(b) : [], gb = sbBack(shared.text);
+        images: { stamp: function () { return shared.sb ? shared.sb.base + '|' + (sbIconPics(shared.sb.base) ? shared.text : '') + '|' + sbBack(shared.text) : null; }, read: function () {
+          var L = sbImagesNow(), gb = sbBack(shared.text);
           return gb ? L.map(function (q) { return q.box ? { id: q.id, href: q.href, box: gb.split(' ').map(Number) } : q; }) : L;   // the background's box as the editor's GraphML has it (moved with the map out of negative places)
         } },
         moved: sbFollow,   // after a move: a file the move turned followed
@@ -495,6 +495,24 @@ import { sbJoinEnds } from './sbjoin.js';
       sbBack.memo = [g, /^\S+ \S+ \S+ \S+$/.test(v) ? v : ''];
       return sbBack.memo[1];
     }
+    // whether a file's images name a state variable or unit: their keys count icons by place, so they are read from the
+    // file as written now (a delete or an add of an icon commits only the GraphML until the next write)
+    function sbIconPics(b) {
+      var m = sbIconPics.memo; if (m && m[0] === b) return m[1];
+      sbIconPics.memo = [b, !!b && isSb(b) && sbImages(b).some(function (q) { return q.unit; })];
+      return sbIconPics.memo[1];
+    }
+    // the images as the map stands now: the file the GraphML is written over, or, with icon images, the file written from
+    // the GraphML now; the same list while neither changes
+    function sbImagesNow() {
+      var b = shared.sb && shared.sb.base;
+      if (!b || !isSb(b)) return [];
+      var g = sbIconPics(b) ? shared.text : null, m = sbImagesNow.memo;
+      if (m && m[0] === b && m[1] === g) return m[2];
+      var t = b; if (g !== null) { try { t = srcEd(); } catch (e) { t = b; } }
+      sbImagesNow.memo = [b, g, sbImages(t)];
+      return sbImagesNow.memo[2];
+    }
     // A reader's own file this part edits (Add map from file, a folder, GitHub's maps/): its format's name and the ending
     // the site keeps it under (SBML as .sbml: the build reads maps/*.xml as CellDesigner), or null for another format
     function sbImages(t) { try { return sbJs && sbJs.imagesOf ? sbJs.imagesOf(t) : []; } catch (e) { return []; } }   // [{ id, href }] of an SBGN-ML text, none when it cannot be read
@@ -509,4 +527,4 @@ import { sbJoinEnds } from './sbjoin.js';
     // what sbgn_edit is given on an SBGN-ML map: its new state variables and units made at the box the file will hold
     // (opt.file), where a GraphML map's take the map's shared size
     function sbO() { return shared.sb && isSb(shared.sb.base || '') ? { file: true } : undefined; }
-    export { sbImages, sbUpAuto, GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbFormat, sbClasses, sbOwnKind, sbOwnEntry, sbO };
+    export { sbImages, sbImagesNow, sbUpAuto, GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbFormat, sbClasses, sbOwnKind, sbOwnEntry, sbO };

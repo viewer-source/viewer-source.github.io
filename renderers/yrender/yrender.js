@@ -545,7 +545,7 @@
     var reads = function (c, k) { return 1.05 / (lum(c) + 0.05) >= k; };
     return reads(name, 3) ? name : reads(border, 3) ? border : reads(name, 1.5) ? name : reads(border, 1.5) ? border : '#000000';
   }
-  function iconSvg(res, lab, x, y, w, h, where, aux) {
+  function iconSvg(res, lab, x, y, w, h, where, aux, imgAt) {   // imgAt(kind): the image in place of its outline, or nothing (images in rules.md)
     var gn = res ? iter(res, Y, ['GenericNode', 'ShapeNode'])[0] || null : null;
     if (!gn) { refuse(where, 'label icon is not a node'); return ''; }
     var k = kindOf(gn, where);
@@ -557,9 +557,12 @@
     var labs = kids(gn, Y, 'NodeLabel').filter(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false'; });
     var c = outline(k, ix, iy, iw, ih, new Map());
     if (aux && (k === 'StateVariable' || k === 'UnitOfInformation')) aux.push(polygon(c));
-    return shapeSvg(c, fs[0], fs[1]) + labs.map(function (il) { return textLines(il, ix, iy, iw, ih, where, 'white', 'center', FROM_SBGN && isBlack(get(il, 'textColor') || '#000000') ? PARENT_TEXT : null); }).join('');
+    var im = imgAt && (k === 'StateVariable' || k === 'UnitOfInformation') ? imgAt(k) : null;
+    return (im ? iconImg(im, ix, iy, iw, ih) : shapeSvg(c, fs[0], fs[1])) + labs.map(function (il) { return textLines(il, ix, iy, iw, ih, where, 'white', 'center', FROM_SBGN && isBlack(get(il, 'textColor') || '#000000') ? PARENT_TEXT : null); }).join('');
   }
   function isBlack(c) { return color(c)[0].toUpperCase() === '#000000'; }
+  // a state variable's or unit's image (im: [address, key]) stretched over its box; data-u its key, for the editor (drawing.js imagesAsk)
+  function iconImg(im, x, y, w, h) { return '<image data-u="' + esc(im[1]) + '" href="' + esc(im[0]) + '" x="' + num(x) + '" y="' + num(y) + '" width="' + num(w) + '" height="' + num(h) + '" preserveAspectRatio="none"/>'; }
 
   // an activity's unit of information: its box as the editor gives it (sbgn_edit.js afUnitBox, the master: 0.3 of the
   // activity's height, twice as wide, a simple chemical's square, wider for its text on one line, at the top right),
@@ -576,7 +579,7 @@
     var o = { fill: hex.test(p[0] || '') ? p[0] : null, line: hex.test(p[1] || '') ? p[1] : null, width: isFinite(w) && w > 0 ? w : null };
     return o.fill || o.line || o.width ? o : null;
   }
-  function actUnit(unit, cx, cy, txt, b, stroke, aux, boxes, size, look, part, ic) {   // ic: its icon's text label, drawn in its own font size, colour and lines
+  function actUnit(unit, cx, cy, txt, b, stroke, aux, boxes, size, look, part, ic, im) {   // im: its image ([address, key]) in place of its outline, a part's too   // ic: its icon's text label, drawn in its own font size, colour and lines
     var B = actUnitBox(b, unit, txt);
     if (!B) return '';
     if (size) { B[2] = size[0]; B[3] = size[1]; }
@@ -589,7 +592,7 @@
     var lk = actLook(look), sk = stroke ? [stroke[0], FROM_SBGN ? SV(stroke[1]) : stroke[1]] : ['#000000', 1];   // drawn as its own look gives, else white in the activity's outline
     if (lk && lk.line) sk = [lk.line, sk[1]];
     if (lk && lk.width) sk = [sk[0], lk.width];
-    var pt = unitPart(part), body = pt ? partSvg(c, B, pt, lk && lk.fill ? lk.fill : '#FFFFFF', sk) : shapeSvg(c, lk && lk.fill ? lk.fill : '#FFFFFF', sk, 'white');
+    var pt = unitPart(part), body = im ? iconImg(im, B[0], B[1], B[2], B[3]) : pt ? partSvg(c, B, pt, lk && lk.fill ? lk.fill : '#FFFFFF', sk) : shapeSvg(c, lk && lk.fill ? lk.fill : '#FFFFFF', sk, 'white');
     if (ic) return body + textLines(ic.lab, B[0], B[1], B[2], B[3], ic.where, 'white', 'center', isBlack(get(ic.lab, 'textColor') || '#000000') ? (FROM_SBGN ? PARENT_TEXT : '#000000') : null);
     return body + (t ? '<text x="' + num(B[0] + B[2] / 2) + '" y="' + num(B[1] + (B[3] - F[1] * size) / 2 + F[0] * size) +
       '" text-anchor="middle" font-family="' + F[2] + '" font-size="' + num(size) + '"' + paintText + ' stroke="none" xml:space="preserve">' + esc(t) + '</text>' : '');
@@ -978,6 +981,16 @@
     // a complex's name on its bottom edge goes up above a state variable or unit on that edge, so neither hides the other
     var under = k === 'Complex' ? kids(r, Y, 'NodeLabel').filter(function (lab) { return get(lab, 'visible') !== 'false' && get(lab, 'iconData'); })
       .map(function (lab) { return labelPlace(lab, x, y, w, h); }).filter(function (b) { return b && b[1] < y + h && b[1] + b[3] > y + h; }) : [];
+    // its state variables' and units' images, each by its place among the icons of its kind in label order, as the
+    // SBGN-ML file has them (sbgn_edit imagesOf: '<node>#s<j>', '<node>#u<j>'; an activity's unit '<node>#u0')
+    var icKey = new Map(), icN = { s: 0, u: 0 };
+    kids(r, Y, 'NodeLabel').forEach(function (lab) {
+      var rs = get(lab, 'iconData') && has(self.res, get(lab, 'iconData')) ? iter(self.res[get(lab, 'iconData')], Y, ['GenericNode', 'ShapeNode'])[0] : null;
+      var c = rs && rs.localName === 'GenericNode' ? (get(rs, 'configuration') || '').split(SBGN).join('') : '';
+      var q = c === 'StateVariable' ? 's' : c === 'UnitOfInformation' ? 'u' : null;
+      if (q) icKey.set(lab, nid + '#' + q + icN[q]++);
+    });
+    var icImg = function (key) { var u = key ? self.img(key) : null; return u ? [u, key] : null; };
     kids(r, Y, 'NodeLabel').forEach(function (lab) {
       if (get(lab, 'visible') === 'false') return;
       var box = rl === 'compartment' && isCompName(lab) ? compName(lab, x, y, w, h, stroke ? stroke[1] : 0) : labelPlace(lab, x, y, w, h);
@@ -995,10 +1008,10 @@
         var ils = kids(rg, Y, 'NodeLabel').filter(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false'; });
         var ig = kid(rg, Y, 'Geometry'), iw = pyFloat(get(ig, 'width')), ih = pyFloat(get(ig, 'height')), ifs = checkFillBorder(rg, where);
         var ilk = (ifs[0] && ifs[0].indexOf('>') < 0 ? color(ifs[0])[0] : '-') + ' ' + (ifs[1] && !isBlack(ifs[1][0]) ? color(ifs[1][0])[0] : '-') + ' ' + (ifs[1] && ifs[1][1] > 0 && ifs[1][1] !== 1 ? ifs[1][1] : '-');   // its own look: black and a width of 1 none (the activity's)
-        s += actUnit(act.unit, ax + lw / 2, ay + lh / 2, ils.map(itertext).join(''), [x, y, w, h], stroke, aux, self.boxes, iw > 0 && ih > 0 ? [iw, ih] : null, ilk, act.part, ils[0] ? { lab: ils[0], where: where } : null);
+        s += actUnit(act.unit, ax + lw / 2, ay + lh / 2, ils.map(itertext).join(''), [x, y, w, h], stroke, aux, self.boxes, iw > 0 && ih > 0 ? [iw, ih] : null, ilk, act.part, ils[0] ? { lab: ils[0], where: where } : null, icImg(nid + '#u0'));
         return;
       }
-      if (get(lab, 'iconData')) s += iconSvg(has(self.res, get(lab, 'iconData')) ? self.res[get(lab, 'iconData')] : null, lab, ax, ay, lw, lh, where, aux);
+      if (get(lab, 'iconData')) s += iconSvg(has(self.res, get(lab, 'iconData')) ? self.res[get(lab, 'iconData')] : null, lab, ax, ay, lw, lh, where, aux, function () { return icImg(icKey.get(lab)); });
       if (get(lab, 'hasText') !== 'false') {
         var on = get(lab, 'hasBackgroundColor') !== 'false' && get(lab, 'backgroundColor') ? 'white'
           : fill && x <= ax + 2 && ax + 2 <= x + w && y <= ay + lh / 2 && ay + lh / 2 <= y + h ? rl : parent;
@@ -1009,7 +1022,7 @@
     if (act && !act.done) {   // a unit with no text: where the file had it (SBGN unit at, its centre on the box), else the editor's place
       var at = act.at.split(/\s+/).map(Number), c0 = (at.length === 2 || at.length === 4) && at.every(isFinite) ? [x + w / 2 + at[0] * w, y + h / 2 + at[1] * h] : null;
       if (c0 && at.length === 4 && at[2] > 0 && at[3] > 0) c0.push(at[2] * w, at[3] * h);   // the file's size, where kept
-      s += actUnit(act.unit, c0 ? c0[0] : null, c0 ? c0[1] : null, '', [x, y, w, h], stroke, aux, this.boxes, c0 && c0.length === 4 ? c0.slice(2) : null, act.look, act.part);
+      s += actUnit(act.unit, c0 ? c0[0] : null, c0 ? c0[1] : null, '', [x, y, w, h], stroke, aux, this.boxes, c0 && c0.length === 4 ? c0.slice(2) : null, act.look, act.part, null, icImg(nid + '#u0'));
     }
     var url = this.link(node);
     if (url) s = '<a xlink:href="' + esc(url) + '" target="_blank">' + s + '</a>';

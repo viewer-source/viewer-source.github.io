@@ -79,7 +79,7 @@ import { sbJs } from './engines.js';
     // images asked for (a name not found said), and the map drawn again when the drawing lacks one already read
     function imagesAsk(svg) {
       var L = imgList(), f = L.length ? images() : null;
-      if (f && svg && L.some(function (q) { return f(q.id) && svg.indexOf(q.box ? '<g data-bg="1"><image ' : 'data-n="' + q.id + '"><image ') < 0; })) render();
+      if (f && svg && L.some(function (q) { return f(q.id) && svg.indexOf(q.box ? '<g data-bg="1"><image ' : q.unit ? '<image data-u="' + q.id + '"' : 'data-n="' + q.id + '"><image ') < 0; })) render();   // a state variable's or unit's marked by its key (yrender iconImg)
     }
     function imgKey() { var L = imgList(), P = shared.pics; if (!L.length) return ''; images(); return '|' + L.map(function (q) { return q.id + '=' + q.href + (P && P.url(q.href) ? '' : '?'); }).join(' '); }
     function drawGraphml(t) {   // the document the editor read is drawn when it is still this text (no second reading)
