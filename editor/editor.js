@@ -12104,6 +12104,7 @@
     if (m && canRename(m, gh2)) mapItems.push(["Rename map", function() {
       renameMap(m.id);
     }]);
+    else if (m && gh2 && !m.binned && twinBase(m)) mapItems.push(["Rename map", null, true, null, null, "Named as its GraphML map"]);
     if (m) mapItems = mapItems.concat(clipItems([m], 1));
     if (m && clip) mapItems.push(pasteItem(m.group || ""));
     if (m && webBare(m)) {
@@ -12158,7 +12159,7 @@
       }]);
       gi.push(["Cut", function() {
         clipSet({ cut: true, group: hg, rows: [], web: webTab() });
-      }, false, keyOf("X")]);
+      }]);
       if (clip) gi.push(pasteItem(hg));
       if (gUp(hg)) gi.push(["Move out of this folder", function() {
         groupMove(hg, gUp(gUp(hg)), besideAfter(gUp(hg)));
@@ -12275,7 +12276,7 @@
     var c = { cut: cut3, ids: [], live: [], rows: [], web: webTab() };
     ms.forEach(function(m) {
       var w = webOk(m), x = w || m;
-      if (!x || x.binned || (cut3 ? !movable(x) : w || !canCopy(x))) return;
+      if (!x || x.binned || (cut3 ? !movable(x) : w ? !c.web || !canCopy(w) : !canCopy(x))) return;
       c.ids.push(x.id);
       c.rows.push(m.id);
       if (w) c.live.push(x.id);
@@ -12326,8 +12327,16 @@
       return cutTo(c, ms, g);
     }
     if (naming) naming(true);
+    var rowOf = {};
+    c.ids.forEach(function(id, i) {
+      rowOf[id] = V.byId[c.rows[i]];
+    });
     return listMade(function() {
       return ms.reduce(function(p, m) {
+        var r = c.web && webTab() && rowOf[m.id];
+        if (r && (webOk(r) || webBare(r))) return p.then(function() {
+          return webCopyOf(r, g);
+        });
         return p.then(function() {
           return copyOf(m, null, ((m.group || "") === g ? "Copy of " : "") + mapName(m), false, null, g);
         });
@@ -12394,7 +12403,7 @@
   }
   function pasteHere() {
     var sel2 = V.picked(), m = V.byId[sel2[0]] || V.chosen && V.byId[V.chosen.id];
-    var w = m && webOk(m);
+    var w = m && !webTab() && webOk(m);
     return w || m ? (w || m).group || "" : "";
   }
   function canCopy(m) {
@@ -13865,7 +13874,7 @@
       renameMap(m.id);
     }]);
     top = top.concat(clipItems([m], 1));
-    if (clip) top.push(pasteItem(w.group || ""));
+    if (clip) top.push(pasteItem(m.group || ""));
     if (canCopy(w)) top.push(["Make a copy", function() {
       webCopy(m);
     }]);
@@ -13883,48 +13892,56 @@
     return { top, last };
   }
   function webCopy(m) {
-    var wk = webOk(m), w = wk || webBare(m);
+    var w = webOk(m) || webBare(m);
     if (!w || !canCopy(w)) return;
     if (naming) naming(true);
+    return listMade(function() {
+      return webCopyOf(m);
+    }).catch(function(e) {
+      warn("No copy made (" + (e && e.message ? e.message : e) + ").");
+    });
+  }
+  function webCopyOf(m, into) {
+    var wk = webOk(m), w = wk || webBare(m);
+    if (!w || !canCopy(w)) return Promise.resolve();
+    var away2 = into != null && (into || "") !== (m.group || "");
     var seen2 = wk && isLive(wk) ? function() {
       return textNow(wk);
     } : function() {
       return textNow(m);
     };
-    return listMade(function() {
-      return copyOf(w, seen2, "Copy of " + mapName(m), false).then(function(r) {
-        var sid = r.site;
-        if (!sid) return;
-        var name2 = publicNameFor({ id: sid, topic: r.title, title: r.title });
-        pubGiven = pubGiven || {};
-        pubGiven[sid] = name2;
-        liveNow[sid] = 1;
-        if (webOn()) {
-          var o = plc.rows.filter(function(x) {
-            return x.kind === "map" && x.space === "website" && x.id === webRowId(m) && !x.deleted;
+    return copyOf(w, seen2, "Copy of " + mapName(m), false, null, away2 && !webOn() ? into : null).then(function(r) {
+      var sid = r.site;
+      if (!sid) return;
+      var name2 = publicNameFor({ id: sid, topic: r.title, title: r.title });
+      pubGiven = pubGiven || {};
+      pubGiven[sid] = name2;
+      liveNow[sid] = 1;
+      if (webOn()) {
+        var o = plc.rows.filter(function(x) {
+          return x.kind === "map" && x.space === "website" && x.id === webRowId(m) && !x.deleted;
+        })[0];
+        var f = away2 ? placesFolder(into || "", "website") : null;
+        if (f) placesDo(f.acts.concat([{ do: "put", kind: "map", id: sid, space: "website", folder: f.id, before: null, name: r.title || "" }]), "Map copied on the website in the viewer: " + sid);
+        else if (o) {
+          var nx = plc.rows.filter(function(x) {
+            return x.kind === "map" && x.space === "website" && (x.folder || "") === (o.folder || "") && !x.deleted && x.position > o.position;
+          }).sort(function(a, b) {
+            return a.position - b.position;
           })[0];
-          if (o) {
-            var nx = plc.rows.filter(function(x) {
-              return x.kind === "map" && x.space === "website" && (x.folder || "") === (o.folder || "") && !x.deleted && x.position > o.position;
-            }).sort(function(a, b) {
-              return a.position - b.position;
-            })[0];
-            placesDo([{ do: "put", kind: "map", id: sid, space: "website", folder: o.folder || "", before: nx ? nx.id : null, name: r.title || "" }], "Map copied on the website in the viewer: " + sid);
-            V.refreshMine();
-          }
+          placesDo([{ do: "put", kind: "map", id: sid, space: "website", folder: o.folder || "", before: nx ? nx.id : null, name: r.title || "" }], "Map copied on the website in the viewer: " + sid);
         }
-        return siteFront(sid, { set: { public: JSON.stringify(name2), published: JSON.stringify("live") } }, "Map copied on the website in the viewer").then(function() {
-          privSoon();
-          if (!privRun) privRead();
-        }).catch(function(e) {
-          if (e === WAIT) return;
-          delete pubGiven[sid];
-          delete liveNow[sid];
-          warn(pubSay(e, "The copy is not on the website", true));
-        });
+        V.refreshMine();
+      }
+      return siteFront(sid, { set: { public: JSON.stringify(name2), published: JSON.stringify("live") } }, "Map copied on the website in the viewer").then(function() {
+        privSoon();
+        if (!privRun) privRead();
+      }).catch(function(e) {
+        if (e === WAIT) return;
+        delete pubGiven[sid];
+        delete liveNow[sid];
+        warn(pubSay(e, "The copy is not on the website", true));
       });
-    }).catch(function(e) {
-      warn("No copy made (" + (e && e.message ? e.message : e) + ").");
     });
   }
   function webBare(m) {

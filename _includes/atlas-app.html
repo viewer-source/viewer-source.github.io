@@ -1005,6 +1005,7 @@ page, so its styles keep the base they were made on).
   .m2-cx button:disabled, .m2-cx:not(.m2-cx-still) button:disabled:hover { color: var(--m2-muted, #5f6368); cursor: default; background: none; }
   .m2-cx .m2-cx-arrow { font-size: 8px; flex: none; color: var(--m2-muted, #5f6368); }
   .m2-cx button.m2-cx-dim { color: var(--m2-muted, #5f6368); }   /* a group a move cannot go into, its groups inside still offered */
+  .m2-cx button.m2-cx-dim:not([aria-haspopup]), .m2-cx:not(.m2-cx-still) button.m2-cx-dim:not([aria-haspopup]):hover, .m2-cx button.m2-cx-dim:not([aria-haspopup]):focus-visible { color: var(--m2-muted, #5f6368); background: none; cursor: default; }   /* greyed with its reason on hover: as a disabled item */
   .m2-cx:not(.m2-cx-still) button:hover .m2-cx-arrow, .m2-cx button:focus-visible .m2-cx-arrow, .m2-cx .m2-cx-open > button .m2-cx-arrow { color: inherit; }
   .m2-cx .m2-cx-key, .m2-cx button[data-key]::after { flex: none; font-size: 12px; color: var(--m2-muted, #5f6368); }
   .m2-cx button[data-key]::after { content: attr(data-key); }   /* the list menu's key: drawn, not part of the item's text */
@@ -2809,7 +2810,8 @@ page, so its styles keep the base they were made on).
       var timer = 0;
       list.forEach(function (it) {
         if (!it) return into.appendChild(el('div', 'm2-sep'));
-        var b = el('button', null, it[0]); b.type = 'button'; b.disabled = !!it[2] && !it[4];
+        var b = el('button', null, it[0]); b.type = 'button'; b.disabled = !!it[2] && !it[4] && !it[5];   // it[5]: why it is greyed, on hover (a disabled button gets no hover in every browser)
+        if (it[5]) b.title = it[5];
         if (it[3]) b.dataset.key = it[3];   // shown by the menu's style beside the name, as the map menu's Delete key
         var host = b;
         if (it[4]) {
@@ -2842,7 +2844,7 @@ page, so its styles keep the base they were made on).
           timer = setTimeout(function () { if (!b.isConnected) return; if (it[4]) b.m2open(false); else if (boxes.length > lv + 1) shut(lv); }, it[4] ? 120 : 300);
         });
         b.addEventListener('pointerleave', function () { clearTimeout(timer); });
-        if (it[2] && it[4]) b.classList.add('m2-cx-dim');   // greyed, its groups still reachable
+        if (it[2] && (it[4] || it[5])) b.classList.add('m2-cx-dim');   // greyed, its groups still reachable or its reason shown
         into.appendChild(host);
       });
     }

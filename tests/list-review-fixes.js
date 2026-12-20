@@ -17,6 +17,16 @@
 //      Website on the public version, the outside file, the CaSQ model and the SBGN-ML copy, each a page Copy of <name>,
 //      public and following its map (published: live), its website row and its github row right under the original's
 //      (a row with no working map is copied as a public version's is); every write sound.
+//   4. Website: Copy offered on the public version; pasted on another folder (Second) a copy public and following its
+//      map, its website row last there, its GitHub row right under its original's, no GitHub folder named Second; the
+//      outside file's copy pasted on Folder A the same; pasted on its own folder, its website row right under the
+//      original's; Cmd+Z: that copy in Deleted.
+//   3. The SBGN-ML copy (named as its GraphML map; a row of the Website tab): Rename map greyed, Named as its GraphML map on its
+//      hover, a click on it renames nothing; the GraphML map's Rename map as before.
+//   6. A folder's heading: Cut with no key shown (no folder is ever selected: Cmd+X cuts the map shown); a map's Cut
+//      keeps its key.
+//  4b. Website: the folder renamed apart from its GitHub folder (Web A); a cut pasted on the public version's row goes
+//      into Web A, no Website folder named as its GitHub one made; Cmd+Z twice.
 //  10. A visitor (no token, the live site's list): Copy link on a site folder gives its website ID (index.json folderIds);
 //      Rename folder and Cut and Paste arrange the reader's own view, kept after a reload, undone by Cmd+Z; Copy link on
 //      the folder renamed so still gives the site folder's ID, and that link opened in a fresh browser shows one of the
@@ -268,6 +278,71 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
     ok('9. Website: its GitHub row right under the original\'s', !!id9 && under('github', w9[1], id9), JSON.stringify(G(id9)) + ' ' + JSON.stringify(G(w9[1])));
   }
   ok('9. every write sound', !sound, sound + ' of ' + writes);
+
+  // 3.
+  for (var t3 of ['site']) {   // the build's own maps (an SBGN-ML copy) are rows of the Website tab only
+    await toTab(t3);
+    await page.click(R(SB), { button: 'right' }); await page.waitForTimeout(300);
+    var r3 = await page.evaluate(function () { var box = document.querySelector('.m2-cx[role="menu"]'); var c = box && Array.prototype.filter.call(box.querySelectorAll('button'), function (x) { return x.firstChild && x.firstChild.textContent.trim() === 'Rename map'; })[0]; return c ? { dim: c.classList.contains('m2-cx-dim') || c.disabled, why: c.title || c.getAttribute('data-t') || '' } : null; });
+    var b3 = await page.$$eval('.m2-cx[role="menu"] button', function (l) { return l.filter(function (x) { return x.firstChild && x.firstChild.textContent.trim() === 'Rename map'; }).length; });
+    if (r3) { var rb = await page.$('.m2-cx[role="menu"] button[title], .m2-cx[role="menu"] button[data-t]'); await rb.hover(); await page.waitForTimeout(1200); }
+    var tip3 = await page.evaluate(function () { var t = document.getElementById('m2-tip'); return t && t.classList.contains('m2-on') ? t.textContent : ''; });
+    if (r3) { await page.click('.m2-cx[role="menu"] button.m2-cx-dim'); await page.waitForTimeout(500); }
+    var still3 = await naming();
+    await esc();
+    ok('3. ' + t3 + ': the SBGN-ML copy\'s Rename map greyed, its reason on hover, a click renames nothing', !!r3 && r3.dim && r3.why === 'Named as its GraphML map' && b3 === 1 && tip3 === 'Named as its GraphML map' && !still3, JSON.stringify(r3) + ' tip ' + tip3 + ' naming ' + still3);
+  }
+  await toTab('mine');
+  await page.click(R(GM), { button: 'right' }); await page.waitForTimeout(300);
+  var gm3 = await page.evaluate(function () { var box = document.querySelector('.m2-cx[role="menu"]'); var c = box && Array.prototype.filter.call(box.querySelectorAll('button'), function (x) { return x.firstChild && x.firstChild.textContent.trim() === 'Rename map'; })[0]; return c ? !c.disabled && !c.classList.contains('m2-cx-dim') : false; });
+  await esc();
+  ok('3. its GraphML map\'s Rename map as before', gm3);
+  await toTab('site');
+
+  // 6.
+  await page.click(H('Second'), { button: 'right' }); await page.waitForTimeout(300);
+  var k6 = await page.evaluate(function () { var box = document.querySelector('.m2-cx[role="menu"]'); var c = box && Array.prototype.filter.call(box.querySelectorAll('button'), function (x) { return x.firstChild && x.firstChild.textContent.trim() === 'Cut'; })[0]; return c ? (c.dataset.key || 'none') : 'no Cut'; });
+  await esc();
+  await page.click(R(PUB), { button: 'right' }); await page.waitForTimeout(300);
+  var k6m = await page.evaluate(function () { var box = document.querySelector('.m2-cx[role="menu"]'); var c = box && Array.prototype.filter.call(box.querySelectorAll('button'), function (x) { return x.firstChild && x.firstChild.textContent.trim() === 'Cut'; })[0]; return c ? (c.dataset.key || 'none') : 'no Cut'; });
+  await esc();
+  ok('6. a folder\'s Cut shows no key; a map\'s Cut keeps its key', k6 === 'none' && k6m !== 'none' && k6m !== 'no Cut', k6 + ' / ' + k6m);
+
+  // 4.
+  var menuHas = async function (sel, item) { await page.click(sel, { button: 'right' }); await page.waitForTimeout(300); var r = await page.evaluate(function (n) { var box = document.querySelector('.m2-cx[role="menu"]'); return !!box && Array.prototype.some.call(box.querySelectorAll('button'), function (x) { return x.firstChild && x.firstChild.textContent.trim() === n; }); }, item); await esc(); return r; };
+  var newPage4 = function (was, t) { return Object.keys(D.files).filter(function (p) { return /^maps\/[^/]+\.md$/.test(p) && D.files[p].indexOf('title: "' + t) >= 0; }).filter(function (p) { return was.indexOf(p) < 0; }).map(function (p) { return p.replace(/^maps\/|\.md$/g, ''); }); };
+  var live4 = function (id) { var pg = D.files['maps/' + id + '.md'] || ''; return /\npublic: /.test(pg) && /\npublished: "live"/.test(pg); };
+  var last4 = function (fid, id) { var rs = rows().rows.filter(function (r) { return r.kind === 'map' && r.space === 'website' && r.folder === fid && !r.deleted; }).sort(function (a, b) { return a.position - b.position; }); return rs.length && rs[rs.length - 1].id === id; };
+  ok('4. Website: Copy offered on the public version', await menuHas(R(PUB), 'Copy'));
+  var was4 = Object.keys(D.files);
+  ok('4. Copy on the public version', await choose(R(PUB), 'Copy'));
+  ok('4. its Paste on Second', (await clip.paste(page, 'Second', 7000)) === true);
+  var p4 = newPage4(was4, 'Copy of List CD');
+  ok('4. a copy made, public and live', p4.length === 1 && live4(p4[0]), JSON.stringify(p4));
+  ok('4. its website row last in Second', p4.length === 1 && last4(WS, p4[0]), JSON.stringify(W(p4[0])));
+  ok('4. its GitHub row right under List CD', p4.length === 1 && under('github', CD, p4[0]), JSON.stringify(G(p4[0])));
+  ok('4. no GitHub folder named as the Website folder', !rows().rows.some(function (r) { return r.kind === 'folder' && r.space === 'github' && r.name === 'Second'; }));
+  var was4b = Object.keys(D.files);
+  ok('4. Copy on the outside file, Paste on Folder A', (await choose(R(OUT), 'Copy')) && (await clip.paste(page, 'Folder A', 7000)) === true);
+  var p4b = newPage4(was4b, 'Copy of List outside');
+  ok('4. the outside file\'s copy public, its website row last in Folder A, its GitHub row under its original', p4b.length === 1 && live4(p4b[0]) && last4(WA, p4b[0]) && under('github', OUT, p4b[0]), JSON.stringify(p4b) + ' ' + JSON.stringify(W(p4b[0] || '')));
+  var was4c = Object.keys(D.files);
+  ok('4. Copy on the public version, Paste on its own folder', (await choose(R(PUB), 'Copy')) && (await clip.paste(page, 'Folder A', 7000)) === true);
+  var p4c = newPage4(was4c, 'Copy of List CD');
+  ok('4. its website row right under the original\'s', p4c.length === 1 && live4(p4c[0]) && under('website', CD, p4c[0]), JSON.stringify(p4c) + ' ' + JSON.stringify(W(p4c[0] || '')));
+  await undo();
+  ok('4. Cmd+Z: that copy in Deleted', p4c.length === 1 && /\d/.test(G(p4c[0]).deleted || ''), JSON.stringify(G(p4c[0] || '')));
+  // 4b.
+  ok('4b. Website: Folder A renamed Web A', await choose(H('Folder A'), 'Rename folder'));
+  await page.keyboard.press(mod + '+a'); await page.keyboard.type('Web A'); await page.keyboard.press('Enter'); await page.waitForTimeout(3000);
+  var nameOf = function (fid) { var f = rows().rows.filter(function (r) { return r.kind === 'folder' && r.id === fid; })[0]; return f ? f.name : ''; };
+  ok('4b. its row renamed', nameOf(WA) === 'Web A', nameOf(WA));
+  ok('4b. Cut on the outside file', (await clip.cut(page, R(OUT))) === true);
+  ok('4b. Paste map on the public version\'s row', await choose(R(PUB), 'Paste map')); await page.waitForTimeout(3000);
+  ok('4b. the outside file in Web A, no Website folder named Folder A made', W(OUT).folder === WA && !rows().rows.some(function (r) { return r.kind === 'folder' && r.space === 'website' && r.name === 'Folder A'; }), at(W(OUT)));
+  await undo(); await undo();
+  ok('4b. Cmd+Z twice: Second and Folder A again', W(OUT).folder === WS && nameOf(WA) === 'Folder A', at(W(OUT)) + ' ' + nameOf(WA));
+  ok('4. every write sound', !sound, sound + ' of ' + writes);
   await toTab('mine');
 
   // 10.

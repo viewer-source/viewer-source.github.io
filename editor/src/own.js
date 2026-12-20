@@ -488,6 +488,7 @@ import Places from '../../places.js';
         return items;
       }
       if (m && canRename(m, gh)) mapItems.push(['Rename map', function () { renameMap(m.id); }]);
+      else if (m && gh && !m.binned && twinBase(m)) mapItems.push(['Rename map', null, true, null, null, 'Named as its GraphML map']);   // an SBGN-ML copy: greyed, its reason on hover
       if (m) mapItems = mapItems.concat(clipItems([m], 1));   // the clipboard, then Make a copy (Finder's Duplicate)
       if (m && clip) mapItems.push(pasteItem(m.group || ''));
       if (m && webBare(m)) { if (canCopy(m)) mapItems.push(['Make a copy', function () { webCopy(m); }]); }   // in Website: a copy on the website, as a public version's
@@ -513,7 +514,7 @@ import Places from '../../places.js';
       if (onGroup || siteG) {   // a group's own items: Rename group, New group inside, Cut, Paste into it, Move out of this group (one level up)
         var hg = siteG || g, gi = [['Rename folder', function () { renameGroup(hg); }]];
         if (!webTab() || privOn()) gi.push(['New folder inside', function () { renameGroup(null, hg); }]);   // as New folder; in the Website tab kept in groups.json's web
-        gi.push(['Cut', function () { clipSet({ cut: true, group: hg, rows: [], web: webTab() }); }, false, keyOf('X')]);
+        gi.push(['Cut', function () { clipSet({ cut: true, group: hg, rows: [], web: webTab() }); }]);   // no key shown: no folder is ever selected, so Cmd+X cuts the map shown
         if (clip) gi.push(pasteItem(hg));
         if (gUp(hg)) gi.push(['Move out of this folder', function () { groupMove(hg, gUp(gUp(hg)), besideAfter(gUp(hg))); }, !groupCan(hg, gUp(gUp(hg)))]);
         items = gi.concat([null], items);
@@ -608,7 +609,7 @@ import Places from '../../places.js';
       var c = { cut: cut, ids: [], live: [], rows: [], web: webTab() };   // web: taken in the Website tab (a cut there moves website rows, places.tsv)
       ms.forEach(function (m) {
         var w = webOk(m), x = w || m;
-        if (!x || x.binned || (cut ? !movable(x) : w || !canCopy(x))) return;
+        if (!x || x.binned || (cut ? !movable(x) : w ? !c.web || !canCopy(w) : !canCopy(x))) return;   // a public version copied by its working map in Website, as its Make a copy
         c.ids.push(x.id); c.rows.push(m.id); if (w) c.live.push(x.id);
       });
       return c.ids.length ? c : null;
@@ -637,8 +638,11 @@ import Places from '../../places.js';
       var ms = c.ids.map(function (id) { return V.byId[id]; }).filter(function (m) { return m && !m.binned; });
       if (c.cut) { clipSet(null); return cutTo(c, ms, g); }
       if (naming) naming(true);
+      var rowOf = {}; c.ids.forEach(function (id, i) { rowOf[id] = V.byId[c.rows[i]]; });
       return listMade(function () {
         return ms.reduce(function (p, m) {
+          var r = c.web && webTab() && rowOf[m.id];   // a copy taken in Website: on the website, as Make a copy there makes one
+          if (r && (webOk(r) || webBare(r))) return p.then(function () { return webCopyOf(r, g); });
           return p.then(function () { return copyOf(m, null, ((m.group || '') === g ? 'Copy of ' : '') + mapName(m), false, null, g); });
         }, Promise.resolve()).catch(function (e) { warn('No copy made (' + (e && e.message ? e.message : e) + ').'); });
       });
@@ -668,7 +672,7 @@ import Places from '../../places.js';
       }
       var c = m && clipOf([m], true); if (!c || !webMoveCan(id, g)) return; return cutTo(c, c.ids.map(function (x) { return V.byId[x]; }).filter(Boolean), g || ''); }
     // the group a paste by Cmd+V goes into: the selected map's, else the map shown's
-    function pasteHere() { var sel = V.picked(), m = V.byId[sel[0]] || (V.chosen && V.byId[V.chosen.id]); var w = m && webOk(m); return (w || m) ? ((w || m).group || '') : ''; }
+    function pasteHere() { var sel = V.picked(), m = V.byId[sel[0]] || (V.chosen && V.byId[V.chosen.id]); var w = m && !webTab() && webOk(m); return (w || m) ? ((w || m).group || '') : ''; }   // in Website a row's website folder
     // Make a copy, in the list's menu: a new map named Copy of <name> (as in Google Docs), in the same group right under
     // the original, opened at once (no name field: one command at a time, as Finder's Duplicate). Of a reader's own map, or of the site's
     // GraphML or CellDesigner map as it is now (the edits this page holds, else GitHub's version, else the site's);
@@ -1588,7 +1592,7 @@ import Places from '../../places.js';
       if (!w) return { top: top, last: last };
       if (canRename(m, true)) top.push(['Rename map', function () { renameMap(m.id); }]);
       top = top.concat(clipItems([m], 1));
-      if (clip) top.push(pasteItem(w.group || ''));
+      if (clip) top.push(pasteItem(m.group || ''));   // the row's website folder, not its working map's GitHub one
       if (canCopy(w)) top.push(['Make a copy', function () { webCopy(m); }]);
       if (isLive(w) && canPublish(w)) {   // a map following its map has no GitHub row: these here, as GitHub's menu has them
         top.push(['Publish this version', function () { markU(w, 'changes'); }]);
@@ -1603,27 +1607,35 @@ import Places from '../../places.js';
     // undone into Deleted, which takes it off the website again. A Website row with no working map (an outside file, a
     // CaSQ model, an SBGN-ML copy; places.tsv) is copied the same way, its copy's GitHub row right under its own there
     function webCopy(m) {
-      var wk = webOk(m), w = wk || webBare(m); if (!w || !canCopy(w)) return;
+      var w = webOk(m) || webBare(m); if (!w || !canCopy(w)) return;
       if (naming) naming(true);
+      return listMade(function () { return webCopyOf(m); }).catch(function (e) { warn('No copy made (' + (e && e.message ? e.message : e) + ').'); });
+    }
+    // the copy of Website row m (webCopy), its website row right under m's, or at the end of folder into (Paste of a copy
+    // taken in Website); its GitHub row right under its original's there, named Copy of <name> so the name is free in that
+    // folder. A site without places.tsv: the copy made in folder into, whose page then gives the website its folder
+    function webCopyOf(m, into) {
+      var wk = webOk(m), w = wk || webBare(m); if (!w || !canCopy(w)) return Promise.resolve();
+      var away = into != null && (into || '') !== (m.group || '');
       var seen = wk && isLive(wk) ? function () { return textNow(wk); } : function () { return textNow(m); };
-      return listMade(function () {
-        return copyOf(w, seen, 'Copy of ' + mapName(m), false).then(function (r) {
-          var sid = r.site; if (!sid) return;
-          var name = publicNameFor({ id: sid, topic: r.title, title: r.title });
-          pubGiven = pubGiven || {}; pubGiven[sid] = name; liveNow[sid] = 1;
-          if (webOn()) {   // places.tsv: its website row right under the original's
-            var o = plc.rows.filter(function (x) { return x.kind === 'map' && x.space === 'website' && x.id === webRowId(m) && !x.deleted; })[0];
-            if (o) {
-              var nx = plc.rows.filter(function (x) { return x.kind === 'map' && x.space === 'website' && (x.folder || '') === (o.folder || '') && !x.deleted && x.position > o.position; }).sort(function (a, b) { return a.position - b.position; })[0];
-              placesDo([{ do: 'put', kind: 'map', id: sid, space: 'website', folder: o.folder || '', before: nx ? nx.id : null, name: r.title || '' }], 'Map copied on the website in the viewer: ' + sid);
-              V.refreshMine();
-            }
+      return copyOf(w, seen, 'Copy of ' + mapName(m), false, null, away && !webOn() ? into : null).then(function (r) {
+        var sid = r.site; if (!sid) return;
+        var name = publicNameFor({ id: sid, topic: r.title, title: r.title });
+        pubGiven = pubGiven || {}; pubGiven[sid] = name; liveNow[sid] = 1;
+        if (webOn()) {   // places.tsv: its website row right under the original's, or at the end of the folder pasted into
+          var o = plc.rows.filter(function (x) { return x.kind === 'map' && x.space === 'website' && x.id === webRowId(m) && !x.deleted; })[0];
+          var f = away ? placesFolder(into || '', 'website') : null;
+          if (f) placesDo(f.acts.concat([{ do: 'put', kind: 'map', id: sid, space: 'website', folder: f.id, before: null, name: r.title || '' }]), 'Map copied on the website in the viewer: ' + sid);
+          else if (o) {
+            var nx = plc.rows.filter(function (x) { return x.kind === 'map' && x.space === 'website' && (x.folder || '') === (o.folder || '') && !x.deleted && x.position > o.position; }).sort(function (a, b) { return a.position - b.position; })[0];
+            placesDo([{ do: 'put', kind: 'map', id: sid, space: 'website', folder: o.folder || '', before: nx ? nx.id : null, name: r.title || '' }], 'Map copied on the website in the viewer: ' + sid);
           }
-          return siteFront(sid, { set: { public: JSON.stringify(name), published: JSON.stringify('live') } }, 'Map copied on the website in the viewer')
-            .then(function () { privSoon(); if (!privRun) privRead(); })
-            .catch(function (e) { if (e === WAIT) return; delete pubGiven[sid]; delete liveNow[sid]; warn(pubSay(e, 'The copy is not on the website', true)); });
-        });
-      }).catch(function (e) { warn('No copy made (' + (e && e.message ? e.message : e) + ').'); });
+          V.refreshMine();
+        }
+        return siteFront(sid, { set: { public: JSON.stringify(name), published: JSON.stringify('live') } }, 'Map copied on the website in the viewer')
+          .then(function () { privSoon(); if (!privRun) privRead(); })
+          .catch(function (e) { if (e === WAIT) return; delete pubGiven[sid]; delete liveNow[sid]; warn(pubSay(e, 'The copy is not on the website', true)); });
+      });
     }
     // a Website row with no working map, as the source of its copy: the map in its GitHub folder (its github row's path,
     // the top level with none), so the copy lands right under it there; null outside the Website tab on places.tsv
