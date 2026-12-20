@@ -474,7 +474,7 @@ import Places from '../../places.js';
       var sel = V.picked();
       if (m && sel.indexOf(m.id) < 0) V.pickSet([]);   // a map outside the selection: the selection is that map
       else if (m && sel.length > 1) {
-        var ms = sel.map(function (id) { return V.byId[id]; }).filter(Boolean), del = ms.filter(function (x) { return canDelete(x, gh); });
+        var ms = sel.map(function (id) { return V.byId[id]; }).filter(Boolean), del = workMaps(ms).filter(function (x) { return canDelete(x, gh); });
         mapItems = mapItems.concat(clipItems(ms, ms.length));
         if (clip) mapItems.push(pasteItem(m.group || ''));
         if (nf) mapItems.push(null, nf);   // anywhere in the list: a new folder at the top level's bottom
@@ -484,7 +484,7 @@ import Places from '../../places.js';
           mapItems.push(packItem('Download ' + cds.length + ' maps as MINERVA zip', function () { packZip(cds, false, cds[0].group || mapName(cds[0])); }));
           mapItems.push(packItem('Download ' + cds.length + ' maps as COMBINE archive', function () { packZip(cds, false, cds[0].group || mapName(cds[0]), true); })); }
         items = mapItems;   // the selected maps' own items only; the list's (new maps, groups) on a heading or the empty space, as Finder
-        if (del.length) items.last = [['Delete ' + del.length + ' maps', function () { binU(del, true); }, false, DEL_KEY]];
+        if (del.length) items.last = [['Delete ' + del.length + (del.length > 1 ? ' maps' : ' map'), function () { binU(del, true); }, false, DEL_KEY]];
         return items;
       }
       if (m && canRename(m, gh)) mapItems.push(['Rename map', function () { renameMap(m.id); }]);
@@ -1498,6 +1498,7 @@ import Places from '../../places.js';
     // A Website row's own items (book/website-editing.md, the folder's actions): each done on its working map as an edit
     // made in Website, its public version following the map from then on (goLive), so visitors see it after the build,
     // the row at once (the viewer's siteVers). Not for visitors
+    function workMaps(ms) { var seen = {}; return ms.map(function (m) { return webOk(m) || m; }).filter(function (m) { if (seen[m.id]) return false; seen[m.id] = 1; return true; }); }   // rows as the maps a deletion acts on: a Website row by its working map, once each
     function webOk(m) { var w = siteWork(m); return w && !w.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo ? w : null; }
     // A Website row dragged among its group's rows (book/website-editing.md, Order in Website): the website's order,
     // written to the page that gives the row its place (its working map's, else its own), as a move to another group
@@ -3332,7 +3333,7 @@ import Places from '../../places.js';
       if (e.target.closest && e.target.closest('input, select, textarea, [contenteditable]')) return;
       var list = document.getElementById('m2-list'), m = V.chosen && V.byId[V.chosen.id], sel = V.picked();
       if ((sel.length > 1 || (sel.length === 1 && (!m || sel[0] !== m.id))) && list && list.offsetParent) {   // maps selected in the list (not the one shown alone): those that can be deleted
-        var ms = sel.map(function (id) { return V.byId[id]; }).filter(function (x) { return x && !x.binned && canDelete(x, !!(repo() && token())); });
+        var ms = workMaps(sel.map(function (id) { return V.byId[id]; }).filter(Boolean)).filter(function (x) { return !x.binned && canDelete(x, !!(repo() && token())); });
         if (ms.length) { e.preventDefault(); binU(ms, true); }
         return;
       }

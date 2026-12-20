@@ -12077,7 +12077,7 @@
     else if (m && sel2.length > 1) {
       var ms = sel2.map(function(id) {
         return V.byId[id];
-      }).filter(Boolean), del = ms.filter(function(x2) {
+      }).filter(Boolean), del = workMaps(ms).filter(function(x2) {
         return canDelete(x2, gh2);
       });
       mapItems = mapItems.concat(clipItems(ms, ms.length));
@@ -12096,7 +12096,7 @@
         }));
       }
       items2 = mapItems;
-      if (del.length) items2.last = [["Delete " + del.length + " maps", function() {
+      if (del.length) items2.last = [["Delete " + del.length + (del.length > 1 ? " maps" : " map"), function() {
         binU(del, true);
       }, false, DEL_KEY]];
       return items2;
@@ -13717,6 +13717,16 @@
     if (w) return !!gh2 && !w.binned && canRename(w, gh2);
     if (isPub(m)) return !m.publicAt && !!gh2 && !!siteRepo() && !m.binned;
     return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2 && !/^maps\/sbgn-ml\//.test(m.editPath || ""));
+  }
+  function workMaps(ms) {
+    var seen2 = {};
+    return ms.map(function(m) {
+      return webOk(m) || m;
+    }).filter(function(m) {
+      if (seen2[m.id]) return false;
+      seen2[m.id] = 1;
+      return true;
+    });
   }
   function webOk(m) {
     var w = siteWork(m);
@@ -16945,10 +16955,10 @@
       if (e.target.closest && e.target.closest("input, select, textarea, [contenteditable]")) return;
       var list3 = document.getElementById("m2-list"), m = V.chosen && V.byId[V.chosen.id], sel2 = V.picked();
       if ((sel2.length > 1 || sel2.length === 1 && (!m || sel2[0] !== m.id)) && list3 && list3.offsetParent) {
-        var ms = sel2.map(function(id) {
+        var ms = workMaps(sel2.map(function(id) {
           return V.byId[id];
-        }).filter(function(x) {
-          return x && !x.binned && canDelete(x, !!(repo() && token()));
+        }).filter(Boolean)).filter(function(x) {
+          return !x.binned && canDelete(x, !!(repo() && token()));
         });
         if (ms.length) {
           e.preventDefault();

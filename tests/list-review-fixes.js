@@ -1,0 +1,210 @@
+// The map list's functional consistency review, its small fixes (notes/list-review.md; the map list chain, piece 3). GitHub
+// played by this script (the mock of tests/list-places.js). The data repository: GitHub tab Folder A (lp-cd published,
+// lp-gm), Folder A/Inner (lp-c2), Other (empty), Built; Website tab Empty, Folder A (public version, CaSQ model, SBGN-ML
+// copy), Second (an outside file).
+//   1. A click on a folder's heading, then a Shift+click on it a moment later: no name field (a click with a modifier is
+//      never the second click of a rename, as in Finder).
+//   2. A click on the name of the map shown renames it only as Finder does: after a press on the map, a click on its lit
+//      row's name gives no name field; a click on the row beside its name (its extension) gives none; a click on its name
+//      with the list's press before it gives the field.
+//   8. No maps yet (an empty folder's row): its right-click holds Copy link, as its heading's.
+//   7. Website tab, the public version and the outside file selected (a click, a Cmd+click): the menu says Delete 2 maps;
+//      Cmd+Delete dates both working maps' rows; Cmd+Z clears both.
+//   (Parts numbered by the findings of notes/list-review.md.)
+//   No script error.
+//   node tests/list-review-fixes.js [base address] [--local]
+var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
+var Q = '?style=site-and-my-maps';
+var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
+function viewerHunks() {
+  var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
+  return d.split(/\n(?=@@ )/).slice(1).map(function (h) {
+    var o = [], n = [];
+    h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
+    return [o.join('\n'), n.join('\n')];
+  });
+}
+var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
+var PL = require('../places.js');
+var CD = 'lp-cd', GM = 'lp-gm', C2 = 'lp-c2', PUB = 'lp-pub-cd', CASQ = 'lp-casq', SB = 'lp-gm-sbgn', OUT = 'external-lp-out';
+var FI = 'gk2e00', FG = 'ga2e00', FO = 'gq2e00', FB = 'gb2e00', WE = 'we2e00', WA = 'wa2e00', WS = 'ws2e00';
+var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' + t + '"\n' + (extra || '') + '---\nText.\n'; };
+(async function () {
+  var b = await chromium.launch(), errs = [], bad = 0, mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
+  var cdText = await (await fetch(base + 'downloads/test-glycolysis-celldesigner.xml')).text();
+  var gmText = await (await fetch(base + 'downloads/test-glycolysis-graphml.graphml')).text();
+  if (!/<sbml/.test(cdText) || !/<graphml/.test(gmText)) { console.log('WRONG the test maps were not read from the site'); process.exit(1); }
+  var D = { files: {}, commits: [], at: {}, down: false, puts: [] };
+  var commit = function (msg) { var sha = crypto.createHash('sha1').update('c' + D.commits.length + msg).digest('hex'); D.commits.push(sha); D.at[sha] = Object.assign({}, D.files); return sha; };
+  var head = function () { return D.commits[D.commits.length - 1]; };
+  var start = function () {
+    D.files = {}; D.puts = [];
+    D.files['maps/' + CD + '.xml'] = cdText; D.files['maps/' + GM + '.graphml'] = gmText; D.files['maps/' + C2 + '.xml'] = cdText;
+    var c0 = commit('start');
+    D.files['maps/' + CD + '.md'] = page0('List CD', 1, 'public: "' + PUB + '"\npublished: "' + c0 + '"\n');
+    D.files['maps/' + GM + '.md'] = page0('List GM', 2);
+    D.files['maps/' + C2 + '.md'] = page0('List C2', 3);
+    D.files['places.tsv'] = PL.write([
+      { kind: 'folder', id: FG, space: 'github', folder: '', position: 1, name: 'Folder A' },
+      { kind: 'map', id: CD, space: 'github', folder: FG, position: 1, name: 'List CD' },
+      { kind: 'map', id: GM, space: 'github', folder: FG, position: 2, name: 'List GM' },
+      { kind: 'folder', id: FI, space: 'github', folder: FG, position: 3, name: 'Inner' },
+      { kind: 'map', id: C2, space: 'github', folder: FI, position: 1, name: 'List C2' },
+      { kind: 'folder', id: FO, space: 'github', folder: '', position: 2, name: 'Other' },
+      { kind: 'folder', id: FB, space: 'github', folder: '', position: 3, name: 'Built' },
+      { kind: 'map', id: CASQ, space: 'github', folder: FB, position: 1, name: 'List CaSQ' },
+      { kind: 'map', id: SB, space: 'github', folder: FB, position: 2, name: 'List SBGN' },
+      { kind: 'map', id: OUT, space: 'github', folder: FB, position: 3, name: 'List outside' },
+      { kind: 'folder', id: WE, space: 'website', folder: '', position: 1, name: 'Empty' },
+      { kind: 'folder', id: WA, space: 'website', folder: '', position: 2, name: 'Folder A' },
+      { kind: 'folder', id: WS, space: 'website', folder: '', position: 3, name: 'Second' },
+      { kind: 'map', id: CD, space: 'website', folder: WA, position: 1, name: 'List CD' },
+      { kind: 'map', id: CASQ, space: 'website', folder: WA, position: 2, name: 'List CaSQ' },
+      { kind: 'map', id: SB, space: 'website', folder: WA, position: 3, name: 'List SBGN' },
+      { kind: 'map', id: OUT, space: 'website', folder: WS, position: 1, name: 'List outside' }]);
+    return commit('publish');
+  };
+  var c1 = start();
+  var idx = await (await fetch(base + 'index.json')).json();
+  var tplOf = function (id) { return idx.filter(function (x) { return x.id === id; })[0]; };
+  var tCd = tplOf('test-glycolysis-celldesigner'), tSb = tplOf('test-glycolysis-sbgn') || tCd, tCq = idx.filter(function (x) { return /^casq-/.test(x.id) && x.editPath; })[0] || tSb;
+  var bare = { mapId: undefined, mapVersion: undefined, mapVersions: undefined, folderIds: undefined };
+  var extra = [
+    Object.assign({}, tCd, bare, { id: PUB, title: 'List CD', topic: 'List CD', group: 'Folder A', tag: 'public', published: true, publicAt: c1, editPath: '', order: 1 }),
+    Object.assign({}, tCq, bare, { id: CASQ, title: 'List CaSQ', topic: 'List CaSQ', group: 'CaSQ models', pageless: true, tag: undefined, order: 2 }),
+    Object.assign({}, tSb, bare, { id: SB, title: 'List GM', topic: 'List GM', group: 'Folder A', pageless: true, editPath: 'maps/sbgn-ml/' + SB + '.sbgn', tag: undefined, order: 3 }),
+    Object.assign({}, tSb, bare, { id: OUT, title: 'List outside', topic: 'List outside', group: 'Second', pageless: true, editPath: 'test-maps/sbgn-ml/lp-out.sbgn', tag: undefined, order: 4 })];
+  var mk = async function () {
+    var ctx = await b.newContext({ viewport: { width: 1500, height: 900 } }), page = await ctx.newPage();
+    page.on('pageerror', function (e) { errs.push(e.message); });
+    page.on('dialog', function (d) { d.accept().catch(function () {}); });
+    await page.addInitScript(function () {   // the viewer's own window answered yes (Publish's confirm when it asks there)
+      new MutationObserver(function () { document.querySelectorAll('.m2-say:not([data-seen])').forEach(function (w) { w.setAttribute('data-seen', '1'); setTimeout(function () { var y = w.querySelector('.m2-say-yes'); if (y) y.click(); }, 100); }); })
+        .observe(document, { childList: true, subtree: true });
+    });
+    if (local) {
+      var ed = require('./editor-now.js')(here), hunks = viewerHunks();
+      await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
+      await page.route(function (u) { return u.href.split('#')[0].split('?')[0] === base.split('#')[0]; }, async function (r) {
+        var res = await r.fetch(), t = await res.text(), miss = 0;
+        hunks.forEach(function (h) { if (t.indexOf(h[0]) < 0) miss++; else t = t.replace(h[0], function () { return h[1]; }); });
+        if (miss) console.log('WRONG the viewer\'s changes did not apply to the page (' + miss + ' of ' + hunks.length + ')');
+        r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
+      });
+    }
+    await page.route('**/index.json*', async function (route) { var r = await route.fetch(), l = await r.json(); return route.fulfill({ response: r, contentType: 'application/json', body: JSON.stringify(l.concat(extra)) }); });
+    await page.route('https://api.github.com/**', async function (route) {
+      if (D.down) return route.abort('internetdisconnected');
+      var r = route.request(), u = new URL(r.url()), m = u.pathname.match(/^\/repos\/([^/]+\/[^/]+)(\/.*)?$/), meth = r.method();
+      var json = function (s, x) { return route.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(x) }); };
+      if (!m) return json(404, {});
+      var site = /\.github\.io$/.test(m[1]), rest = m[2] || '', ref = u.searchParams.get('ref') || 'main';
+      if (/dispatches$/.test(rest)) return route.fulfill({ status: 204, body: '' });
+      if (rest === '') return json(200, { permissions: { push: true } });
+      if (site) return json(404, { message: 'Not Found' });
+      if (rest === '/git/ref/heads/main') return json(200, { object: { sha: head() } });
+      var F = ref === 'main' ? D.files : D.at[ref];
+      if (!F) return json(404, { message: 'No commit found for the ref ' + ref });
+      if (rest === '/contents/maps') return json(200, Object.keys(F).filter(function (p) { return /^maps\/[^/]+$/.test(p); }).map(function (p) { return { name: p.split('/')[1], path: p, type: 'file', sha: gitSha(F[p]) }; }));
+      var cf = rest.match(/^\/contents\/(.+)$/);
+      if (cf && (meth === 'PUT' || meth === 'DELETE')) {
+        var p = decodeURIComponent(cf[1]), d = JSON.parse(r.postData() || '{}');
+        if (D.files[p] != null && d.sha !== gitSha(D.files[p])) return json(409, { message: 'sha does not match' });
+        D.puts.push(meth + ' ' + p);
+        if (meth === 'DELETE') delete D.files[p]; else D.files[p] = Buffer.from(d.content, 'base64').toString('utf8');
+        commit(d.message);
+        return json(200, { content: meth === 'DELETE' ? null : { sha: gitSha(D.files[p]) } });
+      }
+      if (cf) {
+        var p2 = decodeURIComponent(cf[1]); if (F[p2] == null) return json(404, { message: 'Not Found' });
+        if (/raw/.test(r.headers().accept || '')) return route.fulfill({ status: 200, contentType: 'text/plain', body: F[p2] });
+        return json(200, { sha: gitSha(F[p2]), content: Buffer.from(F[p2]).toString('base64') });
+      }
+      return json(404, { message: 'Not Found' });
+    });
+    await page.goto(base + Q, { waitUntil: 'load' });
+    await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-info-side', 'right'); });
+    return page;
+  };
+  var page = await mk();
+  var listUp = async function (p) { p = p || page; if (!(await p.$('#m2-list .m2-map:visible'))) await p.click('.m2-ri[data-win="list"]'); await p.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
+  var reload = async function (h, p) { p = p || page; await p.goto('about:blank'); await p.goto(base + Q + '#' + h, { waitUntil: 'load' }); await p.waitForTimeout(6000); await listUp(p); };
+  var load = async function (h) { start(); await page.evaluate(function () { ['atlas-bin-pending', 'atlas-gh-groups', 'atlas-places', 'atlas-space-last'].forEach(function (k) { localStorage.removeItem(k); }); }).catch(function () {}); await reload(h); };
+  var tab = function (p) { return (p || page).evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'); return t ? t.getAttribute('data-space') : ''; }); };
+  var toTab = async function (s, p) { p = p || page; if ((await tab(p)) !== s) { await p.click('.m2-space-sw [data-space="' + s + '"]'); await p.waitForTimeout(2000); } };
+  var choose = async function (sel, item, p) {
+    p = p || page; var x = await p.$(sel); if (!x) return false; await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await p.waitForTimeout(300);
+    var r = await clip.pick(p, item); await p.waitForTimeout(600); return r === true;
+  };
+  var H = function (g) { return '#m2-list .m2-group:not(.m2-bin)[data-group=' + JSON.stringify(g) + ']'; };
+  var R = function (id) { return '#m2-list .m2-map:not(.m2-binned)[data-id="' + id + '"]'; };
+  var heads = function () { return page.$$eval('#m2-list .m2-group:not(.m2-bin):not(.m2-link-group)', function (l) { return l.map(function (x) { return x.getAttribute('data-group'); }); }); };
+  var drawn = function (g, p) { return (p || page).$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (x) { return (x.getAttribute('data-group') || '') === g; }).map(function (x) { return x.getAttribute('data-id'); }); }, g); };
+  var undo = async function () { await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(3500); };
+  var rows = function () { return PL.parse(D.files['places.tsv'] || ''); };
+  var row = function (space, kind, id) { return rows().rows.filter(function (r) { return r.kind === kind && r.id === id && r.space === space; })[0] || null; };
+  var W = function (id) { return row('website', 'map', id) || {}; }, G = function (id) { return row('github', 'map', id) || {}; };
+  var at = function (r) { return JSON.stringify({ folder: r.folder, deleted: r.deleted || '' }); };
+  var sound = 0, writes = 0, lastText = null;
+  setInterval(function () { var t = D.files['places.tsv']; if (t !== lastText) { lastText = t; writes++; if (rows().problems.length) sound++; } }, 100);
+  var oldWrites = function () { return D.puts.filter(function (x) { return /maps\/(groups|deleted)\.json$/.test(x); }); };
+  var placeLines = function () { return [CD, GM, C2].filter(function (id) { return /\n(group|order|deleted): /.test(D.files['maps/' + id + '.md'] || ''); }); };
+  var moveIn = async function (id, to, what) {   // Cut on the row, Paste on the folder's heading, then a reload: kept
+    ok(what + ': Cut, Paste on ' + to, (await clip.cutPaste(page, R(id), to, 4000)) === true);
+  };
+
+  var naming = function () { return page.evaluate(function () { return !!document.querySelector('#m2-list input'); }); };
+  var esc = async function () { await page.keyboard.press('Escape'); await page.waitForTimeout(300); };
+  await load(GM);
+  await toTab('mine');
+
+  // 1.
+  await page.click(H('Other')); await page.waitForTimeout(1200);
+  await page.click(H('Other'), { modifiers: ['Shift'] }); await page.waitForTimeout(900);
+  ok('1. a click, then a Shift+click on a heading: no name field', !(await naming()));
+  await esc();
+
+  // 2.
+  await page.click(R(GM) + ' .m2-name'); await page.waitForTimeout(1500); await esc();
+  await page.mouse.click(900, 400); await page.waitForTimeout(500);
+  await page.click(R(GM) + ' .m2-name'); await page.waitForTimeout(900);
+  ok('2. after a press on the map, a click on the lit row\'s name: no name field', !(await naming()));
+  await esc();
+  await page.click(R(GM) + ' .m2-name'); await page.waitForTimeout(1500); await esc();
+  var bx = await (await page.$(R(GM))).boundingBox();
+  await page.mouse.click(bx.x + bx.width - 50, bx.y + bx.height / 2); await page.waitForTimeout(900);
+  ok('2. a click on the lit row beside its name: no name field', !(await naming()));
+  await esc();
+  await page.waitForTimeout(3200);
+  await page.click(R(GM) + ' .m2-name'); await page.waitForTimeout(900);
+  ok('2. a click on the lit row\'s name, the list pressed before: the name field', await naming());
+  await esc();
+
+  // 8.
+  await page.click(H('Other'), { button: 'right' }); await page.waitForTimeout(300);
+  var hasLink = function () { return page.evaluate(function () { var box = document.querySelector('.m2-cx[role="menu"]'); return !!box && Array.prototype.some.call(box.querySelectorAll('button'), function (x) { return x.firstChild && x.firstChild.textContent.trim() === 'Copy link'; }); }); };
+  var onHead = await hasLink(); await esc();
+  await page.click('#m2-list .m2-empty[data-group="Other"]', { button: 'right' }); await page.waitForTimeout(300);
+  var onEmpty = await hasLink(); await esc();
+  ok('8. No maps yet offers Copy link, as its heading', onHead && onEmpty, 'heading ' + onHead + ', No maps yet ' + onEmpty);
+
+  // 7.
+  await toTab('site');
+  await page.click(R(PUB) + ' .m2-name'); await page.waitForTimeout(1500); await esc();
+  await page.click(R(OUT), { modifiers: [mod] }); await page.waitForTimeout(400);
+  await page.click(R(OUT), { button: 'right' }); await page.waitForTimeout(300);
+  var dl = await page.evaluate(function () { var box = document.querySelector('.m2-cx[role="menu"]'); return box ? Array.prototype.map.call(box.querySelectorAll('button'), function (x) { return x.firstChild ? x.firstChild.textContent.trim() : ''; }).filter(function (t) { return /^Delete/.test(t); }).join() : ''; });
+  await esc();
+  ok('7. two Website rows selected, one a public version: Delete 2 maps', dl === 'Delete 2 maps', dl);
+  await page.click(R(OUT), { modifiers: [mod] }); await page.waitForTimeout(200); await page.click(R(OUT), { modifiers: [mod] }); await page.waitForTimeout(400);
+  var picked7 = await page.$$eval('#m2-list .m2-map.m2-on', function (l) { return l.map(function (x) { return x.dataset.id; }).join(); });
+  await page.keyboard.press(mod + '+Backspace'); await page.waitForTimeout(4000);
+  ok('7. Cmd+Delete: both working maps dated', /\d/.test(G(CD).deleted || '') && /\d/.test(G(OUT).deleted || ''), picked7 + ' | ' + at(G(CD)) + ' ' + at(G(OUT)));
+  await undo();
+  ok('7. Cmd+Z: both cleared', !G(CD).deleted && !G(OUT).deleted, at(G(CD)) + ' ' + at(G(OUT)));
+  await toTab('mine');
+
+  ok('no script error', !errs.length, errs.join(' / '));
+  await b.close(); process.exit(bad ? 1 : 0);
+})().catch(function (e) { console.log('WRONG ' + (e && e.stack || e)); process.exit(1); });

@@ -2754,6 +2754,7 @@ page, so its styles keep the base they were made on).
       items.mapItems = items.length; last = wi.last;
     }
     var one = dm && !(picked.length > 1 && picked.indexOf(dm.id) >= 0), grp = !row && !inBin && e.target.closest('.m2-group:not(.m2-link-group)');
+    var gEl = grp || (!row && !inBin && e.target.closest('.m2-empty[data-group]'));   // a folder's heading, or its No maps yet: the folder's own items alike
     // Keep for offline: on one map after its downloads (both take the map to this device); on a group or the list a group of its own
     var off = one ? offItems(dm) : !row && !inBin && !e.target.closest('.m2-link-group') ? offItems(null, grp ? grp.dataset.group : null) : [];   // a group of links keeps nothing
     if (one && mapDownloads) {
@@ -2770,7 +2771,7 @@ page, so its styles keep the base they were made on).
       };
       view.push(['Open all folders', all(false), shut === 0], ['Close all folders', all(true), shut === names.length]);
     }
-    if (grp && grp.dataset.group && !inBin) off = [['Copy link', function () { copyText(folderLink(grp.dataset.group)); }]].concat(off);   // for everyone, the visitor too: the link shows each reader the maps of the folder they can see
+    if (gEl && gEl.dataset.group && !inBin) off = [['Copy link', function () { copyText(folderLink(gEl.dataset.group)); }]].concat(off);   // for everyone, the visitor too: the link shows each reader the maps of the folder they can see
     if (off.length) { if (items.length) items.push(null); items = items.concat(off); }
     if (items.length && view.length) items.push(null);
     items = items.concat(view);
