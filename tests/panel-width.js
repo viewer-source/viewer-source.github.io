@@ -1,5 +1,6 @@
-// Panel widths: at the panel's usual 240 px every visible control lies inside the panel's visible area; with the panel
-// dragged wider, nothing in the Edit and Settings windows may stretch or move, and Settings' blocks span the same width as the Edit window's (the icon row's). Opens each window at the panel's usual width and at a wide one, with a macromolecule selected so
+// Panel widths: at the panel's usual 240 px every visible control lies inside the panel's visible area, and Settings'
+// blocks span the same width as the Edit window's; the blocks use the width up to the scrollbar and stop at 320 px, so once the panel is wide enough for that cap (400 px), dragging it
+// wider still (520 px) stretches or moves nothing in the Edit and Settings windows. Opens each window at the panel's usual width and at a wide one, with a macromolecule selected so
 // Properties shows, and compares every visible control's place and size. Runs on a page with the editor, by default
 // the root page on an SBGN-ML map; [css] adds a style sheet first (to try a change before it is pushed).
 //   node tests/panel-width.js [address] [css]
@@ -7,10 +8,10 @@ var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', css = process.argv[3];
-var WIDE = 520, NODE = 'ADCY';
-async function shot(browser, wide, win) {
+var CAP = 400, WIDE = 520, NODE = 'ADCY';   // CAP: a panel wide enough for the blocks' 320 px
+async function shot(browser, wide, win) {   // wide: the panel's width, else its usual 240 px
   var page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-  if (wide) await page.addInitScript(function (w) { localStorage.setItem('atlas-list-width:' + location.pathname, String(w)); }, WIDE);
+  if (wide) await page.addInitScript(function (w) { localStorage.setItem('atlas-list-width:' + location.pathname, String(w)); }, wide);
   await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('#m2-img', { state: 'attached', timeout: 30000 });
   if (css) await page.addStyleTag({ content: fs.readFileSync(css, 'utf8') });
   await page.click('.m2-ri[data-win="' + win + '"]');
@@ -48,10 +49,10 @@ async function shot(browser, wide, win) {
 (async function () {
   var browser = await chromium.launch(), bad = 0, seen = 0, span = {};
   for (var win of ['edit', 'set']) {
-    var a = await shot(browser, false, win), b = await shot(browser, true, win);
-    span[win] = a._span;
-    a._out.forEach(function (m) { bad++; console.log(win + ' at 240 px: ' + m); }); delete a._out; delete b._out;
-    for (var k in a) { seen++; if (a[k] !== b[k]) { bad++; console.log(win + ' ' + k + ': ' + a[k] + ' at 240 px, ' + (b[k] || 'gone') + ' at ' + WIDE + ' px'); } }
+    var u = await shot(browser, 0, win), a = await shot(browser, CAP, win), b = await shot(browser, WIDE, win);
+    span[win] = u._span;
+    u._out.forEach(function (m) { bad++; console.log(win + ' at 240 px: ' + m); }); delete a._out; delete b._out;
+    for (var k in a) { seen++; if (a[k] !== b[k]) { bad++; console.log(win + ' ' + k + ': ' + a[k] + ' at ' + CAP + ' px, ' + (b[k] || 'gone') + ' at ' + WIDE + ' px'); } }
   }
   if (span.set !== span.edit) { bad++; console.log('Settings spans ' + span.set + ', the Edit window ' + span.edit + ' (screen px from the window\'s edge)'); }
   console.log(seen + ' controls compared, ' + bad + ' moved or stretched with the panel wider');

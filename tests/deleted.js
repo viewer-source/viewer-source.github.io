@@ -158,6 +158,9 @@ function viewerHunks() {
   ok('2. its page has deleted:', /^deleted: "\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"$/m.test(md) && /^---\n[\s\S]*\n---\nIts text\.\n$/.test(md), JSON.stringify(md));
   await openBin();
   ok('2. shown in Deleted at once, out of the list', (await binned()).indexOf(SID) >= 0 && (await ids()).indexOf(SID) < 0);
+  await page.click('#m2-list .m2-binned[data-id="' + SID + '"]'); await page.waitForTimeout(1500);   // a click there once showed the list's first map, the list jumping to its top
+  var shownBin = await page.evaluate(function () { var r = document.querySelector('#m2-list .m2-on'); return r ? (r.classList.contains('m2-binned') ? 'bin ' : '') + r.dataset.id : ''; });
+  ok('2. a click on it in Deleted shows it: its row lit in Deleted, the address its own', shownBin === 'bin ' + SID && (await hash()) === await mapAddr.hash(page, SID), shownBin + ' | ' + (await hash()));
   built[SID] = md.match(/^deleted: "(.*)"$/m)[1];
   await load(); await list(); await openBin();
   ok('2. the build listing it deleted: still in Deleted, nothing pending', (await binned()).indexOf(SID) >= 0 && !(await page.evaluate(function () { return localStorage.getItem('atlas-bin-pending'); })));

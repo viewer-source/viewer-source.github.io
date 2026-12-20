@@ -5797,6 +5797,7 @@ page, so its styles keep the base they were made on).
     var g = ghOf[i]; if (g && byId[g] && twoSpaces() && space === 'mine' && inGitHub(byId[g])) return g;
     if (idOf[i]) return idOf[i];
     for (var k in byId) if (byId[k].mapId === i && !byId[k].binned) return k;   // a map just made (Make a copy, New map), opened before the list's index has it
+    for (var d in byId) if (byId[d].mapId === i) return d;   // a map in Deleted, clicked there or kept on screen when deleted: its ID opens it (a map not deleted with that ID first)
     return undefined;
   }
   var siteList = null, privWait = null, akaOf = {}, idOf = {}, ghOf = {}, publicVersions = [], idAsked = null, nameMiss = null;   // idOf: short ID -> map id; idAsked: the ID address the map shown was opened by
