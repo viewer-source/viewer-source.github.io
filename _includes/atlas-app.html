@@ -5253,6 +5253,7 @@ page, so its styles keep the base they were made on).
       if (!FORMATS_OFF && !g.classList.contains('m2-link-group')) { moreButton(g, g); g.classList.add('m2-has-more'); }   // the ··· as on the maps' rows: only with the extensions shown, else the menu by the right-click alone
       if (own) g.addEventListener('click', function (e) {   // on the name, as Finder's clicks with nothing selected: a double-click opens or closes, a second click a moment after the first renames
         if (e.target.closest('.m2-gx') || !e.detail) return;   // Enter or Space on the heading: not a click of the mouse's (its arrow keys open and close)
+        if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) { if (renameSoon) { clearTimeout(renameSoon); renameSoon = null; } lastClick = { key: null, at: 0 }; return; }   // a click with a modifier is never a first or second click of a rename, as in Finder
         var arrow = g.querySelector('.m2-gx');
         rowClick('g:' + name, false, arrow ? function () { arrow.click(); } : null, rn ? function () { own.rename(name); } : null);
       });
@@ -5286,9 +5287,10 @@ page, so its styles keep the base they were made on).
       b.setAttribute('data-tip', tips.join(', '));
       b.addEventListener('click', function (e) {
         if (own && (e.metaKey || e.ctrlKey || e.shiftKey) && !isSite(m)) return pickClick(m.id, e);   // several maps selected, as in Finder (a public version in Website: not, it is acted on in GitHub)
-        // as in Finder: a click on the map shown (lit) renames it once no second click follows; a double-click does no more than a click
-        var lit = !picked.length && b.classList.contains('m2-on');   // the row lit as the map shown (a Website row edited in GitHub too)
-        if (e.detail) rowClick('m:' + m.id, lit, null, named ? function () { if (!picked.length && document.querySelector('#m2-list .m2-map.m2-on[data-id="' + CSS.escape(m.id) + '"]')) own.renameMap(m.id); } : null);   // still the map shown when the rename comes (not after the arrow keys, a Cmd-click or another map)
+        // as in Finder: a click on the name of the map shown (lit) renames it once no second click follows, when the list had the press
+        // before (a click coming back from the map only takes the list); a double-click does no more than a click
+        var lit = !picked.length && b.classList.contains('m2-on') && pressList[0], onName = !!(e.target.closest && e.target.closest('.m2-name'));   // the row lit as the map shown (a Website row edited in GitHub too), the list's the press before
+        if (e.detail) rowClick('m:' + m.id, lit, null, named && onName ? function () { if (!picked.length && document.querySelector('#m2-list .m2-map.m2-on[data-id="' + CSS.escape(m.id) + '"]')) own.renameMap(m.id); } : null);   // still the map shown when the rename comes (not after the arrow keys, a Cmd-click or another map)
         go(m.id);
       });
       box.appendChild(b);
@@ -6719,6 +6721,10 @@ page, so its styles keep the base they were made on).
     // The reader's own maps (the third layer): kept, listed and managed by the editor (editor/src/own.js),
     // only where the Edit tab is; the viewer asks it (own) for the list's entries and their groups once it is loaded
     var own = null, lastClick = { key: null, at: 0 }, renameSoon = null;
+    // the press before this one was in the list: as Finder, a click on the map shown renames it only while the list already had the
+    // pointer's last press, a click coming from the map or a panel only takes the list back
+    var pressList = [false, false];
+    document.addEventListener('pointerdown', function (e) { var t = e.target && e.target.closest ? e.target : null; if (t && t.closest('.m2-cx')) return; pressList = [pressList[1], !!(t && t.closest('#m2-list'))]; }, true);
     // the list's clicks as Finder's (a group's heading, a map's row): the list is built again after each click, so the
     // second click lands on a new button, one record for both. Two clicks on the same row within 400 ms are a double-click
     // (dbl); a click on a row already chosen (lit), or a second click on the same row up to 3 s after the first, renames
