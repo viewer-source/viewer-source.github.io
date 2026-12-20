@@ -49,7 +49,11 @@
     })();
     (function () {
       var list = {{ site.data.styles | jsonify }}, want = new URLSearchParams(location.search).get('style');
-      var page = function (s) { return s.page || '/'; };
+      // the root shows Default alone (and the hidden styles the checks open by address); every other style is on
+      // /picker/, or on its kept version's own page
+      var page = function (s) { return s.page || (s.top || s.hidden ? '/' : '/picker/'); };
+      var moved = location.pathname === '/' && want && list.find(function (s) { return s.id === want && page(s) !== '/'; });
+      if (moved) { location.replace(page(moved) + '?style=' + moved.id + location.hash); return; }   // an older address of a style kept at the root
       var i = list.findIndex(function (s) { return s.id === want && page(s) === location.pathname; });
       if (i < 0) i = list.findIndex(function (s) { return page(s) === location.pathname; });
       window.spAt = Math.max(0, i);

@@ -242,12 +242,20 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await page.click('#m2-list .m2-spaces button:has-text("GitHub")'); await page.waitForTimeout(2000);
   ok('11. the GitHub tab: the same map as its own row', (await on(page)) === ID && (await sw(page)) === 'Website GitHub*', (await on(page)) + ' ' + (await sw(page)));
 
-  // 12. the picker: Default, ] to the next shown style, Default Edit only by its address
+  // 12. the picker: none at the root; on /picker/ every style but Default, ] to the next, an old address sent there,
+  // Default Edit only by its address
   await load(page, PN);
+  ok('12. no picker at the root', (await page.$('#sp')) === null);
+  await page.mouse.click(700, 450); await page.keyboard.press(']'); await page.waitForTimeout(1500);
+  ok('12. ] at the root changes nothing', !/style=/.test(page.url()), page.url());
+  await page.goto('about:blank'); await page.goto(base + 'picker/', { waitUntil: 'load' }); await page.waitForTimeout(4000);
   var pick = await page.$$eval('#sp-menu button', function (l) { return l.map(function (x) { return x.textContent; }); });
-  ok('12. the picker: Default first, no Default Edit or Names Only', pick[0] === 'Default' && pick.indexOf('Default Edit') < 0 && pick.indexOf('Names Only') < 0, pick.slice(0, 3).join(' / '));
+  ok('12. /picker/: Default Code first, no Default, Default Edit or Names Only', pick[0] === 'Default Code' && pick.indexOf('Default') < 0 && pick.indexOf('Default Edit') < 0 && pick.indexOf('Names Only') < 0, pick.slice(0, 3).join(' / '));
+  ok('12. /picker/ shows Default Code', /style=default-panel-code/.test(page.url()) && /Default Code/.test(await page.$eval('#sp-name', function (x) { return x.textContent; })), page.url());
   await page.mouse.click(700, 450); await page.keyboard.press(']'); await page.waitForTimeout(3000);
-  ok('12. ] steps to Default Code', /style=default-panel-code/.test(page.url()), page.url());
+  ok('12. ] steps to Default Code Linen', /\/picker\/\?style=default-panel-code-linen/.test(page.url()), page.url());
+  await page.goto('about:blank'); await page.goto(base + '?style=minerva#' + PN, { waitUntil: 'load' }); await page.waitForTimeout(4000);
+  ok('12. an old root address of a style opens it on /picker/, the map kept', /\/picker\/\?style=minerva#/.test(page.url()), page.url());
   await page.goto('about:blank'); await page.goto(base + '?style=default-edit#' + ID, { waitUntil: 'load' }); await page.waitForTimeout(6000);
   ok('12. Default Edit by its address: the owner\'s map, the public version not listed apart, no switch', (await on(page)) === ID && (await count(page, PN)) === 0 && (await sw(page)) === '', (await on(page)) + ' ' + (await count(page, PN)) + ' ' + (await sw(page)));
 

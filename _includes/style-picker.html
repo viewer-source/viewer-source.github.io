@@ -1,5 +1,5 @@
 {% comment %}
-The style picker: a chip at the right end of the site header ('Style: Default', with a menu), the list of the styles in _data/styles.json opening under it. A style is one CSS file in picker/ that redefines the viewer's settings (:root) and,
+The style picker, on /picker/ and the kept versions' pages only (the root shows Default alone): a chip at the right end of the site header ('Style: Default Code', with a menu), the list of the styles in _data/styles.json but Default opening under it. A style is one CSS file in picker/ that redefines the viewer's settings (:root) and,
 where needed, a few rules. [ and ] step through the styles; the address keeps the chosen one (?style=slate).
 {% endcomment %}
 <style>
@@ -46,12 +46,12 @@ where needed, a few rules. [ and ] step through the styles; the address keeps th
 
   function relayout() { window.dispatchEvent(new Event('resize')); }
   // a style with a page of its own (page in styles.json: the Default Edit versions, each with its own frozen viewer)
-  // is opened there; any other style from it goes back to the root
-  function pageOf(s) { return s.page || '/'; }
+  // is opened there; any other style on /picker/ (Default, top, is the root's and not in the menu)
+  function pageOf(s) { return s.page || (s.top || s.hidden ? '/' : '/picker/'); }
   function choose(i, start) {
     at = (i + styles.length) % styles.length;
     var s = styles[at];
-    if (!start && pageOf(s) !== location.pathname) { location.href = pageOf(s) + (s.page || at ? '?style=' + s.id : ''); return; }
+    if (!start && pageOf(s) !== location.pathname) { location.href = pageOf(s) + '?style=' + s.id; return; }
     // ?v= the build time: a new build of a style is fetched at once, not after the browser's 10 minutes
     var href = s.file ? '/picker/' + s.file + '?v={{ site.time | date: '%s' }}' : null;
     if (href && link.getAttribute('href') === href) { link.disabled = false; relayout(); }   // already in (the page's head wrote it)
@@ -66,7 +66,7 @@ where needed, a few rules. [ and ] step through the styles; the address keeps th
     }
     [].forEach.call(menu.querySelectorAll('button'), function (b) { b.classList.toggle('sp-on', +b.getAttribute('data-j') === at); });
     var u = new URL(location.href);
-    if (at) u.searchParams.set('style', s.id); else u.searchParams.delete('style');
+    u.searchParams.set('style', s.id);
     history.replaceState(history.state, '', u);
   }
   box.querySelector('#sp-chip').addEventListener('click', function () { box.classList.toggle('sp-open'); });
@@ -74,14 +74,14 @@ where needed, a few rules. [ and ] step through the styles; the address keeps th
   document.addEventListener('keydown', function (e) {
     if (!styles.length || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
     var d = e.key === ']' ? 1 : e.key === '[' ? -1 : 0, i = at;
-    if (d) { do i = (i + d + styles.length) % styles.length; while (styles[i].hidden); choose(i); }
+    if (d) { do i = (i + d + styles.length) % styles.length; while (styles[i].hidden || styles[i].top); choose(i); }
     if (e.key === 'Escape') box.classList.remove('sp-open');
   });
 
   (function (list) {   // the list built into the page (_data/styles.json), as the head's script reads it
     styles = list;
     list.forEach(function (s, j) {
-      if (s.hidden) return;   // hidden: opened by its address only (?style=), for the checks of the sites' own list
+      if (s.hidden || s.top) return;   // hidden: opened by its address only (?style=), for the checks of the sites' own list; top: Default, the root's
       // a line under the main styles (main: true in styles.json) and
       // above the styles kept only for comparing
       var prev = list[j - 1] || {};
