@@ -8837,7 +8837,7 @@
   }
   var cdBgRowsAt;
   function cdBgRows() {
-    var tb = pmap.firstChild, bs = cdBgs().slice().reverse(), sel2 = cdBg && cdBgFind(cdBg.ref);
+    var tb = pmap.querySelector(":scope > table:not(.m2-ed-pft)"), bs = cdBgs().slice().reverse(), sel2 = cdBg && cdBgFind(cdBg.ref);
     var key = [shared.cd && shared.cd.now, sel2 ? sel2.n : -1].concat(bs.map(function(g) {
       return g.n + ":" + g.name + ":" + !!cdPicUrl(g.name);
     })).join("|");
@@ -19643,7 +19643,7 @@
           if (s) s.focus();
         }
       });
-      pmap.firstChild.appendChild(r);
+      pmap.querySelector(":scope > table:not(.m2-ed-pft)").appendChild(r);
     }
     r._o = o;
     if (ddOpen && ddOpen._r === r && (ddOpen._t !== srcEd() || ddOpen._list !== o.list)) ddClose();

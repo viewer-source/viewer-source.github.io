@@ -564,7 +564,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
           ddOpen = box; box._r = r; box._t = srcEd(); box._list = q.list; box._keys = keys; bx.setAttribute('aria-expanded', 'true');
           if (keys) { var s = box.querySelector('[aria-selected="true"]') || box.firstChild; if (s) s.focus(); }   // opened by Enter or Space (detail 0: no pointer): the keys walk the list
         });
-        pmap.firstChild.appendChild(r);
+        pmap.querySelector(':scope > table:not(.m2-ed-pft)').appendChild(r);   // the map's own table (a CellDesigner free text's is put first)
       }
       r._o = o;
       if (ddOpen && ddOpen._r === r && (ddOpen._t !== srcEd() || ddOpen._list !== o.list)) ddClose();   // the map changed (an edit, an undo, another format): its squares and choices would be stale

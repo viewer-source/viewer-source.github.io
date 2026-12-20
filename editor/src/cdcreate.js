@@ -2034,7 +2034,7 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
     // or a preview changes (cdFill runs with every paint)
     var cdBgRowsAt;
     function cdBgRows() {
-      var tb = pmap.firstChild, bs = cdBgs().slice().reverse(), sel = cdBg && cdBgFind(cdBg.ref);
+      var tb = pmap.querySelector(':scope > table:not(.m2-ed-pft)'), bs = cdBgs().slice().reverse(), sel = cdBg && cdBgFind(cdBg.ref);   // the map's own table (a free text's, cdFtRows, is put first)
       var key = [shared.cd && shared.cd.now, sel ? sel.n : -1].concat(bs.map(function (g) { return g.n + ':' + g.name + ':' + !!cdPicUrl(g.name); })).join('|');
       if (cdBgRowsAt && cdBgRowsAt.key === key && cdBgRowsAt.tb === tb && tb.querySelector('tr.m2-ed-pbg')) return;
       cdBgRowsAt = { key: key, tb: tb };
