@@ -4313,10 +4313,22 @@ page, so its styles keep the base they were made on).
   function gLeaf(p) { return p.slice(p.lastIndexOf('/') + 1); }   // the name its heading shows
   function gDepth(p) { return p ? p.split('/').length : 0; }
   function gIn(p, a) { return !!a && (p === a || p.indexOf(a + '/') === 0); }   // p is a or inside it
-  // a link to a folder: #folder=A/B, each part of the path encoded; opened, the folder open, the others closed, its first map shown
+  // a link to a folder: #folder=<ID> for a folder of the GitHub tab, which places.tsv gives an ID (own.folderId; found by
+  // the ID alone, so it survives a rename and a move; words after it, as Settings' Address adds them for maps, are only
+  // read by people), else #folder=A/B, each part of the path encoded (the Website tab and visitors, still read for links
+  // made before); opened, the folder open, the others closed, its first map shown at that map's own address
   var folderAt = null, folderMiss = null, folderJust = null;   // folderAt: the folder a link opened, its heading marked while its maps are shown; folderMiss: a folder no map is in, said under the title
-  function folderLink(f) { return location.origin + location.pathname + '#folder=' + f.split('/').map(encodeURIComponent).join('/'); }
-  function folderOf(h) { var x = /^folder=(.+)$/.exec(h || ''); if (!x) return null; try { return gNorm(decodeURIComponent(x[1])); } catch (e) { return gNorm(x[1]); } }
+  var FOLDER_ID = /^([0-9a-hjkmnp-tv-z]{6})(?:\/.*)?$/;
+  function folderLink(f) {
+    var id = own && own.folderId && !(twoSpaces() && space === 'site') ? own.folderId(f) : null, w = id && ADDR === 'words' ? words(gLeaf(f)) : '';
+    return location.origin + location.pathname + '#folder=' + (id ? id + (w ? '/' + w : '') : f.split('/').map(encodeURIComponent).join('/'));
+  }
+  function folderOf(h) {
+    var x = /^folder=(.+)$/.exec(h || ''); if (!x) return null;
+    var fi = FOLDER_ID.exec(x[1]), byFid = fi && own && own.folderPath ? own.folderPath(fi[1]) : null;
+    if (byFid !== null) return gNorm(byFid);   // by its ID, whatever words follow
+    try { return gNorm(decodeURIComponent(x[1])); } catch (e) { return gNorm(x[1]); }
+  }
   function folderFirst(f) {   // the folder's first map as the list draws it: its own maps before the folders inside it, the tab in sight first
     var hid = !showHidden && HIDE.some(function (n) { return gIn(f, n); });   // a hidden folder asked for by name: its maps, as a hidden map opened by its address
     var c = maps.filter(function (m) { return !m.binned && gIn(gNorm(m.group || ''), f) && (hid || !hiddenHere(m)); });
@@ -4421,6 +4433,10 @@ page, so its styles keep the base they were made on).
   function regroup(list) {
     return list.map(function (m) {
       if (m.mine || !Object.prototype.hasOwnProperty.call(regrouped, m.id)) return m;
+      if (m.placed) {   // its folder is places.tsv's (own.placed): a move kept here is its page's, which the Website tab follows
+        if ((m.pageGroup || '') === regrouped[m.id] && !pageBehind(m)) { setMoved(m.id, null); return m; }
+        return Object.assign({}, m, { pageGroup: regrouped[m.id] });
+      }
       if ((m.group || '') === regrouped[m.id] && !pageBehind(m)) { setMoved(m.id, null); return m; }   // the site has it there now
       return Object.assign({}, m, { group: regrouped[m.id], siteGroup: m.group || '' });
     });
@@ -4449,6 +4465,7 @@ page, so its styles keep the base they were made on).
   function movedOf(id) { return Object.prototype.hasOwnProperty.call(regrouped, id) ? regrouped[id] : null; }
   function places(a) { var o = Object.create(null); (a || []).forEach(function (x, i) { if (!(x in o)) o[x] = i; }); return o; }   // each name's first place in a, read in one step
   function arrange(list) {  // the site's list in the reader's order
+    if (list.some(function (m) { return m.placed; })) return arrangePlaced(list);
     var site = list.slice(), sites = site.filter(function (m) { return !m.mine; });
     var groups = siteGroups(sites.map(function (m) { return m.siteGroup != null ? { group: m.siteGroup } : m; })), seen = places(groups);   // a site group keeps the site's place when a reader's map joins it (own maps come first in the list), also once the reader moved its site maps out (siteGroup: where the site has them)
     sites.forEach(function (m) {   // a group a site map was moved into: right after the site group it came from (a group renamed keeps its place), else after the site's own
@@ -4465,6 +4482,16 @@ page, so its styles keep the base they were made on).
       var g = m.group || '', ms = mAt[g] || (mAt[g] = places((order.maps || {})[g]));
       return [rank(known, g, gAt[g]), rank(ms, m.id, i), m];
     }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; }));   // each group's subgroups right after it
+  }
+  // the GitHub tab on places.tsv (own.placed): its folders in the file's order (own.kept, empty ones too), its maps in
+  // the order setMaps sorted them by; the reader's own groups (this browser's) first, as before, the other maps after
+  function arrangePlaced(list) {
+    var groups = [], seen = Object.create(null), add = function (g) { if (!(g in seen)) { seen[g] = 1; groups.push(g); } };
+    list.forEach(function (m) { if (m.mine) add(m.group || ''); });
+    add(''); own.kept().forEach(add);
+    list.forEach(function (m) { add(m.group || ''); });
+    var gAt = places(groups);
+    return treeSort(list.map(function (m, i) { return [gAt[m.group || ''], i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; }));
   }
   // A Website row's place is the website's (its page's order:, written by own.webOrder): held here from the drop until
   // the list read again gives that number, so a list drawn before GitHub has the write keeps the row where it was put
@@ -5692,6 +5719,7 @@ page, so its styles keep the base they were made on).
     list = list.filter(function (m) { return m.priv || !(m.publicAt && privPub[m.id]); });
     var built = {}; list = list.filter(function (m) { if (!m.priv) built[m.id] = 1; return !m.priv; });   // siteList given back (refreshMine) holds the private ones of the last call
     list = list.concat(privList.filter(function (m) { return !built[m.id]; }));   // a map the build drew stays the build's
+    if (own && own.placed) list = own.placed(list);   // the GitHub tab's folders and order from places.tsv
     if (privList.length) list = list.map(function (m, i) { return [m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });   // in the pages' order, as index.json gives the built ones (privRead reads them by file name)
     siteList = list = list.map(gClean);   // group paths as the list reads them
     list = list.map(asSource);
@@ -5724,8 +5752,9 @@ page, so its styles keep the base they were made on).
       publicVersions.forEach(function (m) {
         if (gonePn[m.id] && !ownerByPn[m.id]) return;   // its map in Deleted: off the website once built (build.py stage_public), out of the list now
         var s = asSource(byId[m.id] ? Object.assign({}, m, { id: m.id + '@site' }) : m), ow = ownerByPn[m.id];
-        if (follows(ow)) s = Object.assign({}, s, { group: ow.group || '', order: ow.order || 0 }, ow.topic && ow.topic !== s.topic ? { topic: ow.topic, title: s.title === s.topic ? ow.topic : s.title } : {});   // following its map (own.js goLive): the map's name, group and place, the build's to come
-        else if (ow) s = Object.assign({}, s, { group: ow.group || '', order: ow.order || 0 });   // a version kept at a commit: its group and its place still the map's, as the build gives it (build.py stage_public), so a group renamed or moved takes it along at once
+        var owG = ow && ow.placed ? ow.pageGroup || '' : ow ? ow.group || '' : '', owO = ow && ow.placed ? ow.pageOrder || 0 : ow ? ow.order || 0 : 0;   // a map placed by places.tsv: the website still follows its page (2d)
+        if (follows(ow)) s = Object.assign({}, s, { group: owG, order: owO }, ow.topic && ow.topic !== s.topic ? { topic: ow.topic, title: s.title === s.topic ? ow.topic : s.title } : {});   // following its map (own.js goLive): the map's name, group and place, the build's to come
+        else if (ow) s = Object.assign({}, s, { group: owG, order: owO });   // a version kept at a commit: its group and its place still the map's, as the build gives it (build.py stage_public), so a group renamed or moved takes it along at once
         put(s, m.id);
       });
       // a map following its map with no public version yet (a copy made in Website, own.js webCopy): its row now, drawn
@@ -5734,7 +5763,7 @@ page, so its styles keep the base they were made on).
       Object.keys(ownerByPn).forEach(function (pn) {
         var ow = ownerByPn[pn];
         if (built[pn] || !follows(ow)) return;
-        put(Object.assign({}, ow, { id: byId[pn] ? pn + '@site' : pn, priv: false, mine: false, publicName: undefined, publishedAt: undefined, tag: 'public', mapId: undefined }), pn);
+        put(Object.assign({}, ow, ow.placed ? { group: ow.pageGroup || '', order: ow.pageOrder || 0, placed: false } : {}, { id: byId[pn] ? pn + '@site' : pn, priv: false, mine: false, publicName: undefined, publishedAt: undefined, tag: 'public', mapId: undefined }), pn);
       });
     }
     listRow();

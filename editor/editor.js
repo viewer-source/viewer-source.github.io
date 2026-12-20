@@ -11519,11 +11519,14 @@
       minePut(r).catch(function() {
       });
     });
+    var plFile = placesOn() && !plWeb();
     (V.siteList || []).forEach(function(m) {
-      var mv2 = V.movedOf(m.id), g = mv2 === null ? m.group || "" : mv2, n = fn(g);
+      if (plFile && m.placed) return;
+      var mg = m.placed ? m.pageGroup || "" : m.group || "";
+      var mv2 = V.movedOf(m.id), g = mv2 === null ? mg : mv2, n = fn(g);
       if (n === null) return;
       var out = !ownGroup2(g) && !ownGroup2(n);
-      var page = gh2 && out && g === (m.group || "") && canRename(m, true);
+      var page = gh2 && out && g === mg && canRename(m, true);
       log2.moved[m.id] = mv2;
       V.setMoved(m.id, n);
       if (page) {
@@ -11767,10 +11770,12 @@
         ghWas = ghGs && ghGs.repo === repo() ? ghGs.groups.slice() : [];
         var now = ghGsNow(), gi = inside3 ? now.indexOf(inside3) + 1 : now.length;
         ghGsKeep(now.slice(0, gi).concat([was], now.slice(gi)), void 0, true);
+        if (placesOn()) plNew = { path: was, inside: inside3 || "" };
       } else mineGroupsSet(inside3 ? [was].concat(mineGroups()) : mineGroups().concat([was]));
       V.refreshMine();
     }
     var unmade = function() {
+      plNew = null;
       if (webNew) ghWebKeep(webWas);
       else if (ghNew) ghGsKeep(ghWas);
       else mineGroupsSet(mineGroups().filter(function(g) {
@@ -11815,6 +11820,7 @@
           return;
         }
         if (fresh2 && ghNew) {
+          plNew = null;
           var made2 = ghGs.groups.map(function(g) {
             return g === fresh2 ? to : g;
           });
@@ -12110,17 +12116,17 @@
       minePut(r).catch(function() {
       });
       disk = diskSync([id]);
-      if (r.pub && r.site && g !== (m ? m.group || "" : "")) {
+      if (r.pub && r.site && g !== (m ? m.group || "" : "") && !plGh(r.site)) {
         if (ownGroup2(g)) V.setMoved(r.site, g);
         else sent = pubMove(r.site, g, k, before === true ? many || 1 : 0);
       }
     } else if (m && isPub(m)) {
-      if (g !== (m.group || "")) {
+      if (g !== (m.group || "") && !plGh(id)) {
         V.setMoved(id, g);
         if (!ownGroup2(g) && !m.publicAt && repo() && token() && siteRepo()) sent = pubMove(id, g, k, before === true ? many || 1 : 0);
       }
     } else if (m) {
-      if (g !== (m.group || "")) {
+      if (g !== (m.group || "") && !plGh(id)) {
         if (repo() && token() && canRename(m, true) && !ownGroup2(g)) g = g.replace(/["\\]/g, "");
         V.setMoved(id, g);
         if (repo() && token() && canRename(m, true) && !ownGroup2(g)) sent = toSiteGroup(id, g, k, before === true ? many || 1 : 0).then(function() {
@@ -16312,6 +16318,7 @@
     plcTag = null;
     plSend = null;
     plWebAt = null;
+    plNew = null;
     plc = function() {
       try {
         var o = JSON.parse(localStorage.getItem(PLC_KEY) || "null");
@@ -16451,6 +16458,33 @@
     var t = import_places.default.tree(plc.rows, "github"), ids = Object.keys(t.path);
     for (var i = 0; i < ids.length; i++) if (t.path[ids[i]] === path) return ids[i];
     return null;
+  }
+  function placesHas(id) {
+    return !!id && placesOn() && plc.rows.some(function(r) {
+      return r.kind === "map" && r.space === "github" && r.id === id;
+    });
+  }
+  function plGh(id) {
+    return placesHas(id) && !plWeb();
+  }
+  function placed2(list3) {
+    if (!placesOn()) return list3;
+    var t = import_places.default.tree(plc.rows, "github", true), at2 = {};
+    t.maps.forEach(function(x, i) {
+      at2[x.id] = { path: x.path, i };
+    });
+    return list3.map(function(m) {
+      if (m.mine || !m.priv) return m;
+      var pg = m.pageGroup !== void 0 ? m.pageGroup : m.group || "", po = m.pageGroup !== void 0 ? m.pageOrder : m.order, p = at2[m.id];
+      return Object.assign({}, m, p ? { group: p.path, order: p.i } : { group: pg, order: 1e6 + (po || 0) }, { placed: true, pageGroup: pg, pageOrder: po });
+    });
+  }
+  var plNew;
+  function ghKept() {
+    if (!placesOn()) return ghGsList();
+    var f = import_places.default.tree(plc.rows, "github").folders.slice();
+    if (plNew && f.indexOf(plNew.path) < 0) f.splice(plNew.inside ? f.indexOf(plNew.inside) + 1 : f.length, 0, plNew.path);
+    return f;
   }
   function placesTaken() {
     var o = {};
@@ -17603,7 +17637,7 @@
       var m = V.byId[id], s = (V.siteList || []).filter(function(x) {
         return x.id === id;
       })[0];
-      return { id, g: m ? m.group || "" : "", name: m ? mapName(m) : "", mv: V.movedOf(id), s: !mine[id] && s, page: !mine[id] && !!m && gh2 && canRename(m, true) && !ownGroup2(g || "") };
+      return { id, g: m ? m.group || "" : "", name: m ? mapName(m) : "", mv: V.movedOf(id), s: !mine[id] && s, pl: plGh(mine[id] ? mine[id].site : id), page: !mine[id] && !!m && gh2 && canRename(m, true) && !ownGroup2(g || "") && !plGh(id) };
     });
     var gsWas = ghGsBefore();
     var pl = placesMove(ids, g, before), plBack = pl && placesDo(pl, "Map moved in the viewer: " + ids.join(", "));
@@ -17621,6 +17655,7 @@
           return p.then(function() {
             var m = V.byId[w.id];
             if (!m) return;
+            if (w.pl) return;
             if (!w.s) return moveTo(w.id, w.g);
             V.setMoved(w.id, w.page ? w.g : w.mv);
             if (w.page && (m.group || "") !== w.g) {
@@ -18271,7 +18306,17 @@
         return groupsHere;
       },
       order: mineGroups,
-      kept: ghGsList,
+      kept: ghKept,
+      placed: placed2,
+      placesOn,
+      folderId: function(path) {
+        return placesOn() && path ? placesFid(path) : null;
+      },
+      folderPath: function(id) {
+        if (!placesOn()) return null;
+        var t = import_places.default.tree(plc.rows, "github");
+        return t.path[id] != null ? t.path[id] : null;
+      },
       webKept: ghWebList,
       // kept: the GitHub tab's groups that stay when empty; order: every group the reader made, on the site or not, in their order
       withMine,
@@ -19912,9 +19957,9 @@
     });
     HORIZ = { left: 1, right: 1 };
   }
-  function tagTurnT(t, i, way, placed2) {
+  function tagTurnT(t, i, way, placed3) {
     var n = nodes2[i], id = n.id, b = boxOf(i), now = sbJs.wayOfR && sbJs.wayOfR(realizerOf(n.el)) || "right", nb = b;
-    if (!placed2 && (HORIZ[way] ? b[3] > b[2] : b[2] > b[3])) nb = [b[0] + b[2] / 2 - b[3] / 2, b[1] + b[3] / 2 - b[2] / 2, b[3], b[2]].map(function(v) {
+    if (!placed3 && (HORIZ[way] ? b[3] > b[2] : b[2] > b[3])) nb = [b[0] + b[2] / 2 - b[3] / 2, b[1] + b[3] / 2 - b[2] / 2, b[3], b[2]].map(function(v) {
       return +fmt(v);
     });
     if (nb !== b) t = sbJs.resize(t, id, nb);
@@ -24966,15 +25011,15 @@
       }
     });
     if (side[""] == null) throw new Error("no document");
-    var under2 = {}, placed2 = {};
+    var under2 = {}, placed3 = {};
     Object.keys(side).forEach(function(k) {
       if (!k || !side[k]) return;
       var el = V2[side[k]].items[k].el, p = el.up.path;
       (under2[p] = under2[p] || []).push(k);
     });
-    var text = cut2(V2, side, under2, placed2, V2[side[""]].doc, side[""]);
+    var text = cut2(V2, side, under2, placed3, V2[side[""]].doc, side[""]);
     Object.keys(side).forEach(function(k) {
-      if (k && side[k] && !placed2[k]) throw new Error("the item " + k + " has no place left");
+      if (k && side[k] && !placed3[k]) throw new Error("the item " + k + " has no place left");
     });
     (fits || []).forEach(function(f) {
       var R = read(text), ed = f({ R, O, T, side }).sort(function(a, b) {
@@ -24987,7 +25032,7 @@
     refs(text, [B, O, T]);
     return { text, clashes, moved, broken: null };
   }
-  function cut2(V2, side, under2, placed2, el, w) {
+  function cut2(V2, side, under2, placed3, el, w) {
     var v = V2[w], t = v.text, here2 = (under2[el.path] || []).slice(), slots = [], pieces = [], pos = el.s;
     var sh = function(x, at2) {
       return w === "t" && at2 === el.s ? V2.shift(x, el) : x;
@@ -25000,7 +25045,7 @@
         pos = c.e;
       } else {
         pieces.push(sh(t.slice(pos, c.s), pos));
-        pieces.push({ done: cut2(V2, side, under2, placed2, c, w) });
+        pieces.push({ done: cut2(V2, side, under2, placed3, c, w) });
         pos = c.e;
       }
     });
@@ -25049,9 +25094,9 @@
     });
     var item = function(k) {
       var kv = V2[side[k]], ke = kv.items[k].el;
-      if (placed2[k]) throw new Error("the item " + k + " placed twice");
-      placed2[k] = true;
-      return kv.text.slice(lead(kv.text, ke.s), ke.s) + cut2(V2, side, under2, placed2, ke, side[k]);
+      if (placed3[k]) throw new Error("the item " + k + " placed twice");
+      placed3[k] = true;
+      return kv.text.slice(lead(kv.text, ke.s), ke.s) + cut2(V2, side, under2, placed3, ke, side[k]);
     };
     var out = pieces.map(function(p) {
       var x = str(p);

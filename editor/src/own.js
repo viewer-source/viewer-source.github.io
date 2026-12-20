@@ -198,11 +198,14 @@ import Places from '../../places.js';
       packedGroups = packedGroups.map(path).filter(function (g, i, a) { return g && a.indexOf(g) === i; }); packedSaved(); mgMemo = null;
       var gone = {}; Object.keys(log.gone).forEach(function (g) { var n = path(g); if (n && !(n in gone)) gone[n] = log.gone[g]; }); goneWrite(gone);
       Object.keys(mine).forEach(function (id) { var r = mine[id], n = fn(r.group || ''); if (n === null) return; log.recs[id] = r.group; r.group = n; minePut(r).catch(function () {}); });
+      var plFile = placesOn() && !plWeb();   // the GitHub tab on places.tsv: its maps follow their folder's ID there (placesRemap), no page written
       (V.siteList || []).forEach(function (m) {   // every map of the groups, also one in Deleted or hidden as an example
-        var mv = V.movedOf(m.id), g = mv === null ? m.group || '' : mv, n = fn(g);
+        if (plFile && m.placed) return;
+        var mg = m.placed ? m.pageGroup || '' : m.group || '';   // placed: its page's group, which the Website tab follows
+        var mv = V.movedOf(m.id), g = mv === null ? mg : mv, n = fn(g);
         if (n === null) return;
         var out = !ownGroup(g) && !ownGroup(n);   // from and to groups of the site's: a group of the reader's (as the list had it before this change) is never named on the site
-        var page = gh && out && g === (m.group || '') && canRename(m, true);   // its page names the group: written there; a move kept in this browser stays here
+        var page = gh && out && g === mg && canRename(m, true);   // its page names the group: written there; a move kept in this browser stays here
         log.moved[m.id] = mv;
         V.setMoved(m.id, n);
         if (page) { log.pages[m.id] = g; sent.push([m.id, n]); if (m.example) log.ex.push(m.id); }
@@ -342,10 +345,11 @@ import Places from '../../places.js';
           ghWas = ghGs && ghGs.repo === repo() ? ghGs.groups.slice() : [];   // as kept, put back if no name is given
           var now = ghGsNow(), gi = inside ? now.indexOf(inside) + 1 : now.length;
           ghGsKeep(now.slice(0, gi).concat([was], now.slice(gi)), undefined, true);
+          if (placesOn()) plNew = { path: was, inside: inside || '' };   // drawn from places.tsv: the new one in its place until named
         } else mineGroupsSet(inside ? [was].concat(mineGroups()) : mineGroups().concat([was]));
         V.refreshMine();
       }
-      var unmade = function () { if (webNew) ghWebKeep(webWas); else if (ghNew) ghGsKeep(ghWas); else mineGroupsSet(mineGroups().filter(function (g) { return g !== fresh; })); };
+      var unmade = function () { plNew = null; if (webNew) ghWebKeep(webWas); else if (ghNew) ghGsKeep(ghWas); else mineGroupsSet(mineGroups().filter(function (g) { return g !== fresh; })); };
       if (!(at = box.querySelector('.m2-group:not(.m2-bin):not(.m2-link-group)[data-group="' + CSS.escape(was) + '"]'))) {   // not in sight (a search): no new group left behind
         if (fresh) { unmade(); V.refreshMine(); }
         return;
@@ -365,6 +369,7 @@ import Places from '../../places.js';
             return;
           }
           if (fresh && ghNew) {   // a new group of GitHub's: written under the name typed, one step
+            plNew = null;
             var made = ghGs.groups.map(function (g) { return g === fresh ? to : g; });
             ghGsKeep(ghWas);
             ghGsSet(made);
@@ -528,17 +533,17 @@ import Places from '../../places.js';
       if (r) {
         r.group = g; minePut(r).catch(function () {});
         disk = diskSync([id]);   // its file into the group's folder
-        if (r.pub && r.site && g !== (m ? m.group || '' : '')) {
+        if (r.pub && r.site && g !== (m ? m.group || '' : '') && !plGh(r.site)) {
           if (ownGroup(g)) V.setMoved(r.site, g);   // the build's entry of it, when it comes, stays in this group
           else sent = pubMove(r.site, g, k, before === true ? many || 1 : 0);
         }
       } else if (m && isPub(m)) {   // a map of published/ the build drew: kept in this browser, and its page on the site given the group
-        if (g !== (m.group || '')) {
+        if (g !== (m.group || '') && !plGh(id)) {
           V.setMoved(id, g);
           if (!ownGroup(g) && !m.publicAt && repo() && token() && siteRepo()) sent = pubMove(id, g, k, before === true ? many || 1 : 0);
         }
       } else if (m) {
-        if (g !== (m.group || '')) {   // a reorder in its own group is the reader's order alone
+        if (g !== (m.group || '') && !plGh(id)) {   // a reorder in its own group is the reader's order alone; a map places.tsv places: the file alone (placesMove)
           // to the site with a token, the move kept in this browser too until the build has it; a reader's group stays theirs
           // (its name never written to the site, where it would merge with theirs); the build's own maps (no page) here only
           if (repo() && token() && canRename(m, true) && !ownGroup(g)) g = g.replace(/["\\]/g, '');
@@ -2995,7 +3000,7 @@ import Places from '../../places.js';
     // changed meanwhile), undone by the actions apply gave back
     var PLC_KEY, plc, plcWrote, plcTag;   // plcTag: GitHub's ETag of the file last read
     function __run35() {   // run at start, in order (__start)
-    PLC_KEY = 'atlas-places'; plcWrote = { shas: {}, at: 0 }; plcTag = null; plSend = null; plWebAt = null;
+    PLC_KEY = 'atlas-places'; plcWrote = { shas: {}, at: 0 }; plcTag = null; plSend = null; plWebAt = null; plNew = null;
     plc = (function () { try { var o = JSON.parse(localStorage.getItem(PLC_KEY) || 'null'); return o && typeof o.text === 'string' ? { repo: o.repo, sha: o.sha || null, rows: Places.parse(o.text).rows } : null; } catch (e) { return null; } })();
     }
     var plWebAt;   // the tab a step was made in, while its redo runs (remapU); set in __run35
@@ -3077,6 +3082,30 @@ import Places from '../../places.js';
       var t = Places.tree(plc.rows, 'github'), ids = Object.keys(t.path);
       for (var i = 0; i < ids.length; i++) if (t.path[ids[i]] === path) return ids[i];
       return null;
+    }
+    function placesHas(id) { return !!id && placesOn() && plc.rows.some(function (r) { return r.kind === 'map' && r.space === 'github' && r.id === id; }); }   // a map the GitHub tab places by the file
+    function plGh(id) { return placesHas(id) && !plWeb(); }   // a change of the GitHub tab to a map the file places: the file alone holds it (no page, no move kept here)
+    // the list's reading (setMaps): every map of the GitHub tab given its folder and order by places.tsv, marked placed so
+    // the reader's order (arrange) and the moves kept here (regroup) leave it alone; a map the file has no row for at its
+    // folder's end (as build.py place_all). pageGroup, pageOrder: what its page says, which the website still follows (2d)
+    function placed(list) {
+      if (!placesOn()) return list;
+      var t = Places.tree(plc.rows, 'github', true), at = {};
+      t.maps.forEach(function (x, i) { at[x.id] = { path: x.path, i: i }; });
+      return list.map(function (m) {
+        if (m.mine || !m.priv) return m;   // the GitHub tab's maps (the Website tab's are the website's: its pages, 2d)
+        var pg = m.pageGroup !== undefined ? m.pageGroup : m.group || '', po = m.pageGroup !== undefined ? m.pageOrder : m.order, p = at[m.id];
+        return Object.assign({}, m, p ? { group: p.path, order: p.i } : { group: pg, order: 1e6 + (po || 0) }, { placed: true, pageGroup: pg, pageOrder: po });
+      });
+    }
+    // the GitHub tab's folders the list draws when empty: places.tsv's (with a new one being named, plNew, in its place), else
+    // maps/groups.json's
+    var plNew;   // set in __run35: { path, inside } while a new folder's name is typed
+    function ghKept() {
+      if (!placesOn()) return ghGsList();
+      var f = Places.tree(plc.rows, 'github').folders.slice();
+      if (plNew && f.indexOf(plNew.path) < 0) f.splice(plNew.inside ? f.indexOf(plNew.inside) + 1 : f.length, 0, plNew.path);
+      return f;
     }
     function placesTaken() {   // IDs a new folder may not take: every folder's and every map's short ID
       var o = {};
@@ -3672,7 +3701,7 @@ import Places from '../../places.js';
       var o = V.orderNow(), o2 = null, gh = !!(repo() && token());
       var was = ids.map(function (id) {
         var m = V.byId[id], s = (V.siteList || []).filter(function (x) { return x.id === id; })[0];
-        return { id: id, g: m ? m.group || '' : '', name: m ? mapName(m) : '', mv: V.movedOf(id), s: !mine[id] && s, page: !mine[id] && !!m && gh && canRename(m, true) && !ownGroup(g || '') };
+        return { id: id, g: m ? m.group || '' : '', name: m ? mapName(m) : '', mv: V.movedOf(id), s: !mine[id] && s, pl: plGh(mine[id] ? mine[id].site : id), page: !mine[id] && !!m && gh && canRename(m, true) && !ownGroup(g || '') && !plGh(id) };
       });
       var gsWas = ghGsBefore();   // a group of the GitHub tab emptied by the move stays
       var pl = placesMove(ids, g, before), plBack = pl && placesDo(pl, 'Map moved in the viewer: ' + ids.join(', '));
@@ -3682,6 +3711,7 @@ import Places from '../../places.js';
           return was.reduce(function (p, w) {
             return p.then(function () {
               var m = V.byId[w.id]; if (!m) return;
+              if (w.pl) return;   // places.tsv's undo puts it back (plBack)
               if (!w.s) return moveTo(w.id, w.g);
               V.setMoved(w.id, w.page ? w.g : w.mv);   // a site map: where this browser had it (its page written back: there until a build of that write)
               if (w.page && (m.group || '') !== w.g) {   // its page as before: the group it was in (the site's own where that was the reader's), order, example
@@ -4086,7 +4116,7 @@ import Places from '../../places.js';
     // what the viewer asks of this part (the list's entries and groups, a map's record)
     own = {
       read: function () { return mineIn; },
-      here: groupsNow, groups: function () { return groupsHere; }, order: mineGroups, kept: ghGsList, webKept: ghWebList,   // kept: the GitHub tab's groups that stay when empty; order: every group the reader made, on the site or not, in their order
+      here: groupsNow, groups: function () { return groupsHere; }, order: mineGroups, kept: ghKept, placed: placed, placesOn: placesOn, folderId: function (path) { return placesOn() && path ? placesFid(path) : null; }, folderPath: function (id) { if (!placesOn()) return null; var t = Places.tree(plc.rows, 'github'); return t.path[id] != null ? t.path[id] : null; }, webKept: ghWebList,   // kept: the GitHub tab's groups that stay when empty; order: every group the reader made, on the site or not, in their order
       withMine: withMine, addPaint: addPaint, newFolderItem: newFolderItem, isGroup: ownGroup, movable: movable, webOrder: webOrder, webOrderCan: webOrderCan, webGroupOrder: webGroupOrder, webGroupCan: webGroupCan, webMove: webMove, webMoveCan: webMoveCan, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, groupMove: groupMove, groupCan: groupCan, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, webItems: webItems, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
       rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, goLive: goLive, isLive: isLive, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
       tool: { kind: function (id) { return fmtOf(V.byId[id] || {}); }, name: function (id) { var m = V.byId[id]; return m ? mapName(m) : ''; }, text: function (id) { var m = V.byId[id]; return m ? textNow(m) : Promise.reject(new Error('the map is no longer in the list')); }, add: fromTool }   // what a tool's run is handed (tools.js)

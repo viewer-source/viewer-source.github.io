@@ -10,6 +10,14 @@
 //   6. Box/Moved moved out of Box (Move out of this folder): its row at the top, the same ID; Cmd+Z: back in Box.
 //   7. Delete folder on the empty Renamed: its row dropped; Cmd+Z: back with its ID.
 //   8. Every write a file places.js reads with no problem.
+//   9. The list read from the file (piece 2c part 3): Private three drawn first in Private work, its page untouched
+//      (still Other); after a reload the same, and the empty folder Box/Moved's parent Box drawn.
+//  10. Delete folder on Box (Moved and Private four inside): one write of places.tsv for the step; Cmd+Z: one more.
+//  11. A folder dragged among the top level (Other before Private work): its row's position; the headings in the file's order.
+//  12. Copy link on Private work: #folder=<its ID>/private-work.
+//  13. Private work renamed Work renamed, the link opened: one of its maps shown at the map's own address, its heading open.
+//  14. Box/Moved moved out of Box, its link with stale words (#folder=<ID>/old-words): Private four shown.
+//  15. An old path link (#folder=Moved) still opens Moved's map.
 //   No script error.
 //   node tests/places-github.js [base address] [--local]
 require('./lib/side-left.js');
@@ -170,6 +178,54 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('7. its row dropped', !!fr && !row('folder', fr.id), files['places.tsv']);
   await undo();
   ok('7. undo: back with its ID', !!fr && (row('folder', fr.id) || {}).name === 'Renamed', files['places.tsv']);
+  // 9.
+  var listed = function () { return page.$$eval('#m2-list .m2-map[data-id]', function (l) { return l.map(function (x) { return [x.getAttribute('data-id'), x.getAttribute('data-group') || '']; }); }); };
+  var inList = function (g) { return listed().then(function (l) { return l.filter(function (x) { return x[1] === g; }).map(function (x) { return x[0]; }); }); };
+  var pw = await inList('Private work');
+  ok('9. Private three drawn first in Private work', pw[0] === 'priv-three', pw.join());
+  ok('9. its page untouched', groupOf('priv-three') === 'Other', groupOf('priv-three'));
+  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); await wait(4000);
+  if (!(await page.$('.m2-space-sw button[data-space="mine"][aria-pressed="true"]'))) { await page.click('.m2-space-sw button[data-space="mine"]'); await wait(2000); }
+  pw = await inList('Private work');
+  ok('9. after a reload: the same', pw[0] === 'priv-three' && pw.indexOf('priv-one') > 0, pw.join());
+  ok('9. Box and Box/Moved drawn', (await heads()).indexOf('Box') >= 0 && (await heads()).indexOf('Box/Moved') >= 0, (await heads()).join());
+  // 10.
+  watch(); var w0 = writes;
+  ok('10. Delete folder on Box', await menu(G('Box'), ['Delete folder'])); await wait(5000); watch();
+  ok('10. one write for the step', writes - w0 === 1, (writes - w0) + ' writes');
+  ok('10. Box dated or dropped, Private four dated', (!row('folder', F.bx) || !!row('folder', F.bx).deleted) && !!(row('map', 'priv-four') || {}).deleted, files['places.tsv']);
+  w0 = writes; await undo(); await wait(2000); watch();
+  ok('10. undo: one write, all back', writes - w0 === 1 && !!row('folder', F.bx) && !row('folder', F.bx).deleted && !(row('map', 'priv-four') || {}).deleted, (writes - w0) + ' writes; ' + files['places.tsv']);
+  // 11.
+  var hb = await page.$(G('Other')), ha = await page.$(G('Private work'));
+  if (hb && ha) {
+    var bb = await hb.boundingBox(), ab = await ha.boundingBox();
+    await page.mouse.move(bb.x + 40, bb.y + bb.height / 2); await page.mouse.down();
+    await page.mouse.move(bb.x + 40, ab.y + 4, { steps: 12 }); await page.mouse.move(ab.x + 40, ab.y + 2, { steps: 4 }); await page.mouse.up(); await settle();
+  }
+  ok('11. Other before Private work in the file', (row('folder', F.ot) || {}).position < (row('folder', F.pw) || {}).position, files['places.tsv']);
+  var hs = await heads();
+  ok('11. the headings in that order', hs.indexOf('Other') >= 0 && hs.indexOf('Other') < hs.indexOf('Private work'), hs.join());
+  // 12.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
+  ok('12. Copy link on Private work', await menu(G('Private work'), ['Copy link'])); await wait(500);
+  var link = await page.evaluate(function () { return navigator.clipboard.readText(); }).catch(function () { return ''; });
+  ok('12. #folder=<ID>/private-work', /#folder=pw0000\/private-work$/.test(link), link);
+  var shown = async function () { var h = await page.evaluate(function () { return location.hash.slice(1); }); var g = await page.$eval('#m2-list .m2-map[data-id="' + h + '"]', function (x) { return x.getAttribute('data-group') || ''; }).catch(function () { return null; }); return [h, g]; };
+  var openLink = async function (h) { await page.keyboard.press('Escape'); await page.evaluate(function (h) { location.hash = h; }, h); await wait(2500); return shown(); };
+  // 13.
+  ok('13. Rename folder', await menu(G('Private work'), ['Rename folder']));
+  await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+a'); await page.keyboard.type('Work renamed'); await page.keyboard.press('Enter'); await settle();
+  var sh = await openLink('folder=pw0000/private-work');
+  ok('13. its map shown at its own address, in Work renamed', /^priv-/.test(sh[0]) && sh[1] === 'Work renamed', sh.join(' | '));
+  // 14.
+  await openLink('folder=bm0000');   // Box opened (the link to Work renamed closed the others)
+  ok('14. Move out of this folder on Box/Moved', await menu(G('Box/Moved'), ['Move out of this folder'])); await settle();
+  sh = await openLink('folder=bm0000/old-words');
+  ok('14. Private four shown, in Moved', sh[0] === 'priv-four' && sh[1] === 'Moved', sh.join(' | '));
+  // 15.
+  sh = await openLink('folder=Moved');
+  ok('15. an old path link opens Moved', sh[0] === 'priv-four', sh.join(' | '));
   // 8.
   watch();
   ok('8. every write read with no problem (' + writes + ' writes)', writes > 0 && sound === 0, rows().problems.join('; '));
