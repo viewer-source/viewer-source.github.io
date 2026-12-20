@@ -7,7 +7,7 @@
 //   3. Publish asks once, with the design's words and the address; one write, to the map's page in the data repository:
 //      public: its name in small letters with dashes, published: the newest commit, whose file is the one shown; nothing
 //      written to the site repository.
-//   4. The row tagged public, still one row; opened, the address is the public name; that address opens it after a reload.
+//   4. The row tagged public, still one row; opened, the address is its ID (map-id); that address opens it after a reload.
 //   5. The map's file changed on GitHub: the row still says public (no comparison with the published version); its
 //      menu has Publish this version.
 //   6. Publish this version: its confirm; published: moved to the newest commit.
@@ -18,8 +18,8 @@
 //  10. A map whose public name is taken by another map of its format: -2.
 //  11. A token the data repository refuses (403): nothing written, the map untagged, the token's refusal said (tests/lib/messages.js).
 //  12. The build's public version in the site's index (id its public name, publicAt): the owner sees one row, the
-//      public name opens the owner's map, Open the website's version offered; a visitor sees the public version at its
-//      public name.
+//      map's ID opens the owner's map, Open the website's version offered; a visitor sees the public version at that ID
+//      (the address is the ID alone: book Map identity).
 //   No script error.
 //   SAY=1: the viewer's own window in place of the browser's confirm and alert (editor/src/say.js; atlas-say-test set),
 //   answered by clicking its buttons; adds 3. Cancel writes nothing, and the page behind not darkened (live only).
@@ -152,9 +152,10 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   // 4. the row and the address
   ok('4. tagged public, one row', eq(await tags(page, ID), 'public') && (await count(page, ID)) === 1, (await tags(page, ID)));
   await (await row(page, ID)).click(); await page.waitForTimeout(1500);
-  ok('4. opened, the address is the public name', (await page.evaluate(function () { return location.hash; })) === '#publish-test-map', await page.evaluate(function () { return location.hash; }));
-  await load(page, 'publish-test-map');
-  ok('4. the public name opens the map after a reload', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; })) === ID);
+  var mid = line('map-id');
+  ok('4. opened, the address is its ID', !!mid && (await page.evaluate(function () { return location.hash; })) === '#' + mid, mid + ' ' + await page.evaluate(function () { return location.hash; }));
+  await load(page, mid);
+  ok('4. its ID opens the map after a reload', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; })) === ID);
 
   // 5. the file changed on GitHub (a save elsewhere)
   D.files['maps/' + ID + '.xml'] = text.replace('</sbml>', '</sbml>\n<!-- edited -->'); commit('Moved in the viewer');
@@ -218,7 +219,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   refuse = false;
 
   // 13. Publish this version while the map is being edited (ID, published in 10): offered, its waiting save first
-  await load(page, ID);
+  await load(page, line('map-id'));   // its ID: the address the page reads for a map that has one
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('.m2-editing', { timeout: 30000 }); await page.waitForTimeout(2500);
   var before = D.files['maps/' + ID + '.xml'], mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   await page.mouse.click(700, 500); await page.keyboard.press(mod + '+a'); await page.waitForTimeout(200); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);
@@ -233,18 +234,18 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   await page.context().close();
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
   var pn = line('public');
-  extra = [Object.assign({}, tpl, { id: pn, title: 'Publish test map', topic: 'Publish test map', group: 'Publish test', tag: 'public', published: true, publicAt: line('published'), editPath: '' })];
+  extra = [Object.assign({}, tpl, { id: pn, title: 'Publish test map', topic: 'Publish test map', group: 'Publish test', tag: 'public', published: true, publicAt: line('published'), editPath: '', mapId: line('map-id') })];
   page = await mk(true);
   await load(page);
   ok('12. the owner: one row, the map\'s own', (await count(page, ID)) === 1 && (await count(page, pn)) === 0, (await count(page, ID)) + ' ' + (await count(page, pn)));
   M = await menuOf(page, ID);
   ok('12. Open the website\'s version offered', M.indexOf("Open the website's version") >= 0, M.join(' / '));
-  await load(page, pn);
-  ok('12. the public name opens the owner\'s map', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; })) === ID);
+  await load(page, line('map-id'));
+  ok('12. its ID opens the owner\'s map', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; })) === ID);
   await page.context().close();
   page = await mk(false);
-  await load(page, pn);
-  ok('12. a visitor: the public name opens the public version', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; })) === pn);
+  await load(page, line('map-id'));
+  ok('12. a visitor: its ID opens the public version', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; })) === pn);
   ok('12. a visitor sees no tag on it', eq(await tags(page, pn), ''), await tags(page, pn));
   extra = [];
 
