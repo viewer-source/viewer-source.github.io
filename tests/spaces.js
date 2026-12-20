@@ -246,8 +246,9 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   // Default Edit only by its address
   await load(page, PN);
   ok('12. no picker at the root', (await page.$('#sp')) === null);
+  var was = page.url();
   await page.mouse.click(700, 450); await page.keyboard.press(']'); await page.waitForTimeout(1500);
-  ok('12. ] at the root changes nothing', !/style=/.test(page.url()), page.url());
+  ok('12. ] at the root changes nothing', page.url() === was, page.url());
   await page.goto('about:blank'); await page.goto(base + 'picker/', { waitUntil: 'load' }); await page.waitForTimeout(4000);
   var pick = await page.$$eval('#sp-menu button', function (l) { return l.map(function (x) { return x.textContent; }); });
   ok('12. /picker/: Default Code first, no Default, Default Edit or Names Only', pick[0] === 'Default Code' && pick.indexOf('Default') < 0 && pick.indexOf('Default Edit') < 0 && pick.indexOf('Names Only') < 0, pick.slice(0, 3).join(' / '));
