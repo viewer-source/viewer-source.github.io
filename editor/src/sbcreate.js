@@ -54,9 +54,9 @@ import { liveOff, sizeOff } from './live.js';
     // a state variable or unit of information deleted from an SBGN-ML glyph (create.js svDelete; a CellDesigner map's goes
     // through F.sv): its copies' twins too, one undo step
     function svDeleteSb(i) {
-      if (shared.svSel.af) {   // an Activity Flow activity's unit with no text (create.js afEntry): taken off, as Remove unit of information
-        var aid = shared.svSel.id;
-        if (!commit(sbJs.activity(shared.text, aid, ''), { name: 'activity unit', sel: [aid], quiet: true, then: function () { shared.svSel = null; } })) { shared.svSel = null; render(); paint(); }
+      if (shared.svSel.af) {   // an Activity Flow activity's unit (create.js afEntry): taken off, its text with it, as Remove unit of information
+        var aid = shared.svSel.id, tx = sbJs.iconPropsOf(shared.text, aid, 0, UI, sbO()), t0 = tx && !tx.bare ? sbJs.unitDelete(shared.text, aid, 0, sbO()) : shared.text;
+        if (!commit(sbJs.activity(t0, aid, ''), { name: 'activity unit', sel: [aid], quiet: true, then: function () { shared.svSel = null; } })) { shared.svSel = null; render(); paint(); }
         return true;
       }
       var q = svList(i)[shared.svSel.j];
@@ -67,14 +67,14 @@ import { liveOff, sizeOff } from './live.js';
     }
     // a state variable's or unit of information's own look (sbgn_edit iconPropsOf, iconProps), q its svList entry
     // ([text, centre, size, kind, index among its kind]): an Activity Flow activity's unit with no text selected in the SBGN
-    // AF view (q[5], create.js afEntry) has its own (sbgn_edit actUnitOf, actUnitProps: no text, bare); none on an
-    // activity's unit with text, placed by the writer (afUnitBox) on an AF map, a hybrid map's activity and in the SBGN AF
-    // view; read once per icon and text, as Properties runs with every paint
+    // AF view (q[5], create.js afEntry) has its own: with no text, the activity's (sbgn_edit actUnitOf, actUnitProps: bare),
+    // with text, its icon's, as a Process Description unit's; none outside that view on an activity's unit (an AF map, a
+    // hybrid map's activity); read once per icon and text, as Properties runs with every paint
     var iconMemo;   // [text, icon key, its look], set in __run1
     function sbIconOf(i, q) {
       var id = nodes2[i].id, key = id + '\u0000' + q[3] + '\u0000' + q[4] + (q[5] ? '\u0000af' : '');
       if (q[5]) {
-        if (iconMemo[0] !== shared.text || iconMemo[1] !== key) { var L = sbJs.iconPropsOf(shared.text, id, 0, UI, sbO()); iconMemo = [shared.text, key, L && L.bare ? L : null]; }
+        if (iconMemo[0] !== shared.text || iconMemo[1] !== key) { var L = sbJs.iconPropsOf(shared.text, id, 0, UI, sbO()); iconMemo = [shared.text, key, L || null]; }
         return iconMemo[2];
       }
       if (shared.afSbgn || afKind() || sbClasses()[id] === 'biological activity') return null;

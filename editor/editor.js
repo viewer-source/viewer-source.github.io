@@ -3601,8 +3601,8 @@
   }
   function svDeleteSb(i) {
     if (shared.svSel.af) {
-      var aid = shared.svSel.id;
-      if (!commit(sbJs.activity(shared.text, aid, ""), { name: "activity unit", sel: [aid], quiet: true, then: function() {
+      var aid = shared.svSel.id, tx2 = sbJs.iconPropsOf(shared.text, aid, 0, UI, sbO()), t0 = tx2 && !tx2.bare ? sbJs.unitDelete(shared.text, aid, 0, sbO()) : shared.text;
+      if (!commit(sbJs.activity(t0, aid, ""), { name: "activity unit", sel: [aid], quiet: true, then: function() {
         shared.svSel = null;
       } })) {
         shared.svSel = null;
@@ -3630,7 +3630,7 @@
     if (q[5]) {
       if (iconMemo[0] !== shared.text || iconMemo[1] !== key) {
         var L = sbJs.iconPropsOf(shared.text, id, 0, UI, sbO());
-        iconMemo = [shared.text, key, L && L.bare ? L : null];
+        iconMemo = [shared.text, key, L || null];
       }
       return iconMemo[2];
     }
@@ -21689,13 +21689,13 @@
   }
   function afEntry(i) {
     var B = i >= 0 && nodes2[i] ? afUnitList()[nodes2[i].id] : null;
-    return B && !B[5] ? ["", [B[0] + B[2] / 2, B[1] + B[3] / 2], [B[2], B[3]], UI, 0, true] : null;
+    return B ? [B[5] ? B[4] || "" : "", [B[0] + B[2] / 2, B[1] + B[3] / 2], [B[2], B[3]], UI, 0, true] : null;
   }
   function afUnitAt(P) {
     var L = afUnitList(), pad = 3 / V.z, found = null;
     nodes2.forEach(function(n, k) {
       var B = L[n.id];
-      if (B && !B[5] && P[0] >= B[0] - pad && P[0] <= B[0] + B[2] + pad && P[1] >= B[1] - pad && P[1] <= B[1] + B[3] + pad) found = [k, 0, true];
+      if (B && P[0] >= B[0] - pad && P[0] <= B[0] + B[2] + pad && P[1] >= B[1] - pad && P[1] <= B[1] + B[3] + pad) found = [k, 0, true];
     });
     return found;
   }

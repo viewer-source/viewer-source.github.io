@@ -9,14 +9,20 @@
 //   5. Back to default (iconProps null): the unit out of every style, at afUnitBox, drawn white in the activity's outline;
 //   6. through Process Description and back: each unit a style names made again under that id, its look kept;
 //   7. a unit removed: out of every style, a unit given again white.
-//   node tests/sbgn-af-unit-look.js [SBGN-ML files ...]   (default: the APP breakdown sample and test-maps/sbgn-ml/af)
+// A unit with text (its icon in the editor's GraphML, drawn as a Process Description unit is), on the files that have one:
+//   8. iconProps sets its size, fill, outline, text colour and size: drawn so; written as its bbox and a style naming it,
+//      read back the same, the file stable;
+//   9. its activity resized keeps its size, at afUnitBox's centre; Back to default: afUnitBox's size, its colours kept;
+//  10. its text taken away: its look kept as SBGN unit look; a textless unit given a text (unit, then unitValue, as the
+//      editor types one) keeps its look, also when saved with the empty unit between; the unit's id kept.
+//   node tests/sbgn-af-unit-look.js [SBGN-ML files ...]   (default: the APP breakdown sample, test-maps/sbgn-ml/af and maps/sbgn-ml/af)
 var fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
 var RB = require('./lib/readback.js'), yr = require(path.join(here, 'renderers/yrender/yrender.js'));
 var DP = require('@xmldom/xmldom').DOMParser, opt = { DOMParser: DP, file: true };
 var data = here;   // maps and test-maps: the site data linked beside the viewer for tests
 var args = process.argv.slice(2), files = [];
-(args.length ? args : [path.join(data, 'maps/sample-lloret-app-breakdown.sbgn'), path.join(data, 'test-maps/sbgn-ml/af')]).forEach(function walk(p) {
+(args.length ? args : [path.join(data, 'maps/sample-lloret-app-breakdown.sbgn'), path.join(data, 'test-maps/sbgn-ml/af'), path.join(data, 'maps/sbgn-ml/af')]).forEach(function walk(p) {
   var st; try { st = fs.statSync(p); } catch (e) { return; }
   if (st.isDirectory()) fs.readdirSync(p).sort().forEach(function (f) { walk(path.join(p, f)); });
   else if (/\.(sbgn|nwt)$/.test(p)) files.push(p);
@@ -37,9 +43,45 @@ function unitEl(s, id) {   // activity id's first unit of information in the fil
 function unitBox(s, id) { var u = unitEl(s, id), b = u && Array.prototype.filter.call(u.childNodes, function (c) { return c.localName === 'bbox'; })[0]; return b ? ['x', 'y', 'w', 'h'].map(function (k) { return +b.getAttribute(k); }) : null; }
 var bad = 0, n = 0;
 function ok(c, what) { n++; if (!c) { bad++; console.log('FAIL ' + what); } }
+var U = 'UnitOfInformation', texted = 0;
+function textUnit(s, g, name) {   // 8 to 10 on the file's first activity whose unit has text
+  var acts = se.activities(g, opt), id = Object.keys(acts).filter(function (a) { var p = acts[a] != null && se.iconPropsOf(g, a, 0, U, opt); return p && !p.bare && unitEl(s, a); })[0];
+  if (!id) return;
+  texted++;
+  var p0 = se.iconPropsOf(g, id, 0, U, opt), uid = unitEl(s, id).getAttribute('id');
+  var want = { w: Math.round(p0.w * 1.5), h: Math.round(p0.h * 1.25), fill: '#FFCC00', line: '#0000FF', width: 3, text: '#FF0000', font: 14 };
+  var g2 = se.iconProps(g, id, 0, U, want, opt), dr = drawA(g2), at = dr.indexOf('data-n="' + id + '"') >= 0 ? dr : '';
+  ok(/fill="#FFCC00"/.test(dr) && /stroke="#0000FF"/.test(dr) && /font-size="14"[^>]*fill="#FF0000"/.test(dr), name + ': a unit with text drawn in its own look');
+  var s2 = se.write(s, g2, opt), r2 = RB.graphml(s2), q2 = se.iconPropsOf(r2, id, 0, U, opt), ub = unitBox(s2, id);
+  ok(Math.abs(ub[2] - want.w) < 0.01 && Math.abs(ub[3] - want.h) < 0.01, name + ': a unit with text written at its size ' + ub);
+  ok(q2 && !q2.bare && Math.abs(q2.w - want.w) < 0.01 && q2.fill === '#FFCC00' && q2.line === '#0000FF' && q2.width === 3 && q2.text === '#FF0000' && q2.font === 14, name + ': a unit with text read back (' + JSON.stringify(q2) + ')');
+  ok(d3(drawA(r2)) === d3(drawA(g2)), name + ': a unit with text drawn as set');
+  ok(se.write(s2, r2, opt) === s2, name + ': a unit with text, the file stable');
+  var B = (function () { var m = new RegExp('<node id="' + id + '"[\\s\\S]*?<y:Geometry height="([^"]+)" width="([^"]+)" x="([^"]+)" y="([^"]+)"').exec(r2); return [+m[3], +m[4], +m[2], +m[1]]; })();
+  var r3 = se.resize(r2, id, [B[0], B[1], B[2] * 1.4, B[3] * 1.2], opt), s3 = se.write(s2, r3, opt), u3 = unitBox(s3, id), q3 = se.iconPropsOf(r3, id, 0, U, opt);
+  var a3 = se.afUnitBox([B[0], B[1], B[2] * 1.4, B[3] * 1.2], se.activities(r3, opt)[id], q3 ? unitEl(s3, id) && 'x' : '');
+  ok(Math.abs(u3[2] - want.w) < 0.01 && Math.abs(u3[3] - want.h) < 0.01 && Math.abs(q3.w - want.w) < 0.01, name + ': its activity resized, a unit with text keeps its size ' + u3);
+  ok(d3(drawA(RB.graphml(s3))) === d3(drawA(r3)), name + ': resized, the unit with text drawn as the editor has it');
+  var r4 = se.iconProps(r2, id, 0, U, null, opt), q4 = se.iconPropsOf(r4, id, 0, U, opt), s4 = se.write(s2, r4, opt), ub4 = unitBox(s4, id);
+  var b4 = se.afUnitBox(B, se.activities(r4, opt)[id], unitEl(s4, id) ? Array.prototype.filter.call(unitEl(s4, id).childNodes, function (c) { return c.localName === 'label'; })[0].getAttribute('text') : '');
+  ok(Math.abs(q4.w - b4[2]) < 0.01 && Math.abs(q4.h - b4[3]) < 0.01 && Math.abs(ub4[2] - b4[2]) < 0.01 && q4.fill === '#FFCC00', name + ': Back to default, afUnitBox\'s size, its colours kept (' + JSON.stringify(q4) + ' ' + ub4 + ')');
+  // 10. text taken away, then given again
+  var g5 = se.unitValue(r2, id, 0, '', opt), s5 = se.write(s2, g5, opt), r5 = RB.graphml(s5), q5 = se.iconPropsOf(r5, id, 0, U, opt);
+  ok(q5 && q5.bare && q5.fill === '#FFCC00' && q5.line === '#0000FF' && unitEl(s5, id).getAttribute('id') === uid, name + ': its text taken away, its look kept, its id too (' + JSON.stringify(q5) + ')');
+  var g6 = se.unit(r5, id, '', opt), g7 = se.unitValue(g6, id, 0, 'mt:x', opt), q7 = se.iconPropsOf(g7, id, 0, U, opt);
+  ok(q7 && !q7.bare && q7.fill === '#FFCC00' && q7.line === '#0000FF', name + ': a text typed in again, its look on the icon (' + JSON.stringify(q7) + ')');
+  var u7 = se.actUnitBoxes(g7, opt)[id];
+  ok(u7 && u7[5] && Math.abs(u7[2] - q7.w) < 0.01 && Math.abs(u7[3] - q7.h) < 0.01, name + ': actUnitBoxes gives its icon\'s box');
+  [se.write(s5, g7, opt), se.write(se.write(s5, g6, opt), g7, opt)].forEach(function (s7, k) {
+    var q8 = se.iconPropsOf(RB.graphml(s7), id, 0, U, opt);
+    ok(q8 && !q8.bare && q8.fill === '#FFCC00' && q8.line === '#0000FF' && unitEl(s7, id).getAttribute('id') === uid, name + ': a text typed in again, written and read back with its look' + (k ? ', saved with the empty unit between' : '') + ' (' + JSON.stringify(q8) + ')');
+    ok(d3(drawA(RB.graphml(s7))) === d3(drawA(g7)), name + ': a text typed in again, drawn as the editor has it' + (k ? ', saved between' : ''));
+  });
+}
 files.forEach(function (f) {
   var s = fs.readFileSync(f, 'utf8'), g = RB.graphmlOr(s), name = path.basename(f);
   if (!g) return;
+  textUnit(s, g, name);
   var acts = se.activities(g, opt), ids = Object.keys(acts).filter(function (id) { return acts[id] && se.iconPropsOf(g, id, 0, 'UnitOfInformation', opt) && se.iconPropsOf(g, id, 0, 'UnitOfInformation', opt).bare; });
   if (!ids.length) return;
   var id = ids[0], p0 = se.iconPropsOf(g, id, 0, 'UnitOfInformation', opt);
@@ -96,5 +138,5 @@ files.forEach(function (f) {
     ok(unitEl(sa, ra) && !prop(RB.graphml(sa), ra, 'SBGN unit look'), name + ': a unit given again takes no former look');
   }
 });
-console.log((bad ? 'FAILED ' + bad + ' of ' : 'ok ') + n + ' checks, ' + files.length + ' files');
+console.log((bad ? 'FAILED ' + bad + ' of ' : 'ok ') + n + ' checks, ' + files.length + ' files, ' + texted + ' with a unit with text');
 process.exit(bad ? 1 : 0);

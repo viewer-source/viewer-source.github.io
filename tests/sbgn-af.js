@@ -119,8 +119,8 @@ made.forEach(function (m, i) {
   if (R.g.mk_p.cls !== 'perturbation') why.push('the perturbation written as ' + R.g.mk_p.cls);
   if (R.g.mk_m.cls !== 'biological activity' || R.g.mk_m.u) why.push('the plain macromolecule written as ' + JSON.stringify(R.g.mk_m));
   if (m.sized) {
-    var sg = R.g[m.sized], ab = se.afUnitBox(sg.box, sg.unit, sg.utext), s0 = m.R.g[m.sized], a0 = s0 && s0.ubox && !s0.utext ? se.afUnitBox(s0.box, s0.unit, '') : null;
-    if (a0 && (Math.abs(s0.ubox[2] - a0[2]) >= 0.5 || Math.abs(s0.ubox[3] - a0[3]) >= 0.5)) ab = [ab[0] + ab[2] / 2 - s0.ubox[2] / 2, ab[1] + ab[3] / 2 - s0.ubox[3] / 2, s0.ubox[2], s0.ubox[3]];   // a unit with no text and a size of its own keeps it, centred where afUnitBox puts it
+    var sg = R.g[m.sized], ab = se.afUnitBox(sg.box, sg.unit, sg.utext), s0 = m.R.g[m.sized], a0 = s0 && s0.ubox ? se.afUnitBox(s0.box, s0.unit, s0.utext || '') : null;
+    if (a0 && (Math.abs(s0.ubox[2] - a0[2]) >= 0.5 || Math.abs(s0.ubox[3] - a0[3]) >= 0.5)) ab = [ab[0] + ab[2] / 2 - s0.ubox[2] / 2, ab[1] + ab[3] / 2 - s0.ubox[3] / 2, s0.ubox[2], s0.ubox[3]];   // a unit with a size of its own keeps it, with text or none, centred where afUnitBox puts it
     if (!sg.ubox || sg.ubox.some(function (v, j) { return Math.abs(v - ab[j]) > 1e-3; })) why.push(m.sized + ' resized: its unit at ' + JSON.stringify(sg.ubox) + ', not ' + JSON.stringify(ab));
     if (!/FFCC00|ffcc00/.test(m.s2)) why.push(m.sized + ' restyled: no fill written');
   }

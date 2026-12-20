@@ -553,11 +553,13 @@
     var g = kid(gn, Y, 'Geometry'), iw = pyFloat(get(g, 'width')), ih = pyFloat(get(g, 'height'));
     var ix = x + (w - iw) / 2, iy = y + (h - ih) / 2, fs = checkFillBorder(gn, where);
     if (FROM_SBGN && fs[1] && fs[1][1] === 1) fs[1] = [fs[1][0], SV(PARENT_W)];   // from its glyph's border, unless the file gives its own width other than 1 (the converter keeps it on the icon), drawn as given
-    if (FROM_SBGN && fs[1]) fs[1] = [PARENT_INK, fs[1][1]];   // its glyph's border colour, the text its glyph's name colour (unitText; the SBGN-ML reader keeps no colour of their own); the fill stays white
+    if (FROM_SBGN && fs[1] && isBlack(fs[1][0])) fs[1] = [PARENT_INK, fs[1][1]];   // its glyph's border colour, the text its glyph's name colour (unitText), where it has none of its own (black: the SBGN-ML reader's none, its own style's colour otherwise)
     var labs = kids(gn, Y, 'NodeLabel').filter(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false'; });
     var c = outline(k, ix, iy, iw, ih, new Map());
     if (aux && (k === 'StateVariable' || k === 'UnitOfInformation')) aux.push(polygon(c));
-    return shapeSvg(c, fs[0], fs[1]) + labs.map(function (il) { return textLines(il, ix, iy, iw, ih, where, 'white', 'center', FROM_SBGN ? PARENT_TEXT : null); }).join('');
+    return shapeSvg(c, fs[0], fs[1]) + labs.map(function (il) { return textLines(il, ix, iy, iw, ih, where, 'white', 'center', FROM_SBGN && isBlack(get(il, 'textColor') || '#000000') ? PARENT_TEXT : null); }).join('');
+  }
+  function isBlack(c) { return color(c)[0].toUpperCase() === '#000000';
   }
 
   // an activity's unit of information: its box as the editor gives it (sbgn_edit.js afUnitBox, the master: 0.3 of the
@@ -575,7 +577,7 @@
     var o = { fill: hex.test(p[0] || '') ? p[0] : null, line: hex.test(p[1] || '') ? p[1] : null, width: isFinite(w) && w > 0 ? w : null };
     return o.fill || o.line || o.width ? o : null;
   }
-  function actUnit(unit, cx, cy, txt, b, stroke, aux, boxes, size, look, part) {
+  function actUnit(unit, cx, cy, txt, b, stroke, aux, boxes, size, look, part, ic) {   // ic: its icon's text label, drawn in its own font size, colour and lines
     var B = actUnitBox(b, unit, txt);
     if (!B) return '';
     if (size) { B[2] = size[0]; B[3] = size[1]; }
@@ -589,6 +591,7 @@
     if (lk && lk.line) sk = [lk.line, sk[1]];
     if (lk && lk.width) sk = [sk[0], lk.width];
     var pt = unitPart(part), body = pt ? partSvg(c, B, pt, lk && lk.fill ? lk.fill : '#FFFFFF', sk) : shapeSvg(c, lk && lk.fill ? lk.fill : '#FFFFFF', sk, 'white');
+    if (ic) return body + textLines(ic.lab, B[0], B[1], B[2], B[3], ic.where, 'white', 'center', isBlack(get(ic.lab, 'textColor') || '#000000') ? (FROM_SBGN ? PARENT_TEXT : '#000000') : null);
     return body + (t ? '<text x="' + num(B[0] + B[2] / 2) + '" y="' + num(B[1] + (B[3] - F[1] * size) / 2 + F[0] * size) +
       '" text-anchor="middle" font-family="' + F[2] + '" font-size="' + num(size) + '"' + paintText + ' stroke="none" xml:space="preserve">' + esc(t) + '</text>' : '');
   }
@@ -988,9 +991,12 @@
       var s0 = s.length;
       s += labelBox(lab, ax, ay, lw, lh);
       var res = act && !act.done && get(lab, 'iconData') && has(self.res, get(lab, 'iconData')) ? self.res[get(lab, 'iconData')] : null, rg = res && iter(res, Y, ['GenericNode'])[0];
-      if (rg && kindOf(rg, where) === 'UnitOfInformation') {   // the activity's unit, with its text, where the icon is
+      if (rg && kindOf(rg, where) === 'UnitOfInformation') {   // the activity's unit, with its text, where the icon is: drawn as its icon, as a unit of Process Description
         act.done = true;
-        s += actUnit(act.unit, ax + lw / 2, ay + lh / 2, kids(rg, Y, 'NodeLabel').map(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false' ? itertext(il) : ''; }).join(''), [x, y, w, h], stroke, aux, self.boxes, null, act.look, act.part);
+        var ils = kids(rg, Y, 'NodeLabel').filter(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false'; });
+        var ig = kid(rg, Y, 'Geometry'), iw = pyFloat(get(ig, 'width')), ih = pyFloat(get(ig, 'height')), ifs = checkFillBorder(rg, where);
+        var ilk = (ifs[0] && ifs[0].indexOf('>') < 0 ? color(ifs[0])[0] : '-') + ' ' + (ifs[1] && !isBlack(ifs[1][0]) ? color(ifs[1][0])[0] : '-') + ' ' + (ifs[1] && ifs[1][1] > 0 && ifs[1][1] !== 1 ? ifs[1][1] : '-');   // its own look: black and a width of 1 none (the activity's)
+        s += actUnit(act.unit, ax + lw / 2, ay + lh / 2, ils.map(itertext).join(''), [x, y, w, h], stroke, aux, self.boxes, iw > 0 && ih > 0 ? [iw, ih] : null, ilk, act.part, ils[0] ? { lab: ils[0], where: where } : null);
         return;
       }
       if (get(lab, 'iconData')) s += iconSvg(has(self.res, get(lab, 'iconData')) ? self.res[get(lab, 'iconData')] : null, lab, ax, ay, lw, lh, where, aux);

@@ -1924,10 +1924,10 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       });
       return found;
     }
-    // an Activity Flow activity's unit with no text, drawn in the SBGN AF view by the activity's properties (sbgn_edit
-    // actUnitBoxes), not an icon of the editor's GraphML: a click selects it alone (svSel.af), never dragged, moved by the
-    // keys or typed (its text is set from the activity's right-click menu); Properties shows its size and look
-    // (sbcreate.js sbIconOf), Delete takes it off as Remove unit of information. A unit with text keeps today's clicks
+    // an Activity Flow activity's unit in the SBGN AF view, with text or none (drawn there by sbgn_edit actUnitBoxes' box,
+    // a textless one not an icon of the editor's GraphML): a click selects it alone (svSel.af), never dragged, moved by
+    // the keys or typed (its text is set from the activity's right-click menu); Properties shows its size and look
+    // (sbcreate.js sbIconOf), Delete takes it off as Remove unit of information
     var afBoxes;
     function afUnitList() {
       if (!palOn() || !shared.afSbgn || !sbJs.actUnitBoxes) return {};
@@ -1936,13 +1936,13 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     function afEntry(i) {   // node i's unit as an svList entry ([text, centre, size, kind, index among its kind, true]), null for none
       var B = i >= 0 && nodes2[i] ? afUnitList()[nodes2[i].id] : null;
-      return B && !B[5] ? ['', [B[0] + B[2] / 2, B[1] + B[3] / 2], [B[2], B[3]], UI, 0, true] : null;
+      return B ? [B[5] ? B[4] || '' : '', [B[0] + B[2] / 2, B[1] + B[3] / 2], [B[2], B[3]], UI, 0, true] : null;
     }
-    function afUnitAt(P) {   // the unit with no icon under P: [node, 0, true], else null
+    function afUnitAt(P) {   // the unit under P: [node, 0, true], else null
       var L = afUnitList(), pad = 3 / V.z, found = null;
       nodes2.forEach(function (n, k) {
         var B = L[n.id];
-        if (B && !B[5] && P[0] >= B[0] - pad && P[0] <= B[0] + B[2] + pad && P[1] >= B[1] - pad && P[1] <= B[1] + B[3] + pad) found = [k, 0, true];
+        if (B && P[0] >= B[0] - pad && P[0] <= B[0] + B[2] + pad && P[1] >= B[1] - pad && P[1] <= B[1] + B[3] + pad) found = [k, 0, true];
       });
       return found;
     }
