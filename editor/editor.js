@@ -12927,11 +12927,12 @@
     list3 = siteNamed(list3.filter(function(m) {
       return !held3[m.id];
     }));
-    var moved = movedSites(), hid = siteHidden(), gh2 = !!(repo() && token()), pend = binPending(), n0 = Object.keys(pend).length, binned = [];
+    var moved = movedSites(), hid = siteHidden(), gh2 = !!(repo() && token()), pend = binPending(), n0 = Object.keys(pend).length, binned = [], pd = placesDeleted();
     list3 = list3.filter(function(m) {
       if (moved[m.id]) return false;
       if (hiddenGone[m.id]) return false;
-      var tb = twinBase(m), tp = tb && (ids[tb + "-graphml"] || ids[tb]), d = tp && m.deleted && m.deleted === tp.deleted ? binState(tp, pend) : tp && binState(tp, pend) || binState(m, pend);
+      var tb = twinBase(m), tp = tb && (ids[tb + "-graphml"] || ids[tb]), d = pd && m.id in pd ? pd[m.id] : pd && tp && tp.id in pd ? pd[tp.id] : tp && m.deleted && m.deleted === tp.deleted ? binState(tp, pend) : tp && binState(tp, pend) || binState(m, pend);
+      if (d === "forever") return false;
       if (!d && (!gh2 || hid.indexOf(m.id) < 0)) return true;
       if (gh2) binned.push(Object.assign({}, m, { binned: d ? Date.parse(d) || Date.now() : Date.now() }));
       return false;
@@ -13106,6 +13107,10 @@
     });
     namedSave();
     binPendingSet(pend);
+    var pd = gh2 && placesDeleted();
+    if (pd) all.forEach(function(id) {
+      if (pd[id]) placesMark(id, "");
+    });
     if (V.kept && all.indexOf(V.kept.id) >= 0) V.dropKept();
     var m = V.current && V.byId[V.current.id];
     if (m && all.indexOf(m.id) >= 0 && !V.grid.classList.contains("m2-editing")) V.put(m, true);
@@ -16190,7 +16195,21 @@
     });
   }
   function siteBin(id, on2, topic) {
-    placesMark(id, on2 ? (/* @__PURE__ */ new Date()).toISOString().slice(0, 10) : "");
+    var day = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    if (placesHas(id)) {
+      placesMark(id, on2 ? day : "");
+      if (on2 || !topic || pageless((V.siteList || []).filter(function(x) {
+        return x.id === id;
+      })[0])) return Promise.resolve();
+      var rn = renamed[id], sp = { set: { topic: JSON.stringify(topic.replace(/["\\]/g, "")) }, follow: true };
+      if (rn) sp.show = { was: rn.was, to: rn.to };
+      return siteFront(id, sp, "Map restored in the viewer").catch(function(e) {
+        placesMark(id, day);
+        V.refreshMine();
+        throw e;
+      });
+    }
+    placesMark(id, on2 ? day : "");
     if (pageless((V.siteList || []).filter(function(x) {
       return x.id === id;
     })[0])) return pagelessBin(id, on2);
@@ -16208,7 +16227,7 @@
       if (was === void 0) delete p[id];
       else p[id] = was;
       binPendingSet(p);
-      placesMark(id, on2 ? "" : (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+      placesMark(id, on2 ? "" : day);
       V.refreshMine();
       throw e;
     });
@@ -16602,6 +16621,14 @@
     return !!id && placesOn() && plc.rows.some(function(r) {
       return r.kind === "map" && r.space === "github" && r.id === id;
     });
+  }
+  function placesDeleted() {
+    if (!placesOn()) return null;
+    var o = {};
+    plc.rows.forEach(function(r) {
+      if (r.kind === "map" && r.space === "github") o[r.id] = r.deleted || "";
+    });
+    return o;
   }
   function plGh(id) {
     return placesHas(id) && !plWeb();
@@ -17146,6 +17173,7 @@
         });
       }).then(function(tree) {
         return api("/git/ref/heads/main").then(ghJson).then(function(ref) {
+          if (placesOn()) return ref;
           return binFileGet(ref.object.sha).then(function(d) {
             var o = binFileRead(d), was = binFileText(o), at2 = (/* @__PURE__ */ new Date()).toISOString();
             ids.forEach(function(id) {

@@ -477,15 +477,24 @@ BINNED = None
 
 def binned(eid, e):
     # maps/deleted.json's word on a map with no page of its own (every such entry passes here, marked pageless): its
-    # entry in Deleted (deleted, written), or None when deleted forever
+    # entry in Deleted (deleted, written), or None when deleted forever; places.tsv's deleted column where the file has
+    # the map's row (deleted_of)
     global BINNED
+    e = dict(e, pageless=True)
+    d = deleted_of(eid)
+    if d is not None:
+        e.pop('deleted', None)
+        if d == 'forever':
+            return None
+        if d:
+            e['deleted'] = d
+        return e
     if BINNED is None:
         try:
             BINNED = json.load(open(os.path.join(ROOT, 'maps', 'deleted.json'), encoding='utf-8'))
         except (OSError, ValueError):
             BINNED = {}
-    r = BINNED.get(eid) if isinstance(BINNED, dict) else None
-    e = dict(e, pageless=True)   # the viewer keeps its Deleted state in maps/deleted.json, not in a page
+    r = BINNED.get(eid) if isinstance(BINNED, dict) else None   # the viewer keeps its Deleted state in maps/deleted.json, not in a page
     if not isinstance(r, dict):
         return e
     if r.get('deleted') == 'forever':
@@ -525,6 +534,30 @@ def places():
                 if PLACES['problems']:
                     print('warning: places.tsv: %d problem(s) (node places.js read places.tsv in the working repository says which)' % len(PLACES['problems']))
     return PLACES
+
+
+def deleted_of(mid, meta=None):
+    # a map's Deleted state: places.tsv's deleted column of its github row ('' not deleted, a date, or forever), where the
+    # file has the row; else its page's deleted: (meta given), else None
+    got = places()
+    if got:
+        if 'deleted' not in got:
+            got['deleted'] = {r['id']: r.get('deleted') or '' for r in got['rows'] if r['kind'] == 'map' and r['space'] == 'github'}
+        if mid in got['deleted']:
+            return got['deleted'][mid]
+    return meta.get('deleted', '') if meta is not None else None
+
+
+def group_of(mid, meta):
+    # a map's folder path: its github row's in places.tsv where the file has one (the pages hold no group: there), else
+    # its page's group:; what the build decides by folder (Tests, the group GraphML's twins) reads it here
+    got = places()
+    if got:
+        if 'gpath' not in got:
+            got['gpath'] = {m['id']: m['path'] for m in got['trees']['github']['maps']}
+        if mid in got['gpath']:
+            return got['gpath'][mid]
+    return meta.get('group', '')
 
 
 def place_all(data):
@@ -664,7 +697,7 @@ def tests_only(files, data):
     # shown by being put in the group; the log says how many were left off, never their names (the run's log is public)
     if data:
         return files
-    tests = [f for f in files if entry(os.path.splitext(os.path.basename(f))[0])[0].get('group') == TESTS]
+    tests = [f for f in files if group_of(os.path.splitext(os.path.basename(f))[0], entry(os.path.splitext(os.path.basename(f))[0])[0]) == TESTS]
     listed = public_tests()
     if listed is None:
         return tests
@@ -704,7 +737,7 @@ def stage_public(data):
         mid = os.path.basename(page)[:-3]
         meta = front(open(page, encoding='utf-8', errors='replace').read())[0]
         name, at = meta.get('public', ''), meta.get('published', '')
-        if not name or not at or meta.get('deleted'):
+        if not name or not at or deleted_of(mid, meta):
             continue
         if not re.match(r'^[a-z0-9][a-z0-9-]*$', name) or not (at == 'live' or re.match(r'^[0-9a-f]{40}$', at)):
             print('warning: a map with a public line not read as a name and a commit, left off the site')
@@ -750,7 +783,7 @@ def stage_public(data):
                     open(os.path.join(out, pic.decode() + ext), 'wb').write(data_)
         open(os.path.join(out, name + '.md'), 'w', encoding='utf-8').write(
             '---\ntitle: %s\ntopic: %s\ngroup: %s\norder: %d\npublished: %s\nsource: %s\n%s---\n%s' % (
-                q(title), q(then.get('topic', title)), q(meta.get('group', then.get('group', ''))), number(meta.get('order', then.get('order'))), q(at), q(mid), ids, body.strip() + '\n'))
+                q(title), q(then.get('topic', title)), q(group_of(mid, meta) or then.get('group', '')), number(meta.get('order', then.get('order'))), q(at), q(mid), ids, body.strip() + '\n'))
         names.add(name)
         n += 1
     print('public versions: %d staged' % n)
@@ -926,6 +959,8 @@ def main():
     sources = tests_only(sorted(glob.glob(os.path.join(ROOT, 'maps', '*.graphml')) + glob.glob(os.path.join(ROOT, 'maps', '*.xml'))), data)
     for src in sources:
         mid, ext = os.path.splitext(os.path.basename(src))
+        if deleted_of(mid) == 'forever':   # its files not yet gone (Delete forever's commit after the file's mark): left out
+            continue
         db.current = mid
         svg = os.path.join(ROOT, 'downloads', mid + '.svg')
         nodes = (graphml if ext == '.graphml' else celldesigner)(src, svg)
@@ -938,7 +973,7 @@ def main():
         # build is of the very file it saved last, not of an earlier save (builds of two saves can overlap)
         sha = blob_sha(src)
         fm = {'title': meta.get('title', mid), 'topic': meta.get('topic', meta.get('title', mid)), 'tab': '', 'page': '',
-              'group': meta.get('group', ''), 'order': int(meta.get('order', 0)), 'kind': 'map', 'draft': False, 'tag': '' if data else 'public',
+              'group': group_of(mid, meta), 'order': int(meta.get('order', 0)), 'kind': 'map', 'draft': False, 'tag': '' if data else 'public',
               'image': '/downloads/%s.svg' % mid, 'width': w, 'height': h, 'scale': 1,
               'annotation': '/atlas-data/%s.json' % mid, 'image_error': '', 'v': v, 'src': sha, 'written': meta.get('written', ''),   # written: when the viewer last wrote the page (it waits for a build that new)
               'colours': True,  # the picture has the role classes (yrender.js and cdrender.js with classes on)
@@ -949,8 +984,8 @@ def main():
             fm['shapes'] = True
         if d.get('clones'):
             fm['clones'] = True
-        if meta.get('deleted'):
-            fm['deleted'] = meta['deleted']
+        if deleted_of(mid, meta):
+            fm['deleted'] = deleted_of(mid, meta)
         if meta.get('example') == 'true':
             fm['example'] = True
         fm.update(shown_ids(meta, data))
@@ -984,6 +1019,8 @@ def main():
     # files of one id the later here wins (foo.sbml after foo.sbgn), as in the viewer's list (own.js rank)
     for f in tests_only(sorted(glob.glob(os.path.join(ROOT, 'maps', '*.sbgn')) + glob.glob(os.path.join(ROOT, 'maps', '*.sbml'))), data):
         mid, ext = os.path.splitext(os.path.basename(f))
+        if deleted_of(mid) == 'forever':
+            continue
         db.current = mid
         meta, body = entry(mid)
         d, nodes = converted(f, mid, body, keep=True, reader='sbml' if ext == '.sbml' else None)
@@ -996,8 +1033,8 @@ def main():
             d['made_here'] = True
         search += search_entries(mid, nodes)
         title = meta.get('title', mid)
-        e = entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, topic=meta.get('topic', title), written=meta.get('written', ''),
-                     **({'deleted': meta['deleted']} if meta.get('deleted') else {}), **({} if data else {'tag': 'public'}), **shown_ids(meta, data))
+        e = entry_of(title, group_of(mid, meta), int(meta.get('order', 0)), d, topic=meta.get('topic', title), written=meta.get('written', ''),
+                     **({'deleted': deleted_of(mid, meta)} if deleted_of(mid, meta) else {}), **({} if data else {'tag': 'public'}), **shown_ids(meta, data))
         write_entry(mid, sbml_entry(e) if ext == '.sbml' else e, body)
         print('%s: %s, %d clickable' % (mid, 'SBML' if ext == '.sbml' else 'SBGN-ML', len(nodes)))
     for f in sorted(glob.glob(os.path.join(ROOT, 'maps', 'sbgn-ml', '*.sbgn'))) if data else []:   # an edited copy whose GraphML map went

@@ -19,6 +19,9 @@
 //   8. Second dragged above Folder A in the Website tab: its row's position; after a reload drawn in that order.
 //   9. Two browsers at once: lp-gm into Other in one, lp-c2 into Other in the other: both in the file.
 //  10. A move made offline (lp-cd into Other): the list shows it, the file has it once the connection is back.
+//  12. Deleted from places.tsv's deleted column: lp-c2 (GitHub) and the SBGN-ML copy (Website) deleted, both in Deleted
+//      after a reload; lp-c2 restored, listed again after a reload; the copy deleted forever: its rows say forever,
+//      listed nowhere after a reload.
 //  11. Every write of places.tsv sound; no page's group:, order: or deleted:, no maps/groups.json or maps/deleted.json
 //      written (the old records, gone where the file is: book/map-places.md, What goes).
 //   No script error.
@@ -265,6 +268,25 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   D.down = false; await page.context().setOffline(false);
   for (var k = 0; k < 25 && G(CD).folder !== FO; k++) await page.waitForTimeout(2000);
   ok('10. back online: the file has it', G(CD).folder === FO, at(G(CD)));
+
+  // 12. Deleted read from places.tsv's deleted column: kept after a reload, Restore, Delete forever (no page, no maps/deleted.json)
+  await reload(CD); await toTab('mine');
+  var bins = function () { return page.$$eval('#m2-list .m2-binned', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
+  var binOpen = async function () { var h = await page.$('#m2-list .m2-bin.m2-shut'); if (h) { await h.click(); await page.waitForTimeout(400); } };
+  ok('12. Delete map on lp-c2 and on the SBGN-ML copy', (await choose(R(C2), 'Delete map')) && (await toTab('site'), await choose(R(SB), 'Delete map'))); await page.waitForTimeout(4000);
+  await reload(CD); await toTab('mine'); await binOpen();
+  var bn = await bins();
+  ok('12. after a reload: both in Deleted, from the file', !!G(C2).deleted && !!G(SB).deleted && bn.indexOf(C2) >= 0 && bn.indexOf(SB) >= 0 && !(await page.$(R(C2))), bn.join(','));
+  ok('12. Restore on lp-c2', await choose('#m2-list .m2-binned[data-id="' + C2 + '"]', 'Restore')); await page.waitForTimeout(3000);
+  await reload(CD); await toTab('mine');
+  ok('12. after a reload: lp-c2 listed again, its row clear', !G(C2).deleted && !!(await page.$(R(C2))), at(G(C2)));
+  await binOpen();
+  ok('12. Delete forever on the SBGN-ML copy', await choose('#m2-list .m2-binned[data-id="' + SB + '"]', 'Delete forever')); await page.waitForTimeout(4000);
+  ok('12. its rows say forever', G(SB).deleted === 'forever', at(G(SB)));
+  await reload(CD); await toTab('mine'); await binOpen();
+  var gone = (await bins()).indexOf(SB) < 0 && !(await page.$(R(SB)));
+  await toTab('site');
+  ok('12. after a reload: listed nowhere', gone && !(await page.$(R(SB))), (await bins()).join(','));
 
   // 11.
   ok('11. every write of places.tsv sound (' + writes + ' seen)', sound === 0 && writes > 5, sound + ' with problems');

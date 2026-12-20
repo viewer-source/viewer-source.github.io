@@ -986,11 +986,13 @@ import Places from '../../places.js';
         if (location.hash.slice(1) === k) setTimeout(function () { if (location.hash.slice(1) === k && V.byId[r.site]) V.go(r.site); }, 0);   // shown: the site's map in its place
       });
       list = siteNamed(list.filter(function (m) { return !held[m.id]; }));
-      var moved = movedSites(), hid = siteHidden(), gh = !!(repo() && token()), pend = binPending(), n0 = Object.keys(pend).length, binned = [];
+      var moved = movedSites(), hid = siteHidden(), gh = !!(repo() && token()), pend = binPending(), n0 = Object.keys(pend).length, binned = [], pd = placesDeleted();
       list = list.filter(function (m) {
         if (moved[m.id]) return false;   // copied to the folder and not back yet: its copy stands in its place (moveOut, moveBack)
         if (hiddenGone[m.id]) return false;   // deleted forever here, the build not run since
-        var tb = twinBase(m), tp = tb && (ids[tb + '-graphml'] || ids[tb]), d = tp && m.deleted && m.deleted === tp.deleted ? binState(tp, pend) : (tp && binState(tp, pend)) || binState(m, pend);   // a twin in Deleted with its GraphML map (the build gives it the same date), or on its own
+        var tb = twinBase(m), tp = tb && (ids[tb + '-graphml'] || ids[tb]), d = pd && m.id in pd ? pd[m.id] : pd && tp && tp.id in pd ? pd[tp.id]   // places.tsv's deleted column, the map's own row (a twin's is marked with its GraphML map's), else its GraphML map's
+          : tp && m.deleted && m.deleted === tp.deleted ? binState(tp, pend) : (tp && binState(tp, pend)) || binState(m, pend);   // a twin in Deleted with its GraphML map (the build gives it the same date), or on its own
+        if (d === 'forever') return false;   // deleted forever, the build not run since
         if (!d && (!gh || hid.indexOf(m.id) < 0)) return true;   // an older version's hiding: without a token no longer hides (a map is kept or deleted), with one it is in Deleted until moved there (binMigrate)
         if (gh) binned.push(Object.assign({}, m, { binned: d ? Date.parse(d) || Date.now() : Date.now() }));   // deleted: seen in Deleted with a token, else not at all
         return false;
@@ -1114,6 +1116,8 @@ import Places from '../../places.js';
       });
       namedSave();
       binPendingSet(pend);
+      var pd = gh && placesDeleted();   // places.tsv's deleted column: the examples restored out of it, as the commit put their files back
+      if (pd) all.forEach(function (id) { if (pd[id]) placesMark(id, ''); });
       if (V.kept && all.indexOf(V.kept.id) >= 0) V.dropKept();
       var m = V.current && V.byId[V.current.id];
       if (m && all.indexOf(m.id) >= 0 && !V.grid.classList.contains('m2-editing')) V.put(m, true);   // shown: as the site has it
@@ -2894,7 +2898,15 @@ import Places from '../../places.js';
         });
     }
     function siteBin(id, on, topic) {   // a site map into Deleted (on) or out of it (its new name, when its own was taken)
-      placesMark(id, on ? new Date().toISOString().slice(0, 10) : '');
+      var day = new Date().toISOString().slice(0, 10);
+      if (placesHas(id)) {   // places.tsv's deleted column alone; a restore under a new name still writes it as the page's topic (what a map is stays in its page)
+        placesMark(id, on ? day : '');
+        if (on || !topic || pageless((V.siteList || []).filter(function (x) { return x.id === id; })[0])) return Promise.resolve();
+        var rn = renamed[id], sp = { set: { topic: JSON.stringify(topic.replace(/["\\]/g, '')) }, follow: true };
+        if (rn) sp.show = { was: rn.was, to: rn.to };
+        return siteFront(id, sp, 'Map restored in the viewer').catch(function (e) { placesMark(id, day); V.refreshMine(); throw e; });
+      }
+      placesMark(id, on ? day : '');
       if (pageless((V.siteList || []).filter(function (x) { return x.id === id; })[0])) return pagelessBin(id, on);   // its line in maps/deleted.json
       var pend = binPending(), was = pend[id], date = new Date().toISOString().slice(0, 19) + 'Z';
       pend[id] = [on ? date : '', Date.now()]; binPendingSet(pend);
@@ -2902,7 +2914,7 @@ import Places from '../../places.js';
       if (!on && topic) { spec.set = { topic: JSON.stringify(topic.replace(/["\\]/g, '')) }; spec.follow = true; if (n) spec.show = { was: n.was, to: n.to }; }
       return siteFront(id, spec, on ? 'Map deleted in the viewer' : 'Map restored in the viewer').catch(function (e) {
         var p = binPending(); if (was === undefined) delete p[id]; else p[id] = was; binPendingSet(p);
-        placesMark(id, on ? '' : new Date().toISOString().slice(0, 10));   // its rows as the page stays
+        placesMark(id, on ? '' : day);   // its rows as the page stays
         V.refreshMine(); throw e;
       });
     }
@@ -3126,6 +3138,11 @@ import Places from '../../places.js';
       return null;
     }
     function placesHas(id) { return !!id && placesOn() && plc.rows.some(function (r) { return r.kind === 'map' && r.space === 'github' && r.id === id; }); }   // a map the GitHub tab places by the file
+    function placesDeleted() {   // the GitHub tab's maps' deleted column (id -> '', a date or forever), null without the file: Deleted read from it (withMine)
+      if (!placesOn()) return null;
+      var o = {}; plc.rows.forEach(function (r) { if (r.kind === 'map' && r.space === 'github') o[r.id] = r.deleted || ''; });
+      return o;
+    }
     function plGh(id) { return placesHas(id) && !plWeb(); }   // a change of the GitHub tab to a map the file places: the file alone holds it (no page, no move kept here)
     // the list's reading (setMaps): every map of the GitHub tab given its folder and order by places.tsv, marked placed so
     // the reader's order (arrange) and the moves kept here (regroup) leave it alone; a map the file has no row for at its
@@ -3430,6 +3447,7 @@ import Places from '../../places.js';
           return api('/git/ref/heads/main').then(ghJson).then(function (ref) {
             // maps/deleted.json as this commit has it (a write meanwhile refuses the commit, which is then made again):
             // forever for the build's own maps, no line left for a map erased with a page (nor for its twin)
+            if (placesOn()) return ref;   // Deleted forever is places.tsv's deleted column (placesMark): maps/deleted.json not written
             return binFileGet(ref.object.sha).then(function (d) {
               var o = binFileRead(d), was = binFileText(o), at = new Date().toISOString();
               ids.forEach(function (id) { delete o[id]; if (/-graphml$/.test(id)) delete o[twinOf(id)]; });
