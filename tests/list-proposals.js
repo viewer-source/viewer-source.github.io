@@ -7,9 +7,9 @@
 //   P2. Copy link on one map's right-click: in GitHub and in Website, the address that opened in this browser lights that
 //       map's row; none on several maps selected nor on a map in Deleted; a visitor's Copy link on a site map opens that
 //       map in a fresh browser.
-//   P1. Return after a press in the list: on the map shown its name field; after a press on a folder's heading that
-//       folder's, the name typed written to places.tsv and undone by Cmd+Z; a map chosen after the heading takes it back
-//       from the heading; after a press on the map, or with two maps selected, no field; in Website on the public version
+//   P1. Return after a press in the list: on the map shown its name field, also after a press on a folder's heading
+//       (step 6: the keys act on the map shown, never a folder); a folder renamed by its menu, written to places.tsv and
+//       undone by Cmd+Z; after a press on the map, or with two maps selected, no field; in Website on the public version
 //       its name field.
 //   P3. Make a copy on a folder's heading: GitHub, Folder A gives Folder A copy right after it (before Other), Folder A
 //       copy/Inner, a copy of each of its three maps under its own name in the same place; Cmd+Z: the copies dated and the
@@ -222,18 +222,22 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   await page.keyboard.press('Enter'); await page.waitForTimeout(600);
   ok('P1. Return after a press on the map shown: its name field', (await field()) === 'map:List GM', await field());
   await esc();
+  await page.waitForTimeout(3200);
   await page.click(H('Other')); await page.waitForTimeout(500);
   await page.keyboard.press('Enter'); await page.waitForTimeout(600);
-  ok('P1. Return after a press on a heading: the folder\'s name field', (await field()) === 'folder:Other', await field());
+  ok('P1. Return after a press on a heading: the map shown\'s name field, not the folder\'s', (await field()) === 'map:List GM', await field());
+  await esc();
+  await page.click(H('Other'), { button: 'right' }); await page.waitForTimeout(300);
+  await page.evaluate(function () { Array.prototype.filter.call(document.querySelectorAll('.m2-cx[role="menu"] button'), function (x) { return x.firstChild && x.firstChild.textContent.trim() === 'Rename folder'; })[0].click(); }); await page.waitForTimeout(600);
+  ok('P1. Rename folder on its menu: the folder\'s name field', (await field()) === 'folder:Other', await field());
   await page.keyboard.press(mod + '+a'); await page.keyboard.type('Other named'); await page.keyboard.press('Enter'); await page.waitForTimeout(3000);
   var nameOf = function (fid) { var f = rows().rows.filter(function (r) { return r.kind === 'folder' && r.id === fid; })[0]; return f ? f.name : ''; };
   ok('P1. the name written to places.tsv', nameOf(FO) === 'Other named', nameOf(FO));
   await undo();
   ok('P1. Cmd+Z: Other again', nameOf(FO) === 'Other', nameOf(FO));
-  await page.click(H('Other')); await page.waitForTimeout(500);
   await page.click(R(CD) + ' .m2-name'); await page.waitForTimeout(1500);
   await page.keyboard.press('Enter'); await page.waitForTimeout(600);
-  ok('P1. a map chosen after the heading: Return renames the map', (await field()) === 'map:List CD', await field());
+  ok('P1. another map chosen: Return renames that map', (await field()) === 'map:List CD', await field());
   await esc();
   await page.mouse.click(900, 400); await page.waitForTimeout(500);
   await page.keyboard.press('Enter'); await page.waitForTimeout(600);

@@ -780,7 +780,6 @@ page, so its styles keep the base they were made on).
   /* a straight line where the row goes, in the gap between rows (a shadow followed the row's rounded corners) */
   .m2-drop, .m2-drop-after { position: relative; }
   .m2-drop::before, .m2-drop-after::after { content: ''; position: absolute; left: var(--m2-drop-x, 0); right: 0; height: 2px; background: var(--m2-accent); pointer-events: none; }   /* at the indent of the place */
-  .m2-group.m2-on { background: var(--m2-accent); color: var(--m2-on-accent); }   /* the folder selected (a click on its name, its link): one row in the accent, as a map's */
   .m2-group.m2-drop-into, .m2-empty.m2-drop-into { background: var(--m2-soft); }   /* dropped here: into this group */
   .m2-drop::before { top: -2px; }
   .m2-drop-after::after { bottom: -2px; }
@@ -799,10 +798,6 @@ page, so its styles keep the base they were made on).
   /* the arrow: the only place a heading opens or closes (where the Edit tab is, a click on the name selects nothing), a light square under the pointer */
   .m2-group .m2-gx:hover, .m2-group .m2-gx:focus-visible { background-color: rgba(0, 0, 0, .08); outline: none; }   /* a round spot behind the arrow, as a list's open and close button commonly has */
   .m2-group .m2-gx::after { content: ''; position: absolute; inset: -4px -5px; }   /* the place a click takes the arrow: about 30 by 28 px around its 20 px circle */
-  /* on a selected heading the arrow in the heading's text colour (white on the accent), its square a light veil */
-  .m2-group.m2-on .m2-gx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-  .m2-group.m2-on.m2-shut .m2-gx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4 2l4 4-4 4' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-  .m2-group.m2-on .m2-gx:hover, .m2-group.m2-on .m2-gx:focus-visible { background-color: rgba(255, 255, 255, .22); }
   .m2-drug { width: 16px; height: 16px; margin-left: 5px; vertical-align: -3px; }
 {% include atlas-tags.css %}
   .m2-item.m2-sub { margin-left: calc(18px - var(--m2-row-pad) + var(--m2-lv, 0) * 12px); width: calc(100% - 18px + var(--m2-row-pad) - var(--m2-lv, 0) * 12px); }   /* a map's name stays 19 px in, whatever the padding: the lit row grows outwards */
@@ -4318,7 +4313,7 @@ page, so its styles keep the base they were made on).
   // across maps and folders; book Map identity, The address is the ID alone); elsewhere #folder=<ID>; a folder with no ID
   // (no places.tsv) #folder=A/B, each part of the path encoded; found by the ID alone, so it survives a rename and a move;
   // opened, the folder open, the others closed, its first map shown at that map's own address
-  var folderSel = null, folderMiss = null, folderJust = null, folderStay = false, folderClick = false;   // folderSel: the folder selected (a click on its name, its link), its heading in the accent and no map row lit, its first map shown (the map on screen kept when it is in the folder); gone once a map is chosen, a press outside the list, Esc or an arrow key; folderMiss: a folder no map is in, said under the title
+  var folderMiss = null, folderJust = null;   // no folder is ever selected or marked: the one lit row is the map on screen; folderMiss: a folder no map is in, said under the title; folderJust: the folder a link opened, the list brought to its heading
   var FOLDER_ID = /^([0-9a-hjkmnp-tv-z]{6})(?:\/.*)?$/;
   function folderIdOf(f) {   // a folder's ID, null for a folder with none (kept in this browser, a site without places.tsv)
     var web = !own || !own.folderId || !(own.placesOn && own.placesOn()) || (twoSpaces() && space === 'site');   // the Website tab and visitors: the website's folder IDs
@@ -4368,34 +4363,15 @@ page, so its styles keep the base they were made on).
     });
     return one ? at : null;
   }
-  function folderFirst(f, tabOnly) {   // the folder's first map as the list draws it: its own maps before the folders inside it, the tab in sight first; tabOnly: the tab in sight alone (a click on a heading: a folder of the same name in the other tab is another folder)
+  function folderFirst(f) {   // the folder's first map as the list draws it: its own maps before the folders inside it, the tab in sight first
     var hid = !showHidden && HIDE.some(function (n) { return gIn(f, n); });   // a hidden folder asked for by name: its maps, as a hidden map opened by its address
     var c = maps.filter(function (m) { return !m.binned && gIn(gNorm(m.group || ''), f) && (hid || !hiddenHere(m)); });
     if (!c.length) return null;
     var at = {}; groupNames().forEach(function (n, i) { at[n] = i; });
     var away = function (m) { return twoSpaces() && (space === 'site' ? inMine(m) : !inGitHub(m)) ? 1 : 0; };
-    if (tabOnly) c = c.filter(function (m) { return !away(m); });
-    if (!c.length) return null;
     var rank = function (m) { var g = gNorm(m.group || ''); return g === f ? -1 : g in at ? at[g] : 1e6; };
     return c.map(function (m, i) { return [away(m), rank(m), i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; })[0][3];
   }
-  function folderPick(g) {   // a folder selected: its heading in the accent, the map row unlit; its first map shown, unless the map on screen is in it already
-    picked = [];
-    folderSel = g;
-    var fm = folderFirst(g, true), cur = chosen || current;   // an empty folder: selected, the map on screen kept
-    if (fm && fm !== cur && !(cur && !cur.binned && gIn(gNorm(cur.group || ''), g))) {   // the folder kept open or closed as it is
-      var h = addr(fm.id), h0 = document.querySelector('#m2-list .m2-group[data-group="' + CSS.escape(g) + '"]');
-      if (h0) holdHead(h0);   // the heading left where it was clicked, so a double-click's second click lands on it (Finder never moves the list under the pointer)
-      folderJust = g; folderStay = true; folderClick = true;
-      if (location.hash.slice(1) !== h) location.hash = h;
-      route();   // builds the list: the heading lit, no map row
-      folderJust = null; folderStay = false; folderClick = false;
-      return;
-    }
-    document.querySelectorAll('#m2-list .m2-group').forEach(function (h) { h.classList.toggle('m2-on', h.getAttribute('data-group') === g); });
-    document.querySelectorAll('#m2-list .m2-map.m2-on').forEach(function (b) { b.classList.remove('m2-on'); });
-  }
-  function folderClear() { if (!folderSel) return; folderSel = null; buildList(document.getElementById('m2-search').value); }
   function copyText(t) {
     if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).catch(function () { copyOld(t); });
     copyOld(t);
@@ -4637,7 +4613,6 @@ page, so its styles keep the base they were made on).
   }
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && picked.length && !e.defaultPrevented && !document.querySelector('.m2-cx')) { pickSet([]); }
-    if (e.key === 'Escape' && folderSel && !e.defaultPrevented && !document.querySelector('.m2-cx, .m2-me-veil') && !typingText()) folderClear();   // the selection back to the map on screen
   });
   // Cmd+A (Ctrl+A) after a click in the list, as in Finder: every map of the group last clicked in (a map's or its
   // heading's), Deleted's maps in Deleted; with no map clicked yet, the group of the map shown. Never the browser's
@@ -4647,7 +4622,7 @@ page, so its styles keep the base they were made on).
   document.addEventListener('pointerdown', function (e) {
     var inList = !!e.target.closest && !!e.target.closest('#m2-list');
     listLast = inList;
-    if (!inList) { if (folderSel && !(e.target.closest && e.target.closest('.m2-cx, .m2-me-veil'))) folderClear(); return; }   // a press anywhere outside the list (the map, a panel): the selection goes back to the map on screen
+    if (!inList) return;
     listAt = e.target.closest('#m2-list .m2-map, #m2-list .m2-group') || listAt;
     var s = window.getSelection();   // a text selection left on the list (a click on a row, a button, never clears it)
     if (s && !s.isCollapsed && !e.target.closest('input, textarea, [contenteditable]')) s.removeAllRanges();
@@ -4664,24 +4639,16 @@ page, so its styles keep the base they were made on).
     e.preventDefault(); e.stopPropagation();
     if (!at) return;
     if (at.classList.contains('m2-bin') || at.classList.contains('m2-binned')) return pickSet(pickRows().filter(function (b) { return b.classList.contains('m2-binned'); }).map(function (b) { return b.dataset.id; }));
-    if (at.classList.contains('m2-group')) { folderSel = null; if (!at.classList.contains('m2-link-group') && at.hasAttribute('data-group')) pickSet(groupMapIds(at.getAttribute('data-group'))); return; }
+    if (at.classList.contains('m2-group')) { if (!at.classList.contains('m2-link-group') && at.hasAttribute('data-group')) pickSet(groupMapIds(at.getAttribute('data-group'))); return; }
     var g = at.getAttribute('data-group') || '', mineToo = at.classList.contains('m2-mine');
     pickSet(pickRows().filter(function (b) { return !b.classList.contains('m2-binned') && (b.getAttribute('data-group') || '') === g && (g || b.classList.contains('m2-mine') === mineToo); }).map(function (b) { return b.dataset.id; }));
   }, true);
-  // Return after a press in the list, as Finder: renames the folder whose heading was pressed last, else the map shown
-  // (its lit row, one map: not with several selected), as Rename folder and Rename map do. A map chosen since (a click,
-  // the arrow keys) takes it from the heading. Not in a field, a menu or a name being typed; where the name cannot be
-  // changed here, nothing (no row is opened either)
+  // Return after a press in the list: renames the map shown (its lit row, one map: not with several selected), as Rename
+  // map does; a folder is renamed from its menu or by click, pause, click. Not in a field, a menu or a name being typed; where the name cannot be changed here, nothing
   window.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
     if (!own || !listLast || typingText() || document.querySelector('.m2-cx') || (own.naming && own.naming())) return;
     var list = document.getElementById('m2-list'); if (!list || !list.offsetParent) return;
-    if (folderSel) {
-      var g = folderSel;
-      e.preventDefault();   // not the heading's own click as a button
-      if (own.canRenameGroup && own.canRenameGroup(g)) own.rename(g);
-      return;
-    }
     var lit = list.querySelectorAll('.m2-map.m2-on:not(.m2-binned)');
     if (picked.length > 1 || lit.length !== 1) return;
     var m = byId[lit[0].dataset.id];
@@ -5305,8 +5272,6 @@ page, so its styles keep the base they were made on).
       g.type = 'button';
       g.style.setProperty('--m2-lv', gDepth(name) - 1);
       g.setAttribute('data-group', name);
-      if (folderSel === name && !picked.length) g.classList.add('m2-on');   // the folder selected
-      g.addEventListener('click', function (e) { if (!e.target.closest('.m2-gx') && e.detail && !(e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) && !g.classList.contains('m2-link-group')) folderPick(name); });   // a click on its name selects it and shows its first map
       var mg = !!own && own.isGroup(name);
       var rn = !!own && own.canRenameGroup && own.canRenameGroup(name);   // any group, the site's too, where the Edit tab is
       if (mg) g.classList.add('m2-mine');   // the reader's group
@@ -5314,7 +5279,7 @@ page, so its styles keep the base they were made on).
       g.setAttribute('data-tip', '');   // the list's own hover (listTip): the name, only when cut; the gestures (a second click a moment after the first to rename, a double-click to open or close, drag to move) are learnt, not told
       foldArrow(g, function () { closed[name] = !closed[name]; saveClosed(); }, !own);
       if (!FORMATS_OFF && !g.classList.contains('m2-link-group')) { moreButton(g, g); g.classList.add('m2-has-more'); }   // the ··· as on the maps' rows: only with the extensions shown, else the menu by the right-click alone
-      if (own) g.addEventListener('click', function (e) {   // on the name, as Finder's clicks with nothing selected: a double-click opens or closes, a second click a moment after the first renames
+      if (own) g.addEventListener('click', function (e) {   // on the name, as Finder's clicks with nothing selected: one click shows nothing, a double-click opens or closes, a second click a moment after the first renames
         if (e.target.closest('.m2-gx') || !e.detail) return;   // Enter or Space on the heading: not a click of the mouse's (its arrow keys open and close)
         if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) { if (renameSoon) { clearTimeout(renameSoon); renameSoon = null; } lastClick = { key: null, at: 0 }; return; }   // a click with a modifier is never a first or second click of a rename, as in Finder
         var arrow = g.querySelector('.m2-gx');
@@ -5323,7 +5288,7 @@ page, so its styles keep the base they were made on).
       box.appendChild(g);
     }
     function mapRow(m) {
-      var b = el('button', 'm2-item m2-map' + (m.mine ? ' m2-mine' : '') + (m.group ? ' m2-sub' : '') + (m.tag === 'draft-ext' ? ' m2-ext' : '') + (m.source ? ' m2-src-' + m.source : '') + (picked.length ? (picked.indexOf(m.id) >= 0 ? ' m2-on' : '') : !folderSel && (m === (chosen || current) || (isHeld(chosen || current) && m.id === held.site)) ? ' m2-on' : ''));
+      var b = el('button', 'm2-item m2-map' + (m.mine ? ' m2-mine' : '') + (m.group ? ' m2-sub' : '') + (m.tag === 'draft-ext' ? ' m2-ext' : '') + (m.source ? ' m2-src-' + m.source : '') + (picked.length ? (picked.indexOf(m.id) >= 0 ? ' m2-on' : '') : (m === (chosen || current) || (isHeld(chosen || current) && m.id === held.site)) ? ' m2-on' : ''));
       if (m.group) b.style.setProperty('--m2-lv', gDepth(m.group) - 1);
       b.appendChild(el('span', 'm2-name', label(m)));
       var namesOnly = spacesFlow();   // Website and GitHub: no public tag on a row (Website is what is public); the extension as Settings has it
@@ -5353,7 +5318,6 @@ page, so its styles keep the base they were made on).
         // as in Finder: a click on the name of the map shown (lit) renames it once no second click follows, when the list had the press
         // before (a click coming back from the map only takes the list); a double-click does no more than a click
         var lit = !picked.length && b.classList.contains('m2-on') && pressList[0], onName = !!(e.target.closest && e.target.closest('.m2-name'));   // the row lit as the map shown (a Website row edited in GitHub too), the list's the press before
-        if (folderSel) folderSel = null;   // a map clicked: the selection is the map again
         if (e.detail) rowClick('m:' + m.id, lit, null, named && onName ? function () { if (!picked.length && document.querySelector('#m2-list .m2-map.m2-on[data-id="' + CSS.escape(m.id) + '"]')) own.renameMap(m.id); } : null);   // still the map shown when the rename comes (not after the arrow keys, a Cmd-click or another map)
         go(m.id);
       });
@@ -5540,14 +5504,7 @@ page, so its styles keep the base they were made on).
     var items = Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map'));
     if (!items.length) return;
     e.preventDefault();
-    var n = items.length, fh = folderSel && document.querySelector('#m2-list .m2-group.m2-on');
-    if (fh) {   // from the folder selected: the map nearest it that way, shown
-      var fol = items.filter(function (b) { return fh.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING; }), pre = items.filter(function (b) { return !(fh.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); });
-      var to = dir > 0 ? fol[0] || items[0] : pre[pre.length - 1] || items[n - 1], tid = to.getAttribute('data-id');
-      folderSel = null;
-      if (addr(tid) !== location.hash.slice(1)) { location.replace('#' + addr(tid)); route(); } else buildList(document.getElementById('m2-search').value);
-      return;
-    }
+    var n = items.length;
     var i = items.findIndex(function (b) { return b.classList.contains('m2-on'); });
     var next = i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n;
     if (i < 0 && chosen) {
@@ -5711,7 +5668,6 @@ page, so its styles keep the base they were made on).
   }   // a published map's address: its public name, which opens the owner's map (akaOf); in Website and GitHub its own ID, the public name being the site's state
   function go(id) {
     picked = []; pickFrom = id;   // a map opened: the list's selection is that map again (also when it is shown already)
-    folderSel = null;   // a map opened: the selection is that map (Return renames it)
     var h = addr(id);
     if (location.hash.slice(1) !== h) location.hash = h;
     route();
@@ -5738,7 +5694,7 @@ page, so its styles keep the base they were made on).
       }
       var to = fm || firstMap();
       if (!to) { editorIn(); return m2Shown(); }
-      folderSel = fm ? fq : null; folderMiss = fm ? null : { name: fq, at: to.id };
+      folderMiss = fm ? null : { name: fq, at: to.id };   // its first map lit as any map shown, no heading marked
       if (fm) { listGroups().forEach(function (n) { if (gIn(fq, n)) closed[n] = false; else if (!gIn(n, fq)) closed[n] = true; }); saveClosed(); }
       history.replaceState(history.state, '', '#' + addr(to.id));
       folderJust = fm ? fq : null;
@@ -5767,8 +5723,11 @@ page, so its styles keep the base they were made on).
     else if (m === nm0 && MAP_IDS && m.mapId && addr(m.id) !== h0) location.replace('#' + addr(m.id));   // a map of this browser the site now lists (arrived): its ID
     if (e && e.type === 'hashchange' && m === chosen) { if (current === m) idLine(m); return; } // already routed by go() or an arrow key (the line under the title for the address now)
     if (!pending) lastHit = null; // chosen from the map list, not a search result
-    if (closed[m.group] && !folderStay) { closed[m.group] = false; saveClosed(); } // the chosen map's group is always open (not for a folder's click, which leaves it open or closed)
-    if (folderSel && !folderJust && m !== chosen) folderSel = null;   // another map shown (back, forward, an address): the selection is that map
+    if (m.group && m !== chosen) {   // a map shown (a click, the arrow keys, a link, back, forward) opens its folder and the folders holding it; one the person closes afterwards stays closed
+      var gp = gNorm(m.group).split('/'), op = false;
+      gp.forEach(function (x, k) { var n = gp.slice(0, k + 1).join('/'); if (closed[n]) { closed[n] = false; op = true; } });
+      if (op) saveClosed();
+    }
     if (folderMiss && folderMiss.at !== m.id) folderMiss = null;
     if (m !== chosen) { picked = []; pickFrom = m.id; }   // another map shown (arrow keys, back, forward): the list's selection is that map
     var sr = twoSpaces() && siteRowOf(m);   // a map following its map, opened by its own ID: its Website row, as clicked there
@@ -5784,7 +5743,7 @@ page, so its styles keep the base they were made on).
     if (twoSpaces() && !m.binned) setSpace(inMine(m) && !isHeld(m) ? 'mine' : 'site');   // the switch follows the map opened; a map in Deleted, which both tabs show, keeps the tab
     show(m);
     buildList(document.getElementById('m2-search').value);
-    if (folderJust && !folderClick) {   // opened by a folder's link: the list brought to the folder's heading (a click on it leaves it where it is)
+    if (folderJust) {   // opened by a folder's link: the list brought to the folder's heading
       var lb = document.getElementById('m2-list'), fh = lb.querySelector('.m2-group[data-group="' + CSS.escape(folderJust) + '"]');
       if (fh) lb.scrollTop += fh.getBoundingClientRect().top - lb.getBoundingClientRect().top;
     }
@@ -6915,7 +6874,6 @@ page, so its styles keep the base they were made on).
     draftsIn: { get: function () { return draftsIn; } },
     draftsDone: { get: function () { return function () { return draftsDone; }; } },
     refreshMine: { get: function () { return refreshMine; } },
-    folderSel: { get: function () { return folderSel; } },   // the folder selected in the list, else null
     picked: { get: function () { return function () { return picked.length ? picked.slice() : [pickShown()].filter(Boolean); }; } },   // the list's selection (several maps), else the map shown
     pickSet: { get: function () { return pickSet; } },
     mapSelected: { get: function () { return function () { return !!((area && current && area.map === current.id) || sel || lit); }; } },   // an area, an item or a line selected on the map shown (view mode)   // the group selected by its heading, else null

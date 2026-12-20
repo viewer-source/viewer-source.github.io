@@ -1,10 +1,10 @@
-// A click on a folder's name shows a map of that folder in the tab in sight only: a folder of the same name in the
-// other tab is another folder. GitHub played by this script from the site's data repository cloned beside this one
+// A click on a folder's name shows nothing (step 6): it never shows a map of a folder of the same name in
+// the other tab, nor switches the tab. GitHub played by this script from the site's data repository cloned beside this one
 // (its maps, pages and places.tsv; or --data=<its clone>), the owner signed in.
 // Case: the Website tab's empty folder CellDesigner, clicked; GitHub's folder CellDesigner holds maps, and its first
 // (Glycolysis, #67bx73) was shown, the list switched to the GitHub tab.
 //   1. Website tab, the Website map Glycolysis (#hw4gvp) shown; a click on the empty folder CellDesigner's name: the tab
-//      stays Website, the address stays #hw4gvp, the folder's heading selected.
+//      stays Website, the address stays #hw4gvp, no heading lit, Glycolysis's row still lit.
 //   No script error.
 //   node tests/folder-click-tab.js [base address] [--local]
 // --local: the viewer of the working tree routed into the live page
@@ -63,7 +63,7 @@ function viewerHunks() {
     }
     return json(404, { message: 'Not Found' });   // nothing written in this test
   });
-  var state = function () { return page.evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'), h = document.querySelector('#m2-list .m2-group.m2-on'); return { hash: location.hash, tab: t && t.getAttribute('data-space'), head: h && h.getAttribute('data-group') }; }); };
+  var state = function () { return page.evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'), h = document.querySelector('#m2-list .m2-group.m2-on'), r = document.querySelectorAll('#m2-list .m2-map.m2-on'); return { hash: location.hash, tab: t && t.getAttribute('data-space'), head: h && h.getAttribute('data-group'), rows: r.length }; }); };
   var heading = function (n) { return page.evaluate(function (n) { return [].slice.call(document.querySelectorAll('#m2-list .m2-group')).some(function (g) { return g.getAttribute('data-group') === n && g.getBoundingClientRect().height > 0; }); }, n); };
   await page.goto(base + '#hw4gvp');
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
@@ -88,7 +88,7 @@ function viewerHunks() {
   var s1 = await state();
   ok('1. after the click: the tab still Website', s1.tab === 'site', JSON.stringify(s1));
   ok('1. after the click: the address still #hw4gvp', s1.hash === '#hw4gvp', JSON.stringify(s1));
-  ok('1. after the click: the folder\'s heading selected', s1.head === 'CellDesigner', JSON.stringify(s1));
+  ok('1. after the click: no heading lit, the map shown\'s row lit', !s1.head && s1.rows === 1, JSON.stringify(s1));
   ok('no script error', !errs.length, JSON.stringify(errs));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');
