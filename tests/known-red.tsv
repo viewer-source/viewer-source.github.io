@@ -2,3 +2,4 @@
 # A red test is fixed in its own commit or written here: since (a commit or a date), kind (fault or stale), what was seen,
 # the date written. The release check warns when a line is older than two days; the oldest line is taken first.
 test	since	kind	seen	written
+drag-preview.js	before 0fb3fa1	fault	12 steps red live (LIVE=1) and with the editor before the circle changes alike: a submap terminal dragged round a corner of its submap (and a free tag into a submap): during the drag three small 3 px marks stand in a column on the side it came from; after the drop they stand in a row on the side it turned to (marks of the terminal, likely its selection marks or its turned shape, drawn unturned during the drag); untraced which commit	2026-12-20
