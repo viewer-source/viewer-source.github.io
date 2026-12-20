@@ -1,10 +1,13 @@
 // With a token, a group of the reader's never named on the site (own.js remap, moveTo, ownGroup): GitHub played by
 // lib/gh-mock.js, the site cut to the group Tests' maps.
-//   1. The site group Tests moved by Cut and Paste into the reader's group Mine: its maps in Mine/Tests in the list, no map
-//      page on GitHub given a group naming Mine.
-//   2. Mine renamed Mine2: no page given Mine2 either.
-//   3. A site map moved by Cut and Paste into Project, a group of the reader's that only holds Project/Sub: in Project in the
-//      list, its page not given "Project".
+// Since a cut pastes only in the tab it was taken in (notes/list-review-chain.md, R5, 9e546b8) a site group or map no
+// longer goes into the reader's groups, which the GitHub tab alone shows; what stays to check is that nothing of the
+// reader's groups reaches a map page:
+//   1. The site group Tests cut in the Website tab: Paste greyed on the reader's group Mine in the GitHub tab; Tests
+//      still in the Website tab with its maps, no map page on GitHub given a group naming Mine.
+//   2. Mine renamed Mine2 in the GitHub tab: the heading Mine2 there, no page given Mine2 either.
+//   3. A site map cut in the Website tab: Paste greyed on Project (a group of the reader's that only holds Project/Sub);
+//      the map still in Tests, its page not given "Project".
 //   node tests/group-token.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');
@@ -51,23 +54,25 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   var across = async function (sel, g) { var c = await clip.cut(page, sel); if (c !== true) return c; await tab('mine'); var r = await clip.paste(page, g); await tab('site'); return r; };
   var m1 = await across(G('Tests'), 'Mine');
   await list();
-  var in1 = await page.$$eval('#m2-list .m2-map[data-group="Mine/Tests"]', function (l) { return l.length; }), p1 = pages();
-  ok('1. Tests into Mine: its maps in Mine/Tests', m1 && in1 === KEEP.length, in1 + ' ' + heads.join('|'));
+  var in1 = await page.$$eval('#m2-list .m2-map[data-group="Tests"]', function (l) { return l.length; }), p1 = pages();
+  ok('1. Tests cut in Website: Paste greyed on Mine in GitHub, its maps still in Tests', m1 === 'off' && in1 === KEEP.length, m1 + ' ' + in1 + ' ' + heads.join('|'));
   ok('1. no page names Mine', !p1.some(function (x) { return /Mine/.test(x); }), p1.join(' ; '));
 
   // 2
+  await tab('mine');
   await page.click(G('Mine'), { button: 'right' }); await wait(300);
   await page.click('.m2-cx button:text-is("Rename folder")'); await wait(500);
   await page.keyboard.press('Control+a'); await page.keyboard.type('Mine2'); await page.keyboard.press('Enter'); await wait(3000);
   var p2 = pages();
-  ok('2. renamed Mine2: its maps there, no page names it', (await page.$$eval('#m2-list .m2-map[data-group="Mine2/Tests"]', function (l) { return l.length; })) === KEEP.length && !p2.some(function (x) { return /Mine/.test(x); }), p2.join(' ; '));
+  ok('2. renamed Mine2: the heading there, no page names it', !!(await page.$(G('Mine2'))) && !(await page.$(G('Mine'))) && !p2.some(function (x) { return /Mine/.test(x); }), p2.join(' ; '));
+  await tab('site');
 
   // 3
   var row = '#m2-list .m2-map[data-id="test-colour-test"]';
   var m3 = await across(row, 'Project');
   await list();
   var g3 = await page.$eval(row, function (x) { return x.dataset.group; }).catch(function () { return null; }), p3 = pages();
-  ok('3. a site map into Project: there in the list, its page not given Project', m3 && g3 === 'Project' && !p3.some(function (x) { return /Project/.test(x); }), g3 + ' | ' + p3.join(' ; '));
+  ok('3. a site map cut in Website: Paste greyed on Project, the map still in Tests, its page not given Project', m3 === 'off' && g3 === 'Tests' && !p3.some(function (x) { return /Project/.test(x); }), m3 + ' ' + g3 + ' | ' + p3.join(' ; '));
 
   ok('no script errors', !errs.length, errs.join(' | '));
   await b.close();
