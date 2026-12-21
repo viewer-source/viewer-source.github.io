@@ -48,6 +48,9 @@ files.forEach(function (f, i) {
   var proc = all.filter(function (q) { return q.cls === 'process' && new RegExp('<node id="' + q.id + '"').test(g); })[0];
   var right = Math.max.apply(null, all.map(function (q) { return q.box[0] + q.box[2]; }).concat([0])), top = Math.min.apply(null, all.map(function (q) { return q.box[1]; }).concat([0]));
   var so = { DOMParser: DP, sbgn: s }, P = se.defaults(s, opt, 'process'), C = se.defaults(s, opt, 'simple chemical'), M = se.defaults(s, opt, 'macromolecule');
+  // the made glyphs' places below are for a map near the standard scale; a map drawn a hundred times larger (the test
+  // files' sizes concept) makes its new glyphs that large, so the places overlap: left out, and said
+  if (P.w > 200 || M.w > 1200) { console.log('left out: ' + path.relative(here, f) + ', new glyphs ' + Math.round(M.w) + ' x ' + Math.round(M.h) + ' at its scale (the cases place them for about 120 x 60)'); return; }
   var y0 = ent ? ent.box[1] + ent.box[3] / 2 : top + 100;
   // a bare process right of the map, level with the file's entity: its first arc a consumption from the entity (horizontal)
   var g2 = se.add(g, { id: 'mk_p1', cls: 'process', label: '', box: r3([right + 200, y0 - P.h / 2, P.w, P.h]) }, opt);

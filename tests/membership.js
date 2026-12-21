@@ -20,7 +20,7 @@
 //     is fully out; a compartment moved by itself lets go only what no longer overlaps it; one moved plain over free glyphs takes them in, only what it newly covers; one moved past its
 //     holder's edge stays in it (its holder grows), one resized past it leaves it and holds what it now covers; what
 //     grows (grown: PAD round an inside member, an edge member kept crossing, one dragged inward nothing).
-//   node tests/membership.js
+//   node tests/membership.js [--concepts=<the test files' folder>: its concept files in place of the demo maps]
 var fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js')), ed = require(path.join(here, 'renderers/converter/cd_edit.js'));
 var RB = require('./lib/readback.js');
@@ -53,6 +53,8 @@ function sameNest(a, b, ids) { return ids.filter(function (id) { return a.U[id] 
 var files = ['maps/sbgn-ml/test-glycolysis-sbgn.sbgn', 'maps/sbgn-ml/test-glycogen-muscle-sbgn.sbgn', 'downloads/test-srebp-sbgn.sbgn', 'downloads/test-estrogen-sbgn.sbgn',
   'test-maps/sbgn-ml/pd/newt-unstable/neuronal_muscle_signaling.nwt', 'test-maps/sbgn-ml/pd/sbgn-website/downloads/examples/central_plant_metabolism.sbgn']
   .map(function (f) { return path.join(here, f); }).filter(function (f) { return fs.existsSync(f); });
+var TF = require('./test-files/files.js'), concepts = !!TF.fromArgs('sbgn');   // --concepts=<the test files' folder>: its concept files in place of the demo maps (the quick check)
+if (concepts) files = TF.fromArgs('sbgn');
 function conv(paths) { return RB.files(paths); }   // as the build reads them
 function reread(paths) { return RB.files(paths, true); }   // what the editor wrote, read back as it reopens it
 var os = require('os'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'membership-')), sjobs = [];
@@ -102,7 +104,7 @@ sjobs.forEach(function (j, n) {
 });
 
 // ---------- CellDesigner ----------
-var cfiles = fs.readdirSync(path.join(here, 'maps')).filter(function (f) { return /-celldesigner\.xml$/.test(f); }).map(function (f) { return path.join(here, 'maps', f); });
+var cfiles = concepts ? TF.fromArgs('celldesigner') : fs.readdirSync(path.join(here, 'maps')).filter(function (f) { return /-celldesigner\.xml$/.test(f); }).map(function (f) { return path.join(here, 'maps', f); });
 var cjobs = [];
 cfiles.forEach(function (f) {
   var t = fs.readFileSync(f, 'utf8'), g = ed.graphml(t, null, opt), I = ups(g), d = ed.drawing(t, opt);
@@ -193,7 +195,7 @@ cjobs.forEach(function (j, n) {
 })();
 
 // ---------- GraphML ----------
-var gfiles = fs.readdirSync(path.join(here, 'maps')).filter(function (f) { return /\.graphml$/.test(f); }).map(function (f) { return path.join(here, 'maps', f); });
+var gfiles = concepts ? TF.fromArgs('graphml') : fs.readdirSync(path.join(here, 'maps')).filter(function (f) { return /\.graphml$/.test(f); }).map(function (f) { return path.join(here, 'maps', f); });
 var gn = 0;
 gfiles.forEach(function (f) {
   var g = fs.readFileSync(f, 'utf8'), I = ups(g), ids = Object.keys(I.U), comps = ids.filter(function (id) { return I.K[id] === 'comp'; });

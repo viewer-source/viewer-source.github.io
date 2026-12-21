@@ -10,6 +10,7 @@
 //     file's drawing kept there by its content, so groups.py's trials draw it once)
 var fs = require('fs'), path = require('path'), os = require('os');
 var D = require('./draw.js'), crypto = require('crypto');
+var FOLDERS = ['sbgn-pd', 'sbgn-af', 'sbgn-er', 'celldesigner', 'graphml', 'sbml', path.join('ours', 'groups')];
 
 // the top-level groups of a drawing: id -> its markup, with the frame's prefix taken off the ids
 function parts(svg, prefix) {
@@ -89,6 +90,11 @@ function differ(a, b, tol) {
 // the markup's numbers written one way (a path's commands joined as movePath writes them), so moved and unmoved compare
 function canon(body) { return moveBack(body, 0, 0); }
 
+// a card's texts compared by their words and look, not their place and size: a reader scales every label by the whole
+// map (sbgnml_read's scaleOf, the median macromolecule height), so a concept's labels sit otherwise on its card; each
+// concept file alone checks its texts' places
+function untext(body) { return body.replace(/<text\b[^>]*>/g, function (t) { return t.replace(/\s(x|y|dx|dy|font-size)="[^"]*"/g, ''); }); }
+
 // a small file's drawing, from the cache when one is given (by the file's content and format)
 async function small(R, file, format, tmp, cache) {
   if (!cache) return D.drawing(R, file, format, tmp, true);
@@ -100,22 +106,27 @@ async function small(R, file, format, tmp, cache) {
 }
 
 module.exports = async function groups(root, names, cache) {
-  var dir = path.join(root, 'ours', 'groups'), out = [];
-  if (!fs.existsSync(dir)) return out;
+  // the concept files and cards (phase B, C2 and C3: <format folder>/<name>.frames.json, the group named <folder>/<name>),
+  // and the group files of B5 (the groups/ folder beside the small files) while they are there
+  var out = [], files = [];
+  FOLDERS.forEach(function (f) {
+    var d = path.join(root, f);
+    if (fs.existsSync(d)) fs.readdirSync(d).filter(function (x) { return /\.frames\.json$/.test(x); }).sort().forEach(function (x) { files.push(path.join(d, x)); });
+  });
+  if (!files.length) return out;
   var R = D.renderer(), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'test-groups-'));
-  var files = fs.readdirSync(dir).filter(function (f) { return /\.frames\.json$/.test(f); }).sort();
   for (var i = 0; i < files.length; i++) {
-    var fr = JSON.parse(fs.readFileSync(path.join(dir, files[i]), 'utf8'));
+    var fr = JSON.parse(fs.readFileSync(files[i], 'utf8')), dir = fr.group.indexOf('/') >= 0 ? root : path.dirname(files[i]);
     if (names && names.indexOf(fr.group) < 0) continue;
     var gfile = { 'CellDesigner': '.xml', 'SBML': '.xml', 'GraphML': '.graphml' }[fr.format] || '.sbgn';
     gfile = fs.existsSync(path.join(dir, fr.group + gfile)) ? fr.group + gfile : null;   // by its format, never a leftover of another
     var res = { group: fr.group, format: fr.format, frames: fr.frames.length, passed: 0, red: [], alone: (fr.alone || []).length };
-    if (!fr.frames.length) { if (gfile) { res.error = 'a group file with no frames'; out.push(res); } continue; }
+    if (!fr.frames.length) { if (gfile && !fr.concept) { res.error = 'a group file with no frames'; out.push(res); } continue; }   // a concept with no variant joined: its file is a copy, checked by its row
     out.push(res);
     if (!gfile) { res.error = 'no group file beside its frames'; continue; }
     var g = await D.drawing(R, path.join(dir, gfile), fr.format, tmp, true);
     if (g.error) { res.error = 'the group file: ' + g.error; continue; }
-    var nobody = Object.keys(parts(g.svg, '')).filter(function (id) { return !fr.frames.some(function (f) { return id.indexOf(f.prefix) >= 0; }); });
+    var nobody = Object.keys(parts(g.svg, '')).filter(function (id) { return !/:label_/.test(id) && !fr.frames.some(function (f) { return id.indexOf(f.prefix) >= 0; }); });
     if (nobody.length) res.red.push({ name: '(no frame)', why: 'drawn parts of no frame: ' + nobody.slice(0, 5).join(', ') });
     for (var k = 0; k < fr.frames.length; k++) {
       var f = fr.frames[k], s = await small(R, path.join(root, f.file), fr.format, tmp, cache);
@@ -127,7 +138,9 @@ module.exports = async function groups(root, names, cache) {
         why = (miss.length ? 'missing ' + miss.slice(0, 3).join(', ') : '') + (more.length ? (miss.length ? '; ' : '') + 'more ' + more.slice(0, 3).join(', ') : '');
       }
       else for (var j = 0; j < wk.length && !why; j++) {
-        var d = differ(canon(want[wk[j]]), moveBack(got[wk[j]], f.moved[0], f.moved[1]), 0.05);
+        var w0 = canon(want[wk[j]]), g0 = moveBack(got[wk[j]], f.moved[0], f.moved[1]);
+        if (fr.card) { w0 = untext(w0); g0 = untext(g0); }
+        var d = differ(w0, g0, 0.05);
         if (d) why = wk[j] + ': ' + d;
       }
       if (why) res.red.push({ name: f.name, why: why }); else res.passed++;

@@ -6,23 +6,29 @@
 # failed, and the last lines name them. The writer tests read back what the editor wrote with the editor's own readers
 # (tests/lib/readback.js); with READBACK_DIR set they also leave those files there.
 #   sh tests/run-all.sh       every test, then part c where a converter is at hand
-#   sh tests/run-all.sh 2     only part 2 of 6: Compare renderers runs the six parts at once on six machines (about 5 min
-#                             in place of 18). The number before each test is its part, chosen so each part takes about
-#                             4.5 min on GitHub (cd-make-main alone 4 min, so more parts would not be faster); a new
-#                             test goes into the part with the least time, by the times in notes/tests-on-github.md.
+#   sh tests/run-all.sh 2     only part 2 of 6: Compare renderers runs the six parts at once on six machines. The number
+#                             before each test is its part, chosen so each part takes about 9 to 11 min on GitHub
+#                             (rebalanced 21 December 2026 by the times in tests/test-files/seconds.tsv: part 4 had taken
+#                             28 min, sbgn-icon-props alone 13, now split in two by folder); a new test goes into the
+#                             part with the least time, by those times.
 #   sh tests/run-all.sh c     part c, the tests that compare with the converter or read CellDesigner through it (its
 #                             Python, tests/lib/converter.js: CONVERTER or a clone beside this repository; none, the part
 #                             is skipped): the readers against the converter, also on READBACK_DIR's files when set (the
 #                             editor's own writing, read by both), member arcs, cd-join, cd-make and the converter's
 #                             table against the notation matrix (converter-table.js). Not on GitHub.
+#   sh tests/run-all.sh l     part l, local only: the tests that read the working repository beside viewer/ (notes/,
+#                             tools/, never released, so never on GitHub) or a clone of pathwayforge (PATHWAYFORGE, or
+#                             one beside this repository; its sources/minerva/) and the converter's clone (CONVERTER_REPO, or one beside); run from the working repository, by hand
+#                             at the end of a block (heaps.tsv, C1b of the test files). Not in the plain run: name it.
 part="$1"
-case "$part" in ''|1|2|3|4|5|6|c) ;; *) echo "::error::no part $part (1 to 6, c)"; exit 1;; esac
+case "$part" in ''|1|2|3|4|5|6|c|l) ;; *) echo "::error::no part $part (1 to 6, c, l)"; exit 1;; esac
 failed=''; ran=0
 t() {
   p=$1; shift
-  case "$p" in 1|2|3|4|5|6|c) ;; *) echo "::error::no part for: $p $*"; failed="$failed
+  case "$p" in 1|2|3|4|5|6|c|l) ;; *) echo "::error::no part for: $p $*"; failed="$failed
   $p $*"; return;; esac
   if [ -n "$part" ] && [ "$p" != "$part" ]; then return; fi
+  if [ "$p" = l ] && [ "$part" != l ]; then return; fi
   if [ "$p" = c ] && [ -z "$conv" ]; then return; fi
   ran=$((ran + 1))
   echo "::group::$*"
@@ -38,7 +44,7 @@ t 1 node tests/cd-compare.js
 t 2 node tests/cd-live.js
 t 4 node tests/cd-snap-redo.js
 t 4 node tests/cd-fit.js
-t 4 node tests/cd-modifier-spot.js
+t 1 node tests/cd-modifier-spot.js
 t 3 node tests/cd-reconnect.js
 t 1 node tests/graphml-edit.js
 t 1 node tests/cd-make-main.js
@@ -54,17 +60,18 @@ t 4 node tests/sbml-read-cases.js
 t 4 node tests/sbgn-reconnect.js
 t 2 node tests/sbgn-create.js
 t 3 node tests/sbgn-connect.js
-t 4 node tests/sbgn-af.js
-t 4 node tests/sbgn-icon-props.js
+t 2 node tests/sbgn-af.js
+t 4 node tests/sbgn-icon-props.js test-maps/sbgn-ml maps/sbgn-ml maps/extra   # split in two (792 s whole, 21 December): these folders here, the top of maps/ and downloads/ in part 5
+t 5 node tests/sbgn-icon-props.js maps/*.sbgn maps/*.nwt downloads
 t 4 node tests/binding.js
 t 4 node tests/notation-choices.js
 t 4 node tests/submap-under.js
 t 4 node tests/sites-notes.js maps test-maps
 t 4 node tests/sbgn-restyle.js
 t 4 node tests/sbgn-join.js
-t 4 node tests/sbgn-names.js
-t 4 node tests/sbgn-stack.js
-t 4 node tests/membership.js
+t 6 node tests/sbgn-names.js
+t 2 node tests/sbgn-stack.js
+t 1 node tests/membership.js
 t 4 node tests/one-element.js
 t 5 node --max-old-space-size=8000 tests/clip-graphml.js --data=.
 t 6 node tests/clip.js
@@ -125,5 +132,21 @@ t c node tests/cd-make.js
 t c node tests/converter-table.js
 t c node tests/member-arcs.js "$conv"
 t c node tests/rounded-bends.js "$conv"
+# part l: local only, from the working repository (notes/ and tools/ beside viewer/, a pathwayforge clone)
+if [ "$part" = l ]; then
+  [ -d ../notes ] || { echo "::error::part l runs from the working repository (no notes/ beside viewer/)"; exit 1; }
+  pf="${PATHWAYFORGE:-../../pathwayforge}"
+  [ -d "$pf/sources/minerva" ] || { echo "::error::part l: no pathwayforge clone (PATHWAYFORGE, or ../../pathwayforge) with sources/minerva/"; exit 1; }
+  [ -d "${CONVERTER_REPO:-../../map-converter}/mapconv" ] || { echo "::error::part l: no converter clone (CONVERTER_REPO, or ../../map-converter)"; exit 1; }
+fi
+t l node tests/cd-sites.js
+t l node tests/graphml-sites.js
+t l node tests/circle-graphml.js
+t l node tests/curved-bends-yed.js
+t l node tests/curved-bends.js "${CONVERTER_REPO:-../../map-converter}"
+t l node tests/notation-table.js .
+t l node tests/standard-sizes.js
+t l node tests/minerva-draw.js "$pf/sources/minerva"
+t l node tests/minerva-pictures.js . "$pf/sources/minerva"
 if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
 echo "All $ran tests passed${part:+ (part $part)}."

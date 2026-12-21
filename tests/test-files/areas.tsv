@@ -1,0 +1,25 @@
+# The areas of the viewer a change can touch, for the quick check (pathwayforge notes/test-files-book/plan.md, C1b and
+# C5): a changed path under viewer/ that matches an area's sources names that area; a test belongs to an area when its
+# name or its header (the comment that opens it) matches the area's words (tests/test-files/heaps.py writes them into the column areas of heaps.tsv).
+# The quick check runs the browser regular tests of the areas a change touches. A path no area holds: every area.
+# sources: paths from viewer/, comma separated, a trailing / for a folder; words: a regular expression (Python, case
+# ignored), matched against the test's file name and its header.
+area	sources	words
+celldesigner	editor/src/celldesigner.js, editor/src/cdcreate.js, renderers/converter/cd_edit.js, renderers/converter/cd_make.js, renderers/converter/cdrender.js	celldesigner|^cd-|\bcd_(edit|make)|cdrender
+sbgn	editor/src/sbgn.js, editor/src/sbcreate.js, editor/src/sbjoin.js, renderers/converter/sbgn_edit.js, renderers/converter/sbgnml_read.js, renderers/converter/sbgn_worker.js, renderers/converter/notation.js	sbgn|^af-|activity flow
+graphml	editor/src/graphml.js, renderers/converter/graphml_edit.js, renderers/yrender/	graphml|\byed\b|^gml-|yrender
+sbml	renderers/converter/sbml_edit.js, renderers/converter/sbml_read.js, renderers/converter/sbml_first.js	sbml
+lines	editor/src/geometry.js, editor/src/live.js	connect|reconnect|bend|antenna|\bport|\barc\b|line end|curve
+drawing	editor/src/drawing.js, editor/src/live.js, renderers/render.js	mouse\.move|drag|live drawing|resize|handle
+undo	editor/src/core.js, editor/src/state.js	undo|redo|Meta\+z|Control\+z|Meta\+Shift\+z
+names	editor/src/core.js	dblclick|rename|\blabel\b|name field|setName
+menus	_includes/atlas-app.html	contextmenu|right-click|button: 'right'|\bMENUS\b|menu
+files	editor/src/outbox.js, editor/src/own.js, editor/src/merge.js, editor/src/state.js	outbox|offline|download|Website tab|public version|merge|saves? to GitHub|several files in one pick|the token\b
+circles	editor/src/circles.js	circle
+minerva	editor/src/minerva.js	minerva
+hidden	editor/src/hidden.js	hidden|\bhide\b
+tools	editor/src/tools.js	m2Tools|tool-map|tools\.js
+help	editor/src/help.js, editor/src/msgs.js, editor/src/say.js	\bhelp\b|\bmessages?\b|m2-say
+layout	renderers/layout/	snap|grid|tidy|layout|align|membership|compartment
+settings	_includes/atlas-app.html, editor/src/state.js	settings
+page	editor/src/main.js, editor/src/engines.js, editor/worker/, sw.js, _includes/, _layouts/, index.html, style.scss	reload|worker|page width|viewport|theme|\bdark\b|the panel|top bar|the list

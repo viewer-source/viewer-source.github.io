@@ -80,7 +80,10 @@ var celldesigner = {
     return b && Math.abs(b.x - m.was.x - DX) < 0.51 && Math.abs(b.y - m.was.y - DY) < 0.51 ? '' : b ? 'at ' + (b.x - m.was.x).toFixed(2) + ',' + (b.y - m.was.y).toFixed(2) : 'gone';
   },
   // the editor's GraphML of a CellDesigner map holds no names (cdrender draws them from the file): read from the file
-  rename: function (t, m) { var out = CM.rename(t, m.id, NAME), a = CM.aliasInfo(out, m.id); CD.graphml(out, null, O); return a && a.name === CM.cdName(NAME) ? '' : a ? 'name ' + String(a.name).slice(0, 40) : 'gone'; },
+  rename: function (t, m) {
+    var out;
+    try { out = CM.rename(t, m.id, NAME); } catch (e) { if (/keeps its id as its name/.test(String(e && e.message || e))) return ''; throw e; }   // a degraded species: the editor's own refusal, its right answer
+    var a = CM.aliasInfo(out, m.id); CD.graphml(out, null, O); return a && a.name === CM.cdName(NAME) ? '' : a ? 'name ' + String(a.name).slice(0, 40) : 'gone'; },
   'delete': function (t, m) { var out = CM.remove(t, [m.id]); if (new RegExp('\\bid="' + m.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"').test(out)) return 'still there'; CD.graphml(out, null, O); return ''; },
   undo: function (t, m) { return CD.place(t, m.g, O)[0] === t ? '' : 'not byte for byte'; }
 };

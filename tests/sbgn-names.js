@@ -6,7 +6,7 @@
 //   3. write(s2, conv(s2)) is s2 (the file is stable).
 // Only the places namePlaces offers (a name too wide to sit at a side is offered the middles only); each placement also
 // with the compartment resized after it; a compartment unnamed in the file named here, and one made here, placed too.
-// node tests/sbgn-names.js [--data=<clone of the site's data repository>; by default the viewer's folder, where the workflow puts the site's data]
+// node tests/sbgn-names.js [SBGN-ML files or folders ...] [--data=<clone of the site's data repository>; by default the viewer's folder, where the workflow puts the site's data]
 var fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
 var RB = require('./lib/readback.js');
@@ -15,7 +15,8 @@ var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP };
 var data = (process.argv.find(function (a) { return a.indexOf('--data=') === 0; }) || '').slice(7) || here, argv = process.argv.filter(function (a) { return a.indexOf('--data=') !== 0; });
 var files = [];
 var unedited = require('./lib/twins.js').unedited;   // twins as the converter wrote them: left out
-['maps/sbgn-ml', 'test-maps/sbgn-ml/pd'].map(function (p) { return path.join(data, p); }).forEach(function walk(p) {
+var given = argv.slice(2).filter(function (a) { return a.indexOf('--') !== 0; });   // files or folders given: those in place of the demo's (the quick check's concept files)
+(given.length ? given : ['maps/sbgn-ml', 'test-maps/sbgn-ml/pd'].map(function (p) { return path.join(data, p); })).forEach(function walk(p) {
   if (!fs.existsSync(p)) return;
   if (fs.statSync(p).isDirectory()) fs.readdirSync(p).sort().forEach(function (f) { walk(path.join(p, f)); });
   else if (/\.(sbgn|nwt)$/.test(p) && !/-sbgnml\.sbgn$/.test(p) && !unedited(p)) files.push(p);

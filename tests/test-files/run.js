@@ -61,7 +61,9 @@ var byPath = {}, stems = {}, byName = {};
 
 var where = {};   // a file found for a row -> true
 var fileOf = {};  // a stem -> its file, the expected results and frames apart
-Object.keys(byPath).forEach(function (p) { if (!/\.expected\.[a-z]+$/i.test(p) && !/\.frames\.json$/i.test(p)) (fileOf[p.replace(/\.[^./]+$/, '')] = fileOf[p.replace(/\.[^./]+$/, '')] || []).push(p); });
+var CONCEPT_DIRS = /^(sbgn-pd|sbgn-af|sbgn-er|celldesigner|graphml|sbml)\//;
+function picture(p) { return CONCEPT_DIRS.test(p) && /\.(svg|message\.txt)$/i.test(p); }   // a concept file's picture beside it (pictures.js)
+Object.keys(byPath).forEach(function (p) { if (!/\.expected\.[a-z]+$/i.test(p) && !/\.frames\.json$/i.test(p) && !picture(p)) (fileOf[p.replace(/\.[^./]+$/, '')] = fileOf[p.replace(/\.[^./]+$/, '')] || []).push(p); });
 function found(r) {   // the row's file (its path under the folder), or null
   var out = without.indexOf(r.name) >= 0;   // taken out on purpose: its file still has its row
   if (r.kind === 'outside' || r.kind === 'large') {
@@ -92,18 +94,40 @@ rows.forEach(function (r) {
   count(by.folder, r.folder);
   var has = found(r);
   count(has ? by.present : leftOut(r) ? by.left : by.missing, r.kind);
-  if (has) { if (r.kind !== 'group' && (large || r.kind !== 'large')) toDraw.push(Object.assign({}, r, { file: has })); }
+  if (has) { if (r.kind !== 'group' && (large || r.kind !== 'large')) toDraw.push(Object.assign({}, r, { file: has }, r.kind === 'concept' || r.kind === 'card' ? { name: r.folder + '/' + r.name } : {})); }
   if (!has && !leftOut(r) && complete) errors.push('line ' + r._line + ': ' + r.folder + '/' + r.name + ' not there');
   if (/windowless:/.test(r.runs)) count(by.part, 'windowless');
   if (/browser:/.test(r.runs)) count(by.part, 'browser');
   count(by.when, /^everyday/.test(r.when) ? 'everyday' : 'end of a block');
 });
+// the concept files and cards (phase B, C2 and C3): each frames file's own file and the variants copied beside it, each
+// with its picture (<stem>.svg or <stem>.message.txt); the small rows each holds
+var held = {}, heldFiles = [], noPicture = [];
+['sbgn-pd', 'sbgn-af', 'sbgn-er', 'celldesigner', 'graphml', 'sbml'].forEach(function (f) {
+  var d = path.join(root, f);
+  if (!fs.existsSync(d)) return;
+  fs.readdirSync(d).filter(function (x) { return /\.frames\.json$/.test(x); }).forEach(function (x) {
+    var fr = JSON.parse(fs.readFileSync(path.join(d, x), 'utf8')), ext = { CellDesigner: '.xml', SBML: '.xml', GraphML: '.graphml' }[fr.format] || '.sbgn';
+    var own = fr.frames.length && byPath[fr.group + ext] ? [fr.group + ext] : [];
+    (fr.alone || []).forEach(function (a) { (a.files || []).forEach(function (q) { own.push(q); }); });
+    own.forEach(function (q) { where[q] = true; heldFiles.push(q); });
+    if (!fr.card) fr.frames.concat(fr.alone || []).forEach(function (v) { held[v.name] = fr.group; });
+  });
+});
+var stemsSeen = {};
+heldFiles.forEach(function (q) {
+  var st = q.replace(/\.[^./]+$/, '');
+  if (stemsSeen[st]) return; stemsSeen[st] = 1;
+  if (!byPath[st + '.svg'] && !byPath[st + '.message.txt']) noPicture.push(q);
+});
+if (noPicture.length) errors.push(noPicture.length + ' concept files with no picture beside them (' + noPicture.slice(0, 3).join(', ') + '): node scripts/test_files/pictures.js');
+
 // files under the folder that no row names (the catalogue's own files, pictures a file links, SOURCE.md and the
 // owner rounds' files apart)
 var unlisted = Object.keys(byPath).filter(function (p) {
   if (p.indexOf('/') < 0 || (only && p.indexOf(only) !== 0) || /^ours\/[^/]+\/glyphs\//.test(p) || /\/SOURCE\.md$/.test(p) || /^owner-rounds\//.test(p)) return false;
   if (/^libsbgn\/[^/]+\/[^/]+\.(png|gml)$/.test(p)) return false;   // libsbgn's picture and yEd copy beside each of its test files
-  if (/\.expected\.[a-z]+$/i.test(p) || /\.frames\.json$/i.test(p)) return false;
+  if (/\.expected\.[a-z]+$/i.test(p) || /\.frames\.json$/i.test(p) || picture(p) || /^[^/]+\/glyphs\//.test(p)) return false;
   return !where[p] && !where[p.replace(/\.[^.]+$/, '')];
 });
 // the feature check: a feature or annotation row with no file listed, or none of its files there
@@ -111,6 +135,20 @@ var noFile = cov.rows.filter(function (r) { return !r.files; }), notThere = cov.
   return r.files && !r.files.split(',').some(function (f) { return present[f.trim()]; });
 });
 var uncovered = noFile.length;
+// the Inventory held by concept files: a row whose small rows a concept file holds, or (an action on the element files
+// of its formats) a format folder holding any concept file
+var FMTS = [['SBGN-ML AF', 'sbgn-af'], ['SBGN-ML ER', 'sbgn-er'], ['SBGN-ML PD', 'sbgn-pd'], ['SBGN-ML', 'sbgn-pd'], ['CellDesigner', 'celldesigner'], ['GraphML', 'graphml'], ['SBML', 'sbml'], ['AF', 'sbgn-af'], ['PD', 'sbgn-pd']];
+var withFile = {};
+Object.keys(held).forEach(function (n) { withFile[held[n].split('/')[0]] = true; });
+var inConcept = cov.rows.filter(function (r) {
+  if (/^element files: /.test(r.files)) {
+    var w = r.files.slice(15), want = {};
+    FMTS.forEach(function (f) { if (new RegExp('(^|[^\\w-])' + f[0] + '(?![\\w-])').test(w)) { want[f[1]] = true; w = w.split(f[0]).join(' '); } });
+    var ks = Object.keys(want);
+    return ks.length ? ks.every(function (k) { return withFile[k]; }) : Object.keys(withFile).length > 0;
+  }
+  return r.files.split(',').some(function (f) { return held[f.trim()]; });
+});
 
 function show(title, map) {
   console.log(title + ': ' + Object.keys(map).sort().map(function (k) { return k + ' ' + map[k]; }).join(', '));
@@ -129,6 +167,7 @@ console.log('features with no file listed: ' + noFile.length + (noFile.length ? 
 console.log('features with none of their files there yet: ' + notThere.length + (notThere.length && notThere.length <= 12 ? ' (' + notThere.map(function (r) { return r.row; }).join(', ') + ')' : ''));
 if (without.length) notThere.filter(function (r) { return without.some(function (w) { return r.files.split(',').map(function (f) { return f.trim(); }).indexOf(w) >= 0; }); })
   .forEach(function (r) { console.log('  taken out on purpose, now with no file there: ' + r.row + ' (' + r.name + ')'); });
+if (Object.keys(held).length) console.log('Inventory rows held by a concept file: ' + inConcept.length + ' of ' + cov.rows.length + ' (the rest, by what they wait on: the book\'s page Concept files); concept files ' + heldFiles.length + ', each with its picture');
 if (unlisted.length) console.log('files with no row: ' + unlisted.length + ' (' + unlisted.slice(0, 5).join(', ') + (unlisted.length > 5 ? ', ...' : '') + ')');
 function finish(drawn) {
   if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ rows: cat.rows.length, tags: tags.rows.length, coverage: cov.rows.length, uncovered: uncovered,

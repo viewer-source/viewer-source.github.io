@@ -105,8 +105,30 @@ def what(t):   # the test's own first line, cut: what it checks
     return ''
 
 
+def areas_table():   # area -> its words (areas.tsv)
+    out = []
+    for l in open(os.path.join(HERE, 'areas.tsv'), encoding='utf8'):
+        if l.startswith('#') or l.startswith('area\t') or not l.strip():
+            continue
+        f = l.rstrip('\n').split('\t')
+        out.append((f[0], re.compile(f[2], re.I | re.M)))
+    return out
+
+
+def areas_of(t, A):   # the areas a test belongs to: its file name or its header (the comment that opens it, what it checks) matches the area's words
+    p = os.path.join(TESTS, t)
+    head = []
+    if os.path.exists(p):
+        for l in open(p, encoding='utf8'):
+            if not l.startswith('//') and not l.startswith('#!'):
+                break
+            head.append(l[2:])
+    name, text = os.path.basename(t), ''.join(head)
+    return ','.join(a for a, w in A if w.search(name) or w.search(text))
+
+
 def table():
-    bl, ra, secs = browser_list(), run_all(), seconds()
+    bl, ra, secs, A = browser_list(), run_all(), seconds(), areas_table()
     tests = sorted(set([f for f in os.listdir(TESTS) if f.endswith('.js')] + list(bl) + ['test-files/run.js']))
     rows = []
     for t in tests:
@@ -124,7 +146,7 @@ def table():
             heap, why = HAND[t]
         elif t not in bl:
             heap = 'windowless'
-            why = 'Node, no browser' + ('; over %d s on every demo map: on the concept files for the quick check, the whole demo in the full run' % LIMIT if s and s > LIMIT else '')
+            why = 'Node, no browser' + ('; over %d s on every demo map: on the concept files for the quick check (tests/test-files/quick-windowless.sh), the whole demo in the full run' % LIMIT if s and s > LIMIT else '')
         elif bl[t] == 'manual':
             heap, why = 'extended', 'run by hand (browser-list.tsv)'
         elif s is None:
@@ -135,15 +157,16 @@ def table():
             heap, why = 'browser regular', 'drives the page (gestures, menus or its own state), %d s on GitHub' % s
         if t in FOUND:
             why += '; ' + FOUND[t]
-        rows.append([t, heap, why, '' if s is None else str(s), runs, what(t)])
+        rows.append([t, heap, why, '' if s is None else str(s), runs, areas_of(t, A) if heap == 'browser regular' else '', what(t)])
     return rows
 
 
 def write(rows):
     head = ('# Every test of the viewer in one heap (tests/test-files/heaps.py writes it; pathwayforge notes/test-files-book/plan.md, C1).\n'
             '# heap: windowless, browser regular or extended; seconds: in the last full run on GitHub (tests/test-files/seconds.tsv);\n'
-            '# runs: where it runs today (browser part, run-all part, by hand, or no list).\n'
-            'test\theap\twhy\tseconds\truns\twhat\n')
+            '# runs: where it runs today (browser part, run-all part, by hand, or no list); areas: a browser regular test\'s areas\n'
+            '# (tests/test-files/areas.tsv), for the quick check to run those a change touches.\n'
+            'test\theap\twhy\tseconds\truns\tareas\twhat\n')
     return head + ''.join('\t'.join(r) + '\n' for r in rows)
 
 
