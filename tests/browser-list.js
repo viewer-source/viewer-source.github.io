@@ -17,12 +17,13 @@ var OWN = {
   'pairs.js': 'its own job in Compare renderers',
   'outside-files.js': 'run by the test sets (tools/test-set/run_set.sh)',
   'offline-firefox.js': 'Firefox only: Other browsers, browser firefox',
-  'combine-live.js': 'needs python-libcombine'
+  'combine-live.js': 'needs python-libcombine',
+  'test-files/browser.js': 'its own job in Compare renderers (test files: the Forge\'s test files, FORGE_TOKEN)'
 };
 function browserTests() {
   return fs.readdirSync(DIR).filter(function (f) {
     return /\.js$/.test(f) && f !== 'run-browser-list.js' && f !== 'browser-list.js' && /require\(['"]playwright['"]\)/.test(fs.readFileSync(path.join(DIR, f), 'utf8'));
-  }).sort();
+  }).concat(fs.existsSync(path.join(DIR, 'test-files', 'browser.js')) ? ['test-files/browser.js'] : []).sort();   // the test files' browser part, in its folder
 }
 function read() {
   if (!fs.existsSync(LIST)) return [];

@@ -8,7 +8,7 @@
 # on another, the table of pairs read from the live page and checked in Settings, the edit panel and drawing (tests/pairs.js).
 # On ten more: the browser tests of tests/browser-list.tsv on the live page, each part to its end (about 30 minutes);
 # a test listed in tests/known-red.tsv is said and does not turn its part red, the manual ones are listed there.
-# On one more: the editor's test files (tests/test-files/run.js), their folder read by a sparse checkout of the
+# On one more: the editor's test files (tests/test-files/run.js, then the browser part tests/test-files/browser.js), their folder read by a sparse checkout of the
 # repository named by the secret FORGE_REPO with the read-only token FORGE_TOKEN; skipped, and said, while either is
 # not set. Only names and counts are printed.
 name: Compare renderers
@@ -128,7 +128,7 @@ jobs:
       group: test-files
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       HAS_TOKEN: "${{ secrets.FORGE_TOKEN != '' && secrets.FORGE_REPO != '' }}"
     steps:
@@ -156,9 +156,11 @@ jobs:
         uses: actions/setup-node@v4
         with: {node-version: '22'}
       - if: env.HAS_TOKEN == 'true'
-        run: npm ci
+        run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - if: env.HAS_TOKEN == 'true'   # the end of a block: every file drawn without a window, the large maps too
         run: node tests/test-files/run.js .forge/test-files --draw --large --json=test-files.json
+      - if: env.HAS_TOKEN == 'true' && !cancelled()   # the browser part: the group files and the small files left alone, in the Edit window of the live site
+        run: node tests/test-files/browser.js .forge/test-files --json=test-files-browser.json
       - if: env.HAS_TOKEN == 'true' && always()
         uses: actions/upload-artifact@v4
-        with: {name: test-files, path: test-files.json, if-no-files-found: ignore}
+        with: {name: test-files, path: 'test-files*.json', if-no-files-found: ignore}

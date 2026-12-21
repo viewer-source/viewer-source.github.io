@@ -284,6 +284,7 @@ tag-colours.js	4	-	--data={data}
 tag-line-move.js	5	-	
 tags-live.js	6	-	
 terminal-keys.js	7	-	
+test-files/browser.js	manual	-	its own job in Compare renderers (test files: the Forge's test files, FORGE_TOKEN)
 text-props.js	8	-	
 text-width.js	9	-	
 theme-contrast.js	10	-	
