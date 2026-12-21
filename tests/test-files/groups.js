@@ -5,10 +5,11 @@
 // keeps its numbers). A frame whose drawing differs is red here, said with its first difference; the small file alone
 // is then the row's check (the runner draws it as well).
 //   require('./groups.js')(root, names) -> Promise of [{ group, frames, passed, red: [{ name, why }], alone, error }]
-//   node tests/test-files/groups.js <the test files' folder> [--group=<name>] [--json]   (--json: the results as JSON, for
-//     groups.py, which leaves a red frame's file alone and writes its group again)
+//   node tests/test-files/groups.js <the test files' folder> [--group=<name>] [--json] [--cache=<folder>]   (--json: the
+//     results as JSON, for groups.py, which leaves a red frame's file alone and writes its group again; --cache: each small
+//     file's drawing kept there by its content, so groups.py's trials draw it once)
 var fs = require('fs'), path = require('path'), os = require('os');
-var D = require('./draw.js');
+var D = require('./draw.js'), crypto = require('crypto');
 
 // the top-level groups of a drawing: id -> its markup, with the frame's prefix taken off the ids
 function parts(svg, prefix) {
@@ -88,7 +89,17 @@ function differ(a, b, tol) {
 // the markup's numbers written one way (a path's commands joined as movePath writes them), so moved and unmoved compare
 function canon(body) { return moveBack(body, 0, 0); }
 
-module.exports = async function groups(root, names) {
+// a small file's drawing, from the cache when one is given (by the file's content and format)
+async function small(R, file, format, tmp, cache) {
+  if (!cache) return D.drawing(R, file, format, tmp, true);
+  var key = crypto.createHash('sha1').update(format + '\n').update(fs.readFileSync(file)).digest('hex'), c = path.join(cache, key + '.json');
+  if (fs.existsSync(c)) return JSON.parse(fs.readFileSync(c, 'utf8'));
+  var d = await D.drawing(R, file, format, tmp, true), keep = d.error ? { error: d.error } : { svg: d.svg };
+  fs.writeFileSync(c, JSON.stringify(keep));
+  return keep;
+}
+
+module.exports = async function groups(root, names, cache) {
   var dir = path.join(root, 'ours', 'groups'), out = [];
   if (!fs.existsSync(dir)) return out;
   var R = D.renderer(), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'test-groups-'));
@@ -98,8 +109,8 @@ module.exports = async function groups(root, names) {
     if (names && names.indexOf(fr.group) < 0) continue;
     var gfile = { 'CellDesigner': '.xml', 'SBML': '.xml', 'GraphML': '.graphml' }[fr.format] || '.sbgn';
     gfile = fs.existsSync(path.join(dir, fr.group + gfile)) ? fr.group + gfile : null;   // by its format, never a leftover of another
-    if (!fr.frames.length) { if (gfile) res.error = 'a group file with no frames'; continue; }
     var res = { group: fr.group, format: fr.format, frames: fr.frames.length, passed: 0, red: [], alone: (fr.alone || []).length };
+    if (!fr.frames.length) { if (gfile) { res.error = 'a group file with no frames'; out.push(res); } continue; }
     out.push(res);
     if (!gfile) { res.error = 'no group file beside its frames'; continue; }
     var g = await D.drawing(R, path.join(dir, gfile), fr.format, tmp, true);
@@ -107,7 +118,7 @@ module.exports = async function groups(root, names) {
     var nobody = Object.keys(parts(g.svg, '')).filter(function (id) { return !fr.frames.some(function (f) { return id.indexOf(f.prefix) >= 0; }); });
     if (nobody.length) res.red.push({ name: '(no frame)', why: 'drawn parts of no frame: ' + nobody.slice(0, 5).join(', ') });
     for (var k = 0; k < fr.frames.length; k++) {
-      var f = fr.frames[k], s = await D.drawing(R, path.join(root, f.file), fr.format, tmp, true);
+      var f = fr.frames[k], s = await small(R, path.join(root, f.file), fr.format, tmp, cache);
       if (s.error) { res.red.push({ name: f.name, why: 'its small file: ' + s.error }); continue; }
       var want = parts(s.svg, ''), got = parts(g.svg, f.prefix), why = null;
       var wk = Object.keys(want).sort(), gk = Object.keys(got).sort();
@@ -129,8 +140,9 @@ module.exports = async function groups(root, names) {
 
 if (require.main === module) {
   var a = process.argv.slice(2), root = a.find(function (x) { return !x.startsWith('--'); }), only = (a.find(function (x) { return x.startsWith('--group='); }) || '').slice(8);
-  if (!root) { console.log('usage: node tests/test-files/groups.js <the test files\' folder> [--group=<name>] [--json]'); process.exit(2); }
-  module.exports(path.resolve(root), only ? [only] : null).then(function (rs) {
+  if (!root) { console.log('usage: node tests/test-files/groups.js <the test files\' folder> [--group=<name>] [--json] [--cache=<folder>]'); process.exit(2); }
+  var cache = (a.find(function (x) { return x.startsWith('--cache='); }) || '').slice(8) || null;
+  module.exports(path.resolve(root), only ? [only] : null, cache).then(function (rs) {
     if (a.indexOf('--json') >= 0) { console.log(JSON.stringify(rs)); return; }
     var bad = 0;
     rs.forEach(function (r) {
