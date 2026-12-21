@@ -215,7 +215,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     function dispatchBuild(keep) {
       var o = owner();
       return gh(o + '/' + o + '.github.io/actions/workflows/build.yml/dispatches', { method: 'POST', keepalive: !!keep, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }) })
-        .then(function (q) { buildRefused = q.ok ? 0 : q.status; if (!q.ok) warn(buildNote()); else markOff('build'); }, function () {});
+        .then(function (q) { buildRefused = q.ok ? 0 : q.status; if (!q.ok) { if (waitFail !== 'token') warn(buildNote()); } else markOff('build'); }, function () {});   // the token refused meanwhile: its line stays, the latest changes are not saved
     }
     // on a site of one repository every write is a push to the site repository, which starts its build by itself
     function startBuild() { if (V.oneRepo) return; clearTimeout(buildTimer); buildTimer = setTimeout(function () { buildTimer = null; dispatchBuild(false); }, 4000); }

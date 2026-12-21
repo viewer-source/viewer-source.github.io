@@ -10,6 +10,7 @@
 //   node tests/group-drag.js [base address]      (run from viewer/, after node editor/build.js; OLD=1: the committed editor,
 //   to see a case fail before a change; MAPS=<id>,<id>: those maps only)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
@@ -39,8 +40,8 @@ var ED = process.env.OLD ? require('child_process').execSync('git show HEAD:view
       out.push({ e: g.getAttribute('data-e'), at: c, end: en, s: near(s[0], s[1]), t: near(t[0], t[1]) });
     });
     return out; }); };
-  var clear = async function () { await page.keyboard.press('Escape'); await page.mouse.click(8, 890); await page.waitForTimeout(200); };
-  var dragFrom = async function (P, d) { await page.mouse.move(P[0], P[1]); await page.mouse.down(); await page.mouse.move(P[0] + d[0] / 2, P[1] + d[1] / 2, { steps: 5 }); await page.mouse.move(P[0] + d[0], P[1] + d[1], { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(3000); };
+  var clear = async function () { await page.keyboard.press('Escape'); await page.mouse.click(8, 890); await settle(page, 200); };
+  var dragFrom = async function (P, d) { await page.mouse.move(P[0], P[1]); await page.mouse.down(); await page.mouse.move(P[0] + d[0] / 2, P[1] + d[1] / 2, { steps: 5 }); await page.mouse.move(P[0] + d[0], P[1] + d[1], { steps: 5 }); await page.mouse.up(); await settle(page, 3000); };
   // the nodes not moved by one common step near the pointer's (the grid may snap it by up to a step); stay: those left
   // where they were are allowed (a process glyph moves only with its whole reaction)
   var shifted = function (R0, R1, ids, d, stay) {
@@ -57,28 +58,28 @@ var ED = process.env.OLD ? require('child_process').execSync('git show HEAD:view
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-n]').length > 0; }, null, { timeout: 30000 }); await page.waitForTimeout(3000);
+    await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-n]').length > 0; }, null, { timeout: 30000 }); await settle(page, 3000);
     var ms = await middles();
     ok(h + ': a line with its middle off every node on screen', ms.length > 0);
     if (!ms.length) continue;
     var M = ms[0];
     // a first change may move the whole map out of negative places (a format's own opening): made and undone first,
     // so each case's undo is compared with the map as edited
-    await clear(); await page.mouse.move(700, 450); await page.keyboard.press(mod + '+a'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(1500);
-    await page.keyboard.press(mod + '+z'); await page.waitForTimeout(1500);
+    await clear(); await page.mouse.move(700, 450); await page.keyboard.press(mod + '+a'); await page.keyboard.press('ArrowRight'); await settle(page, 1500);
+    await page.keyboard.press(mod + '+z'); await settle(page, 1500);
 
     // 1: everything selected, a drag from a line's middle moves everything
-    await clear(); await page.mouse.move(700, 450); await page.keyboard.press(mod + '+a'); await page.waitForTimeout(400);
+    await clear(); await page.mouse.move(700, 450); await page.keyboard.press(mod + '+a'); await settle(page, 400);
     var t0 = await now(), R0 = await rects(), all = Object.keys(R0);
     await dragFrom(M.at, D);
     var R1 = await rects(), wrong = shifted(R0, R1, all.filter(function (k) { return !/\|proc$/.test(k); }), D);
     ok(h + ', all selected: every node moved by one step with the line pressed (' + all.length + ')', !wrong.length, wrong.length + ' not moved: ' + wrong.slice(0, 5).map(function (k) { return k + ' by ' + (R1[k] ? [Math.round(R1[k][0] - R0[k][0]), Math.round(R1[k][1] - R0[k][1])] : 'gone'); }).join(' '));
     ok(h + ', all selected: the file changed', (await now()) !== t0);
-    await page.keyboard.press(mod + '+z'); await page.waitForTimeout(1500);
+    await page.keyboard.press(mod + '+z'); await settle(page, 1500);
     ok(h + ', all selected: one undo puts it back', (await now()) === t0);
 
     // 1b: everything selected, a drag from a line's end where it meets its node: the group moves, the end stays on it
-    await clear(); await page.mouse.move(700, 450); await page.keyboard.press(mod + '+a'); await page.waitForTimeout(400);
+    await clear(); await page.mouse.move(700, 450); await page.keyboard.press(mod + '+a'); await settle(page, 400);
     t0 = await now(); R0 = await rects();
     var hd = function (Q) { return Object.keys(R0).some(function (k) { var r = R0[k], xs = [r[0], (r[0] + r[2]) / 2, r[2]], ys = [r[1], (r[1] + r[3]) / 2, r[3]];   // a selected node's eight handles resize it
       return xs.some(function (x) { return ys.some(function (y) { return Math.abs(x - Q[0]) < 9 && Math.abs(y - Q[1]) < 9; }); }); }); };
@@ -87,18 +88,18 @@ var ED = process.env.OLD ? require('child_process').execSync('git show HEAD:view
     if (ME) await dragFrom(ME.end, D);
     R1 = await rects(); wrong = shifted(R0, R1, all.filter(function (k) { return !/\|proc$/.test(k); }), D);
     ok(h + ', all selected, a line\'s end pressed: every node moved by one step', !wrong.length, wrong.length + ' not moved');
-    await page.keyboard.press(mod + '+z'); await page.waitForTimeout(1500);
+    await page.keyboard.press(mod + '+z'); await settle(page, 1500);
     ok(h + ', all selected, a line\'s end pressed: undone', (await now()) === t0);
 
     // 2: one line alone: its own drag, a new bend point, the nodes stay
     await clear(); M = (await middles())[0];
-    await page.mouse.click(M.at[0], M.at[1]); await page.waitForTimeout(400);
+    await page.mouse.click(M.at[0], M.at[1]); await settle(page, 400);
     t0 = await now(); R0 = await rects();
     await dragFrom(M.at, D);
     R1 = await rects(); var moved = still(R0, R1);
     ok(h + ', one line selected: no node moved', !moved.length, moved.join(' '));
     ok(h + ', one line selected: the line changed (a new bend point)', (await now()) !== t0);
-    await page.keyboard.press(mod + '+z'); await page.waitForTimeout(1500);
+    await page.keyboard.press(mod + '+z'); await settle(page, 1500);
     ok(h + ', one line selected: undone', (await now()) === t0);
 
     // 3: two nodes and a line between them (Shift with clicks), a drag from the line moves both nodes
@@ -106,17 +107,17 @@ var ED = process.env.OLD ? require('child_process').execSync('git show HEAD:view
     if (!M) { ok(h + ': a line between two nodes', false); continue; }
     R0 = await rects();
     var cen = function (k) { var r = R0[k]; return [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2]; };
-    await page.mouse.click(cen(M.s)[0], cen(M.s)[1]); await page.waitForTimeout(300);
+    await page.mouse.click(cen(M.s)[0], cen(M.s)[1]); await settle(page, 300);
     await page.keyboard.down('Shift');
-    await page.mouse.click(cen(M.t)[0], cen(M.t)[1]); await page.waitForTimeout(300);
-    await page.mouse.click(M.at[0], M.at[1]); await page.waitForTimeout(300);
+    await page.mouse.click(cen(M.t)[0], cen(M.t)[1]); await settle(page, 300);
+    await page.mouse.click(M.at[0], M.at[1]); await settle(page, 300);
     await page.keyboard.up('Shift');
     var nsel = await page.$$eval('.m2-ed-handle', function (l) { return l.length / 8; });
     t0 = await now();
     await dragFrom(M.at, D);
     R1 = await rects(); wrong = shifted(R0, R1, [M.s, M.t], D, true);
     ok(h + ', two nodes and their line: its nodes moved with the line pressed (a process glyph may stay)', !wrong.length, wrong.map(function (k) { return k + ' by ' + (R1[k] ? [Math.round(R1[k][0] - R0[k][0]), Math.round(R1[k][1] - R0[k][1])] : 'gone'); }).join(' ') + ' (' + nsel + ' selected, ' + JSON.stringify(M) + ')');
-    await page.keyboard.press(mod + '+z'); await page.waitForTimeout(1500);
+    await page.keyboard.press(mod + '+z'); await settle(page, 1500);
     ok(h + ', two nodes and their line: undone', (await now()) === t0);
 
     // 4: the case seen (a paste): everything copied and pasted, the paste selected; a drag from one of its lines moves
@@ -124,8 +125,8 @@ var ED = process.env.OLD ? require('child_process').execSync('git show HEAD:view
     // first: the originals are deleted before the paste (GraphML's Delete takes nothing: the paste lies over them there,
     // drawn last, and is the one pressed)
     await clear(); await page.mouse.move(700, 450); await page.keyboard.press(mod + '+a'); await page.keyboard.press(mod + '+c');
-    await page.keyboard.press('Delete'); await page.waitForTimeout(2000); all = Object.keys(await rects());
-    await page.keyboard.press(mod + '+v'); await page.waitForTimeout(3000);
+    await page.keyboard.press('Delete'); await settle(page, 2000); all = Object.keys(await rects());
+    await page.keyboard.press(mod + '+v'); await settle(page, 3000);
     R0 = await rects(); t0 = await now();
     var olds = all.filter(function (k) { return R0[k]; }), news = Object.keys(R0).filter(function (k) { return olds.indexOf(k) < 0 && !/\|proc$/.test(k); });
     var oldE = ms.map(function (q) { return q.e; }), P4 = (await middles()).find(function (q) { return !olds.length || oldE.indexOf(q.e) < 0; });   // the originals gone: any line is the paste's
@@ -139,9 +140,9 @@ var ED = process.env.OLD ? require('child_process').execSync('git show HEAD:view
       R1 = await rects(); wrong = shifted(R0, R1, news, D);
       var moved = (await now()) !== t0;   // the file changed: the paste moved, not the map (the originals gone, a map moved looks the same)
       ok(h + ', pasted: a modifier\'s line pressed moves the whole paste', moved && !wrong.length, (moved ? '' : 'the map moved, not the paste; ') + wrong.length + ' not moved, pressed ' + PM.e);
-      if ((await now()) !== t0) { await page.keyboard.press(mod + '+z'); await page.waitForTimeout(1500); }
+      if ((await now()) !== t0) { await page.keyboard.press(mod + '+z'); await settle(page, 1500); }
       else await dragFrom([PM.at[0] + D[0], PM.at[1] + D[1]], [-D[0], -D[1]]);   // the map moved: moved back
-      await page.keyboard.press(mod + '+a'); await page.waitForTimeout(400);   // the paste selected again, for the case below
+      await page.keyboard.press(mod + '+a'); await settle(page, 400);   // the paste selected again, for the case below
       R0 = await rects(); t0 = await now();
     }
     if (news.length && P4) {
@@ -150,7 +151,7 @@ var ED = process.env.OLD ? require('child_process').execSync('git show HEAD:view
       ok(h + ', pasted: the whole paste moved with its line pressed (' + news.length + ')', !wrong.length, wrong.length + ' not: ' + wrong.slice(0, 5).map(function (k) { return k + ' by ' + (R1[k] ? [Math.round(R1[k][0] - R0[k][0]), Math.round(R1[k][1] - R0[k][1])] : 'gone'); }).join(' ') + ' pressed ' + JSON.stringify(P4));
       var gone = still(R0, R1).filter(function (k) { return olds.indexOf(k) >= 0; });
       ok(h + ', pasted: the rest stayed', !gone.length, gone.slice(0, 5).join(' '));
-      await page.keyboard.press(mod + '+z'); await page.waitForTimeout(1500);
+      await page.keyboard.press(mod + '+z'); await settle(page, 1500);
       ok(h + ', pasted: the move undone', (await now()) === t0);
     }
   }

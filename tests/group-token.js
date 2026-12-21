@@ -10,6 +10,7 @@
 //      the map still in Tests, its page not given "Project".
 //   node tests/group-token.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
 var { chromium } = require('playwright'), path = require('path'), clip = require('./lib/clip.js');
@@ -22,7 +23,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   if (local) { var ed = require('./editor-now.js')(here); await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); }); }
   page.on('pageerror', function (e) { errs.push(e.message); });
   var S = await require('./lib/gh-mock.js')(page, ctx, base, KEEP);
-  var wait = function (t) { return page.waitForTimeout(t || 800); };
+  var wait = function (t) { return settle(page, t || 800); };
   var G = function (p) { return '#m2-list .m2-group[data-group="' + p + '"]'; };
   var pages = function () { return Object.keys(S.files).filter(function (p) { return /^maps\/.+\.md$/.test(p) && S.files[p]; }).map(function (p) { var g = /^group:\s*(.*)$/m.exec(S.files[p]); return p + ' ' + (g ? g[1] : ''); }); };
   var menu = async function (sel, names) {

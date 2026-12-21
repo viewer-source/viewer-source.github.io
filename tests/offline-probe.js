@@ -4,6 +4,7 @@
 // Part F: no token, a folder (the browser's private file system), the whole browser offline (context.setOffline).
 //   node tests/offline-probe.js [base address] [T|F]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -75,17 +76,17 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     T.reach = async function (sel) {   // with a token the list has the Website and GitHub tabs: the other one chosen when the row is not in the one shown
       if (await page.$(sel)) return;
       var t = await page.$('button[data-space][aria-pressed="false"]'); if (!t) return;
-      await t.click(); await page.waitForTimeout(600);
-      var h = await page.$eval('#m2-list .m2-bin', function (h) { return h.classList.contains('m2-shut'); }).catch(function () { return false; }); if (h) { await page.click('#m2-list .m2-bin'); await page.waitForTimeout(300); }
+      await t.click(); await settle(page, 600);
+      var h = await page.$eval('#m2-list .m2-bin', function (h) { return h.classList.contains('m2-shut'); }).catch(function () { return false; }); if (h) { await page.click('#m2-list .m2-bin'); await settle(page, 300); }
     };
     T.list = async function () { if (!(await page.$('#m2-list .m2-map:visible, #m2-list .m2-bin:visible, #m2-list .m2-spaces button:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map, #m2-list .m2-bin, #m2-list .m2-spaces button', { state: 'visible', timeout: 30000 }); };   // the GitHub tab may hold nothing but its tabs
     T.menu = async function (sel, item) {
       await T.list(); await T.reach(sel);
       if (!(await page.$(sel))) return 'no row ' + sel;
-      await page.click(sel, { button: 'right' }); await page.waitForTimeout(300);
+      await page.click(sel, { button: 'right' }); await settle(page, 300);
       var btn = await page.$('.m2-cx button:text-is("' + item + '")');
       if (!btn) { var have = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); await page.keyboard.press('Escape'); return 'no item (' + have.join(' / ') + ')'; }
-      await btn.click(); await page.waitForTimeout(400); return '';
+      await btn.click(); await settle(page, 400); return '';
     };
     T.status = function () { return M.status(page); };
     T.listSay = function () { return page.evaluate(function () { return Array.from(document.querySelectorAll('#m2-list .m2-say, #m2-list .m2-note, #m2-list-say, .m2-list-note')).filter(function (e) { return e.offsetParent; }).map(function (e) { return e.textContent; }).join(' | '); }); };
@@ -94,17 +95,17 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     T.hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
     T.load = async function (h) {
       await page.goto(await mapAddr.url(base + '#' + (h || 'test-glycolysis-graphml')), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
-      await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
+      await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000);
     };
     T.rename = async function (sel, to) {
       var r = await T.menu(sel, 'Rename map'); if (r) return r;
-      await page.waitForTimeout(300); await page.keyboard.press('Meta+A'); await page.keyboard.press('Control+A'); await page.keyboard.type(to); await page.keyboard.press('Enter'); return '';
+      await settle(page, 300); await page.keyboard.press('Meta+A'); await page.keyboard.press('Control+A'); await page.keyboard.type(to); await page.keyboard.press('Enter'); return '';
     };
     T.edit = async function (make) {
       if (!(await page.$('#m2-editwin button[data-make]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-      await page.waitForSelector('#m2-editwin button[data-make]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+      await page.waitForSelector('#m2-editwin button[data-make]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
       var b0 = await page.$('#m2-editwin button[data-make="' + (make || 'macromolecule') + '"]') || await page.$('#m2-editwin button[data-make]');
-      await b0.click(); await page.mouse.click(900, 450); await page.waitForTimeout(900); await page.keyboard.press('Escape');
+      await b0.click(); await page.mouse.click(900, 450); await settle(page, 900); await page.keyboard.press('Escape');
     };
     T.idb = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { try { var st = Array.from(q.result.objectStoreNames), out = {}, n = st.length; if (!n) return res(out); st.forEach(function (s) { var g = q.result.transaction(s).objectStore(s).getAll(); g.onsuccess = function () { out[s] = g.result.map(function (r) { return { id: r.id, title: r.title, site: r.site, hidden: r.hidden, deleted: r.deleted, len: (r.text || '').length, sha: r.sha }; }); if (!--n) res(out); }; g.onerror = function () { if (!--n) res(out); }; }); } catch (e) { res({ err: String(e) }); } }; q.onerror = function () { res({}); }; }); }); };
     T.ls = function () { return page.evaluate(function () { var o = {}; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^atlas-(moved|named|bin|renamed|pending|unsent|mine-groups)/.test(k)) o[k] = localStorage.getItem(k).slice(0, 160); } return o; }); };
@@ -113,7 +114,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       S.dialogs.length = 0; var w0 = S.writes;
       var r = '';
       try { r = (await fn()) || ''; } catch (e) { r = 'ERROR ' + e.message.split('\n')[0]; }
-      await page.waitForTimeout(wait || 4000);
+      await settle(page, wait || 4000);
       console.log('\n## ' + what + (r ? '  [' + r + ']' : ''));
       console.log('   pop-ups: ' + (S.dialogs.length ? S.dialogs.join(' || ') : 'none'));
       var st = await T.status(); if (st) console.log('   red/status line: ' + st);
@@ -130,10 +131,10 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-token', 'test-token'); });
     await T.load('test-glycolysis-graphml');
     // made while up, used later while down
-    await T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await page.waitForTimeout(3000);
+    await T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await settle(page, 3000);
     var mine = await T.hash();
-    await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
-    await T.menu('#m2-list .m2-map[data-id="test-glycogen-liver-graphml"]', 'Delete map'); await page.waitForTimeout(3000);
+    await page.click('.m2-ri[data-win="list"]'); await settle(page, 800);
+    await T.menu('#m2-list .m2-map[data-id="test-glycogen-liver-graphml"]', 'Delete map'); await settle(page, 3000);
     console.log('setup: own map ' + mine + ', liver deleted while up; commits ' + S.commits + '; files ' + Object.keys(S.files).filter(function (p) { return !/^maps\/glyco.*\.md$/.test(p); }).join(' '));
     var before = await T.names();
     S.net = process.env.NET || 'down';
@@ -144,7 +145,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     console.log('   list shows: ' + (await page.$eval('#m2-list .m2-map[data-id="' + mine + '"]', function (x) { return x.textContent; }).catch(function () { return '?'; })));
     await T.rec('Rename folder (site group GraphML -> GraphML X)', async function () {
       var r = await T.menu('#m2-list .m2-group:has-text("GraphML") >> nth=0', 'Rename folder'); if (r) return r;
-      await page.waitForTimeout(300); await page.keyboard.press('Control+A'); await page.keyboard.type('GraphML X'); await page.keyboard.press('Enter');
+      await settle(page, 300); await page.keyboard.press('Control+A'); await page.keyboard.type('GraphML X'); await page.keyboard.press('Enter');
     });
     await T.rec('Cut and Paste (site map Glycogen muscle to another group)', async function () {
       var sel = '#m2-list .m2-map[data-id="test-glycogen-muscle-graphml"]'; await T.list(); await T.reach(sel);
@@ -157,32 +158,32 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     console.log('   now in: ' + (await T.groupOf('test-glycogen-muscle-graphml')));
     await T.rec('Make a copy (site map Glycolysis)', function () { return T.menu('#m2-list .m2-map[data-id="test-glycolysis-graphml"]', 'Make a copy'); }, 8000);
     console.log('   shown: ' + (await T.hash()));
-    await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800);
+    await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800);
     await T.rec('New SBGN-ML map', function () { return T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); }, 8000);
     console.log('   shown: ' + (await T.hash()));
-    await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800);
+    await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800);
     await T.rec('New CellDesigner map', function () { return T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New CellDesigner map'); }, 8000);
     console.log('   shown: ' + (await T.hash()));
-    await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800);
+    await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800);
     await T.rec('Add map from file (a small SBGN-ML file)', async function () {
       var ch = page.waitForEvent('filechooser', { timeout: 5000 });
       var r = await T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'Add map from file'); if (r) return r;
       var fc = await ch; await fc.setFiles({ name: 'offline-added.sbgn', mimeType: 'text/xml', buffer: Buffer.from('<?xml version="1.0" encoding="UTF-8"?><sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map id="m" language="process description"><glyph class="macromolecule" id="g1"><label text="A"/><bbox x="10" y="10" w="60" h="30"/></glyph></map></sbgn>') });
     }, 8000);
     console.log('   shown: ' + (await T.hash()));
-    await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800);
+    await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800);
     await T.rec('Delete map (site map Glycogen muscle)', function () { return T.menu('#m2-list .m2-map[data-id="test-glycogen-muscle-graphml"]', 'Delete map'); });
     console.log('   in Deleted: ' + (await page.$('#m2-list .m2-binned[data-id="test-glycogen-muscle-graphml"]') ? 'yes' : 'no') + '; in its group: ' + (await page.$('#m2-list .m2-map:not(.m2-binned)[data-id="test-glycogen-muscle-graphml"]') ? 'yes' : 'no'));
     await T.rec('Delete map (own map on GitHub)', function () { return T.menu('#m2-list .m2-map[data-id="' + mine + '"]', 'Delete map'); });
     console.log('   in Deleted: ' + (await page.$('#m2-list .m2-binned[data-id="' + mine + '"]') ? 'yes' : 'no'));
-    var openBin = async function () { var h = await page.$eval('#m2-list .m2-bin', function (h) { return h.classList.contains('m2-shut'); }).catch(function () { return false; }); if (h) { await page.click('#m2-list .m2-bin'); await page.waitForTimeout(300); } };
+    var openBin = async function () { var h = await page.$eval('#m2-list .m2-bin', function (h) { return h.classList.contains('m2-shut'); }).catch(function () { return false; }); if (h) { await page.click('#m2-list .m2-bin'); await settle(page, 300); } };
     await openBin();
     await T.rec('Restore (site map liver, deleted while up)', function () { return T.menu('#m2-list .m2-binned[data-id="test-glycogen-liver-graphml"]', 'Restore'); });
     console.log('   in Deleted: ' + (await page.$('#m2-list .m2-binned[data-id="test-glycogen-liver-graphml"]') ? 'yes' : 'no'));
     await openBin();
     await T.rec('Delete forever (site map liver)', function () { return T.menu('#m2-list .m2-binned[data-id="test-glycogen-liver-graphml"], #m2-list .m2-map[data-id="test-glycogen-liver-graphml"]', 'Delete forever'); });
     console.log('   listed: ' + (await page.$('#m2-list .m2-map[data-id="test-glycogen-liver-graphml"]') ? 'yes' : 'no'));
-    await T.rec('New folder', async function () { var r = await T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New folder'); if (r) return r; await page.waitForTimeout(300); await page.keyboard.type('Offline group'); await page.keyboard.press('Enter'); });
+    await T.rec('New folder', async function () { var r = await T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New folder'); if (r) return r; await settle(page, 300); await page.keyboard.type('Offline group'); await page.keyboard.press('Enter'); });
     await T.rec('Restore example maps', function () { return T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'Restore example maps'); }, 8000);
     await T.rec('Download as MINERVA zip (a CellDesigner site map)', async function () {
       var cd = await page.$('#m2-list .m2-map[data-id$="-celldesigner"]'); if (!cd) return 'no CellDesigner map';
@@ -190,12 +191,12 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       var r = await T.menu('#m2-list .m2-map[data-id="' + id + '"]', 'Download as MINERVA zip'); if (r) return r;
       return id + ': ' + (await dl);
     }, 2000);
-    await T.rec('Undo in the list (Cmd+Z, twice)', async function () { await T.list(); await page.click('#m2-list .m2-map >> nth=0'); await page.keyboard.press('Meta+z'); await page.waitForTimeout(1500); await page.keyboard.press('Meta+z'); });
+    await T.rec('Undo in the list (Cmd+Z, twice)', async function () { await T.list(); await page.click('#m2-list .m2-map >> nth=0'); await page.keyboard.press('Meta+z'); await settle(page, 1500); await page.keyboard.press('Meta+z'); });
 
     // editing a site map while GitHub is unreachable
-    await T.rec('Edit a site map (Glycolysis GraphML): a node made', async function () { await page.click('#m2-list .m2-map[data-id="test-glycolysis-graphml"]').catch(function () {}); await page.waitForTimeout(1500); await T.edit(); }, 9000);
+    await T.rec('Edit a site map (Glycolysis GraphML): a node made', async function () { await page.click('#m2-list .m2-map[data-id="test-glycolysis-graphml"]').catch(function () {}); await settle(page, 1500); await T.edit(); }, 9000);
     await T.rec('Another move on it', async function () { await T.edit(); }, 9000);
-    await T.rec('Edit window closed, another map opened', async function () { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800); await page.click('#m2-list .m2-map[data-id="test-glycogen-muscle-graphml"], #m2-list .m2-map >> nth=2'); }, 3000);
+    await T.rec('Edit window closed, another map opened', async function () { await page.click('.m2-ri[data-win="list"]'); await settle(page, 800); await page.click('#m2-list .m2-map[data-id="test-glycogen-muscle-graphml"], #m2-list .m2-map >> nth=2'); }, 3000);
     var leaving = [];
     page.once('dialog', function (d) { leaving.push(d.type()); });
     await T.rec('Page reloaded while GitHub is still unreachable (the moves not on GitHub)', async function () { await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); }, 5000);
@@ -216,34 +217,34 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     var S2 = await setup(true), T2 = await tools(S2), p2 = S2.page;
     await p2.goto(base, { waitUntil: 'load' }); await p2.evaluate(function () { localStorage.clear(); });
     await T2.load('test-glycolysis-graphml');
-    await T2.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await p2.waitForTimeout(3000);
+    await T2.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await settle(p2, 3000);
     var own = await T2.hash();
-    await T2.edit(); await p2.waitForTimeout(3000);
-    var fb = await M.chooseFolder(p2).then(function () { return true; }, function () { return false; }); await p2.waitForTimeout(3000);
-    await T2.edit(); await p2.waitForTimeout(3000);
+    await T2.edit(); await settle(p2, 3000);
+    var fb = await M.chooseFolder(p2).then(function () { return true; }, function () { return false; }); await settle(p2, 3000);
+    await T2.edit(); await settle(p2, 3000);
     console.log('setup: own map ' + own + ', folder chosen: ' + !!fb + '; folder: ' + (await T2.folder()).join(' '));
-    await p2.click('.m2-ri[data-win="list"]'); await p2.waitForTimeout(800);
+    await p2.click('.m2-ri[data-win="list"]'); await settle(p2, 800);
     await S2.ctx.setOffline(true); S2.net = 'down'; S2.offlineSite = true;
     console.log('\n--- browser offline from here ---');
-    await T2.rec('Edit own map: a node made', async function () { await p2.click('#m2-list .m2-map[data-id="' + own + '"]'); await p2.waitForTimeout(1000); await T2.edit(); }, 5000);
+    await T2.rec('Edit own map: a node made', async function () { await p2.click('#m2-list .m2-map[data-id="' + own + '"]'); await settle(p2, 1000); await T2.edit(); }, 5000);
     console.log('   folder: ' + (await T2.folder()).join(' '));
-    await p2.click('.m2-ri[data-win="list"]'); await p2.waitForTimeout(800);
+    await p2.click('.m2-ri[data-win="list"]'); await settle(p2, 800);
     await T2.rec('Rename own map', function () { return T2.rename('#m2-list .m2-map[data-id="' + own + '"]', 'Offline name'); });
     console.log('   folder: ' + (await T2.folder()).join(' '));
     await T2.rec('Make a copy (own map)', function () { return T2.menu('#m2-list .m2-map[data-id="' + own + '"]', 'Make a copy'); }, 5000);
-    await p2.click('.m2-ri[data-win="list"]').catch(function () {}); await p2.waitForTimeout(800);
+    await p2.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(p2, 800);
     await T2.rec('New SBGN-ML map', function () { return T2.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); }, 5000);
-    await p2.click('.m2-ri[data-win="list"]').catch(function () {}); await p2.waitForTimeout(800);
+    await p2.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(p2, 800);
     await T2.rec('Delete map (own)', function () { return T2.menu('#m2-list .m2-map[data-id="' + own + '"]', 'Delete map'); });
     console.log('   folder: ' + (await T2.folder()).join(' '));
     await T2.rec('Make a copy (a site map never opened in this page: Glycogen muscle GraphML)', function () { return T2.menu('#m2-list .m2-map[data-id="test-glycogen-muscle-graphml"]', 'Make a copy'); }, 6000);
-    await p2.click('.m2-ri[data-win="list"]').catch(function () {}); await p2.waitForTimeout(800);
+    await p2.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(p2, 800);
     await T2.rec('Open a site map never opened in this page (click on it)', async function () { var cd = await p2.$('#m2-list .m2-map[data-id$="-celldesigner"]'); await cd.click(); }, 5000);
     console.log('   picture shown: ' + (await p2.evaluate(function () { var i = document.querySelector('#m2-map img, #m2-view img, .m2-pic img'); return i ? (i.complete && i.naturalWidth > 0 ? 'yes' : 'broken') : 'no img'; })));
     await T2.rec('Edit that site map (no token: draft in this browser)', async function () { await T2.edit(); }, 6000);
     await T2.rec('Download as MINERVA zip (that map)', async function () {
       var id = await T2.hash(), dl = p2.waitForEvent('download', { timeout: 20000 }).then(function (d) { return 'downloaded ' + d.suggestedFilename(); }, function () { return 'no download'; });
-      await p2.click('.m2-ri[data-win="list"]').catch(function () {}); await p2.waitForTimeout(500);
+      await p2.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(p2, 500);
       var r = await T2.menu('#m2-list .m2-map[data-id="' + id + '"]', 'Download as MINERVA zip'); if (r) return r; return await dl;
     }, 2000);
     await T2.rec('Page reloaded while offline', async function () { await p2.reload({ waitUntil: 'load', timeout: 15000 }); }, 3000);
@@ -268,7 +269,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     S3.net = 'down';
     await T3.rec('Down: a second protein made', function () { return T3.edit('cd:PROTEIN'); }, 9000);
     await T3.rec('Down: a third', function () { return T3.edit('cd:PROTEIN'); }, 9000);
-    await T3.rec('Down: list opened, another map shown', async function () { await p3.click('.m2-ri[data-win="list"]'); await p3.waitForTimeout(800); await p3.click('#m2-list .m2-map[data-id="test-glycolysis-graphml"]'); }, 4000);
+    await T3.rec('Down: list opened, another map shown', async function () { await p3.click('.m2-ri[data-win="list"]'); await settle(p3, 800); await p3.click('#m2-list .m2-map[data-id="test-glycolysis-graphml"]'); }, 4000);
     var gone = [];
     p3.on('dialog', function (d) { gone.push(d.type()); });
     var reloadWarn = await p3.evaluate(function () { var e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
@@ -279,16 +280,16 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     await T3.rec('Up again, tab reloaded', async function () { await p3.reload({ waitUntil: 'load' }); await p3.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); }, 9000);
     var f1 = S3.files['maps/' + ID + '.xml'] || '';
     console.log('   on GitHub: ' + (f1.match(/<celldesigner:speciesAlias /g) || []).length + ' species aliases (before going down ' + n0 + ')');
-    await T3.rec('Up: the map opened for editing again', async function () { await p3.click('.m2-ri[data-win="list"]').catch(function () {}); await p3.waitForTimeout(500); await p3.click('#m2-list .m2-map[data-id="' + ID + '"]'); await p3.waitForTimeout(1500); if (!(await p3.$('#m2-editwin button[data-make]:visible'))) await p3.click('.m2-ri[data-win="edit"]'); await p3.waitForSelector('#m2-editwin button[data-make]', { state: 'visible', timeout: 30000 }); }, 4000);
+    await T3.rec('Up: the map opened for editing again', async function () { await p3.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(p3, 500); await p3.click('#m2-list .m2-map[data-id="' + ID + '"]'); await settle(p3, 1500); if (!(await p3.$('#m2-editwin button[data-make]:visible'))) await p3.click('.m2-ri[data-win="edit"]'); await p3.waitForSelector('#m2-editwin button[data-make]', { state: 'visible', timeout: 30000 }); }, 4000);
     console.log('   errors: ' + (S3.errs.join(' | ') || 'none'));
     // the same, but the editing not left: tab reloaded while the map is open in the editor
     S3.net = 'down';
     await T3.rec('Down again: a protein made, the map still open', function () { return T3.edit('cd:PROTEIN'); }, 9000);
     reloadWarn = await p3.evaluate(function () { var e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
     console.log('   the browser would ask before leaving now: ' + (reloadWarn ? 'yes' : 'no'));
-    await p3.reload({ waitUntil: 'load' }); await p3.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await p3.waitForTimeout(3000);
+    await p3.reload({ waitUntil: 'load' }); await p3.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(p3, 3000);
     S3.net = 'up';
-    await p3.reload({ waitUntil: 'load' }); await p3.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await p3.waitForTimeout(9000);
+    await p3.reload({ waitUntil: 'load' }); await p3.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(p3, 9000);
     var f2 = S3.files['maps/' + ID + '.xml'] || '';
     console.log('   after Leave page and back up: on GitHub ' + (f2.match(/<celldesigner:speciesAlias /g) || []).length + ' species aliases');
     console.log('   status: ' + (await T3.status()));

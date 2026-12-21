@@ -15,6 +15,7 @@
 //   node tests/sbgn-images-live.js [base address] [--local] [--data=<clone of the data repository>]   (--local: the editor and
 //   renderers of the working tree routed into the page; --data: the Newt file of case 8)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -46,17 +47,17 @@ var RED = png(300, 100, [220, 30, 30]), BLUE = png(60, 60, [30, 30, 220]);
   var drawn = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var i = g.querySelector('image'); return { img: i ? (i.getAttribute('href') || '').slice(0, 22) : null, text: !!g.querySelector('text') }; }).catch(function () { return null; }); };
   var select = async function (id, dx, dy) {
     await page.keyboard.press('Escape');
-    var r = await box(id); await page.mouse.click(r[0] + (dx || 6), r[1] + (dy || 6)); await page.waitForTimeout(500);
+    var r = await box(id); await page.mouse.click(r[0] + (dx || 6), r[1] + (dy || 6)); await settle(page, 500);
   };
   var menu = async function (x, y, item) {
-    await page.mouse.click(x, y, { button: 'right' }); await page.waitForTimeout(400);
+    await page.mouse.click(x, y, { button: 'right' }); await settle(page, 400);
     var it = await page.$('.m2-cx button:text-is("' + item + '")');
     if (!it) { var all = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); await page.keyboard.press('Escape'); return all; }
     return it;
   };
-  var choose = async function (trigger, file) { var ch = page.waitForEvent('filechooser'); await trigger(); await (await ch).setFiles(file); await page.waitForTimeout(2500); };
-  var undo = async function () { await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
-  var redo = async function () { await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1500); };
+  var choose = async function (trigger, file) { var ch = page.waitForEvent('filechooser'); await trigger(); await (await ch).setFiles(file); await settle(page, 2500); };
+  var undo = async function () { await page.keyboard.press('Control+z'); await settle(page, 1500); };
+  var redo = async function () { await page.keyboard.press('Control+Shift+z'); await settle(page, 1500); };
   var images = function (t) {   // glyph id -> href, from the file's image styles
     var out = {}, re = /<style\b[^>]*\bidList="([^"]*)"[^>]*>\s*<g>\s*<image\b[^>]*\bhref="([^"]*)"/g, m;
     while ((m = re.exec(t))) m[1].split(/\s+/).filter(Boolean).forEach(function (i) { out[i] = m[2]; });
@@ -75,7 +76,7 @@ var RED = png(300, 100, [220, 30, 30]), BLUE = png(60, 60, [30, 30, 220]);
   var enter = async function (hash) {   // the page opened anew
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     if (!(await page.$('#m2-editwin button[data-make="macromolecule"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="macromolecule"]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.waitForSelector('#m2-editwin button[data-make="macromolecule"]', { state: 'visible', timeout: 60000 }); await settle(page, 2500);
   };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
@@ -101,29 +102,29 @@ var RED = png(300, 100, [220, 30, 30]), BLUE = png(60, 60, [30, 30, 220]);
   // 2. Fit box to image
   var bb = function (t, id) { var m = new RegExp('<glyph [^>]*id="' + id + '"[^>]*>[\\s\\S]*?<bbox ([^>]*)>').exec(t); return m ? ['x', 'y', 'w', 'h'].map(function (k) { return +new RegExp('\\b' + k + '="([^"]+)"').exec(m[1])[1]; }) : null; };
   var r1 = await box(MM), it = await menu(r1[0] + 6, r1[1] + 6, 'Fit box to image');
-  if (Array.isArray(it)) ok('2. right-click: Fit box to image', false, it.join(' | ')); else { await it.click(); await page.waitForTimeout(2000); }
+  if (Array.isArray(it)) ok('2. right-click: Fit box to image', false, it.join(' | ')); else { await it.click(); await settle(page, 2000); }
   var a0 = bb(t2, MM), a1 = bb(await now(), MM);
   ok('2. Fit box to image: 3:1, width and centre kept', a1 && Math.abs(a1[2] - a0[2]) < 0.01 && Math.abs(a1[3] - a0[2] / 3) < 0.02 && Math.abs((a1[1] + a1[3] / 2) - (a0[1] + a0[3] / 2)) < 0.02, JSON.stringify([a0, a1]));
   await undo();
   ok('2. undone in one step, the image kept', JSON.stringify(bb(await now(), MM)) === JSON.stringify(a0) && images(await now())[MM] === 'glyphs/red-cell.png');
   // 3. a fill colour keeps the image
   await select(MM);
-  await page.fill('#m2-ed-fill', '#ffcc00'); await page.press('#m2-ed-fill', 'Enter'); await page.waitForTimeout(1500);
+  await page.fill('#m2-ed-fill', '#ffcc00'); await page.press('#m2-ed-fill', 'Enter'); await settle(page, 1500);
   var t3 = await now();
   ok('3. a fill colour set: written, the image kept', t3 !== t2 && /ffcc00/i.test(t3) && images(t3)[MM] === 'glyphs/red-cell.png' && !!(await drawn(MM)).img, JSON.stringify(images(t3)));
   await undo();
   // 4. a compartment by a drop; a complex's member takes none
-  await drop(CP, BLUE, 'blue.png', 'image/png'); await page.waitForTimeout(2500);
+  await drop(CP, BLUE, 'blue.png', 'image/png'); await settle(page, 2500);
   ok('4. a PNG dropped on a compartment', images(await now())[CP] === 'glyphs/blue.png' && /^data:image\/png/.test(((await drawn(CP)) || {}).img || ''), JSON.stringify(images(await now())));
   await select(MEM, 4, 4);
   var mrow = await page.$eval('.m2-ed-pnode tr[data-k="pic"]', function (r) { return !r.hidden && !r.closest('[hidden]'); }).catch(function () { return false; });
   ok('4. a complex\'s member: no Image row', !mrow);
-  var tm = await now(); await drop(MEM, BLUE, 'blue.png', 'image/png'); await page.waitForTimeout(1500);
+  var tm = await now(); await drop(MEM, BLUE, 'blue.png', 'image/png'); await settle(page, 1500);
   ok('4. a drop on a complex\'s member puts nothing on', !images(await now())[MEM] && !images(await now())[CX]);
   // 5. copy and paste
   await select(MM);
   var before = Object.keys(images(await now()));
-  await page.keyboard.press('Control+c'); await page.waitForTimeout(300); await page.keyboard.press('Control+v'); await page.waitForTimeout(2500);
+  await page.keyboard.press('Control+c'); await settle(page, 300); await page.keyboard.press('Control+v'); await settle(page, 2500);
   var t5 = await now(), after = images(t5), fresh = Object.keys(after).filter(function (i) { return before.indexOf(i) < 0; });
   ok('5. a pasted copy carries the image, in the same style', fresh.length === 1 && after[fresh[0]] === 'glyphs/red-cell.png' && new RegExp('idList="[^"]*\\b' + MM + '\\b[^"]*\\b' + fresh[0] + '\\b').test(t5), JSON.stringify(after));
   ok('5. the copy drawn with it', fresh.length === 1 && !!((await drawn(fresh[0])) || {}).img);
@@ -138,7 +139,7 @@ var RED = png(300, 100, [220, 30, 30]), BLUE = png(60, 60, [30, 30, 220]);
     if (!on) spot = [X, Y];
   }
   await page.keyboard.press('Escape');
-  await page.click('#m2-editwin button[data-make="macromolecule"]'); await page.mouse.click(spot[0], spot[1]); await page.waitForTimeout(1500);
+  await page.click('#m2-editwin button[data-make="macromolecule"]'); await page.mouse.click(spot[0], spot[1]); await settle(page, 1500);
   var made = (await page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (g) { return g.getAttribute('data-n'); }); })).filter(function (i) { return ns0.indexOf(i) < 0; })[0];
   if (made) {
     await select(made);
@@ -149,23 +150,23 @@ var RED = png(300, 100, [220, 30, 30]), BLUE = png(60, 60, [30, 30, 220]);
     await undo();
   } else ok('5b. a glyph made from the palette', false, JSON.stringify(spot));
   // 7 before 6: the page opened again, the image from this browser (read after the opening, then drawn again)
-  await page.waitForTimeout(6000);   // the editor's save to this browser
+  await settle(page, 6000);   // the editor's save to this browser
   await enter('test-srebp-sbgn');
-  await page.waitForTimeout(2500);
+  await settle(page, 2500);
   ok('7. opened again: the images drawn from this browser', images(await now())[MM] === 'glyphs/red-cell.png' && !!((await drawn(MM)) || {}).img && !!((await drawn(CP)) || {}).img, JSON.stringify(images(await now())));
   var pv = await box(MM);   // the macromolecule's place on screen, where view mode keeps the map
-  await page.keyboard.press('Escape'); await page.keyboard.press('e'); await page.waitForTimeout(3000);   // view mode: the picture left by the editor
+  await page.keyboard.press('Escape'); await page.keyboard.press('e'); await settle(page, 3000);   // view mode: the picture left by the editor
   var px = (await page.screenshot({ clip: { x: pv[0] + pv[2] / 2 - 2, y: pv[1] + pv[3] * 0.25, width: 4, height: 4 } }));
   var col = await page.evaluate(function (b64) { return new Promise(function (res) { var im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = 4; c.height = 4; var g = c.getContext('2d'); g.drawImage(im, 0, 0); res(Array.prototype.slice.call(g.getImageData(1, 1, 1, 1).data, 0, 3)); }; im.src = 'data:image/png;base64,' + b64; }); }, px.toString('base64'));
   var editing = await page.evaluate(function () { return document.querySelector('.m2').classList.contains('m2-editing'); });
   ok('7. view mode: the image shown (its red where the macromolecule is)', !editing && col[0] > 180 && col[1] < 90 && col[2] < 90, JSON.stringify([editing, col]));
-  await page.keyboard.press('e'); await page.waitForSelector('#m2-editwin button[data-make="macromolecule"]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2000);
+  await page.keyboard.press('e'); await page.waitForSelector('#m2-editwin button[data-make="macromolecule"]', { state: 'visible', timeout: 60000 }); await settle(page, 2000);
   // 6. Remove by the right-click, then by Properties
   var r6 = await box(MM), it6 = await menu(r6[0] + 6, r6[1] + 6, 'Remove image');
-  if (Array.isArray(it6)) ok('6. right-click: Remove image', false, it6.join(' | ')); else { await it6.click(); await page.waitForTimeout(1500); }
+  if (Array.isArray(it6)) ok('6. right-click: Remove image', false, it6.join(' | ')); else { await it6.click(); await settle(page, 1500); }
   ok('6. removed: drawn as its outline again', !images(await now())[MM] && !(await drawn(MM)).img);
   await select(CP, 3, 3);
-  await page.click('.m2-ed-pnode tr[data-k="pic"] .m2-ed-ppicoff'); await page.waitForTimeout(1500);
+  await page.click('.m2-ed-pnode tr[data-k="pic"] .m2-ed-ppicoff'); await settle(page, 1500);
   var t6 = await now();
   ok('6. the last one removed by Properties: no image style left, the extension as it came', !/<image\b/.test(t6) && ext(t6) === ext0, ext(t6).slice(-300));
   // 8. A file Newt wrote, with an image style whose file is kept nowhere, added by Add map from file: drawn as its
@@ -175,12 +176,12 @@ var RED = png(300, 100, [220, 30, 30]), BLUE = png(60, 60, [30, 30, 220]);
     var nf = path.join(data, 'test-maps', 'issues', 'newt', 'extension.newt-saved.sbgn'), nt = fs.readFileSync(nf, 'utf8'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sbgn-img-'));
     var file = path.join(dir, 'newt-image-missing.sbgn'); fs.writeFileSync(file, se.setImage(nt, ['g1'], 'glyphs/kept-nowhere.png', { DOMParser: DP }));
     await require('./lib/open-map.js').byFile(page, base, file);
-    for (var k = 0; k < 4 && !(await page.$('#m2-editwin button[data-make="macromolecule"]:visible')); k++) { await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(5000); }   // the map still opening: a click may come before the window takes it
-    await page.waitForSelector('#m2-editwin button[data-make="macromolecule"]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(3000);
+    for (var k = 0; k < 4 && !(await page.$('#m2-editwin button[data-make="macromolecule"]:visible')); k++) { await page.click('.m2-ri[data-win="edit"]'); await settle(page, 5000); }   // the map still opening: a click may come before the window takes it
+    await page.waitForSelector('#m2-editwin button[data-make="macromolecule"]', { state: 'visible', timeout: 60000 }); await settle(page, 3000);
     var said = (await M.list(page)).map(function (x) { return x.text; }).filter(function (x) { return /kept-nowhere\.png/.test(x); });
     ok('8. an image not found: drawn as its shape, said once', !(await drawn('g1')).img && said.length === 1 && /not found/.test(said[0]), JSON.stringify(said));
     await select('g1');
-    await page.click('.m2-ed-pnode tr[data-k="pic"] .m2-ed-ppicoff'); await page.waitForTimeout(1500);
+    await page.click('.m2-ed-pnode tr[data-k="pic"] .m2-ed-ppicoff'); await settle(page, 1500);
     var t8 = await now();
     ok('8. taken off: Newt\'s render information as Newt wrote it', !/<image\b/.test(t8) && own(t8) === own(nt) && own(nt).length > 0);
   } else console.log('(8. left out: no --data=<clone of the data repository>)');

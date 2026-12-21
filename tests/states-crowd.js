@@ -5,6 +5,7 @@
 // +10), at most one step per state variable added, never smaller; one undo takes back the icon and the growth together. No script error.
 //   node tests/states-crowd.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js'), OM = require('./lib/open-map.js');   // the acly map from the test set (kept-for-tests), as a person adds a file
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
@@ -19,20 +20,20 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var ids = function () { return page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); }); };
   var rect = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }); };
-  var esc = async function () { for (var n = 0; n < 3; n++) { await page.keyboard.press('Escape'); await page.waitForTimeout(80); } };
+  var esc = async function () { for (var n = 0; n < 3; n++) { await page.keyboard.press('Escape'); await settle(page, 80); } };
   var menuPick = async function (P, label) {
-    await esc(); await page.mouse.click(P[0], P[1], { button: 'right' }); await page.waitForTimeout(300);
+    await esc(); await page.mouse.click(P[0], P[1], { button: 'right' }); await settle(page, 300);
     var l = await page.$$eval('.m2-cx button', function (q) { return q.map(function (x) { return x.textContent; }); });
     if (l.indexOf(label) < 0) return false;
-    await page.click('.m2-cx button:text-is("' + label + '")'); await page.waitForTimeout(700); return true;
+    await page.click('.m2-cx button:text-is("' + label + '")'); await settle(page, 700); return true;
   };
   var open = async function (hash, make) {
-    await page.goto(await OM.url(page, base + '#' + hash), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);   // edit mode kept over a reload: not toggled off
+    await page.goto(await OM.url(page, base + '#' + hash), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 2500);   // edit mode kept over a reload: not toggled off
     if (!(await page.$('#m2-editwin button[data-make="' + make + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="' + make + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForSelector('#m2-editwin button[data-make="' + make + '"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   };
   var place = async function (make, x, y) {
-    var a0 = await ids(); await page.click('#m2-editwin button[data-make="' + make + '"]'); await page.mouse.click(x, y); await page.waitForTimeout(900); await esc();
+    var a0 = await ids(); await page.click('#m2-editwin button[data-make="' + make + '"]'); await page.mouse.click(x, y); await settle(page, 900); await esc();
     return (await ids()).filter(function (i) { return a0.indexOf(i) < 0; })[0];
   };
   // the glyph's box and its icons' boxes from the file as written now (SBGN-ML: bbox; CellDesigner: bounds, angles drawn
@@ -79,7 +80,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
       if (adds[k][1] != null) {
         if (await page.$('input.m2-ed-type')) { await page.fill('input.m2-ed-type', adds[k][1]); await page.press('input.m2-ed-type', 'Enter'); }
         else await page.keyboard.press('Enter');   // a CellDesigner unit's window: its first choice written
-        await page.waitForTimeout(800);
+        await settle(page, 800);
       }
       await esc();
       var S = await state(id, cd), A = apart(S);
@@ -95,7 +96,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     ok(label + ': at most one step per state variable added (' + most + ')', most <= 1);
     if (process.env.SHOW) console.log(JSON.stringify(prev));
     ok(label + ': grown past the first steps (' + prev.box[2] + ' by ' + prev.box[3] + ')', prev.box[2] > W0 && prev.box[3] > H0);
-    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await page.waitForTimeout(900);
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await settle(page, 900);
     var U = await state(id, cd);
     return [prev, U];
   };

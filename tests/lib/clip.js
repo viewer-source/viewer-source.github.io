@@ -5,6 +5,7 @@
 // when the Paste item is greyed (nothing can go there); the menu is closed in both of these cases.
 //   var clip = require('./lib/clip.js');
 //   await clip.cutPaste(page, '#m2-list .m2-map[data-id="x"]', 'Outer/Mid');
+var settle = require('./settle.js');   // waits for the page's pending work, the fixed time its limit
 async function pick(page, label) {   // the open menu's item whose name is label (or starts with label + ' ', e.g. Cut 3 maps)
   var hit = await page.evaluateHandle(function (n) {
     var bs = document.querySelectorAll('.m2-cx[role="menu"]'), box = bs[0];
@@ -25,7 +26,7 @@ async function openTo(page, g) {   // every group above g opened, so g's heading
   for (var i = 1; i < parts.length; i++) {
     var a = parts.slice(0, i).join('/'), h = await page.$(headSel(a));
     if (h && await h.evaluate(function (x) { return x.classList.contains('m2-shut'); })) {
-      var arrow = await h.$('.m2-gx'); await (arrow || h).click(); await page.waitForTimeout(400);
+      var arrow = await h.$('.m2-gx'); await (arrow || h).click(); await settle(page, 400);
     }
   }
 }
@@ -39,16 +40,16 @@ async function pasteAt(page, to) {   // the right-click menu where a paste into 
       box.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: Math.round(r.left + 8), clientY: Math.round(r.bottom - 4) }));
     });
   }
-  await page.waitForTimeout(300);
+  await settle(page, 300);
 }
 async function cut(page, from) {
-  await page.click(from, { button: 'right' }); await page.waitForTimeout(300);
+  await page.click(from, { button: 'right' }); await settle(page, 300);
   return pick(page, 'Cut');
 }
 async function paste(page, to, wait) {
   await pasteAt(page, to);
   var r = await pick(page, 'Paste');
-  if (r === true) await page.waitForTimeout(wait == null ? 2500 : wait);
+  if (r === true) await settle(page, wait == null ? 2500 : wait);
   return r;
 }
 async function cutPaste(page, from, to, wait) {

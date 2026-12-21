@@ -27,6 +27,7 @@
 //   No script error.
 //   node tests/list-places.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -142,19 +143,19 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   };
   var page = await mk();
   var listUp = async function (p) { p = p || page; if (!(await p.$('#m2-list .m2-map:visible'))) await p.click('.m2-ri[data-win="list"]'); await p.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
-  var reload = async function (h, p) { p = p || page; await p.goto('about:blank'); await p.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await p.waitForTimeout(6000); await listUp(p); };
+  var reload = async function (h, p) { p = p || page; await p.goto('about:blank'); await p.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await settle(p, 6000); await listUp(p); };
   var load = async function (h) { start(); await page.evaluate(function () { ['atlas-bin-pending', 'atlas-gh-groups', 'atlas-places', 'atlas-space-last'].forEach(function (k) { localStorage.removeItem(k); }); }).catch(function () {}); await reload(h); };
   var tab = function (p) { return (p || page).evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'); return t ? t.getAttribute('data-space') : ''; }); };
-  var toTab = async function (s, p) { p = p || page; if ((await tab(p)) !== s) { await p.click('.m2-space-sw [data-space="' + s + '"]'); await p.waitForTimeout(2000); } };
+  var toTab = async function (s, p) { p = p || page; if ((await tab(p)) !== s) { await p.click('.m2-space-sw [data-space="' + s + '"]'); await settle(p, 2000); } };
   var choose = async function (sel, item, p) {
-    p = p || page; var x = await p.$(sel); if (!x) return false; await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await p.waitForTimeout(300);
-    var r = await clip.pick(p, item); await p.waitForTimeout(600); return r === true;
+    p = p || page; var x = await p.$(sel); if (!x) return false; await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(p, 300);
+    var r = await clip.pick(p, item); await settle(p, 600); return r === true;
   };
   var H = function (g) { return '#m2-list .m2-group:not(.m2-bin)[data-group=' + JSON.stringify(g) + ']'; };
   var R = function (id) { return '#m2-list .m2-map:not(.m2-binned)[data-id="' + id + '"]'; };
   var heads = function () { return page.$$eval('#m2-list .m2-group:not(.m2-bin):not(.m2-link-group)', function (l) { return l.map(function (x) { return x.getAttribute('data-group'); }); }); };
   var drawn = function (g, p) { return (p || page).$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (x) { return (x.getAttribute('data-group') || '') === g; }).map(function (x) { return x.getAttribute('data-id'); }); }, g); };
-  var undo = async function () { await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(3500); };
+  var undo = async function () { await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await settle(page, 3500); };
   var rows = function () { return PL.parse(D.files['places.tsv'] || ''); };
   var row = function (space, kind, id) { return rows().rows.filter(function (r) { return r.kind === kind && r.id === id && r.space === space; })[0] || null; };
   var W = function (id) { return row('website', 'map', id) || {}; }, G = function (id) { return row('github', 'map', id) || {}; };
@@ -171,7 +172,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   await load(CASQ);
   ok('1. setup: the Website tab', (await tab()) === 'site', await tab());
   var hs = await heads();
-  for (var w1 = 0; w1 < 10 && !(hs.indexOf('Empty') >= 0 && hs.indexOf('Empty') < hs.indexOf('Folder A')); w1++) { await page.waitForTimeout(1000); hs = await heads(); }   // the first drawing may come before places.tsv is read
+  for (var w1 = 0; w1 < 10 && !(hs.indexOf('Empty') >= 0 && hs.indexOf('Empty') < hs.indexOf('Folder A')); w1++) { await settle(page, 1000); hs = await heads(); }   // the first drawing may come before places.tsv is read
   ok('1. Website: Empty, Folder A, Second (the file\'s order, the empty folder in its place)', hs.indexOf('Empty') >= 0 && hs.indexOf('Empty') < hs.indexOf('Folder A') && hs.indexOf('Folder A') < hs.indexOf('Second'), hs.join(' / '));
   var d = await drawn('Folder A');
   ok('1. Website: Folder A holds the public version, the CaSQ model, the SBGN-ML copy', d.join(',') === [PUB, CASQ, SB].join(','), d.join(','));
@@ -217,22 +218,22 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
 
   // 6. Delete map on the SBGN-ML copy (Website) and on lp-c2 (GitHub), each undone
   await toTab('site');
-  ok('6. Delete map on the SBGN-ML copy', await choose(R(SB), 'Delete map')); await page.waitForTimeout(4000);
+  ok('6. Delete map on the SBGN-ML copy', await choose(R(SB), 'Delete map')); await settle(page, 4000);
   ok('6. its rows dated', !!W(SB).deleted && !!G(SB).deleted, at(W(SB)) + ' ' + at(G(SB)));
   await undo();
   ok('6. Cmd+Z: cleared', !W(SB).deleted && !G(SB).deleted, at(W(SB)) + ' ' + at(G(SB)));
   await toTab('mine');
-  ok('6. Delete map on lp-c2', await choose(R(C2), 'Delete map')); await page.waitForTimeout(4000);
+  ok('6. Delete map on lp-c2', await choose(R(C2), 'Delete map')); await settle(page, 4000);
   ok('6. its github row dated', !!G(C2).deleted, at(G(C2)));
   await undo();
   ok('6. Cmd+Z: cleared', !G(C2).deleted, at(G(C2)));
 
   // 7. Publish lp-gm: its website row at the end of the website's Folder A
   await toTab('mine');
-  ok('7. Publish on lp-gm', await choose(R(GM), 'Publish')); await page.waitForTimeout(5000);
+  ok('7. Publish on lp-gm', await choose(R(GM), 'Publish')); await settle(page, 5000);
   var wg = W(GM), last = rows().rows.filter(function (r) { return r.space === 'website' && r.kind === 'map' && r.folder === WA && !r.deleted; }).sort(function (x, y) { return y.position - x.position; })[0];
   ok('7. its website row last in Folder A', wg.folder === WA && last && last.id === GM, D.files['places.tsv']);
-  await undo(); await page.waitForTimeout(2000);
+  await undo(); await settle(page, 2000);
   ok('7. Cmd+Z: its website row gone', !row('website', 'map', GM), D.files['places.tsv']);
 
   // 8. Second dragged above Folder A in the Website tab
@@ -242,7 +243,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
     await hb.scrollIntoViewIfNeeded();
     var bb = await hb.boundingBox(), ab = await ha.boundingBox();
     await page.mouse.move(bb.x + 40, bb.y + bb.height / 2); await page.mouse.down();
-    await page.mouse.move(bb.x + 40, ab.y + 4, { steps: 12 }); await page.mouse.move(ab.x + 40, ab.y + 2, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(4000);
+    await page.mouse.move(bb.x + 40, ab.y + 4, { steps: 12 }); await page.mouse.move(ab.x + 40, ab.y + 2, { steps: 4 }); await page.mouse.up(); await settle(page, 4000);
   }
   var ps = row('website', 'folder', WS) || {}, pa = row('website', 'folder', WA) || {};
   ok('8. Second before Folder A in the file', ps.position < pa.position, D.files['places.tsv']);
@@ -254,7 +255,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   await toTab('mine');
   var page2 = await mk(); await reload(C2, page2); await toTab('mine', page2);
   var r9 = await Promise.all([clip.cutPaste(page, R(GM), 'Other', 6000), clip.cutPaste(page2, R(C2), 'Other', 6000)]);
-  await page.waitForTimeout(4000);
+  await settle(page, 4000);
   ok('9. both moves made', r9[0] === true && r9[1] === true, r9.join());
   ok('9. both in Other in the file', G(GM).folder === FO && G(C2).folder === FO, at(G(GM)) + ' ' + at(G(C2)));
   await page2.context().close();
@@ -267,22 +268,22 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   d = await drawn('Other');
   ok('10. the list shows it, the file unchanged', d.indexOf(CD) >= 0 && D.files['places.tsv'] === before, d.join(','));
   D.down = false; await page.context().setOffline(false);
-  for (var k = 0; k < 25 && G(CD).folder !== FO; k++) await page.waitForTimeout(2000);
+  for (var k = 0; k < 25 && G(CD).folder !== FO; k++) await settle(page, 2000);
   ok('10. back online: the file has it', G(CD).folder === FO, at(G(CD)));
 
   // 12. Deleted read from places.tsv's deleted column: kept after a reload, Restore, Delete forever (no page, no maps/deleted.json)
   await reload(CD); await toTab('mine');
   var bins = function () { return page.$$eval('#m2-list .m2-binned', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
-  var binOpen = async function () { var h = await page.$('#m2-list .m2-bin.m2-shut'); if (h) { await h.click(); await page.waitForTimeout(400); } };
-  ok('12. Delete map on lp-c2 and on the SBGN-ML copy', (await choose(R(C2), 'Delete map')) && (await toTab('site'), await choose(R(SB), 'Delete map'))); await page.waitForTimeout(4000);
+  var binOpen = async function () { var h = await page.$('#m2-list .m2-bin.m2-shut'); if (h) { await h.click(); await settle(page, 400); } };
+  ok('12. Delete map on lp-c2 and on the SBGN-ML copy', (await choose(R(C2), 'Delete map')) && (await toTab('site'), await choose(R(SB), 'Delete map'))); await settle(page, 4000);
   await reload(CD); await toTab('mine'); await binOpen();
   var bn = await bins();
   ok('12. after a reload: both in Deleted, from the file', !!G(C2).deleted && !!G(SB).deleted && bn.indexOf(C2) >= 0 && bn.indexOf(SB) >= 0 && !(await page.$(R(C2))), bn.join(','));
-  ok('12. Restore on lp-c2', await choose('#m2-list .m2-binned[data-id="' + C2 + '"]', 'Restore')); await page.waitForTimeout(3000);
+  ok('12. Restore on lp-c2', await choose('#m2-list .m2-binned[data-id="' + C2 + '"]', 'Restore')); await settle(page, 3000);
   await reload(CD); await toTab('mine');
   ok('12. after a reload: lp-c2 listed again, its row clear', !G(C2).deleted && !!(await page.$(R(C2))), at(G(C2)));
   await binOpen();
-  ok('12. Delete forever on the SBGN-ML copy', await choose('#m2-list .m2-binned[data-id="' + SB + '"]', 'Delete forever')); await page.waitForTimeout(4000);
+  ok('12. Delete forever on the SBGN-ML copy', await choose('#m2-list .m2-binned[data-id="' + SB + '"]', 'Delete forever')); await settle(page, 4000);
   ok('12. its rows say forever', G(SB).deleted === 'forever', at(G(SB)));
   await reload(CD); await toTab('mine'); await binOpen();
   var gone = (await bins()).indexOf(SB) < 0 && !(await page.$(R(SB)));

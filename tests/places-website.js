@@ -17,6 +17,7 @@
 //   No script error.
 //   node tests/places-website.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -104,19 +105,19 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
     return page;
   };
   var page = await mk();
-  var load = async function (h) { start(); await page.evaluate(function () { localStorage.removeItem('atlas-bin-pending'); localStorage.removeItem('atlas-gh-groups'); localStorage.removeItem('atlas-places'); }).catch(function () {}); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await page.waitForTimeout(6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
+  var load = async function (h) { start(); await page.evaluate(function () { localStorage.removeItem('atlas-bin-pending'); localStorage.removeItem('atlas-gh-groups'); localStorage.removeItem('atlas-places'); }).catch(function () {}); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await settle(page, 6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var tab = function () { return page.evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'); return t ? t.getAttribute('data-space') : ''; }); };
-  var toTab = async function (s) { if ((await tab()) !== s) { await page.click('.m2-space-sw [data-space="' + s + '"]'); await page.waitForTimeout(2000); } };
+  var toTab = async function (s) { if ((await tab()) !== s) { await page.click('.m2-space-sw [data-space="' + s + '"]'); await settle(page, 2000); } };
   var labels = function () { return page.$$eval('.m2-cx[role="menu"] > button', function (l) { return l.map(function (x) { return x.firstChild ? x.firstChild.textContent.trim() : ''; }); }); };
   var menuOf = async function (sel) {   // the labels of the menu of sel ('' the empty space); the menu closed after
-    if (sel) { var x = await page.$(sel); if (!x) return null; await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300); }
+    if (sel) { var x = await page.$(sel); if (!x) return null; await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300); }
     else await clip.menuOn(page, '');
-    var l = await labels(); await page.keyboard.press('Escape'); await page.waitForTimeout(200); return l;
+    var l = await labels(); await page.keyboard.press('Escape'); await settle(page, 200); return l;
   };
   var choose = async function (sel, item) {   // item chosen on sel's menu ('' the empty space)
-    if (sel) { var x = await page.$(sel); if (!x) return false; await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300); }
+    if (sel) { var x = await page.$(sel); if (!x) return false; await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300); }
     else await clip.menuOn(page, '');
-    var r = await clip.pick(page, item); await page.waitForTimeout(600); return r === true;
+    var r = await clip.pick(page, item); await settle(page, 600); return r === true;
   };
   var H = function (g) { return '#m2-list .m2-group:not(.m2-bin)[data-group=' + JSON.stringify(g) + ']'; };
   var R = function (id) { return '#m2-list .m2-map:not(.m2-binned)[data-id="' + id + '"]'; };
@@ -126,7 +127,7 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
   var gj = function () { try { return JSON.parse(D.files['maps/groups.json'] || '{}'); } catch (e) { return {}; } };
   var mdOf = function (i) { return D.files['maps/' + W[i] + '.md'] || ''; };
   var orderOf = function (i) { var x = mdOf(i).match(/\norder: (-?\d+)/); return x ? +x[1] : null; };
-  var undo = async function (redo) { await page.mouse.click(800, 600); await page.keyboard.press(mod + (redo ? '+Shift+z' : '+z')); await page.waitForTimeout(3000); };
+  var undo = async function (redo) { await page.mouse.click(800, 600); await page.keyboard.press(mod + (redo ? '+Shift+z' : '+z')); await settle(page, 3000); };
   var has = function (l, k) { return !!l && l.indexOf(k) >= 0; };
 
   var rows = function () { return PL.parse(D.files['places.tsv'] || ''); };
@@ -167,7 +168,7 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
   // 3. New folder in Website
   var gj0 = D.files['maps/groups.json'] || '';
   ok('3. New folder on the empty space', await choose('', 'New folder'));
-  await page.keyboard.type('Web new'); await page.keyboard.press('Enter'); await page.waitForTimeout(3000);
+  await page.keyboard.type('Web new'); await page.keyboard.press('Enter'); await settle(page, 3000);
   var wn = rows().rows.filter(function (r) { return r.kind === 'folder' && r.name === 'Web new'; });
   ok('3. a website folder row Web new', wn.length === 1 && wn[0].space === 'website' && /^[0-9a-z]{6}$/.test(wn[0].id), JSON.stringify(wn));
   ok('3. drawn, groups.json not written', !!(await page.$(H('Web new'))) && (D.files['maps/groups.json'] || '') === gj0);
@@ -176,7 +177,7 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
 
   // 4. Rename Second
   ok('4. Rename folder on Second', await choose(H('Second'), 'Rename folder'));
-  await page.keyboard.press(mod + '+a'); await page.keyboard.type('Renamed'); await page.keyboard.press('Enter'); await page.waitForTimeout(3000);
+  await page.keyboard.press(mod + '+a'); await page.keyboard.type('Renamed'); await page.keyboard.press('Enter'); await settle(page, 3000);
   var ws = wrow('folder', FS);
   ok('4. the same ID, named Renamed', !!ws && ws.name === 'Renamed' && !!(await page.$(H('Renamed'))), JSON.stringify(ws));
   await undo();
@@ -185,11 +186,11 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
   ok('2 to 4. no page of a map written', mds() === md0);
 
   // 5. Delete map on A in Website
-  ok('5. Delete map on A', await choose(R(P[0]), 'Delete map')); await page.waitForTimeout(4000);
+  ok('5. Delete map on A', await choose(R(P[0]), 'Delete map')); await settle(page, 4000);
   var wa = wrow('map', W[0]), ga = grow('map', W[0]);
   ok('5. A\'s rows dated in both tabs', !!wa && !!wa.deleted && !!ga && !!ga.deleted, JSON.stringify([wa, ga]));
   ok('5. Folder A kept (B in it)', !wrow('folder', FW).deleted && !!(await page.$(H('Folder A'))));
-  await undo(); await page.waitForTimeout(2000);
+  await undo(); await settle(page, 2000);
   wa = wrow('map', W[0]); ga = grow('map', W[0]);
   ok('5. Cmd+Z: the dates cleared', !wa.deleted && !ga.deleted, JSON.stringify([wa, ga]));
 
@@ -202,9 +203,9 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
 
   // 6. Unpublish B in GitHub
   await toTab('mine');
-  ok('6. Unpublish on B', await choose(R(W[1]), 'Unpublish')); await page.waitForTimeout(4000);
+  ok('6. Unpublish on B', await choose(R(W[1]), 'Unpublish')); await settle(page, 4000);
   ok('6. B\'s website row out', !wrow('map', W[1]) && !!grow('map', W[1]), D.files['places.tsv']);
-  await undo(); await page.waitForTimeout(2000);
+  await undo(); await settle(page, 2000);
   ok('6. Cmd+Z: back', !!wrow('map', W[1]), D.files['places.tsv']);
   await toTab('site');
 
@@ -217,7 +218,7 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
     var vc = await b.newContext({ viewport: { width: 1400, height: 900 } }), vp = await vc.newPage();
     await vp.route('**/index.json*', async function (route) { var r = await route.fetch(), l = await r.json(); var x = extra.map(function (e) { return Object.assign({}, e, { folderIds: [FW] }); }); return route.fulfill({ response: r, contentType: 'application/json', body: JSON.stringify(l.concat(x)) }); });
     if (local) { var ed2 = require('./editor-now.js')(here), hk = viewerHunks(); await vp.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed2 }); }); await vp.route(function (u) { return u.href.split('#')[0].split('?')[0] === base.split('#')[0]; }, async function (r) { var res = await r.fetch(), t = await res.text(); hk.forEach(function (h) { t = t.replace(h[0], function () { return h[1]; }); }); r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); }); }
-    await vp.goto(await mapAddr.url(base + Q + '#' + FW), { waitUntil: 'load' }); await vp.waitForTimeout(6000);
+    await vp.goto(await mapAddr.url(base + Q + '#' + FW), { waitUntil: 'load' }); await settle(vp, 6000);
     var h = await vp.evaluate(function () { return location.hash; });
     ok('7. a visitor opening it: a map of Folder A shown', h.indexOf(P[0]) >= 0 || h.indexOf(P[1]) >= 0, h);
     await vc.close();
@@ -225,7 +226,7 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
 
   // 8. Delete folder on the empty Second
   var md1 = mds();
-  ok('8. Delete folder on Second', await choose(H('Second'), 'Delete folder')); await page.waitForTimeout(3000);
+  ok('8. Delete folder on Second', await choose(H('Second'), 'Delete folder')); await settle(page, 3000);
   ok('8. its row dropped', !wrow('folder', FS) && !(await page.$(H('Second'))), D.files['places.tsv']);
   await undo();
   ok('8. Cmd+Z: back with its ID', !!wrow('folder', FS) && !!(await page.$(H('Second'))), D.files['places.tsv']);

@@ -17,6 +17,7 @@
 // --local: the editor and the viewer of the working tree routed into the live page (the page's changes since REV,
 // default HEAD), as tests/website-delete-next.js
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -93,19 +94,19 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
     return page;
   };
   var page = await mk();
-  var load = async function (h) { start(); await page.evaluate(function () { localStorage.removeItem('atlas-bin-pending'); localStorage.removeItem('atlas-gh-groups'); }).catch(function () {}); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await page.waitForTimeout(6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
+  var load = async function (h) { start(); await page.evaluate(function () { localStorage.removeItem('atlas-bin-pending'); localStorage.removeItem('atlas-gh-groups'); }).catch(function () {}); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await settle(page, 6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var tab = function () { return page.evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'); return t ? t.getAttribute('data-space') : ''; }); };
-  var toTab = async function (s) { if ((await tab()) !== s) { await page.click('.m2-space-sw [data-space="' + s + '"]'); await page.waitForTimeout(2000); } };
+  var toTab = async function (s) { if ((await tab()) !== s) { await page.click('.m2-space-sw [data-space="' + s + '"]'); await settle(page, 2000); } };
   var labels = function () { return page.$$eval('.m2-cx[role="menu"] > button', function (l) { return l.map(function (x) { return x.firstChild ? x.firstChild.textContent.trim() : ''; }); }); };
   var menuOf = async function (sel) {   // the labels of the menu of sel ('' the empty space); the menu closed after
-    if (sel) { var x = await page.$(sel); if (!x) return null; await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300); }
+    if (sel) { var x = await page.$(sel); if (!x) return null; await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300); }
     else await clip.menuOn(page, '');
-    var l = await labels(); await page.keyboard.press('Escape'); await page.waitForTimeout(200); return l;
+    var l = await labels(); await page.keyboard.press('Escape'); await settle(page, 200); return l;
   };
   var choose = async function (sel, item) {   // item chosen on sel's menu ('' the empty space)
-    if (sel) { var x = await page.$(sel); if (!x) return false; await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300); }
+    if (sel) { var x = await page.$(sel); if (!x) return false; await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300); }
     else await clip.menuOn(page, '');
-    var r = await clip.pick(page, item); await page.waitForTimeout(600); return r === true;
+    var r = await clip.pick(page, item); await settle(page, 600); return r === true;
   };
   var H = function (g) { return '#m2-list .m2-group:not(.m2-bin)[data-group=' + JSON.stringify(g) + ']'; };
   var R = function (id) { return '#m2-list .m2-map:not(.m2-binned)[data-id="' + id + '"]'; };
@@ -115,7 +116,7 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   var gj = function () { try { return JSON.parse(D.files['maps/groups.json'] || '{}'); } catch (e) { return {}; } };
   var mdOf = function (i) { return D.files['maps/' + W[i] + '.md'] || ''; };
   var orderOf = function (i) { var x = mdOf(i).match(/\norder: (-?\d+)/); return x ? +x[1] : null; };
-  var undo = async function (redo) { await page.mouse.click(800, 600); await page.keyboard.press(mod + (redo ? '+Shift+z' : '+z')); await page.waitForTimeout(3000); };
+  var undo = async function (redo) { await page.mouse.click(800, 600); await page.keyboard.press(mod + (redo ? '+Shift+z' : '+z')); await settle(page, 3000); };
   var has = function (l, k) { return !!l && l.indexOf(k) >= 0; };
 
   // 1. the menus
@@ -134,21 +135,21 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   ok('1. GitHub, a heading: New folder and New folder inside', has(m, 'New folder') && has(m, 'New folder inside'), String(m));
   m = await menuOf(R(W[2]));
   ok('1. GitHub, a row: New folder', has(m, 'New folder'), String(m));
-  ok('1. setup: Delete map on C', await choose(R(W[2]), 'Delete map')); await page.waitForTimeout(5000);
+  ok('1. setup: Delete map on C', await choose(R(W[2]), 'Delete map')); await settle(page, 5000);
   var bh = await page.$('#m2-list .m2-group.m2-bin');
-  if (bh && await bh.evaluate(function (x) { return x.classList.contains('m2-shut'); })) { var ar = await bh.$('.m2-gx'); await (ar || bh).click(); await page.waitForTimeout(500); }
+  if (bh && await bh.evaluate(function (x) { return x.classList.contains('m2-shut'); })) { var ar = await bh.$('.m2-gx'); await (ar || bh).click(); await settle(page, 500); }
   m = await menuOf('#m2-list .m2-group.m2-bin');
   ok('1. Deleted\'s heading: no New folder', !!m && !has(m, 'New folder'), String(m));
   m = await menuOf('#m2-list .m2-map.m2-binned[data-id="' + W[2] + '"]');
   ok('1. a map in Deleted: no New folder', !!m && !has(m, 'New folder'), String(m));
-  ok('1. setup: C restored', await choose('#m2-list .m2-map.m2-binned[data-id="' + W[2] + '"]', 'Restore')); await page.waitForTimeout(5000);
+  ok('1. setup: C restored', await choose('#m2-list .m2-map.m2-binned[data-id="' + W[2] + '"]', 'Restore')); await settle(page, 5000);
 
   // 2. GitHub tab, from a map row
   await load(W[2]); await toTab('mine');
   ok('2. New folder on C\'s row', await choose(R(W[2]), 'New folder'));
   var f = await field(), th = await topHeads();
   ok('2. the field, at the bottom of the top level, in sight', !!f && f.value === 'New folder' && f.seen && th[th.length - 1] === '[New folder]', JSON.stringify(f) + ' ' + th.join(' / '));
-  await page.keyboard.type('GH new'); await page.keyboard.press('Enter'); await page.waitForTimeout(4000);
+  await page.keyboard.type('GH new'); await page.keyboard.press('Enter'); await settle(page, 4000);
   th = await topHeads();
   var gs = gj().groups || [];
   ok('2. GH new the last folder', th[th.length - 1] === 'GH new', th.join(' / '));
@@ -164,7 +165,7 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   ok('3. New folder on the empty space', await choose('', 'New folder'));
   f = await field(); th = await topHeads();
   ok('3. the field, at the bottom of the top level, in sight', !!f && f.value === 'New folder' && f.seen && th[th.length - 1] === '[New folder]', JSON.stringify(f) + ' ' + th.join(' / '));
-  await page.keyboard.type('Web new'); await page.keyboard.press('Enter'); await page.waitForTimeout(4000);
+  await page.keyboard.type('Web new'); await page.keyboard.press('Enter'); await settle(page, 4000);
   th = await topHeads();
   ok('3. Web new the last folder of the Website tab, No maps yet', th[th.length - 1] === 'Web new' && !!(await page.$('#m2-list .m2-empty[data-group="Web new"]')), th.join(' / '));
   ok('3. groups.json: Web new in web, not in groups', has(gj().web, 'Web new') && !has(gj().groups, 'Web new'), JSON.stringify(gj()));
@@ -192,13 +193,13 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   ok('6. New folder inside on Folder A', await choose(H('Folder A'), 'New folder inside'));
   f = await field();
   ok('6. the field open', !!f && f.value === 'New folder', JSON.stringify(f));
-  await page.keyboard.type('Inner'); await page.keyboard.press('Enter'); await page.waitForTimeout(4000);
+  await page.keyboard.type('Inner'); await page.keyboard.press('Enter'); await settle(page, 4000);
   var hs = await heads();
   ok('6. Folder A/Inner first inside Folder A', hs.indexOf('Folder A/Inner') === hs.indexOf('Folder A') + 1, hs.join(' / '));
   ok('6. in web', has(gj().web, 'Folder A/Inner'), JSON.stringify(gj()));
 
   // 7. Delete folder on it
-  ok('7. Delete folder on Folder A/Inner', await choose(H('Folder A/Inner'), 'Delete folder')); await page.waitForTimeout(4000);
+  ok('7. Delete folder on Folder A/Inner', await choose(H('Folder A/Inner'), 'Delete folder')); await settle(page, 4000);
   ok('7. gone, out of web', !(await page.$(H('Folder A/Inner'))) && !has(gj().web, 'Folder A/Inner'), JSON.stringify(gj()));
   await undo();
   ok('7. Cmd+Z: back', !!(await page.$(H('Folder A/Inner'))) && has(gj().web, 'Folder A/Inner'), JSON.stringify(gj()));

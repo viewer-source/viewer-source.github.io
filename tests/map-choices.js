@@ -5,6 +5,7 @@
 // The SBGN-ML colour test is a file of the test set, added by Add map from file before the test starts.
 //   node tests/map-choices.js [base address] [viewer folder: its editor served in place of the page's] --data=<clone of the data repository>
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var chromium = require('playwright').chromium, fs = require('fs'), path = require('path'), OM = require('./lib/open-map.js'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -26,14 +27,14 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await page.click('.m2-ri[data-win="edit"]');
   var F = '#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd', S = '#m2-editwin .m2-ed-pmap tr[data-k="style"] .m2-ed-pdd';
-  await page.waitForSelector(F, { state: 'visible', timeout: 30000 }); await page.waitForTimeout(2000);
+  await page.waitForSelector(F, { state: 'visible', timeout: 30000 }); await settle(page, 2000);
   var val = function (sel) { return page.$eval(sel, function (e) { return e.firstChild.textContent; }); };
   var open = async function (id) {
     await page.evaluate(function (h) { location.hash = h; }, await mapAddr.hash(page, id));
     await page.waitForFunction(function (h) { var n = window.m2EditNow && window.m2EditNow(); return n && n.id === h && n.text && n.text.length > 100; }, id, { timeout: 30000 });   // by the editor's map id: a website map's address is its short ID and public name
-    await page.waitForTimeout(3000);
+    await settle(page, 3000);
   };
-  var pick = async function (sel, name) { await page.click(sel); await page.waitForTimeout(200); await page.click('body > .m2-ed-pdl button:has-text("' + name + '")'); await page.waitForTimeout(2500); };
+  var pick = async function (sel, name) { await page.click(sel); await settle(page, 200); await page.click('body > .m2-ed-pdl button:has-text("' + name + '")'); await settle(page, 2500); };
   ok('Triacylglycerol (CellDesigner), its own colours: Original', (await val(F)) === 'Original', await val(F));
   await pick(F, 'Mist and sage'); await pick(S, 'Standard sizes');
   ok('Triacylglycerol: Default chosen', (await val(F)) === 'Mist and sage' && (await val(S)) === 'Standard sizes');
@@ -46,7 +47,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   ok('SREBP (SBGN-ML), not chosen: Original', (await val(F)) === 'Original', await val(F));
   await pick(F, 'No colours');
   ok('SREBP (SBGN-ML): No colours chosen', (await val(F)) === 'No colours');
-  await page.keyboard.press('Control+z'); await page.waitForTimeout(2500);
+  await page.keyboard.press('Control+z'); await settle(page, 2500);
   ok('SREBP (SBGN-ML): the recolour undone, Original again', (await val(F)) === 'Original', await val(F));
   await open('test-tag-celldesigner');
   ok('Triacylglycerol (CellDesigner) again: its Default back', (await val(F)) === 'Mist and sage' && (await val(S)) === 'Standard sizes', (await val(F)) + ', ' + (await val(S)));
@@ -57,12 +58,12 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
-  await page.click('.m2-cx button:has-text("New SBGN-ML map")'); await page.waitForTimeout(3000);
+  await page.click('.m2-cx button:has-text("New SBGN-ML map")'); await settle(page, 3000);
   if (!(await page.$('#m2-editwin button[data-make="macromolecule"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector(F, { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1000);
+  await page.waitForSelector(F, { state: 'visible', timeout: 30000 }); await settle(page, 1000);
   await pick(F, 'Confetti');
   ok('New map, empty: Confetti chosen stays', (await val(F)) === 'Confetti', await val(F));
-  await page.click('#m2-editwin button[data-make="macromolecule"]'); await page.mouse.click(900, 500); await page.waitForTimeout(1500); await page.keyboard.press('Escape');
+  await page.click('#m2-editwin button[data-make="macromolecule"]'); await page.mouse.click(900, 500); await settle(page, 1500); await page.keyboard.press('Escape');
   ok('New map, a protein placed: still Confetti', (await val(F)) === 'Confetti', await val(F));
   ok('no script error', errs.length === 0, errs.join(' | '));
   await b.close();

@@ -23,6 +23,7 @@
 // --local: the editor and the viewer of the working tree routed into the live page (the page's changes since REV,
 // default HEAD), as tests/deleted.js
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -100,7 +101,7 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
     return page;
   };
   var page = await mk();
-  var load = async function (h) { start(); await page.evaluate(function () { localStorage.removeItem('atlas-bin-pending'); }).catch(function () {}); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await page.waitForTimeout(6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
+  var load = async function (h) { start(); await page.evaluate(function () { localStorage.removeItem('atlas-bin-pending'); }).catch(function () {}); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await settle(page, 6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var on = function () { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c ? c.dataset.id : ''; }); };
   var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
   var shown = function () { return page.evaluate(function () { var t = document.getElementById('m2-title'); return t ? t.textContent : ''; }); };
@@ -109,12 +110,12 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   var gone = function (i) { return /deleted: /.test(D.files['maps/' + W[i] + '.md'] || ''); };
   var watch = async function (ms) {   // the state sampled for a while: every sample must hold
     var seen = [];
-    for (var t = 0; t < ms; t += 500) { seen.push([await hash(), await on(), await shown()].join(' | ')); await page.waitForTimeout(500); }
+    for (var t = 0; t < ms; t += 500) { seen.push([await hash(), await on(), await shown()].join(' | ')); await settle(page, 500); }
     return seen.filter(function (s, i) { return seen.indexOf(s) === i; });
   };
   var menuDelete = async function (id) {
     var x = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); if (!x) return false;
-    await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300);
+    await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300);
     var d = await page.$('.m2-cx[role="menu"] > button:text-is("Delete map")'); if (!d) { await page.keyboard.press('Escape'); return false; }
     await d.click(); return true;
   };
@@ -124,7 +125,7 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
     ok(what + ': ' + N[i] + ' in Deleted, its row gone', gone(i) && !(await rowThere(P[i])), String(gone(i)));
     if (more) await more();
   };
-  var editOn = async function () { await page.mouse.click(800, 600); await page.keyboard.press('e'); await page.waitForFunction(function () { return !!document.querySelector('.m2-editing'); }, null, { timeout: 15000 }).catch(function () {}); await page.waitForTimeout(1500); };
+  var editOn = async function () { await page.mouse.click(800, 600); await page.keyboard.press('e'); await page.waitForFunction(function () { return !!document.querySelector('.m2-editing'); }, null, { timeout: 15000 }).catch(function () {}); await settle(page, 1500); };
   var noEdit = async function (what) { ok(what + ': editing ended', !(await editing())); };
 
   // 1. Cmd+Delete on the map shown
@@ -136,13 +137,13 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   ok('the three Website rows listed, A shown', (await rowThere(P[0])) && (await rowThere(P[1])) && (await rowThere(P[2])) && (await on()) === P[0], await on());
   await page.mouse.click(800, 600); await page.keyboard.press(mod + '+Backspace');
   await expectNext('1. Cmd+Delete', 0, 1);
-  await page.keyboard.press(mod + '+z'); await page.waitForTimeout(6000);   // A back, as each case starts
+  await page.keyboard.press(mod + '+z'); await settle(page, 6000);   // A back, as each case starts
   // 2. Delete map on the right-click
   await load(P[0]);
   ok('2. A shown', (await on()) === P[0], await on());
   ok('2. Delete map on the shown row\'s right-click', await menuDelete(P[0]));
   await expectNext('2. Delete map', 0, 1);
-  await page.keyboard.press(mod + '+z'); await page.waitForTimeout(6000);
+  await page.keyboard.press(mod + '+z'); await settle(page, 6000);
   // 3. the last row
   await load(P[2]);
   await page.mouse.click(800, 600); await page.keyboard.press(mod + '+Backspace');
@@ -153,13 +154,13 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   await page.keyboard.press('Escape'); await page.keyboard.press(mod + '+Backspace');
   await expectNext('4. edited, Cmd+Delete', 0, 1, function () { return noEdit('4'); });
   // 6. Cmd+Z after 4
-  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(6000);
+  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await settle(page, 6000);
   ok('6. Cmd+Z: A back in its row', !gone(0) && (await rowThere(P[0])), D.files['maps/' + W[0] + '.md']);
   // 5. while edited, Delete map on the right-click
   await load(P[0]); await editOn();
   ok('5. Delete map on the edited row\'s right-click', await menuDelete(P[0]));
   await expectNext('5. edited, Delete map', 0, 1, function () { return noEdit('5'); });
-  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(6000);   // A back: its mark in this browser would hide it after the next load
+  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await settle(page, 6000);   // A back: its mark in this browser would hide it after the next load
 
   var tab = function () { return page.evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'); return t ? t.getAttribute('data-space') : ''; }); };
   var heads2 = function () { return page.$$eval('#m2-list .m2-group[data-group]', function (l) { return l.map(function (h) { return h.getAttribute('data-group'); }); }); };
@@ -167,7 +168,7 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   var binSeen = function () { return page.evaluate(function () { return !!document.querySelector('#m2-list .m2-bin-line') && !!document.querySelector('#m2-list .m2-group.m2-bin'); }); };
   var headMenu = async function (g, item) {
     var h = await page.$('#m2-list .m2-group[data-group="' + g + '"]'); if (!h) return false;
-    await h.scrollIntoViewIfNeeded(); await h.click({ button: 'right' }); await page.waitForTimeout(300);
+    await h.scrollIntoViewIfNeeded(); await h.click({ button: 'right' }); await settle(page, 300);
     var d = await page.$('.m2-cx[role="menu"] > button:text-is("' + item + '")'); if (!d) { await page.keyboard.press('Escape'); return false; }
     await d.click(); return true;
   };
@@ -176,28 +177,28 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   // 7. Delete folder on the Website folder
   await load(P[0]);
   ok('7. Delete folder on the Website folder\'s right-click', await headMenu('Delete next', 'Delete folder'));
-  await page.waitForTimeout(8000);
+  await settle(page, 8000);
   ok('7. the three maps in Deleted', gone(0) && gone(1) && gone(2), [gone(0), gone(1), gone(2)].join());
   ok('7. the Website tab kept', (await tab()) === 'site', await tab());
   ok('7. no row of the folder left', !(await rowThere(P[0])) && !(await rowThere(P[1])) && !(await rowThere(P[2])));
   ok('7. A shown, lit in Deleted', (await shown()) === N[0] && (await binLit()) === W[0], (await shown()) + ' / ' + (await binLit()));
   ok('7. the folder not kept in maps/groups.json', kept().indexOf('Delete next') < 0, kept().join());
-  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(8000);
+  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await settle(page, 8000);
   ok('7. Cmd+Z: the three back', !gone(0) && !gone(1) && !gone(2) && (await rowThere(P[0])) && (await rowThere(P[1])) && (await rowThere(P[2])), [gone(0), gone(1), gone(2)].join());
   // 8. the folder's place kept when its first map is deleted
   await load(P[0]);
   var hs = await heads2();
   ok('8. Delete next before Delete after at first', hs.indexOf('Delete next') >= 0 && hs.indexOf('Delete next') < hs.indexOf('Delete after'), hs.join(' / '));
-  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+Backspace'); await page.waitForTimeout(8000);
+  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+Backspace'); await settle(page, 8000);
   hs = await heads2();
   ok('8. A deleted: Delete next still before Delete after', gone(0) && hs.indexOf('Delete next') >= 0 && hs.indexOf('Delete next') < hs.indexOf('Delete after'), hs.join(' / '));
   ok('8. B takes the number 1, C keeps 4', orderOf(1) === 1 && orderOf(2) === 4, orderOf(1) + ', ' + orderOf(2));
-  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(8000);
+  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await settle(page, 8000);
   ok('8. Cmd+Z: A back, B at 3 again', !gone(0) && orderOf(1) === 3, gone(0) + ' ' + orderOf(1));
   // 9. the one map of a folder deleted, shown
   await load(P[3]);
   ok('9. D shown', (await on()) === P[3], await on());
-  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+Backspace'); await page.waitForTimeout(8000);
+  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+Backspace'); await settle(page, 8000);
   ok('9. D in Deleted', gone(3));
   ok('9. the Website tab kept', (await tab()) === 'site', await tab());
   ok('9. Deleted and its line in the Website tab', await binSeen());
@@ -206,14 +207,14 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   ok('9. Delete after not kept in maps/groups.json', kept().indexOf('Delete after') < 0, kept().join());
   // 10. a click on a map in Website's Deleted
   var other = await page.$('#m2-list .m2-map:not(.m2-binned)');
-  if (other) { await other.click(); await page.waitForTimeout(1500); }
+  if (other) { await other.click(); await settle(page, 1500); }
   var dr = await page.$('#m2-list .m2-map.m2-binned[data-id="' + W[3] + '"]');
-  if (dr) { await dr.click(); await page.waitForTimeout(2000); }
+  if (dr) { await dr.click(); await settle(page, 2000); }
   ok('10. a click on D in Deleted: the Website tab kept, D shown', !!dr && (await tab()) === 'site' && (await shown()) === N[3], !!dr + ' ' + (await tab()) + ' ' + (await shown()));
   // 9, undo
-  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(8000);
+  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await settle(page, 8000);
   ok('9. Cmd+Z: D back in its folder', !gone(3) && (await rowThere(P[3])) && (await heads2()).indexOf('Delete after') >= 0, gone(3) + ' ' + (await heads2()).join(' / '));
-  await page.click('.m2-space-sw [data-space="mine"]'); await page.waitForTimeout(1500);
+  await page.click('.m2-space-sw [data-space="mine"]'); await settle(page, 1500);
   ok('9. no empty Delete after in GitHub', !(await page.$('#m2-list .m2-empty[data-group="Delete after"]')));
 
   ok('no script error', !errs.length, errs.join(' | '));

@@ -3,3 +3,6 @@
 # the date written. The release check warns when a line is older than two days; the oldest line is taken first.
 test	since	kind	seen	written
 curved-bends-live.js	before 5bb19f3	fault	AF part: the source end dragged on its node is drawn while dragged 22.44 units from where the drop draws it (allowed 5). Red live before 5bb19f3 and with it alike; untraced	2026-12-21
+complex-names.js	before 2da32d9	fault	test-glycolysis-sbgn (Layout): a double click on a complex member (PKA-R) opens no name field; red with the fixed waits and with settle alike; untraced	2026-12-21
+keys-consistency.js	before 2da32d9	stale	clicks the list row of test-acly-celldesigner, a test-set map the site list no longer shows, by a bare selector (30 s timeout); to open it through tests/lib/open-map.js	2026-12-21
+dark-map.js	before 2da32d9	stale	asks for fibril-organization-pictures-orthogonal, no longer listed on the site (open-map.js stops it); the map to come from the test set or another listed map	2026-12-21

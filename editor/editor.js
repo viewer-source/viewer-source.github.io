@@ -26639,8 +26639,9 @@
     var o = owner();
     return gh(o + "/" + o + ".github.io/actions/workflows/build.yml/dispatches", { method: "POST", keepalive: !!keep3, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: "main" }) }).then(function(q) {
       buildRefused = q.ok ? 0 : q.status;
-      if (!q.ok) warn(buildNote());
-      else markOff("build");
+      if (!q.ok) {
+        if (waitFail !== "token") warn(buildNote());
+      } else markOff("build");
     }, function() {
     });
   }

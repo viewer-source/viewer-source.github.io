@@ -14,6 +14,7 @@
 //   defaults to this viewer's test-maps link)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var path = require('path'), fs = require('fs'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
 var OM = require('./lib/open-map.js');
@@ -43,8 +44,8 @@ var base = args[0] || 'https://viewer-source.github.io/';
     await page.goto('about:blank');
     if (ref.file) await OM.byFile(page, base, ref.file); else await OM.byAddress(page, base, ref);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
-    await page.waitForTimeout(2500); if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(4000);
+    await settle(page, 2500); if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
+    await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await settle(page, 4000);
   };
   var box = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }); };
   // a point inside the group on none of its contents, on no line and off its drawn texts (the map is not hit in the page:
@@ -81,12 +82,12 @@ var base = args[0] || 'https://viewer-source.github.io/';
     var texts = Array.prototype.slice.call(document.querySelectorAll('#m2-img text'));
     var name = function (k) { var r = R(k), best = null, d0 = 1e9; texts.forEach(function (t) { var q = t.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2; if (!t.textContent.trim() || x < r.left || x > r.right || y < r.top || y > r.bottom) return; var d = Math.hypot(x - mid(k, 0), y - mid(k, 1)); if (d < d0) { d0 = d; best = t.textContent.trim(); } }); return best; };
     return [].concat.apply([], rows.map(function (r) { return r.sort(function (a, b) { return mid(a, 0) - mid(b, 0); }); })).map(name).filter(Boolean).join(':'); }, id); };
-  var menu = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(P[0], P[1], { button: 'right' }); await page.waitForTimeout(400); return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return [x.textContent, x.disabled]; }); }); };
+  var menu = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(P[0], P[1], { button: 'right' }); await settle(page, 400); return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return [x.textContent, x.disabled]; }); }); };
   var item = function (l, s) { var k = l.findIndex(function (q) { return q[0] === s; }); return k < 0 ? null : { at: k, off: l[k][1] }; };
-  var choose = async function (s) { await page.click('.m2-cx button:text-is("' + s + '")'); await page.waitForTimeout(1500); };
+  var choose = async function (s) { await page.click('.m2-cx button:text-is("' + s + '")'); await settle(page, 1500); };
   var field = function () { return page.$$eval('input.m2-ed-type', function (l) { return l.map(function (x) { var r = x.getBoundingClientRect(); return { v: x.value, r: [r.left, r.top, r.right, r.bottom] }; })[0] || null; }); };
-  var dbl = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.waitForTimeout(200); await page.mouse.dblclick(P[0], P[1]); await page.waitForTimeout(700); return field(); };
-  var undo = async function () { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
+  var dbl = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await settle(page, 200); await page.mouse.dblclick(P[0], P[1]); await settle(page, 700); return field(); };
+  var undo = async function () { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await settle(page, 1500); };
   var drawn = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { return Array.prototype.map.call(g.querySelectorAll('text'), function (t) { return t.textContent; }).join('|'); }); };
   var cdName = function (id) { return page.evaluate(function (id) { return window.cd_make.aliasInfo(window.m2EditNow().text, id).name; }, id); };
   // a band, not the whole group: inside it, under half its height
@@ -119,7 +120,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
     var B = await box('n1'), t0 = await now(), f = await dbl(P);
     ok('test-glycolysis-sbgn: double click on the complex off its members opens the name field', !!f && f.v === '', JSON.stringify(f));
     ok('test-glycolysis-sbgn: in a band at the bottom, not over the whole complex', band(f, B) && f.r[1] > (B[1] + B[3]) / 2 - 2, JSON.stringify([f, B]));
-    if (f) { await page.keyboard.type('Test complex'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); }
+    if (f) { await page.keyboard.type('Test complex'); await page.keyboard.press('Enter'); await settle(page, 1500); }
     ok('test-glycolysis-sbgn: the name typed written', (await sbLabel('n1')()) === 'Test complex');
     await undo();
     ok('test-glycolysis-sbgn: undone, the file as it was', (await now()) === t0);
@@ -133,7 +134,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
     var fn = await dbl(nm);
     ok('test-glycolysis-celldesigner: double click on the name: the field with the name, at the name', !!fn && fn.v === 'PKA-R:cAMP' && Math.abs((fn.r[1] + fn.r[3]) / 2 - nm[1]) <= 6, JSON.stringify([fn, nm]));
     ok('test-glycolysis-celldesigner: a band, not over the whole complex', band(fn, Bc), JSON.stringify([fn, Bc]));
-    await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+    await page.keyboard.press('Escape'); await settle(page, 400);
     ok('test-glycolysis-celldesigner: Escape, nothing written', (await now()) === c0);
   }
   var Pc = await empty('sa_n1');
@@ -143,7 +144,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
     ok('test-glycolysis-celldesigner: Name by members greyed, the complex already so named', !!nbc && nbc.off && !!item(lc, 'Repack complex') && nbc.at === item(lc, 'Repack complex').at - 1, JSON.stringify(lc));
     var fe = await dbl(Pc);
     ok('test-glycolysis-celldesigner: double click off the members opens the same field at the name', !!fe && fe.v === 'PKA-R:cAMP' && !!nm && Math.abs((fe.r[1] + fe.r[3]) / 2 - nm[1]) <= 6, JSON.stringify([fe, nm]));
-    if (fe) { await page.keyboard.press('Control+a'); await page.keyboard.type('Kinase'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); }
+    if (fe) { await page.keyboard.press('Control+a'); await page.keyboard.type('Kinase'); await page.keyboard.press('Enter'); await settle(page, 1500); }
     ok('test-glycolysis-celldesigner: renamed Kinase', (await cdName('sa_n1')) === 'Kinase', await cdName('sa_n1'));
     var lk = await menu(Pc), nbk = item(lk, 'Name by members');
     ok('test-glycolysis-celldesigner: renamed, Name by members no longer greyed', !!nbk && !nbk.off, JSON.stringify(lk));
@@ -169,7 +170,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
     var fc = await dbl(Pe);
     ok('test-estrogen-graphml: double click there opens the field with CYTOPLASM', !!fc && fc.v === 'CYTOPLASM', JSON.stringify(fc));
     ok('test-estrogen-graphml: the field at the drawn name, a band', band(fc, Be) && fc.r[1] <= cyt[3] && fc.r[3] >= cyt[1], JSON.stringify([fc, cyt]));
-    if (fc) { await page.keyboard.press('Control+a'); await page.keyboard.type('CYTOSOL'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); }
+    if (fc) { await page.keyboard.press('Control+a'); await page.keyboard.type('CYTOSOL'); await page.keyboard.press('Enter'); await settle(page, 1500); }
     ok('test-estrogen-graphml: CYTOSOL written', (await gmLabel('n0')()) === 'CYTOSOL', await gmLabel('n0')());
     await undo(); ok('test-estrogen-graphml: undone, the file as it was', (await now()) === e0);
   }

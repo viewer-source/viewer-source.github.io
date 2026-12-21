@@ -10,6 +10,7 @@
 // reader's made and renamed offline, sent once the connection is back; K what still needs the connection (Restore example
 // maps, Make a copy of a site map not read): said once, nothing kept; H with nothing waiting, no line.
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -86,17 +87,17 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   var reach = async function (sel) {
     if (await page.$(sel)) return;
     var t = await page.$('button[data-space][aria-pressed="false"]'); if (!t) return;
-    await toList(); await t.click(); await page.waitForTimeout(600);
-    var h = await page.$eval('#m2-list .m2-bin', function (h) { return h.classList.contains('m2-shut'); }).catch(function () { return false; }); if (h) { await page.click('#m2-list .m2-bin'); await page.waitForTimeout(300); }
+    await toList(); await t.click(); await settle(page, 600);
+    var h = await page.$eval('#m2-list .m2-bin', function (h) { return h.classList.contains('m2-shut'); }).catch(function () { return false; }); if (h) { await page.click('#m2-list .m2-bin'); await settle(page, 300); }
   };
   var menu = async function (sel, item) {
     await toList(); await reach(sel);
-    await page.click(sel, { button: 'right' }); await page.waitForTimeout(300);
+    await page.click(sel, { button: 'right' }); await settle(page, 300);
     var btn = await page.$('.m2-cx button:text-is("' + item + '")');
     if (!btn) { var have = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); await page.keyboard.press('Escape'); throw new Error('no item ' + item + ' (' + have.join(' / ') + ')'); }
-    await btn.click(); await page.waitForTimeout(400);
+    await btn.click(); await settle(page, 400);
   };
-  var typeIn = async function (v) { await page.waitForTimeout(300); await page.keyboard.press('Control+A'); await page.keyboard.type(v); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); };
+  var typeIn = async function (v) { await settle(page, 300); await page.keyboard.press('Control+A'); await page.keyboard.type(v); await page.keyboard.press('Enter'); await settle(page, 1500); };
   var nameOf = async function (id) { await reach(listSel(id)); return page.$eval(listSel(id) + ' .m2-name', function (x) { return x.textContent.trim(); }).catch(function () { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { return x.textContent.trim(); }).catch(function () { return '(gone)'; }); }); };
   var binned = async function (id) { await reach('#m2-list .m2-binned[data-id="' + id + '"]'); return page.$('#m2-list .m2-binned[data-id="' + id + '"]').then(function (x) { return !!x; }); };
   var shown = async function (id) { await reach(listSel(id)); return page.$(listSel(id)).then(function (x) { return !!x; }); };
@@ -108,11 +109,11 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   var fm = function (id, k) { var x = (f['maps/' + id + '.md'] || '').match(new RegExp('^' + k + ':[ \\t]*([^\\n]*)', 'm')); return x ? x[1].replace(/^"(.*)"$/, '$1') : null; };
   var load = async function (h) {
     await page.goto(await mapAddr.url(base + '#' + (h || GLY)), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // a goto to the same address is no new page
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3500);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3500);
   };
-  var online = async function () { await page.evaluate(function () { dispatchEvent(new Event('online')); }); await page.waitForTimeout(5000); };
+  var online = async function () { await page.evaluate(function () { dispatchEvent(new Event('online')); }); await settle(page, 5000); };
   var fresh = async function () { pages(); await page.evaluate(function () { var t = localStorage.getItem('atlas-edit-token'); localStorage.clear(); localStorage.setItem('atlas-edit-token', t || 'test-token'); }); };   // the test's earlier parts left behind (the reader's order, held states)
-  var openBin = async function () { var h = await page.$eval('#m2-list .m2-bin', function (h) { return h.classList.contains('m2-shut'); }).catch(function () { return false; }); if (h) { await page.click('#m2-list .m2-bin'); await page.waitForTimeout(300); } };
+  var openBin = async function () { var h = await page.$eval('#m2-list .m2-bin', function (h) { return h.classList.contains('m2-shut'); }).catch(function () { return false; }); if (h) { await page.click('#m2-list .m2-bin'); await settle(page, 300); } };
 
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-token', 'test-token'); indexedDB.deleteDatabase('atlas-outbox'); indexedDB.deleteDatabase('atlas-ops'); });
@@ -124,7 +125,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   await menu(listSel(GLY), 'Rename map'); await typeIn('Glycolysis X');
   var to = await page.$$eval('#m2-list .m2-group:not(.m2-link-group):not(.m2-bin)', function (l, g) { var n = l.map(function (h) { return h.dataset.group; }).filter(function (x) { return x && x !== g && x.indexOf('/') < 0; }); return n.indexOf('CellDesigner') >= 0 ? 'CellDesigner' : n[n.length - 1]; }, musGroup0);   // another of the site's groups
   await toList(); await reach(listSel(MUS)); await clip.cutPaste(page, listSel(MUS), to, 1500);   // Cut, Paste on that group's heading
-  await menu(listSel(LIV), 'Delete map'); await page.waitForTimeout(2500);
+  await menu(listSel(LIV), 'Delete map'); await settle(page, 2500);
   ok('A no pop-up', !S.dialogs.length, S.dialogs.join(' || '));
   ok('A no red line', !(await red()), await red());
   ok('A renamed in the list', (await nameOf(GLY)).indexOf('Glycolysis X') >= 0, await nameOf(GLY));
@@ -182,9 +183,9 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   await fresh();
   S.net = 'up'; await load(); await toList();
   await openBin();
-  if (!(await binned(LIV))) { await menu(listSel(LIV), 'Delete map'); await page.waitForTimeout(2500); await openBin(); }   // into Deleted while up
+  if (!(await binned(LIV))) { await menu(listSel(LIV), 'Delete map'); await settle(page, 2500); await openBin(); }   // into Deleted while up
   S.net = 'down'; S.dialogs.length = 0;
-  await menu('#m2-list .m2-binned[data-id="' + LIV + '"]', 'Delete forever'); await page.waitForTimeout(2500);
+  await menu('#m2-list .m2-binned[data-id="' + LIV + '"]', 'Delete forever'); await settle(page, 2500);
   ok('E no pop-up', !S.dialogs.length, S.dialogs.join(' || '));
   ok('E gone from the list', !(await shown(LIV)));
   ok('E kept', (await ops()).some(function (x) { return x === 'erase:' + LIV; }), (await ops()).join(' '));
@@ -222,9 +223,9 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
 
   console.log('# I: Restore offline');
   await fresh(); S.net = 'up'; await load(); await toList(); await openBin();
-  if (!(await binned(LIV))) { await menu(listSel(LIV), 'Delete map'); await page.waitForTimeout(2500); await openBin(); }   // into Deleted while up
+  if (!(await binned(LIV))) { await menu(listSel(LIV), 'Delete map'); await settle(page, 2500); await openBin(); }   // into Deleted while up
   S.net = 'down'; S.dialogs.length = 0;
-  await menu('#m2-list .m2-binned[data-id="' + LIV + '"]', 'Restore'); await page.waitForTimeout(2500);
+  await menu('#m2-list .m2-binned[data-id="' + LIV + '"]', 'Restore'); await settle(page, 2500);
   ok('I no pop-up', !S.dialogs.length, S.dialogs.join(' || '));
   ok('I back in the list', (await shown(LIV)) && !(await binned(LIV)));
   ok('I kept', (await ops()).length >= 1, (await ops()).join(' '));
@@ -238,8 +239,8 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   await fresh(); await load(); await toList();
   S.net = 'down'; S.dialogs.length = 0; S.writes.length = 0;
   var before = await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); });
-  await page.click('#m2-list .m2-group:not(.m2-link-group) >> nth=0', { button: 'right' }); await page.waitForTimeout(300);   // a heading: a map's menu has its own items only
-  await page.click('.m2-cx button:has-text("New SBGN-ML map")'); await page.waitForTimeout(3000);
+  await page.click('#m2-list .m2-group:not(.m2-link-group) >> nth=0', { button: 'right' }); await settle(page, 300);   // a heading: a map's menu has its own items only
+  await page.click('.m2-cx button:has-text("New SBGN-ML map")'); await settle(page, 3000);
   var made = (await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); })).filter(function (x) { return before.indexOf(x) < 0; })[0];
   ok('J the new map in the list', !!made, made);
   ok('J no pop-up', !S.dialogs.length, S.dialogs.join(' || '));
@@ -252,7 +253,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
     ok('J no pop-up for the rename', !S.dialogs.length, S.dialogs.join(' || '));
     ok('J the grey line and its cloud', /^Offline:/.test(await line()) && (await cloud(made)), (await line()) + ' / cloud ' + (await cloud(made)));
     ok('J nothing reached GitHub', !S.writes.length, S.writes.join(' '));
-    S.net = 'up'; await online(); await page.waitForTimeout(3000);
+    S.net = 'up'; await online(); await settle(page, 3000);
     var sent = Object.keys(f).filter(function (k) { return /\.sbgn$/.test(k) && /Offline map|offline-map/i.test(k + (f[k.replace(/\.sbgn$/, '.md')] || '')); });
     if (process.env.DEBUG) console.log('   J writes: ' + S.writes.join(' ') + ' / files ' + Object.keys(f).join(' '));
     ok('J sent with its name once the connection is back', sent.length === 1, sent.join(' ') + ' | ' + S.writes.join(' '));
@@ -263,12 +264,12 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   console.log('# K: what still needs the connection, said and not kept');
   await fresh(); await load(); await toList();
   S.net = 'down'; S.dialogs.length = 0;
-  await page.click('#m2-list .m2-group:not(.m2-link-group) >> nth=0', { button: 'right' }); await page.waitForTimeout(300);   // a heading: a map's menu has its own items only
+  await page.click('#m2-list .m2-group:not(.m2-link-group) >> nth=0', { button: 'right' }); await settle(page, 300);   // a heading: a map's menu has its own items only
   var hasEx = !!(await page.$('.m2-cx button:text-is("Restore example maps")'));
   if (!hasEx) { await page.keyboard.press('Escape'); ok('K Restore example maps offered on the list', false); }
   else {
     var k0 = (await M.list(page)).length;
-    await page.click('.m2-cx button:text-is("Restore example maps")'); await page.waitForTimeout(2500);
+    await page.click('.m2-cx button:text-is("Restore example maps")'); await settle(page, 2500);
     var kSaid = (await M.list(page)).slice(k0).filter(function (e) { return /not restored/.test(e.text); });
     ok('K Restore example maps: said once that it was not done, as a note', kSaid.length === 1 && kSaid[0].where === 'note' && !S.dialogs.length, JSON.stringify(kSaid) + ' / ' + S.dialogs.join(' || '));
     ok('K Restore example maps: nothing kept to send later', !(await ops()).length, (await ops()).join(' '));
@@ -277,7 +278,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   var unread = 'test-pdh-graphml';
   if (await shown(unread)) {
     var c0 = (await M.list(page)).length;
-    await menu(listSel(unread), 'Make a copy'); await page.waitForTimeout(3000);
+    await menu(listSel(unread), 'Make a copy'); await settle(page, 3000);
     if (process.env.DEBUG) console.log('   K copy: ' + S.dialogs.join(' || ') + ' / ops ' + (await ops()).join(' '));
     var cSaid = (await M.list(page)).slice(c0).filter(function (e) { return /No copy made/.test(e.text); });
     ok('K Make a copy of a site map not read: said once that no copy was made, as a note', cSaid.length === 1 && cSaid[0].where === 'note' && !S.dialogs.length, JSON.stringify(cSaid) + ' / ' + S.dialogs.join(' || '));

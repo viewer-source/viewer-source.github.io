@@ -18,6 +18,7 @@
 // --local: the editor and the viewer of the working tree routed into the live page (the page's changes since
 // REV, default HEAD; build the editor first), as tests/edit-reload.js
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), SL = require('./lib/site-list.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -107,32 +108,32 @@ function viewerHunks() {
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var menu = async function (sel, item) {
     await list();
-    await page.click(sel, { button: 'right' }); await page.waitForTimeout(300);
-    await page.click('.m2-cx button:text-is("' + item + '")'); await page.waitForTimeout(2000);
+    await page.click(sel, { button: 'right' }); await settle(page, 300);
+    await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 2000);
   };
-  var openBin = async function () { if (/shut/.test(await head())) { await page.click('#m2-list .m2-bin'); await page.waitForTimeout(300); } };
+  var openBin = async function () { if (/shut/.test(await head())) { await page.click('#m2-list .m2-bin'); await settle(page, 300); } };
   var hash = function () { return page.evaluate(function () { var h = decodeURIComponent(location.hash.slice(1)); return h.replace(/^[a-z0-9]+\//, ''); }); };   // a map with an ID is addressed <ID>/<name>: its list id is the name
   var load = async function (h) { await page.goto(await mapAddr.url(base + '#' + (h || 'test-glycolysis-graphml')), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // the same address with its # alone is no reload
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); };
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000); };
   var title = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-name', function (x) { return x.textContent; }).catch(function () { return null; }); };
 
   // 1. a reader's map, no token
   await load();
-  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await page.waitForTimeout(1500);
+  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await settle(page, 1500);
   var id1 = await hash();
-  await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
+  await page.click('.m2-ri[data-win="list"]'); await settle(page, 800);
   await menu('#m2-list .m2-map[data-id="' + id1 + '"]', 'Delete map');
   ok('1. deleted: out of the list, Deleted (1) closed', (await ids()).indexOf(id1) < 0 && (await head()) === 'Deleted (1) shut', await head());
   var r1 = (await recs()).filter(function (r) { return r.id === id1; })[0];
   ok('1. its record kept, in Deleted', r1 && r1.hidden && r1.deleted > 0);
   await openBin();
   ok('1. Deleted opened: the map in it', (await binned()).indexOf(id1) >= 0);
-  await page.click('#m2-list .m2-binned[data-id="' + id1 + '"]'); await page.waitForTimeout(2000);
+  await page.click('#m2-list .m2-binned[data-id="' + id1 + '"]'); await settle(page, 2000);
   ok('1. a deleted map shown has no Edit tab', !(await page.$('.m2-ri[data-win="edit"]:visible')));
-  await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await page.waitForTimeout(1000);
-  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await page.waitForTimeout(1500);
+  await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await settle(page, 1000);
+  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await settle(page, 1500);
   var id1b = await hash();
-  await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
+  await page.click('.m2-ri[data-win="list"]'); await settle(page, 800);
   ok('1. its name free: the new map is Unnamed map', (await title(id1b)) === 'Unnamed map', await title(id1b));
   await openBin();
   await menu('#m2-list .m2-binned[data-id="' + id1 + '"]', 'Restore');
@@ -150,7 +151,7 @@ function viewerHunks() {
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   await load(); await list();
   await menu('#m2-list .m2-map[data-id="test-glycolysis-graphml"]', 'Rename map');   // the page's front matter, the same writer as Delete map's
-  await page.keyboard.type('Glycolysis renamed'); await page.keyboard.press('Enter'); await page.waitForTimeout(2000);
+  await page.keyboard.type('Glycolysis renamed'); await page.keyboard.press('Enter'); await settle(page, 2000);
   ok('2. Rename map on a site map: topic and title written', /^title: "Glycolysis renamed"$/m.test(files['maps/test-glycolysis-graphml.md']) && /^topic: "Glycolysis renamed"$/m.test(files['maps/test-glycolysis-graphml.md']), files['maps/test-glycolysis-graphml.md']);
   files['maps/test-glycolysis-graphml.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "GraphML"\norder: 1\n---\n';
   await menu('#m2-list .m2-map[data-id="' + SID + '"]', 'Delete map');
@@ -158,7 +159,7 @@ function viewerHunks() {
   ok('2. its page has deleted:', /^deleted: "\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"$/m.test(md) && /^---\n[\s\S]*\n---\nIts text\.\n$/.test(md), JSON.stringify(md));
   await openBin();
   ok('2. shown in Deleted at once, out of the list', (await binned()).indexOf(SID) >= 0 && (await ids()).indexOf(SID) < 0);
-  await page.click('#m2-list .m2-binned[data-id="' + SID + '"]'); await page.waitForTimeout(1500);   // a click there once showed the list's first map, the list jumping to its top
+  await page.click('#m2-list .m2-binned[data-id="' + SID + '"]'); await settle(page, 1500);   // a click there once showed the list's first map, the list jumping to its top
   var shownBin = await page.evaluate(function () { var r = document.querySelector('#m2-list .m2-on'); return r ? (r.classList.contains('m2-binned') ? 'bin ' : '') + r.dataset.id : ''; });
   ok('2. a click on it in Deleted shows it: its row lit in Deleted, the address its own', shownBin === 'bin ' + SID && (await hash()) === await mapAddr.hash(page, SID), shownBin + ' | ' + (await hash()));
   built[SID] = md.match(/^deleted: "(.*)"$/m)[1];
@@ -171,21 +172,21 @@ function viewerHunks() {
   await menu('#m2-list .m2-map[data-id="' + SID + '"]', 'Delete map');
   await openBin();
   var c0 = commits;
-  await menu('#m2-list .m2-binned[data-id="' + SID + '"]', 'Delete forever'); await page.waitForTimeout(1500);
+  await menu('#m2-list .m2-binned[data-id="' + SID + '"]', 'Delete forever'); await settle(page, 1500);
   ok('2. deleted forever: its files gone in one commit', commits === c0 + 1 && files['maps/' + SID + '.md'] == null && files['maps/' + SID + '.graphml'] == null && (await binned()).indexOf(SID) < 0, Object.keys(files).join(' '));
 
   // 2b. three site maps deleted together, then Cmd+Z: all three back, no message (their pages written one after another)
   var three = ['test-glycolysis-graphml', 'test-glycogen-muscle-graphml', 'test-glycogen-liver-graphml'].filter(function (id) { return files['maps/' + id + '.md'] != null; });
   var alerts2 = []; page.on('dialog', function (d) { if (d.type() === 'alert') alerts2.push(d.message()); });
   await load(three[0]); await list();
-  await choose(three[0]); await page.waitForTimeout(500);
-  for (var t3 = 1; t3 < three.length; t3++) { await page.click('#m2-list .m2-map[data-id="' + three[t3] + '"]', { modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] }); await page.waitForTimeout(200); }
-  await page.click('#m2-list .m2-map[data-id="' + three[0] + '"]', { button: 'right' }); await page.waitForTimeout(300);
-  await page.evaluate(function () { Array.prototype.filter.call(document.querySelectorAll('.m2-cx button'), function (x) { return /^Delete \d+ maps$/.test(x.textContent); })[0].click(); }); await page.waitForTimeout(4000);
+  await choose(three[0]); await settle(page, 500);
+  for (var t3 = 1; t3 < three.length; t3++) { await page.click('#m2-list .m2-map[data-id="' + three[t3] + '"]', { modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] }); await settle(page, 200); }
+  await page.click('#m2-list .m2-map[data-id="' + three[0] + '"]', { button: 'right' }); await settle(page, 300);
+  await page.evaluate(function () { Array.prototype.filter.call(document.querySelectorAll('.m2-cx button'), function (x) { return /^Delete \d+ maps$/.test(x.textContent); })[0].click(); }); await settle(page, 4000);
   var del3 = three.filter(function (id) { return /^deleted:/m.test(files['maps/' + id + '.md']); }).length;
-  await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await page.waitForTimeout(800);
+  await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await settle(page, 800);
   refused = 0; refuseNext = true;   // the first restore refused once: read again and tried again, quietly
-  await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+z'); await page.waitForTimeout(6000);
+  await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+z'); await settle(page, 6000);
   var back3 = three.filter(function (id) { return !/^deleted:/m.test(files['maps/' + id + '.md']); }).length;
   ok('2b. ' + three.length + ' site maps deleted together, Cmd+Z: all back, no message', three.length === 3 && del3 === 3 && back3 === 3 && refused >= 1 && !alerts2.length, del3 + ' deleted, ' + back3 + ' back, refused and tried again ' + refused + ', ' + alerts2.join(' | '));
 
@@ -210,75 +211,75 @@ function viewerHunks() {
 
   // 4. an older version's hidden map moved into Deleted
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-hidden-maps', '["test-glycolysis-graphml"]'); });
-  await load(); await page.waitForTimeout(4000);
+  await load(); await settle(page, 4000);
   ok('4. the hidden map marked deleted on its page, the old key gone', /^deleted: /m.test(files['maps/test-glycolysis-graphml.md']) && !(await page.evaluate(function () { return localStorage.getItem('atlas-hidden-maps'); })), files['maps/test-glycolysis-graphml.md']);
 
   // 5. Cmd+Delete (Ctrl+Delete elsewhere); Delete alone keeps the map on a Mac, as in Finder, and deletes it elsewhere
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-token'); localStorage.removeItem('atlas-bin-pending'); });
   await load(); await list();
-  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await page.waitForTimeout(1500);
+  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await settle(page, 1500);
   var k0 = await hash(), ed0 = await page.evaluate(function () { return !!document.querySelector('.m2-editing'); });
-  await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800);
-  await page.click('#m2-list .m2-map[data-id="' + k0 + '"]', { button: 'right' }); await page.waitForTimeout(300);
+  await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800);
+  await page.click('#m2-list .m2-map[data-id="' + k0 + '"]', { button: 'right' }); await settle(page, 300);
   var t0 = await page.$$eval('.m2-cx button', function (bs) { return bs.map(function (x) { return x.textContent; }); }).catch(function () { return []; });
-  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await page.keyboard.press('Escape'); await settle(page, 300);
   ok('5. the map being edited offers Delete map', ed0 && t0.indexOf('Delete map') >= 0, ed0 + ' ' + t0.join(' | '));
-  await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(1500);
+  await page.keyboard.press(mod + '+Delete'); await settle(page, 1500);
   ok('5. ' + mod + '+Delete while editing, nothing selected: editing ended, the map in Deleted', (await ids()).indexOf(k0) < 0 && /Deleted \(\d+\)/.test(await head()) && !(await page.evaluate(function () { return !!document.querySelector('.m2-editing'); })), await head());
-  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await page.waitForTimeout(1500);
+  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await settle(page, 1500);
   var kM = await hash();
-  await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800);
-  await menu('#m2-list .m2-map[data-id="' + kM + '"]', 'Delete map'); await page.waitForTimeout(1500);
+  await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800);
+  await menu('#m2-list .m2-map[data-id="' + kM + '"]', 'Delete map'); await settle(page, 1500);
   ok('5. Delete map from the menu while editing: editing ended, the map in Deleted', (await ids()).indexOf(kM) < 0 && !(await page.evaluate(function () { return !!document.querySelector('.m2-editing'); })), await hash());
-  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await page.waitForTimeout(1500);
+  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await settle(page, 1500);
   var k1 = await hash();
-  await page.keyboard.press('Escape'); await page.click('.m2-ri[data-win="edit"]').catch(function () {}); await page.waitForTimeout(1500);
-  await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800);
+  await page.keyboard.press('Escape'); await page.click('.m2-ri[data-win="edit"]').catch(function () {}); await settle(page, 1500);
+  await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800);
   var editing = await page.evaluate(function () { return !!document.querySelector('.m2-editing'); });
-  if (editing) { await page.keyboard.press('e'); await page.waitForTimeout(1500); await list(); }
-  await choose(k1); await page.waitForTimeout(1500);
+  if (editing) { await page.keyboard.press('e'); await settle(page, 1500); await list(); }
+  await choose(k1); await settle(page, 1500);
   var sameGroup = await page.evaluate(function (k) {   // the rows of its own group, in order (the group is open: its rows drawn)
     var r = document.querySelector('#m2-list .m2-map:not(.m2-binned)[data-id="' + k + '"]'), g = r.getAttribute('data-group') || '';
     return Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)'), function (b) { return (b.getAttribute('data-group') || '') === g; }).map(function (b) { return b.dataset.id; });
   }, k1), at = sameGroup.indexOf(k1);
-  await page.keyboard.press('Backspace'); await page.waitForTimeout(800);
+  await page.keyboard.press('Backspace'); await settle(page, 800);
   ok('5. Backspace alone on the map shown: kept', (await ids()).indexOf(k1) >= 0 && (await hash()) === k1, await hash());
   // Delete alone: kept on a Mac, as in Finder; elsewhere, after a press in the list, into Deleted, as in File Explorer
   // (undone, so the steps below have the map), and nothing after a press on the map
-  await page.click('#m2-list .m2-map[data-id="' + k1 + '"]'); await page.waitForTimeout(700); await page.keyboard.press('Escape'); await page.waitForTimeout(300);   // a press in the list (on the map shown it opens the name field, let go)
-  await page.keyboard.press('Delete'); await page.waitForTimeout(1500);
+  await page.click('#m2-list .m2-map[data-id="' + k1 + '"]'); await settle(page, 700); await page.keyboard.press('Escape'); await settle(page, 300);   // a press in the list (on the map shown it opens the name field, let go)
+  await page.keyboard.press('Delete'); await settle(page, 1500);
   if (mod === 'Meta') ok('5. Delete alone on the map shown: kept, as in Finder', (await ids()).indexOf(k1) >= 0 && (await hash()) === k1, await hash());
   else {
     ok('5. Delete alone after a press in the list: the map in Deleted, as in File Explorer', (await ids()).indexOf(k1) < 0 && (await hash()) !== k1, await hash());
-    await page.keyboard.press(mod + '+z'); await page.waitForTimeout(2000);
+    await page.keyboard.press(mod + '+z'); await settle(page, 2000);
     ok('5. ' + mod + '+Z after it: the map back', (await ids()).indexOf(k1) >= 0, (await ids()).join(' '));
-    await choose(k1); await page.waitForTimeout(800);
+    await choose(k1); await settle(page, 800);
     var vb = await page.$eval('#m2-view', function (v) { var r = v.getBoundingClientRect(); return { x: r.left + 20, y: r.top + 20 }; });
-    await page.mouse.click(vb.x, vb.y); await page.waitForTimeout(500);
-    await page.keyboard.press('Delete'); await page.waitForTimeout(1500);
+    await page.mouse.click(vb.x, vb.y); await settle(page, 500);
+    await page.keyboard.press('Delete'); await settle(page, 1500);
     ok('5. Delete alone after a press on the map: kept', (await ids()).indexOf(k1) >= 0 && (await hash()) === k1, await hash());
   }
-  await page.click('#m2-list .m2-map[data-id="' + k1 + '"]', { button: 'right' }); await page.waitForTimeout(300);
+  await page.click('#m2-list .m2-map[data-id="' + k1 + '"]', { button: 'right' }); await settle(page, 300);
   var dk = await page.$eval('.m2-cx button:text-is("Delete map")', function (x) { return x.dataset.key || ''; }).catch(function () { return ''; });
   ok('5. the menu\'s Delete map shows its key', dk === (mod === 'Meta' ? '\u2318\u232B' : 'Del'), JSON.stringify(dk));
-  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
-  await page.keyboard.press(mod + '+Backspace'); await page.waitForTimeout(1500);
+  await page.keyboard.press('Escape'); await settle(page, 300);
+  await page.keyboard.press(mod + '+Backspace'); await settle(page, 1500);
   ok('5. ' + mod + '+Backspace on the map shown: in Deleted, out of the list', (await ids()).indexOf(k1) < 0 && /Deleted \(\d+\)/.test(await head()), await head());
   var lit = function () { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c ? c.dataset.id : ''; }); };   // the row shown (an address can name a map otherwise than its row: a public name)
   var want = sameGroup[at + 1] || sameGroup[at - 1] || k1;   // the next map of its group, else the one above, else it stays (in Deleted, opened)
   ok('5. the next map of its group shown, else the map stays lit in Deleted', (await lit()) === want && (want !== k1 || !!(await page.$('#m2-list .m2-map.m2-binned.m2-on[data-id="' + k1 + '"]'))), want + ' ' + (await lit()));
   var k2 = await lit();
-  await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(1500);
+  await page.keyboard.press(mod + '+Delete'); await settle(page, 1500);
   ok('5. ' + mod + '+Delete on a site map without a token: kept', !!k2 && (await ids()).indexOf(k2) >= 0 && (await lit()) === k2, k2 + ' ' + (await lit()));
   // 6. the list kept where it is
-  await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await page.waitForTimeout(1500);
+  await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await settle(page, 1500);
   // the group Tests (started closed on this site) opened, so the list is taller than its panel
-  var tests6 = await page.$('#m2-list .m2-group.m2-shut[data-group="Tests"] .m2-gx'); if (tests6) { await tests6.click(); await page.waitForTimeout(800); }
+  var tests6 = await page.$('#m2-list .m2-group.m2-shut[data-group="Tests"] .m2-gx'); if (tests6) { await tests6.click(); await settle(page, 800); }
   var still = async function (sel) {
     var top = await page.$eval('#m2-list', function (b) { b.scrollTop = b.scrollHeight; return b.scrollTop; });
-    await page.waitForTimeout(300);
-    await page.click(sel); await page.waitForTimeout(800);
+    await settle(page, 300);
+    await page.click(sel); await settle(page, 800);
     return [top, await page.$eval('#m2-list', function (b) { return b.scrollTop; })];
   };
   var s6 = await still('#m2-list .m2-bin');

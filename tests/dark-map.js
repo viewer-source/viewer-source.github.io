@@ -7,6 +7,7 @@
 // place, its colours computed.
 //   node tests/dark-map.js [base address] [--local]   (--local routes the working tree's page and editor in)
 var { chromium } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/show-hidden.js');
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -49,7 +50,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   var q = function (fn) { return page.evaluate(fn); };
 
   console.log('-- a CellDesigner map, viewed');
-  await OM.byAddress(page, base, CD); await page.waitForTimeout(3000);
+  await OM.byAddress(page, base, CD); await settle(page, 3000);
   ok('the map window the dark ground', (await bg('#m2-view')) === GROUND, await bg('#m2-view'));
   var p = await pic();
   ok('the picture from a blob, with the dark rules in its own style', /^blob:/.test(p.src) && /<style[^>]*>\[data-dkf/.test(p.text));
@@ -71,7 +72,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('a black line light', await q(function () { return __d.querySelectorAll('[stroke="#000"][data-dks="i"], [stroke="#000000"][data-dks="i"]').length > 20; }));
 
   console.log('-- an SBGN-ML map, viewed');
-  await OM.byAddress(page, base, SB); await page.waitForTimeout(3000);
+  await OM.byAddress(page, base, SB); await settle(page, 3000);
   p = await pic(); await parse(p.text);
   ok('a unit of information kept white, its outline black, its text black', await q(function () {
     var u = __d.querySelector('[data-n] .c-white[data-dku]');
@@ -83,7 +84,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     return [].some.call(__d.querySelectorAll('.c-white[data-dkf="b"]'), function (e) { return ((e.getAttribute('d') || '').match(/L/g) || []).length === 3 && !!e.style.getPropertyValue('--dkb'); });
   }));
   console.log('-- a map with pale compartments (neuromuscular junction)');
-  await OM.byAddress(page, base, 'neuromuscular-junction-lines-2'); await page.waitForTimeout(3000);
+  await OM.byAddress(page, base, 'neuromuscular-junction-lines-2'); await settle(page, 3000);
   p = await pic(); await parse(p.text);
   ok('a pale compartment the ground\'s colour, opaque, its name light', await q(function () {
     var c = __d.querySelector('[data-n="c_button"] .c-compartment'), t = __d.querySelector('[data-n="c_button"] text');
@@ -101,19 +102,19 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('a small pale compartment too (the ER)', await q(function () { return [].some.call(__d.querySelectorAll('.c-compartment[data-dkf="p"]'), function (e) { return /\bER\b/.test((e.parentNode.textContent || '')); }); }));
   ok('a white compartment the ground too', await q(function () { return __d.querySelector('[data-n="c_cleft"] .c-compartment').getAttribute('data-dkf') === 'p'; }));
   console.log('-- compartments see-through and of any colour (a GraphML map, a CellDesigner map)');
-  await OM.byAddress(page, base, 'test-glycogen-muscle-graphml'); await page.waitForTimeout(3000);
+  await OM.byAddress(page, base, 'test-glycogen-muscle-graphml'); await settle(page, 3000);
   p = await pic(); await parse(p.text);
   ok('a see-through grey compartment the ground, opaque, its lines kept', await q(function () {
     var c = [].slice.call(__d.querySelectorAll('.c-compartment'));
     return c.length > 0 && c.every(function (e) { return e.getAttribute('data-dkf') === 'p' && +e.getAttribute('fill-opacity') < 1; });
   }));
-  await OM.byAddress(page, base, 'inos-pathway'); await page.waitForTimeout(3000);
+  await OM.byAddress(page, base, 'inos-pathway'); await settle(page, 3000);
   p = await pic(); await parse(p.text);
   ok('a CellDesigner compartment\'s band the ground, its two lines not', await q(function () {
     var g = __d.querySelector('[data-n="ca_n0"]'), b = g.firstElementChild, r = g.querySelectorAll('rect');
     return b.getAttribute('data-dkf') === 'p' && r.length === 2 && [].every.call(r, function (e) { return !e.hasAttribute('data-dkf') && e.getAttribute('data-dks') !== 'p'; });
   }));
-  await OM.byAddress(page, base, 'drosophila-cell-cycle-lines-2'); await page.waitForTimeout(3000);
+  await OM.byAddress(page, base, 'drosophila-cell-cycle-lines-2'); await settle(page, 3000);
   p = await pic(); await parse(p.text);
   ok('a complex\'s state 31 high (inactive, active) kept white, its text black', await q(function () {
     var t = [].filter.call(__d.querySelectorAll('text'), function (e) { return /^(in)?active$/.test(e.textContent); });
@@ -123,26 +124,26 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     var o = [].filter.call(__d.querySelectorAll('[data-n] path[fill="none"]'), function (e) { var p = e.previousElementSibling; return p && p.getAttribute('d') === e.getAttribute('d') && /c-complex/.test(p.getAttribute('class') || ''); });
     return o.length > 0 && o.every(function (e) { return !e.hasAttribute('data-dks'); });
   }));
-  await OM.byAddress(page, base, 'fibril-organization-pictures-orthogonal'); await page.waitForTimeout(3000);
+  await OM.byAddress(page, base, 'fibril-organization-pictures-orthogonal'); await settle(page, 3000);
   p = await pic(); await parse(p.text);
   ok('a map over a background picture shown as drawn, nothing marked', await q(function () { return !__d.querySelector('[data-dkf], [data-dks], [data-dkt], [data-dku]'); }));
-  await OM.byAddress(page, base, 'polyq-sis1-orthogonal'); await page.waitForTimeout(3000);
+  await OM.byAddress(page, base, 'polyq-sis1-orthogonal'); await settle(page, 3000);
   p = await pic(); await parse(p.text);
   ok('a clone marker on a coloured node kept black (Sis1)', await q(function () {
     var c = [].slice.call(__d.querySelectorAll('[data-n] .sbgn-clone'));
     return c.length > 0 && c.every(function (g) { return !g.querySelector('[data-dkf], [data-dks]'); });
   }));
-  await OM.byAddress(page, base, SB); await page.waitForTimeout(3000);
+  await OM.byAddress(page, base, SB); await settle(page, 3000);
   var dlHref = await q(function () { var a = [].slice.call(document.querySelectorAll('#m2-dlwin a[download], #m2-downloads a[download]')).filter(function (x) { return /\.svg(\?|$)/.test(x.getAttribute('href')); })[0]; return a && a.href; });
   var dl = dlHref ? await (await ctx.request.get(dlHref)).text() : '';
   ok('the SVG download as the file is', dl && dl.indexOf('data-dk') < 0 && dl.indexOf('<svg') >= 0, dlHref);
 
   console.log('-- back to White and blue');
-  if (!(await page.$eval('#m2-set-theme', function (x) { return !!x.offsetParent; }))) { await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(600); }
-  await page.selectOption('#m2-set-theme', 'white'); await page.waitForTimeout(2500);
+  if (!(await page.$eval('#m2-set-theme', function (x) { return !!x.offsetParent; }))) { await page.click('.m2-ri[data-win="set"]'); await settle(page, 600); }
+  await page.selectOption('#m2-set-theme', 'white'); await settle(page, 2500);
   p = await pic();
   ok('the map window white, the picture the file itself', (await bg('#m2-view')) === 'rgb(255, 255, 255)' && !/^blob:/.test(p.src) && p.text.indexOf('data-dk') < 0, p.src.slice(0, 60));
-  await page.selectOption('#m2-set-theme', 'dark'); await page.waitForTimeout(2500);
+  await page.selectOption('#m2-set-theme', 'dark'); await settle(page, 2500);
   p = await pic();
   ok('Dark again: the picture marked again', /^blob:/.test(p.src) && p.text.indexOf('data-dkf') >= 0);
 
@@ -150,9 +151,9 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   var idx = await (await ctx.request.get(new URL('index.json', base).href)).json(), e = idx.filter(function (x) { return x.id === SB; })[0];
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dark-')), file = path.join(dir, 'dark-test-glycolysis.sbgn');
   fs.writeFileSync(file, await (await ctx.request.get(new URL(e.downloads[0].url, base).href)).text());
-  await OM.byFile(page, base, file); await page.waitForTimeout(2500);
+  await OM.byFile(page, base, file); await settle(page, 2500);
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('svg#m2-img', { timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.waitForSelector('svg#m2-img', { timeout: 30000 }); await settle(page, 1500);
   var c = await q(function () {
     var s = document.getElementById('m2-img'), cs = function (e, k) { return e ? getComputedStyle(e)[k] : null; };
     var line = s.querySelector('[data-dks="i"]'), prot = s.querySelector('.c-protein'), name = s.querySelector('text.t-protein'), unit = s.querySelector('[data-dku]');
@@ -175,7 +176,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   });
   ok('a line added in place marked within a frame', late === 'i', late);
   // a drag's copies (cloned, marked already) leave the drawing's marks as they are: no pass over the whole drawing
-  await page.waitForTimeout(300);   // the pass the check above left due has run
+  await settle(page, 300);   // the pass the check above left due has run
   var kept = await q(function () {
     var s = document.getElementById('m2-img'), t = s.querySelector('[data-dkt]'), g = t.closest('[data-n]').cloneNode(true);
     t.setAttribute('data-dkt', 'x');   // a pass would set it back
@@ -185,21 +186,21 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('a drag\'s copy put into the drawing: no pass over the whole drawing', kept === 'x', kept);
 
   console.log('-- editing left, the theme switched');
-  await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);
+  await page.click('.m2-ri[data-win="edit"]'); await settle(page, 2500);
   var shownAs = async function () { return page.evaluate(function () { var i = document.getElementById('m2-img'); return i.tagName !== 'IMG' ? 'svg' : fetch(i.src).then(function (r) { return r.text(); }).then(function (t) { return t.indexOf('data-dkf') >= 0 ? 'dark' : 'plain'; }); }); };
   var a1 = await shownAs();
-  if (!(await page.$eval('#m2-set-theme', function (x) { return !!x.offsetParent; }))) { await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(600); }
-  await page.selectOption('#m2-set-theme', 'white'); await page.waitForTimeout(2500);
+  if (!(await page.$eval('#m2-set-theme', function (x) { return !!x.offsetParent; }))) { await page.click('.m2-ri[data-win="set"]'); await settle(page, 600); }
+  await page.selectOption('#m2-set-theme', 'white'); await settle(page, 2500);
   var a2 = await shownAs();
-  await page.selectOption('#m2-set-theme', 'dark'); await page.waitForTimeout(2500);
+  await page.selectOption('#m2-set-theme', 'dark'); await settle(page, 2500);
   var a3 = await shownAs();
   ok('a map of this browser, out of editing: dark, then as its file, then dark again', a1 === 'dark' && a2 === 'plain' && a3 === 'dark', [a1, a2, a3].join(' '));
 
   console.log('-- the theme switched: the map stays where it is');
-  await OM.byAddress(page, base, SB); await page.waitForTimeout(3000);
+  await OM.byAddress(page, base, SB); await settle(page, 3000);
   var box = function () { return page.evaluate(function () { var r = document.getElementById('m2-img').getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); }); };
   var at = [await box()];
-  for (var th of ['white', 'dark', 'fog', 'dark']) { await page.selectOption('#m2-set-theme', th); await page.waitForTimeout(2500); at.push(await box()); }
+  for (var th of ['white', 'dark', 'fog', 'dark']) { await page.selectOption('#m2-set-theme', th); await settle(page, 2500); at.push(await box()); }
   ok('the same size and place in Dark, Default, Dark, Fog and Dark', at.every(function (x) { return x === at[0]; }), at.join(' | '));
 
   console.log('-- what counts as a unit');
