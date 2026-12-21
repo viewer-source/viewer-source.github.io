@@ -5,7 +5,7 @@
 //   - every row has as many fields as the header;
 //   - every tag in behaviour and unsupported is defined in tags.tsv;
 //   - every row's file is found (small: <folder>/<name>.<ext>; group: <name>.<ext> in the groups folder; outside and large: by
-//     its name anywhere under its folder, as the collection's build finds them, so outside/libsbgn/validation holds
+//     its name anywhere under its folder, as the collection's build finds them, so corpus/libsbgn/validation holds
 //     validation/pd/ and validation/af/), counted as present or not yet made; a name found twice under its folder is
 //     an error, and with --complete so is every row whose file is not there yet (the check once a folder is filled), a
 //     row whose state says left out (a licence that grants no copy, a copy of another file, a file written by the editor itself) apart;
@@ -99,6 +99,7 @@ rows.forEach(function (r) {
 // owner rounds' files apart)
 var unlisted = Object.keys(byPath).filter(function (p) {
   if (p.indexOf('/') < 0 || (only && p.indexOf(only) !== 0) || /^ours\/[^/]+\/glyphs\//.test(p) || /\/SOURCE\.md$/.test(p) || /^owner-rounds\//.test(p)) return false;
+  if (/^libsbgn\/[^/]+\/[^/]+\.(png|gml)$/.test(p)) return false;   // libsbgn's picture and yEd copy beside each of its test files
   if (/\.expected\.[a-z]+$/i.test(p) || /\.frames\.json$/i.test(p)) return false;
   return !where[p] && !where[p.replace(/\.[^.]+$/, '')];
 });
