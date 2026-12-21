@@ -5,6 +5,8 @@
 // back byte for byte) and after Cmd+Shift+Z (the step's file byte for byte); on IFN regulation (already at the protein
 // scale) its genes 40 high, names 14 and AND's letters 10 in the saved file, and the boxes that now overlap counted in
 // one note (Plant central metabolism, its chemicals grown to fit their names), else nothing said; not offered on a CellDesigner or GraphML map.
+// ERK U0126 lands in negative places (f 0.762): the drawing shifts it out in the same step, and the map stays in place on
+// screen through the step, its undo and its redo (the zoom's centre taken before that shift).
 //   node tests/standard-sizes-live.js <the site's data folder> [base address] [--local]   (--local: this tree's editor and renderers)
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -13,10 +15,25 @@ var args = process.argv.slice(2), local = args.indexOf('--local') >= 0;
 args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var data = args[0], base = args[1] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..'), bad = 0;
 if (!data) { console.log('usage: node tests/standard-sizes-live.js <the site\'s data folder> [base] [--local]'); process.exit(2); }
+// b is a with every number the same, or moved by one of at most two amounts (the shift's x and y), to the editor's
+// rounding and spacing: the file of a step the drawing shifted out of negative places
+var shiftedOnly = function (a, b) {
+  var re = /(-?\d+(?:\.\d+)?(?:e-?\d+)?)/, ta = a.split(re), tb = b.split(re), by = [], moved = 0;
+  if (ta.length !== tb.length) return false;
+  for (var i = 0; i < ta.length; i++) {
+    if (i % 2 === 0) { if (ta[i].replace(/\s+/g, '') !== tb[i].replace(/\s+/g, '')) return false; continue; }   // a moved line written in the editor's own spacing
+    var d = parseFloat(tb[i]) - parseFloat(ta[i]);
+    if (Math.abs(d) < 0.002) continue;
+    var k = by.filter(function (x) { return Math.abs(x - d) < 0.002; })[0];
+    if (k == null) { if (by.length === 2) return false; by.push(d); }
+    moved++;
+  }
+  return moved > 0;
+};
 var ok = function (w, v, m) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + w + (v ? '' : '  ' + (m || ''))); };
 var MOD = process.platform === 'darwin' ? 'Meta' : 'Control', ITEM = 'Standard sizes';
 var STD = require(path.join(here, '..', 'tools/maps/standard-sizes.js')), DP = require('@xmldom/xmldom').DOMParser;
-var SB = ['maps/sample-glycolysis.sbgn', 'maps/sample-camkii-af.sbgn', 'maps/sample-ifn-regulation-lines-2.sbgn', 'maps/sample-plant-central-metabolism.sbgn'], NOT = ['maps/acly-celldesigner.xml', 'maps/acly-graphml.graphml'];
+var SB = ['maps/sample-erk-u0126-pd.sbgn', 'maps/sample-glycolysis.sbgn', 'maps/sample-camkii-af.sbgn', 'maps/sample-ifn-regulation-lines-2.sbgn', 'maps/sample-plant-central-metabolism.sbgn'], NOT = ['maps/acly-celldesigner.xml', 'maps/acly-graphml.graphml'];
 (async function () {
   var b = await chromium.launch(), page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage(), errs = [];
   page.setDefaultTimeout(60000);
@@ -66,7 +83,8 @@ var SB = ['maps/sample-glycolysis.sbgn', 'maps/sample-camkii-af.sbgn', 'maps/sam
     var s0 = node && await seen(node);
     await page.evaluate(function (w) { var x = Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), function (q) { return q.textContent.trim() === w; }); x.click(); }, ITEM);
     var t1 = await settle(), s1 = node && await seen(node);
-    ok(name + ': the saved file is the whole step of the file (f ' + want.f.toFixed(3) + (want.packed ? ', repacked' : '') + ')', t1[0] === want.text);
+    var neg = /<bbox x="-|<bbox x="[^"]*" y="-/.test(want.text);   // the step lands in negative places: the drawing shifts it out, in the same step
+    ok(name + ': the saved file is the whole step of the file (f ' + want.f.toFixed(3) + (want.packed ? ', repacked' : '') + (neg ? ', shifted out of negative places' : '') + ')', neg ? shiftedOnly(want.text, t1[0]) : t1[0] === want.text);
     var notes = await said();
     if (/ifn-regulation/.test(name)) {
       var Z = new DP().parseFromString(t1[0], 'application/xml'), gl = Array.prototype.slice.call(Z.getElementsByTagName('glyph')), fz = {};

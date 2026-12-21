@@ -28730,8 +28730,9 @@
   var shiftSum;
   var tookShift;
   var frameTake;
+  var drawnShift;
   function __run173() {
-    shiftSum = [0, 0], tookShift = null, frameTake = false;
+    shiftSum = [0, 0], tookShift = null, frameTake = false, drawnShift = [0, 0];
   }
   function rebase(dx, dy) {
     shiftSum = [shiftSum[0] + dx, shiftSum[1] + dy];
@@ -28950,7 +28951,7 @@
     setText(fromUndo(t));
     scaledSteps.forEach(function(q) {
       if (q.b === g0 && q.a === shared.text) viewScale = { f: 1 / q.f };
-      else if (q.a === g0 && q.b === shared.text) viewScale = { f: q.f };
+      else if (q.a === g0 && q.b === shared.text) viewScale = { f: q.f, after: true };
     });
     shared.lastChange = { name: from === undo ? "undo" : "redo", ids: [] };
     nudgeAt = 0;
@@ -29035,12 +29036,14 @@
     }
     if (!first && viewScale) {
       var vf = viewScale.f, z0 = V.z, cw = V.view.clientWidth / V.pz() / 2, ch = V.view.clientHeight / V.pz() / 2;
-      var cx = (cw - V.tx) / z0 + x0, cy = (ch - V.ty) / z0 + y0;
+      var a = viewScale.after ? 1 : 0, dx = a * (shiftSum[0] - drawnShift[0]), dy = a * (shiftSum[1] - drawnShift[1]);
+      var cx = (cw - V.tx) / z0 + x0 - dx, cy = (ch - V.ty) / z0 + y0 - dy;
       V.z = z0 / vf;
-      V.tx = cw - (vf * cx - x0) * V.z;
-      V.ty = ch - (vf * cy - y0) * V.z;
+      V.tx = cw - (vf * cx + dx - x0) * V.z;
+      V.ty = ch - (vf * cy + dy - y0) * V.z;
     }
     viewScale = null;
+    drawnShift = shiftSum.slice();
     if (!first) {
       V.tx += (nx - x0) * V.z;
       V.ty += (ny - y0) * V.z;
@@ -29109,7 +29112,7 @@
       });
       return;
     }
-    viewScale = { f };
+    viewScale = { f, after: true };
     scaledSteps = scaledSteps.filter(function(q) {
       return q.a !== a || q.b !== b;
     }).concat([{ a, b, f }]).slice(-8);

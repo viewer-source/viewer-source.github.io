@@ -1496,9 +1496,9 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     // places): shiftSum the sum of those shifts; the frame (x0, y0) moves with them, so nothing moves on screen. Each undo step
     // keeps the sum it was taken at (stack.rb beside the stack), and taking a step back puts the frame where that step's
     // places are drawn where they were, so an undo or redo across a shift never moves the map
-    var shiftSum, tookShift, frameTake;   // frameTake: the next drawing's frame taken as it is (begin, showDrawing)
+    var shiftSum, tookShift, frameTake, drawnShift;   // frameTake: the next drawing's frame taken as it is (begin, showDrawing)
     function __run17() {   // run at start, in order (__start)
-    shiftSum = [0, 0], tookShift = null, frameTake = false;
+    shiftSum = [0, 0], tookShift = null, frameTake = false, drawnShift = [0, 0];
     }
     function rebase(dx, dy) { shiftSum = [shiftSum[0] + dx, shiftSum[1] + dy]; x0 += dx; y0 += dy; }
     function shifted() { return shiftSum.slice(); }   // the sum now (create.js clipPaste: a copy's places follow a shift made since)
@@ -1616,7 +1616,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       try { t = take(from); } catch (e) { from.length = 0; from.rb = []; from.ts = []; tookShift = null; warn('Undo history lost.'); return; }
       clearTimeout(timer); keyDue = null; keyRun = null;   // the keys' run undone: nothing settled on top of it
       var g0 = shared.text, was = undoText(), selN = shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }), selE = shared.selE.map(function (k) { return edges2[k] && edges2[k].id; });
-      step(to, was); setText(fromUndo(t)); scaledSteps.forEach(function (q) { if (q.b === g0 && q.a === shared.text) viewScale = { f: 1 / q.f }; else if (q.a === g0 && q.b === shared.text) viewScale = { f: q.f }; }); shared.lastChange = { name: from === undo ? 'undo' : 'redo', ids: [] }; nudgeAt = 0; shared.cdGate = null; parse(true); keptFrame = shared.text; shared.selP = []; shared.part = null; shared.svSel = null;   // an icon's place in its glyph's list may have changed (as Cmd+Z drops it, create.js)
+      step(to, was); setText(fromUndo(t)); scaledSteps.forEach(function (q) { if (q.b === g0 && q.a === shared.text) viewScale = { f: 1 / q.f }; else if (q.a === g0 && q.b === shared.text) viewScale = { f: q.f, after: true }; }); shared.lastChange = { name: from === undo ? 'undo' : 'redo', ids: [] }; nudgeAt = 0; shared.cdGate = null; parse(true); keptFrame = shared.text; shared.selP = []; shared.part = null; shared.svSel = null;   // an icon's place in its glyph's list may have changed (as Cmd+Z drops it, create.js)
       // the selection stays as it was, by id (places in the lists may change), so Properties stays on it; what the step
       // changed is not selected for it
       shared.selN = []; nodes2.forEach(function (q, i) { if (selN.indexOf(q.id) >= 0) shared.selN.push(i); });
@@ -1667,10 +1667,13 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         if (frameTake) { frameTake = false; x0 = nx; y0 = ny; }   // begin: the picture on screen already in this drawing's places
         if (!first && viewScale) {   // the map scaled by f (Standard sizes, its undo and redo): the zoom divided by f, so the view looks the same
           var vf = viewScale.f, z0 = V.z, cw = V.view.clientWidth / V.pz() / 2, ch = V.view.clientHeight / V.pz() / 2;   // the view's centre kept (all of it, unless the zoom meets its limits)
-          var cx = (cw - V.tx) / z0 + x0, cy = (ch - V.ty) / z0 + y0;
-          V.z = z0 / vf; V.tx = cw - (vf * cx - x0) * V.z; V.ty = ch - (vf * cy - y0) * V.z;
+          // the shift this drawing brings (out of negative places, or a step's frame put back), made on the scaled places after
+          // the step and its redo (after), before the scale is taken back by its undo
+          var a = viewScale.after ? 1 : 0, dx = a * (shiftSum[0] - drawnShift[0]), dy = a * (shiftSum[1] - drawnShift[1]);
+          var cx = (cw - V.tx) / z0 + x0 - dx, cy = (ch - V.ty) / z0 + y0 - dy;
+          V.z = z0 / vf; V.tx = cw - (vf * cx + dx - x0) * V.z; V.ty = ch - (vf * cy + dy - y0) * V.z;
         }
-        viewScale = null;
+        viewScale = null; drawnShift = shiftSum.slice();
         if (!first) { V.tx += (nx - x0) * V.z; V.ty += (ny - y0) * V.z; }
         x0 = nx; y0 = ny; map.width = parseFloat(w[1]); map.height = parseFloat(w[2]);
         (function () {
@@ -1718,7 +1721,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     function scaleView(a, b, f, was) {   // was: the step's GraphML after it before a part of the same step changed it (Standard sizes' repack): its record taken to b, the zoom left
       if (!(f > 0) || Math.abs(f - 1) < 1e-9) return;
       if (was != null) { scaledSteps.forEach(function (q) { if (q.a === a && q.b === was) q.b = b; }); return; }
-      viewScale = { f: f };
+      viewScale = { f: f, after: true };
       scaledSteps = scaledSteps.filter(function (q) { return q.a !== a || q.b !== b; }).concat([{ a: a, b: b, f: f }]).slice(-8);
     }
     function start(t, n, h, s, same, g0) {   // the file is first made into the GraphML the editor edits, its format's own way (F.open); g0: an SBGN-ML map's GraphML as the build made it
