@@ -2,7 +2,9 @@
 // before each push, up to 10 minutes on one machine, about 5 aimed at. It runs at once, in lanes side by side:
 //   - the windowless heap on every concept file and card: each drawn again as its picture beside it (pictures.js), the
 //     runner (run.js --draw --edits: read, drawn, saved, read back, the edit actions and undo) and the eleven slow Node
-//     tests on the concept files (quick-windowless.sh);
+//     tests on the concept files (quick-windowless.sh); the outside quick set (45 files other tools wrote, the data
+//     repository's test-maps/sets/quick.tsv) drawn and edited the same way, with its MINERVA check
+//     (tools/test-set/run_set.sh quick --windowless; the data clone sits beside the others);
 //   - the cards (12 on 21 December) in the browser, each opened once in the Edit window and compared frame by frame (browser.js --cards);
 //   - one medium real map another tool wrote opened, a node dragged, saved, read back, undone, downloaded (real-map.js),
 //     of the format the change touches (SBGN-ML when it touches none or several);
@@ -131,7 +133,12 @@ function report(r, knownName) {
       report(await run('runner (run.js --draw --edits)', [node, 'tests/test-files/run.js', root, '--draw', '--edits']));
       await slow('sbgn-create sbgn-icon-props cd-make-main cd-live');
     })(),
-    slow('sbgn-connect membership clip sbgn-names cd-modifier-spot sbgn-edit clip-graphml')
+    (async function () {
+      await slow('sbgn-connect membership clip sbgn-names cd-modifier-spot sbgn-edit clip-graphml');
+      // the outside quick set without a window and its MINERVA check (book/outside-maps.md, Two sets); its browser run
+      // is the block's end, with the extended set
+      report(await run('outside quick set, windowless (run_set.sh quick --windowless)', ['sh', path.join(REPO, 'tools', 'test-set', 'run_set.sh'), 'quick', path.dirname(data), '--windowless']));
+    })()
   ]);
   var browser = Promise.resolve();
   var chosen = [], left = [], liveOnly = [];

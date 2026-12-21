@@ -23,7 +23,11 @@
   var ACT_KINDS = new Set(['Macromolecule', 'SimpleChemical', 'NucleicAcidFeature', 'UnspecifiedEntity', 'Complex', 'Phenotype']);
   var ACT_UNIT = { '': 'Macromolecule', macromolecule: 'Macromolecule', 'simple chemical': 'SimpleChemical', 'nucleic acid feature': 'NucleicAcidFeature',
     complex: 'Complex', 'unspecified entity': 'UnspecifiedEntity', perturbation: 'PerturbingAgent' };
-  var ARROWS = new Set(['none', 'standard', 'delta', 'white_delta', 'white_circle', 'white_delta_bar', 't_shape', 'white_diamond']);
+  var ARROWS = new Set(['none', 'standard', 'delta', 'white_delta', 'white_circle', 'white_delta_bar', 't_shape', 'white_diamond',
+    'diamond', 'short', 'concave', 'convex', 'circle', 'transparent_circle', 'dash', 'skewed_dash', 'crows_foot_many']);   // the second row: yEd's other heads (yed_heads in rules.md)
+  // yEd's edges: a Bezier edge's bend points are its curve's control points, a spline passes through them, an arc
+  // through its one point; a generic edge drawn as its line (yed_edges in rules.md)
+  var EDGE_KINDS = new Set(['PolyLineEdge', 'QuadCurveEdge', 'BezierEdge', 'SplineEdge', 'ArcEdge', 'GenericEdge']);
   var AIR = { white_circle: 2, t_shape: 3 }, AIR_MAX = 16;   // px of white each head keeps off the outline: rules.md, Header
   var FONTS = {
     Dialog: [0.9668, 1.1777, "'Dialog', Arial, Helvetica, sans-serif"],
@@ -120,6 +124,41 @@
     });
     if (dist(out[out.length - 1], P[P.length - 1]) > 1e-9) out.push(P[P.length - 1]);
     return out;
+  }
+  // yEd's other curves as short pieces (yed_edges in rules.md): a Bezier edge's points in pairs as the controls of
+  // cubic pieces from its first point to its last (a piece's end between two pairs at their middle; an odd last point
+  // a quadratic piece's control); a spline through every point (Catmull-Rom); an arc the circle through its three points
+  function pieces(A, B, f) { var m = Math.max(2, Math.min(64, Math.ceil(dist(A, B) / 3))), out = []; for (var k = 1; k <= m; k++) out.push(f(k / m)); return out; }
+  function bezierLine(P) {
+    var out = [P[0]], C = P.slice(1, -1), cur = P[0], E = P[P.length - 1];
+    for (var i = 0; i < C.length; i += 2) {
+      var c1 = C[i], c2 = C[i + 1], last = i + 2 >= C.length, end = last ? E : [(c2[0] + C[i + 2][0]) / 2, (c2[1] + C[i + 2][1]) / 2], a = cur;
+      if (!c2) out = out.concat(pieces(a, end, function (u) { var v = 1 - u; return [v * v * a[0] + 2 * u * v * c1[0] + u * u * end[0], v * v * a[1] + 2 * u * v * c1[1] + u * u * end[1]]; }));
+      else out = out.concat(pieces(a, end, function (u) { var v = 1 - u; return [v * v * v * a[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * end[0], v * v * v * a[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * end[1]]; }));
+      cur = end;
+    }
+    return out;
+  }
+  function splineLine(P) {
+    var out = [P[0]];
+    for (var i = 0; i + 1 < P.length; i++) {
+      var p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+      out = out.concat(pieces(p1, p2, function (u) {
+        var u2 = u * u, u3 = u2 * u, f = function (a, b, c, e) { return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - e) * u2 + (3 * b - a - 3 * c + e) * u3); };
+        return [f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])];
+      }));
+    }
+    return out;
+  }
+  function arcLine(P) {
+    var a = P[0], b = P[1], c = P[2], D = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
+    if (Math.abs(D) < 1e-9) return [a, c];
+    var s = function (p) { return p[0] * p[0] + p[1] * p[1]; };
+    var C = { x: (s(a) * (b[1] - c[1]) + s(b) * (c[1] - a[1]) + s(c) * (a[1] - b[1])) / D, y: (s(a) * (c[0] - b[0]) + s(b) * (a[0] - c[0]) + s(c) * (b[0] - a[0])) / D };
+    C.r = dist(a, [C.x, C.y]);
+    var ang = function (p) { var v = Math.atan2(p[1] - C.y, p[0] - C.x) - Math.atan2(a[1] - C.y, a[0] - C.x); while (v < 0) v += 2 * Math.PI; while (v >= 2 * Math.PI) v -= 2 * Math.PI; return v; };
+    var pb = ang(b), pc = ang(c);
+    return arcPts(C, a, c, pb < pc ? pc : pc - 2 * Math.PI);   // the way round from a to c that passes b
   }
   // the point d along a line of points from its last point (back: from its first), and the line with that much cut off there
   function along(pts, d, back) {
@@ -237,6 +276,20 @@
     return pathOf(inward ? [[x, y], [x + w, y], [x + w - i, y + h / 2], [x + w, y + h], [x, y + h], [x + i, y + h / 2]]
       : [[x + i, y], [x + w - i, y], [x + w, y + h / 2], [x + w - i, y + h], [x + i, y + h], [x, y + h / 2]]);
   }
+  // yEd's other shapes (ShapeNode Shape type, and the flowchart decision): their corners as parts of the box, as yEd 3.25
+  // exports them (yed_shapes in rules.md)
+  var O8 = 1 - Math.SQRT1_2, STAR5 = [[0.5, 1], [0.676335, 0.742706], [0.975528, 0.65451], [0.785316, 0.407294], [0.793893, 0.09549],
+    [0.5, 0.2], [0.206107, 0.09549], [0.214684, 0.407294], [0.024472, 0.65451], [0.323665, 0.742706]];
+  var YED_SHAPES = {
+    diamond: [[0, 0.5], [0.5, 0], [1, 0.5], [0.5, 1]], triangle: [[0.5, 0], [1, 1], [0, 1]],
+    hexagon: [[0, 0.5], [0.1, 0], [0.9, 0], [1, 0.5], [0.9, 1], [0.1, 1]],
+    octagon: [[0, O8], [O8, 0], [1 - O8, 0], [1, O8], [1, 1 - O8], [1 - O8, 1], [O8, 1], [0, 1 - O8]],
+    parallelogram: [[0.1, 0], [1, 0], [0.9, 1], [0, 1]], trapezoid: [[0, 1], [0.25, 0], [0.75, 0], [1, 1]],
+    trapezoid2: [[0, 0], [1, 0], [0.75, 1], [0.25, 1]], star5: STAR5,
+    fatarrow: [[0, 0], [0.9, 0], [1, 0.5], [0.9, 1], [0, 1], [0.1, 0.5]], fatarrow2: [[0.1, 0], [1, 0], [0.9, 0.5], [1, 1], [0.1, 1], [0, 0.5]]
+  };
+  YED_SHAPES['com.yworks.flowchart.decision'] = YED_SHAPES.diamond;
+  function yedShape(k, x, y, w, h) { return pathOf(YED_SHAPES[k].map(function (p) { return [x + p[0] * w, y + p[1] * h]; })); }
   function d(cmds) { return cmds.map(function (c) { return c[0] + c.slice(1).map(num).join(' '); }).join(' '); }
   function polygon(cmds, steps) {
     steps = steps || 8;
@@ -313,6 +366,7 @@
     if (kind === SBGN_COMPARTMENT) return roundRect(x, y, w, h, COMPARTMENT_R, false);
     if (kind === 'ellipse') return oval(x, y, w, h);   // yEd's plain ellipse: the oval of its box, as the editor's outline has it
     if (kind === TERMINATOR) return roundRect(x, y, w, h, Math.min(w, h) / 2, false);
+    if (has(YED_SHAPES, kind)) return yedShape(kind, x, y, w, h);
     return rect(x, y, w, h);
   }
   // a tag (SBGN's tag and a submap's terminal): a box with a point on one side, the point 3/8 as deep as the box across
@@ -345,28 +399,43 @@
         var rs = kid(r, Y, 'Realizers');
         return elems(rs)[parseInt(get(rs, 'active'), 10)];
       }
-      if (tag === 'GenericNode' || tag === 'ShapeNode' || tag === 'GroupNode' || tag === 'GenericGroupNode') return r;
+      if (tag === 'GenericNode' || tag === 'ShapeNode' || tag === 'GroupNode' || tag === 'GenericGroupNode' || tag === 'SVGNode' || tag === 'ImageNode') return r;
       refuse('node ' + get(node, 'id'), 'unknown node type ' + tag);
     }
     return null;
   }
   function kindOf(r, where) {
     var tag = r.localName, k;
+    if (tag === 'SVGNode' || tag === 'ImageNode') return tag;   // its picture in its box (yed_pictures in rules.md)
     if (tag === 'GenericNode' || tag === 'GenericGroupNode') {
       k = (get(r, 'configuration') || '').split(SBGN).join('');
-      if (!NODE_STYLES.has(k)) refuse(where, 'unknown node style ' + get(r, 'configuration'));
+      if (has(YED_SHAPES, k)) return k;
+      if (!NODE_STYLES.has(k)) {   // another of yEd's palettes (BPMN, entity relationship, flowchart): drawn as a box, round for a BPMN activity
+        if (!/^com\.yworks\.(bpmn|entityRelationship|flowchart)\./.test(k)) refuse(where, 'unknown node style ' + get(r, 'configuration'));
+        return /^com\.yworks\.bpmn\.Activity/.test(k) ? 'roundrectangle' : 'rectangle';
+      }
       return k;
     }
     k = get(kid(r, Y, 'Shape'), 'type');
-    if (!SHAPES.has(k)) refuse(where, 'unknown shape ' + k);
+    if (!SHAPES.has(k) && !has(YED_SHAPES, k)) refuse(where, 'unknown shape ' + k);
     return k;
   }
   function checkFillBorder(r, where) {
     var f = kid(r, Y, 'Fill'), b = kid(r, Y, 'BorderStyle');
-    if (b && get(b, 'type') !== 'line') refuse(where, 'border type ' + get(b, 'type'));
+    var bt = b ? get(b, 'type') || 'line' : 'line';
+    if (bt !== 'line' && !has(DASHES, bt)) refuse(where, 'border type ' + bt);
     var fill = !f || get(f, 'transparent') === 'true' || !get(f, 'color') ? null : get(f, 'color') + (get(f, 'color2') ? '>' + get(f, 'color2') : '');   // yEd's gradient: color to color2
     var stroke = !b || get(b, 'hasColor') === 'false' ? null : [get(b, 'color'), pyFloat(get(b, 'width'))];
+    if (stroke && has(DASHES, bt)) stroke.push(bt);   // the outline's dashes, drawn by shapeSvg
     return [fill, stroke];
+  }
+  // yEd's dashed, dotted and dash-dotted lines and borders, in units of the line's width (yEd 3.25's SVG export: 6,2;
+  // 0,4 with round ends from 2 in; 4,3,0,3 with round ends)
+  var DASHES = { dashed: [[6, 2], ''], dotted: [[0, 4], ' stroke-linecap="round" stroke-dashoffset="2"'], dashed_dotted: [[4, 3, 0, 3], ' stroke-linecap="round"'] };
+  function dashAttr(type, width) {
+    if (!has(DASHES, type)) return '';
+    var q = DASHES[type], off = q[1].replace(/stroke-dashoffset="(\d+)"/, function (m, v) { return 'stroke-dashoffset="' + num(v * width) + '"'; });
+    return ' stroke-dasharray="' + q[0].map(function (v) { return num(v * width); }).join(' ') + '"' + off;
   }
   // yEd's gradient fill, color at the shape's top left corner to color2 at its bottom right, in the page's units (as
   // yEd paints it, so the colours run across a wide shape, not along its diagonal's normal in a stretched box); one
@@ -385,7 +454,7 @@
     var gf = fill && !ROLES && fill.indexOf('>') > 0 ? gradFill(cmds, fill, rl || 'white') : null;
     if (gf) s += gf[0];
     if (fill) s += '<path d="' + d(cmds) + '"' + (gf ? gf[1] : area(fill, rl || 'white')) + ' stroke="none"/>';
-    if (stroke) s += '<path d="' + d(cmds) + '" fill="none"' + ink('stroke', stroke[0]) + (stroke[1] !== 1 ? ' stroke-width="' + num(stroke[1]) + '"' : '') + '/>';
+    if (stroke) s += '<path d="' + d(cmds) + '" fill="none"' + ink('stroke', stroke[0]) + (stroke[1] !== 1 ? ' stroke-width="' + num(stroke[1]) + '"' : '') + (stroke[2] ? dashAttr(stroke[2], stroke[1]) : '') + '/>';
     return s;
   }
   // a clone marker: the lower part of each outline (CLONE_PART of the box's height) filled in the map's clone colour, the
@@ -420,12 +489,19 @@
     }
     return '<g class="sbgn-clone">' + s + '</g>';
   }
+  function turnless(lab) { var c = lab.cloneNode(true); c.removeAttribute('rotationAngle'); return c; }
   function inset(lab, a) { var v = get(lab, a + 'Inset'); return pyFloat(v || 2); }
   function textLines(lab, x, y, w, h, where, rl, align, tcol) {   // tcol: a colour in place of the label's
     rl = rl || 'page';
     var size = pyFloat(get(lab, 'fontSize'));
     if (!has(FONT_STYLES, get(lab, 'fontStyle'))) { refuse(where, 'font style ' + get(lab, 'fontStyle')); return ''; }
-    if (get(lab, 'underlinedText') === 'true' || pyFloat(get(lab, 'rotationAngle') || 0)) { refuse(where, 'underlined or rotated label'); return ''; }
+    var turn = pyFloat(get(lab, 'rotationAngle') || 0) % 360, under = get(lab, 'underlinedText') === 'true' ? ' text-decoration="underline"' : '';
+    if (turn) {   // a turned label (yed_labels in rules.md): its box at its place is the turned text's bounds, the text drawn level in a box of its own size around the same centre, then turned
+      var tr = turn * Math.PI / 180, bw = Math.abs(w * Math.cos(tr)) + Math.abs(h * Math.sin(tr)), bh = Math.abs(w * Math.sin(tr)) + Math.abs(h * Math.cos(tr));
+      var free = get(lab, 'modelName') !== 'internal' && !kid(lab, Y, 'ModelParameter'), tcx = free ? x + bw / 2 : x + w / 2, tcy = free ? y + bh / 2 : y + h / 2;
+      var inner = textLines(turnless(lab), tcx - w / 2, tcy - h / 2, w, h, where, rl, align, tcol);
+      return inner ? '<g transform="rotate(' + num(turn) + ' ' + num(tcx) + ' ' + num(tcy) + ')">' + inner + '</g>' : '';
+    }
     align = align || get(lab, 'alignment') || 'center';
     if (align !== 'center' && align !== 'left' && align !== 'right') { refuse(where, 'label alignment ' + align); return ''; }
     var lines = leadText(lab) ? itertext(lab).split('\n') : [];
@@ -439,7 +515,7 @@
     var paintText = ROLES ? ' class="t-' + rl + '"' : ' fill="' + c[0] + '"' + (c[1] < 1 ? ' fill-opacity="' + num(c[1]) + '"' : '') + (CLASSES ? ' class="t-' + rl + '"' : '');
     return lines.map(function (line, i) {
       return '<text x="' + num(at[0]) + '" y="' + num(y0 + asc + i * lh) + '" text-anchor="' + at[1] + '" font-family="' + family + '" font-size="' + num(size) + '"' +
-        FONT_STYLES[get(lab, 'fontStyle')] + paintText + ' stroke="none" xml:space="preserve">' + esc(line) + '</text>';
+        FONT_STYLES[get(lab, 'fontStyle')] + under + paintText + ' stroke="none" xml:space="preserve">' + esc(line) + '</text>';
     }).join('');
   }
   // A compartment's name (compName in rules.md): at its place, its text half its font size in from the border line's
@@ -642,6 +718,11 @@
     Object.keys(keys).forEach(function (k) { if (/^SBGN clone( label| colour)?$/.test(keys[k][1] || '')) self.clone[k] = keys[k][1]; });
     this.keys = keys;
     this.nodes = {}; this.order = []; this.boxes = []; this.els = {};   // els: each node's element and parent's role, for live (JavaScript only)
+    this.inFolder = {};   // a node inside a closed yEd folder -> the folder, whose box its lines end on, as yEd draws them (yed_folders in rules.md)
+    iter(this.root, G, ['node']).forEach(function (n) {
+      if (get(n, 'yfiles.foldertype') !== 'folder' || !kid(n, G, 'graph')) return;
+      iter(kid(n, G, 'graph'), G, ['node']).forEach(function (c) { if (!has(self.inFolder, get(c, 'id'))) self.inFolder[get(c, 'id')] = get(n, 'id'); });
+    });
     this.readGraph(kid(this.root, G, 'graph'), 'page');
     this.rings(opt && opt.circles, keys);
     this.ports = {};
@@ -649,9 +730,16 @@
   }
   function polyline(e) {
     var pl = null;
-    kids(e, G, 'data').forEach(function (dd) { elems(dd).forEach(function (c) { if (c.namespaceURI === Y && (c.localName === 'PolyLineEdge' || c.localName === 'QuadCurveEdge')) pl = c; }); });
+    kids(e, G, 'data').forEach(function (dd) { elems(dd).forEach(function (c) { if (c.namespaceURI === Y && EDGE_KINDS.has(c.localName)) pl = c; }); });
     return pl;
   }
+  // the picture of a yEd SVGNode or ImageNode as a data address, from the resource it names (yed_pictures in rules.md)
+  YMap.prototype.picture = function (r) {
+    var ref = r.localName === 'SVGNode' ? kid(kid(r, Y, 'SVGModel') || r, Y, 'SVGContent') : kid(r, Y, 'Image'), id = ref ? get(ref, 'refid') : null;
+    if (id === null || !has(this.res, id)) return null;
+    var text = itertext(this.res[id]);
+    return r.localName === 'SVGNode' ? 'data:image/svg+xml,' + encodeURIComponent(text.trim()) : 'data:image/png;base64,' + text.replace(/\s+/g, '');
+  };
   YMap.prototype.mid = function (nid) { var g = this.nodes[nid].geo; return [g[0] + g[2] / 2, g[1] + g[3] / 2]; };
   YMap.prototype.ends = function (e, ar) {   // 'in', 'out' or null at the source and the target (ends in rules.md)
     var hs = HUBS.has(this.nodes[get(e, 'source')].kind), ht = HUBS.has(this.nodes[get(e, 'target')].kind);
@@ -939,6 +1027,9 @@
       if (el.namespaceURI !== G) return;
       if (el.localName === 'node') { el = nodes[k++]; self.readNode(el, parent); }
       else if (el.localName === 'edge') {
+        var fs = self.inFolder[get(el, 'source')], ft = self.inFolder[get(el, 'target')];
+        if (fs && fs === ft) return;   // inside one closed folder: not shown
+        if (fs || ft) { el = el.cloneNode(true); if (fs) el.setAttribute('source', fs); if (ft) el.setAttribute('target', ft); }
         self.order.push(['e', [el, parent]]);
         iter(el, Y, ['Point']).forEach(function (q) { self.boxes.push([pyFloat(get(q, 'x')), pyFloat(get(q, 'y')), 0, 0]); });
       }
@@ -951,7 +1042,8 @@
     var x = pyFloat(get(g, 'x')), y = pyFloat(get(g, 'y')), w = pyFloat(get(g, 'width')), h = pyFloat(get(g, 'height'));
     var props = styleProps(r);
     props.forEach(function (v, p) { if (!STYLE_PROPS.has(p)) refuse(where, 'style option ' + p); });
-    if (['1', '2'].indexOf(pget(props, 'mcount', '1')) < 0) refuse(where, 'multimer count ' + props.get('mcount'));
+    var mc = parseInt(pget(props, 'mcount', '1'), 10);
+    if (!(mc >= 1)) refuse(where, 'multimer count ' + props.get('mcount'));
     var fs = checkFillBorder(r, where), fill = fs[0], stroke = fs[1];
     var rl = role(r.localName, k, fill);
     if (!fill && (ROLES || (FROM_SBGN && r.localName === 'GenericNode' && k !== 'Compartment'))) fill = '#FFFFFF';   // a glyph of an SBGN-ML file with no fill white, a compartment transparent; a yEd GraphML node as yEd draws it
@@ -960,7 +1052,7 @@
     var outlines = [outline(ok, x, y, w, h, props)];
     var im = k !== 'Process' && k !== 'Operator' ? this.img(nid) : null;   // an image in place of its outline (images in rules.md)
     // an activity: one rectangle, a multimer's too; a node drawn as an image: its box alone, its lines ending there
-    if (props.get('mcount') === '2' && !act && !im) { outlines.unshift(outline(ok, x + 6, y + 6, w, h, props)); this.boxes.push([x + 6, y + 6, w, h]); }
+    for (var mk = 1; mk < Math.min(mc, 4) && !act && !im; mk++) { outlines.unshift(outline(ok, x + 6 * mk, y + 6 * mk, w, h, props)); this.boxes.push([x + 6 * mk, y + 6 * mk, w, h]); }   // a multimer: a copy behind for each count past one, as yEd draws 3 (at most three behind)
     var s = outlines.map(function (c) { return shapeSvg(c, fill, stroke, rl); }).join('');
     if (k === 'EmptySet' && stroke) s += '<path d="M' + num(x) + ' ' + num(y + h) + ' L' + num(x + w) + ' ' + num(y) + '" fill="none"' + ink('stroke', stroke[0]) + (stroke[1] !== 1 ? ' stroke-width="' + num(stroke[1]) + '"' : '') + '/>';   // the slash at the circle's width
     if (k === 'Process' && (sc === 'association' || sc === 'dissociation')) {   // SBGN's circles, the generic square kept hidden (rules.md, Header)
@@ -970,6 +1062,7 @@
       // the generic square white as every process (Newt fills an association dark grey)
       s = '<g class="sbgn-' + sc + '">' + c + '</g><g class="sbgn-generic" display="none">' + outlines.map(function (o) { return shapeSvg(o, '#FFFFFF', stroke, rl); }).join('') + '</g>';
     }
+    if (k === 'SVGNode' || k === 'ImageNode') { im = this.picture(r); if (!im) s = ''; }   // yEd's picture nodes: the picture its resources hold, nothing where none
     if (im) s = '<image href="' + esc(im) + '" x="' + num(x) + '" y="' + num(y) + '" width="' + num(w) + '" height="' + num(h) + '" preserveAspectRatio="none"/>';
     var cm = k !== 'Process' && k !== 'Operator' && k !== 'Compartment' ? this.cloneOf(node) : null;
     if (cm) s += cloneSvg(outlines, y + h * (1 - CLONE_PART), cm, stroke);   // a clone marker (rules.md, Clone markers)
@@ -1034,9 +1127,7 @@
     this.order.push(['n', nid]);
     var sub = !alone && kid(node, G, 'graph');
     if (sub) {
-      var st = kid(r, Y, 'State');
-      if (st && get(st, 'closed') === 'true') refuse(where, 'closed group');
-      else this.readGraph(sub, fill ? rl : parent);
+      if (get(node, 'yfiles.foldertype') !== 'folder') this.readGraph(sub, fill ? rl : parent);   // a closed folder shows its box alone; a group whose realizer says closed is drawn open, as yEd does
     }
   };
   YMap.prototype.edgeSvg = function (e, parent) {
@@ -1044,7 +1135,7 @@
     kids(e, G, 'data').forEach(function (dd) {
       elems(dd).forEach(function (c) {
         if (c.namespaceURI !== Y) return;
-        if (c.localName === 'PolyLineEdge' || c.localName === 'QuadCurveEdge') pl = c;
+        if (EDGE_KINDS.has(c.localName)) pl = c;
         else refuse(where, 'unknown edge type ' + c.localName);
       });
     });
@@ -1066,10 +1157,10 @@
       var P = this.ports[sId];
       pts[0] = at[0] === 'in' ? P[0] : P[2] || dist(P[1], pts[1]) <= dist(P[0], pts[1]) ? P[1] : P[0];
     }
-    var curved = pl.localName === 'QuadCurveEdge' && pts.length > 2;   // drawn as yEd draws a Quadratic curve, as short pieces from here on
+    var ek = pl.localName, curved = (ek === 'QuadCurveEdge' || ek === 'BezierEdge' || ek === 'SplineEdge') && pts.length > 2 || ek === 'ArcEdge' && pts.length === 3;   // drawn as yEd draws a Quadratic curve (or its other curves), as short pieces from here on
     var ring = curved && this.ringOf(sId, tId, pts);   // a circle's own line: the exact arc (rings in rules.md)
     if (ring) pts = ring;
-    else if (curved) pts = quadLine(pts, get(pl, 'straightness') === null ? 0.1 : pyFloat(get(pl, 'straightness')));
+    else if (curved) pts = ek === 'BezierEdge' ? bezierLine(pts) : ek === 'SplineEdge' ? splineLine(pts) : ek === 'ArcEdge' ? arcLine(pts) : quadLine(pts, get(pl, 'straightness') === null ? 0.1 : pyFloat(get(pl, 'straightness')));
     if (curved) {   // a curve's short pieces: those inside the end's node or its state variables and units dropped, so the cut below finds where the curve first meets them
       var inN = function (p, N) { return N.polys.concat(N.aux).some(function (poly) { return inside(p, poly); }); };
       if (ring) {   // an arc: its pieces inside the node dropped up to the last one, so the cut is on the piece crossing the outline, not on a chord to the centre
@@ -1094,9 +1185,9 @@
       else pts[pts.length - 1] = visualEnd(pts[pts.length - 2], pts[pts.length - 1], T);
     }
     var ls = kid(pl, Y, 'LineStyle');
-    if (get(ls, 'type') !== 'line' && get(ls, 'type') !== 'dashed') refuse(where, 'line type ' + get(ls, 'type'));
+    if (get(ls, 'type') !== 'line' && !has(DASHES, get(ls, 'type'))) refuse(where, 'line type ' + get(ls, 'type'));
     var col = get(ls, 'color'), width = pyFloat(get(ls, 'width'));
-    var dash = get(ls, 'type') === 'dashed' ? ' stroke-dasharray="' + num(6 * width) + ' ' + num(2 * width) + '"' : '';
+    var dash = get(ls, 'type') === 'dashed' ? ' stroke-dasharray="' + num(6 * width) + ' ' + num(2 * width) + '"' : dashAttr(get(ls, 'type'), width);
     var heads = '', line = pts.slice(), orig = pts.slice();
     [['target', get(ar, 'target')], ['source', get(ar, 'source')]].forEach(function (q) {
       var end = q[0], kind = q[1];
@@ -1266,6 +1357,17 @@
     if (kind === 'white_circle') { var c = at(R, 0); return ['<circle cx="' + num(c[0]) + '" cy="' + num(c[1]) + '" r="' + num(R * K - HO / 2) + '"' + white() + ink('stroke', col) + SW + '/>', 2 * R * K]; }
     if (kind === 'white_diamond') { var q = 6 * K * 8 / 10; return [poly(TOWARD([at(0, 0), at(8, 6), at(16, 0), at(8, -6)], at(8, 0), (q - HO / 2) / q), 'white'), stop(15)]; }   // its inradius 4.8 K: the outline inside
     if (kind === 'white_delta_bar') return [poly(INSET([at(0, 0), at(12, 6), at(12, -6)], HO / 2), 'white') + bar(17, 8), stop(11)];   // the line runs through the bar to the head's base, as SBGN draws it
+    // yEd's other heads, as yEd 3.25 exports them (yed_heads in rules.md)
+    var P = function (q) { return num(q[0]) + ' ' + num(q[1]); }, open = function (dd) { return '<path d="' + dd + '" fill="none"' + ink('stroke', col) + (BW !== 1 ? ' stroke-width="' + num(BW) + '"' : '') + '/>'; };
+    var dot = function (filled) { var c = at(4, 0); return '<circle cx="' + num(c[0]) + '" cy="' + num(c[1]) + '" r="' + num(4 * K) + '"' + (filled ? ink('fill', col) : white()) + ink('stroke', col) + SW + '/>'; };
+    if (kind === 'diamond') return [poly([tip, at(7, 5), at(14, 0), at(7, -5)], 'line'), stop(7)];
+    if (kind === 'short') return [poly([tip, at(8, 6), at(5, 0), at(8, -6)], 'line'), stop(4)];
+    if (kind === 'concave') return [open('M' + P(tip) + ' Q' + P(at(6, 0)) + ' ' + P(at(10, 6)) + ' M' + P(tip) + ' Q' + P(at(6, 0)) + ' ' + P(at(10, -6))), stop(6.5)];
+    if (kind === 'convex') return [open('M' + P(at(11, 5)) + ' Q' + P(at(4, 5)) + ' ' + P(at(1, -0.25)) + ' M' + P(at(11, -5)) + ' Q' + P(at(4, -5)) + ' ' + P(at(1, 0.25))), stop(3)];
+    if (kind === 'circle' || kind === 'transparent_circle') return [dot(kind === 'circle'), stop(4)];
+    if (kind === 'dash') return [bar(8, 4), 0];
+    if (kind === 'skewed_dash') return [open('M' + P(at(12, -4)) + ' L' + P(at(4, 4))), 0];
+    if (kind === 'crows_foot_many') return [open([8, 0, -8].map(function (sd) { return 'M' + P(at(10, 0)) + ' L' + P(at(-2, sd)); }).join(' ')), stop(9)];
     return [bar(0, 5), 0];
   }
 

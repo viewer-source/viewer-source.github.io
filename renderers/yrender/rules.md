@@ -431,3 +431,53 @@ A process's own sign stays drawn: the omitted process's `\\` and the uncertain p
 process glyph, 40 of 40 in R-HSA-70326), which SBGN does not draw on a process and which piled up over the lines. It is
 not drawn: kept in the file and shown in Properties' Label, its box counted as before so nothing moves. No setting
 shows it.
+
+## yEd's other forms (from 21 December 2026)
+
+Before, a yEd file with any of these was refused by the build (the whole build stopped) and drawn partly in the
+editor. Each is now drawn as yEd 3.25 exports it, measured on the yEd round of the editor's test files (its saves and
+SVG exports, frame by frame); a form not listed here is still said (errors) and the rest of the map drawn.
+
+### yed_shapes
+
+ShapeNode types diamond, triangle, hexagon, octagon, parallelogram, trapezoid, trapezoid2, star5, fatarrow and
+fatarrow2, and the flowchart decision (a diamond): their corners as parts of the box (YED_SHAPES; hexagon and
+parallelogram in a tenth of the width, trapezoid a quarter, octagon's cut 1 - 1/sqrt 2 of each side). Another of
+yEd's palettes (BPMN, entity relationship, flowchart) is drawn as a box, round for a BPMN activity; yEd's shadow is
+not drawn.
+
+### yed_pictures
+
+SVGNode and ImageNode: the picture the file's resources hold (SVGContent's or Image's refid), in the node's box; none
+where the node names no resource, as yEd draws nothing there. Its lines end on its box.
+
+### yed_labels
+
+An underlined label: its text underlined. A turned label (rotationAngle): its saved box is the turned text's bounds, so
+the text is drawn level in a box of its own size around that box's centre and turned about it (an internal or smart
+label around its placed box's centre).
+
+### yed_borders and lines
+
+Border and line types dashed (6,2), dotted (0,4, round ends, from 2 in) and dashed_dotted (4,3,0,3, round ends), in
+units of the width (DASHES, dashAttr). A line's dashed keeps its earlier form.
+
+### yed_heads
+
+diamond (filled, 14 long, 10 wide, the line to its middle), short (a filled dart 8 long, 12 wide, back 5 at its
+middle), concave and convex (two open curves), circle and transparent_circle (radius 4 at the tip, filled or white),
+dash (a bar 8 back, 8 long), skewed_dash (a slanted bar 4 to 12 back), crows_foot_many (three lines from 10 back to 2
+past the tip, 16 apart there).
+
+### yed_edges
+
+BezierEdge: its bend points in pairs are the controls of cubic pieces from the source's centre to the target's (a
+piece's end between pairs at their middle; an odd last point a quadratic control). SplineEdge: a curve through every
+bend point (Catmull-Rom). ArcEdge: the circle through the centres and its one point. GenericEdge: drawn as its line
+(yEd's framed and other looks are not drawn). All are then cut at their ends as a QuadCurveEdge is.
+
+### yed_folders and multimers
+
+A closed folder (yfiles.foldertype folder): its box alone, as yEd shows it; a line to a node inside ends on the folder,
+a line between two nodes inside is not drawn. A group (foldertype group) whose realizer says closed is drawn open, as
+yEd does on loading. A multimer count of 3 or more: a copy behind for each count past one, at most three, 6 apart.

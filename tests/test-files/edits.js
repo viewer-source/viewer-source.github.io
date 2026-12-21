@@ -91,9 +91,9 @@ var celldesigner = {
 // GraphML (yEd): the editor's text is the file; rename and delete by sbgn_edit on it, as for an SBGN-ML map's GraphML
 var graphml = {
   open: function (t) {
-    var doc = parse(t), id = Array.prototype.map.call(doc.getElementsByTagNameNS(GNS, 'node'), function (n) { return n; })
-      .filter(function (n) { return !n.getAttribute('yfiles.foldertype') && ownGeos(n).length && labelOf(t, n.getAttribute('id')); })
-      .map(function (n) { return n.getAttribute('id'); })[0];
+    // the first node with its own box and a label (each label looked up in the whole text: stop at the first, as a large
+    // map holds thousands)
+    var doc = parse(t), hit = Array.prototype.find.call(doc.getElementsByTagNameNS(GNS, 'node'), function (n) { return !n.getAttribute('yfiles.foldertype') && ownGeos(n).length && labelOf(t, n.getAttribute('id')); }), id = hit && hit.getAttribute('id');
     return id ? { g: t, id: id, was: geo(t, id) } : null;
   },
   move: function (t, m) { var out = shift(t, m.id), b = (GE.read(out, O), geo(out, m.id)); return b && Math.abs(b.x - m.was.x - DX) < 1e-6 && Math.abs(b.y - m.was.y - DY) < 1e-6 ? '' : 'at ' + (b && (b.x - m.was.x)) + ',' + (b && (b.y - m.was.y)); },

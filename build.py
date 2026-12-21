@@ -156,8 +156,8 @@ GN, YN = '{http://graphml.graphdrawing.org/xmlns}', '{http://www.yworks.com/xml/
 def graphml(src, out_svg, sbgn=False, images=None):   # images: the SBGN-ML file the GraphML was made from (render())
     r = render('yed', src, sbgn, groups=True, images=images)   # the picture is the editor's drawing (render.js), the lines below read from it
     turns = turns_of(r['svg'])   # a process's square as drawn: turned on its line or on its circle
-    if r['errors']:   # as yrender: a map it cannot draw stops the build, nothing written
-        raise SystemExit(f'{src}: cannot draw, nothing written\n  ' + '\n  '.join(r['errors']))
+    if r['errors']:   # what yrender cannot draw is said, the rest drawn: one map never stops the build
+        print('warning: %s drawn without what it cannot draw:\n  %s' % (os.path.relpath(src, ROOT), '\n  '.join(r['errors'])))
     open(out_svg, 'w', encoding='utf-8').write(r['svg'])
     tx, ty = (float(v) for v in re.search(r'translate\((-?[\d.]+),(-?[\d.]+)\)', open(out_svg).read()).groups())
     root = etree.parse(src).getroot()
@@ -973,7 +973,12 @@ def main():
             continue
         db.current = mid
         svg = os.path.join(ROOT, 'downloads', mid + '.svg')
-        nodes = (graphml if ext == '.graphml' else celldesigner)(src, svg)
+        try:
+            nodes = (graphml if ext == '.graphml' else celldesigner)(src, svg)
+        except (Exception, SystemExit) as e:   # a map that cannot be drawn is said and left out; the other maps are built
+            said = str(e).splitlines()[0] if str(e) else type(e).__name__
+            print('warning: %s not drawn, left out: %s' % (os.path.relpath(src, ROOT), said))
+            continue
         shutil.copy(src, os.path.join(ROOT, 'downloads', mid + ext))
         search += search_entries(mid, nodes)
         meta, body = entry(mid)
