@@ -1020,12 +1020,12 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       p.catch(function (e) { if (lay === p) lay = null; if (p.asked) warn('Part of the editor did not load (layout tools). Reload the page.'); });
       return lay;
     }
-    function layTool(what, ids, same) {   // not tool: create.js's palette sign in hand, of the same scope, replaced it (Snap map to grid and Pack would fail)
+    function layTool(what, ids, same) {   // not tool: create.js's palette sign in hand, of the same scope, replaced it (Snap map to grid and Pack would fail); a promise once it runs
       if (!on || V.current !== map || !shared.text) return;   // same: part of the change just made (its undo step)
       if (!same) quiet();
       var uAt = undo.length, uTop = undo[uAt - 1];   // the step it belongs to (render may write the same text in other numbers first)
       var m0 = map;
-      Promise.all([layout(), sbpy()]).then(function (q) {
+      return Promise.all([layout(), sbpy()]).then(function (q) {
         if (!on || map !== m0) return;   // the map left meanwhile
         if (same && (undo.length !== uAt || undo[uAt - 1] !== uTop)) return;   // undone or another change meanwhile
         // the layout tools grow a compartment round all it holds, which would take an edge member inside: what crosses a
@@ -1704,8 +1704,9 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     // a change that scales the whole map by f (Standard sizes): its next drawing divides the zoom by f, its undo
     // multiplies it back and its redo divides it again, so the map looks the same on screen just after each
     var viewScale, scaledSteps;   // viewScale { f }: taken by the next drawing (the change's own render); scaledSteps [{ a: GraphML before, b: after, f }], the last few
-    function scaleView(a, b, f) {
+    function scaleView(a, b, f, was) {   // was: the step's GraphML after it before a part of the same step changed it (Standard sizes' repack): its record taken to b, the zoom left
       if (!(f > 0) || Math.abs(f - 1) < 1e-9) return;
+      if (was != null) { scaledSteps.forEach(function (q) { if (q.a === a && q.b === was) q.b = b; }); return; }
       viewScale = { f: f };
       scaledSteps = scaledSteps.filter(function (q) { return q.a !== a || q.b !== b; }).concat([{ a: a, b: b, f: f }]).slice(-8);
     }

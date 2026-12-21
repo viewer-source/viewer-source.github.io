@@ -1,8 +1,10 @@
 // Standard sizes on the map's right-click (empty map space, SBGN-ML maps in Full editing), in the browser on maps added
-// as a reader adds them (Add map from file): offered after the map's tools, one step; the saved file sbgn_edit's
-// standardSizes of the file (macromolecules 40 high); the map looks the same on screen just after (a node's box on screen
-// kept within 2 px), after Cmd+Z (the file back byte for byte) and after Cmd+Shift+Z (the step's file byte for byte); not
-// offered on a CellDesigner or GraphML map.
+// as a reader adds them (Add map from file): offered after the map's tools, one step; the saved file the whole step of
+// tools/maps/standard-sizes.js (sbgn_edit's standardSizes, then the complexes repacked as Repack all complexes does);
+// the map in the same place on screen just after (a node's centre on screen kept within 2 px), after Cmd+Z (the file
+// back byte for byte) and after Cmd+Shift+Z (the step's file byte for byte); on IFN regulation (already at the protein
+// scale) its genes 40 high, names 14 and AND's letters 10 in the saved file, and the boxes that now overlap counted in
+// one note (Plant central metabolism, its chemicals grown to fit their names), else nothing said; not offered on a CellDesigner or GraphML map.
 //   node tests/standard-sizes-live.js <the site's data folder> [base address] [--local]   (--local: this tree's editor and renderers)
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -12,8 +14,8 @@ var data = args[0], base = args[1] || 'https://viewer-source.github.io/', here =
 if (!data) { console.log('usage: node tests/standard-sizes-live.js <the site\'s data folder> [base] [--local]'); process.exit(2); }
 var ok = function (w, v, m) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + w + (v ? '' : '  ' + (m || ''))); };
 var MOD = process.platform === 'darwin' ? 'Meta' : 'Control', ITEM = 'Standard sizes';
-var se = require(path.join(here, 'renderers/converter/sbgn_edit.js')), DP = require('@xmldom/xmldom').DOMParser;
-var SB = ['maps/sample-glycolysis.sbgn', 'maps/sample-camkii-af.sbgn'], NOT = ['maps/acly-celldesigner.xml', 'maps/acly-graphml.graphml'];
+var STD = require(path.join(here, '..', 'tools/maps/standard-sizes.js')), DP = require('@xmldom/xmldom').DOMParser;
+var SB = ['maps/sample-glycolysis.sbgn', 'maps/sample-camkii-af.sbgn', 'maps/sample-ifn-regulation-lines-2.sbgn', 'maps/sample-plant-central-metabolism.sbgn'], NOT = ['maps/acly-celldesigner.xml', 'maps/acly-graphml.graphml'];
 (async function () {
   var b = await chromium.launch(), page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage(), errs = [];
   page.setDefaultTimeout(60000);
@@ -44,8 +46,9 @@ var SB = ['maps/sample-glycolysis.sbgn', 'maps/sample-camkii-af.sbgn'], NOT = ['
     for (var p of spots) { var L = await menuAt(p); if (L.some(function (x) { return x.indexOf('Snap map to grid') === 0; })) return L; }
     return null;
   };
-  var seen = function (id) { return page.evaluate(function (id) { var g = document.querySelector('#m2-img [data-n="' + id + '"]'); if (!g) return null; var r = g.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }, id); };
+  var seen = function (id) { return page.evaluate(function (id) { var g = document.querySelector('#m2-img [data-n="' + id + '"]'); if (!g) return null; var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var same = function (a, c) { return !!a && !!c && a.every(function (v, j) { return Math.abs(v - c[j]) <= 2; }); };
+  var said = function () { return page.evaluate(function () { return window.m2Messages ? window.m2Messages.list().slice(-3).map(function (e) { return e.text; }).join(' | ') : ''; }); };
   for (var m of SB) {
     var name = path.basename(m);
     if (!fs.existsSync(path.join(data, m))) { console.log('skip  ' + name + ' (not in the data folder)'); continue; }
@@ -54,7 +57,7 @@ var SB = ['maps/sample-glycolysis.sbgn', 'maps/sample-camkii-af.sbgn'], NOT = ['
     var at = L.indexOf(ITEM);
     ok(name + ': ' + ITEM + ' offered, after the map\'s tools', at > L.indexOf('Snap to grid') && at > L.indexOf('Repack all complexes'), L.join(' | '));
     if (at < 0) continue;
-    var t0 = await settle(), want = se.standardSizes(t0[0], { DOMParser: DP });
+    var t0 = await settle(), want = STD.standard(t0[0]), said0 = await said();
     var node = await page.evaluate(function () {   // a node well inside the view, its box measured before and after
       var v = document.getElementById('m2-view').getBoundingClientRect(), best = null;
       Array.prototype.forEach.call(document.querySelectorAll('#m2-img [data-n]'), function (g) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.left > v.left + 60 && r.top > v.top + 60 && r.right < v.right - 60 && r.bottom < v.bottom - 60 && !best) best = g.getAttribute('data-n'); });
@@ -62,16 +65,27 @@ var SB = ['maps/sample-glycolysis.sbgn', 'maps/sample-camkii-af.sbgn'], NOT = ['
     var s0 = node && await seen(node);
     await page.evaluate(function (w) { var x = Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), function (q) { return q.textContent.trim() === w; }); x.click(); }, ITEM);
     var t1 = await settle(), s1 = node && await seen(node);
-    ok(name + ': the saved file is standardSizes of the file (f ' + want.f.toFixed(3) + ')', t1[0] === want.text);
-    ok(name + ': the map looks the same on screen just after (' + node + ')', same(s0, s1), JSON.stringify([s0, s1]));
+    ok(name + ': the saved file is the whole step of the file (f ' + want.f.toFixed(3) + (want.packed ? ', repacked' : '') + ')', t1[0] === want.text);
+    var notes = await said();
+    if (/ifn-regulation/.test(name)) {
+      var Z = new DP().parseFromString(t1[0], 'application/xml'), gl = Array.prototype.slice.call(Z.getElementsByTagName('glyph')), fz = {};
+      Array.prototype.forEach.call(Z.getElementsByTagName('*'), function (e) { if (e.localName !== 'style') return; var g = e.getElementsByTagName('*')[0], ids = (e.getAttribute('idList') || '').split(/\s+/); if (g && g.getAttribute('font-size')) ids.forEach(function (i) { fz[i] = [g.getAttribute('font-size'), g.getAttribute('font-weight')]; }); });
+      var genes = gl.filter(function (g) { return g.getAttribute('class') === 'nucleic acid feature'; }), and = gl.filter(function (g) { return g.getAttribute('class') === 'and'; });
+      ok(name + ': f 1, its genes 40 high with names 14', want.f === 1 && genes.length > 0 && genes.every(function (g) { return g.getElementsByTagName('bbox')[0].getAttribute('h') === '40' && fz[g.getAttribute('id')] && fz[g.getAttribute('id')][0] === '14'; }), genes.map(function (g) { return g.getElementsByTagName('bbox')[0].getAttribute('h'); }).join(','));
+      ok(name + ': AND\'s letters 10 plain', and.length > 0 && and.every(function (g) { var q = fz[g.getAttribute('id')]; return q && q[0] === '10' && q[1] !== 'bold'; }));
+    }
+    console.log('      said: ' + (notes === said0 ? '(nothing new)' : notes));
+    if (/plant-central/.test(name)) ok(name + ': the boxes that now overlap counted in a note', /^\d+ boxes now overlap\.$/.test(notes.split(' | ').pop()), notes);   // its chemicals grown to fit their names reach their neighbours
+    ok(name + ': only an overlap note said, if anything', notes === said0 || /^\d+ boxes now overlap\.$/.test(notes.split(' | ').pop()), notes);
+    ok(name + ': the map in the same place on screen just after (' + node + '\'s centre)', same(s0, s1), JSON.stringify([s0, s1]));
     await page.keyboard.press(MOD + '+z'); var t2 = await settle(), s2 = node && await seen(node);
     ok(name + ': undone, the file back byte for byte', t2[0] === t0[0] && t2[1] === t0[1]);
     ok(name + ': and the map the same on screen', same(s0, s2), JSON.stringify([s0, s2]));
     await page.keyboard.press(MOD + '+Shift+z'); var t3 = await settle(), s3 = node && await seen(node);
     ok(name + ': redone, the step\'s file byte for byte', t3[0] === t1[0] && t3[1] === t1[1], t3[0] === t1[0] ? 'editor form differs' : 'saved form differs');
     ok(name + ': and the map the same on screen', same(s0, s3), JSON.stringify([s0, s3]));
-    var said = await page.evaluate(function () { return window.m2Messages ? window.m2Messages.list().slice(-3).map(function (e) { return e.text; }).join(' | ') : ''; });
-    ok(name + ': nothing said wrong', !/Not changed|Not done|Not drawn/.test(said), said);
+    var last = await said();
+    ok(name + ': nothing said wrong', !/Not changed|Not done|Not drawn/.test(last), last);
   }
   for (var m2 of NOT) {
     if (!fs.existsSync(path.join(data, m2))) { console.log('skip  ' + path.basename(m2) + ' (not in the data folder)'); continue; }

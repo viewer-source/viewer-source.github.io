@@ -40,7 +40,7 @@ import { box, on } from './core.js';
           ['Click a line\u2019s end square, then arrow keys', 'moves its port by 1, with Shift by 10, round the node\u2019s outline or inside it (a CellDesigner line\u2019s end steps among its fixed places)', 'all'],
           ['Click a state variable, then arrow keys', 'moves it round the node\u2019s outline', 'SBGN-ML, CellDesigner'],
           ['Right click on a line', 'adds a bend point there, or removes the one clicked', 'all'],
-          ['Right click on empty space', 'Remove all bend points, Snap map to grid, Repack all complexes, Standard sizes (SBGN-ML: proteins 40 high, the view kept); Save changes while the changes are in this browser only', 'all'],
+          ['Right click on empty space', 'Remove all bend points, Snap map to grid, Repack all complexes, Standard sizes (SBGN-ML: proteins 40 high and every kind at its standard size and font, complexes repacked, the view kept); Save changes while the changes are in this browser only', 'all'],
           ['Right click on empty space, Replace with SBGN glyphs', 'turns the CellDesigner-only shapes (receptor, ion channel, truncated protein, ion, drug) into SBGN glyphs, one undo step', 'CellDesigner'],
           ['Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click', 'a line\u2019s bends drawn sharp, rounded or curved, offered once it has bend points; the right click acts on the lines selected with it; Apply to all lines gives every line its bends and width (a straight line its width)', 'SBGN-ML, GraphML'],
           ['Right click on a bend point: Make bend curved or sharp', 'that point alone a curve or a sharp corner, the rest of the line as it is', 'SBGN-ML, GraphML'],

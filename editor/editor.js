@@ -3242,6 +3242,20 @@
     setText(sbJs.graphml(f2, shared.text));
     parse();
   }
+  function overlaps() {
+    var out = {}, L = nodes2.map(function(n, i) {
+      return i;
+    }).filter(function(i) {
+      return !nodes2[i].comp;
+    });
+    L.forEach(function(i, a) {
+      var b = boxOf(i);
+      L.slice(a + 1).forEach(function(j) {
+        if (!under(i, j) && !under(j, i) && overlap(b, boxOf(j))) out[[nodes2[i].id, nodes2[j].id].sort().join(" ")] = 1;
+      });
+    });
+    return out;
+  }
   function stdItems() {
     return full() && sitesOk() && sbJs.standardSizes ? [["Standard sizes", stdSizes]] : [];
   }
@@ -3257,7 +3271,7 @@
     var still = function() {
       return V.current === m0 && shared.sb === sb && srcEd() === s;
     };
-    var g1;
+    var g1, was = overlaps();
     return sbReader(r.text).then(function() {
       if (!still()) return null;
       g1 = sbOwn(r.text);
@@ -3271,8 +3285,21 @@
         shared.sbLast = null;
         setText(o.g);
       } })) return false;
-      scaleView(g0, shared.text, r.f);
-      return true;
+      var g2 = shared.text;
+      scaleView(g0, g2, r.f);
+      return Promise.resolve(layTool("pack", [], true)).then(function() {
+        if (V.current !== m0) return true;
+        if (shared.text !== g2) scaleView(g0, shared.text, r.f, g2);
+        var now = overlaps(), boxes = {};
+        Object.keys(now).forEach(function(k) {
+          if (!was[k]) k.split(" ").forEach(function(i) {
+            boxes[i] = 1;
+          });
+        });
+        var n = Object.keys(boxes).length;
+        if (n) noteSay(n + " boxes now overlap.");
+        return true;
+      });
     }).catch(function(err) {
       warn("Not changed (" + (err && err.message || err) + ").");
       return false;
@@ -25431,7 +25458,7 @@
         ["Click a line\u2019s end square, then arrow keys", "moves its port by 1, with Shift by 10, round the node\u2019s outline or inside it (a CellDesigner line\u2019s end steps among its fixed places)", "all"],
         ["Click a state variable, then arrow keys", "moves it round the node\u2019s outline", "SBGN-ML, CellDesigner"],
         ["Right click on a line", "adds a bend point there, or removes the one clicked", "all"],
-        ["Right click on empty space", "Remove all bend points, Snap map to grid, Repack all complexes, Standard sizes (SBGN-ML: proteins 40 high, the view kept); Save changes while the changes are in this browser only", "all"],
+        ["Right click on empty space", "Remove all bend points, Snap map to grid, Repack all complexes, Standard sizes (SBGN-ML: proteins 40 high and every kind at its standard size and font, complexes repacked, the view kept); Save changes while the changes are in this browser only", "all"],
         ["Right click on empty space, Replace with SBGN glyphs", "turns the CellDesigner-only shapes (receptor, ion channel, truncated protein, ion, drug) into SBGN glyphs, one undo step", "CellDesigner"],
         ["Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click", "a line\u2019s bends drawn sharp, rounded or curved, offered once it has bend points; the right click acts on the lines selected with it; Apply to all lines gives every line its bends and width (a straight line its width)", "SBGN-ML, GraphML"],
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
@@ -27887,7 +27914,7 @@
     if (!same2) quiet();
     var uAt = undo.length, uTop = undo[uAt - 1];
     var m0 = map;
-    Promise.all([layout(), sbpy()]).then(function(q) {
+    return Promise.all([layout(), sbpy()]).then(function(q) {
       if (!on || map !== m0) return;
       if (same2 && (undo.length !== uAt || undo[uAt - 1] !== uTop)) return;
       var L = q[0], N = q[1], out = [], t1 = shared.text, before = boxesBefore(boxOf);
@@ -28948,8 +28975,14 @@
   }
   var viewScale;
   var scaledSteps;
-  function scaleView(a, b, f) {
+  function scaleView(a, b, f, was) {
     if (!(f > 0) || Math.abs(f - 1) < 1e-9) return;
+    if (was != null) {
+      scaledSteps.forEach(function(q) {
+        if (q.a === a && q.b === was) q.b = b;
+      });
+      return;
+    }
     viewScale = { f };
     scaledSteps = scaledSteps.filter(function(q) {
       return q.a !== a || q.b !== b;

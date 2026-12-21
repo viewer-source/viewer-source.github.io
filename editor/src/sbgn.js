@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { commit, drag, full, layout, paint, parse, render, scaleView, setText, src, srcEd, warn } from './core.js';
+import { boxOf, commit, drag, full, layTool, layout, nodes2, noteSay, overlap, paint, parse, render, scaleView, setText, src, srcEd, under, warn } from './core.js';
 import { liveY, yr } from './drawing.js';
 import { sbJs, sbScript, sbpy } from './engines.js';
 import { sbJoinEnds } from './sbjoin.js';
@@ -393,25 +393,40 @@ import { sbJoinEnds } from './sbjoin.js';
       if (f2 === s) return;
       sb.base = f2; shared.sbLast = null; setText(sbJs.graphml(f2, shared.text)); parse();
     }
-    // Standard sizes, on empty map space in Full editing (core.js m2EditMapItems): the whole map at the protein scale,
-    // its icons at the map's size, its widths and fonts whole numbers (sbgn_edit standardSizes), one undo step; the zoom
-    // follows, so the view looks the same just after (core.js scaleView). The new file is opened as a file is (the
-    // reader's GraphML of it, then opened()), so what the reader works out from the map's scale (the font of a glyph with
-    // no style of its own) is as a reopening shows it; that GraphML is the map's base from then on (sb.g0, left as it is by an undo: the base GraphML serves only the reading of a draft).
-    // Nothing said when nothing changes
+    // Standard sizes, on empty map space in Full editing (core.js m2EditMapItems): the map at the protein scale and every
+    // kind at its standard size and font (sbgn_edit standardSizes), then every complex repacked round its members (Repack
+    // all complexes' own code, core.js layTool), one undo step; the zoom follows, so the view looks the same just after
+    // (core.js scaleView). The new file is opened as a file is (the reader's GraphML of it, then opened()), so what the
+    // reader works out from the map's scale (the font of a glyph with no style of its own) is as a reopening shows it;
+    // that GraphML is the map's base from then on (sb.g0, left as it is by an undo: the base GraphML serves only the
+    // reading of a draft). Boxes that overlap after it and did not before are counted in one note; nothing else said
+    function overlaps() {   // the pairs of boxes that overlap, neither holding the other, compartments aside: { 'id id': 1 }
+      var out = {}, L = nodes2.map(function (n, i) { return i; }).filter(function (i) { return !nodes2[i].comp; });
+      L.forEach(function (i, a) { var b = boxOf(i); L.slice(a + 1).forEach(function (j) { if (!under(i, j) && !under(j, i) && overlap(b, boxOf(j))) out[[nodes2[i].id, nodes2[j].id].sort().join(' ')] = 1; }); });
+      return out;
+    }
     function stdItems() { return full() && sitesOk() && sbJs.standardSizes ? [['Standard sizes', stdSizes]] : []; }
     function stdSizes() {
       var sb = shared.sb, s = srcEd(), m0 = V.current, r;
       try { r = sbJs.standardSizes(s); } catch (err) { warn('Not changed (' + (err && err.message || err) + ').'); return Promise.resolve(false); }
       if (r.text === s) return Promise.resolve(false);
       var still = function () { return V.current === m0 && shared.sb === sb && srcEd() === s; };   // the map left or changed meanwhile: nothing done
-      var g1;
+      var g1, was = overlaps();
       return sbReader(r.text).then(function () { if (!still()) return null; g1 = sbOwn(r.text); return opened(r.text, g1); }).then(function (o) {
         if (!o || !still()) return false;
         var g0 = shared.text;
         if (!commit(o.g, { name: 'standard sizes', write: function () { sb.base = o.t; sb.g0 = g1; shared.sbLast = null; setText(o.g); } })) return false;
-        scaleView(g0, shared.text, r.f);
-        return true;
+        var g2 = shared.text;
+        scaleView(g0, g2, r.f);
+        return Promise.resolve(layTool('pack', [], true)).then(function () {
+          if (V.current !== m0) return true;
+          if (shared.text !== g2) scaleView(g0, shared.text, r.f, g2);
+          var now = overlaps(), boxes = {};
+          Object.keys(now).forEach(function (k) { if (!was[k]) k.split(' ').forEach(function (i) { boxes[i] = 1; }); });
+          var n = Object.keys(boxes).length;
+          if (n) noteSay(n + ' boxes now overlap.');
+          return true;
+        });
       }).catch(function (err) { warn('Not changed (' + (err && err.message || err) + ').'); return false; });
     }
     function sbFormat() {
