@@ -15,6 +15,52 @@ page, so its styles keep the base they were made on).
 {% endcomment %}
 
 <script>
+  // The page's pending work, counted so a browser test can wait for it in place of a fixed time: window.m2Idle(ms)
+  // resolves true once no short timer (3 s or less), animation frame, idle callback, fetch, XMLHttpRequest or finite
+  // animation has been pending for two checks in a row, false when ms pass first. Installed before any other script
+  // here so their timers are counted; longer timers and intervals (polling, autosave past 3 s) are left out, as no
+  // test waits on them. Nothing changes for the page: each call goes to the browser's own function.
+  (function () {
+    var W = window, pend = {}, n = 0, SHORT = 3000, T = W.setTimeout.bind(W);
+    var add = function (k) { if (!pend[k]) { pend[k] = 1; n++; } }, del = function (k) { if (pend[k]) { delete pend[k]; n--; } };
+    var wrap = function (set, clear, tag, counts) {
+      var s = W[set], c = W[clear];
+      if (!s) return;
+      W[set] = function (f) {
+        var a = Array.prototype.slice.call(arguments), id, k;
+        if (typeof f !== 'function' || !counts(a)) return s.apply(W, a);
+        a[0] = function () { del(k); return f.apply(this, arguments); };
+        id = s.apply(W, a); k = tag + id; add(k); return id;
+      };
+      if (c) W[clear] = function (id) { del(tag + id); return c.apply(W, arguments); };
+    };
+    wrap('setTimeout', 'clearTimeout', 't', function (a) { return !(a[1] > SHORT); });
+    wrap('requestAnimationFrame', 'cancelAnimationFrame', 'f', function () { return true; });
+    wrap('requestIdleCallback', 'cancelIdleCallback', 'i', function () { return true; });
+    var seq = 0, fe = W.fetch;
+    if (fe) W.fetch = function () { var k = 'h' + (++seq), p; add(k); try { p = fe.apply(W, arguments); } catch (e) { del(k); throw e; } p.then(function () { del(k); }, function () { del(k); }); return p; };
+    var XS = W.XMLHttpRequest && XMLHttpRequest.prototype.send;
+    if (XS) XMLHttpRequest.prototype.send = function () { var k = 'x' + (++seq); add(k); this.addEventListener('loadend', function () { del(k); }); return XS.apply(this, arguments); };
+    var moving = function () {   // a CSS transition or animation still running, one that ends
+      if (!document.getAnimations) return false;
+      return document.getAnimations().some(function (an) { var e = an.effect && an.effect.getComputedTiming && an.effect.getComputedTiming(); return an.playState === 'running' && e && isFinite(e.endTime); });
+    };
+    W.m2Idle = function (ms) {
+      var t0 = Date.now(), calm = 0, lim = ms > 0 ? ms : 10000;
+      return new Promise(function (res) {
+        (function look() {
+          calm = n === 0 && !moving() ? calm + 1 : 0;
+          if (calm >= 2) return res(true);
+          if (Date.now() - t0 >= lim) return res(false);
+          T(look, 16);
+        })();
+      });
+    };
+    W.m2Pending = function () { return Object.keys(pend); };
+  })();
+</script>
+
+<script>
   // Whole on a reload, as if nothing happened: the page stays unpainted
   // until its first map's picture is in (m2Shown), at most 1 s, so no half-built frame is seen; with nothing painted,
   // Chrome keeps the page before on screen until then (paint holding), so a reload swaps in one step. visibility, not
