@@ -31600,6 +31600,15 @@
         best = { p: i };
       }
     });
+    if (best && shared.selP.indexOf(best.p) < 0 && !ofArc.has(best.p)) {
+      var bp = [num(points[best.p], "x"), num(points[best.p], "y")], inB = function(b, q) {
+        return q[0] >= b[0] && q[0] <= b[0] + b[2] && q[1] >= b[1] && q[1] <= b[1] + b[3];
+      };
+      if (nodes2.some(function(n, i) {
+        var b = boxOf(i);
+        return !n.kids.length && !n.comp && !(shared.afSbgn && inComplex(i)) && inB(b, P) && !inB(b, bp);
+      })) best = null;
+    }
     if (best) return best;
     nodes2.forEach(function(n, i) {
       var b = boxOf(i);

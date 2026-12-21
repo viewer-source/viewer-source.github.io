@@ -73,7 +73,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
       var r = SE.beadRail(SE.beadOn(g, id, pr.kin, pr.kout), id), el = document.querySelector('#m2-img [data-n="' + id + '"]');
       if (!r || !el || Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]) < 30) return;
       var bb = el.getBoundingClientRect();
-      if (bb.left > 420 && bb.right < 1050 && bb.top > 150 && bb.bottom < 750 && bb.width > 6) best = [id, pr.kin, pr.kout];
+      if (bb.left > 420 && bb.right < 1050 && bb.top > 150 && bb.bottom < 750 && bb.width >= 5) best = [id, pr.kin, pr.kout];
     });
     return best; }); };
   var drawn = function (id) { return page.evaluate(function (id) { var e = document.querySelector('#m2-img [data-n="' + id + '"]'); if (!e) return null; var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };   // a node's middle as drawn on screen

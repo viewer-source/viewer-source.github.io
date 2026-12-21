@@ -3578,6 +3578,12 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         var d = Math.hypot(dx, dy) - (shared.selP.indexOf(i) >= 0 ? 4 * R : ofArc.has(i) ? 2 * R : 0);
         if (d < dB) { dB = d; best = { p: i }; }
       });
+      // a node under the pointer wins over a bend point near it but outside that node (the bend's reach is wider than a
+      // small process at low zoom); a bend point selected, or of the line selected, still wins
+      if (best && shared.selP.indexOf(best.p) < 0 && !ofArc.has(best.p)) {
+        var bp = [num(points[best.p], 'x'), num(points[best.p], 'y')], inB = function (b, q) { return q[0] >= b[0] && q[0] <= b[0] + b[2] && q[1] >= b[1] && q[1] <= b[1] + b[3]; };
+        if (nodes2.some(function (n, i) { var b = boxOf(i); return !n.kids.length && !n.comp && !(shared.afSbgn && inComplex(i)) && inB(b, P) && !inB(b, bp); })) best = null;
+      }
       if (best) return best;
       nodes2.forEach(function (n, i) {
         var b = boxOf(i);

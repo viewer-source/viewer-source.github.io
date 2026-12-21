@@ -2,4 +2,4 @@
 # A red test is fixed in its own commit or written here: since (a commit or a date), kind (fault or stale), what was seen,
 # the date written. The release check warns when a line is older than two days; the oldest line is taken first.
 test	since	kind	seen	written
-bead-live.js	before 0fb3fa1	fault	SBGN-ML part: a right click on a process on its line gives the line's menu (Save changes, Remove bend point, Make bend curved), no Take off line; then waits for that item and times out. Red live and on the editor before 0fb3fa1 alike; untraced	2026-12-20
+curved-bends-live.js	before 5bb19f3	fault	AF part: the source end dragged on its node is drawn while dragged 22.44 units from where the drop draws it (allowed 5). Red live before 5bb19f3 and with it alike; untraced	2026-12-21
