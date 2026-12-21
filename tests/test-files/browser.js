@@ -14,13 +14,19 @@
 // opened once and every frame compared with its concept file's windowless drawing; a red frame is opened again as its
 // concept file, so a fault shows in both (named <card>#<concept>, known as test-files/<card>#<concept>). The quick
 // check's browser part (tests/test-files/quick.js).
+// --concepts (the full run, Compare renderers' job test files; plan.md, C6): every concept file and card of the format
+// folders, each opened once and every frame compared with its small file's windowless drawing (a red frame opened again
+// as its small file; named <folder>/<concept>#<frame>), and every map file beside them that no frames file holds (a
+// variant copied beside, <concept>-<n>) opened alone and compared whole (named <folder>/<name>). --large: the large
+// maps too (catalogue.tsv, kind large; those kept in the site's data repository read from --data), each compared whole with its seconds printed; a MINERVA zip is said and left to
+// the windowless part, as Add map from file takes one map file.
 var fs = require('fs'), path = require('path'), os = require('os');
 var { chromium } = require('playwright');
 var D = require('./draw.js'), OM = require('../lib/open-map.js'), settle = require('../lib/settle.js');
 var args = process.argv.slice(2), pos = args.filter(function (a) { return !a.startsWith('--'); });
 function opt(n) { return (args.find(function (a) { return a.startsWith('--' + n + '='); }) || '').slice(n.length + 3); }
-var root = pos[0], base = pos[1] || 'https://viewer-source.github.io/', local = args.indexOf('--local') >= 0, cardsOnly = args.indexOf('--cards') >= 0, only = opt('group'), jsonOut = opt('json');
-if (!root) { console.log('usage: node tests/test-files/browser.js <the test files\' folder> [base address] [--local] [--group=<name>] [--json=<out>]'); process.exit(2); }
+var root = pos[0], base = pos[1] || 'https://viewer-source.github.io/', local = args.indexOf('--local') >= 0, cardsOnly = args.indexOf('--cards') >= 0, conceptsAll = args.indexOf('--concepts') >= 0, largeToo = args.indexOf('--large') >= 0, only = opt('group'), jsonOut = opt('json'), data = opt('data');
+if (!root) { console.log('usage: node tests/test-files/browser.js <the test files\' folder> [base address] [--local] [--group=<name>] [--cards | --concepts] [--large] [--data=<the data repository>] [--json=<out>]'); process.exit(2); }
 root = path.resolve(root);
 var here = path.join(__dirname, '..', '..');
 
@@ -50,8 +56,45 @@ function cards(cat) {
   });
   return out;
 }
-function cases(cat) {
+var FOLDER_FORMAT = { 'sbgn-pd': 'SBGN-ML PD', 'sbgn-af': 'SBGN-ML AF', 'sbgn-er': 'SBGN-ML ER', 'celldesigner': 'CellDesigner', 'graphml': 'GraphML', 'sbml': 'SBML' };
+var MAP_FILE = /\.(sbgn|nwt|xml|graphml|sbml)(\.gz)?$/i;
+function concepts(cat) {   // --concepts: every frames file of the format folders, then the map files no frames file holds
+  var out = [], held = {};
+  Object.keys(FOLDER_FORMAT).forEach(function (d) {
+    var dir = path.join(root, d);
+    if (!fs.existsSync(dir)) return;
+    fs.readdirSync(dir).filter(function (f) { return /\.frames\.json$/.test(f); }).sort().forEach(function (f) {
+      var fr = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+      if (only && fr.group !== only) return;
+      var g = path.join(root, fr.group + ({ 'CellDesigner': '.xml', 'SBML': '.xml', 'GraphML': '.graphml' }[fr.format] || '.sbgn'));
+      if (!fs.existsSync(g)) return;
+      held[g] = 1;
+      if (fr.frames.length) out.push({ name: fr.group, file: g, format: fr.format, card: true, frames: fr.frames.map(function (x) { return { name: x.name, prefix: x.prefix, file: path.join(root, x.file), tol: tolOf(cat[x.name]) }; }) });
+    });
+    fs.readdirSync(dir).filter(function (f) { return MAP_FILE.test(f); }).sort().forEach(function (f) {
+      var p = path.join(dir, f), b = f.replace(MAP_FILE, '');
+      if (held[p] || fs.existsSync(path.join(dir, b + '.message.txt'))) return;
+      if (only && only !== d + '/' + b) return;
+      out.push({ name: d + '/' + b, file: p, format: FOLDER_FORMAT[d], tol: 1 });
+    });
+  });
+  return out;
+}
+function large(skipped) {   // --large: the large maps (catalogue rows of kind large), from the folder or the data repository (--data)
+  var L = fs.readFileSync(path.join(root, 'catalogue.tsv'), 'utf8').split('\n').filter(Boolean), head = L.shift().split('\t'), all = [];
+  (function walk(d) { fs.readdirSync(d).forEach(function (f) { var p = path.join(d, f); if (fs.statSync(p).isDirectory()) { if (f !== '.git') walk(p); } else all.push(p); }); })(root);
+  return L.map(function (l) { var f = l.split('\t'), r = {}; head.forEach(function (h, j) { r[h] = f[j] || ''; }); return r; }).filter(function (r) { return r.kind === 'large'; }).map(function (r) {
+    var n = r.name, p = all.find(function (x) { return path.basename(x) === n; });
+    var inData = data && r.source ? path.join(data, r.source.replace(/^[^/]+\//, '')) : '';   // the source's path past its repository's name
+    if (!p && inData && fs.existsSync(inData)) p = inData;
+    if (/zip/i.test(r.format) || /\.zip$/i.test(n)) { skipped.push(n + ': a MINERVA zip, left to the windowless part'); return null; }
+    if (!p) { skipped.push(n + ': not in the folder' + (data ? ' nor the data repository' : ' (--data=<the data repository> not given)')); return null; }
+    return { name: 'large/' + n, file: p, format: r.format, tol: 1, large: true };
+  }).filter(Boolean);
+}
+function cases(cat, skipped) {
   if (cardsOnly) return cards(cat);
+  if (conceptsAll) return concepts(cat).concat(largeToo ? large(skipped) : []);
   var dir = path.join(root, 'ours', 'groups'), out = [];
   if (!fs.existsSync(dir)) return out;
   fs.readdirSync(dir).filter(function (f) { return /\.frames\.json$/.test(f); }).sort().forEach(function (f) {
@@ -93,6 +136,12 @@ async function windowless(page, svg) {
     return out;
   }, { svg: svg, fn: boxesIn.toString() });
 }
+// a frame of free texts or layer shapes alone has no element group in either drawing: nothing to compare in the
+// browser (its picture is compared without a window, pictures.js), said as not measured, never passed
+function nothingIn(m, prefix) {
+  function none(o) { return !Object.keys(o || {}).some(function (k) { return !prefix || k.indexOf(prefix) >= 0; }); }
+  return !m.error && none(m.want) && none(m.got);
+}
 // the parts of want differing in got: [why] (prefix: only those parts)
 function compare(want, got, prefix, tol) {
   var bad = [], mine = Object.keys(want).filter(function (k) { return !prefix || k.indexOf(prefix) >= 0; });
@@ -119,7 +168,8 @@ async function openInEditor(page, file) {
   await settle(page, 2500);
   await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, s.id, { timeout: 60000 });
-  await page.waitForSelector('#m2-img [data-n],#m2-img [data-e]', { state: 'attached', timeout: 60000 });
+  // a file of free texts or layer shapes alone has no element group: waited for a while, then measured as it is
+  await page.waitForSelector('#m2-img [data-n],#m2-img [data-e]', { state: 'attached', timeout: 15000 }).catch(function () {});
   await settle(page, 2500);
   return s;
 }
@@ -132,7 +182,7 @@ async function closeEditor(page) {   // the reset between cases: the Edit window
 }
 
 (async function () {
-  var t0 = Date.now(), cat = catalogue(), list = cases(cat), known = {};
+  var t0 = Date.now(), cat = catalogue(), skipped = [], list = cases(cat, skipped), known = {};
   var kr = path.join(__dirname, '..', 'known-red.tsv');
   if (fs.existsSync(kr)) fs.readFileSync(kr, 'utf8').split('\n').forEach(function (l) { var f = l.split('\t'); if (/^test-files\//.test(f[0])) known[f[0].slice(11)] = 1; });
   process.exitCode = 1;   // until the end: a run that stops on the way never passes
@@ -151,7 +201,7 @@ async function closeEditor(page) {   // the reset between cases: the Edit window
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   var by = {}, reds = [], groupOnly = [], results = [];
-  function count(fmt, res) { by[fmt] = by[fmt] || { passed: 0, red: 0 }; by[fmt][res]++; }
+  function count(fmt, res) { by[fmt] = by[fmt] || { passed: 0, red: 0 }; by[fmt][res] = (by[fmt][res] || 0) + 1; }
   async function one(file, format) {   // [why] for the whole file opened alone, or an error
     var d = await D.drawing(R, file, format, tmp, true);
     if (d.error) return { error: 'windowless: ' + d.error };
@@ -167,12 +217,13 @@ async function closeEditor(page) {   // the reset between cases: the Edit window
     if (c.frames) {
       for (var k = 0; k < c.frames.length; k++) {
         var f = c.frames[k], bad = m.error ? [m.error] : compare(m.want, m.got, f.prefix, f.tol), res = 'passed', why = '';
-        if (m.error) { res = 'red'; why = 'the group file: ' + m.error; }   // a group file refused whole is red, whatever its frames do alone
+        if (m.error) { res = 'red'; why = 'the group file: ' + m.error; }
+        else if (c.card && nothingIn(m, f.prefix)) { res = 'not measured'; why = 'no element group in either drawing (free texts or layer shapes alone)'; }   // a group file refused whole is red, whatever its frames do alone
         else if (bad.length) {   // reopened alone
           var a;
           try { a = await one(f.file, c.format); } catch (e) { a = { error: String(e.message || e).split('\n')[0] }; await closeEditor(page).catch(function () {}); }
           var bad2 = a.error ? [a.error] : compare(a.want, a.got, '', f.tol);
-          if (bad2.length) { res = 'red'; why = 'alone: ' + bad2.slice(0, 3).join('; '); }
+          if (bad2.length) { res = 'red'; why = 'alone: ' + bad2.slice(0, 3).join('; ') + (c.card ? '; in ' + c.name + ': ' + bad.slice(0, 2).join('; ') : ''); }
           else { groupOnly.push({ group: c.name, name: f.name, why: bad.slice(0, 3).join('; ') }); why = 'passed alone; in the group: ' + bad.slice(0, 2).join('; '); }
         }
         count(c.format, res); results.push({ name: f.name, group: c.name, format: c.format, result: res, why: why });
@@ -183,12 +234,15 @@ async function closeEditor(page) {   // the reset between cases: the Edit window
       var bad3 = m.error ? [m.error] : compare(m.want, m.got, '', c.tol), r3 = bad3.length ? 'red' : 'passed';
       count(c.format, r3); results.push({ name: c.name, group: c.group, format: c.format, result: r3, why: bad3.slice(0, 3).join('; '), alone: true });
       if (r3 === 'red') reds.push({ name: c.name, why: bad3.slice(0, 3).join('; ') });
+      if (c.large) console.log(c.name + ': ' + r3 + ' in ' + ((Date.now() - t1) / 1000).toFixed(1) + ' s');
     }
   }
   R.end(); await b.close(); fs.rmSync(tmp, { recursive: true, force: true }); fs.rmSync(uniq, { recursive: true, force: true });
   var secs = (Date.now() - t0) / 1000;
-  console.log('browser part: ' + list.filter(function (c) { return c.frames; }).length + (cardsOnly ? ' cards, ' : ' group files, ') + list.filter(function (c) { return !c.frames; }).length + ' small files alone, in ' + secs.toFixed(1) + ' s');
-  Object.keys(by).sort().forEach(function (f) { console.log('  ' + f + ': passed ' + by[f].passed + ', red ' + by[f].red); });
+  console.log('browser part: ' + list.filter(function (c) { return c.frames; }).length + (cardsOnly ? ' cards, ' : conceptsAll ? ' concept files and cards, ' : ' group files, ') + list.filter(function (c) { return !c.frames; }).length + ' small files alone, in ' + secs.toFixed(1) + ' s');
+  Object.keys(by).sort().forEach(function (f) { console.log('  ' + f + ': passed ' + by[f].passed + ', red ' + by[f].red + (by[f]['not measured'] ? ', not measured ' + by[f]['not measured'] : '')); });
+  results.filter(function (r) { return r.result === 'not measured'; }).forEach(function (r) { console.log('  not measured: ' + r.group + '#' + r.name + ': ' + r.why); });
+  skipped.forEach(function (x) { console.log('  not opened: ' + x); });
   groupOnly.forEach(function (g) { console.log('  in the group only (passed alone): ' + g.group + ', ' + g.name + ': ' + g.why); });
   var fail = 0;
   reds.forEach(function (x) { if (known[x.name]) console.log('  red, known: ' + x.name + ': ' + x.why); else { fail++; console.log('  red: ' + x.name + ': ' + x.why); } });

@@ -8,9 +8,13 @@
 # on another, the table of pairs read from the live page and checked in Settings, the edit panel and drawing (tests/pairs.js).
 # On ten more: the browser tests of tests/browser-list.tsv on the live page, each part to its end (about 30 minutes);
 # a test listed in tests/known-red.tsv is said and does not turn its part red, the manual ones are listed there.
-# On one more: the editor's test files (tests/test-files/run.js), their folder read by a sparse checkout with the
-# read-only token FORGE_TOKEN from the one repository it reaches (or the one the secret FORGE_REPO names as owner/repo);
-# skipped, and said, while the token is not set. Only names and counts are printed.
+# On one more: the editor's test files, their folder read by a sparse checkout with the read-only token FORGE_TOKEN
+# from the one private repository it reaches; skipped, and said, while the token is not set. The full run of the test
+# files (pathwayforge notes/test-files-book/plan.md, C6): every file drawn without a window with the edit actions, the
+# corpus and the large maps too (run.js); every picture drawn again and compared (pictures.js); the cards, then every
+# concept file and the large maps in the Edit window of the live site (browser.js --cards, --concepts --large); one
+# real map of each format dragged, saved, undone and downloaded (real-map.js); every step to its end, each red said.
+# Only names and counts are printed.
 name: Compare renderers
 on:
   workflow_dispatch:
@@ -128,7 +132,7 @@ jobs:
       group: test-files
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       HAS_TOKEN: "${{ secrets.FORGE_TOKEN != '' }}"
     steps:
@@ -136,17 +140,12 @@ jobs:
         run: echo "FORGE_TOKEN not set; the test files are not read"
       - if: env.HAS_TOKEN == 'true'
         uses: actions/checkout@v4
-      - if: env.HAS_TOKEN == 'true'   # the repository the token reads: FORGE_REPO when it holds owner/repo, else the one repository the token reaches
-        env: {RAW: "${{ secrets.FORGE_REPO }}", TOK: "${{ secrets.FORGE_TOKEN }}"}
+      - if: env.HAS_TOKEN == 'true'   # the repository the token reads: the one private repository it reaches
+        env: {TOK: "${{ secrets.FORGE_TOKEN }}"}
         run: |
-          v=$(printf '%s' "$RAW" | tr -d ' \t\r\n`"'"'"'')
-          v=${v#https://github.com/}; v=${v#github.com/}; v=${v%.git}; v=${v%/}
-          case "$v" in */*) src="FORGE_REPO";; *)
-            v=$(curl -fsS -H "Authorization: Bearer $TOK" "https://api.github.com/user/repos?per_page=100&visibility=private" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const r=JSON.parse(d).filter(x=>x.private);console.error("the token reaches "+r.length+" private repositories");console.log(r.length===1?r[0].full_name:"")})')
-            src="the token's one repository";;
-          esac
+          v=$(curl -fsS -H "Authorization: Bearer $TOK" "https://api.github.com/user/repos?per_page=100&visibility=private" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const r=JSON.parse(d).filter(x=>x.private);console.error("the token reaches "+r.length+" private repositories");console.log(r.length===1?r[0].full_name:"")})')
           echo "::add-mask::$v"
-          case "$v" in */*) echo "test files read from $src";; *) echo "no repository found: FORGE_REPO is not owner/repo and the token does not reach exactly one"; exit 1;; esac
+          case "$v" in */*) echo "test files read from the token's one repository";; *) echo "no repository found: the token does not reach exactly one private repository"; exit 1;; esac
           echo "FORGE=$v" >> "$GITHUB_ENV"
       - if: env.HAS_TOKEN == 'true'
         uses: actions/checkout@v4   # the test files' folder alone
@@ -157,14 +156,28 @@ jobs:
           sparse-checkout: test-files
           sparse-checkout-cone-mode: true
       - if: env.HAS_TOKEN == 'true'
+        uses: actions/checkout@v4   # the large maps kept in the site's data repository (catalogue.tsv, kind large)
+        with:
+          repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
+          token: ${{ secrets.DATA_TOKEN }}
+          path: .data
+          sparse-checkout: test-maps
+          sparse-checkout-cone-mode: true
+      - if: env.HAS_TOKEN == 'true'
         uses: actions/setup-node@v4
         with: {node-version: '22'}
       - if: env.HAS_TOKEN == 'true'
         run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
-      - if: env.HAS_TOKEN == 'true'   # the end of a block: every file drawn without a window, the large maps too
+      - if: env.HAS_TOKEN == 'true'   # every file drawn without a window with the edit actions, the corpus and large maps too
         run: node tests/test-files/run.js .forge/test-files --draw --edits --large --json=test-files.json
-      - if: env.HAS_TOKEN == 'true' && !cancelled()   # the browser part: the group files and the small files left alone, in the Edit window of the live site
-        run: node tests/test-files/browser.js .forge/test-files --json=test-files-browser.json
+      - if: env.HAS_TOKEN == 'true' && !cancelled()   # every concept file's and card's picture drawn again, byte for byte
+        run: node tests/test-files/pictures.js .forge/test-files
+      - if: env.HAS_TOKEN == 'true' && !cancelled()   # the cards in the Edit window of the live site, frame by frame
+        run: node tests/test-files/browser.js .forge/test-files --cards --json=test-files-cards.json
+      - if: env.HAS_TOKEN == 'true' && !cancelled()   # every concept file and the large maps in the Edit window
+        run: node tests/test-files/browser.js .forge/test-files --concepts --large --data=.data --json=test-files-browser.json
+      - if: env.HAS_TOKEN == 'true' && !cancelled()   # one real map of each format: dragged, saved, undone, downloaded
+        run: for f in sbgn celldesigner graphml; do node tests/test-files/real-map.js .forge/test-files $f || r=1; done; exit ${r:-0}
       - if: env.HAS_TOKEN == 'true' && always()
         uses: actions/upload-artifact@v4
         with: {name: test-files, path: 'test-files*.json', if-no-files-found: ignore}

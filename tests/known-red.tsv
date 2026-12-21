@@ -1,7 +1,8 @@
 # Tests known to be red, each with what was seen, so a red test is never left unexplained (tests/run-browser-list.js reads it).
 # A red test is fixed in its own commit or written here: since (a commit or a date), kind (fault or stale), what was seen,
 # the date written. The release check warns when a line is older than two days; the oldest line is taken first.
-test	since	kind	seen	written
+# until (from 21 December, C6 of the test files; pathwayforge notes/test-files-book/strategy.md, rule 5): the date by which the line is fixed or looked at again; empty on older lines.
+test	since	kind	seen	written	until
 curved-bends-live.js	before 5bb19f3	fault	AF part: the source end dragged on its node is drawn while dragged 22.44 units from where the drop draws it (allowed 5). Red live before 5bb19f3 and with it alike; untraced	2026-12-21
 complex-names.js	before 2da32d9	fault	test-glycolysis-sbgn (Layout): a double click on a complex member (PKA-R) opens no name field; red with the fixed waits and with settle alike; untraced	2026-12-21
 keys-consistency.js	before 2da32d9	stale	clicks the list row of test-acly-celldesigner, a test-set map the site list no longer shows, by a bare selector (30 s timeout); to open it through tests/lib/open-map.js	2026-12-21
@@ -82,3 +83,5 @@ quick/sbgn-icon-props/sbgn-pd/annotations-2.sbgn	C4 Newt (pathwayforge 0639669)	
 quick/sbgn-icon-props/sbgn-pd/nucleic-acid-feature.sbgn	C4 Newt (pathwayforge 0639669)	fault	quick check on the concept files (tests/test-files/quick-windowless.sh), a file C4 Newt placed: a state variable's Back to default 103.89 x 22, a new one 118.06 x 25; untraced	2026-12-21
 quick/sbgn-icon-props/sbgn-pd/units-of-information-3.sbgn	C4 Newt (pathwayforge 0639669)	fault	quick check on the concept files (tests/test-files/quick-windowless.sh), a file C4 Newt placed: the editor's drawing differs from the reader's of the file written; write not stable (icon properties read back as the defaults); untraced	2026-12-21
 quick/sbgn-names/sbgn-pd/card-2.sbgn	C4 Newt (pathwayforge 0639669)	fault	quick check on the concept files (tests/test-files/quick-windowless.sh), a file C4 Newt placed: names reopened over the old base, drawn otherwise (c01_g01_c1 and others); untraced	2026-12-21
+test-files/celldesigner/small-map-2	before C6	fault	the full run, every concept file in the Edit window (tests/test-files/browser.js --concepts): a CellDesigner file named .sbml (row open-cd-sbml-modeldisplay), added by Add map from file: its three species fl_s1, fl_s2, fl_s3 are missing in the Edit window's drawing, the windowless drawing as CellDesigner has them; untraced	2026-12-21	2026-12-28
+test-files/graphml/circles#gml-circles	before C6	fault	the full run (browser.js --concepts): graphml/circles' frame, the same fault as test-files/gml-circles and test-files/graphml/card#circles (the four QuadCurve lines drawn as arcs about 11 units wider in the Edit window)	2026-12-21	2026-12-28
