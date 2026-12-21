@@ -136,10 +136,18 @@ jobs:
         run: echo "FORGE_TOKEN or FORGE_REPO not set; the test files are not read"
       - if: env.HAS_TOKEN == 'true'
         uses: actions/checkout@v4
+      - if: env.HAS_TOKEN == 'true'   # the name as owner/repo: spaces, quotes, line breaks, an address or .git around it taken off
+        env: {RAW: "${{ secrets.FORGE_REPO }}"}
+        run: |
+          v=$(printf '%s' "$RAW" | tr -d ' \t\r\n`"'"'"'')
+          v=${v#https://github.com/}; v=${v#github.com/}; v=${v%.git}; v=${v%/}
+          echo "::add-mask::$v"
+          echo "FORGE_REPO: ${#RAW} characters as set, ${#v} cleaned, $(printf '%s' "$v" | tr -cd / | wc -c) slash(es)"
+          echo "FORGE=$v" >> "$GITHUB_ENV"
       - if: env.HAS_TOKEN == 'true'
         uses: actions/checkout@v4   # the test files' folder alone
         with:
-          repository: ${{ secrets.FORGE_REPO }}
+          repository: ${{ env.FORGE }}
           token: ${{ secrets.FORGE_TOKEN }}
           path: .forge
           sparse-checkout: test-files
