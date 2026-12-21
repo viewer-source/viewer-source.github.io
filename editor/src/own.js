@@ -3290,13 +3290,13 @@ import Places from '../../places.js';
     // Unpublish: its website row out. Gives the undo's actions, or null
     function placesPublish(m, on) {
       if (!webOn() || !m) return null;
-      var id = m.id, has = plc.rows.some(function (r) { return r.kind === 'map' && r.space === 'website' && r.id === id; });
-      if (!on) return has ? placesDo([{ do: 'drop', kind: 'map', id: id, space: 'website' }], 'Map unpublished in the viewer: ' + id) : null;
-      if (has) return null;   // published again: its place on the website kept
+      var id = m.id, row = plc.rows.filter(function (r) { return r.kind === 'map' && r.space === 'website' && r.id === id; })[0];
+      if (!on) return row ? placesDo([{ do: 'drop', kind: 'map', id: id, space: 'website' }], 'Map unpublished in the viewer: ' + id) : null;
+      if (row && row.deleted !== 'forever') return null;   // published again: its place on the website kept (a row of an ID deleted forever and taken again is no place: put anew, its mark cleared)
       var g = m.placed ? m.group || '' : m.pageGroup !== undefined ? m.pageGroup || '' : m.group || '';
       if (ownGroup(g)) g = '';
       var f = placesFolder(g, 'website'); if (!f) return null;
-      return placesDo(f.acts.concat([{ do: 'put', kind: 'map', id: id, space: 'website', folder: f.id, before: null, name: mapName(m) }]), 'Map published in the viewer: ' + id);
+      return placesDo(f.acts.concat([{ do: 'put', kind: 'map', id: id, space: 'website', folder: f.id, before: null, name: mapName(m) }], row ? [{ do: 'mark', kind: 'map', id: id, space: 'website', deleted: '' }] : []), 'Map published in the viewer: ' + id);
     }
     function placesTaken() {   // IDs a new folder may not take: every folder's and every map's short ID
       var o = {};
@@ -4027,6 +4027,7 @@ import Places from '../../places.js';
         if (!gIn(t.path[f], path)) return;
         if (t.maps.some(function (m) { return gIn(m.path, t.path[f]) && ids.indexOf(m.id) < 0; })) return;
         var holds = plc.rows.some(function (r) { return r.space === sp && r.folder === f && r.deleted !== 'forever' && !(r.kind === 'folder' && !t.maps.some(function (m) { return gIn(m.path, t.path[r.id] || ''); }) && !plc.rows.some(function (x) { return x.folder === r.id && x.kind === 'map'; })); });   // a folder inside that is dropped too does not count   // a map or a folder in it: kept, dated
+        if (!holds) plc.rows.forEach(function (r) { if (r.space === sp && r.folder === f && r.deleted === 'forever') acts.push({ do: 'row', row: Object.assign({}, r, { folder: '' }) }); });   // maps deleted forever that still name it: to the top, so the folder can go
         acts.push(holds ? { do: 'mark', kind: 'folder', id: f, space: sp, deleted: date } : { do: 'drop', kind: 'folder', id: f, space: sp });
       });
       return acts.length ? acts : null;

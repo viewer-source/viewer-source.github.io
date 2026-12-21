@@ -1844,6 +1844,20 @@
           if (k < 0) return sib[sib.length - 1].position + 1;
           return k ? (sib[k - 1].position + sib[k].position) / 2 : sib[k].position - 1;
         }
+        function room2(rows2, r, folder2, before, back2) {
+          var sib = siblings(rows2, r, folder2), k = before && before !== "^" ? sib.findIndex(function(x) {
+            return x.id === before;
+          }) : -1;
+          if (k < 1 || sib[k].position - sib[k - 1].position >= 1e-4) return;
+          var top = rows2.reduce(function(m, x) {
+            return x.kind === r.kind && x.space === r.space && (x.folder || "") === folder2 ? Math.max(m, x.position) : m;
+          }, 0);
+          var from = Math.floor(top) + 1;
+          sib.forEach(function(x, i) {
+            back2.push({ do: "row", row: Object.assign({}, x) });
+            x.position = from + i;
+          });
+        }
         function apply(rows2, acts) {
           var out = rows2.map(function(r) {
             return Object.assign({}, r);
@@ -1883,6 +1897,7 @@
                 back2.push({ do: "row", was: key(r) });
               }
               var f = a.folder !== void 0 ? a.folder || "" : r.folder || "";
+              room2(out, r, f, a.before, back2);
               r.position = posBefore(out, r, f, a.before);
               r.folder = f;
               if (a.name !== void 0) r.name = a.name;
@@ -17106,16 +17121,16 @@
   }
   function placesPublish(m, on2) {
     if (!webOn() || !m) return null;
-    var id = m.id, has = plc.rows.some(function(r) {
+    var id = m.id, row = plc.rows.filter(function(r) {
       return r.kind === "map" && r.space === "website" && r.id === id;
-    });
-    if (!on2) return has ? placesDo([{ do: "drop", kind: "map", id, space: "website" }], "Map unpublished in the viewer: " + id) : null;
-    if (has) return null;
+    })[0];
+    if (!on2) return row ? placesDo([{ do: "drop", kind: "map", id, space: "website" }], "Map unpublished in the viewer: " + id) : null;
+    if (row && row.deleted !== "forever") return null;
     var g = m.placed ? m.group || "" : m.pageGroup !== void 0 ? m.pageGroup || "" : m.group || "";
     if (ownGroup2(g)) g = "";
     var f = placesFolder(g, "website");
     if (!f) return null;
-    return placesDo(f.acts.concat([{ do: "put", kind: "map", id, space: "website", folder: f.id, before: null, name: mapName(m) }]), "Map published in the viewer: " + id);
+    return placesDo(f.acts.concat([{ do: "put", kind: "map", id, space: "website", folder: f.id, before: null, name: mapName(m) }], row ? [{ do: "mark", kind: "map", id, space: "website", deleted: "" }] : []), "Map published in the viewer: " + id);
   }
   function placesTaken() {
     var o = {};
@@ -18482,6 +18497,9 @@
         }) && !plc.rows.some(function(x) {
           return x.folder === r.id && x.kind === "map";
         }));
+      });
+      if (!holds2) plc.rows.forEach(function(r) {
+        if (r.space === sp && r.folder === f && r.deleted === "forever") acts.push({ do: "row", row: Object.assign({}, r, { folder: "" }) });
       });
       acts.push(holds2 ? { do: "mark", kind: "folder", id: f, space: sp, deleted: date } : { do: "drop", kind: "folder", id: f, space: sp });
     });

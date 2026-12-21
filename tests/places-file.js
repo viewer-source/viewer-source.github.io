@@ -96,6 +96,34 @@ var bad1 = null; try { P.apply(live, [{ do: 'put', kind: 'map', id: 'top-map', s
 var bad2 = null; try { P.apply(live, [{ do: 'put', kind: 'folder', id: 'f7k2qa', space: 'github', folder: 'k3v9qa' }]); } catch (e) { bad2 = e; }
 ok('6 a move into a folder not in the file refused, and a folder into itself (' + (bad1 && bad1.message) + ')', bad1 && bad1.places && bad2 && /inside itself/.test(bad2.message));
 
+// 7. Forty maps dropped one after another at the same place (each before b, so the gaps halve): every drop made, the
+//    order as dropped, the file written and read back with no problem (when the gap gets too small for the file's
+//    decimals the folder's maps are numbered 1 to n again); back of the step that numbered them again undoes it whole.
+var many = [{ kind: 'map', id: 'a', space: 'github', folder: '', position: 1, name: 'a', deleted: '' }, { kind: 'map', id: 'b', space: 'github', folder: '', position: 2, name: 'b', deleted: '' }];
+var drops = 0, renumbered = null;
+for (var q = 0; q < 40; q++) {
+  try {
+    var st = P.apply(many, [{ do: 'put', kind: 'map', id: 'm' + q, space: 'github', folder: '', before: 'b' }]);
+    if (!renumbered && st.back.length > 1) renumbered = { rows: many, acts: [{ do: 'put', kind: 'map', id: 'm' + q, space: 'github', folder: '', before: 'b' }] };
+    many = st.rows; drops++;
+  } catch (e) { break; }
+}
+var order = P.tree(many, 'github').maps.map(function (m) { return m.id; }), want = ['a'].concat(Array.from({ length: 40 }, function (_, i) { return 'm' + i; }), ['b']);
+ok('7 forty drops at the same place, all made (' + drops + ')', drops === 40);
+ok('7 in the order dropped', same(order, want), order.join(' '));
+var rt = P.parse(P.write(many));
+ok('7 written and read back with no problem, the same order', !rt.problems.length && same(P.tree(rt.rows, 'github').maps.map(function (m) { return m.id; }), want), rt.problems.join('; '));
+ok('7 numbered again once the gap was too small, undone whole', !!renumbered && undone(renumbered.rows, renumbered.acts));
+
+// 8. A folder whose only maps were deleted forever: dropped alone, refused (their rows name it); with those rows moved to
+//    the top first, as Delete folder sends it, dropped, and undone whole.
+var fv = [{ kind: 'folder', id: 'f7k2qa', space: 'github', folder: '', position: 1, name: 'Old', deleted: '' }, { kind: 'map', id: 'gone1', space: 'github', folder: 'f7k2qa', position: 1, name: 'Gone', deleted: 'forever' }];
+var fvBad = null; try { P.apply(fv, [{ do: 'drop', kind: 'folder', id: 'f7k2qa', space: 'github' }]); } catch (e) { fvBad = e; }
+var fvActs = [{ do: 'row', row: Object.assign({}, fv[1], { folder: '' }) }, { do: 'drop', kind: 'folder', id: 'f7k2qa', space: 'github' }], fvOk = null;
+try { fvOk = P.apply(fv, fvActs); } catch (e) {}
+ok('8 dropped alone, refused', !!fvBad);
+ok('8 its maps deleted forever moved to the top first: dropped, undone whole', !!fvOk && !at(fvOk.rows, 'f7k2qa') && at(fvOk.rows, 'gone1').folder === '' && undone(fv, fvActs));
+
 var f = process.argv[2];
 if (f) {
   var real = fs.readFileSync(f, 'utf8'), got = P.parse(real);

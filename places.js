@@ -155,6 +155,16 @@
     if (k < 0) return sib[sib.length - 1].position + 1;
     return k ? (sib[k - 1].position + sib[k].position) / 2 : sib[k].position - 1;
   }
+  // no room left between the two neighbours a row is dropped between (a gap the file's six decimals would no longer
+  // tell apart): the folder's rows of that kind numbered again by whole numbers, their order kept, each change in back;
+  // from past the highest position any row there holds, so undoing it row by row meets no position taken
+  function room(rows, r, folder, before, back) {
+    var sib = siblings(rows, r, folder), k = before && before !== '^' ? sib.findIndex(function (x) { return x.id === before; }) : -1;
+    if (k < 1 || sib[k].position - sib[k - 1].position >= 1e-4) return;
+    var top = rows.reduce(function (m, x) { return x.kind === r.kind && x.space === r.space && (x.folder || '') === folder ? Math.max(m, x.position) : m; }, 0);
+    var from = Math.floor(top) + 1;
+    sib.forEach(function (x, i) { back.push({ do: 'row', row: Object.assign({}, x) }); x.position = from + i; });
+  }
   function apply(rows, acts) {
     var out = rows.map(function (r) { return Object.assign({}, r); }), back = [], before = check(rows);
     var find = function (k) { return out.filter(function (r) { return key(r) === k; })[0]; };
@@ -174,6 +184,7 @@
         var r = many[0];
         if (!r) { r = { kind: a.kind, id: a.id, space: a.space, folder: '', position: 0, name: '', deleted: '' }; out.push(r); back.push({ do: 'row', was: key(r) }); }
         var f = a.folder !== undefined ? a.folder || '' : r.folder || '';
+        room(out, r, f, a.before, back);
         r.position = posBefore(out, r, f, a.before);
         r.folder = f;
         if (a.name !== undefined) r.name = a.name;
