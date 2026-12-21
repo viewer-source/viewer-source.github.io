@@ -1,6 +1,6 @@
 // The Edit window's sign buttons (tools, "?", palette signs, the notation PD or AF; AF's two views are round choices, not sign buttons) under the pointer: each one not on must show the one hover of
 // the sign buttons: the light grey square, no frame, the sign unchanged. Runs on a page with the
-// editor, by default the root page on an SBGN-ML map (Editing on Full, so the palette shows); on a CellDesigner map its own palette.
+// editor, by default the root page on an SBGN-ML map (full editing, so the palette shows); on a CellDesigner map its own palette.
 //   node tests/hover.js [address]
 var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)

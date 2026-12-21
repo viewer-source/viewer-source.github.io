@@ -3195,7 +3195,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       return EPN.test(n.shape.kind) ? 'epn' : n.shape.kind === 'Phenotype' ? 'pheno' : n.shape.kind === 'Tag' ? 'tag' : null;
     }
     function takes0(k, end, i) {   // whether node i can take that end of arc k (its own node aside)
-      // moving an end to another node changes the network: full editing only (Settings, Editing)
+      // moving an end to another node changes the network: full editing only (V.level: not an SBML map, not a page whose include says edit="layout")
       if (V.level !== 'full') return false;
       var e = edges2[k], a = e.arr, other = end ? e.s : e.t, r = roleOf(i), ro = roleOf(other);
       var hub = function (x) { return x === 'proc' || x === 'gate'; };
@@ -3848,7 +3848,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     window.m2EditTurn = function () {   // the right-click menu's Turn process over a process or logic gate
       if (!on || V.current !== map || !rclick || !window.yrender || onOwnMenu()) return null;
       var h = hit(rclick);
-      if (!h || h.n == null || !nodes2[h.n].hub) return null;
+      if (!h || h.n == null || !nodes2[h.n].hub || (shared.F.turns && !shared.F.turns())) return null;   // a format that cannot keep a turn (F.turns): neither Turn process nor Put on line
       var i = h.n, gate = nodes2[i].shape.kind === 'Operator', id = nodes2[i].id, SE = window.sbgn_edit;
       if (railed.some(function (f) { return f(id); })) return null;   // a circle's member: the circle sets its direction (a quarter turn took its lines off the circle until the next change laid them back)
       // a process on its line: Take off line in place of Turn process, offered with Process on its line unticked too, so it can be undone

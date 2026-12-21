@@ -7,7 +7,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
 import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
 
     // ---------- the CellDesigner palette (editor/src/cdcreate.js) ----------
-    // The CellDesigner palette, writing the CellDesigner file directly: on a CellDesigner map with Settings, Editing on Full, the Edit
+    // The CellDesigner palette, writing the CellDesigner file directly: on a CellDesigner map at the full level (every map but an SBML map and a page whose include says edit="layout"), the Edit
     // window's palette offers CellDesigner's own set, SBGN-suited only: species, logic gates, reactions,
     // modifiers and, with the Reduced notation tick box, CellDesigner's reduced notation. The gestures are the SBGN
     // palette's (create.js): a click takes a sign once, a double click keeps it in hand, a sign dragged onto the map is put

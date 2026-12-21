@@ -262,6 +262,7 @@ sbgn-reversible.js	6	-
 sbgn-unit-images-live.js	7	-
 sbml-files.js	4	-	{data}/test-maps/sbml/R-HSA-70326.sbml {data}/test-maps/sbml/biomodels-BIOMD0000000786-lipniacki2004.xml {data}/test-maps/sbml/biomodels-MODEL2307180001-casq-ra-m1.xml {data}/test-maps/sbml/biomodels-MODEL2101150001-corral2021.xml {data}/test-maps/sbml/biomodels-BIOMD0000000899-ota2015.xml
 sbml-live.js	8	-
+sbml-turn-live.js	4	-	{base} '' {data}
 select-kind.js	9	-
 shift-select.js	10	-
 side-scroll.js	1	-	{base}

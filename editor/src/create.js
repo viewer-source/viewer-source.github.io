@@ -12,8 +12,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // The full editor: entities taken from a palette in the Edit window, as in yEd and Newt. A click on
     // a sign takes it for one use: the next click on the map puts it there and the sign lets go; a double click keeps it
     // in hand for several in a row, until a click on the sign again or Esc; a sign
-    // dragged onto the map is put where it is dropped. The pointer stays the plain arrow. Only with Settings, Editing on
-    // Full, and on SBGN-ML maps: sbgn_edit (renderers/converter/sbgn_edit.js, its master, tested against the
+    // dragged onto the map is put where it is dropped. The pointer stays the plain arrow. Only at the full level (V.level:
+    // every map but an SBML map and a page whose include says edit="layout"), and on SBGN-ML maps: sbgn_edit (renderers/converter/sbgn_edit.js, its master, tested against the
     // converter by tests/sbgn-create.js) writes what is made into the editor's GraphML as the converter writes it, and
     // into the SBGN-ML file. Made here: a macromolecule, its name, its state variables (added from the right-click menu over
     // a macromolecule, not from the palette), its units of
@@ -2321,7 +2321,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       return function () { if (shared.selE.indexOf(h.e) >= 0 && !shared.selP.length) nodesDelete(shared.selN, shared.selE); else arcsDelete([h.e]); };
     };
     }
-    function arcsDelete(list) {   // arcs deleted, the file's own and those made (Settings, Editing on Full, SBGN-ML and GraphML maps)
+    function arcsDelete(list) {   // arcs deleted, the file's own and those made (the full level, SBGN-ML and GraphML maps)
       var ids = list.map(function (k) { return edges2[k] && edges2[k].id; }).filter(Boolean);
       if (!ids.length) return false;
       return commit(unmarked(shared.text, sbJs.arcRemove(shared.text, ids)), { name: 'arcs deleted', ids: ids, sel: [] });
@@ -2516,7 +2516,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }, true);
 
     // ---------- arcs drawn by a drag from a node with an arc's sign picked ----------
-    // With Settings, Editing on Full: a drag from a node with a sign of
+    // At the full level (V.level): a drag from a node with a sign of
     // Connecting arcs picked, draws a line to where it is let go (a click still selects). The kind is guessed from the two
     // ends, no connector type needed: an entity to a
     // process a consumption, ending on its port in; a process to an entity a production, from its port out; an entity to

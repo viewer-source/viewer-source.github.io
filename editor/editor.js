@@ -3340,7 +3340,10 @@
       beads: function() {
         return !!shared.sb && isSb(shared.sb.base || "");
       },
-      // a process put on its line (Process on its line, experimental; core.js m2EditTurn), kept in its glyph's extension (sbgn_edit beadsOut); not an SBML layout's
+      turns: function() {
+        return !shared.sb || !isSbml(shared.sb.base || "");
+      },
+      // Turn process: not on an SBML layout, whose reader takes no port where a line meets a reaction, so a turn could not be saved   // a process put on its line (Process on its line, experimental; core.js m2EditTurn), kept in its glyph's extension (sbgn_edit beadsOut); not an SBML layout's
       bends: function() {
         return !!shared.sb && isSb(shared.sb.base || "");
       },
@@ -31994,7 +31997,7 @@
     window.m2EditTurn = function() {
       if (!on || V.current !== map || !rclick || !window.yrender || onOwnMenu()) return null;
       var h = hit(rclick);
-      if (!h || h.n == null || !nodes2[h.n].hub) return null;
+      if (!h || h.n == null || !nodes2[h.n].hub || shared.F.turns && !shared.F.turns()) return null;
       var i = h.n, gate = nodes2[i].shape.kind === "Operator", id = nodes2[i].id, SE = window.sbgn_edit;
       if (railed.some(function(f) {
         return f(id);

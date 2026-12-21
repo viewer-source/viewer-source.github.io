@@ -426,7 +426,7 @@ page, so its styles keep the base they were made on).
   .m2-cx.m2-gs-menu { min-width: 0; width: 64px; font-size: 12px; line-height: 16px; }   /* Grid size's list, the right-click menu's look */
   .m2-cx.m2-gs-menu button[aria-checked="true"] { font-weight: 500; }
   #m2-editwin .m2-ed-gsize input:focus { outline: none; }   /* the frame is on .m2-ed-gsf:focus-within */
-  /* the palette (the full editor, as yEd's and Newt's): signs under the tools, shown with Settings, Editing on Full; a sign in hand on the
+  /* the palette (the full editor, as yEd's and Newt's): signs under the tools, shown at the full level (every map but an SBML map and a page whose include says edit="layout"); a sign in hand on the
      tools' grey square, one kept in hand for several (a double click) with a darker edge as well */
   #m2-editwin .m2-ed-palette { margin: 0 0 10px; padding: 0 0 8px; border-bottom: 1px solid var(--m2-frame); }
   #m2-editwin .m2-ed-palette p { margin: 2px 0 2px; font-size: 12px; line-height: 16px; color: var(--m2-ed-name); }
@@ -6857,9 +6857,9 @@ page, so its styles keep the base they were made on).
     }
   // the viewer's names the editor reads and writes
   var V = Object.defineProperties({ build: BUILD, renderers: RENDERERS }, {
-    level: { get: function () { return editLevel(); } },
+    level: { get: function () { return editLevel(); } },   // 'full' or 'layout': the include's ceiling, then the map's layoutOnly (SBML)
     pairs: { get: function () { return pairs; } }, within: { get: function () { return withinNow(); } }, withinTip: { get: function () { return WITHIN_TIP; } },   // Settings, Notation: Environment and the table of pairs
-    grab: { get: function () { return GRAB; } },   // Settings, Gestures: a mouse or trackpad drag moves the map (else it selects an area)   // 'full' or 'layout': the include's ceiling, then Settings, Editing
+    grab: { get: function () { return GRAB; } },   // Settings, Gestures: a mouse or trackpad drag moves the map (else it selects an area)
     tick: { get: function () { return tick; } }, setDid: { get: function () { return setDid; } }, lsSnap: { get: function () { return lsSnap; } },   // undo of settings (above)
     lsDid: { get: function () { return lsDid; } }, setFirst: { get: function () { return setFirst; } }, typing: { get: function () { return typingText; } }, letter: { get: function () { return letter; } },
     current: { get: function () { return current; }, set: function (v) { current = v; } },
