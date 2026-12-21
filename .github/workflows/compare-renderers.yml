@@ -137,8 +137,10 @@ jobs:
       - if: env.HAS_TOKEN == 'true'
         uses: actions/checkout@v4
       - if: env.HAS_TOKEN == 'true'   # the name as owner/repo: spaces, quotes, line breaks, an address or .git around it taken off
-        env: {RAW: "${{ secrets.FORGE_REPO }}"}
+        env: {RAW: "${{ secrets.FORGE_REPO }}", TOK: "${{ secrets.FORGE_TOKEN }}"}
         run: |
+          kind() { case "$1" in github_pat_*) echo "a fine-grained token";; ghp_*) echo "a classic token";; */*) echo "a name with a slash";; *) echo "other";; esac; }
+          echo "FORGE_REPO reads as $(kind "$RAW"); FORGE_TOKEN as $(kind "$TOK"), ${#TOK} characters; the two $([ "$RAW" = "$TOK" ] && echo are the same || echo differ)"
           v=$(printf '%s' "$RAW" | tr -d ' \t\r\n`"'"'"'')
           v=${v#https://github.com/}; v=${v#github.com/}; v=${v%.git}; v=${v%/}
           echo "::add-mask::$v"
