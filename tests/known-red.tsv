@@ -30,3 +30,4 @@ af-leave-view.js	before ba76852	stale	asks for egfr-signalling-redrawn, not list
 antenna-binding.js	before ba76852	stale	asks for neuromuscular-junction, not listed on the site (open-map.js stops it)	2026-12-21
 notation-ticks.js	before ba76852	stale	asks for mapk-cascade-orthogonal, not listed on the site (open-map.js stops it)	2026-12-21
 sbml-live.js	before ba76852	stale	stops at once: its SBML maps are not listed on the site (the group SBML is drawn only with publish: all)	2026-12-21
+standard-sizes-live.js	before ba76852	stale	in Compare renderers only: requires tools/maps/standard-sizes.js, a file of the working repository the release repository does not have; green here	2026-12-21
