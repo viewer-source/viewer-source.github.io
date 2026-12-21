@@ -1,15 +1,14 @@
 import { shared } from './state.js';
 import { liveY, yr } from './drawing.js';
 import { sbJs, sbpy } from './engines.js';
+import RF from '../../renderers/converter/refusals.js';   // the editor's words for a file it does not open, shared with the test files' runner
 
     // ---------- the GraphML part (editor/src/graphml.js) ----------
     // A yEd GraphML file, edited as it is and drawn by the shared drawing (drawing.js).
 
     // a GraphML file with no yEd layout (no yEd namespace: Cytoscape, Gephi and NetworkX write nodes and edges only):
     // refused with this reason, whatever the way in, since nothing in it says where to draw; else null
-    function noLayout(t) {
-      return /<graphml[\s>]/.test(t.slice(0, 3000)) && !/yworks\.com/.test(t.slice(0, 5000)) ? 'a GraphML file with no layout' : null;
-    }
+    function noLayout(t) { return RF.noLayout(t); }
     var circMemo;   // [text, its circles as JSON]
     // the file as saved: a process on a circle or on its line level or upright, the circle's lines straight (sbgn_edit
     // flatForm, book/file-form.md), the text edited holding them turned; once per text

@@ -14,7 +14,9 @@
 //     check catch it);
 //   - with --draw, the windowless part (draw.js): every file there opened and drawn by the build's renderers, its
 //     result per format passed, unsupported or red; a red row not in tests/known-red.tsv (as test-files/<name>) fails
-//     the run. --folder=<prefix> keeps the rows of folders starting so; the large maps only with --large.
+//     the run. --folder=<prefix> keeps the rows of folders starting so; the large maps only with --large;
+//   - with --draw, the group files too (groups.js): every frame of each group file drawn as its small file is, moved;
+//     a frame drawn otherwise is red (known: test-files/<group> in known-red.tsv).
 //   node tests/test-files/run.js <the test files' folder> [--complete] [--draw] [--large] [--folder=<prefix>]
 //        [--without=<name>,...] [--json=<out>]
 var fs = require('fs'), path = require('path');
@@ -147,6 +149,21 @@ else {
       if (Object.prototype.hasOwnProperty.call(known, x.name)) console.log('  red, known: ' + x.name + ': ' + x.why);
       else { console.log('  red: ' + x.name + ' (' + x.kind + ' ' + x.format + '): ' + x.why); errors.push('red: ' + x.name); }
     });
-    finish(d);
+    var keep = only ? rows.filter(function (r) { return r.kind === 'group' && present[r.name]; }).map(function (r) { return r.name; }) : null;
+    var t1 = Date.now();
+    return require('./groups.js')(root, keep).then(function (gs) {
+      var fr = 0, ok = 0, alone = 0;
+      gs.forEach(function (g) {
+        fr += g.frames; ok += g.passed; alone += g.alone;
+        var bad = (g.error ? [{ name: '(the file)', why: g.error }] : []).concat(g.red);
+        bad.forEach(function (x) {
+          if (Object.prototype.hasOwnProperty.call(known, g.group)) console.log('  red, known: ' + g.group + ' ' + x.name + ': ' + x.why);
+          else { console.log('  red: group ' + g.group + ', frame ' + x.name + ': ' + x.why); errors.push('red: ' + g.group + ' ' + x.name); }
+        });
+      });
+      console.log('group files: ' + gs.length + ' in ' + ((Date.now() - t1) / 1000).toFixed(1) + ' s, frames ' + fr + ', drawn as their small files ' + ok + ', small files left alone ' + alone);
+      d.groups = gs;
+      finish(d);
+    });
   });
 }

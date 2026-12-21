@@ -1061,6 +1061,25 @@
     }
   });
 
+  // renderers/converter/refusals.js
+  var require_refusals = __commonJS({
+    "renderers/converter/refusals.js"(exports, module) {
+      (function(root) {
+        "use strict";
+        var api2 = {
+          noLayout: function(t) {
+            return /<graphml[\s>]/.test(t.slice(0, 3e3)) && !/yworks\.com/.test(t.slice(0, 5e3)) ? "a GraphML file with no layout" : null;
+          },
+          erMap: function(t) {
+            return /<([\w.-]+:)?map\s[^>]*language\s*=\s*["']entity relationship/.test(t.slice(0, 5e3)) ? "an Entity Relationship map, not read yet" : null;
+          }
+        };
+        if (typeof module !== "undefined" && module.exports) module.exports = api2;
+        else root.refusals = api2;
+      })(typeof window !== "undefined" ? window : globalThis);
+    }
+  });
+
   // renderers/converter/notation.js
   var require_notation = __commonJS({
     "renderers/converter/notation.js"(exports, module) {
@@ -2703,6 +2722,7 @@
   }
 
   // editor/src/sbgn.js
+  var import_refusals = __toESM(require_refusals());
   var EMPTY_BASE;
   var baseURL;
   function __run13() {
@@ -2806,7 +2826,7 @@
       if (r.text.indexOf("<node ") < 0 && r.messages.some(function(x) {
         return x[0] === "left out";
       })) {
-        if (/<([\w.-]+:)?map\s[^>]*language\s*=\s*["']entity relationship/.test(t.slice(0, 5e3))) throw new Error("an Entity Relationship map, not read yet");
+        if (import_refusals.default.erMap(t)) throw new Error(import_refusals.default.erMap(t));
         var gone = r.messages.filter(function(x) {
           return x[0] === "left out";
         }).map(function(x) {
@@ -10184,8 +10204,9 @@
   }
 
   // editor/src/graphml.js
+  var import_refusals2 = __toESM(require_refusals());
   function noLayout(t) {
-    return /<graphml[\s>]/.test(t.slice(0, 3e3)) && !/yworks\.com/.test(t.slice(0, 5e3)) ? "a GraphML file with no layout" : null;
+    return import_refusals2.default.noLayout(t);
   }
   var circMemo2;
   var fileMemo2;

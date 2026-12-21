@@ -3,14 +3,17 @@
 // row's result counted per format as passed, unsupported or red (as the SBML Test Suite's result kinds):
 //   - a row whose behaviour says refused (refused or skipped at opening, with its message: tags.tsv) passes when the
 //     file is refused (an Entity Relationship map, a file that is no XML, a GraphML file with no yEd layout, an SBML
-//     file with nothing to draw: the editor's own refusals) or drawn with a part left out and the reader's message
-//     saying so, and is red when it is drawn whole with no message;
+//     file with nothing to draw: the editor's own refusals, in its own words, renderers/converter/refusals.js) or
+//     drawn with a part left out and the reader's message saying so, and is red when it is drawn whole with no message;
 //   - any other row passes when its file is drawn with no error, and is red when the renderer fails on it;
 //   - a file this part cannot open (a MINERVA zip, a COMBINE archive, VANTED's GML, KEGG's KGML, a picture or text
 //     given to the folder's reading) is unsupported here: the browser part opens it;
 //   - every tag a row lists as unsupported is counted apart, never as red.
 // Names, counts and the renderers' messages only, never a file's content.
 //   require('./draw.js')(rows, root) -> Promise of { rows: [{ name, kind, format, result, why }], by }
+//   require('./draw.js').drawing(R, file, format, tmp, groups) -> Promise of { svg } or { error, refusal }: one file's
+//     drawing (groups: each node and line in a group of its own, data-n and data-e, as the editor takes it), R from
+//     .renderer(), tmp a folder for the GraphML the readers make
 var zlib = require('zlib'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), readline = require('readline');
 var VIEWER = path.join(__dirname, '..', '..');
 var DP = require(path.join(VIEWER, 'node_modules', '@xmldom', 'xmldom')).DOMParser;
@@ -20,7 +23,7 @@ function messages(k, text) {
   if (!readers[k]) return [];
   try { return (readers[k].graphml(text, { DOMParser: DP }).messages || []).map(function (m) { return Array.isArray(m) ? m[1] || m[0] : String(m); }); } catch (e) { return []; }
 }
-var ER = /<([\w.-]+:)?map\s[^>]*language\s*=\s*["']entity relationship/;   // editor/src/sbgn.js: not read yet
+var RF = require(path.join(VIEWER, 'renderers', 'converter', 'refusals.js'));   // the editor's own words for a file it refuses
 
 var STOPPED = 'the renderer stopped';
 function renderer() {
@@ -48,39 +51,46 @@ function kindOf(file, format) {
 }
 function tags(s) { return (s || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean); }
 
+// one file drawn, as the editor opens it: { svg, problems } or { error, refusal } (refusal: the editor's or a reader's
+// own, never the renderer stopping)
+async function drawing(R, file, format, tmp, groups) {
+  var k = kindOf(file, format);
+  if (!k) return { error: 'not opened without a window (' + (path.extname(file) || 'no extension') + ')', unsupported: true };
+  var text = textOf(file), base = path.join(tmp, String(drawing.n = (drawing.n || 0) + 1));
+  if (/\.gz$/i.test(file)) { file = base + '-' + path.basename(file).replace(/\.gz$/i, ''); fs.writeFileSync(file, text); }
+  if (k === 'yed' && RF.noLayout(text)) return { error: RF.noLayout(text), refusal: true, text: text };
+  var src = file;
+  if (k === 'sbgnml' || k === 'sbml') {
+    var g = await R.ask({ kind: k, src: file });
+    if (g.error) return { error: g.error, refusal: g.error !== STOPPED, text: text };   // the reader's own refusal, in its words
+    // the editor refuses an Entity Relationship map when the reader left out every glyph it has (editor/src/sbgn.js
+    // sbOwn); an empty one is opened
+    if (k === 'sbgnml' && g.graphml.indexOf('<node ') < 0 && /<([\w.-]+:)?glyph[\s>]/.test(text) && RF.erMap(text)) return { error: RF.erMap(text), refusal: true, text: text };
+    src = base + '.graphml'; fs.writeFileSync(src, g.graphml);
+  }
+  var job = k === 'cd' ? { kind: 'cd', src: src } : { kind: 'yed', src: src, sbgn: k !== 'yed', images: k === 'sbgnml' ? file : undefined };
+  if (groups) job.groups = true;
+  var d = await R.ask(job);
+  if (d.error) return { error: d.error, refusal: d.error !== STOPPED && k === 'cd', text: text };
+  if (!d.svg || d.svg.indexOf('<svg') < 0) return { error: 'no drawing', text: text };
+  return { svg: d.svg, problems: d.errors || [], text: text, k: k };   // yrender's own notes on what it could not draw
+}
+
 module.exports = async function draw(rows, root) {
   var R = renderer(), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'test-files-')), out = [], by = {}, unsupportedTags = {};
   function count(fmt, result) { by[fmt] = by[fmt] || { passed: 0, unsupported: 0, red: 0 }; by[fmt][result]++; }
   for (var i = 0; i < rows.length; i++) {
     var r = rows[i], file = path.join(root, r.file), fmt = r.kind + ' ' + (r.format || '-');
     tags(r.unsupported).forEach(function (t) { unsupportedTags[t] = (unsupportedTags[t] || 0) + 1; });
-    var refused = tags(r.behaviour).indexOf('refused') >= 0, k = kindOf(file, r.format), res, why = '';
-    if (!k) { res = 'unsupported'; why = 'not opened without a window (' + (path.extname(file) || 'no extension') + '): the browser part\'s'; }
+    var refused = tags(r.behaviour).indexOf('refused') >= 0, res, why = '';
+    var d = await drawing(R, file, r.format, tmp, false);
+    if (d.unsupported) { res = 'unsupported'; why = d.error + ': the browser part\'s'; }
     else {
-      var text = textOf(file), err = null, refusal = false, problems = [];
-      if (/\.gz$/i.test(file)) { file = path.join(tmp, i + '-' + path.basename(file).replace(/\.gz$/i, '')); fs.writeFileSync(file, text); }
-      if (k === 'sbgnml' && ER.test(text.slice(0, 5000))) { err = 'an Entity Relationship map, not read yet'; refusal = true; }
-      else if (k === 'yed' && /<graphml[\s>]/.test(text.slice(0, 3000)) && !/yworks\.com/.test(text.slice(0, 5000))) { err = 'a GraphML file with no layout'; refusal = true; }   // editor/src/graphml.js
-      else {
-        var src = file, job;
-        if (k === 'sbgnml' || k === 'sbml') {
-          var g = await R.ask({ kind: k, src: file });
-          if (g.error) { err = g.error; refusal = g.error !== STOPPED; }   // the reader's own refusal, in its words
-          else { src = path.join(tmp, i + '.graphml'); fs.writeFileSync(src, g.graphml); }
-        }
-        if (!err) {
-          job = k === 'cd' ? { kind: 'cd', src: src } : { kind: 'yed', src: src, sbgn: k !== 'yed', images: k === 'sbgnml' ? file : undefined };
-          var d = await R.ask(job);
-          if (d.error) { err = d.error; refusal = d.error !== STOPPED && k === 'cd'; }
-          else if (!d.svg || d.svg.indexOf('<svg') < 0) err = 'no drawing';
-          else problems = d.errors || [];   // yrender's own notes on what it could not draw: said, not counted red
-        }
-      }
-      var said = refused && !err ? messages(k, text) : [];
+      var err = d.error || null, said = refused && !err ? messages(d.k, d.text) : [];
       // a refused row passes on a refusal the reader or the editor gives (any skipped part with its message counts, as
       // tags.tsv defines refused; which message is the browser part's), never on the renderer stopping
-      if (refused) { res = (err && refusal) || (!err && said.length) ? 'passed' : 'red'; why = err ? (refusal ? 'refused: ' : 'failed: ') + err : said.length ? 'skipped: ' + said.join('; ') : 'drawn whole, a refusal or a part skipped expected'; }
-      else { res = err ? 'red' : 'passed'; why = err || (problems.length ? 'drawn; the renderer says: ' + problems.slice(0, 3).join('; ') : ''); }
+      if (refused) { res = (err && d.refusal) || (!err && said.length) ? 'passed' : 'red'; why = err ? (d.refusal ? 'refused: ' : 'failed: ') + err : said.length ? 'skipped: ' + said.join('; ') : 'drawn whole, a refusal or a part skipped expected'; }
+      else { res = err ? 'red' : 'passed'; why = err || (d.problems.length ? 'drawn; the renderer says: ' + d.problems.slice(0, 3).join('; ') : ''); }
     }
     count(fmt, res);
     out.push({ name: r.name, kind: r.kind, format: r.format, result: res, why: why });
@@ -89,3 +99,5 @@ module.exports = async function draw(rows, root) {
   fs.rmSync(tmp, { recursive: true, force: true });
   return { rows: out, by: by, unsupportedTags: unsupportedTags };
 };
+module.exports.renderer = renderer;
+module.exports.drawing = drawing;

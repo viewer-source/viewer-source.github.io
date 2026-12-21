@@ -3,6 +3,7 @@ import { boxOf, commit, drag, full, layTool, layout, nodes2, noteSay, overlap, p
 import { liveY, yr } from './drawing.js';
 import { sbJs, sbScript, sbpy } from './engines.js';
 import { sbJoinEnds } from './sbjoin.js';
+import RF from '../../renderers/converter/refusals.js';   // the editor's words for a file it does not open, shared with the test files' runner
 
     // ---------- the SBGN-ML part (editor/src/sbgn.js) ----------
     // An SBGN-ML map edited as the GraphML the converter makes of it (as a GraphML map, layout only):
@@ -80,7 +81,7 @@ import { sbJoinEnds } from './sbjoin.js';
       if (!ownMemo || ownMemo[0] !== t) {
         var r = R.graphml(t);
         if (r.text.indexOf('<node ') < 0 && r.messages.some(function (x) { return x[0] === 'left out'; })) {   // glyphs, none drawable (an empty map is taken)
-          if (/<([\w.-]+:)?map\s[^>]*language\s*=\s*["']entity relationship/.test(t.slice(0, 5000))) throw new Error('an Entity Relationship map, not read yet');
+          if (RF.erMap(t)) throw new Error(RF.erMap(t));
           var gone = r.messages.filter(function (x) { return x[0] === 'left out'; }).map(function (x) { return x[1].replace(/: (\d+) left out \(.*$/, ' ($1)'); });
           throw new Error('nothing in it can be drawn' + (gone.length ? '. Left out: ' + gone.join(', ') : ''));
         }
