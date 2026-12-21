@@ -15,7 +15,8 @@ var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'ht
 var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7) ;
 if (!data) { console.log('give --data=<clone of the site\'s data repository> (its test set)'); process.exit(2); }
 var TESTING_GLY = path.join(data, 'test-maps/test-set/maps/testing-glycolysis-sbgn.sbgn');
-var CAMKII_AF = path.join(data, 'test-maps/test-set/test-maps/sbgn-ml/af/sbgn-website/downloads/figure_to_sbgn/camkii_Nov2014_AF.sbgn');
+var forge = require('./lib/forge.js');   // a file the editor's test files keep, read there with --forge=<their folder>
+var CAMKII_AF = forge(data, 'test-maps/test-set/test-maps/sbgn-ml/af/sbgn-website/downloads/figure_to_sbgn/camkii_Nov2014_AF.sbgn');
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
   page.on('pageerror', function (e) { errs.push(e.message); });

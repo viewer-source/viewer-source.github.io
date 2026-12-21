@@ -17,6 +17,7 @@ var data = args[0], base = args[1] || 'https://viewer-source.github.io/', here =
 if (!data) { console.log('usage: node tests/map-tools-redo.js <the site\'s data folder> [base] [--local]'); process.exit(2); }
 var ok = function (w, v, m) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + w + (v ? '' : '  ' + (m || ''))); };
 var MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
+var forge = require('./lib/forge.js');   // a map the editor's test files keep read there with --forge=<their folder>, else from the data clone
 var MAPS = ['test-maps/celldesigner-pdf/covid-renin-angiotensin-v01.xml', 'examples/maps/glycogen-liver-celldesigner.xml', 'maps/circle-folate-cycle.sbgn',
   'maps/proposal-urea-cycle.sbgn', 'maps/ureacycle-graphml.graphml', 'test-maps/kept-for-tests/hidden-lines-on-back-copy-sbgn.sbgn'];
 var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points'];
@@ -39,7 +40,7 @@ var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points
   var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await idle(page, 400);
     return page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim(); }); }); };
   for (var m of MAPS) {
-    var f = path.join(data, m), name = path.basename(m);
+    var f = forge(data, m), name = path.basename(m);
     if (only && name.indexOf(only) < 0) continue;
     if (!fs.existsSync(f)) { console.log('skip  ' + name + ' (not in the data folder)'); continue; }
     var was = await page.evaluate(function () { return location.hash; });
@@ -133,7 +134,7 @@ var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points
   //    Snap map to grid), then a second node moved after the first and both undone and redone
   var MOVE = ['examples/maps/glycogen-liver-celldesigner.xml', 'maps/asthmamap-mast-cell-celldesigner.xml', 'test-maps/celldesigner-pdf/covid-renin-angiotensin-v01.xml'];
   for (var mf of MOVE) {
-    var f3 = path.join(data, mf), n3 = path.basename(mf);
+    var f3 = forge(data, mf), n3 = path.basename(mf);
     if (only && 'move'.indexOf(only) < 0) continue;   // by its own name only: a map's name would add the same file twice in a row (part 1 then here), whose address does not change
     if (!fs.existsSync(f3)) { console.log('skip  ' + n3 + ' (not in the data folder)'); continue; }
     var was3 = await page.evaluate(function () { return location.hash; });

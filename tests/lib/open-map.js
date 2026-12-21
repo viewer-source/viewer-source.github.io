@@ -74,7 +74,7 @@ async function resolve(page, base, ref) {
       return !!document.querySelector('#m2-list .m2-map') && !document.querySelector('#m2-list .m2-map[data-id="' + id + '"]'); }, got[ref]).catch(function () { return false; });
     if (!gone) return got[ref];
   }
-  var s = await byFile(page, base, path.join(dataDir(), TESTSET[ref]));
+  var s = await byFile(page, base, require('./forge.js')(dataDir(), TESTSET[ref]));   // a file the editor's test files keep, read there with --forge=
   got[ref] = s.id; added.set(ctx, got);
   return s.id;
 }

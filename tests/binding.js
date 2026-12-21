@@ -89,14 +89,15 @@ var made = function (f, ins, out) {
   g = se.connect(g, 'mk_o', 'mk_p', cx, 'production', opt);
   return [t, se.write(t, g, opt), ids.concat(cx)];
 };
-var two = path.join(data, 'test-maps/sbgn-ml/pd/newt-unstable/two_gene_system_behavior.nwt');
+var forge = require('./lib/forge.js');   // a file the editor's test files keep, read there with --forge=<their folder>
+var two = forge(data, 'test-maps/sbgn-ml/pd/newt-unstable/two_gene_system_behavior.nwt');
 var abOnly = function (g) { var m = [].filter.call(g.getElementsByTagName('label'), function (l) { return l.parentNode.parentNode === g; }).map(function (l) { return l.getAttribute('text'); }).sort().join(','); return m === 'A,B'; };
 var r = made(two, ['A', 'B'], abOnly);
 check(r[2].every(Boolean), 'two gene system behavior: A, B and their complex found');
 check(/<glyph[^>]*id="mk_p"[^>]*class="association"|<glyph[^>]*class="association"[^>]*id="mk_p"/.test(r[1]), 'two gene system behavior: the new A + B -> complex written as an association');
 var own = function (t) { return (t.match(/<glyph [^>]*>/g) || []).filter(function (x) { return x.indexOf('mk_') < 0; }); };
 check(JSON.stringify(own(r[1])) === JSON.stringify(own(r[0])), 'two gene system behavior: a glyph of the file changed (its own square stays a square)');
-var atm = path.join(data, 'test-maps/sbgn-ml/pd/newt-unstable/atm_mediated_phosphorylation_of_repair_proteins.nwt');
+var atm = forge(data, 'test-maps/sbgn-ml/pd/newt-unstable/atm_mediated_phosphorylation_of_repair_proteins.nwt');
 var t = read(atm), S = new DP().parseFromString(t, 'application/xml'), g0 = rd.graphml(t, opt).text, g = se.graphml(t, g0, opt);
 // atm's first binding square, made again: its inputs and its complex
 var sq = [].filter.call(S.getElementsByTagName('glyph'), function (x) { return x.getAttribute('class') === 'process' && se.bindingOf(t, x.getAttribute('id'), opt); })[0];

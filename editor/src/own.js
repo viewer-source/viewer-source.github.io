@@ -1,5 +1,5 @@
 import { formatOfMap, shared, V } from './state.js';
-import { dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, savedNow, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
+import { answer, dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, savedNow, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, sbOwnEntry, sbOwnKind, sbUpAuto } from './sbgn.js';
@@ -2523,9 +2523,9 @@ import Places from '../../places.js';
       return api('/contents/' + r.path, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: 'Moved in the viewer: ' + r.path.split('/').pop(), content: b64(t), sha: r.sha || undefined, branch: 'main' }) })
         .then(function (q) {
-          if (q.ok) return q.json().then(function (d) { return learn(d.content.sha); });
+          if (q.ok) return answer(q).then(function (d) { return learn(d.content.sha); });
           if (q.status !== 409 && q.status !== 422) throw ghErr(q.status);
-          return Promise.all([api('/contents/' + r.path + '?ref=main').then(function (x) { return x.json(); }),
+          return Promise.all([api('/contents/' + r.path + '?ref=main').then(answer),
             api('/contents/' + r.path + '?ref=main', { headers: { Accept: 'application/vnd.github.raw' } }).then(function (x) { return x.text(); })])
             .then(function (f) { if (f[1] !== t) throw new Error('changed on GitHub since'); return learn(f[0].sha); });
         });
@@ -2647,7 +2647,7 @@ import Places from '../../places.js';
       return api('/contents/' + path, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: 'Moved in the viewer: ' + path.split('/').pop(), content: b64(t), sha: sha || undefined, branch: 'main' }) })
         .then(function (q) {
-          if (q.ok) return q.json().then(function (d) { return d.content.sha; });
+          if (q.ok) return answer(q).then(function (d) { return d.content.sha; });
           if (q.status !== 409 && q.status !== 422 && !(q.status === 404 && sha)) throw ghErr(q.status);   // 404 with a sha: the file gone since
           return ghRaw(path).then(function (g) { return g && g.text === t ? g.sha : null; });
         });
@@ -2774,7 +2774,7 @@ import Places from '../../places.js';
     function textOf(b64) { return new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\n/g, '')), function (c) { return c.charCodeAt(0); })); }   // GitHub's base64 content as text
     function ghPost(path, body, method) { return api(path, { method: method || 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(ghJson); }
     function ghErr(s) { var e = new Error('GitHub refused (' + s + ')'); e.status = s; return e; }
-    function ghJson(r) { return r.ok ? r.json() : r.json().catch(function () { return {}; }).then(function (d) { var e = new Error('GitHub refused (' + r.status + (d && d.message ? ': ' + d.message : '') + ')'); e.status = r.status; throw e; }); }
+    function ghJson(r) { return r.ok ? answer(r) : r.json().catch(function () { return {}; }).then(function (d) { var e = new Error('GitHub refused (' + r.status + (d && d.message ? ': ' + d.message : '') + ')'); e.status = r.status; throw e; }); }
     // maps/<id>.md's front matter changed by edit({ get, set, drop }) in one commit, the closing line and the body as they were
     // One page write at a time from this page: two at once on main refuse each other (409, the branch moved), as several
     // maps restored together did; a write still refused (another tab, an editor save) is read and tried up to three times
@@ -2958,7 +2958,7 @@ import Places from '../../places.js';
       return api(path + '?ref=main').then(function (r) {
         if (r.status === 404 && bare) return { content: null, sha: undefined };
         if (!r.ok) { var e = new Error(r.status === 404 ? 'it has no page of its own' : 'GitHub refused (' + r.status + ')'); e.noPage = r.status === 404; e.status = r.status; throw e; }
-        return r.json();
+        return answer(r);
       })
         .then(function (d) {
           var md = d.content === null ? '---\ntitle: ' + JSON.stringify(mapName(pm) || id) + '\n---\n' : textOf(d.content);
@@ -3102,7 +3102,7 @@ import Places from '../../places.js';
       }).then(function (r) {
         if ((r.status === 409 || r.status === 422) && tries < 3) return new Promise(function (ok) { setTimeout(ok, 500 * (tries + 1)); }).then(function () { return ghGsWrite(groups, message, tries + 1, web); });
         if (!r.ok) throw ghErr(r.status);
-        return r.json().then(function (j) {
+        return answer(r).then(function (j) {
           var sha = j && j.content ? j.content.sha : null;
           if (sha) ghGsWrote.shas[sha] = 1;
           ghGsWrote.at = Date.now();
@@ -3183,7 +3183,7 @@ import Places from '../../places.js';
       }).then(function (r) {
         if ((r.status === 409 || r.status === 422) && tries < 3) return new Promise(function (ok) { setTimeout(ok, 500 * (tries + 1)); }).then(function () { return placesWrite(acts, message, tries + 1); });
         if (!r.ok) throw ghErr(r.status);
-        return r.json().then(function (j) {
+        return answer(r).then(function (j) {
           var sha = j && j.content ? j.content.sha : null;
           if (sha) plcWrote.shas[sha] = 1;
           plcWrote.at = Date.now();

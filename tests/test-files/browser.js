@@ -145,7 +145,8 @@ async function closeEditor(page) {   // the reset between cases: the Edit window
     if (c.frames) {
       for (var k = 0; k < c.frames.length; k++) {
         var f = c.frames[k], bad = m.error ? [m.error] : compare(m.want, m.got, f.prefix, f.tol), res = 'passed', why = '';
-        if (bad.length) {   // reopened alone
+        if (m.error) { res = 'red'; why = 'the group file: ' + m.error; }   // a group file refused whole is red, whatever its frames do alone
+        else if (bad.length) {   // reopened alone
           var a;
           try { a = await one(f.file, c.format); } catch (e) { a = { error: String(e.message || e).split('\n')[0] }; await closeEditor(page).catch(function () {}); }
           var bad2 = a.error ? [a.error] : compare(a.want, a.got, '', f.tol);

@@ -215,7 +215,11 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     function dispatchBuild(keep) {
       var o = owner();
       return gh(o + '/' + o + '.github.io/actions/workflows/build.yml/dispatches', { method: 'POST', keepalive: !!keep, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }) })
-        .then(function (q) { if (q.ok) { buildRefused = 0; markOff('build'); } else if (waitFail !== 'token') { buildRefused = q.status; warn(buildNote()); } }, function () {});   // the token refused meanwhile: its line stays (the latest changes are not saved), no build note after it
+        .then(function (q) {
+          if (q.ok) { buildRefused = 0; markOff('build'); }
+          else if (q.status >= 500) { if (!keep) { clearTimeout(buildTimer); buildTimer = setTimeout(function () { buildTimer = null; dispatchBuild(false); }, 30000); } }   // GitHub not answering (or a proxy's error page): started again later, nothing said, as the token was not refused
+          else if (waitFail !== 'token') { buildRefused = q.status; warn(buildNote()); }   // the token refused meanwhile: its line stays (the latest changes are not saved), no build note after it
+        }, function () {});
     }
     // on a site of one repository every write is a push to the site repository, which starts its build by itself
     function startBuild() { if (V.oneRepo) return; clearTimeout(buildTimer); buildTimer = setTimeout(function () { buildTimer = null; dispatchBuild(false); }, 4000); }
@@ -256,7 +260,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         body: JSON.stringify({ message: 'Moved in the viewer: ' + target.path.split('/').pop(), content: b64(body), sha: target.sha || undefined, branch: 'main' }) })
         .then(function (r) {
           if (putOpen === target) putOpen = null;
-          return r.json().then(function (d) {
+          return answer(r).then(function (d) {
             if (r.ok) {
               var was = target.sha;
               if (was) (passed[target.path] = passed[target.path] || {})[was] = true;   // a version this save replaced: GitHub answering it later is not a change made elsewhere (recheck)
@@ -287,7 +291,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
               // so the move would be 'Not saved'): the file as it is there now is read, and if it is
               // still what this page last saved, the save goes again on its new sha; only a file changed by someone
               // else stops saving
-              return again ? conflict(target, body) : Promise.all([api('/contents/' + target.path + '?ref=main').then(function (q) { return q.json(); }),
+              return again ? conflict(target, body) : Promise.all([api('/contents/' + target.path + '?ref=main').then(answer),
                 api('/contents/' + target.path + '?ref=main', { headers: { Accept: 'application/vnd.github.raw' } }).then(function (q) { return q.text(); })])
                 .then(function (f) {
                   if (f[1] !== (target.saved || target.base)) return conflict(target, body);
@@ -380,6 +384,13 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var s = typeof e === 'number' ? e : e && e.status;
       return s === 404 ? 'token' : !s || s === 409 ? 'net' : whyFailed(s);
     }
+    // GitHub's answer read as JSON; a page that is not JSON (a proxy's or GitHub's own error page, a sign-in page of a
+    // network) is no answer from GitHub: thrown as a lost connection, so the change waits in this browser and goes again
+    function answer(q) {
+      return q.text().then(function (t) {
+        try { return JSON.parse(t); } catch (e) { throw new TypeError('no connection (an answer not from GitHub, ' + q.status + ')'); }
+      });
+    }
     // why a send to GitHub failed (a status it gave, or an error with one, or fetch's own): token, refused; net, no
     // connection or GitHub not answering (5xx); other, a refusal waiting will not fix. An error of the code is other
     function whyFailed(e) {
@@ -471,7 +482,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
           if (t === g.text) return { sha: g.sha, text: t };   // nothing of the reader's beyond what is there
           return api('/contents/' + r.path, { method: 'PUT', fileSave: true, headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ message: 'Moved in the viewer: ' + r.path.split('/').pop(), content: b64(t), sha: g.sha || undefined, branch: 'main' }) })
-            .then(function (q) { if (!q.ok) throw q.status; return q.json(); })
+            .then(function (q) { if (!q.ok) throw q.status; return answer(q); })
             .then(function (d) { privSaved(r.path, d.content.sha, t, site && site.id === r.id && on && src() === t ? drawnNow() : null); return { sha: d.content.sha, text: t, j: j, other: g.text }; });
         }).then(function (x) {
           learnt(r.path, x.sha); forget(r.id);   // what was read ahead of this map is older now
@@ -1953,14 +1964,14 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         if (r[0].status === 404) return null;
         if (!r[0].ok) throw r[0].status;
         if (!r[1].ok) throw r[1].status;
-        return Promise.all([r[0].json(), r[1].text()]).then(function (d) { return { sha: d[0].sha, text: d[1] }; });
+        return Promise.all([answer(r[0]), r[1].text()]).then(function (d) { return { sha: d[0].sha, text: d[1] }; });
       });
     }
     // a file at the version the listing names, read by its sha: right after a save GitHub may answer the file's path with
     // the text before it for a while, so the editor opened the version before the last move and its next save wrote over
     // that move; a blob read by its sha is that version or nothing (read by the path then, as before)
     function ghBlob(path, sha) {
-      return api('/git/blobs/' + sha).then(function (r) { if (!r.ok) throw r.status; return r.json(); }).then(function (d) {
+      return api('/git/blobs/' + sha).then(function (r) { if (!r.ok) throw r.status; return answer(r); }).then(function (d) {
         return { sha: sha, text: new TextDecoder().decode(Uint8Array.from(atob((d.content || '').replace(/\s/g, '')), function (x) { return x.charCodeAt(0); })) };
       }).catch(function () { return ghRead(path); });
     }
@@ -2310,7 +2321,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         if (on && site) {   // connected while editing: go on from the repository's version, keeping the moves made
           var keep = shared.text;
           var s0 = site, copy = !!shared.F.ahead.path;   // (s0.base: the text editing started from)
-          Promise.resolve(saving).catch(function () {}).then(function () { return Promise.all([api('/contents/' + s0.path + '?ref=main').then(function (r) { return r.status === 404 && copy ? {} : r.json(); }),   // a map edited as a copy of its own (SBGN-ML) with no copy yet: the first save makes it
+          Promise.resolve(saving).catch(function () {}).then(function () { return Promise.all([api('/contents/' + s0.path + '?ref=main').then(function (r) { return r.status === 404 && copy ? {} : answer(r); }),   // a map edited as a copy of its own (SBGN-ML) with no copy yet: the first save makes it
             api('/contents/' + s0.path + '?ref=main', { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) { return r.status === 404 && copy ? s0.base : r.text(); })])
             .then(function (f) {
               if (!on || site !== s0) return;   // another map opened meanwhile: this one stays as kept in the browser, taken up when it is opened again (its moves never written into the map open now)
@@ -4611,4 +4622,4 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { between, mirrorLines, mirrorPick, mirrorShow, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, savedNow, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { between, mirrorLines, mirrorPick, mirrorShow, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, answer, moving, movedIds, siteApi, siteRepo, keptFlush, savedNow, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

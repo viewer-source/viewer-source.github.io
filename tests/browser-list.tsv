@@ -253,6 +253,7 @@ routes.js	manual	-	its own job in Compare renderers
 rules-agree.js	6	-	--check
 save-clash.js	7	-	{base} {data}
 save-failed.js	8	-	{base} {data}
+save-html-error.js	7	-	
 save-paths.js	9	3	{base} {data}
 say-free.js	10	-	--data={data}
 sbgn-complex-delete.js	1	-	

@@ -25,7 +25,7 @@ var CX = '_85682413-94f7-8b3c-e052-59a72cd48e12';
     await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
     await page.route(/\/renderers\/converter\/sbgn_edit\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(here, 'renderers/converter/sbgn_edit.js'), 'utf8') }); });
   }
-  await OM.byFile(page, base, path.join(data, 'test-maps/sbgn-ml/pd/newt-unstable/neuronal_muscle_signaling.nwt'));
+  await OM.byFile(page, base, require('./lib/forge.js')(data, 'test-maps/sbgn-ml/pd/newt-unstable/neuronal_muscle_signaling.nwt'));   // read from the editor's test files with --forge=<their folder>
   await settle(page, 2000);
   await page.click('.m2-ri[data-win="edit"]'); await settle(page, 5000);
   var text = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : ''; }); };

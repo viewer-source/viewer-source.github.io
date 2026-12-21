@@ -18,7 +18,7 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
 var OM = require('./lib/open-map.js'), data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7) ;
 if (!data) { console.log('give --data=<clone of the site\'s data repository> (its test set)'); process.exit(2); }
 // the maps right-clicked: two site maps by address and an Activity Flow file of the test set added as a person adds one
-var MAPS = [{ id: 'test-srebp-celldesigner' }, { id: 'test-glycogen-muscle-sbgn' }, { file: path.join(data, 'test-maps/test-set/test-maps/sbgn-ml/af/libsbgn/test-files/AF/AF_Reference_Card.sbgn') }];
+var MAPS = [{ id: 'test-srebp-celldesigner' }, { id: 'test-glycogen-muscle-sbgn' }, { file: require('./lib/forge.js')(data, 'test-maps/test-set/test-maps/sbgn-ml/af/libsbgn/test-files/AF/AF_Reference_Card.sbgn') }];
 function editorNow() {
   return require('./editor-now.js')(here);
 }

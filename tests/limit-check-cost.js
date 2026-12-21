@@ -11,7 +11,7 @@
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var OM = require('./lib/open-map.js'), settle = require('./lib/settle.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1], data = argv[2] || path.join(__dirname, '..');
-var FILE = path.join(data, 'test-maps/sbgn-ml/pd/sbgn-website/downloads/examples/central_plant_metabolism.sbgn');
+var FILE = require('./lib/forge.js')(data, 'test-maps/sbgn-ml/pd/sbgn-website/downloads/examples/central_plant_metabolism.sbgn');   // from the editor's test files with --forge=<their folder>
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
   page.on('pageerror', function (e) { errs.push(e.message); });

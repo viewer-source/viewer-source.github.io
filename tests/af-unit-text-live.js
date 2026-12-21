@@ -13,7 +13,7 @@ var path = require('path'), fs = require('fs'), { chromium } = require('playwrig
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, data = (args.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7);
 args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
-var base = args[0] || 'https://viewer-source.github.io/', file = path.join(data || path.join(__dirname, '..'), args[1] || 'maps/sbgn-ml/af/sbgn-website/downloads/figure_to_sbgn/camkii_Nov2014_AF.sbgn'), here = path.join(__dirname, '..');
+var base = args[0] || 'https://viewer-source.github.io/', file = require('./lib/forge.js')(data || path.join(__dirname, '..'), args[1] || 'maps/sbgn-ml/af/sbgn-website/downloads/figure_to_sbgn/camkii_Nov2014_AF.sbgn'), here = path.join(__dirname, '..');
 var X = require('@xmldom/xmldom');
 var t0 = Date.now(), bad = 0, ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '') + '  (' + Math.round((Date.now() - t0) / 1000) + ' s)'); };
 var glyphs = function (t) { return Array.prototype.slice.call(new X.DOMParser().parseFromString(t, 'application/xml').getElementsByTagName('glyph')); };

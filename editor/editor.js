@@ -15838,14 +15838,12 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: "Moved in the viewer: " + r.path.split("/").pop(), content: b64(t), sha: r.sha || void 0, branch: "main" })
     }).then(function(q) {
-      if (q.ok) return q.json().then(function(d) {
+      if (q.ok) return answer(q).then(function(d) {
         return learn(d.content.sha);
       });
       if (q.status !== 409 && q.status !== 422) throw ghErr(q.status);
       return Promise.all([
-        api("/contents/" + r.path + "?ref=main").then(function(x) {
-          return x.json();
-        }),
+        api("/contents/" + r.path + "?ref=main").then(answer),
         api("/contents/" + r.path + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(x) {
           return x.text();
         })
@@ -16060,7 +16058,7 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: "Moved in the viewer: " + path.split("/").pop(), content: b64(t), sha: sha || void 0, branch: "main" })
     }).then(function(q) {
-      if (q.ok) return q.json().then(function(d) {
+      if (q.ok) return answer(q).then(function(d) {
         return d.content.sha;
       });
       if (q.status !== 409 && q.status !== 422 && !(q.status === 404 && sha)) throw ghErr(q.status);
@@ -16270,7 +16268,7 @@
     return e;
   }
   function ghJson(r) {
-    return r.ok ? r.json() : r.json().catch(function() {
+    return r.ok ? answer(r) : r.json().catch(function() {
       return {};
     }).then(function(d) {
       var e = new Error("GitHub refused (" + r.status + (d && d.message ? ": " + d.message : "") + ")");
@@ -16579,7 +16577,7 @@
         e.status = r.status;
         throw e;
       }
-      return r.json();
+      return answer(r);
     }).then(function(d) {
       var md = d.content === null ? "---\ntitle: " + JSON.stringify(mapName(pm) || id) + "\n---\n" : textOf(d.content);
       var fm = /^---(\r?\n)([\s\S]*?)\r?\n---/.exec(md);
@@ -16836,7 +16834,7 @@
         return ghGsWrite(groups, message, tries + 1, web);
       });
       if (!r.ok) throw ghErr(r.status);
-      return r.json().then(function(j) {
+      return answer(r).then(function(j) {
         var sha = j && j.content ? j.content.sha : null;
         if (sha) ghGsWrote.shas[sha] = 1;
         ghGsWrote.at = Date.now();
@@ -16993,7 +16991,7 @@
         return placesWrite(acts, message, tries + 1);
       });
       if (!r.ok) throw ghErr(r.status);
-      return r.json().then(function(j) {
+      return answer(r).then(function(j) {
         var sha = j && j.content ? j.content.sha : null;
         if (sha) plcWrote.shas[sha] = 1;
         plcWrote.at = Date.now();
@@ -26353,9 +26351,9 @@
     var extra = [];
     if (allow && ctx.allow) extra.push({ word: "Allow", key: "allow" });
     extra.push({ word: "All messages", key: "list" });
-    return choose({ text: t, extra, free: true }).then(answer);
+    return choose({ text: t, extra, free: true }).then(answer2);
   }
-  function answer(k) {
+  function answer2(k) {
     if (k === "allow" && ctx.allow) ctx.allow();
     else if (k === "list") showList();
   }
@@ -26395,7 +26393,7 @@
     extra.push({ word: "All messages", key: "list" });
     choose({ title: "Now", text: ks.map(function(k) {
       return causes[k];
-    }).join("\n\n"), extra }).then(answer);
+    }).join("\n\n"), extra }).then(answer2);
   }
   function note2(t, plain) {
     if (!noteEl || !noteEl.isConnected) {
@@ -26747,6 +26745,14 @@
       if (q.ok) {
         buildRefused = 0;
         markOff("build");
+      } else if (q.status >= 500) {
+        if (!keep3) {
+          clearTimeout(buildTimer);
+          buildTimer = setTimeout(function() {
+            buildTimer = null;
+            dispatchBuild(false);
+          }, 3e4);
+        }
       } else if (waitFail !== "token") {
         buildRefused = q.status;
         warn(buildNote());
@@ -26839,7 +26845,7 @@
       body: JSON.stringify({ message: "Moved in the viewer: " + target.path.split("/").pop(), content: b64(body), sha: target.sha || void 0, branch: "main" })
     }).then(function(r) {
       if (putOpen === target) putOpen = null;
-      return r.json().then(function(d) {
+      return answer(r).then(function(d) {
         if (r.ok) {
           var was = target.sha;
           if (was) (passed[target.path] = passed[target.path] || {})[was] = true;
@@ -26876,9 +26882,7 @@
           note();
         } else if (r.status === 409 || r.status === 422) {
           return again ? conflict(target, body) : Promise.all([
-            api("/contents/" + target.path + "?ref=main").then(function(q) {
-              return q.json();
-            }),
+            api("/contents/" + target.path + "?ref=main").then(answer),
             api("/contents/" + target.path + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(q) {
               return q.text();
             })
@@ -27026,6 +27030,15 @@
   function sendWhy(e) {
     var s = typeof e === "number" ? e : e && e.status;
     return s === 404 ? "token" : !s || s === 409 ? "net" : whyFailed(s);
+  }
+  function answer(q) {
+    return q.text().then(function(t) {
+      try {
+        return JSON.parse(t);
+      } catch (e) {
+        throw new TypeError("no connection (an answer not from GitHub, " + q.status + ")");
+      }
+    });
   }
   function whyFailed(e) {
     var s = typeof e === "number" ? e : e && e.status;
@@ -27178,7 +27191,7 @@
           body: JSON.stringify({ message: "Moved in the viewer: " + r.path.split("/").pop(), content: b64(t), sha: g.sha || void 0, branch: "main" })
         }).then(function(q) {
           if (!q.ok) throw q.status;
-          return q.json();
+          return answer(q);
         }).then(function(d) {
           privSaved(r.path, d.content.sha, t, site && site.id === r.id && on && src() === t ? drawnNow() : null);
           return { sha: d.content.sha, text: t, j, other: g.text };
@@ -29444,7 +29457,7 @@
       if (r[0].status === 404) return null;
       if (!r[0].ok) throw r[0].status;
       if (!r[1].ok) throw r[1].status;
-      return Promise.all([r[0].json(), r[1].text()]).then(function(d) {
+      return Promise.all([answer(r[0]), r[1].text()]).then(function(d) {
         return { sha: d[0].sha, text: d[1] };
       });
     });
@@ -29452,7 +29465,7 @@
   function ghBlob(path, sha) {
     return api("/git/blobs/" + sha).then(function(r) {
       if (!r.ok) throw r.status;
-      return r.json();
+      return answer(r);
     }).then(function(d) {
       return { sha, text: new TextDecoder().decode(Uint8Array.from(atob((d.content || "").replace(/\s/g, "")), function(x) {
         return x.charCodeAt(0);
@@ -29951,7 +29964,7 @@
         }).then(function() {
           return Promise.all([
             api("/contents/" + s0.path + "?ref=main").then(function(r) {
-              return r.status === 404 && copy ? {} : r.json();
+              return r.status === 404 && copy ? {} : answer(r);
             }),
             // a map edited as a copy of its own (SBGN-ML) with no copy yet: the first save makes it
             api("/contents/" + s0.path + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
