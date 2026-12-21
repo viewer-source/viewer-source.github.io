@@ -8,14 +8,18 @@
 // row's red; passing alone, the difference is the group's (said, counted apart). Between cases the Edit window is
 // closed and the next file added, with no reload; the page's pending work waited for by settle(page).
 // Results per format: passed, red; the run time printed. A red not in tests/known-red.tsv (as test-files/<name>) fails.
-//   node tests/test-files/browser.js <the test files' folder> [base address] [--local] [--group=<name>] [--json=<out>]
-// --local: the editor and the renderers of the working tree routed into the live page (build the editor first).
+//   node tests/test-files/browser.js <the test files' folder> [base address] [--local] [--group=<name>] [--cards] [--json=<out>]
+// --local: the editor and the renderers of the working tree routed into the live page (bundled from editor/src/ by
+// editor-now.js). --cards: the format cards (<format>/card*.frames.json, C3) in place of the group files, each card
+// opened once and every frame compared with its concept file's windowless drawing; a red frame is opened again as its
+// concept file, so a fault shows in both (named <card>#<concept>, known as test-files/<card>#<concept>). The quick
+// check's browser part (tests/test-files/quick.js).
 var fs = require('fs'), path = require('path'), os = require('os');
 var { chromium } = require('playwright');
 var D = require('./draw.js'), OM = require('../lib/open-map.js'), settle = require('../lib/settle.js');
 var args = process.argv.slice(2), pos = args.filter(function (a) { return !a.startsWith('--'); });
 function opt(n) { return (args.find(function (a) { return a.startsWith('--' + n + '='); }) || '').slice(n.length + 3); }
-var root = pos[0], base = pos[1] || 'https://viewer-source.github.io/', local = args.indexOf('--local') >= 0, only = opt('group'), jsonOut = opt('json');
+var root = pos[0], base = pos[1] || 'https://viewer-source.github.io/', local = args.indexOf('--local') >= 0, cardsOnly = args.indexOf('--cards') >= 0, only = opt('group'), jsonOut = opt('json');
 if (!root) { console.log('usage: node tests/test-files/browser.js <the test files\' folder> [base address] [--local] [--group=<name>] [--json=<out>]'); process.exit(2); }
 root = path.resolve(root);
 var here = path.join(__dirname, '..', '..');
@@ -34,7 +38,20 @@ function smallFile(r) {   // <folder>/<name>.<ext>, as groups.py finds it
 function tolOf(r) { return /^exact/.test((r && r.tolerance) || '') ? 0.05 : 1; }
 
 // the cases: each group file with its frames, then each small file left alone
+function cards(cat) {
+  var out = [], EXT = { 'CellDesigner': '.xml', 'SBML': '.xml', 'GraphML': '.graphml' };
+  fs.readdirSync(root).filter(function (d) { return fs.existsSync(path.join(root, d)) && fs.statSync(path.join(root, d)).isDirectory(); }).sort().forEach(function (d) {
+    fs.readdirSync(path.join(root, d)).filter(function (f) { return /^card.*\.frames\.json$/.test(f); }).sort().forEach(function (f) {
+      var fr = JSON.parse(fs.readFileSync(path.join(root, d, f), 'utf8'));
+      if (only && fr.group !== only) return;
+      var g = path.join(root, fr.group + (EXT[fr.format] || '.sbgn'));
+      if (fr.frames.length && fs.existsSync(g)) out.push({ name: fr.group, file: g, format: fr.format, card: true, frames: fr.frames.map(function (x) { return { name: x.name, prefix: x.prefix, file: path.join(root, x.file), tol: tolOf(cat[x.name]) }; }) });
+    });
+  });
+  return out;
+}
 function cases(cat) {
+  if (cardsOnly) return cards(cat);
   var dir = path.join(root, 'ours', 'groups'), out = [];
   if (!fs.existsSync(dir)) return out;
   fs.readdirSync(dir).filter(function (f) { return /\.frames\.json$/.test(f); }).sort().forEach(function (f) {
@@ -92,8 +109,13 @@ function compare(want, got, prefix, tol) {
   return bad;
 }
 
+var uniq = fs.mkdtempSync(path.join(os.tmpdir(), 'test-files-names-'));
 async function openInEditor(page, file) {
-  var s = await OM.byFile(page, base, file);
+  // added under a name of its own (its folder in it): two files of one name (sbgn-af/card-2, sbgn-pd/card-2) would
+  // otherwise be listed under one name and the second never shown as added
+  var named = path.join(uniq, path.relative(root, file).replace(/[\\/]/g, '--'));
+  fs.copyFileSync(file, named);
+  var s = await OM.byFile(page, base, named);
   await settle(page, 2500);
   await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, s.id, { timeout: 60000 });
@@ -154,7 +176,7 @@ async function closeEditor(page) {   // the reset between cases: the Edit window
           else { groupOnly.push({ group: c.name, name: f.name, why: bad.slice(0, 3).join('; ') }); why = 'passed alone; in the group: ' + bad.slice(0, 2).join('; '); }
         }
         count(c.format, res); results.push({ name: f.name, group: c.name, format: c.format, result: res, why: why });
-        if (res === 'red') reds.push({ name: f.name, why: why });
+        if (res === 'red') reds.push({ name: c.card ? c.name + '#' + f.name : f.name, why: why });
       }
       console.log(c.name + ': ' + c.frames.length + ' frames in ' + ((Date.now() - t1) / 1000).toFixed(1) + ' s');
     } else {
@@ -163,9 +185,9 @@ async function closeEditor(page) {   // the reset between cases: the Edit window
       if (r3 === 'red') reds.push({ name: c.name, why: bad3.slice(0, 3).join('; ') });
     }
   }
-  R.end(); await b.close(); fs.rmSync(tmp, { recursive: true, force: true });
+  R.end(); await b.close(); fs.rmSync(tmp, { recursive: true, force: true }); fs.rmSync(uniq, { recursive: true, force: true });
   var secs = (Date.now() - t0) / 1000;
-  console.log('browser part: ' + list.filter(function (c) { return c.frames; }).length + ' group files, ' + list.filter(function (c) { return !c.frames; }).length + ' small files alone, in ' + secs.toFixed(1) + ' s');
+  console.log('browser part: ' + list.filter(function (c) { return c.frames; }).length + (cardsOnly ? ' cards, ' : ' group files, ') + list.filter(function (c) { return !c.frames; }).length + ' small files alone, in ' + secs.toFixed(1) + ' s');
   Object.keys(by).sort().forEach(function (f) { console.log('  ' + f + ': passed ' + by[f].passed + ', red ' + by[f].red); });
   groupOnly.forEach(function (g) { console.log('  in the group only (passed alone): ' + g.group + ', ' + g.name + ': ' + g.why); });
   var fail = 0;

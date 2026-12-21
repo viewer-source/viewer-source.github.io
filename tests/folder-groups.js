@@ -34,7 +34,12 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   page.on('dialog', function (d) { said.push(d.message()); d.dismiss().catch(function () {}); });
   var wait = function (t) { return settle(page, t || 600); };
   // the folder's files, every path under it ('.viewer/...' too)
-  var disk = function () {
+  // the folder's files, read once no write is under way (a .crswap file is the browser's copy of a file being written:
+  // on a loaded machine the move's writes can still be going when the test reads the folder)
+  var disk = async function () {
+    for (var t = 0; ; t++) { var l = await disk1(); if (t >= 30 || !l.some(function (p) { return /\.crswap$/.test(p); })) return l; await wait(500); }
+  };
+  var disk1 = function () {
     return page.evaluate(function () {
       var out = [];
       var walk = function (d, p) {
@@ -153,6 +158,7 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   await page.click('.m2-cx button:text-is("New folder")'); await wait(500); await named('Box');
   ok('5a. New folder Box: no folder yet', !has(await dirs(), 'Box'), (await dirs()).join(' '));
   await move(MP('fg-a'), 'Box');
+  for (var t5 = 0; t5 < 30 && !has(await disk(), 'Box/fg-a.xml'); t5++) await wait(500);   // the move's writes land a moment later on a loaded machine
   var d5 = await disk(), f5 = await dirs();
   ok('5b. Cut and Paste into Box: Box/fg-a.xml with its record, Sub gone, Project kept', (await groupOf('fg-a')) === 'Box' && has(d5, 'Box/fg-a.xml') && has(d5, '.viewer/colours/Box/fg-a.xml.json') && !has(f5, 'Project/Sub') && has(f5, 'Project'), d5.join(' ') + ' | ' + f5.join(' '));
   await undo();

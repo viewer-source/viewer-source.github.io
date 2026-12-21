@@ -6,7 +6,7 @@
 # ignored), matched against the test's file name and its header.
 area	sources	words
 celldesigner	editor/src/celldesigner.js, editor/src/cdcreate.js, renderers/converter/cd_edit.js, renderers/converter/cd_make.js, renderers/converter/cdrender.js	celldesigner|^cd-|\bcd_(edit|make)|cdrender
-sbgn	editor/src/sbgn.js, editor/src/sbcreate.js, editor/src/sbjoin.js, renderers/converter/sbgn_edit.js, renderers/converter/sbgnml_read.js, renderers/converter/sbgn_worker.js, renderers/converter/notation.js	sbgn|^af-|activity flow
+sbgn	editor/src/sbgn.js, editor/src/sbcreate.js, editor/src/sbjoin.js, renderers/converter/sbgn_edit.js, renderers/converter/sbgnml_read.js, renderers/converter/sbgn_worker.js, renderers/converter/notation.js, renderers/yrender/	sbgn|^af-|activity flow
 graphml	editor/src/graphml.js, renderers/converter/graphml_edit.js, renderers/yrender/	graphml|\byed\b|^gml-|yrender
 sbml	renderers/converter/sbml_edit.js, renderers/converter/sbml_read.js, renderers/converter/sbml_first.js	sbml
 lines	editor/src/geometry.js, editor/src/live.js	connect|reconnect|bend|antenna|\bport|\barc\b|line end|curve

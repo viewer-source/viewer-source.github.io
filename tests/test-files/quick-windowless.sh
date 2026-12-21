@@ -5,6 +5,7 @@
 # Run from the viewer's root; every test runs, each one's seconds printed, the exit 1 when any failed. A red listed in
 # tests/known-red.tsv as quick/<test>/<folder>/<file> (a fault a concept file shows) is left out of that test's list and
 # said (tests/test-files/files.js), so the test runs on the rest and a new red still fails the run.
+# ONLY="<test> <test> ..." runs those alone (the quick check, tests/test-files/quick.js, runs them in two lanes).
 #   sh tests/test-files/quick-windowless.sh <the test files' folder>
 tf="$1"
 [ -d "$tf/sbgn-pd" ] || { echo "usage: sh tests/test-files/quick-windowless.sh <the test files' folder>"; exit 2; }
@@ -12,6 +13,7 @@ failed=''; ran=0; start=$(date +%s)
 files() { QUICK_TEST=$1 node tests/test-files/files.js "$tf" $2; }
 q() {
   name=$1; shift
+  case " ${ONLY:-$name} " in *" $name "*) ;; *) return 0;; esac
   ran=$((ran + 1)); s=$(date +%s)
   echo "::group::$name"
   if "$@"; then r=ok; else r=red; fi
