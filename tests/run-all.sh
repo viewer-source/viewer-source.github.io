@@ -82,6 +82,33 @@ t 6 node tests/sbgn-unique.js
 t 6 node tests/sbgn-tags.js
 t 6 node tests/sv-icon-number.js
 t 6 node tests/cd-rate-laws.js
+# run by no list until 21 December 2026 (heaps.tsv, C1 of the test files): windowless, green then, each a few seconds but bead-outline (about 2.5 min)
+t 5 node tests/af-unit-part.js
+t 5 node tests/antenna-turned.js .
+t 5 node tests/bead-outline.js .
+t 5 node tests/cd-antisense.js
+t 5 node tests/cd-free-text.js
+t 5 node tests/cd-hold.js .
+t 5 node tests/cd-influence-mods.js
+t 5 node tests/cd-kinds.js
+t 5 node tests/cd-plain-save.js
+t 6 node tests/cd-stale-drawing.js .
+t 6 node tests/circle-arcs.js
+t 6 node tests/circle-file.js
+t 6 node tests/compartment-names.js
+t 6 node tests/first-layout.js
+t 6 node tests/gradients.js
+t 6 node tests/hidden.js
+t 6 node tests/molecule-circle.js
+t 6 node tests/places-file.js
+t 6 node tests/sbgn-af-unit-look.js
+t 6 node tests/sbgn-background.js
+t 6 node tests/sbgn-delete-ids.js
+t 6 node tests/sbgn-line.js
+t 6 node tests/sbgn-oval.js
+t 6 node tests/sbgn-unit-images.js
+t 6 node tests/yrender-colours-escaped.js .
+t 6 node tests/yrender-unknown-font.js .
 # part c: with the converter only (after the parts, so READBACK_DIR holds what they wrote)
 conv=''
 if [ -z "$part" ] || [ "$part" = c ]; then
@@ -96,5 +123,7 @@ fi
 t c node tests/cd-join.js
 t c node tests/cd-make.js
 t c node tests/converter-table.js
+t c node tests/member-arcs.js "$conv"
+t c node tests/rounded-bends.js "$conv"
 if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
 echo "All $ran tests passed${part:+ (part $part)}."

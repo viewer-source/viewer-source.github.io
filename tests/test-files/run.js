@@ -17,11 +17,14 @@
 //     the run. --folder=<prefix> keeps the rows of folders starting so; the large maps only with --large;
 //   - with --draw, the group files too (groups.js): every frame of each group file drawn as its small file is, moved;
 //     a frame drawn otherwise is red (known: test-files/<group> in known-red.tsv).
-//   node tests/test-files/run.js <the test files' folder> [--complete] [--draw] [--large] [--folder=<prefix>]
+//   - with --draw --edits, the edit actions too (edits.js): on every SBGN-ML, CellDesigner and GraphML file drawn (not a
+//     refused row; the corpus only with --large, as its large maps take about 3 minutes), a node moved, renamed and deleted with the editor's engines, each saved and read back, and undo saved
+//     byte for byte; a red not in known-red.tsv (as test-files/<name>:edits) fails the run.
+//   node tests/test-files/run.js <the test files' folder> [--complete] [--draw] [--edits] [--large] [--folder=<prefix>]
 //        [--without=<name>,...] [--json=<out>]
 var fs = require('fs'), path = require('path');
 var args = process.argv.slice(2), root = args.find(function (a) { return !a.startsWith('--'); });
-var complete = args.indexOf('--complete') >= 0, drawing = args.indexOf('--draw') >= 0, large = args.indexOf('--large') >= 0;
+var complete = args.indexOf('--complete') >= 0, drawing = args.indexOf('--draw') >= 0, large = args.indexOf('--large') >= 0, editing = args.indexOf('--edits') >= 0;
 function opt(n) { return (args.find(function (a) { return a.startsWith('--' + n + '='); }) || '').slice(n.length + 3); }
 var jsonOut = opt('json'), only = opt('folder'), without = opt('without').split(',').filter(Boolean);
 if (!root) { console.log('usage: node tests/test-files/run.js <the test files\' folder> [--complete] [--draw] [--large] [--folder=<prefix>] [--without=<name>,...] [--json=<out>]'); process.exit(2); }
@@ -164,6 +167,17 @@ else {
       });
       console.log('group files: ' + gs.length + ' in ' + ((Date.now() - t1) / 1000).toFixed(1) + ' s, frames ' + fr + ', drawn as their small files ' + ok + ', small files left alone ' + alone);
       d.groups = gs;
+      if (!editing) return finish(d);
+      var t2 = Date.now(), ed = require('./edits.js')(toDraw.filter(function (r) { return (large || !/^corpus(\/|$)/.test(r.folder)) && (r.behaviour || '').split(',').map(function (x) { return x.trim(); }).indexOf('refused') < 0; }).map(function (r) { return path.join(root, r.file); })), nameOf = {};
+      toDraw.forEach(function (r) { nameOf[path.join(root, r.file)] = r.name; });
+      console.log('edit actions without a window: ' + ((Date.now() - t2) / 1000).toFixed(1) + ' s; files with nothing to act on ' + ed.skipped.none + ', not read ' + ed.skipped.unread + ', not a format edited ' + ed.skipped.other);
+      Object.keys(ed.by).sort().forEach(function (k) { console.log('  ' + k + ': ' + Object.keys(ed.by[k]).map(function (a) { return a + ' ' + ed.by[k][a][0] + ' passed, ' + ed.by[k][a][1] + ' red'; }).join('; ')); });
+      ed.red.forEach(function (x) {
+        var n = nameOf[x.file] + ':edits';
+        if (Object.prototype.hasOwnProperty.call(known, n)) console.log('  red, known: ' + n + ' ' + x.action + ': ' + x.why);
+        else { console.log('  red: ' + n + ' ' + x.action + ': ' + x.why); errors.push('red: ' + n + ' ' + x.action); }
+      });
+      d.edits = ed;
       finish(d);
     });
   });

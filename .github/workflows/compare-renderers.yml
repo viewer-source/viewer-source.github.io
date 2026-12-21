@@ -162,7 +162,7 @@ jobs:
       - if: env.HAS_TOKEN == 'true'
         run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - if: env.HAS_TOKEN == 'true'   # the end of a block: every file drawn without a window, the large maps too
-        run: node tests/test-files/run.js .forge/test-files --draw --large --json=test-files.json
+        run: node tests/test-files/run.js .forge/test-files --draw --edits --large --json=test-files.json
       - if: env.HAS_TOKEN == 'true' && !cancelled()   # the browser part: the group files and the small files left alone, in the Edit window of the live site
         run: node tests/test-files/browser.js .forge/test-files --json=test-files-browser.json
       - if: env.HAS_TOKEN == 'true' && always()
