@@ -2,7 +2,8 @@
 // glyph's image is, an SBML Render style naming the icon's own id (sbgn_edit setImage), read as '<glyph>#s<j>' or
 // '<glyph>#u<j>' (imagesOf) and drawn by yrender stretched over the icon's box in place of its outline. Checks:
 //   1. APP breakdown with images (maps/sample-lloret-app-breakdown-images.sbgn): six images read, one per unit, at its
-//      activity's key; drawn as six images, no fragment part left; the file written unchanged.
+//      activity's key; drawn as six images, no fragment part left; the file written unchanged; each
+//      picture made from its own unit.
 //   2. A Process Description map (colour-glycolysis-sbgn): an image on every state variable and unit, each drawn at its
 //      place; a unit's text still drawn over its image.
 //   3. Two units on one protein, an image on each: the first deleted, the second keeps its image, the deleted one's
@@ -27,6 +28,13 @@ var sa = draw(ga, La);
 ok(drawnKeys(sa).join(' ') === La.map(function (q) { return q.id; }).sort().join(' '), 'APP: the six drawn as images');
 ok(!/stroke-dasharray/.test(sa), 'APP: no fragment part drawn');
 ok(se.write(app, ga, opt) === app, 'APP: written unchanged, the file stable');
+
+var own = La.filter(function (q) {   // each picture file drawn from its own unit: its viewBox is that unit's box, 1.5 wider on every side
+  var f = path.join(here, 'maps', q.href.replace(/\.png$/, '.svg')), v = /viewBox="([^"]+)"/.exec(fs.readFileSync(f, 'utf8'))[1].split(' ').map(Number);
+  var b = new RegExp('<glyph id="' + q.unit + '"[\\s\\S]*?<bbox x="([^"]+)" y="([^"]+)"').exec(app);
+  return Math.abs(v[0] + 1.5 - b[1]) < 0.01 && Math.abs(v[1] + 1.5 - b[2]) < 0.01;
+});
+ok(own.length === 6, 'APP: each picture made from its own unit (' + own.map(function (q) { return q.unit; }) + ')');
 
 // 2. a Process Description map: every state variable and unit
 var pd = fs.readFileSync(path.join(here, 'maps/colour-glycolysis-sbgn.sbgn'), 'utf8'), ids = [], re = /<glyph class="(?:state variable|unit of information)" id="([^"]+)"/g, m;
