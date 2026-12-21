@@ -1020,7 +1020,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       L.forEach(function (c, k) {
         var sh = (drag && drag.as && drag.as[c.id]) || (nDrag && mv && shared.ringAs && shared.ringAs[c.id]);   // a dependent shown carried or fitted again (depGhosts, depPose)
         var C = drag && drag.k === k ? drag.C : sh || circleOf(c), X = sx(C[0]), Yc = sy(C[1]), R = C[2] * V.z;
-        var caught = k === snapAt && !(railed1 && railed1.k === k);   // a node coming onto it, not a member sliding on it
+        var caught = k === snapAt && !!nDrag && !(railed1 && railed1.k === k);   // a node coming onto it, not a member sliding on it; only while the drag runs (Esc ends it with no drop)
         if (k === sel || caught || k === hov) under.push('<circle class="' + (k === sel || caught ? 'm2-ed-ringsel' : 'm2-ed-ringhov') + '" cx="' + f1(C[0]) + '" cy="' + f1(C[1]) + '" r="' + f1(C[2]) + '" stroke-width="' + f1(Math.max(2 / V.z, 4)) + '"/>');   // the band behind the members and lines, 4 units wide
         over.push('<circle class="m2-ed-ring" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');   // the whole circle, not drawn (its place, read by the tests)
         var pz = shared.poseNow, shown = !!pz && c.m.some(function (id) { var i = idx()[id]; return i != null && !!pz[i]; });   // its members posed where the circle is shown: its gaps between them there

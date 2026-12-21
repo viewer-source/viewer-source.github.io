@@ -4,7 +4,7 @@
 // disconnected are kept in the browser and saved when Work on GitHub is chosen with the token again, with no false
 // "changed elsewhere" after saves made before the Disconnect; a map really changed
 // elsewhere meanwhile is joined with them by element, as after a lost connection (a clash or a file that cannot be joined: GitHub's version kept beside as the other version, said in a window). GitHub is played by this script. On the root page, the
-// tag map (CellDesigner).
+// tag map (CellDesigner); with the token out, no copy of places.tsv is left in this browser.
 //   node tests/gh-disconnect.js [base address] [viewer folder: its editor served in place of the page's] [clone of the data repository]
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
@@ -113,8 +113,10 @@ var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g)
   ok('2. Esc with the text open: the text closed, the dialog kept', !(await page.$('.m2-ipop')) && !!(await dlg()));
   await page.mouse.click(20, 880); await settle(page, 200);
   ok('2. then a click beside closes the dialog, still connected', !(await dlg()) && (await tok()) === 'test-token');
+  await page.evaluate(function () { if (localStorage.getItem('atlas-places') === null) localStorage.setItem('atlas-places', JSON.stringify({ repo: 'kept', sha: null, text: 'kind\tid\tspace\tfolder\tposition\tname\tdeleted\n' })); });   // as a browser that read places.tsv keeps it
   var n1 = prot(), said = await offline();
   ok('2. Work in this browser: copied, said in the window, the token gone, GitHub unchanged', !(await dlg()) && !(await tok()) && /Working in this browser/.test(said) && /GitHub is unchanged/.test(said) && prot() === n1, said);
+  ok('2. and no copy of places.tsv left in this browser', (await page.evaluate(function () { return localStorage.getItem('atlas-places'); })) === null);
 
   // 3. a move while disconnected stays in the browser; connected again it is saved, with no false clash
   await make(900, 450); await settle(page, 3000);

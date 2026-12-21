@@ -18981,6 +18981,15 @@
       }, "folder").catch(function() {
       });
       ghGsDrop();
+      placesDrop();
+    }
+  }
+  function placesDrop() {
+    plc = null;
+    plcTag = null;
+    try {
+      localStorage.removeItem(PLC_KEY);
+    } catch (e) {
     }
   }
   var own;
@@ -34994,7 +35003,7 @@
     L.forEach(function(c, k) {
       var sh = drag2 && drag2.as && drag2.as[c.id] || drag && mv && shared.ringAs && shared.ringAs[c.id];
       var C = drag2 && drag2.k === k ? drag2.C : sh || circleOf(c), X = sx(C[0]), Yc = sy(C[1]), R = C[2] * V.z;
-      var caught2 = k === snapAt && !(railed1 && railed1.k === k);
+      var caught2 = k === snapAt && !!drag && !(railed1 && railed1.k === k);
       if (k === sel || caught2 || k === hov) under2.push('<circle class="' + (k === sel || caught2 ? "m2-ed-ringsel" : "m2-ed-ringhov") + '" cx="' + f1(C[0]) + '" cy="' + f1(C[1]) + '" r="' + f1(C[2]) + '" stroke-width="' + f1(Math.max(2 / V.z, 4)) + '"/>');
       over.push('<circle class="m2-ed-ring" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');
       var pz = shared.poseNow, shown2 = !!pz && c.m.some(function(id) {

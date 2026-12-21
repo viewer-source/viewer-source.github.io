@@ -4309,8 +4309,9 @@ import Places from '../../places.js';
       clearTimeout(privPollT); privPollT = null; privSig = ''; privNow = null;
       if (privShown) { privShown = false; V.setPrivate([]); }
       Object.keys(privURLs).forEach(function (id) { privLetGo(privURLs[id]); delete privURLs[id]; });
-      if (drop && !V.publishAll) { V.draftDo('readwrite', function (st) { return st.delete(PRIV_KEY); }, 'folder').catch(function () {}); ghGsDrop(); }
+      if (drop && !V.publishAll) { V.draftDo('readwrite', function (st) { return st.delete(PRIV_KEY); }, 'folder').catch(function () {}); ghGsDrop(); placesDrop(); }
     }
+    function placesDrop() { plc = null; plcTag = null; try { localStorage.removeItem(PLC_KEY); } catch (e) {} }   // places.tsv's copy in this browser (the private folders' names, map IDs and titles) let go with the token
     var own;
     function __run29() {   // run at start, in order (__start)
     window.addEventListener('pointerdown', function (e) {   // where the last press was: the list, else elsewhere (a menu keeps it as it was)
