@@ -15,7 +15,7 @@ var { chromium } = require('playwright'), fs = require('fs'), path = require('pa
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var pos = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = pos[0] || 'https://viewer-source.github.io/', local = pos[1], here = path.join(__dirname, '..');
-var CHECK = path.join(here, '..', 'notes', 'check-files');
+var CHECK = require('./lib/check-files.js')();
 function viewerHunks(dir) {   // the working tree's changes to the page, applied to the page served
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: dir, maxBuffer: 1 << 26 }).toString(), out = [];
   d.split(/\n(?=@@ )/).slice(1).forEach(function (h) {

@@ -23,7 +23,7 @@ var { chromium } = require('playwright'), fs = require('fs'), path = require('pa
 var M = require('./lib/messages.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
-var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gate-one-input-v01.xml'), 'utf8');
+var MAP = fs.readFileSync(path.join(require('./lib/check-files.js')(), 'not-gate-one-input-v01.xml'), 'utf8');
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errs = [], bad = 0;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };

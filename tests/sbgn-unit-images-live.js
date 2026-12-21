@@ -136,7 +136,7 @@ var MAP = 'test-glycolysis-sbgn', SVI = 'n23_sv0', UII = 'n23_ui0', SV2 = 'n24_s
   // 6. an Activity Flow unit
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); indexedDB.deleteDatabase('atlas-edit-drafts'); });
-  await OM.byFile(page, base, path.join(here, 'maps/w-egfr-signalling-lines-2.sbgn'));
+  await OM.byFile(page, base, path.join(process.env.VIEWER_DATA || here, 'maps/w-egfr-signalling-lines-2.sbgn'));   // the data clone the run gives, else the copy beside
   var opened = await OM.shown(page); await settle(page, 2500);
   await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, opened.id, { timeout: 60000 }); await settle(page, 2500);

@@ -34,7 +34,7 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
   return Buffer.concat(parts.concat([cdb, end]));
 }
 function names(file) { return cp.spawnSync('python3', ['-I', '-c', 'import sys,zipfile; print("|".join(zipfile.ZipFile(sys.argv[1]).namelist()))', file], { encoding: 'utf8' }).stdout.trim().split('|'); }
-var CD = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gate-one-input-v01.xml'), 'utf8');
+var CD = fs.readFileSync(path.join(require('./lib/check-files.js')(), 'not-gate-one-input-v01.xml'), 'utf8');
 var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xml', CD]]), Q = zipOf([['Q.xml', CD], ['submaps/Gamma.xml', CD]]);
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true }), page = await ctx.newPage(), errs = [], said = [];

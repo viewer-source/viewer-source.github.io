@@ -16,7 +16,7 @@ require('./lib/side-left.js');   // written for the Edit window in the list's pl
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
-var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), checks = path.join(here, '..', 'notes', 'check-files');
+var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), checks = require('./lib/check-files.js')();
 function editorNow() {
   return require('./editor-now.js')(here);
 }

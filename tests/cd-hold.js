@@ -16,7 +16,8 @@
 var fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), ed = require(path.join(here, 'renderers/converter/cd_edit.js'));
 var DP = require('@xmldom/xmldom').DOMParser, o = { DOMParser: DP }, H = { DOMParser: DP, holds: true };
-var data = process.argv[2], test = process.argv[3] || path.join(here, '..', 'notes/process-on-line/process-on-line-cd-v01.xml');
+var data = process.argv[2], kept = data && path.join(data, 'test-maps/check-files/process-on-line-cd-v01.xml');   // the copy in the data clone, for the run on GitHub
+var test = process.argv[3] || (kept && fs.existsSync(kept) ? kept : path.join(here, '..', 'notes/process-on-line/process-on-line-cd-v01.xml'));
 if (!data) { console.error('usage: node tests/cd-hold.js <the data repository clone> [<test file>]'); process.exit(2); }
 var fail = 0, pass = 0;
 function ok(c, what) { if (c) pass++; else { fail++; console.log('FAIL ' + what); } }

@@ -17,7 +17,7 @@ var settle = require('./lib/settle.js');   // waits for the page's pending work,
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
-var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), checks = path.join(here, '..', 'notes', 'check-files');
+var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), checks = require('./lib/check-files.js')();
 var MAP = fs.readFileSync(path.join(checks, 'not-gate-one-input-v01.xml'), 'utf8'), G = 'Dropped here';
 function viewerHunks() {
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();

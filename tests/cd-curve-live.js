@@ -27,7 +27,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1], here 
       hunks.forEach(function (h) { if (t.indexOf(h[0]) >= 0) t = t.replace(h[0], function () { return h[1]; }); });
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
   }
-  await OM.byFile(page, base, path.join(here, '..', 'notes', 'check-files', 'curve-cases-celldesigner-v01.xml'));
+  await OM.byFile(page, base, path.join(require('./lib/check-files.js')(), 'curve-cases-celldesigner-v01.xml'));
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await settle(page, 2500);
