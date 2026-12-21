@@ -12,6 +12,7 @@
 //   node tests/sites-per-map.js [base address] [viewer folder: its editor, renderers and page served in place of the site's] --data=<clone of the data repository>
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js'), DP = require('@xmldom/xmldom').DOMParser;
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var pos = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = pos[0] || 'https://viewer-source.github.io/', local = pos[1], here = path.join(__dirname, '..');
 var CHECK = path.join(here, '..', 'notes', 'check-files');
@@ -48,13 +49,13 @@ function viewerHunks(dir) {   // the working tree's changes to the page, applied
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
     });
   }
-  var esc = async function () { for (var n = 0; n < 3; n++) { await page.keyboard.press('Escape'); await page.waitForTimeout(80); } };
+  var esc = async function () { for (var n = 0; n < 3; n++) { await page.keyboard.press('Escape'); await settle(page, 80); } };
   var file = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var edit = async function (s) {   // the map shown, edited
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2000);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 2000);
     if (!(await page.$('#m2-editwin button[data-make]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
-    if (await page.$eval('.m2-ed-pfoldb', function (e) { return e.getAttribute('aria-expanded') !== 'true'; })) { await page.click('.m2-ed-pfoldb'); await page.waitForTimeout(200); }
+    await page.waitForSelector('#m2-editwin button[data-make]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
+    if (await page.$eval('.m2-ed-pfoldb', function (e) { return e.getAttribute('aria-expanded') !== 'true'; })) { await page.click('.m2-ed-pfoldb'); await settle(page, 200); }
     return s;
   };
   var row = function () {
@@ -63,13 +64,13 @@ function viewerHunks(dir) {   // the working tree's changes to the page, applied
       return r ? { seen: !!r.offsetParent && !r.hidden, on: c.checked, off: c.disabled || r.classList.contains('m2-ed-poff') } : null;
     });
   };
-  var flip = async function () { await page.click('.m2-ed-psites input'); await page.waitForTimeout(1200); };
+  var flip = async function () { await page.click('.m2-ed-psites input'); await settle(page, 1200); };
   var drawnAt = function () { return page.evaluate(function () { return [].slice.call(document.querySelectorAll('#m2-img text')).filter(function (e) { return e.getClientRects().length && /\S@\S/.test(e.textContent); }).length; }); };
   var vars = function (t) { return (t.match(/<([\w.-]+:)?state\s[^>]*\bvariable="[^"]/g) || []).length; };
   var siteTags = function (t) { return (t.match(/<([\w.-]+:)?state\b[^>]*>|urn:sbgn:site:[^"]*/g) || []).join('\n'); };   // opening may put lines right (membersOut), never a site
   var links = function (t) { return (t.match(/urn:sbgn:site:/g) || []).length; };
-  var undo = async function () { await esc(); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); };
-  var redo = async function () { await esc(); await page.keyboard.press('Control+y'); await page.waitForTimeout(1200); };
+  var undo = async function () { await esc(); await page.keyboard.press('Control+z'); await settle(page, 1200); };
+  var redo = async function () { await esc(); await page.keyboard.press('Control+y'); await settle(page, 1200); };
   // a state variable's centre on the screen: the glyph drawn, the circle placed by its box in the file
   var svAt = async function (gid, j) {
     var g = await page.$eval('#m2-img [data-n="' + gid + '"]', function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
@@ -86,12 +87,12 @@ function viewerHunks(dir) {   // the working tree's changes to the page, applied
   };
   var typeAt = async function (gid, j, text) {   // the circle's text opened, read, typed over
     var P = await svAt(gid, j);
-    await esc(); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(500);
-    if (!(await page.$('input.m2-ed-type'))) { await page.mouse.click(P[0], P[1]); await page.waitForTimeout(600); }
-    if (!(await page.$('input.m2-ed-type'))) { await page.mouse.dblclick(P[0], P[1]); await page.waitForTimeout(600); }
+    await esc(); await page.mouse.click(P[0], P[1]); await settle(page, 500);
+    if (!(await page.$('input.m2-ed-type'))) { await page.mouse.click(P[0], P[1]); await settle(page, 600); }
+    if (!(await page.$('input.m2-ed-type'))) { await page.mouse.dblclick(P[0], P[1]); await settle(page, 600); }
     var was = await page.$eval('input.m2-ed-type', function (e) { return e.value; }).catch(function () { return null; });
     if (was == null) return null;
-    await page.keyboard.press('Control+a'); await page.keyboard.press('Backspace'); await page.keyboard.type(text); await page.keyboard.press('Enter'); await page.waitForTimeout(1200);
+    await page.keyboard.press('Control+a'); await page.keyboard.press('Backspace'); await page.keyboard.type(text); await page.keyboard.press('Enter'); await settle(page, 1200);
     return was;
   };
   var hiddenOne = function (t) {   // a glyph with a hidden site: [glyph id, its state variable's place among its circles, value@site]
@@ -112,7 +113,7 @@ function viewerHunks(dir) {   // the working tree's changes to the page, applied
 
   console.log('-- Settings');
   await page.evaluate(function () { localStorage.setItem('atlas-hide-sites', 'on'); });
-  await page.goto(base, { waitUntil: 'load' }); await page.waitForTimeout(1500);
+  await page.goto(base, { waitUntil: 'load' }); await settle(page, 1500);
   ok('no Hide sites, the old key removed', !(await page.$('#m2-set-hsites')) && (await page.evaluate(function () { return localStorage.getItem('atlas-hide-sites'); })) === null);
   ok('Notation, New maps: Sites shown, unticked by default', (await page.$eval('#m2-setwin input[data-n="sitesShown"]', function (c) { return c.checked === false && /Sites shown/.test(c.parentNode.textContent); }).catch(function () { return false; })));
 
@@ -173,7 +174,7 @@ function viewerHunks(dir) {   // the working tree's changes to the page, applied
   ok('a click: ticked, only the map\'s choice written', (await row()).on && /<drawing [^>]*sites="on"/.test(n1) && vars(n1) === 0 && links(n1) === 0, (n1.match(/<drawing [^>]*>/) || [''])[0]);
   var mm = /<glyph\b[^>]*class="macromolecule"[^>]*id="([^"]+)"|<glyph\b[^>]*id="([^"]+)"[^>]*class="macromolecule"/.exec(n1), mid = mm && (mm[1] || mm[2]);
   var mr = await page.$eval('#m2-img [data-n="' + mid + '"]', function (e) { var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }).catch(function () { return null; });
-  if (mr) { await esc(); await page.mouse.click(mr[0], mr[1], { button: 'right' }); await page.waitForTimeout(300); await page.click('.m2-cx button:text-is("Add state variable")').catch(function () {}); await page.waitForTimeout(900); }
+  if (mr) { await esc(); await page.mouse.click(mr[0], mr[1], { button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("Add state variable")').catch(function () {}); await settle(page, 900); }
   var typed = mr ? await typeAt(mid, 0, 'P@S13') : null, n2 = await file();
   ok('ticked with no site: a site typed is drawn', typed != null && /variable="S13"/.test(n2) && links(n2) === 0 && (await drawnAt()) > 0, String(typed));
   for (var u = 0; u < 3 && (await file()) !== n1; u++) await undo();   // the typing, and the circle added
@@ -223,14 +224,14 @@ function viewerHunks(dir) {   // the working tree's changes to the page, applied
   var pr = (await page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { var r = x.getBoundingClientRect(); return [x.getAttribute('data-n'), r.left, r.top, r.width, r.height]; }); })).filter(function (x) { return x[3] > 60; })[0];
   if (pr) {
     var C = [pr[1] + pr[3] / 2, pr[2] + pr[4] / 2], B = [pr[1] + pr[3] / 2, pr[2] + pr[4] - 1];
-    await esc(); await page.mouse.click(C[0], C[1], { button: 'right' }); await page.waitForTimeout(300); await page.click('.m2-cx button:text-is("Add state variable")'); await page.waitForTimeout(900);
-    await page.mouse.dblclick(B[0], B[1]); await page.waitForSelector('.m2-cdsv', { timeout: 3000 }).catch(function () {}); await page.waitForTimeout(200);
-    if (await page.$('.m2-cdsv')) { await page.fill('.m2-cdsv input', 'Y705'); await page.press('.m2-cdsv input', 'Enter'); await page.waitForTimeout(900); }
+    await esc(); await page.mouse.click(C[0], C[1], { button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("Add state variable")'); await settle(page, 900);
+    await page.mouse.dblclick(B[0], B[1]); await page.waitForSelector('.m2-cdsv', { timeout: 3000 }).catch(function () {}); await settle(page, 200);
+    if (await page.$('.m2-cdsv')) { await page.fill('.m2-cdsv input', 'Y705'); await page.press('.m2-cdsv input', 'Enter'); await settle(page, 900); }
   }
   var z1 = await file();
   ok('a site typed on the unticked map: kept hidden', !!pr && cdNames(z1) === 0 && /PTM: @Y705/.test(z1) && /Residue sites: \S+=Y705/.test(z1), (z1.match(/PTM: [^<\n]*|Residue sites: [^<\n]*/g) || []).join(' | '));
   await esc();
-  if (pr) { await page.mouse.dblclick(B[0], B[1]); await page.waitForSelector('.m2-cdsv', { timeout: 3000 }).catch(function () {}); await page.waitForTimeout(200); }
+  if (pr) { await page.mouse.dblclick(B[0], B[1]); await page.waitForSelector('.m2-cdsv', { timeout: 3000 }).catch(function () {}); await settle(page, 200); }
   ok('its window shows the site', (await page.$eval('.m2-cdsv input', function (e) { return e.value; }).catch(function () { return null; })) === 'Y705');
   await esc();
   await flip();
@@ -252,10 +253,10 @@ function viewerHunks(dir) {   // the working tree's changes to the page, applied
   console.log('-- GraphML, a file hiding its sites (state variables P, the sites in the node property PTM)');
   var SE = require(path.join(here, 'renderers/converter/sbgn_edit.js')), gOpt = { DOMParser: DP };
   var gEdit = async function () {   // a GraphML map has no signs: the fold alone
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2000);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 2000);
     if (!(await page.$('#m2-editwin .m2-ed-pfoldb:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin .m2-ed-pfoldb', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
-    if (await page.$eval('.m2-ed-pfoldb', function (e) { return e.getAttribute('aria-expanded') !== 'true'; })) { await page.click('.m2-ed-pfoldb'); await page.waitForTimeout(200); }
+    await page.waitForSelector('#m2-editwin .m2-ed-pfoldb', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
+    if (await page.$eval('.m2-ed-pfoldb', function (e) { return e.getAttribute('aria-expanded') !== 'true'; })) { await page.click('.m2-ed-pfoldb'); await settle(page, 200); }
   };
   var gState = function (t) { return SE.graphmlSitesState(t, gOpt); };
   var onlyRow = function () { return page.evaluate(function () { return [].slice.call(document.querySelectorAll('.m2-ed-palette .m2-ed-pblk, .m2-ed-palette button[data-make], .m2-ed-palette [data-lang]')).filter(function (e) { return !!e.offsetParent; }).map(function (e) { return e.className || e.tagName; }); }); };

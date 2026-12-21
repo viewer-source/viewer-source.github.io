@@ -3,6 +3,7 @@
 // Edit window in Settings' place, still editing, the map not moved (also after a change to it). GitHub played by the script.
 //   node tests/edit-side-switch.js <base address> <clone of the site's data repository> [--local]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var data = process.argv[3], local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -69,29 +70,29 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-info-side', 'left'); });
   var id = process.env.MAP || 'test-glycolysis-graphml';
   await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
-  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
-  await page.click('.m2-ri[data-win="edit"]'); await waitEdit(); await page.waitForTimeout(1000);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 2500);
+  await page.click('.m2-ri[data-win="edit"]'); await waitEdit(); await settle(page, 1000);
   var s0 = await st();
   ok('editing on the left', s0.editing && s0.edwin, JSON.stringify(s0));
   var pos = function () { return page.evaluate(function () { var r = document.getElementById('m2-img').getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top); }); };
   var c0 = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 300 && r.top > 100 && r.right < 1400 && r.bottom < 740) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });
-  await page.mouse.click(c0[0], c0[1]); await page.waitForTimeout(400);
-  for (var q = 0; q < 3; q++) { await page.keyboard.press('Shift+ArrowRight'); await page.waitForTimeout(150); }
-  await page.waitForTimeout(6000);   // a change, saved: the viewer then shows the edited drawing
+  await page.mouse.click(c0[0], c0[1]); await settle(page, 400);
+  for (var q = 0; q < 3; q++) { await page.keyboard.press('Shift+ArrowRight'); await settle(page, 150); }
+  await settle(page, 6000);   // a change, saved: the viewer then shows the edited drawing
   var p0 = await pos();
-  await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
-  await page.click('#m2-set-side button[data-side="right"]'); await waitEdit(); await page.waitForTimeout(2000);
+  await page.click('.m2-ri[data-win="set"]'); await settle(page, 800);
+  await page.click('#m2-set-side button[data-side="right"]'); await waitEdit(); await settle(page, 2000);
   var a = await st();
   ok('Right: still editing, the panel on the right, Settings still open on the left', a.editing && a.right && a.set, JSON.stringify(a));
-  if (!(await st()).set) { await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800); }   // open already after Right
+  if (!(await st()).set) { await page.click('.m2-ri[data-win="set"]'); await settle(page, 800); }   // open already after Right
   ok('Settings on the left: editing goes on', (await st()).editing);
-  await page.click('#m2-set-side button[data-side="left"]'); await waitEdit(); await page.waitForTimeout(2000);
+  await page.click('#m2-set-side button[data-side="left"]'); await waitEdit(); await settle(page, 2000);
   var c = await st();
   ok('Left: still editing, the Edit window in Settings\' place', c.editing && !c.right && c.edwin, JSON.stringify(c));
   ok('the map not moved through Right and back to Left', (await pos()) === p0, p0 + ' then ' + (await pos()));
-  await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
-  await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
-  await page.click('#m2-set-side button[data-side="right"]'); await page.waitForTimeout(2000);
+  await page.click('.m2-ri[data-win="list"]'); await settle(page, 800);
+  await page.click('.m2-ri[data-win="set"]'); await settle(page, 800);
+  await page.click('#m2-set-side button[data-side="right"]'); await settle(page, 2000);
   var d = await st();
   ok('not editing before: Right does not start editing', !d.editing, JSON.stringify(d));
   ok('no script error', !errs.length, errs.join(' | '));

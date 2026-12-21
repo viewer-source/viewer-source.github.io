@@ -8,6 +8,7 @@
 //   node tests/standard-sizes-live.js <the site's data folder> [base address] [--local]   (--local: this tree's editor and renderers)
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0;
 args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var data = args[0], base = args[1] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..'), bad = 0;
@@ -29,17 +30,17 @@ var SB = ['maps/sample-glycolysis.sbgn', 'maps/sample-camkii-af.sbgn', 'maps/sam
     });
   }
   await page.goto(base, { waitUntil: 'load' }); await page.evaluate(function () { localStorage.clear(); }); await page.reload({ waitUntil: 'load' });
-  await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' }); await page.waitForTimeout(2500);
+  await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' }); await idle(page, 2500);
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n ? [n.text, n.ed] : null; }); };
-  var settle = async function () { await page.waitForTimeout(1200); var a = await now(); for (var i = 0; i < 20; i++) { await page.waitForTimeout(500); var c = await now(); if (c[0] === a[0] && c[1] === a[1]) return c; a = c; } return a; };
-  var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(400);
+  var settle = async function () { await idle(page, 1200); var a = await now(); for (var i = 0; i < 20; i++) { await idle(page, 500); var c = await now(); if (c[0] === a[0] && c[1] === a[1]) return c; a = c; } return a; };
+  var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await idle(page, 400);
     return page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim(); }); }); };
   var open = async function (m) {
     var was = await page.evaluate(function () { return location.hash; });
-    if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1200); }
+    if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await idle(page, 1200); }
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', path.join(data, m));
     await page.waitForFunction(function (was) { return location.hash.indexOf('#mine') === 0 && location.hash !== was; }, was, { polling: 200 });
-    await page.waitForTimeout(1500); await page.keyboard.press('e');
+    await idle(page, 1500); await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
     var vr = await page.evaluate(function () { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }), spots = [];
     for (var gx = 0.05; gx < 1; gx += 0.15) for (var gy = 0.06; gy < 1; gy += 0.15) spots.push([vr[0] + vr[2] * gx, vr[1] + vr[3] * gy]);

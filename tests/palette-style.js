@@ -12,6 +12,7 @@
 //   node tests/palette-style.js [base address] [viewer folder: its editor served in place of the page's] --data=<clone of the data repository>   (Testing Glycolysis from its test set, added as a person adds a file)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');   // BROWSER=webkit or firefox: the same test in another engine
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var args = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
@@ -31,23 +32,23 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   var start = async function (h, sign) {
     var id = await OM.resolve(page, base, h);
     await page.goto('about:blank'); await OM.byAddress(page, base, id); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
-    await page.waitForTimeout(1500);
+    await settle(page, 1500);
     if (!(await page.$('#m2-editwin button[data-make="' + sign + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="' + sign + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForSelector('#m2-editwin button[data-make="' + sign + '"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   };
   // Style and Colours rows only: a CellDesigner map adds its Background rows under them (tr.m2-ed-pbg, cdBgRows, b83158a0)
   var rows = function () { return page.$$eval('#m2-editwin .m2-ed-pmap tr[data-k]:not(.m2-ed-pbg)', function (l) { return l.filter(function (x) { return x.offsetParent; }).map(function (x) { return x.firstChild.textContent + ': ' + x.querySelector('.m2-ed-pdd').textContent; }); }); };
   var last = function () { return page.evaluate(function () { var m = document.querySelector('#m2-editwin .m2-ed-pmap'), p = document.querySelector('#m2-editwin .m2-ed-palette'); return m && m.offsetParent && p.compareDocumentPosition(m) & 4 && getComputedStyle(p).borderBottomStyle === 'solid' ? Array.from(m.querySelectorAll('tr[data-k]:not(.m2-ed-pbg)')).map(function (x) { return x.firstChild.textContent + ': ' + x.querySelector('.m2-ed-pdd').textContent; }) : []; }); };
-  var hiddenWhileSelected = async function (id) { await page.mouse.click.apply(page.mouse, await page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })); await page.waitForTimeout(300); var v = await page.$eval('#m2-editwin .m2-ed-pmap', function (m) { return !m.offsetParent; }); await page.keyboard.press('Escape'); await page.mouse.click(1350, 880); await page.waitForTimeout(300); return v; };
-  var made = async function (k, x, y) { var a = await ids(); await page.click('#m2-editwin button[data-make="' + k + '"]'); await page.mouse.click(x, y); await page.waitForTimeout(900); await page.keyboard.press('Escape'); return (await ids()).filter(function (i) { return a.indexOf(i) < 0; })[0]; };
-  var pick = async function (row, name) { await page.keyboard.press('Escape'); await page.mouse.click(1350, 880); await page.waitForTimeout(300); await page.click('#m2-editwin .m2-ed-pmap tr[data-k="' + row + '"] .m2-ed-pdd'); await page.waitForTimeout(200); await page.click('body > .m2-ed-pdl button:has-text("' + name + '")'); await page.waitForTimeout(200); };
+  var hiddenWhileSelected = async function (id) { await page.mouse.click.apply(page.mouse, await page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })); await settle(page, 300); var v = await page.$eval('#m2-editwin .m2-ed-pmap', function (m) { return !m.offsetParent; }); await page.keyboard.press('Escape'); await page.mouse.click(1350, 880); await settle(page, 300); return v; };
+  var made = async function (k, x, y) { var a = await ids(); await page.click('#m2-editwin button[data-make="' + k + '"]'); await page.mouse.click(x, y); await settle(page, 900); await page.keyboard.press('Escape'); return (await ids()).filter(function (i) { return a.indexOf(i) < 0; })[0]; };
+  var pick = async function (row, name) { await page.keyboard.press('Escape'); await page.mouse.click(1350, 880); await settle(page, 300); await page.click('#m2-editwin .m2-ed-pmap tr[data-k="' + row + '"] .m2-ed-pdd'); await settle(page, 200); await page.click('body > .m2-ed-pdl button:has-text("' + name + '")'); await settle(page, 200); };
   var sbBox = function (id) { return page.evaluate(function (id) { var d = new DOMParser().parseFromString(window.m2EditNow().text, 'application/xml'), g = Array.from(d.getElementsByTagName('glyph')).filter(function (x) { return x.getAttribute('id') === id; })[0], bb = g && Array.from(g.children).filter(function (c) { return c.localName === 'bbox'; })[0]; return bb ? [+bb.getAttribute('w'), +bb.getAttribute('h')] : null; }, id); };
   var sbFill = function (id) { return page.evaluate(function (id) { var t = window.m2EditNow().text; return Array.from(new DOMParser().parseFromString(t, 'application/xml').getElementsByTagName('*')).filter(function (e) { return e.localName === 'style' && (' ' + (Array.from(e.attributes).filter(function (a) { return a.localName === 'idList'; }).map(function (a) { return a.value; })[0] || '') + ' ').indexOf(' ' + id + ' ') >= 0; }).map(function (e) { var g = e.firstElementChild, f = g && Array.from(g.attributes).filter(function (a) { return a.localName === 'fill'; })[0]; return f && f.value; }).filter(Boolean).pop() || null; }, id); };
   var CONF = {};   // Confetti's 64 pastels (create.js confettiHex: golden-angle hues, HSL 55%, 82%)
   for (var k = 0; k < 64; k++) { var hh = k * 137.508 % 360, f = function (n) { var q = (n + hh / 30) % 12, a = .55 * Math.min(.82, .18); return .82 - a * Math.max(-1, Math.min(q - 3, 9 - q, 1)); }; CONF['#' + [f(0), f(8), f(4)].map(function (v) { return ('0' + Math.round(v * 255).toString(16)).slice(-2); }).join('').toUpperCase()] = 1; }
   var conf = function (x) { return !!x && CONF[String(x).slice(0, 7).toUpperCase()] === 1; };
   var fills = function () { return page.evaluate(function () { var d = new DOMParser().parseFromString(window.m2EditNow().text, 'application/xml'); return Array.from(d.getElementsByTagName('*')).filter(function (e) { return e.localName === 'g' && e.parentNode.localName === 'style'; }).map(function (g) { var f = Array.from(g.attributes).filter(function (a) { return a.localName === 'fill'; })[0]; return f && f.value; }).filter(function (f) { return f && !/^#fff(fff)?$/i.test(f) && f !== 'none'; }); }); };
-  var undo = async function () { await page.mouse.click(1350, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); };
+  var undo = async function () { await page.mouse.click(1350, 880); await page.keyboard.press('Control+z'); await settle(page, 1200); };
   await page.goto(base, { waitUntil: 'load' }); await page.evaluate(function () { ['atlas-edit-map-choices', 'atlas-edit-defaults', 'atlas-edit-cd-defaults'].forEach(function (k) { localStorage.removeItem(k); }); });
   await start('testing-glycolysis-sbgn', 'process');
   var R = await last();
@@ -60,7 +61,7 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   ok('and a confetti pastel of its own (Colours Confetti)', conf(await sbFill(m)) && F0.map(function (x) { return x.toUpperCase(); }).indexOf(String(await sbFill(m)).toUpperCase()) < 0, String(await sbFill(m)));
   ok('Properties in their place while a node is selected', await hiddenWhileSelected(m));
   ok('hidden while a process is selected too', await hiddenWhileSelected(p));
-  await page.click('#m2-editwin button[data-make="macromolecule"]'); await page.click('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd'); await page.waitForTimeout(200); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  await page.click('#m2-editwin button[data-make="macromolecule"]'); await page.click('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd'); await settle(page, 200); await page.keyboard.press('Escape'); await settle(page, 200);
   ok('Escape closes the list and keeps the tool in hand', !(await page.$('body > .m2-ed-pdl')) && (await page.$eval('#m2-editwin button[data-make="macromolecule"]', function (b) { return b.getAttribute('aria-pressed'); })) === 'true');
   await page.keyboard.press('Escape');
   await pick('style', 'Standard sizes');
@@ -88,8 +89,8 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   ok('nor a simple chemical placed', String(await sbFill(c3)).toUpperCase() !== '#FEDCBA', String(await sbFill(c3)));
   ok('a process, none kept: the map’s 10 by 10', JSON.stringify(await sbBox(p3)) === '[10,10]', JSON.stringify(await sbBox(p3)));
   await pick('style', 'From map');
-  await page.mouse.click.apply(page.mouse, await page.$eval('#m2-img [data-n="' + m + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })); await page.waitForTimeout(400);
-  await page.click('#m2-editwin .m2-ed-pdef'); await page.waitForTimeout(300); await page.keyboard.press('Escape'); await page.mouse.click(1350, 880); await page.waitForTimeout(400);
+  await page.mouse.click.apply(page.mouse, await page.$eval('#m2-img [data-n="' + m + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })); await settle(page, 400);
+  await page.click('#m2-editwin .m2-ed-pdef'); await settle(page, 300); await page.keyboard.press('Escape'); await page.mouse.click(1350, 880); await settle(page, 400);
   var kept = await page.evaluate(function () { return JSON.parse(localStorage.getItem('atlas-edit-defaults')).macromolecule; });
   var mf = await sbFill(m);
   ok('Set as default keeps the node as it is (80 by 40, its fill)', kept.w === 80 && kept.h === 40 && String(kept.fill).toUpperCase() === String(mf).toUpperCase(), JSON.stringify(kept) + ' ' + mf);
@@ -99,29 +100,29 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   R = await last();
   ok('CellDesigner: the same two rows, its own Style From map (the SBGN-ML map\u2019s Custom not shown) and Colours Original', R.length === 2 && /^Style: From map/.test(R[0]) && /^Colours: Original/.test(R[1]), JSON.stringify(R));
   ok('CellDesigner: under them the Background rows, last its Upload', await page.$eval('#m2-editwin .m2-ed-pmap', function (m) { var l = Array.from(m.querySelectorAll('tr[data-k]')), i = l.findIndex(function (r) { return r.classList.contains('m2-ed-pbg'); }); return i === 2 && l[l.length - 1].dataset.k === 'bgadd' && !!l[l.length - 1].querySelector('.m2-ed-pbgadd'); }));
-  await page.click('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd'); await page.waitForTimeout(200);
+  await page.click('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd'); await settle(page, 200);
   var items = await page.$$eval('body > .m2-ed-pdl button', function (l) { return l.map(function (x) { return x.querySelector('span').textContent; }); });
   var place = function () { return page.evaluate(function () { var f = document.querySelector('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd').getBoundingClientRect(), w = document.querySelector('body > .m2-ed-pdl').getBoundingClientRect(); return { below: w.top >= f.bottom, above: w.bottom <= f.top, wide: w.width >= f.width - 1, left: Math.abs(w.left - f.left) < 1, inside: w.bottom <= innerHeight && w.top >= 0 }; }); };
   var P = await place();
   ok('the list a window under its field, at least its width, its left edge on the field\u2019s', P.below && P.wide && P.left, JSON.stringify(P));
-  await page.click('body > .m2-ed-pdl button:has-text("Original")'); await page.waitForTimeout(200);
+  await page.click('body > .m2-ed-pdl button:has-text("Original")'); await settle(page, 200);
   ok('the list opens as a window by its field and closes on a choice', items.length === 6 && !(await page.$('body > .m2-ed-pdl')));
   var fb = await page.$eval('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd', function (f) { return f.getBoundingClientRect().bottom; });
-  await page.setViewportSize({ width: 1400, height: Math.ceil(fb) + 40 }); await page.waitForTimeout(300);
-  await page.click('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd'); await page.waitForTimeout(200);
+  await page.setViewportSize({ width: 1400, height: Math.ceil(fb) + 40 }); await settle(page, 300);
+  await page.click('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd'); await settle(page, 200);
   P = await place();
   ok('with no room below, the list opens above its field, inside the window', P.above && P.inside, JSON.stringify(P));
-  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  await page.keyboard.press('Escape'); await settle(page, 150);
   ok('Escape closes it', !(await page.$('body > .m2-ed-pdl')));
-  await page.setViewportSize({ width: 1400, height: 900 }); await page.waitForTimeout(300);
+  await page.setViewportSize({ width: 1400, height: 900 }); await settle(page, 300);
   ok('its colour menu: Original, CellDesigner, Mist and sage, No colours, Custom default, Confetti', JSON.stringify(items) === JSON.stringify(['Original', 'CellDesigner', 'Mist and sage', 'No colours', 'Custom default', 'Confetti']), JSON.stringify(items));
   var c1 = await made('cd:PROTEIN', 700, 450), L1 = await cdLook(c1);
   ok('a protein placed, none kept for proteins: the map’s size', L1.w > 0 && L1.h > 0, JSON.stringify(L1));
-  var sel = async function (id) { await page.mouse.click.apply(page.mouse, await page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })); await page.waitForTimeout(400); };
-  var put = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(500); };
-  await sel(c1); await put('w', '120'); await put('h', '60'); await put('fill', '#abcdef'); await put('width', '3'); await page.check('#m2-ed-multimer'); await page.waitForTimeout(500);
+  var sel = async function (id) { await page.mouse.click.apply(page.mouse, await page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })); await settle(page, 400); };
+  var put = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await settle(page, 500); };
+  await sel(c1); await put('w', '120'); await put('h', '60'); await put('fill', '#abcdef'); await put('width', '3'); await page.check('#m2-ed-multimer'); await settle(page, 500);
   ok('Set as default shown in its Properties', await page.$eval('#m2-editwin .m2-ed-pdef', function (x) { return !x.hidden && !!x.offsetParent; }));
-  await page.click('#m2-editwin .m2-ed-pdef'); await page.waitForTimeout(300); await page.keyboard.press('Escape'); await page.mouse.click(1350, 880); await page.waitForTimeout(400);
+  await page.click('#m2-editwin .m2-ed-pdef'); await settle(page, 300); await page.keyboard.press('Escape'); await page.mouse.click(1350, 880); await settle(page, 400);
   var ck = await page.evaluate(function () { return JSON.parse(localStorage.getItem('atlas-edit-cd-defaults')).PROTEIN; });
   ok('Set as default keeps the protein as it is (126 by 66 with its second copy, #abcdef, border 3, multimer)', ck.w === 126 && ck.h === 66 && ck.fill === '#abcdef' && ck.width === 3 && ck.multimer === true, JSON.stringify(ck));
   ok('and switches both rows to Custom', JSON.stringify(await rows()) === JSON.stringify(['Style: Custom default', 'Colours: Custom default']), JSON.stringify(await rows()));

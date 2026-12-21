@@ -4,6 +4,7 @@
 // it to the other gates of its kind. Nothing is saved (no token). No script error.
 //   node tests/gate-font.js [address] [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-asthmamap-mast-cell-sbgn', local = process.argv[3];
@@ -23,11 +24,11 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-asthmamap-ma
   var select = async function (id) {
     await page.keyboard.press('Escape');
     var P = await page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-    await page.mouse.click(P[0], P[1]); await page.waitForTimeout(500);
+    await page.mouse.click(P[0], P[1]); await settle(page, 500);
   };
   await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await page.click('.m2-ri[data-win="edit"]');   // the Edit window (its palette may be folded under Notation)
-  await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(4000);
+  await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await settle(page, 4000);
   var t0 = await now(), gates = [], re = /<(?:\w+:)?glyph\b[^>]*>/g, m;
   while ((m = re.exec(t0))) { var c = (/class="([^"]+)"/.exec(m[0]) || [])[1], id = (/id="([^"]+)"/.exec(m[0]) || [])[1]; if (/^(and|or|not)$/.test(c)) gates.push([id, c]); }
   ok('gates found', gates.length >= 1, JSON.stringify(gates));
@@ -36,19 +37,19 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-asthmamap-ma
   ok('a gate: Font size among its rows, no Label', (await rows()).indexOf('font') >= 0 && (await rows()).indexOf('label') < 0, JSON.stringify(await rows()));
   var f0 = await page.inputValue('#m2-ed-font'), d0 = await letters(G);
   ok('the field shows the letters\u2019 size as drawn', +f0 > 0 && Math.abs(+f0 - d0) < 0.01, f0 + ' ' + d0);
-  await page.fill('#m2-ed-font', '24'); await page.press('#m2-ed-font', 'Enter'); await page.waitForTimeout(1200);
+  await page.fill('#m2-ed-font', '24'); await page.press('#m2-ed-font', 'Enter'); await settle(page, 1200);
   ok('font-size 24 written into the gate\u2019s own style', /font-size="24"/.test(styled(await now(), G)), styled(await now(), G));
   ok('its letters drawn at 24', (await letters(G)) === 24, String(await letters(G)));
   ok('the other gates unchanged', same.every(function (q) { return !/font-size="24"/.test(styled(t0, q[0])); }));
-  await page.keyboard.press('Escape'); await page.keyboard.press('Meta+z'); await page.waitForTimeout(1200);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Meta+z'); await settle(page, 1200);
   ok('Cmd+Z: the file as before', (await now()) === t0);
   ok('Cmd+Z: the letters at their size again', (await letters(G)) === d0, String(await letters(G)));
-  await page.keyboard.press('Meta+Shift+z'); await page.waitForTimeout(1200);
+  await page.keyboard.press('Meta+Shift+z'); await settle(page, 1200);
   ok('Cmd+Shift+Z: 24 again', /font-size="24"/.test(styled(await now(), G)));
   if (same.length) {
     await select(G);
     var all = await page.$('.m2-ed-pall:visible');
-    if (all) { await all.click(); await page.waitForTimeout(1500); var t1 = await now(); ok('Apply to all of this kind: every ' + gates[0][1].toUpperCase() + ' at 24', same.every(function (q) { return /font-size="24"/.test(styled(t1, q[0])); }), same.map(function (q) { return styled(t1, q[0]); }).join(' | ')); }
+    if (all) { await all.click(); await settle(page, 1500); var t1 = await now(); ok('Apply to all of this kind: every ' + gates[0][1].toUpperCase() + ' at 24', same.every(function (q) { return /font-size="24"/.test(styled(t1, q[0])); }), same.map(function (q) { return styled(t1, q[0]); }).join(' | ')); }
   }
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();

@@ -5,6 +5,7 @@
 // nothing passes its edge. Testing Glycolysis SBGN-ML, full editing. No script error.
 //   node tests/palette-size.js --data=<clone of the data repository> [address]
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=webkit or firefox: the same test in another engine
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });   // --data=... is no address or folder
 var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn', base = url.split('#')[0], ref = url.split('#')[1] || '';
 (async function () {
@@ -19,7 +20,7 @@ var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn',
   }
   async function edit(page) {
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="submap"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1200);
+    await page.waitForSelector('#m2-editwin button[data-make="submap"]', { state: 'visible', timeout: 30000 }); await settle(page, 1200);
   }
   function measure(page) {
     return page.evaluate(function () {
@@ -44,7 +45,7 @@ var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn',
   ok('six in a row', L.rows[0] === 6, JSON.stringify(L.rows));
   ok('palette 1.2 px, tools 1.4, the arrow 1.2', L.weights.every(function (w, i) { return Math.abs(w / z - (i === 1 ? 1.4 : 1.2)) < .03; }), JSON.stringify(L.weights));
   ok('the lines as wide as the icon row', Math.abs(L.line[0] - L.rail[0]) <= 1 && Math.abs(L.line[1] - L.rail[1]) <= 1, JSON.stringify(L));
-  await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(400);
+  await page.click('.m2-ri[data-win="set"]'); await settle(page, 400);
   ok('no Sign size in Settings', !(await page.$('#m2-set-signs')) && !(await page.evaluate(function () { return /Sign size/.test(document.getElementById('m2-setwin').textContent); })));
   await page.evaluate(function () { localStorage.removeItem('atlas-sign-size'); });
   // a narrower panel: the signs wrap, nothing passes its edge

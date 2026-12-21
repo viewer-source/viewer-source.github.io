@@ -8,6 +8,7 @@ require('./lib/side-left.js');
 require('./lib/show-hidden.js');
 require('./lib/notation-open.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2).filter(function (a) { return a !== '--local'; }), local = process.argv.indexOf('--local') > 0;
 var base = args[0] || 'https://viewer-source.github.io/', data = args[1], id = args[2] || 'mapk-cascade-orthogonal', here = path.join(__dirname, '..');
 if (!data) { console.log('usage: node tests/notation-ticks.js <base address> <clone of the data repository> [map id] [--local]'); process.exit(2); }
@@ -73,55 +74,55 @@ function viewerHunks() {
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-hide-binding'); localStorage.removeItem('atlas-hide-clones'); });
   await require('./lib/open-map.js').byAddress(page, base, id);
-  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 2500);
   await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(2000);
+  await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await settle(page, 2000);
   var t0 = await file(), c0 = count(t0, /<clone[\s/>]/g), a0 = count(t0, /class="(association|dissociation)"/g), k = await ticks();
   ok('both ticks offered', k.bind && k.clone, k);
   ok('clone markers apart, one tick line', k.head === 'Show clone markers', k.head);
   ok('ticked as the file has them', k.cloneOn === c0 > 0 && k.bindOn === a0 > 0, { clones: c0, bindings: a0, ticks: k });
   // Association and dissociation: on, then undone
   if (!k.bindOn) {
-    await page.click('.m2-ed-pbind input'); await page.waitForTimeout(1500);
+    await page.click('.m2-ed-pbind input'); await settle(page, 1500);
     var t1 = await file(), a1 = count(t1, /class="(association|dissociation)"/g);
     ok('ticked: kept in the file', /<drawing [^>]*association="on"/.test(t1), a1 + ' bindings found');
     if (a1) ok('and drawn', /sbgn-association|sbgn-dissociation/.test(await svg()));
-    await page.keyboard.press('Meta+z'); await page.waitForTimeout(1500);
+    await page.keyboard.press('Meta+z'); await settle(page, 1500);
     ok('Cmd+Z: the file as before', (await file()) === t0);
     ok('Cmd+Z: unticked again', !(await ticks()).bindOn);
-    await page.keyboard.press('Meta+Shift+z'); await page.waitForTimeout(1500);
+    await page.keyboard.press('Meta+Shift+z'); await settle(page, 1500);
     ok('redo: ticked again', (await ticks()).bindOn && (await file()) === t1);
-    await page.keyboard.press('Meta+z'); await page.waitForTimeout(1500);
+    await page.keyboard.press('Meta+z'); await settle(page, 1500);
   }
   else {
-    await page.click('.m2-ed-pbind input'); await page.waitForTimeout(1500);
+    await page.click('.m2-ed-pbind input'); await settle(page, 1500);
     var u1 = await file();
     ok('unticked: every binding written as a process', count(u1, /class="(association|dissociation)"/g) === 0 && /<drawing [^>]*association="off"/.test(u1));
     ok('and drawn as one', !/class="sbgn-(association|dissociation)"/.test(await svg()));
-    await page.click('.m2-ed-pbind input'); await page.waitForTimeout(1500);
+    await page.click('.m2-ed-pbind input'); await settle(page, 1500);
     var u2 = await file();
     ok('ticked again: the same bindings found', count(u2, /class="(association|dissociation)"/g) === a0 && /class="sbgn-(association|dissociation)"/.test(await svg()), count(u2, /class="(association|dissociation)"/g));
-    await page.keyboard.press('Meta+z'); await page.waitForTimeout(1500);
-    await page.keyboard.press('Meta+z'); await page.waitForTimeout(1500);
+    await page.keyboard.press('Meta+z'); await settle(page, 1500);
+    await page.keyboard.press('Meta+z'); await settle(page, 1500);
     ok('Cmd+Z: the file as before', (await file()) === t0);
   }
   // Clone markers: off and on
   if (k.cloneOn) {
-    await page.click('.m2-ed-pclone input[type="checkbox"]'); await page.waitForTimeout(1500);
+    await page.click('.m2-ed-pclone input[type="checkbox"]'); await settle(page, 1500);
     var t2 = await file();
     ok('unticked: markers out of the file', count(t2, /<clone[\s/>]/g) === 0 && /<drawing [^>]*clones="off"/.test(t2));
     ok('and out of the drawing', !/sbgn-clone/.test(await svg()));
     ok('the colour field hidden', !(await ticks()).colour);
-    await page.click('.m2-ed-pclone input[type="checkbox"]'); await page.waitForTimeout(1500);
+    await page.click('.m2-ed-pclone input[type="checkbox"]'); await settle(page, 1500);
     var t3 = await file();
     ok('ticked: markers back', count(t3, /<clone[\s/>]/g) > 0 && /sbgn-clone/.test(await svg()), count(t3, /<clone[\s/>]/g));
   } else {
-    await page.click('.m2-ed-pclone input[type="checkbox"]'); await page.waitForTimeout(1500);
+    await page.click('.m2-ed-pclone input[type="checkbox"]'); await settle(page, 1500);
     ok('ticked: markers written', count(await file(), /<clone[\s/>]/g) > 0);
   }
   ok('the colour field shown', (await ticks()).colour);
   var T = '.m2-ed-pccol input[type="text"]', N = '.m2-ed-pccol input[type="number"]';
-  var setF = async function (sel, v) { await page.fill(sel, v); await page.press(sel, 'Enter'); await page.waitForTimeout(1500); };
+  var setF = async function (sel, v) { await page.fill(sel, v); await page.press(sel, 'Enter'); await settle(page, 1500); };
   var fields = function () { return page.evaluate(function () { var q = function (s) { return document.querySelector('.m2-ed-pccol ' + s).value; }; return [q('input[type="text"]'), q('input[type="number"]'), q('input[type="color"]')]; }); };
   await setF(T, '#3366CC80');
   ok('a code with opacity kept whole in the file', /clone-colour="#3366CC80"/.test(await file()));
@@ -134,9 +135,9 @@ function viewerHunks() {
   await setF(T, '#CC0000');
   ok('a new colour keeps the transparency', /clone-colour="#CC0000BF"/.test(await file()));
   await page.evaluate(function () { var p = document.querySelector('.m2-ed-pccol input[type="color"]'); p.value = '#00aa00'; p.dispatchEvent(new Event('change', { bubbles: true })); });
-  await page.waitForTimeout(1500);
+  await settle(page, 1500);
   ok('the picker keeps it too', /clone-colour="#00AA00BF"/.test(await file()));
-  await page.keyboard.press('Meta+z'); await page.waitForTimeout(1500);
+  await page.keyboard.press('Meta+z'); await settle(page, 1500);
   ok('Cmd+Z: the colour before', /clone-colour="#CC0000BF"/.test(await file()));
   await setF(N, '0');
   ok('transparency 0: solid, six digits', /clone-colour="#CC0000"/.test(await file()));

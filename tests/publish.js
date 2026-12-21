@@ -25,6 +25,7 @@
 //   answered by clicking its buttons; adds 3. Cancel writes nothing, and the page behind not darkened (live only).
 //   node tests/publish.js [base address] [viewer folder: its editor served in place of the site's]
 var mapAddr = require('./lib/map-id.js');
+var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), crypto = require('crypto');
 var msgs = require('./lib/messages.js');
 var Q = '?style=default-edit';   // Default Edit: hidden in the picker, the sites' own list
@@ -99,16 +100,16 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
     return page;
   };
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
-  var load = async function (page, h) { await page.goto(await mapAddr.url(base + Q + (h ? '#' + h : '')), { waitUntil: 'load' }); await page.waitForTimeout(6000); };
+  var load = async function (page, h) { await page.goto(await mapAddr.url(base + Q + (h ? '#' + h : '')), { waitUntil: 'load' }); await idle(page, 6000); };
   var row = async function (page, id) { await list(page); return page.$('#m2-list .m2-map[data-id="' + id + '"]'); };
   var menuOf = async function (page, id) {
     var x = await row(page, id); if (!x) return ['(no row)'];
-    await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300);
+    await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await idle(page, 300);
     var l = await page.$$eval('.m2-cx[role="menu"] > *', function (l) { return l.map(function (x) { return x.tagName === 'BUTTON' ? x.textContent.trim() : x.classList.contains('m2-cx-sub') ? x.firstChild.textContent.trim() : '|'; }); });
-    await page.keyboard.press('Escape'); await page.waitForTimeout(200); return l;
+    await page.keyboard.press('Escape'); await idle(page, 200); return l;
   };
   var pick = async function (page, id, item) {
-    var x = await row(page, id); await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300);
+    var x = await row(page, id); await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await idle(page, 300);
     var bs = await page.$$('.m2-cx[role="menu"] > button');
     for (var i = 0; i < bs.length; i++) if ((await bs[i].textContent()).trim() === item) { await bs[i].click(); return true; }
     await page.keyboard.press('Escape'); return false;
@@ -117,7 +118,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   var tags = tags0, eq = function (t, want) { return t === want; };
   var count = function (page, id) { return page.$$eval('#m2-list .m2-map', function (l, id) { return l.filter(function (x) { return x.dataset.id === id; }).length; }, id); };
   var line = function (k, id) { var x = (D.files['maps/' + (id || ID) + '.md'] || '').match(new RegExp('^' + k + ': "([^"]*)"', 'm')); return x ? x[1] : null; };
-  var settle = async function (page) { await page.waitForTimeout(5000); };
+  var settle = async function (page) { await idle(page, 5000); };
   // short IDs (map_ids: yes, tests/map-ids.js): the confirm of Publish this version names the version and the address is
   // the ID's; read here without them, and the address in Settings' Address 'name' form, so these checks hold with IDs on or off
   var plain = function (t) { return t.replace(/#[0-9a-z]{6}\/([a-z0-9-]+)/, '#$1').replace(/, [0-9a-z]{6}\.[0-9]+,/, ''); };
@@ -151,7 +152,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   ok('3. nothing written to the site repository', S.writes === 0);
   // 4. the row and the address
   ok('4. tagged public, one row', eq(await tags(page, ID), 'public') && (await count(page, ID)) === 1, (await tags(page, ID)));
-  await (await row(page, ID)).click(); await page.waitForTimeout(1500);
+  await (await row(page, ID)).click(); await idle(page, 1500);
   var mid = line('map-id');
   ok('4. opened, the address is its ID', !!mid && (await page.evaluate(function () { return location.hash; })) === '#' + mid, mid + ' ' + await page.evaluate(function () { return location.hash; }));
   await load(page, mid);
@@ -169,7 +170,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   ok('6. its confirm', dialogs.length === 1 && plain(dialogs[0]) === 'The version on your website is replaced by this one in a minute or two.', dialogs.join(' | '));
   ok('6. published: moved to the newest commit, the name kept', line('published') === h1 && line('published') !== was && line('public') === 'publish-test-map', line('published'));
   // 7. undo and redo
-  await (await row(page, ID)).click(); await page.waitForTimeout(500);
+  await (await row(page, ID)).click(); await idle(page, 500);
   await page.keyboard.press('Control+z'); await settle(page);
   ok('7. undo: the earlier published: back', line('published') === was && eq(await tags(page, ID), 'public'), line('published') + ' ' + (await tags(page, ID)));
   await page.keyboard.press('Control+Shift+z'); await settle(page);
@@ -191,7 +192,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   await pick(page, ID, 'Unpublish'); await settle(page);
   ok('9. Unpublish: no dialog', !dialogs.length, dialogs.join(' | '));
   ok('9. both lines out, the tag gone', line('public') === null && line('published') === null && eq(await tags(page, ID), ''), D.files['maps/' + ID + '.md']);
-  await (await row(page, ID)).click(); await page.waitForTimeout(500);
+  await (await row(page, ID)).click(); await idle(page, 500);
   await page.keyboard.press('Control+z'); await settle(page);
   ok('9. undo: both back', line('public') === 'publish-test-map' && line('published') === h1, D.files['maps/' + ID + '.md']);
   await page.keyboard.press('Control+Shift+z'); await settle(page);
@@ -220,9 +221,9 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
 
   // 13. Publish this version while the map is being edited (ID, published in 10): offered, its waiting save first
   await load(page, line('map-id'));   // its ID: the address the page reads for a map that has one
-  await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('.m2-editing', { timeout: 30000 }); await page.waitForTimeout(2500);
+  await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('.m2-editing', { timeout: 30000 }); await idle(page, 2500);
   var before = D.files['maps/' + ID + '.xml'], mod = process.platform === 'darwin' ? 'Meta' : 'Control';
-  await page.mouse.click(700, 500); await page.keyboard.press(mod + '+a'); await page.waitForTimeout(200); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);
+  await page.mouse.click(700, 500); await page.keyboard.press(mod + '+a'); await idle(page, 200); await page.keyboard.press('ArrowRight'); await idle(page, 150);
   M = await menuOf(page, ID);
   ok('13. Publish this version offered while the map is edited', M.indexOf('Publish this version') >= 0, M.join(' / '));
   ok('13. the move not saved yet when it is chosen', D.files['maps/' + ID + '.xml'] === before);

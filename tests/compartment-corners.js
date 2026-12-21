@@ -6,6 +6,7 @@
 //   node tests/compartment-corners.js [--local] [base address]   (--local: the working tree's editor and renderers routed in;
 //   without --local the browser part checks the live site)
 var fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), here = path.join(__dirname, '..');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var yr = require(path.join(here, 'renderers/yrender/yrender.js')), sr = require(path.join(here, 'renderers/converter/sbgnml_read.js'));
 var DP = require('@xmldom/xmldom').DOMParser;
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
@@ -58,7 +59,7 @@ ok('the build of a GraphML map (no sbgn): corner 4', corner(JSON.parse(out4.spli
   await OM.byFile(page, base, sf);
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(3000);
+  await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await settle(page, 3000);
   // a point on the compartment's border away from the corners and from RAF: the middle of its bottom side, 2 units in
   var p = await page.evaluate(function () {
     var g = document.querySelector('#m2-img [data-n="cell"]'); if (!g) return null;
@@ -68,19 +69,19 @@ ok('the build of a GraphML map (no sbgn): corner 4', corner(JSON.parse(out4.spli
   if (p) {
     var arcs = function () { return page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('path'), function (e) { return e.getAttribute('d') || ''; }).filter(function (d) { return /^M[-\d.]+ [-\d.]+A/.test(d); }).map(function (d) { return +(/A([\d.]+) /.exec(d) || [])[1]; }); }); };
     // the compartment selected by a click on its border, then dragged by it: the live outline is the editor's (outlineD)
-    await page.mouse.click(p[0], p[1]); await page.waitForTimeout(400);
-    await page.mouse.move(p[0], p[1]); await page.mouse.down(); await page.mouse.move(p[0] + 20, p[1] + 10, { steps: 6 }); await page.waitForTimeout(400);
+    await page.mouse.click(p[0], p[1]); await settle(page, 400);
+    await page.mouse.move(p[0], p[1]); await page.mouse.down(); await page.mouse.move(p[0] + 20, p[1] + 10, { steps: 6 }); await settle(page, 400);
     var radii = await arcs();
-    await page.mouse.up(); await page.waitForTimeout(800);
+    await page.mouse.up(); await settle(page, 800);
     ok('the editor: the live outline of the compartment dragged has corners of 16', radii.indexOf(16) >= 0, 'arcs seen: ' + JSON.stringify(radii.slice(0, 8)));
     ok('the editor: no corner of 4 drawn for it', radii.indexOf(4) < 0, 'arcs seen: ' + JSON.stringify(radii.slice(0, 8)));
     // the palette's compartment dragged over the map: its ghost (outlineD) with corners of 16
     var pb = await page.$('#m2-editwin button[data-make="compartment"]');
     if (pb) {
       var q = await pb.boundingBox();
-      await page.mouse.move(q.x + q.width / 2, q.y + q.height / 2); await page.mouse.down(); await page.mouse.move(p[0] - 200, p[1] - 150, { steps: 8 }); await page.waitForTimeout(400);
+      await page.mouse.move(q.x + q.width / 2, q.y + q.height / 2); await page.mouse.down(); await page.mouse.move(p[0] - 200, p[1] - 150, { steps: 8 }); await settle(page, 400);
       var gr = await page.evaluate(function () { var g = document.querySelector('.m2-ed-palghost path'); var d = g && g.getAttribute('d') || ''; return +(/A([\d.]+) /.exec(d) || [])[1] || null; });
-      await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(500);
+      await page.keyboard.press('Escape'); await page.mouse.up(); await settle(page, 500);
       ok('the editor: the palette\'s compartment dragged shows corners of 16', gr === 16, 'ghost arc ' + gr);
     } else ok('the editor: the palette has a compartment', false);
     var after = await page.evaluate(function () { var g = document.querySelector('#m2-img [data-n="cell"] path'); return g ? g.getAttribute('d') : ''; });

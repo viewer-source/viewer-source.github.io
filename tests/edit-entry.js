@@ -12,6 +12,7 @@
 //   (default: the root page, two demo maps from the data repository's maps/)
 // --local: the working tree's editor routed into the live page.
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, data = (args.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7);
 args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = args[0] && /^https?:/.test(args[0]) ? args.shift() : 'https://viewer-source.github.io/';
@@ -56,12 +57,12 @@ var files = args.length ? args : [path.join(maps, 'test-srebp-celldesigner.xml')
     await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' });
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', copy);
     await page.waitForFunction(function () { return location.hash.indexOf('#mine') === 0; }, null, { polling: 200 });
-    await page.waitForTimeout(3000);
+    await settle(page, 3000);
     var t0 = Date.now();
     await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') !== null; }, null, { polling: 100 });
     var took = Date.now() - t0;
-    await page.waitForTimeout(3000);
+    await settle(page, 3000);
     var s = await page.evaluate(function () { var p = document.getElementById('m2-img'); return { parses: window.__parses, draws: window.__draws, svg: !!p && p.tagName.toLowerCase() === 'svg', groups: p ? p.querySelectorAll('[data-n]').length : 0, warn: window.m2Messages ? window.m2Messages.now() : '' }; });
     var name = path.basename(f);
     ok(name + ': drawn once, on adding: nothing drawn again ahead or on entering edit', s.draws === 1, s.draws + ' drawings, edit mode in ' + took + ' ms');
@@ -70,7 +71,7 @@ var files = args.length ? args : [path.join(maps, 'test-srebp-celldesigner.xml')
     await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+a');
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(function () { return window.__draws > 1; }, null, { polling: 200, timeout: 600000 }).catch(function () {});
-    await page.waitForTimeout(1500);
+    await settle(page, 1500);
     var s2 = await page.evaluate(function () { var p = document.getElementById('m2-img'); return { parses: window.__parses, draws: window.__draws, groups: p ? p.querySelectorAll('[data-n]').length : 0, warn: window.m2Messages ? window.m2Messages.now() : '' }; });
     ok(name + ': a move after it is drawn', s2.draws > 1 && s2.groups > 0 && !/Not drawn|Cannot/.test(s2.warn), s2.draws + ' drawings, ' + s2.groups + ' groups' + (s2.warn ? ', said: ' + s2.warn : ''));
     if (sig.alias) ok(name + ': the move parsed at most twice (place, then one for the drawing, GraphML and live session)', s2.parses - s.parses <= 2, (s2.parses - s.parses) + ' parses');

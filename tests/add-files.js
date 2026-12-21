@@ -11,6 +11,7 @@
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first; REV
 // the release the live page is, default HEAD).
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto'), cp = require('child_process'), clip = require('./lib/clip.js');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
@@ -42,7 +43,7 @@ function viewerHunks() {
     });
   }
   await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
-  await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   var names = function () { return page.$$eval('#m2-list .m2-map .m2-name', function (l) { return l.map(function (x) { return x.textContent; }); }); };
@@ -57,13 +58,13 @@ function viewerHunks() {
     { name: 'broken-pick.graphml', mimeType: 'text/xml', buffer: Buffer.from('not a map') },
     { name: 'second-pick.xml', mimeType: 'text/xml', buffer: fs.readFileSync(path.join(checks, 'or-gate-one-input-v01.xml')) }
   ]);
-  await page.waitForTimeout(8000);
+  await settle(page, 8000);
   var after = await names(), added = after.filter(function (n) { return before.indexOf(n) < 0; });
   ok('1. both maps added, in the order picked', added.join() === 'first-pick,second-pick' || added.join() === 'second-pick,first-pick', added.join());
   ok('1. the last one shown', /second-pick/.test(await page.evaluate(function () { return location.hash; })) || /second-pick/.test(await page.$eval('#m2-list .m2-map.m2-on .m2-name', function (x) { return x.textContent; }).catch(function () { return ''; })));
   var bad2 = await page.$$eval('#m2-list .m2-wait-bad', function (l) { return l.map(function (x) { return x.textContent; }); });
   ok('2. the broken file a red row with its reason, no message box', !said.length && bad2.length === 1 && /^broken-pick/.test(bad2[0]) && /not a GraphML/.test(bad2[0]), JSON.stringify(bad2) + ' ' + JSON.stringify(said));
-  await page.click('#m2-list .m2-wait-bad'); await page.waitForTimeout(300);
+  await page.click('#m2-list .m2-wait-bad'); await settle(page, 300);
   ok('2. a click dismisses it', !(await page.$('#m2-list .m2-wait-bad')));
   // 3 and 4: GitHub played here (a repository in memory)
   var files = {}, trees = {}, commits = 0, maxEntries = 1e9, refuseNext = 0, slow = 0;
@@ -82,7 +83,7 @@ function viewerHunks() {
     return json(404, { message: 'Not Found' });
   });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
-  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
+  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000);
   var recs = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { try { var g = q.result.transaction('mine').objectStore('mine').getAll(); g.onsuccess = function () { res(g.result); }; } catch (e) { res([]); } }; q.onerror = function () { res([]); }; }); }); };
   var pick = async function (names, during) {
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
@@ -91,13 +92,13 @@ function viewerHunks() {
     var ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
     await (await ch).setFiles(names.map(function (n, i) { return { name: n + '.xml', mimeType: 'text/xml', buffer: fs.readFileSync(path.join(checks, ['not-gate-one-input-v01.xml', 'or-gate-one-input-v01.xml', 'unknown-gate-one-input-v01.xml'][i % 3])) }; }));
     if (during) await during();
-    await page.waitForTimeout(9000);
+    await settle(page, 9000);
   };
   said.length = 0;
   var c0 = commits, n0 = Object.keys(files).length;   // the maps of 1, sent once the token is in
   slow = 5000; var seen = null;
   await pick(['gh-a', 'gh-b', 'gh-c'], async function () {
-    await page.waitForTimeout(2500);
+    await settle(page, 2500);
     seen = await page.evaluate(function () { return { rows: Array.prototype.map.call(document.querySelectorAll('#m2-list .m2-wait'), function (x) { return x.textContent + (x.querySelector('.m2-spin') ? '*' : ''); }), top: (function (w) { var p = w && w.previousElementSibling; return !!w && (!p || (p.classList.contains('m2-mine') && !p.dataset.group)); })(document.querySelector('#m2-list .m2-wait')), count: (document.querySelector('.m2-pend-n') || {}).textContent || '' }; });
   });
   slow = 0;

@@ -9,6 +9,7 @@
 // --local: the working tree's editor and renderers routed in
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path'), OM = require('./lib/open-map.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
@@ -31,10 +32,10 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
   var edit = async function (page, ref) {
     var id = await OM.resolve(page, base, ref);
     await OM.byAddress(page, base, id);
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached' }); await page.waitForTimeout(1500);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached' }); await settle(page, 1500);
     await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function (id) { var x = window.m2EditNow && window.m2EditNow(); return !!(x && x.id === id) && !!document.querySelector('.m2-editing'); }, id).catch(function () {});
-    await page.waitForTimeout(2500);
+    await settle(page, 2500);
   };
   var menu = function (page) { return page.$$eval('.m2-cx:not(.m2-me-card) button', function (l) { return l.map(function (x) { return x.textContent.trim(); }); }).catch(function () { return []; }); };
   var nameBox = function (page, re) { return page.evaluate(function (src) {
@@ -49,8 +50,8 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
   var nb = await nameBox(page, /CYTOPLASM|EXTRACELLULAR/i), its = [], at = null;
   if (nb) for (var dy of [nb[3] + 6, nb[3] + 14, -nb[3] - 6]) for (var dx of [0, -nb[2], nb[2]]) {
     if (its.some(function (t) { return /^Place name/.test(t); })) break;
-    if (await page.$('.m2-cx')) { await page.keyboard.press('Escape'); await page.waitForTimeout(100); }
-    await page.mouse.click(nb[0] + dx, nb[1] + dy, { button: 'right' }); await page.waitForTimeout(400);
+    if (await page.$('.m2-cx')) { await page.keyboard.press('Escape'); await settle(page, 100); }
+    await page.mouse.click(nb[0] + dx, nb[1] + dy, { button: 'right' }); await settle(page, 400);
     its = await menu(page); at = [nb[0] + dx, nb[1] + dy];
   }
   var place = its.some(function (t) { return /^Place name/.test(t); });
@@ -58,14 +59,14 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
   ok('1. ... no place listed in the menu itself', !its.some(function (t) { return /^(Name at|Top |Bottom |Middle |Centre$)/.test(t); }), JSON.stringify(its));
   if (place) {
     var t0 = await text(page);
-    await page.click('.m2-cx button:has-text("Place name")'); await page.waitForTimeout(500);
+    await page.click('.m2-cx button:has-text("Place name")'); await settle(page, 500);
     var list = await page.$$eval('.m2-ci button', function (l) { return l.map(function (x) { return [x.textContent.trim(), x.disabled]; }); }).catch(function () { return []; });
     ok('1. ... its places beside the menu, the one it is in greyed', list.length >= 2 && list.filter(function (q) { return q[1]; }).length === 1, JSON.stringify(list));
     var to = list.filter(function (q) { return !q[1]; })[0];
-    if (to) await page.click('.m2-ci button:has-text("' + to[0] + '")'); await page.waitForTimeout(1500);
+    if (to) await page.click('.m2-ci button:has-text("' + to[0] + '")'); await settle(page, 1500);
     var t1 = await text(page);
     ok('1. ... ' + (to ? to[0] : 'a place') + ' changes the file', t1 !== t0);
-    await page.keyboard.press('ControlOrMeta+z'); await page.waitForTimeout(1500);
+    await page.keyboard.press('ControlOrMeta+z'); await settle(page, 1500);
     ok('1. ... Cmd+Z takes it back', (await text(page)) === t0);
   }
   ok('1. no script error', !page.errs.length, page.errs.slice(0, 3).join(' | '));
@@ -78,14 +79,14 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
   ok('2. a compartment\'s drawn name on the CellDesigner map', !!cb);
   if (cb) {
     var c0 = await text(page);
-    await page.mouse.click(cb[0], cb[1]); await page.waitForTimeout(600);   // the compartment selected first (a drag on the name of one not selected moves the map)
+    await page.mouse.click(cb[0], cb[1]); await settle(page, 600);   // the compartment selected first (a drag on the name of one not selected moves the map)
     await page.mouse.move(cb[0], cb[1]); await page.mouse.down();
-    for (var s = 1; s <= 10; s++) { await page.mouse.move(cb[0] + s * 40, cb[1] + s * 25); await page.waitForTimeout(30); }
-    await page.mouse.up(); await page.waitForTimeout(1500);
+    for (var s = 1; s <= 10; s++) { await page.mouse.move(cb[0] + s * 40, cb[1] + s * 25); await settle(page, 30); }
+    await page.mouse.up(); await settle(page, 1500);
     var c1 = await text(page);
     var l0 = c0.split(/(?=<)/), l1 = c1.split(/(?=<)/), diff = l1.filter(function (l, i) { return l !== l0[i]; });
     ok('2. CellDesigner: the name dragged by itself moves the name only', c1 !== c0 && l0.length === l1.length && diff.every(function (l) { return /namePoint/.test(l); }), diff.slice(0, 3).join(' ').slice(0, 300));
-    await page.keyboard.press('ControlOrMeta+z'); await page.waitForTimeout(1500);
+    await page.keyboard.press('ControlOrMeta+z'); await settle(page, 1500);
     ok('2. ... Cmd+Z takes it back', (await text(page)) === c0);
   }
   ok('2. no script error', !page.errs.length, page.errs.slice(0, 3).join(' | '));

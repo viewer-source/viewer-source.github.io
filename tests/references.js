@@ -6,6 +6,7 @@
 // references; undo puts each file back byte for byte. Nothing is saved (no token). No script error.
 //   node tests/references.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
@@ -24,23 +25,23 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin button[data-make="' + mark + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   };
   var nodeAt = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); };
   var lineAt = function (id) { return page.evaluate(function (id) {
     var all = []; document.querySelectorAll('#m2-img [data-e="' + id + '"]').forEach(function (g) { all.push(g); g.querySelectorAll('*').forEach(function (c) { all.push(c); }); });
     var q = all.filter(function (x) { return x.getTotalLength; }).sort(function (u, v) { return v.getTotalLength() - u.getTotalLength(); })[0], pt = q.getPointAtLength(q.getTotalLength() / 2), m = q.getScreenCTM();
     return [m.a * pt.x + m.c * pt.y + m.e, m.b * pt.x + m.d * pt.y + m.f]; }, id); };
-  var click = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(700); };
-  var rows = async function () { var m = await page.$('.m2-ed-pmore'); if (m && (await m.getAttribute('aria-expanded')) === 'false') { await m.click(); await page.waitForTimeout(300); } return rows0(); };   // a folded list opened first
+  var click = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click(P[0], P[1]); await settle(page, 700); };
+  var rows = async function () { var m = await page.$('.m2-ed-pmore'); if (m && (await m.getAttribute('aria-expanded')) === 'false') { await m.click(); await settle(page, 300); } return rows0(); };   // a folded list opened first
   var rows0 = function () { return page.$$eval('.m2-ed-prefs', function (l) {
     var t = l[0]; if (!t || t.hidden || t.closest('[hidden]')) return null;
     return { title: t.querySelector('.m2-ed-prefh th[colspan]').firstChild.textContent, items: Array.from(t.querySelectorAll('.m2-ed-prefl tr')).map(function (r) { return r.querySelector('th').textContent + ' ' + r.querySelector('.m2-ed-ppicname').textContent + (r.querySelector('.m2-ed-px') ? ' x' : ''); }),
       say: (function () { var l = window.m2Messages ? window.m2Messages.list() : []; return l.length ? l[l.length - 1].text : ''; })(), box: t.querySelector('.m2-ed-pin').value }; }); };
-  var plus = async function () { if (await page.$eval('.m2-ed-padd', function (r) { return r.hidden; })) { await page.click('.m2-ed-pplus'); await page.waitForTimeout(200); } };   // the row to add opened by the + by the heading
-  var paste = async function (v) { await plus(); await page.fill('.m2-ed-pin', v); await page.press('.m2-ed-pin', 'Enter'); await page.waitForTimeout(1200); };
-  var cross = async function (k) { await page.click('.m2-ed-px[data-key="' + k + '"]'); await page.waitForTimeout(1200); };
-  var undo = async function () { await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); };
+  var plus = async function () { if (await page.$eval('.m2-ed-padd', function (r) { return r.hidden; })) { await page.click('.m2-ed-pplus'); await settle(page, 200); } };   // the row to add opened by the + by the heading
+  var paste = async function (v) { await plus(); await page.fill('.m2-ed-pin', v); await page.press('.m2-ed-pin', 'Enter'); await settle(page, 1200); };
+  var cross = async function (k) { await page.click('.m2-ed-px[data-key="' + k + '"]'); await settle(page, 1200); };
+  var undo = async function () { await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await settle(page, 1200); };
   var es = function () { return page.$$eval('#m2-img [data-e]', function (l) { return Array.from(new Set(l.map(function (x) { return x.getAttribute('data-e'); }))); }); };
   var PASTE = '19461003\nPMID: 23332764, https://doi.org/10.1038/nature08124; notanid';
 

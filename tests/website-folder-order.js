@@ -9,6 +9,7 @@
 //   No script error.
 //   node tests/website-folder-order.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
+var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -85,7 +86,7 @@ var page0 = function (title, order, extra, group) { return '---\ntitle: "' + tit
     return page;
   };
   var page = await mk();
-  var load = async function (h, keep) { if (!keep) start(); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await page.waitForTimeout(6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-group[data-group="Fold A"]', { state: 'visible', timeout: 30000 }); };
+  var load = async function (h, keep) { if (!keep) start(); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await idle(page, 6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-group[data-group="Fold A"]', { state: 'visible', timeout: 30000 }); };
   var heads = function () { return page.$$eval('#m2-list .m2-group[data-group^="Fold "]', function (l) { return l.map(function (b) { return b.getAttribute('data-group'); }); }); };
   var ord = function (i) { var x = (D.files['maps/' + W[i] + '.md'] || '').match(/^order: *(-?\d+)/m); return x ? +x[1] : null; };
   var ords = function () { return [0, 1, 2, 3].map(ord).join(); };
@@ -100,7 +101,7 @@ var page0 = function (title, order, extra, group) { return '---\ntitle: "' + tit
     await page.mouse.up(); await page.keyboard.up('Shift');
     return line > 0;
   };
-  var settle = async function (ms) { await page.waitForTimeout(ms || 5000); };
+  var settle = async function (ms) { await idle(page, ms || 5000); };
   await load(P[0]);
   ok('the Website headings Fold A, B, C', (await heads()).join() === 'Fold A,Fold B,Fold C', (await heads()).join());
   // 1

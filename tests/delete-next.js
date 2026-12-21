@@ -12,6 +12,7 @@
 // --local: the editor and the viewer of the working tree routed into the live page (the page's changes since REV,
 // default HEAD; build the editor first), as tests/deleted.js
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process'), SL = require('./lib/site-list.js');
 require('./lib/show-hidden.js');
 var clip = require('./lib/clip.js');
@@ -43,19 +44,19 @@ function viewerHunks() {
     });
   }
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
-  var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await page.waitForTimeout(300); await page.click('.m2-cx button:text-is("' + item + '")'); await page.waitForTimeout(1500); };
+  var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 1500); };
   var hash = function () { return page.evaluate(function () { var h = decodeURIComponent(location.hash.slice(1)); return h.replace(/^[a-z0-9]+\//, ''); }); };
   var lit = function () { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c ? c.dataset.id + (c.classList.contains('m2-binned') ? ' binned' : '') : ''; }); };
   var head = function () { return page.$eval('#m2-list .m2-bin', function (h) { return h.textContent + (h.classList.contains('m2-shut') ? ' shut' : ' open'); }).catch(function () { return ''; }); };
   var shut = function () { return page.$$eval('#m2-list .m2-group:not(.m2-bin)', function (l) { return l.map(function (h) { return h.dataset.group + (h.classList.contains('m2-shut') ? ':shut' : ':open'); }).join('|'); }); };
   var rowsOf = function (g) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (b) { return (b.getAttribute('data-group') || '') === g; }).map(function (b) { return b.dataset.id; }); }, g); };
   var groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (b) { return b.getAttribute('data-group') || ''; }); };
-  var fold = async function (g) { await page.$eval('#m2-list .m2-group[data-group="' + g + '"] .m2-gx', function (a) { a.click(); }); await page.waitForTimeout(500); };
-  var choose = async function (id) { if (!(await page.$('#m2-list .m2-map.m2-on[data-id="' + id + '"]'))) await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await page.waitForTimeout(1500); };   // a click on the map already shown would open its name field
-  var made = async function () { await page.keyboard.press('Escape'); await page.waitForTimeout(300); if (await page.$('.m2-editing')) { await page.keyboard.press('e'); await page.waitForTimeout(1500); } await list(); return hash(); };
+  var fold = async function (g) { await page.$eval('#m2-list .m2-group[data-group="' + g + '"] .m2-gx', function (a) { a.click(); }); await settle(page, 500); };
+  var choose = async function (id) { if (!(await page.$('#m2-list .m2-map.m2-on[data-id="' + id + '"]'))) await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await settle(page, 1500); };   // a click on the map already shown would open its name field
+  var made = async function () { await page.keyboard.press('Escape'); await settle(page, 300); if (await page.$('.m2-editing')) { await page.keyboard.press('e'); await settle(page, 1500); } await list(); return hash(); };
 
   await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
-  await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000);
   await list();
 
   // 1. a map in a closed group
@@ -65,7 +66,7 @@ function viewerHunks() {
   await choose(k1);
   await fold(g1); var before1 = await shut();
   ok('1. its group closed', before1.indexOf(g1 + ':shut') >= 0, before1);
-  await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(2500);
+  await page.keyboard.press(mod + '+Delete'); await settle(page, 2500);
   ok('1. the next map of its group shown', (await lit()) === want1, want1 + ' ' + (await lit()));
   ok('1. its group opened to show that map\'s row, every other group as before', (await shut()) === before1.replace(g1 + ':shut', g1 + ':open'), before1 + ' -> ' + (await shut()));
   var tint = await page.$eval('#m2-list .m2-bin', function (h) { return getComputedStyle(h).animationName; }).catch(function () { return 'none'; });
@@ -79,13 +80,13 @@ function viewerHunks() {
   await choose(k2);
   var open2 = await shut();
   ok('2. another group open', /:open/.test(open2), open2);
-  await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(2500);
+  await page.keyboard.press(mod + '+Delete'); await settle(page, 2500);
   ok('2. the map stays shown', (await hash()) === k2, await hash());
   ok('2. Deleted opened, its row lit there', /open$/.test(await head()) && (await lit()) === k2 + ' binned', (await head()) + ' | ' + (await lit()));
   ok('2. no group opened or closed', (await shut()) === open2, open2 + ' -> ' + (await shut()));
 
   // 3. Cmd+Z
-  await page.keyboard.press(mod + '+z'); await page.waitForTimeout(2500);
+  await page.keyboard.press(mod + '+z'); await settle(page, 2500);
   ok('3. Cmd+Z: the map back outside any group, shown', (await rowsOf('')).indexOf(k2) >= 0 && (await hash()) === k2 && (await lit()) === k2, (await rowsOf('')).join(',') + ' ' + (await hash()));
 
   ok('no script error', !errs.length, errs.join(' | '));

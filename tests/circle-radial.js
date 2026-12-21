@@ -11,6 +11,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/circle-radial.js [base address] [viewer folder: its editor served in place of the page's] --data=<the site's data, cloned>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var dataArg = process.argv.find(function (a) { return /^--data=/.test(a); }), data = dataArg ? dataArg.slice(7) : null;
@@ -36,7 +37,7 @@ if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('atp') >= 0; }, null, { timeout: 60000 });
-  await page.waitForTimeout(2500);
+  await settle(page, 2500);
   // map units to the screen, from the circle's ring
   var M = await page.evaluate(function () {
     var c = window.m2EditCircles().filter(function (q) { return q.m.indexOf('p1') >= 0; })[0], r0 = document.querySelector('#m2-img [data-n="p1"]').getBoundingClientRect(), P = [r0.left + r0.width / 2, r0.top + r0.height / 2], best = null;
@@ -59,8 +60,8 @@ if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.
   var drag = async function (from, to, alt) {
     if (alt) await page.keyboard.down('Alt');
     await page.mouse.move(from[0], from[1]); await page.mouse.down();
-    for (var k = 1; k <= 20; k++) { await page.mouse.move(from[0] + (to[0] - from[0]) * k / 20, from[1] + (to[1] - from[1]) * k / 20); await page.waitForTimeout(25); }
-    await page.waitForTimeout(250);
+    for (var k = 1; k <= 20; k++) { await page.mouse.move(from[0] + (to[0] - from[0]) * k / 20, from[1] + (to[1] - from[1]) * k / 20); await settle(page, 25); }
+    await settle(page, 250);
     var lines = await page.evaluate(function () {
       var out = [];
       document.querySelectorAll('#m2-edit-layer .m2-ed-snapline').forEach(function (e) {   // each path's two ends on the screen
@@ -72,11 +73,11 @@ if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.
     seen = lines;
     await page.mouse.up();
     if (alt) await page.keyboard.up('Alt');
-    await page.waitForTimeout(1200);
+    await settle(page, 1200);
     return lines;
   };
   var seen = [];
-  var click = async function (p) { await page.mouse.click(p[0], p[1]); await page.waitForTimeout(400); };
+  var click = async function (p) { await page.mouse.click(p[0], p[1]); await settle(page, 400); };
   var R = M.r;
   // 1. MTHFR onto the process's radial line
   var p2 = await box('p2'), u2 = unit(C, p2), m0 = await cen('mthfr');

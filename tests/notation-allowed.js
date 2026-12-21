@@ -3,6 +3,7 @@
 // Display ticks or the older Generic choice kept (their keys let go on loading).
 //   node tests/notation-allowed.js [base address] [map id]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 (async function () {
@@ -16,7 +17,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
   if (!both) { await b.close(); process.exit(1); }
   // the picture shown: its text, as the page shows it (a blob with a style put in, or the drawing as built)
   async function picture() {
-    await page.waitForTimeout(2500);
+    await settle(page, 2500);
     return page.evaluate(async function () {
       var im = Array.prototype.filter.call(document.querySelectorAll('img'), function (i) { return i.naturalWidth > 200 && i.getBoundingClientRect().width > 100; })[0];
       if (!im) return null;
@@ -29,7 +30,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
   var p = await picture();
   ok('drawn as the file says, former ticks kept or not (no style put in)', p && !p.blob && /class="sbgn-association"|class="sbgn-dissociation"/.test(p.text) && /class="sbgn-clone"/.test(p.text));
   ok('the former keys let go', (await page.evaluate(function () { return ['atlas-hide-binding', 'atlas-hide-clones', 'atlas-sbgn-shapes'].map(function (k) { return localStorage.getItem(k); }).join(); })) === ',,');
-  await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(600);
+  await page.click('.m2-ri[data-win="set"]'); await settle(page, 600);
   ok('Settings, Display: no tick for them', await page.evaluate(function () { return !document.getElementById('m2-set-binding') && !document.getElementById('m2-set-clones') && !/as processes|Hide clone markers/.test(document.getElementById('m2-setwin').textContent); }));
   ok('no page errors', !errs.length, errs.slice(0, 3));
   console.log(bad ? bad + ' failed' : 'all ok');

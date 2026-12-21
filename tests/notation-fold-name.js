@@ -9,6 +9,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/notation-fold-name.js [base address]
 var { chromium } = require('playwright');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/';
 (async function () {
@@ -22,21 +23,21 @@ var base = argv[0] || 'https://viewer-source.github.io/';
   var word = function () { return page.evaluate(function () {
     var r = ['psbgn', 'pcdc', 'pstrict', 'pbind', 'pclone', 'psites'].map(function (c) { var e = document.querySelector('#m2-editwin .m2-ed-' + c), i = e && e.querySelector('input[type="checkbox"]'); return c + ':' + (!e || e.hidden ? '-' : (i.checked ? 1 : 0)); }).join(' ');
     return document.querySelector('#m2-editwin .m2-ed-pfoldv').textContent + (window.DBG ? '  [' + r + ']' : ''); }); };
-  var tick = async function (cls) { await page.click('#m2-editwin ' + cls + ' input[type="checkbox"]'); await page.waitForTimeout(1000); };
+  var tick = async function (cls) { await page.click('#m2-editwin ' + cls + ' input[type="checkbox"]'); await settle(page, 1000); };
   var shown = function (cls) { return page.evaluate(function (cls) { var e = document.querySelector('#m2-editwin ' + cls); return !!e && !e.hidden && !!e.getClientRects().length; }, cls); };
-  var undo = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); };
+  var undo = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await settle(page, 1200); };
   var id = await OM.resolve(page, base, 'colour-glycolysis-sbgn'); await OM.byAddress(page, base, id);
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   var ready = function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && !!window.sbgn_edit; };
   if (!(await page.evaluate(ready))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(ready, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+  await page.waitForFunction(ready, null, { timeout: 60000 }); await settle(page, 2500);
   ok('1. Default', (await word()).split('  ')[0] === 'Default', await word());
   await tick('.m2-ed-pbind');
   ok('2. Association ticked: Custom', (await word()).split('  ')[0] === 'Custom', await word());
   await undo();
   ok('2. undone: Default', (await word()).split('  ')[0] === 'Default', await word());
   await page.evaluate(function () { var s = document.getElementById('m2-set-within'); s.value = 'All allowed'; s.dispatchEvent(new Event('change')); });
-  await page.waitForTimeout(800);
+  await settle(page, 800);
   ok('3. Settings on All allowed: the map\u2019s own ticks (Custom)', (await word()).split('  ')[0] === 'Custom', await word());
   await tick('.m2-ed-pbind'); await tick('.m2-ed-pclone');
   if (await shown('.m2-ed-psites') && !(await page.evaluate(function () { return document.querySelector('#m2-editwin .m2-ed-psites input').checked; }))) await tick('.m2-ed-psites');

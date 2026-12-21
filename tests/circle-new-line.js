@@ -9,6 +9,7 @@
 //   node tests/circle-new-line.js [base address] [viewer folder: its editor and converter served in place of the page's]
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var CX = 400, CY = 300, R = 112, H = 10, ANG = +(process.argv.find(function (a) { return /^--angle=/.test(a); }) || '--angle=-90').slice(8), MW = +(process.argv.find(function (a) { return /^--w=/.test(a); }) || '--w=40').slice(4);
@@ -37,7 +38,7 @@ var MAP = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="production"]', { state: 'visible', timeout: 30000 });
-  await page.waitForTimeout(2500);
+  await settle(page, 2500);
   var text = function () { return page.evaluate(function () { return window.m2EditNow().ed || window.m2EditNow().text; }); };
   var circ = function () { return page.evaluate(function () { return window.m2EditCircles(); }); };
   var at = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
@@ -52,11 +53,11 @@ var MAP = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/
   var arcs = function (t) { var m, out = []; var re = /<arc [^>]*id="([^"]+)"/g; while ((m = re.exec(t))) out.push(m[1]); return out; };
   var ports = function (t) { var g = /<glyph [^>]*id="p1"[\s\S]*?<\/glyph>/.exec(t)[0], m, out = [], re = /<port [^>]*x="([-\d.]+)" y="([-\d.]+)"/g; while ((m = re.exec(g))) out.push([+m[1], +m[2]]); return out; };
   var draw = async function (kind, from, to) {
-    await page.click('#m2-editwin button[data-make="' + kind + '"]'); await page.waitForTimeout(300);
+    await page.click('#m2-editwin button[data-make="' + kind + '"]'); await settle(page, 300);
     var A = await at(from), B = await at(to);
     await page.mouse.move(A[0], A[1]); await page.mouse.down(); await page.mouse.move((A[0] + B[0]) / 2 + 20, (A[1] + B[1]) / 2 - 20, { steps: 8 });
-    await page.mouse.move(B[0] + 3, B[1] + 2, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(1800);
-    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    await page.mouse.move(B[0] + 3, B[1] + 2, { steps: 8 }); await page.mouse.up(); await settle(page, 1800);
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await settle(page, 300);
   };
   var t0 = await text(), a0 = arcs(t0);
   ok('0. opened: p1 and m1 members', JSON.stringify(((await circ())[0] || {}).m) === '["p1","m1"]', JSON.stringify(await circ()));
@@ -80,7 +81,7 @@ var MAP = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/
   ok('3. a line to a glyph off the circle: drawn, the members kept', n3.length === 1 && c3.m.indexOf('p1') >= 0 && c3.m.indexOf('m1') >= 0 && c3.m.indexOf('m2') < 0, JSON.stringify([n3, c3.m]));
   if (n3.length) { var r3 = await onRing(n3[0], 0.5); ok('3. that line not along the circle', !r3.ok, r3.why); }
   // 4.
-  for (var u = 0; u < 3; u++) { await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+z'); await page.waitForTimeout(900); }
+  for (var u = 0; u < 3; u++) { await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+z'); await settle(page, 900); }
   var t4 = await text(), c4 = (await circ())[0] || { m: [] };
   ok('4. three undos: no new line, the process a member again', arcs(t4).length === a0.length && c4.m.indexOf('p1') >= 0, JSON.stringify([arcs(t4), c4.m]));
   // 5. a process pulled from the palette and dropped 8 px (on screen) outside the circle at 35 degrees past the right
@@ -89,7 +90,7 @@ var MAP = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/
     var before = await page.evaluate(function () { return window.m2EditNow().text.match(/id="glyph_\d+"/g) || []; });
     var s0 = await page.$eval('#m2-editwin button[data-make="' + sign + '"]', function (q) { var r = q.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
     var rr = ringS[2] + out, X = ringS[0] + rr * Math.cos(deg * Math.PI / 180), Y = ringS[1] + rr * Math.sin(deg * Math.PI / 180);
-    await page.mouse.move(s0[0], s0[1]); await page.mouse.down(); await page.mouse.move(700, 450, { steps: 6 }); await page.mouse.move(X, Y, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(1500);
+    await page.mouse.move(s0[0], s0[1]); await page.mouse.down(); await page.mouse.move(700, 450, { steps: 6 }); await page.mouse.move(X, Y, { steps: 10 }); await page.mouse.up(); await settle(page, 1500);
     await page.keyboard.press('Escape');
     var now = await page.evaluate(function () { return window.m2EditNow().text.match(/id="glyph_\d+"/g) || []; });
     return (now.filter(function (x) { return before.indexOf(x) < 0; })[0] || '').replace(/^id="|"$/g, '');
@@ -106,8 +107,8 @@ var MAP = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/
     // 6. dragged 60 px outward without Shift: held on the circle
     var Q = await at(P5), u = [Math.cos(a5), Math.sin(a5)];
     await page.mouse.move(Q[0], Q[1]); await page.mouse.down();
-    for (var k6 = 1; k6 <= 10; k6++) { await page.mouse.move(Q[0] + u[0] * 6 * k6, Q[1] + u[1] * 6 * k6); await page.waitForTimeout(30); }
-    await page.mouse.up(); await page.waitForTimeout(1500);
+    for (var k6 = 1; k6 <= 10; k6++) { await page.mouse.move(Q[0] + u[0] * 6 * k6, Q[1] + u[1] * 6 * k6); await settle(page, 30); }
+    await page.mouse.up(); await settle(page, 1500);
     var c6 = (await circ())[0] || { m: [] }, b6 = bboxOf(await text(), P5), off6 = b6 ? Math.abs(Math.hypot(b6[0] + b6[2] / 2 - CX, b6[1] + b6[3] / 2 - CY) - Math.sqrt(R * R - 100)) : 99;
     ok('6. dragged outward without Shift: still a member, on the circle (' + off6.toFixed(2) + ')', c6.m.indexOf(P5) >= 0 && off6 <= 0.5, JSON.stringify(c6.m));
   }

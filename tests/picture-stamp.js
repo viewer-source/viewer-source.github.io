@@ -7,6 +7,7 @@
 //   node tests/picture-stamp.js [base address] [map files ...] [--local] [--data=<clone of the data repository>]
 // --local: the working tree's editor and renderers routed into the live page.
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, data = (args.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7);
 args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = args[0] && /^https?:/.test(args[0]) ? args.shift() : 'https://viewer-source.github.io/';
@@ -49,10 +50,10 @@ var files = args.length ? args : [path.join(data, 'maps', 'test-srebp-celldesign
     await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' });
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', copy);
     await page.waitForFunction(function () { return location.hash.indexOf('#mine') === 0; }, null, { polling: 200 });
-    await page.waitForTimeout(3000);
+    await settle(page, 3000);
     await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') !== null; }, null, { polling: 100 });
-    await page.waitForTimeout(2000);
+    await settle(page, 2000);
     var s = await page.evaluate(function () {
       var p = document.getElementById('m2-img');
       var stamp = p && p.getAttribute('data-drawn'), now = [window.yrender && window.yrender.version(), window.cdrender && window.cdrender.version()];

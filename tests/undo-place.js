@@ -5,6 +5,7 @@
 // No token: with one the list shows Website and GitHub as tabs, and the Website tab offers no New folder.
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/edit-reload.js).
 var mapAddr = require('./lib/map-id.js');
+var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -41,29 +42,29 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
     });
   }
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : null; }); };
-  var waitEdit = async function () { await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(1500); };
-  var settle = async function () { await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500); };
-  var key = async function (redo) { await page.keyboard.press(redo ? 'Control+Shift+KeyZ' : 'Control+KeyZ'); await page.waitForTimeout(1500); };
-  var btn = async function (redo) { await page.click(redo ? '#m2-ed-redo' : '#m2-ed-undo'); await page.waitForTimeout(1500); };
+  var waitEdit = async function () { await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await idle(page, 1500); };
+  var settle = async function () { await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await idle(page, 2500); };
+  var key = async function (redo) { await page.keyboard.press(redo ? 'Control+Shift+KeyZ' : 'Control+KeyZ'); await idle(page, 1500); };
+  var btn = async function (redo) { await page.click(redo ? '#m2-ed-redo' : '#m2-ed-undo'); await idle(page, 1500); };
   var groups = function () { return page.$$eval('#m2-list .m2-group', function (l) { return l.map(function (x) { return x.textContent; }).join('|'); }); };
   var hasGroup = async function () { return (await groups()).indexOf('Place test group') >= 0; };
-  var onMap = async function () { await page.mouse.click(1000, 860); await page.waitForTimeout(300); };   // empty map space, the last press on the map
+  var onMap = async function () { await page.mouse.click(1000, 860); await idle(page, 300); };   // empty map space, the last press on the map
   var inList = async function () {   // a press in the list that changes nothing: on the first group heading's name (the list fills its column, no empty room under the rows)
-    await page.$eval('#m2-list', function (l) { l.scrollTop = 0; }); await page.waitForTimeout(200);
+    await page.$eval('#m2-list', function (l) { l.scrollTop = 0; }); await idle(page, 200);
     var h = await (await page.$('#m2-list .m2-group:not(.m2-link-group)')).boundingBox();
-    await page.mouse.click(h.x + 40, h.y + h.height / 2); await page.waitForTimeout(300);
+    await page.mouse.click(h.x + 40, h.y + h.height / 2); await idle(page, 300);
   };
 
   var pickNode = async function () {
     var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 450 && r.top > 120 && r.right < 1050 && r.bottom < 800) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });
-    await page.mouse.click(c[0], c[1]); await page.waitForTimeout(400);
+    await page.mouse.click(c[0], c[1]); await idle(page, 400);
   };
-  var move = async function () { await page.keyboard.press('Escape'); await pickNode(); for (var i = 0; i < 3; i++) { await page.keyboard.press('Shift+ArrowRight'); await page.waitForTimeout(120); } await page.waitForTimeout(1500); };
+  var move = async function () { await page.keyboard.press('Escape'); await pickNode(); for (var i = 0; i < 3; i++) { await page.keyboard.press('Shift+ArrowRight'); await idle(page, 120); } await idle(page, 1500); };
   var addGroup = async function () {
     await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
     var ag = await page.$('.m2-cx button:text-is("New folder")');
     if (!ag) return false;
-    await ag.click(); await page.waitForTimeout(500); await page.keyboard.type('Place test group'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
+    await ag.click(); await idle(page, 500); await page.keyboard.type('Place test group'); await page.keyboard.press('Enter'); await idle(page, 1500);
     return hasGroup();
   };
 

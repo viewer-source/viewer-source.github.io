@@ -8,6 +8,7 @@
 //   node tests/repack-bottom.js [base address] --data=<clone of the data repository>   (Testing Glycolysis from its test set, added as a person adds a file)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=webkit or firefox: the same test in another engine
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
@@ -20,8 +21,8 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   var open = async function (h) {
     var id = await OM.resolve(page, base, h);
     await page.goto('about:blank'); await OM.byAddress(page, base, id); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
-    await page.waitForTimeout(2500); if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(4000);
+    await settle(page, 2500); if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
+    await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await settle(page, 4000);
   };
   var repackAll = async function () {   // the map's right-click menu on empty map space
     var P = await page.evaluate(function () {
@@ -29,9 +30,9 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
       for (var y = v.top + 40; y < v.bottom - 40; y += 11) for (var x = v.left + 40; x < v.right - 300; x += 11) if (!rs.some(function (r) { return x > r.left - 8 && x < r.right + 8 && y > r.top - 8 && y < r.bottom + 8; })) return [x, y];
       return null;
     });
-    await page.keyboard.press('Escape'); await page.mouse.click(P[0], P[1], { button: 'right' }); await page.waitForTimeout(400);
+    await page.keyboard.press('Escape'); await page.mouse.click(P[0], P[1], { button: 'right' }); await settle(page, 400);
     var has = await page.$('.m2-cx button:text-is("Repack all complexes")');
-    if (has) { await has.click(); await page.waitForTimeout(3000); }
+    if (has) { await has.click(); await settle(page, 3000); }
     return !!has;
   };
   // the complexes in the file: [id, name, box, members [[id, box, is complex]], label box]
@@ -79,7 +80,7 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
     } else console.log('      testing-glycolysis-sbgn ' + c[0] + ' (no name): ' + g + ' under its lowest member');
   });
   cf.forEach(function (c) { under(c).forEach(function (q) { ok('testing-glycolysis-sbgn ' + c[0] + ': the member under the complex ' + q[0] + ' 8 under it in the file (its unit of information\'s top)', Math.abs(q[1] - 8) <= 0.6, q[1]); }); });
-  await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(2000);
+  await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await settle(page, 2000);
   ok('testing-glycolysis-sbgn: one undo, the file as it was', (await now()) === t0);
 
   // CellDesigner
@@ -93,7 +94,7 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
     var g = r2(bottomGap(c));
     ok('test-glycolysis-celldesigner ' + c[0] + ': 20 under what its members draw', Math.abs(g - 20) <= 0.6, g);
   });
-  await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(2000);
+  await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await settle(page, 2000);
   ok('test-glycolysis-celldesigner: one undo, the file as it was', (await now()) === c0);
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();

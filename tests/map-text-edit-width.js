@@ -3,6 +3,7 @@
 // GitHub played by the script.
 //   node tests/map-text-edit-width.js <base address> <clone of the site's data repository> [--local]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var data = process.argv[3], local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -68,21 +69,21 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-info-side', 'right'); localStorage.setItem('atlas-map-text', 'window'); });
   var id = process.env.MAP || 'test-glycolysis-sbgn';
   await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
-  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 2500);
   var box = function () { return page.evaluate(function () { var g = document.querySelector('.m2'), w = document.getElementById('m2-textwin').getBoundingClientRect(), v = document.getElementById('m2-view').getBoundingClientRect();
     return { open: document.getElementById('m2-textwin').classList.contains('m2-open'), right: g.classList.contains('m2-edit-right'), editing: g.classList.contains('m2-win-edit'), l: Math.round(w.left), r: Math.round(w.right), vl: Math.round(v.left), vr: Math.round(v.right) }; }); };
-  var openText = async function () { if (!(await box()).open) { await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(500); } };
+  var openText = async function () { if (!(await box()).open) { await page.click('#m2-rail .m2-ri[data-win="text"]'); await settle(page, 500); } };
   await openText();
   var off = await box();
   ok('Edit off: the text window open, the Edit panel set on the right', off.open && off.right && !off.editing, JSON.stringify(off));
-  await page.click('.m2-ri[data-win="edit"]'); await waitEdit(); await page.waitForTimeout(1500);
+  await page.click('.m2-ri[data-win="edit"]'); await waitEdit(); await settle(page, 1500);
   await openText();
   var on = await box();
   ok('Edit on: the panel open on the right', on.editing && on.open, JSON.stringify(on));
   ok('the same width with Edit on and off', Math.abs((on.r - on.l) - (off.r - off.l)) <= 1, JSON.stringify([off, on]));
   ok('the same place with Edit on and off', Math.abs(on.l - off.l) <= 1 && Math.abs(on.r - off.r) <= 1, JSON.stringify([off, on]));
   ok('Edit on: at most 16 px past the map\'s right side, so the panel stays free', on.r <= on.vr + 16, JSON.stringify(on));
-  await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(1500);
+  await page.click('.m2-ri[data-win="edit"]'); await settle(page, 1500);
   await openText();
   var off2 = await box();
   ok('Edit off again: the same width', !off2.editing && Math.abs((off2.r - off2.l) - (off.r - off.l)) <= 1, JSON.stringify(off2));

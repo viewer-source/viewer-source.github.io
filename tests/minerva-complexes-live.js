@@ -5,6 +5,7 @@
 //   node tests/minerva-complexes-live.js <clone of the data repository> [base address] [--local]
 // --local: the editor of the working tree routed into the live page.
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), clip = require('./lib/clip.js'), MSG = require('./lib/messages.js');
 var data = process.argv[2], base = process.argv[3] && process.argv[3][0] !== '-' ? process.argv[3] : 'https://viewer-source.github.io/';
@@ -21,7 +22,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await page.reload({ waitUntil: 'load' });
-  await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   var row = function (n) { return page.evaluate(function (n) { var r = Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)'), function (x) { return x.textContent.trim().indexOf(n) === 0; })[0]; return r ? r.dataset.id : null; }, n); };
   var add = async function (f) {
@@ -29,16 +30,16 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     var ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
     await (await ch).setFiles([{ name: f, mimeType: 'application/xml', buffer: fs.readFileSync(path.join(P, f)) }]);
     var n = f.replace(/\.sbgn$/, '');
-    for (var s = 0; s < 60 && !(await row(n)); s++) await page.waitForTimeout(1000);
+    for (var s = 0; s < 60 && !(await row(n)); s++) await settle(page, 1000);
     return row(n);
   };
   var download = async function (id) {
     await mark();
-    await page.click('#m2-list .m2-map[data-id="' + id + '"]', { button: 'right' }); await page.waitForTimeout(400);
+    await page.click('#m2-list .m2-map[data-id="' + id + '"]', { button: 'right' }); await settle(page, 400);
     var dl = page.waitForEvent('download', { timeout: 120000 }).catch(function () { return null; });
     await page.click('.m2-cx button:text-is("Download as MINERVA zip")');
     var d = await dl, f = d ? path.join(tmp, d.suggestedFilename()) : null; if (d) await d.saveAs(f);
-    await page.waitForTimeout(1500); await hear();
+    await settle(page, 1500); await hear();
     return { file: f, said: said.join(' | ') };
   };
   var cx = await add('aux-cxm.sbgn');

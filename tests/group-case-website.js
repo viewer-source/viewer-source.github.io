@@ -10,6 +10,7 @@
 //   5. The GitHub tab: the groups in the order they had before the rename. No script error.
 //   node tests/group-case-website.js [base address]   (PAGE=<built page>: served in place of the site's root page)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), fs = require('fs');
 var Q = '?style=site-and-my-maps', base = process.argv[2] || 'https://viewer-source.github.io/';
@@ -50,25 +51,25 @@ var page0 = function (title, g, pn) { return '---\ntitle: "' + title + '"\ntopic
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-space', 'site'); localStorage.setItem('atlas-show-hidden', '1'); });
   await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + PNS[0]), { waitUntil: 'load' });
   await page.waitForSelector('#m2-list .m2-map[data-id="' + PNS[1] + '"]', { state: 'attached', timeout: 30000 }).catch(function () {});
-  await page.waitForTimeout(3000);
-  if (!(await page.$('#m2-list .m2-map[data-id="' + PNS[1] + '"]:visible'))) { await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800); }
+  await settle(page, 3000);
+  if (!(await page.$('#m2-list .m2-map[data-id="' + PNS[1] + '"]:visible'))) { await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800); }
   var H = function (g) { return '#m2-list .m2-group[data-group="' + g + '"]'; };
   var rows = function () { return page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id + '@' + x.dataset.group; }).filter(function (s) { return /^casetest-pub/.test(s); }).join(' '); }); };
   var heads = function () { return page.$$eval('#m2-list .m2-group[data-group]', function (l) { return l.map(function (x) { return x.dataset.group; }).filter(function (g) { return /^case test$/i.test(g); }).join(' | '); }); };
   var under = function (g) { return PNS.map(function (pn) { return pn + '@' + g; }).join(' '); };
   var order = function () { return page.$$eval('#m2-list .m2-group[data-group]', function (l) { return l.map(function (x) { return x.dataset.group.toLowerCase(); }).join(' | '); }); };
-  var tab = async function (sp) { await page.click('#m2-list .m2-space-sw button[data-space="' + sp + '"]'); await page.waitForTimeout(2000); };
+  var tab = async function (sp) { await page.click('#m2-list .m2-space-sw button[data-space="' + sp + '"]'); await settle(page, 2000); };
   await tab('mine'); var ghBefore = await order(); await tab('site');
   // 1
   var before = await rows(), gBefore = await order();
   ok('1. one heading ' + G0, (await heads()) === G0, await heads());
   ok('1. three rows under it', before === under(G0), before);
   // 2
-  var name = async function (g) { await page.click(H(g), { button: 'right' }); await page.waitForTimeout(400); await page.evaluate(function () { var x = Array.prototype.filter.call(document.querySelectorAll('.m2-cx button'), function (b) { return b.firstChild && b.firstChild.textContent.trim() === 'Rename folder'; })[0]; if (x) x.click(); }); await page.waitForTimeout(800); return page.$('#m2-list input.m2-group-edit'); };   // Rename folder on its menu (renaming by the menu only)
+  var name = async function (g) { await page.click(H(g), { button: 'right' }); await settle(page, 400); await page.evaluate(function () { var x = Array.prototype.filter.call(document.querySelectorAll('.m2-cx button'), function (b) { return b.firstChild && b.firstChild.textContent.trim() === 'Rename folder'; })[0]; if (x) x.click(); }); await settle(page, 800); return page.$('#m2-list input.m2-group-edit'); };   // Rename folder on its menu (renaming by the menu only)
   var f = await name(G0);
   ok('2. the name field open', !!f);
   if (f) { await page.keyboard.press('Meta+A'); await page.keyboard.press('Control+A'); await page.keyboard.type(G1); }
-  await page.click('#m2-list .m2-map[data-id="' + PNS[1] + '"]'); await page.waitForTimeout(3000);
+  await page.click('#m2-list .m2-map[data-id="' + PNS[1] + '"]'); await settle(page, 3000);
   var after = await rows();
   ok('2. one heading ' + G1, (await heads()) === G1, await heads());
   ok('2. the three rows under it', after === under(G1), after);
@@ -76,11 +77,11 @@ var page0 = function (title, g, pn) { return '---\ntitle: "' + title + '"\ntopic
   ok('2. every page given ' + G1, pages.every(function (g) { return g === G1; }), pages.join(', '));
   // 3
   var items = [];
-  if (await page.$(H(G1))) { await page.click(H(G1), { button: 'right' }); await page.waitForTimeout(400); items = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.firstChild ? x.firstChild.textContent.trim() : ''; }); }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); }
+  if (await page.$(H(G1))) { await page.click(H(G1), { button: 'right' }); await settle(page, 400); items = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.firstChild ? x.firstChild.textContent.trim() : ''; }); }); await page.keyboard.press('Escape'); await settle(page, 300); }
   ok('3. Rename folder in the heading\'s menu', items.indexOf('Rename folder') >= 0, items.join(' | '));
   var f2 = (await page.$(H(G1))) && await name(G1);
   ok('3. Rename folder opens the name field again', !!f2);
-  if (f2) { await page.keyboard.press('Escape'); await page.waitForTimeout(500); }
+  if (f2) { await page.keyboard.press('Escape'); await settle(page, 500); }
   // 4
   var gAfter = await order();
   ok('4. the groups in the same order', gAfter === gBefore, gBefore + ' / ' + gAfter);

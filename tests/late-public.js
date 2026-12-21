@@ -6,6 +6,7 @@
 //   No script error.
 //   node tests/late-public.js [base address]   (PAGE=<built page>: served in place of the site's root page)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), fs = require('fs');
 var Q = '?style=site-and-my-maps', base = process.argv[2] || 'https://viewer-source.github.io/';
@@ -43,7 +44,7 @@ var IDS = ['latetest-a', 'latetest-b', 'latetest-c'], PNS = ['latetest-pub-a', '
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-space', 'site'); });
   await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + PNS[0]), { waitUntil: 'load' });
   await page.waitForFunction(function () { return window.__V && (window.__V.publicVersions || []).length >= 2; }, null, { timeout: 30000 }).catch(function () {});
-  await page.waitForTimeout(2000);
+  await settle(page, 2000);
   var pvs = function () { return page.evaluate(function () { return (window.__V.publicVersions || []).map(function (m) { return m.id; }).filter(function (id) { return /^latetest/.test(id); }).sort().join(' '); }); };
   var rows = function () { return page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }).filter(function (id) { return /^latetest-pub/.test(id); }).sort().join(' '); }); };
   ok('1. two public versions', (await pvs()) === PNS.slice(0, 2).join(' '), await pvs());
@@ -52,7 +53,7 @@ var IDS = ['latetest-a', 'latetest-b', 'latetest-c'], PNS = ['latetest-pub-a', '
     var V = window.__V, l = V.siteList.filter(function (m) { return m.priv; }).map(function (m) { return m.id === a[0] ? Object.assign({}, m, { publicName: a[1], publishedAt: a[2], tag: 'public' }) : m; });
     V.setPrivate(l);
   }, [IDS[2], PNS[2], C0]);
-  await page.waitForTimeout(1500);
+  await settle(page, 1500);
   ok('2. three public versions, none lost', (await pvs()) === PNS.join(' '), await pvs());
   ok('2. three rows in Website', (await rows()) === PNS.join(' '), await rows());
   ok('no script error', !errs.length, errs.join(' | '));

@@ -5,6 +5,7 @@
 // editing, no token (the move kept as a draft in this browser).
 //   node tests/af-leave-view.js [base address] [--local] [map id]   (--local: the working tree's editor and renderers routed in)
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), OM = require('./lib/open-map.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = args[0] || 'https://viewer-source.github.io/', id = args[1] || 'egfr-signalling-redrawn', here = path.join(__dirname, '..');
 (async function () {
@@ -32,17 +33,17 @@ var base = args[0] || 'https://viewer-source.github.io/', id = args[1] || 'egfr-
         return (t.match(/ data-act=/g) || []).length;
       });
     };
-    await page.waitForTimeout(2500);
+    await settle(page, 2500);
     var before = await acts();
     ok(look + ': view mode before editing draws the activities in SBGN\'s look', before > 0, before + ' marked');
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, s.id, { timeout: 60000 }); await page.waitForTimeout(1500);
-    if (look === 'rn') { await page.evaluate(function () { var r = document.querySelector('.m2-ed-plook [data-look="rn"]'); if (r) r.click(); }); await page.waitForTimeout(1500); }
+    await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, s.id, { timeout: 60000 }); await settle(page, 1500);
+    if (look === 'rn') { await page.evaluate(function () { var r = document.querySelector('.m2-ed-plook [data-look="rn"]'); if (r) r.click(); }); await settle(page, 1500); }
     var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1050 && r.bottom < 850 && (document.elementFromPoint(x, y) || {}).id === 'm2-view') return [x, y]; } return null; });
-    if (c) { await page.mouse.click(c[0], c[1]); await page.waitForTimeout(400); await page.keyboard.press('Shift+ArrowRight'); await page.waitForTimeout(1500); }
+    if (c) { await page.mouse.click(c[0], c[1]); await settle(page, 400); await page.keyboard.press('Shift+ArrowRight'); await settle(page, 1500); }
     ok(look + ': a node moved in the editor', !!c);
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(2500);
+    await page.waitForFunction(function () { return !(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await settle(page, 2500);
     var after = await acts();
     if (look === 'sbgn') ok('sbgn: view mode after leaving draws the activities in SBGN\'s look, as before editing', after === before, after + ' marked, ' + before + ' before');
     else ok('rn: view mode after leaving draws the entities, as the Reduced notation view drew them (the file turned)', after === 0, after + ' marked, ' + before + ' before');

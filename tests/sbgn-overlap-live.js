@@ -3,6 +3,7 @@
 // from the process at both centres (0, 0), as drawn: its start not moved (tests/sbgn-overlap-end.js on the writer alone).
 //   node tests/sbgn-overlap-live.js [base address, default https://viewer-source.github.io/] [--local]
 var fs = require('fs'), os = require('os'), path = require('path'), here = path.join(__dirname, '..');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var base = args[0] || 'https://viewer-source.github.io/';
 var RB = require('./lib/readback.js'), DP = require('@xmldom/xmldom').DOMParser;
@@ -36,17 +37,17 @@ function off(g, id) {
   await page.goto(base, { waitUntil: 'networkidle' });
   await page.setInputFiles('input[type=file][accept*=".sbgn"]', f);
   await page.waitForFunction(function () { return location.hash.indexOf('#mine') === 0; });
-  await page.waitForTimeout(1500); await page.keyboard.press('e');
-  await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }); await page.waitForTimeout(1500);
+  await settle(page, 1500); await page.keyboard.press('e');
+  await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }); await settle(page, 1500);
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var t0 = await text();
   var r = await page.evaluate(function () { var e = document.querySelector('#m2-img [data-n="b"]'); if (!e) return null; var q = e.getBoundingClientRect(); return [q.left, q.top, q.width, q.height]; });
   ok('B on the page', !!r);
   if (r) {
     var k = r[2] / 41, at = [r[0] + r[2] / 2, r[1] + r[3] / 2];   // screen pixels per map unit, from B's width
-    await page.mouse.click(at[0], at[1]); await page.waitForTimeout(400);
+    await page.mouse.click(at[0], at[1]); await settle(page, 400);
     await page.mouse.move(at[0], at[1]); await page.mouse.down();
-    for (var j = 1; j <= 12; j++) { await page.mouse.move(at[0] + 12 * k * j / 12, at[1] + 33 * k * j / 12); await page.waitForTimeout(25); }
+    for (var j = 1; j <= 12; j++) { await page.mouse.move(at[0] + 12 * k * j / 12, at[1] + 33 * k * j / 12); await settle(page, 25); }
     await page.mouse.up();
     await page.waitForFunction(function (n) { return window.m2EditNow().text !== n; }, t0, { polling: 300, timeout: 30000 }).catch(function () {});
     var t1 = await text(), bb = (/<glyph[^>]*id="b"[\s\S]*?<bbox ([^>]*)>/.exec(t1) || [])[1] || '';

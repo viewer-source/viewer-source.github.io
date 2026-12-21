@@ -17,3 +17,16 @@ keys-back.js	before ba76852	stale	waits 30 s for Settings' theme list (#m2-set-t
 build-lag.js	before ba76852	stale	Cut and Paste's paste (lib/clip.js pasteAt) waits 30 s for a right click on the list's folder heading and stops; red with the fixed waits and with settle alike	2026-12-21
 clip-select.js	before ba76852	fault	the paste does not select what it pasted (redo does) on CellDesigner and SBGN-ML maps; red with the fixed waits and with settle alike; untraced	2026-12-21
 graphml-delete.js	before ba76852	fault	Layout editing: Delete is in a node's menu and the Delete key deletes, the test expects neither; red with the fixed waits and with settle alike; stale or fault untraced	2026-12-21
+circle-random.js	before ba76852	fault	with the fixed waits stopped by its 10 min limit (217 tries), and on the glucose map alone an open of the file times out after 220 tries; with settle the whole run reached try 377 and found Make a circle on a loop of glucose metabolism leaving two members off the new circle (right click on reactionVertex_170825_2627); untraced	2026-12-21
+palette-style.js	before ba76852	stale	reads the text of a palette element that is no longer there (line 41, null textContent); red with the fixed waits and with settle alike	2026-12-21
+mirror-guides.js	before ba76852	stale	copies maps/proposal-urea-cycle.sbgn from the data repository, which has no such file now; red with the fixed waits and with settle alike	2026-12-21
+repack-bottom.js	before ba76852	fault	testing-glycolysis-sbgn: a complex member 8 under the complex in the file where the test wants it at its unit of information's top (10); red with the fixed waits and with settle alike	2026-12-21
+list-fold-still.js	before ba76852	fault	a heading at the list's end (CaSQ models) moves 250 px at each click, and the blank holding the closed group at the end stays once scrolled up; red with the fixed waits and with settle alike	2026-12-21
+delete-escape.js	before ba76852	fault	no species and line in view on its map (sa_n1_n0 null), then a null read; red with the fixed waits and with settle alike	2026-12-21
+circle-ring-radial.js	before ba76852	fault	1. NAD+ on the crossing 9.57 px along, the radial line not shown; red with the fixed waits and with settle alike	2026-12-21
+palette-size.js	before ba76852	fault	the palette not as wide as the icon row (2 checks); red with the fixed waits and with settle alike	2026-12-21
+af-view-turn.js	before ba76852	stale	asks for egfr-signalling-redrawn, not listed on the site (open-map.js stops it)	2026-12-21
+af-leave-view.js	before ba76852	stale	asks for egfr-signalling-redrawn, not listed on the site (open-map.js stops it)	2026-12-21
+antenna-binding.js	before ba76852	stale	asks for neuromuscular-junction, not listed on the site (open-map.js stops it)	2026-12-21
+notation-ticks.js	before ba76852	stale	asks for mapk-cascade-orthogonal, not listed on the site (open-map.js stops it)	2026-12-21
+sbml-live.js	before ba76852	stale	stops at once: its SBML maps are not listed on the site (the group SBML is drawn only with publish: all)	2026-12-21

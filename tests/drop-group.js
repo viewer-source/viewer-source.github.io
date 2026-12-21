@@ -13,6 +13,7 @@
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first; REV the
 // release the live page is, default HEAD).
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -41,7 +42,7 @@ function viewerHunks() {
     });
   }
   var open = async function () {
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000);
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
     await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   };
@@ -81,14 +82,14 @@ function viewerHunks() {
   ok('1. dropped on the heading: the map in that group', a && a.group === G, JSON.stringify(a));
   var m4 = await marks();
   ok('4. the marks gone at the drop', !m4.lit.length && !m4.top.length, JSON.stringify(m4));
-  await page.waitForTimeout(1500);
+  await settle(page, 1500);
   await drag('#m2-list .m2-map[data-group="' + G + '"]', 0, 'x.xml', true);
   var m2 = await marks();
   ok('2. over a map row of the group: the whole group lit', m2.lit.join() === 'H:' + G + ',M:' + G, JSON.stringify(m2));
   await drag('#m2-list .m2-map[data-group="' + G + '"]', 0, 'drop-b.xml');
   var bb = await rowOf('drop-b');
   ok('2. dropped on a map row: in the group, after its last map', bb && bb.group === G && (await groupNames(G)).join() === 'drop-a,drop-b', JSON.stringify(await groupNames(G)));
-  await page.waitForTimeout(1500);
+  await settle(page, 1500);
   var siteG = await page.$$eval('#m2-list .m2-group[data-group]:not(.m2-mine):not(.m2-link-group)', function (l) { return l.length ? l[0].dataset.group : null; });
   var siteRow = '#m2-list .m2-map:not(.m2-mine)[data-group="' + (siteG || '') + '"]';
   await drag(siteRow, 0, 'x.xml', true);
@@ -102,8 +103,8 @@ function viewerHunks() {
   await drag(siteRow, 0, 'drop-c.xml');
   var c = await rowOf('drop-c');
   ok('3. dropped on a website group, no token: the map in no group', c && c.group === '', JSON.stringify(c));
-  await page.waitForTimeout(1500);
-  await page.click(H, { button: 'right' }); await page.waitForTimeout(300);
+  await settle(page, 1500);
+  await page.click(H, { button: 'right' }); await settle(page, 300);
   var chooser = page.waitForEvent('filechooser');
   await page.click('.m2-cx button:text-is("Add map from file")');
   await (await chooser).setFiles([{ name: 'pick-d.xml', mimeType: 'text/xml', buffer: Buffer.from(MAP) }]);
@@ -115,7 +116,7 @@ function viewerHunks() {
   S.listing = [];   // maps/ on GitHub: none of the owner's yet
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   await page.reload({ waitUntil: 'load' }); await open();
-  var tab = async function (sp) { var t = await page.$('.m2-space-sw [data-space="' + sp + '"][aria-pressed="false"]'); if (t) { await t.click(); await page.waitForTimeout(1500); } };
+  var tab = async function (sp) { var t = await page.$('.m2-space-sw [data-space="' + sp + '"][aria-pressed="false"]'); if (t) { await t.click(); await settle(page, 1500); } };
   await tab('site');
   await page.waitForSelector('#m2-list .m2-group[data-group]:not(.m2-mine):not(.m2-link-group)', { timeout: 30000 }).catch(function () {});
   siteG = await page.$$eval('#m2-list .m2-group[data-group]:not(.m2-mine):not(.m2-link-group)', function (l) { return l.length ? l[0].dataset.group : null; });
@@ -125,19 +126,19 @@ function viewerHunks() {
   ok('6. with a token, over a website group: that group lit', !!siteG && m6.lit.length > 1 && m6.lit.every(function (x) { return x.slice(2) === siteG; }) && m6.lit[0] === 'H:' + siteG, siteG + ' ' + JSON.stringify(m6));
   await drag(siteRow, 0, 'drop-e.xml');
   await page.waitForFunction(function () { return !document.querySelector('#m2-list .m2-wait'); }, null, { timeout: 30000 }).catch(function () {});
-  await page.waitForTimeout(2000);
+  await settle(page, 2000);
   var pg = Object.keys(S.files).filter(function (p) { return /^maps\/drop-e[^/]*\.md$/.test(p); }).map(function (p) { return S.files[p]; })[0] || '';
   var orders = (S.site || []).filter(function (m) { return m.group === siteG; }).map(function (m) { return m.order || 0; });
   var ord = +((pg.match(/order: (\d+)/) || [])[1]);
   ok('6. dropped there: its page names the group, its order after the group\'s last', pg.indexOf('group: "' + siteG + '"') >= 0 && ord > Math.max.apply(null, orders.concat([0])), JSON.stringify(pg) + ' ' + orders.join());
-  await page.waitForTimeout(1500); await tab('mine');
+  await settle(page, 1500); await tab('mine');
   await page.waitForSelector('#m2-list .m2-map[data-group="' + G + '"]', { timeout: 30000 }).catch(function () {});
   await drag('#m2-list .m2-map[data-group="' + G + '"]', 0, 'x.xml', true);
   var m7 = await marks();
   ok('6. with a token, in GitHub, over a map of a group: that group lit', m7.lit[0] === 'H:' + G && m7.lit.length > 1 && m7.lit.every(function (x) { return x.slice(2) === G; }), JSON.stringify(m7));
   await drag('#m2-list .m2-map[data-group="' + G + '"]', 0, 'drop-f.xml');
   await page.waitForFunction(function () { return !document.querySelector('#m2-list .m2-wait'); }, null, { timeout: 30000 }).catch(function () {});
-  await page.waitForTimeout(2000);
+  await settle(page, 2000);
   var pf = Object.keys(S.files).filter(function (p) { return /^maps\/drop-f[^/]*\.md$/.test(p); }).map(function (p) { return S.files[p]; })[0] || '';
   ok('6. dropped there: its page names the group', pf.indexOf('group: "' + G + '"') >= 0, JSON.stringify(pf));
   ok('no message boxes', !said.length, JSON.stringify(said));

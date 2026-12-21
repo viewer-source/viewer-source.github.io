@@ -4,6 +4,7 @@
 // --local: the viewer of the working tree routed into the live page (the page's changes since REV, default HEAD;
 // build the editor first)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
 var url = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -35,21 +36,21 @@ function viewerHunks() {
       return { top: box.scrollTop, y: on ? Math.round(on.getBoundingClientRect().top - box.getBoundingClientRect().top) : null, name: on && on.textContent.trim() };
     });
   };
-  await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-on', { timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-on', { timeout: 30000 }); await settle(page, 1500);
   // the shown map near the list's top
   await page.evaluate(function () { var box = document.getElementById('m2-list'), on = box.querySelector('.m2-on'); box.scrollTop += on.getBoundingClientRect().top - box.getBoundingClientRect().top - 40; });
-  await page.waitForTimeout(300);
+  await settle(page, 300);
   var a = await where();
-  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-on', { timeout: 30000 }); await page.waitForTimeout(2500);
+  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-on', { timeout: 30000 }); await settle(page, 2500);
   var c = await where();
   ok('the list kept over a reload', Math.abs(a.top - c.top) <= 2 && Math.abs(a.y - c.y) <= 2, JSON.stringify(a) + ' -> ' + JSON.stringify(c));
   // a new visit (not a reload) still shows the map in view as before
-  await page.goto('about:blank'); await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-on', { timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.goto('about:blank'); await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-on', { timeout: 30000 }); await settle(page, 1500);
   var d = await where(), h = await page.evaluate(function () { return document.getElementById('m2-list').clientHeight; });
   ok('a new visit: the shown map in sight', d.y >= 0 && d.y < h, JSON.stringify(d));
   // after the reload, arrow keys move on as before (the list follows the map again)
-  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-on', { timeout: 30000 }); await page.waitForTimeout(1500);
-  for (var k = 0; k < 12; k++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(120); }
+  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-on', { timeout: 30000 }); await settle(page, 1500);
+  for (var k = 0; k < 12; k++) { await page.keyboard.press('ArrowDown'); await settle(page, 120); }
   var e = await where();
   ok('arrow keys after a reload: the map stays in sight', e.y >= 0 && e.y < h, JSON.stringify(e));
   ok('no page errors', !errs.length, errs.join(' | '));

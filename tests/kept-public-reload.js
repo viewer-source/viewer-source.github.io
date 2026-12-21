@@ -11,6 +11,7 @@
 // The build's picture is served with PFKFB2 red, as before the save; no GitHub token.
 //   node tests/kept-public-reload.js [base address]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var ADDR = '#hw4gvp/glycolysis', OWN = 'glycolysis-2-celldesigner', PUB = 'glycolysis', MARK = '#0a7b3e';
@@ -35,7 +36,7 @@ var ADDR = '#hw4gvp/glycolysis', OWN = 'glycolysis-2-celldesigner', PUB = 'glyco
     var seen = [];
     page.goto(await mapAddr.url(base + ADDR)).catch(function () {});
     for (var i = 0; i < 100; i++) {
-      await page.waitForTimeout(30);
+      await settle(page, 30);
       var s = await page.evaluate(async function () {
         var i = document.getElementById('m2-img');
         if (!i || i.style.visibility === 'hidden' || !i.getBoundingClientRect().width) return null;

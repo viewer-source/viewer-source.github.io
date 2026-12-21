@@ -15,6 +15,7 @@
 //      stays; undone.
 //   node tests/minerva-nested.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
+var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), zlib = require('zlib'), clip = require('./lib/clip.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -40,7 +41,7 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { said.push(d.message()); d.accept().catch(function () {}); });
   if (local) { var ed = require('./editor-now.js')(here); await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); }); }
-  var wait = function (t) { return page.waitForTimeout(t || 800); };
+  var wait = function (t) { return idle(page, t || 800); };
   var ready = async function () {
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await wait(3000);
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');

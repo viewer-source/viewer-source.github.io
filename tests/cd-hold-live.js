@@ -11,6 +11,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/cd-hold-live.js [base address] [viewer folder: its editor, renderers and page served in place of the site's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 (async function () {
@@ -43,17 +44,17 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     var id = await OM.resolve(page, base, ref); await OM.byAddress(page, base, id);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && !!window.sbgn_edit; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && !!window.sbgn_edit; }, null, { timeout: 60000 }); await settle(page, 2500);
   };
   var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   // the map as GraphML (an SBGN-ML file read as the editor reads it), for sbgn_edit's own measures
   var G = function () { return page.evaluate(function () { var s = window.m2EditState(), t = null; Object.keys(s).forEach(function (k) { if (s[k] && typeof s[k].text === 'string') t = s[k].text; }); return t; }); };
-  var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(400);
+  var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await settle(page, 400);
     if (process.env.SHOT) await page.screenshot({ path: path.join(require('os').tmpdir(), 'bead-menu-' + Date.now() + '.png') });
     return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return [x.textContent.replace(/[⌘].*$|Ctrl\+.*$/, '').trim(), x.disabled]; }); }); };
   var has = function (m, label) { return m.some(function (q) { return q[0] === label && !q[1]; }); };
-  var click = async function (label) { await page.click('.m2-cx >> text="' + label + '"'); await page.waitForTimeout(1500); };
-  var undo = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
+  var click = async function (label) { await page.click('.m2-cx >> text="' + label + '"'); await settle(page, 1500); };
+  var undo = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await settle(page, 1500); };
   // a node's centre in map units, from the GraphML, and on screen by the drawing's transform
   var centre = function (g, id) { return page.evaluate(function (a) {
     var d = new DOMParser().parseFromString(a[0], 'text/xml'), r = null;
@@ -73,19 +74,19 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   var at = function (r, f) { return [r.A[0] + f * (r.B[0] - r.A[0]), r.A[1] + f * (r.B[1] - r.A[1])]; };
   var slide = async function (from, to, by) {   // the reaction selected by a click on its square (by: on that point of its line), then the square dragged
     await page.keyboard.press('Escape');
-    by = by || from; await page.mouse.click(by[0], by[1]); await page.waitForTimeout(400);
+    by = by || from; await page.mouse.click(by[0], by[1]); await settle(page, 400);
     await page.mouse.move(from[0], from[1]); await page.mouse.down();
     var mid = null;
     for (var k = 1; k <= 8; k++) {
       await page.mouse.move(from[0] + (to[0] - from[0]) * k / 8, from[1] + (to[1] - from[1]) * k / 8);
-      if (k === 6) { await page.waitForTimeout(200); mid = await page.evaluate(function () {   // the lit square drawn during the drag
+      if (k === 6) { await settle(page, 200); mid = await page.evaluate(function () {   // the lit square drawn during the drag
         var r = document.querySelector('#m2-img .m2-ed-copy.m2-ed-blue rect'); if (!r) return null; var b = r.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); }
     }
-    await page.mouse.up(); await page.waitForTimeout(2500);
+    await page.mouse.up(); await settle(page, 2500);
     return { mid: mid, want: [from[0] + (to[0] - from[0]) * 6 / 8, from[1] + (to[1] - from[1]) * 6 / 8] };
   };
   var follows = function (m) { return !!m.mid && Math.hypot(m.mid[0] - m.want[0], m.mid[1] - m.want[1]) < 4; };
-  var undo = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
+  var undo = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await settle(page, 1500); };
   var RID = 're105', ref = 'asthmamap-mast-cell-celldesigner';
 
   var t0, r0, g0, s0;
@@ -105,7 +106,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   var t2 = await now(), r2 = R(t2);
   ok('slid to the middle: no edit point on the run', r2.held === 0 && Math.abs(r2.f - 0.5) < 0.01, JSON.stringify(r2));
   await page.keyboard.press('Escape');
-  await page.mouse.click((await toScreen(at(r2, 0.3)))[0], (await toScreen(at(r2, 0.3)))[1], { button: 'right' }); await page.waitForTimeout(400);
+  await page.mouse.click((await toScreen(at(r2, 0.3)))[0], (await toScreen(at(r2, 0.3)))[1], { button: 'right' }); await settle(page, 400);
   var m = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
   ok('no Add bend point on the run', m.length > 0 && !m.some(function (x) { return /^Add bend point/.test(x); }), JSON.stringify(m));
   await page.keyboard.press('Escape');
@@ -120,13 +121,13 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   var fw = keysBy.slice().sort(function (a, b2) { return b2[1] - a[1]; })[0], bw = keysBy.slice().sort(function (a, b2) { return a[1] - b2[1]; })[0];
   var way = r0.f < 0.5 ? fw : bw, sgn = way[1] > 0 ? 1 : -1;   // towards the run's middle and past it
   var hash0 = await page.evaluate(function () { return location.hash; });
-  await page.keyboard.press('Escape'); s0 = await toScreen(r0.sq); await page.mouse.click(s0[0], s0[1]); await page.waitForTimeout(400);
-  await page.keyboard.press('Shift+' + way[0]); await page.waitForTimeout(150); await page.keyboard.press('Shift+' + way[0]); await page.waitForTimeout(150); await page.keyboard.press(way[0]); await page.waitForTimeout(2500);
+  await page.keyboard.press('Escape'); s0 = await toScreen(r0.sq); await page.mouse.click(s0[0], s0[1]); await settle(page, 400);
+  await page.keyboard.press('Shift+' + way[0]); await settle(page, 150); await page.keyboard.press('Shift+' + way[0]); await settle(page, 150); await page.keyboard.press(way[0]); await settle(page, 2500);
   var tk = await now(), rk = R(tk), moved = (rk.f - r0.f) * len * sgn, mid = Math.abs(r0.f - 0.5) * len;
   ok('arrow keys: the square slid along its run by 21 (two Shift steps and one)', mid > 30 ? Math.abs(moved - 21) < 4.5 : moved > 0, moved.toFixed(2) + ' from ' + (r0.f * len).toFixed(1) + ' of ' + len.toFixed(1));
   ok('arrow keys: the same map', (await page.evaluate(function () { return location.hash; })) === hash0);
   var across = keysBy.slice().sort(function (a, b2) { return Math.abs(a[1]) - Math.abs(b2[1]); })[0];
-  if (Math.abs(across[1]) < 0.3) { await page.keyboard.press(across[0]); await page.waitForTimeout(1500); ok('an arrow across the run moves nothing', (await now()) === tk); }
+  if (Math.abs(across[1]) < 0.3) { await page.keyboard.press(across[0]); await settle(page, 1500); ok('an arrow across the run moves nothing', (await now()) === tk); }
   await undo();
   ok('keys in a row: one undo step back to the file as it was', (await now()) === t0, JSON.stringify(R(await now())));
   // 7. Select all of this kind on the square's right-click: every reaction of its type selected by its main lines

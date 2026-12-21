@@ -16,6 +16,7 @@
 //  11. Delete folder Box: both files in Deleted/, Box gone; undone: back in Box/.
 //   node tests/folder-groups.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');
@@ -31,7 +32,7 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   page.on('pageerror', function (e) { errs.push(e.message); });
   var said = [];   // the editor's tell(), an alert under a test (say.js)
   page.on('dialog', function (d) { said.push(d.message()); d.dismiss().catch(function () {}); });
-  var wait = function (t) { return page.waitForTimeout(t || 600); };
+  var wait = function (t) { return settle(page, t || 600); };
   // the folder's files, every path under it ('.viewer/...' too)
   var disk = function () {
     return page.evaluate(function () {

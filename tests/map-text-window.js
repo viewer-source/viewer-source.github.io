@@ -3,6 +3,7 @@
 // a map is chosen in the list, its text following; the list and the right panel dragged leave its place and width; the choice is kept on reloading, undone by Cmd+Z, and back to Below the map puts them back.
 //   node tests/map-text-window.js [page address]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];
 var NOISE = require('./lib/noise.js');
@@ -15,22 +16,22 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   var load = async function () {
     if (page.url() === 'about:blank') await page.goto(await mapAddr.url(URL0), { waitUntil: 'load' }); else await page.reload({ waitUntil: 'load' });   // a goto to the same address with a hash does not load the page again
     await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.width && document.getElementById('m2-title').textContent; }, null, { timeout: 30000 });
-    await page.waitForTimeout(1500);
+    await settle(page, 1500);
   };
   await load();
   var where = function () { return page.evaluate(function () { return document.getElementById('m2-text').closest('#m2-textwin') ? 'window' : document.getElementById('m2-text').closest('.m2-main') ? 'below' : 'lost'; }); };
   var iShown = function () { return page.$eval('#m2-rail .m2-ri[data-win="text"]', function (e) { return !!e.offsetParent; }); };
-  var openSet = async function () { if (!(await page.$eval('#m2-set-mtext', function (s) { return !!s.offsetParent; }))) { await page.click('#m2-rail .m2-ri[data-win="set"]'); await page.waitForTimeout(300); } };
+  var openSet = async function () { if (!(await page.$eval('#m2-set-mtext', function (s) { return !!s.offsetParent; }))) { await page.click('#m2-rail .m2-ri[data-win="set"]'); await settle(page, 300); } };
   var winOpen = function () { return page.$eval('#m2-textwin', function (e) { return e.classList.contains('m2-open') && e.offsetWidth > 0; }); };
   ok('the default: the text under the map', (await where()) === 'below');
   ok('the default: no (i) among the icons', !(await iShown()));
   await openSet();
   ok('Settings shows Map description, Below the map', (await page.$eval('#m2-set-mtext', function (s) { return s.offsetParent ? s.value : 'hidden'; })) === 'below');
-  await page.selectOption('#m2-set-mtext', 'window'); await page.waitForTimeout(400);
+  await page.selectOption('#m2-set-mtext', 'window'); await settle(page, 400);
   ok('Floating panel: the text moved into the window', (await where()) === 'window');
   ok('Floating panel: the (i) shows among the icons', await iShown());
   ok('Floating panel: the window stays shut until asked', !(await winOpen()));
-  await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(300);
+  await page.click('#m2-rail .m2-ri[data-win="text"]'); await settle(page, 300);
   ok('the (i) opens the window', await winOpen());
   var t = await page.evaluate(function () { return [document.getElementById('m2-title').textContent, document.querySelector('#m2-textwin').getBoundingClientRect().width, document.querySelector('#m2-textwin .m2-tw-box').getBoundingClientRect().width]; });
   ok('the window holds the map\'s name', t[0].length > 0, t[0]);
@@ -43,52 +44,52 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   ok('the icons stay free of it', await page.evaluate(function () { var w = document.getElementById('m2-textwin').getBoundingClientRect().left; return [].every.call(document.querySelectorAll('#m2-rail .m2-ri'), function (b) { return !b.offsetParent || b.getBoundingClientRect().right <= w; }); }));
   ok('nothing greyed behind it', g.bg === 'rgba(0, 0, 0, 0)' || g.bg === 'transparent', g.bg);
   textW = g.tw;
-  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  await page.keyboard.press('Escape'); await settle(page, 200);
   ok('Esc closes it', !(await winOpen()));
-  await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(200);
-  await page.click('#m2-tw-close'); await page.waitForTimeout(200);
+  await page.click('#m2-rail .m2-ri[data-win="text"]'); await settle(page, 200);
+  await page.click('#m2-tw-close'); await settle(page, 200);
   ok('the cross closes it', !(await winOpen()));
-  await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(200);
+  await page.click('#m2-rail .m2-ri[data-win="text"]'); await settle(page, 200);
   var out = await page.evaluate(function () { var r = document.getElementById('m2-rail').getBoundingClientRect(); return [r.left + r.width / 2, r.bottom + 40]; });
-  await page.mouse.click(out[0], out[1]); await page.waitForTimeout(200);
+  await page.mouse.click(out[0], out[1]); await settle(page, 200);
   ok('a press on empty space outside closes it', !(await winOpen()), JSON.stringify(out));
-  await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(200);
-  await page.click('#m2-rail .m2-ri[data-win="set"]'); await page.waitForTimeout(200);
+  await page.click('#m2-rail .m2-ri[data-win="text"]'); await settle(page, 200);
+  await page.click('#m2-rail .m2-ri[data-win="set"]'); await settle(page, 200);
   ok('a press on another icon closes it', !(await winOpen()));
-  await page.click('#m2-rail .m2-ri[data-win="set"]').catch(function () {}); await page.waitForTimeout(200);
-  await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(200);
-  await page.click('#m2-textwin .m2-tw-body'); await page.waitForTimeout(200);
+  await page.click('#m2-rail .m2-ri[data-win="set"]').catch(function () {}); await settle(page, 200);
+  await page.click('#m2-rail .m2-ri[data-win="text"]'); await settle(page, 200);
+  await page.click('#m2-textwin .m2-tw-body'); await settle(page, 200);
   ok('a press inside it keeps it open', await winOpen());
-  await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(200);
+  await page.click('#m2-rail .m2-ri[data-win="text"]'); await settle(page, 200);
   ok('its (i) still closes it', !(await winOpen()));
   var title0 = await page.$eval('#m2-title', function (e) { return e.textContent; });
-  await page.click('#m2-rail .m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(300);
+  await page.click('#m2-rail .m2-ri[data-win="list"]').catch(function () {}); await settle(page, 300);
   await page.evaluate(function () { var items = [].slice.call(document.querySelectorAll('.m2-item')); var o = items.filter(function (x) { return !x.classList.contains('m2-on') && x.offsetParent; })[0]; o && o.click(); });
   await page.waitForFunction(function (t0) { return document.getElementById('m2-title').textContent !== t0; }, title0, { timeout: 30000 }).catch(function () {});
-  if (!(await page.evaluate(function () { return [].some.call(document.querySelectorAll('.m2-item'), function (x) { return !!x.offsetParent; }); }))) { await page.click('#m2-rail .m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(300); }
-  await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(200);
+  if (!(await page.evaluate(function () { return [].some.call(document.querySelectorAll('.m2-item'), function (x) { return !!x.offsetParent; }); }))) { await page.click('#m2-rail .m2-ri[data-win="list"]').catch(function () {}); await settle(page, 300); }
+  await page.click('#m2-rail .m2-ri[data-win="text"]'); await settle(page, 200);
   title0 = await page.$eval('#m2-title', function (e) { return e.textContent; });
   await page.evaluate(function () { var o = [].slice.call(document.querySelectorAll('.m2-item')).filter(function (x) { return !x.classList.contains('m2-on') && x.offsetParent; })[0]; o && o.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); o && o.click(); });
   await page.waitForFunction(function (t0) { return document.getElementById('m2-title').textContent !== t0; }, title0, { timeout: 30000 }).catch(function () {});
   ok('a map chosen in the list with the window open: the window stays open', await winOpen());
   var twAt = function () { return page.evaluate(function () { var r = document.getElementById('m2-textwin').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }); };
   var tw0 = await twAt();
-  await page.evaluate(function () { var g = document.querySelector('.m2'); g.style.setProperty('--m2-list-w', '420px'); g.style.setProperty('--m2-info-w', '360px'); window.dispatchEvent(new Event('resize')); }); await page.waitForTimeout(500);
+  await page.evaluate(function () { var g = document.querySelector('.m2'); g.style.setProperty('--m2-list-w', '420px'); g.style.setProperty('--m2-info-w', '360px'); window.dispatchEvent(new Event('resize')); }); await settle(page, 500);
   var tw1 = await twAt();
   ok('the list and the right panel dragged wider: the window keeps its place and width', Math.abs(tw0[0] - tw1[0]) <= 2 && Math.abs(tw0[1] - tw1[1]) <= 2, JSON.stringify([tw0, tw1]));
-  await page.evaluate(function () { var g = document.querySelector('.m2'); g.style.removeProperty('--m2-list-w'); g.style.removeProperty('--m2-info-w'); window.dispatchEvent(new Event('resize')); }); await page.waitForTimeout(300);
+  await page.evaluate(function () { var g = document.querySelector('.m2'); g.style.removeProperty('--m2-list-w'); g.style.removeProperty('--m2-info-w'); window.dispatchEvent(new Event('resize')); }); await settle(page, 300);
   ok('another map: the window\'s text follows it', (await page.$eval('#m2-title', function (e) { return e.textContent; })) !== title0 && (await where()) === 'window');
   await load();
   ok('kept on reloading: the text in the window, the (i) shown', (await where()) === 'window' && (await iShown()));
   await openSet();
   ok('Settings shows Floating panel after reloading', (await page.$eval('#m2-set-mtext', function (s) { return s.value; })) === 'window');
-  await page.selectOption('#m2-set-mtext', 'below'); await page.waitForTimeout(400);
+  await page.selectOption('#m2-set-mtext', 'below'); await settle(page, 400);
   ok('Below the map again: the text under the map, no (i)', (await where()) === 'below' && !(await iShown()));
   var order = await page.evaluate(function () { var d = document.getElementById('m2-downloads'); return [d.nextElementSibling.id, d.nextElementSibling.nextElementSibling.id, d.nextElementSibling.nextElementSibling.nextElementSibling.id].join(','); });
   var tw0 = await page.$eval('#m2-text', function (e) { var c = getComputedStyle(e); return e.getBoundingClientRect().width * (e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) / e.clientWidth; });
   ok('the text as wide in the window as under the map (inside its padding), less what the screen\'s edge takes', textW <= tw0 + 3 && textW >= tw0 - 60, tw0 + ' under, ' + textW + ' in the window');
   ok('the name, ID and text back in their order after the downloads', order === 'm2-title,m2-mapid,m2-text', order);
-  await page.mouse.click(700, 400); await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await page.waitForTimeout(400);
+  await page.mouse.click(700, 400); await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await settle(page, 400);
   ok('Cmd+Z undoes the choice: back in the window', (await where()) === 'window', await where());
   await page.selectOption('#m2-set-mtext', 'below').catch(function () {});
   await page.evaluate(function () { try { localStorage.removeItem('atlas-map-text'); } catch (e) {} });

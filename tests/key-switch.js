@@ -2,6 +2,7 @@
 // map it was made on, the next map's text untouched (core.js stop, keyFlush). GraphML, whose opening is at once.
 //   node tests/key-switch.js [--local]   (--local: the working tree's editor and renderers routed in)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), here = path.join(__dirname, '..'), editorNow = require('./editor-now.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var local = process.argv.indexOf('--local') > 0, base = 'https://viewer-source.github.io/';
@@ -15,19 +16,19 @@ var local = process.argv.indexOf('--local') > 0, base = 'https://viewer-source.g
   }
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-info-side'); });
-  var on = function (id) { return page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, id, { timeout: 60000 }).then(function () { return page.waitForTimeout(1500); }); };
+  var on = function (id) { return page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, id, { timeout: 60000 }).then(function () { return settle(page, 1500); }); };
   var txt = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
-  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]'); await settle(page, 2500);
   await page.click('.m2-ri[data-win="edit"]'); await on('test-glycolysis-graphml');
   await page.click('.m2-map[data-id="test-glycogen-muscle-graphml"]'); await on('test-glycogen-muscle-graphml');
   var b0 = await txt();
   await page.click('.m2-map[data-id="test-glycolysis-graphml"]'); await on('test-glycolysis-graphml');
   var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1350 && r.bottom < 850) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });
-  await page.mouse.click(c[0], c[1]); await page.waitForTimeout(400);
+  await page.mouse.click(c[0], c[1]); await settle(page, 400);
   var a0 = await txt();
   await page.keyboard.press('Shift+ArrowRight');
   await page.click('.m2-map[data-id="test-glycogen-muscle-graphml"]');   // at once, before the keys' 150 ms settle
-  await on('test-glycogen-muscle-graphml'); await page.waitForTimeout(1500);
+  await on('test-glycogen-muscle-graphml'); await settle(page, 1500);
   var b1 = await txt();
   await page.click('.m2-map[data-id="test-glycolysis-graphml"]'); await on('test-glycolysis-graphml');
   var a1 = await txt();

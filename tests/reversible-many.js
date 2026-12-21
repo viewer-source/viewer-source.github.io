@@ -6,6 +6,7 @@
 // lines, the same tick box both ways and its undo; the right-click of one main line turns both. No script error.
 //   node tests/reversible-many.js [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js'), OM = require('./lib/open-map.js');   // ACLY from the test set (kept-for-tests), added as a person adds a file
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), { DOMParser } = require('@xmldom/xmldom');
 var local = process.argv[2];
@@ -19,20 +20,20 @@ var local = process.argv[2];
   page.on('pageerror', function (e) { errs.push(e.message); });
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
-  var esc = async function () { for (var n = 0; n < 3; n++) { await page.keyboard.press('Escape'); await page.waitForTimeout(60); } };
+  var esc = async function () { for (var n = 0; n < 3; n++) { await page.keyboard.press('Escape'); await settle(page, 60); } };
   var box = function () { return page.evaluate(function () { var f = document.getElementById('m2-ed-rev'), t = f && f.closest('table'); return f && t && !t.hidden && f.offsetParent ? (f.indeterminate ? 'mixed' : f.checked) : null; }); };
-  var undo = async function () { await page.keyboard.press('Control+z'); await page.waitForTimeout(900); };
+  var undo = async function () { await page.keyboard.press('Control+z'); await settle(page, 900); };
   var menuPick = async function (xy, label) {
-    await page.mouse.click(xy[0], xy[1], { button: 'right' }); await page.waitForTimeout(300);
+    await page.mouse.click(xy[0], xy[1], { button: 'right' }); await settle(page, 300);
     var items = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); });
-    if (items.indexOf(label) >= 0) { await page.click('.m2-cx button:text-is("' + label + '")'); await page.waitForTimeout(1000); }
+    if (items.indexOf(label) >= 0) { await page.click('.m2-cx button:text-is("' + label + '")'); await settle(page, 1000); }
     else await esc();
     return items;
   };
   var open = async function (url) {
-    await page.goto(await OM.url(page, url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
+    await page.goto(await OM.url(page, url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 2500);
     if (!(await page.$('#m2-editwin [data-make]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin [data-make]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForSelector('#m2-editwin [data-make]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   };
 
   // SBGN-ML
@@ -56,22 +57,22 @@ var local = process.argv[2];
   var P = cands.procs.filter(function (q) { return arcs(f0, q[0])[0] > 0; }).slice(0, 2);
   ok('two irreversible processes in view', P.length === 2, JSON.stringify(cands.procs.map(function (q) { return q[0]; })));
   if (P.length === 2) {
-    var sel2 = async function () { await esc(); await page.mouse.click(P[0][1][0], P[0][1][1]); await page.keyboard.down('Shift'); await page.mouse.click(P[1][1][0], P[1][1][1]); await page.keyboard.up('Shift'); await page.waitForTimeout(500); };
+    var sel2 = async function () { await esc(); await page.mouse.click(P[0][1][0], P[0][1][1]); await page.keyboard.down('Shift'); await page.mouse.click(P[1][1][0], P[1][1][1]); await page.keyboard.up('Shift'); await settle(page, 500); };
     var revOf = async function () { var f = await sbFile(); return P.map(function (q) { return arcs(f, q[0])[0] === 0; }); };
     await sel2();
     ok('SBGN-ML: two processes selected', JSON.stringify(await page.evaluate(function () { return window.m2EditSel(); })) === JSON.stringify(P.map(function (q) { return q[0]; }).sort()));
     ok('SBGN-ML: Reversible shown, unticked', (await box()) === false, await box());
-    await page.click('#m2-ed-rev'); await page.waitForTimeout(1000);
+    await page.click('#m2-ed-rev'); await settle(page, 1000);
     ok('SBGN-ML: ticked: both reversible, box ticked', JSON.stringify(await revOf()) === '[true,true]' && (await box()) === true, JSON.stringify(await revOf()) + ' ' + (await box()));
     ok('SBGN-ML: both still selected', (await page.evaluate(function () { return window.m2EditSel().length; })) === 2);
     await undo();
     ok('SBGN-ML: one undo: the file as it was', (await now()) === t0);
     // one reversible alone, then both: mixed
-    await esc(); await page.mouse.click(P[0][1][0], P[0][1][1]); await page.waitForTimeout(400);
-    await page.click('#m2-ed-rev'); await page.waitForTimeout(1000);
+    await esc(); await page.mouse.click(P[0][1][0], P[0][1][1]); await settle(page, 400);
+    await page.click('#m2-ed-rev'); await settle(page, 1000);
     await sel2();
     ok('SBGN-ML: one reversible, one not: the box mixed', (await box()) === 'mixed', await box());
-    await page.click('#m2-ed-rev'); await page.waitForTimeout(1000);
+    await page.click('#m2-ed-rev'); await settle(page, 1000);
     ok('SBGN-ML: mixed clicked: both reversible', JSON.stringify(await revOf()) === '[true,true]' && (await box()) === true, JSON.stringify(await revOf()));
     var items = await menuPick(P[1][1], 'Make irreversible');
     ok('SBGN-ML: right-click on one of them, Make irreversible: both irreversible', JSON.stringify(await revOf()) === '[false,false]', items.join('|') + ' ' + JSON.stringify(await revOf()));
@@ -80,7 +81,7 @@ var local = process.argv[2];
     await undo(); await undo();
     ok('SBGN-ML: back to the file as it was', (await now()) === t0);
     if (cands.mol) {
-      await esc(); await page.mouse.click(P[0][1][0], P[0][1][1]); await page.keyboard.down('Shift'); await page.mouse.click(cands.mol[1][0], cands.mol[1][1]); await page.keyboard.up('Shift'); await page.waitForTimeout(500);
+      await esc(); await page.mouse.click(P[0][1][0], P[0][1][1]); await page.keyboard.down('Shift'); await page.mouse.click(cands.mol[1][0], cands.mol[1][1]); await page.keyboard.up('Shift'); await settle(page, 500);
       ok('SBGN-ML: a process and a molecule: no Reversible', (await box()) === null, await box());
     }
   }
@@ -99,11 +100,11 @@ var local = process.argv[2];
   for (var e of mains) { var xy = await lineAt(e); if (xy && !rxRev(c0, e.split('|')[0]) && R.length < 2) R.push([e.split('|')[0], xy]); }
   ok('CellDesigner: two irreversible reactions in view', R.length === 2, mains.join(' '));
   if (R.length === 2) {
-    var cdSel = async function () { await esc(); await page.mouse.click(10, 880); await page.mouse.click(R[0][1][0], R[0][1][1]); await page.keyboard.down('Shift'); await page.mouse.click(R[1][1][0], R[1][1][1]); await page.keyboard.up('Shift'); await page.waitForTimeout(500); };
+    var cdSel = async function () { await esc(); await page.mouse.click(10, 880); await page.mouse.click(R[0][1][0], R[0][1][1]); await page.keyboard.down('Shift'); await page.mouse.click(R[1][1][0], R[1][1][1]); await page.keyboard.up('Shift'); await settle(page, 500); };
     var cdRev = async function () { var t = await now(); return R.map(function (q) { return rxRev(t, q[0]); }); };
     await cdSel();
     ok('CellDesigner: two reactions: Reversible shown, unticked', (await box()) === false, await box());
-    await page.click('#m2-ed-rev'); await page.waitForTimeout(1000);
+    await page.click('#m2-ed-rev'); await settle(page, 1000);
     ok('CellDesigner: ticked: both reversible', JSON.stringify(await cdRev()) === '[true,true]', JSON.stringify(await cdRev()));
     await cdSel();
     ok('CellDesigner: both selected again: ticked', (await box()) === true, await box());

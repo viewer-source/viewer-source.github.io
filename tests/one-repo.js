@@ -9,6 +9,7 @@
 //   No script error.
 //   node tests/one-repo.js [base address] [viewer folder: its editor served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -65,14 +66,14 @@ var FLAG = 'var ONE_REPO = !CLOSED && null === \'one\'';
     await page.goto(await mapAddr.url(base + '#test-acly-graphml'), { waitUntil: 'load' });   // its group (Tests, closed at first) opened by the address
     await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
     await page.reload({ waitUntil: 'load' });
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(4000);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 4000);
     return page;
   };
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var menuOf = async function (page, id) {
-    await list(page); var row = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await page.waitForTimeout(300);
+    await list(page); var row = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await settle(page, 300);
     var l = await page.$$eval('.m2-cx[role="menu"] > *', function (l) { return l.map(function (x) { return x.tagName === 'BUTTON' ? x.textContent.trim() : x.classList.contains('m2-cx-sub') ? x.firstChild.textContent.trim() : '|'; }); });
-    await page.keyboard.press('Escape'); await page.waitForTimeout(200); return l;
+    await page.keyboard.press('Escape'); await settle(page, 200); return l;
   };
   // the site repository: a map of the demo in its own maps/, as a site of one repository keeps it
   var tp = await b.newPage(); await tp.goto(base, { waitUntil: 'load' });
@@ -88,19 +89,19 @@ var FLAG = 'var ONE_REPO = !CLOSED && null === \'one\'';
   ok('2. Rename map and Delete map on a map', ['Rename map', 'Delete map'].every(function (x) { return M.indexOf(x) >= 0; }), M.join(' / '));
   ok('2. no Publish', M.indexOf('Publish') < 0 && M.indexOf('Unpublish') < 0, M.join(' / '));
   // 3. edited: saved into maps/test-acly-graphml.graphml of the site repository
-  await page.click('#m2-list .m2-map[data-id="test-acly-graphml"] .m2-name'); await page.waitForTimeout(2000);
-  await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(5000);
+  await page.click('#m2-list .m2-map[data-id="test-acly-graphml"] .m2-name'); await settle(page, 2000);
+  await page.click('.m2-ri[data-win="edit"]'); await settle(page, 5000);
   puts = [];
   var cv = await page.$('#m2-stage svg, #m2-stage canvas, #m2-map svg'), bb = cv && await cv.boundingBox();
   if (bb) await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
-  await page.keyboard.press('Control+a'); await page.waitForTimeout(300);
-  for (var k = 0; k < 3; k++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100); }
-  await page.waitForTimeout(8000);
+  await page.keyboard.press('Control+a'); await settle(page, 300);
+  for (var k = 0; k < 3; k++) { await page.keyboard.press('ArrowRight'); await settle(page, 100); }
+  await settle(page, 8000);
   ok('3. the move saved into maps/test-acly-graphml.graphml of the site repository', puts.some(function (p) { return p === 'site:PUT:/contents/maps/test-acly-graphml.graphml'; }) && R('site').files['maps/test-acly-graphml.graphml'] !== gml, puts.join());
   ok('3b. no build started by the editor', dispatched === 0, dispatched + ' dispatches');
   // 4. the GitHub card's text
   var sw = await page.$('#m2-ed-gh-off:visible');
-  if (sw) { await sw.click(); await page.waitForTimeout(800); }
+  if (sw) { await sw.click(); await settle(page, 800); }
   var info = await page.$$eval('.m2-ask-i[data-info]', function (l) { return l.map(function (x) { return x.getAttribute('data-info'); }); });
   var said = await page.evaluate(function () { var d = document.querySelector('.m2-ask-now'); return d ? d.parentNode.textContent : ''; });
   var ghInfo = info.filter(function (t) { return /GitHub/.test(t); });

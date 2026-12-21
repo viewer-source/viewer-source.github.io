@@ -8,6 +8,7 @@
 //   node tests/say-free.js [base address] [--local] --data=<clone of the data repository>
 require('./lib/side-left.js');
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var OM = require('./lib/open-map.js');
 var base = args[0] || 'https://viewer-source.github.io/';
@@ -30,7 +31,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function () { return !!document.querySelector('.m2-me-veil.m2-say-free .m2-say'); }, null, { timeout: 60000 }).catch(function () {});
-    await page.waitForTimeout(300);
+    await settle(page, 300);
   };
   console.log('-- 1. the window at the opening');
   await edit();
@@ -38,21 +39,21 @@ var base = args[0] || 'https://viewer-source.github.io/';
   ok('the hidden elements window is there, free', w && /nobody sees them/.test(w.text), w);
   ok('nothing in it focused', w && !w.focused, w);
   console.log('-- 2. Escape; a press on the map');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await page.keyboard.press('Escape'); await settle(page, 300);
   ok('Escape closes it', !(await win()));
   await page.evaluate(function () { sessionStorage.clear(); }); await page.reload({ waitUntil: 'load' });
   await edit();
   ok('opened again in a new visit', !!(await win()));
   var box = await page.evaluate(function () { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.x + 60, r.y + 60]; });
   var got = await page.evaluate(function (p) { var e = document.elementFromPoint(p[0], p[1]); return !!(e && e.closest('#m2-view')); }, box);   // nothing of the window's in the way
-  await page.mouse.click(box[0], box[1]); await page.waitForTimeout(300);
+  await page.mouse.click(box[0], box[1]); await settle(page, 300);
   ok('a press on the map reaches the map', got);
   ok('and closes the window', !(await win()));
   console.log('-- 3. the arrow keys go on to the next map');
   await page.reload({ waitUntil: 'load' }); await edit();
   ok('the window is there', !!(await win()));
   var was = await chosen();
-  await page.keyboard.press('ArrowDown'); await page.waitForTimeout(2500);
+  await page.keyboard.press('ArrowDown'); await settle(page, 2500);
   var now = await chosen();
   ok('ArrowDown shows the next map', now && now !== was, [was, now]);
   ok('the window is gone with the map it spoke of', !(await win()));

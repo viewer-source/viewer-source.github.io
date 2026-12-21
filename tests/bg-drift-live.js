@@ -6,6 +6,7 @@
 // on the shifted map. Before the fix the outline stayed where the map was before the shift and handles missed the image.
 //   node tests/bg-drift-live.js [base address] [--local]   (--local: the editor and renderers of the working tree routed in)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0;
@@ -19,9 +20,9 @@ var SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" heigh
   await page.goto(base, { waitUntil: 'load' }); await page.evaluate(() => { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#test-pdh-celldesigner'), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:COMPARTMENT"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="cd:COMPARTMENT"]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2000);
-  var clear = async () => { while (await page.$('#m2-editwin tr.m2-ed-pbg:not([data-k="bgadd"]) .m2-ed-ppicoff')) { await page.click('#m2-editwin tr.m2-ed-pbg:not([data-k="bgadd"]) .m2-ed-ppicoff'); await page.waitForTimeout(1500); } };
-  var add = async () => { var ch = page.waitForEvent('filechooser'); await page.click('#m2-editwin tr.m2-ed-pbg[data-k="bgadd"] button'); await (await ch).setFiles({ name: 'cell.svg', mimeType: 'image/svg+xml', buffer: SVG }); await page.waitForTimeout(2500); };
+  await page.waitForSelector('#m2-editwin button[data-make="cd:COMPARTMENT"]', { state: 'visible', timeout: 60000 }); await settle(page, 2000);
+  var clear = async () => { while (await page.$('#m2-editwin tr.m2-ed-pbg:not([data-k="bgadd"]) .m2-ed-ppicoff')) { await page.click('#m2-editwin tr.m2-ed-pbg:not([data-k="bgadd"]) .m2-ed-ppicoff'); await settle(page, 1500); } };
+  var add = async () => { var ch = page.waitForEvent('filechooser'); await page.click('#m2-editwin tr.m2-ed-pbg[data-k="bgadd"] button'); await (await ch).setFiles({ name: 'cell.svg', mimeType: 'image/svg+xml', buffer: SVG }); await settle(page, 2500); };
   await clear(); await add();
   var st = async () => page.evaluate(() => {
     var g = document.querySelector('#m2-view .m2-ed-ghost'), gr = g && g.getBoundingClientRect();
@@ -32,9 +33,9 @@ var SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" heigh
   var agree = (s) => s.ghost && s.img && s.ghost.every((v, k) => Math.abs(v - s.img[k]) < 2);
   var text = () => page.evaluate(() => window.m2EditNow().text);
   var same = async () => { var t = await text(), m = /<celldesigner:layerSpeciesAlias x="([^"]*)" y="([^"]*)"[^>]*>[\s\S]*?<celldesigner:bounds x="([^"]*)" y="([^"]*)"/.exec(t); return m && +m[1] === +m[3] && +m[2] === +m[4] ? 'same' : JSON.stringify(m && m.slice(1)); };
-  var drag = async (from, to, during) => { await page.mouse.move(from[0], from[1]); await page.mouse.down(); await page.mouse.move(to[0], to[1], { steps: 10 }); if (during) await during(); await page.mouse.up(); await page.waitForTimeout(2500); };
+  var drag = async (from, to, during) => { await page.mouse.move(from[0], from[1]); await page.mouse.down(); await page.mouse.move(to[0], to[1], { steps: 10 }); if (during) await during(); await page.mouse.up(); await settle(page, 2500); };
   var corner = (s, f) => s.hs.reduce((a, q) => !a || f(q) > f(a) ? q : a, null);
-  var cur = async (p) => { await page.mouse.move(p[0] + 1, p[1] + 1); await page.mouse.move(p[0], p[1]); await page.waitForTimeout(150); return page.evaluate(() => document.getElementById('m2-view').style.cursor); };
+  var cur = async (p) => { await page.mouse.move(p[0] + 1, p[1] + 1); await page.mouse.move(p[0], p[1]); await settle(page, 150); return page.evaluate(() => document.getElementById('m2-view').style.cursor); };
   var s = await st(); ok('added: outline on the image', agree(s), JSON.stringify(s));
   var tl = corner(s, q => -q[0] - q[1]), br = corner(s, q => q[0] + q[1]), tr = corner(s, q => q[0] - q[1]);
   var rm = s.hs.filter(q => Math.abs(q[0] - br[0]) < 2).sort((a, c) => a[1] - c[1])[1], tm = s.hs.filter(q => Math.abs(q[1] - tl[1]) < 2).sort((a, c) => a[0] - c[0])[1];
@@ -60,10 +61,10 @@ var SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" heigh
   await drag(br, [br[0] - 150, br[1] - 100]);
   s = await st(); ok('bottom-right pulled in after the shift: smaller, outline on the image', agree(s) && s.ghost[2] < 700, JSON.stringify(s));
   br = corner(await st(), q => q[0] + q[1]); var tb = await text();
-  await drag(br, [br[0] + 90, br[1] + 60], async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(300); });
+  await drag(br, [br[0] + 90, br[1] + 60], async () => { await page.keyboard.press('Escape'); await settle(page, 300); });
   s = await st(); var im0 = s.img;
-  ok('Esc during a handle drag: nothing written, the image back on its box', (await text()) === tb && !s.ghost && Math.abs(im0[2] - (await (async () => { await page.click('#m2-editwin tr.m2-ed-pbg:not([data-k="bgadd"]) .m2-ed-ppicname'); await page.waitForTimeout(600); return (await st()).ghost[2]; })())) < 2, JSON.stringify(s));
-  await page.keyboard.press('Control+z'); await page.waitForTimeout(2000);
+  ok('Esc during a handle drag: nothing written, the image back on its box', (await text()) === tb && !s.ghost && Math.abs(im0[2] - (await (async () => { await page.click('#m2-editwin tr.m2-ed-pbg:not([data-k="bgadd"]) .m2-ed-ppicname'); await settle(page, 600); return (await st()).ghost[2]; })())) < 2, JSON.stringify(s));
+  await page.keyboard.press('Control+z'); await settle(page, 2000);
   s = await st(); ok('undone: outline on the image', !s.ghost || agree(s), JSON.stringify(s));
   await clear(); await add();
   s = await st(); ok('added on a shifted map: outline on the image', agree(s), JSON.stringify(s));

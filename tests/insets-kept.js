@@ -4,6 +4,7 @@
 // editor before the fix rewrote all 23 groups' insets.
 //   node tests/insets-kept.js [map id] [--local]   (default enos-graphml; --local: the working tree's editor routed in)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), here = path.join(__dirname, '..'), editorNow = require('./editor-now.js');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var id = args[0] || 'test-enos-graphml', base = 'https://viewer-source.github.io/';
@@ -18,9 +19,9 @@ var id = args[0] || 'test-enos-graphml', base = 'https://viewer-source.github.io
   }
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-info-side'); });
-  await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);
+  await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]'); await settle(page, 2500);
   await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, id, { timeout: 60000 }); await page.waitForTimeout(1500);
+  await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, id, { timeout: 60000 }); await settle(page, 1500);
   var txt = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   // each group's (a node holding a graph) Insets and BorderInsets tags, by its id
   var insets = function (t) {
@@ -32,8 +33,8 @@ var id = args[0] || 'test-enos-graphml', base = 'https://viewer-source.github.io
   ok('the map has groups', ids.length > 0, String(ids.length));
   var c = await page.$eval('#m2-img', function (e) { var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
   await page.mouse.move(c[0], c[1]);
-  await page.keyboard.press('Meta+a'); await page.waitForTimeout(400);
-  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(1500);
+  await page.keyboard.press('Meta+a'); await settle(page, 400);
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown'); await settle(page, 1500);
   var t1 = await txt(), g1 = insets(t1);
   ok('the map moved', t1 !== t0);
   var changed = ids.filter(function (k) { return g1[k] !== g0[k]; });

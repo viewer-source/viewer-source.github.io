@@ -13,6 +13,7 @@
 // other, so a map changed on the site between them shows as a difference (run again).
 //   node tests/live-drag.js [commit]        (needs Playwright; run from viewer/; ONLY=<part of a case's name> runs those)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var here = path.join(__dirname, '..'), rev = process.argv[2] || 'HEAD', URL = 'https://viewer-source.github.io/#';
@@ -38,7 +39,7 @@ async function open(browser, which, map, wait) {
   await p.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await p.click('.m2-ri[data-win="edit"]');
   await p.waitForFunction(function (id) { return !!document.querySelector('[data-n="' + id + '"]'); }, wait, { timeout: 60000 });
-  await p.waitForTimeout(2500);
+  await settle(p, 2500);
   p.errs = errs;
   return p;
 }
@@ -53,15 +54,15 @@ async function drag(p, id, dx, dy, o) {   // o: { shift, select, at: true to pre
   o = o || {};
   var before = await snap(p), r = await centre(p, id), x = r[0], y = r[1];
   if (o.at) { x = r[2] - 1; y = r[3] - 1; }
-  if (o.select !== false) { await p.mouse.click(r[0], r[1]); await p.waitForTimeout(250); }
+  if (o.select !== false) { await p.mouse.click(r[0], r[1]); await settle(p, 250); }
   if (o.shift) await p.keyboard.down('Shift');
   await p.mouse.move(x, y); await p.mouse.down();
-  for (var k = 1; k <= 12; k++) { await p.mouse.move(x + dx * k / 12, y + dy * k / 12); await p.waitForTimeout(25); }
-  await p.waitForTimeout(250);
+  for (var k = 1; k <= 12; k++) { await p.mouse.move(x + dx * k / 12, y + dy * k / 12); await settle(p, 25); }
+  await settle(p, 250);
   var mid = await snap(p);
   if (mid === before) mid = 'NOTHING MOVED';
   await p.mouse.up(); if (o.shift) await p.keyboard.up('Shift');
-  await p.waitForTimeout(3000);
+  await settle(p, 3000);
   return [mid, await snap(p)];
 }
 // a line's end dragged: the first line with both ends in view (by id), selected by a click on its middle, its target end
@@ -78,36 +79,36 @@ async function endDrag(p, dx, dy) {
   });
   if (!e) return ['NO LINE', ''];
   var before = await snap(p);
-  await p.mouse.click(e[1].x, e[1].y); await p.waitForTimeout(300);
+  await p.mouse.click(e[1].x, e[1].y); await settle(p, 300);
   await p.mouse.move(e[2].x, e[2].y); await p.mouse.down();
-  for (var k = 1; k <= 12; k++) { await p.mouse.move(e[2].x + dx * k / 12, e[2].y + dy * k / 12); await p.waitForTimeout(25); }
-  await p.waitForTimeout(250);
+  for (var k = 1; k <= 12; k++) { await p.mouse.move(e[2].x + dx * k / 12, e[2].y + dy * k / 12); await settle(p, 25); }
+  await settle(p, 250);
   var mid = await snap(p);
   if (mid === before) mid = 'NOTHING MOVED';
-  await p.mouse.up(); await p.waitForTimeout(3000);
+  await p.mouse.up(); await settle(p, 3000);
   return [mid, await snap(p)];
 }
 // a drag with an undo pressed halfway (the move so far taken back or kept, as the editor does it), then released
 async function undoMid(p, id, dx, dy) {
   var before = await snap(p), r = await centre(p, id);
-  await p.mouse.click(r[0], r[1]); await p.waitForTimeout(250);
+  await p.mouse.click(r[0], r[1]); await settle(p, 250);
   await p.mouse.move(r[0], r[1]); await p.mouse.down();
-  for (var k = 1; k <= 6; k++) { await p.mouse.move(r[0] + dx * k / 12, r[1] + dy * k / 12); await p.waitForTimeout(25); }
-  await p.keyboard.press('Control+z'); await p.waitForTimeout(250);
-  for (k = 7; k <= 12; k++) { await p.mouse.move(r[0] + dx * k / 12, r[1] + dy * k / 12); await p.waitForTimeout(25); }
-  await p.waitForTimeout(250);
+  for (var k = 1; k <= 6; k++) { await p.mouse.move(r[0] + dx * k / 12, r[1] + dy * k / 12); await settle(p, 25); }
+  await p.keyboard.press('Control+z'); await settle(p, 250);
+  for (k = 7; k <= 12; k++) { await p.mouse.move(r[0] + dx * k / 12, r[1] + dy * k / 12); await settle(p, 25); }
+  await settle(p, 250);
   var mid = await snap(p);
   if (mid === before) mid = 'NOTHING MOVED';
-  await p.mouse.up(); await p.waitForTimeout(3000);
+  await p.mouse.up(); await settle(p, 3000);
   return [mid, await snap(p)];
 }
 async function keys(p, id, key, n) {
-  var r = await centre(p, id); await p.mouse.click(r[0], r[1]); await p.waitForTimeout(250);
+  var r = await centre(p, id); await p.mouse.click(r[0], r[1]); await settle(p, 250);
   var before = await snap(p);
-  for (var k = 0; k < n; k++) { await p.keyboard.down(key); await p.waitForTimeout(20); }
+  for (var k = 0; k < n; k++) { await p.keyboard.down(key); await settle(p, 20); }
   var mid = await snap(p);
   if (mid === before) mid = 'NOTHING MOVED';
-  await p.keyboard.up(key); await p.waitForTimeout(3000);
+  await p.keyboard.up(key); await settle(p, 3000);
   return [mid, await snap(p)];
 }
 var CASES = [

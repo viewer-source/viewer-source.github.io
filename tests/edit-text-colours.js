@@ -4,6 +4,7 @@
 // a node selected so Properties shows (GraphML has no palette here). No script error.
 //   node tests/edit-text-colours.js [site address]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
@@ -17,9 +18,9 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
     await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'full'); }); await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     if (!(await page.$('#m2-ed-gsize:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-ed-gsize', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(2500);
+    await page.waitForSelector('#m2-ed-gsize', { state: 'visible', timeout: 30000 }); await settle(page, 2500);
     var P = await page.$eval('#m2-img [data-n]', function (g) { var r = g.getBoundingClientRect(); return [r.left + 4, r.top + 4]; });
-    await page.mouse.click(P[0], P[1]); await page.waitForTimeout(800);
+    await page.mouse.click(P[0], P[1]); await settle(page, 800);
     var r = await page.evaluate(function () {
       var names = {}, values = {}, ticks = {}, fold = {}, muted = '', props = 0, z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zoom')) || 1;
       document.querySelectorAll('#m2-editwin .m2-ed-palette *, #m2-editwin .m2-ed-pmap *, #m2-editwin .m2-ed-props *, #m2-editwin .m2-ed-gsize *').forEach(function (e) {

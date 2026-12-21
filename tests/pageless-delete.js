@@ -12,6 +12,7 @@
 // --local: the editor and the viewer of the working tree routed into the live page (the page's changes since REV,
 // default HEAD), as tests/website-delete-next.js
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -72,7 +73,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   });
   await page.goto(base + Q, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-space', 'mine'); localStorage.setItem('atlas-say-test', '1'); });
-  await page.goto(await mapAddr.url(base + Q + '#paged-one'), { waitUntil: 'load' }); await page.waitForTimeout(7000);
+  await page.goto(await mapAddr.url(base + Q + '#paged-one'), { waitUntil: 'load' }); await settle(page, 7000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   var row = function (id, binned) { return page.$('#m2-list .m2-map' + (binned ? '.m2-binned' : ':not(.m2-binned)') + '[data-id="' + id + '"]').then(function (x) { return !!x; }); };
@@ -81,23 +82,23 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // 1.
   ok('1. the file with no page in the list', await row('bare-one'));
   // 2.
-  var x = await page.$('#m2-list .m2-map[data-id="bare-one"]'); await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300);
-  await page.click('.m2-cx[role="menu"] > button:text-is("Delete map")'); await page.waitForTimeout(5000);
+  var x = await page.$('#m2-list .m2-map[data-id="bare-one"]'); await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300);
+  await page.click('.m2-cx[role="menu"] > button:text-is("Delete map")'); await settle(page, 5000);
   var s = await said();
   ok('2. no "not deleted" message', !/not deleted/.test(s + dialogs.join(' ')), s + dialogs.join(' '));
   var md = F['maps/bare-one.md'] || '';
   ok('2. its page made, deleted: and its name in it', /^---\n/.test(md) && /^deleted: /m.test(md) && /^title: "bare-one"/m.test(md), JSON.stringify(md));
   ok('2. its file untouched', F['maps/bare-one.sbgn'] === sbx);
-  await page.evaluate(function () { return window.dispatchEvent(new Event('focus')); }); await page.waitForTimeout(6000);
+  await page.evaluate(function () { return window.dispatchEvent(new Event('focus')); }); await settle(page, 6000);
   ok('2. the row not back in the list', !(await row('bare-one')));
   // 3.
   var deleted = await page.$('#m2-list .m2-group[data-group="Deleted"], #m2-list [data-bin], #m2-list .m2-gh-bin');
-  if (deleted) { await deleted.click(); await page.waitForTimeout(500); }
+  if (deleted) { await deleted.click(); await settle(page, 500); }
   var br = await page.$('#m2-list .m2-map.m2-binned[data-id="bare-one"]');
   if (br) {
-    await br.scrollIntoViewIfNeeded(); await br.click({ button: 'right' }); await page.waitForTimeout(300);
+    await br.scrollIntoViewIfNeeded(); await br.click({ button: 'right' }); await settle(page, 300);
     var rb = await page.$('.m2-cx[role="menu"] > button:text-is("Restore")');
-    if (rb) { await rb.click(); await page.waitForTimeout(5000); }
+    if (rb) { await rb.click(); await settle(page, 5000); }
     ok('3. Restore: back in the list, deleted: out of its page', (await row('bare-one')) && !/^deleted: /m.test(F['maps/bare-one.md'] || ''), JSON.stringify(F['maps/bare-one.md']));
   } else ok('3. the row in Deleted', false, 'not found');
 
@@ -109,22 +110,22 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     return { lx: l.left + l.width / 2, ly: l.top + Math.min(l.height / 2, 60), below: Math.min(l.bottom + 20, n.bottom - 5), bx: n.left + n.width / 2, rx: r.left + r.width / 2, ry: r.top + r.height / 2, room: document.documentElement.scrollHeight > window.innerHeight };
   });
   ok('4. the page longer than the window (else nothing to test)', nav.room);
-  await page.mouse.move(nav.bx, nav.below); await page.mouse.wheel(0, 400); await page.waitForTimeout(400);
+  await page.mouse.move(nav.bx, nav.below); await page.mouse.wheel(0, 400); await settle(page, 400);
   ok('4. the wheel below the list\'s last row: the page stays', (await top()) === 0, String(await top()));
-  await page.mouse.move(nav.rx, nav.ry); await page.mouse.wheel(0, 400); await page.waitForTimeout(400);
+  await page.mouse.move(nav.rx, nav.ry); await page.mouse.wheel(0, 400); await settle(page, 400);
   ok('4. the wheel over the icons: the page stays', (await top()) === 0, String(await top()));
   // the list made to scroll: held lower than its rows for the test's sake
   await page.evaluate(function () { var l = document.getElementById('m2-list'); l.style.maxHeight = '40px'; });
   await page.mouse.move(nav.lx, await page.evaluate(function () { return document.getElementById('m2-list').getBoundingClientRect().top + 15; }));
   var before = await page.evaluate(function () { return document.getElementById('m2-list').scrollTop; });
-  await page.mouse.wheel(0, 60); await page.waitForTimeout(400);
+  await page.mouse.wheel(0, 60); await settle(page, 400);
   var after = await page.evaluate(function () { return document.getElementById('m2-list').scrollTop; });
   ok('4. the wheel over a list that scrolls: the list moves', after > before, before + ' -> ' + after);
-  for (var i = 0; i < 10; i++) { await page.mouse.wheel(0, 400); await page.waitForTimeout(80); }
+  for (var i = 0; i < 10; i++) { await page.mouse.wheel(0, 400); await settle(page, 80); }
   ok('4. ... and past its end the page stays', (await top()) === 0, String(await top()));
   await page.evaluate(function () { document.getElementById('m2-list').style.maxHeight = ''; });
   await page.evaluate(function () { var v = document.createElement('div'); v.className = 'm2-me-veil'; v.id = 'veil-test'; v.innerHTML = '<div class="m2-ask m2-say"><p>Test.</p></div>'; document.body.appendChild(v); });
-  await page.mouse.move(60, 700); await page.mouse.wheel(0, 400); await page.waitForTimeout(400);
+  await page.mouse.move(60, 700); await page.mouse.wheel(0, 400); await settle(page, 400);
   ok('4. the wheel over a message window\'s veil: the page stays', (await top()) === 0, String(await top()));
   await page.evaluate(function () { document.getElementById('veil-test').remove(); });
 

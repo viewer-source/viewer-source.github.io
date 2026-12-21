@@ -8,6 +8,7 @@
 //   node tests/error-catch.js [base address] [--local]
 // --local: the editor of the working tree routed into the live page, to check before a release.
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -35,21 +36,21 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); });
   await page.goto(await mapAddr.url(base + '#' + (process.env.MAP || 'test-glycolysis-graphml')), { waitUntil: 'load' });
-  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 1500);
   await page.addScriptTag({ url: BOOM });
 
   // view mode: nothing said, nothing done
   await page.evaluate(function () { setTimeout(function () { throw new Error('test view'); }, 0); });
-  await page.waitForTimeout(300);
+  await settle(page, 300);
   ok('view mode: an error says nothing in the Edit window', !(await status()), await status());
 
   await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await settle(page, 1500);
   var t0 = await now(), c = await node();
-  await page.mouse.click(c[0], c[1]); await page.waitForTimeout(250);   // selected, then dragged
+  await page.mouse.click(c[0], c[1]); await settle(page, 250);   // selected, then dragged
   await page.mouse.move(c[0], c[1]); await page.mouse.down();
-  for (var i = 1; i <= 6; i++) { if (i === 3) await page.evaluate(function () { window.__boom = true; }); await page.mouse.move(c[0] + 12 * i, c[1] + 6 * i, { steps: 2 }); await page.waitForTimeout(60); }
-  await page.mouse.up(); await page.waitForTimeout(1500);
+  for (var i = 1; i <= 6; i++) { if (i === 3) await page.evaluate(function () { window.__boom = true; }); await page.mouse.move(c[0] + 12 * i, c[1] + 6 * i, { steps: 2 }); await settle(page, 60); }
+  await page.mouse.up(); await settle(page, 1500);
   var st = await status(), m = /Editor error at ([\w.-]+\.js):(\d+): test boom/.exec(consoled.join('\n'));
   ok('the error said in one line', /^Something went wrong \(test boom\)\. The map is back to your last change\.$/.test(st), st);
   ok('its place in the sources in the console', !!m, consoled.slice(-3).join(' | '));
@@ -62,12 +63,12 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   ok("the map's text as before the drag", t1 === t0);
   ok('only the planted error reached the page', errs.length === 2 && errs.every(function (e) { return /test (boom|view)/.test(e); }), errs.join(' | '));
   var c2 = await node();
-  await page.keyboard.press('Escape'); await page.waitForTimeout(150);   // a second click on a selected node deselects it
-  await page.mouse.click(c2[0], c2[1]); await page.waitForTimeout(300);
-  for (var k = 0; k < 2; k++) { await page.keyboard.press('Shift+ArrowRight'); await page.waitForTimeout(150); }
-  await page.waitForTimeout(800);
+  await page.keyboard.press('Escape'); await settle(page, 150);   // a second click on a selected node deselects it
+  await page.mouse.click(c2[0], c2[1]); await settle(page, 300);
+  for (var k = 0; k < 2; k++) { await page.keyboard.press('Shift+ArrowRight'); await settle(page, 150); }
+  await settle(page, 800);
   ok('editing goes on: the next move changes the map', (await now()) !== t0);
-  await page.keyboard.press('Meta+z'); await page.keyboard.press('Control+z'); await page.waitForTimeout(800);
+  await page.keyboard.press('Meta+z'); await page.keyboard.press('Control+z'); await settle(page, 800);
   ok('and Undo takes that move back to the map before the drag', (await now()) === t0);
 
   // what the browser reports that is no fault of the page
@@ -81,7 +82,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     ext.stack = 'TypeError: ' + ext.message + '\n    at chrome-extension://abcdefgh/200.js:1:2345';
     Promise.reject(ext);
   });
-  await page.waitForTimeout(500);
+  await settle(page, 500);
   ok('a ResizeObserver loop, fetches cut off and an extension\u2019s error are passed by', !(await status()), await status());
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');

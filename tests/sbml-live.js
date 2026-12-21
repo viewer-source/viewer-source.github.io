@@ -16,6 +16,7 @@
 //   node tests/sbml-live.js [base address]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), OM = require('./lib/open-map.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var MAPS = ['sbml-biomodels-biomd0000000899-ota2015', 'sbml-biomodels-biomd0000000786-lipniacki2004',
   'sbml-biomodels-model2101150001-corral2021', 'sbml-minerva-glycolysis-cardiac'];
@@ -38,7 +39,7 @@ var DEMO = ['sbml-biomodels-biomd0000000965-lebeau1999', 'sbml-sbmlnetwork-repre
   for (var id of MAPS) {
     console.log('-- ' + id);
     await OM.byAddress(page, base, id);   // throws when the list shows another map
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 2500);
     var orig = await page.evaluate(function (id) {   // the file the site publishes for the map, from its entry
       return fetch('/index.json?r=' + Math.random()).then(function (r) { return r.json(); }).then(function (l) {
         var m = l.find(function (x) { return x.id === id; });
@@ -59,23 +60,23 @@ var DEMO = ['sbml-biomodels-biomd0000000965-lebeau1999', 'sbml-sbmlnetwork-repre
     });
     ok('a node in view', !!P);
     if (P) {
-      await page.mouse.click(P[0], P[1]); await page.waitForTimeout(400);
+      await page.mouse.click(P[0], P[1]); await settle(page, 400);
       for (var k = 0; k < 5; k++) await page.keyboard.press('ArrowRight');
-      await page.waitForTimeout(1500);
+      await settle(page, 1500);
       var t1 = await now();
       ok('moved by the keys: the file changed', t1 && t1 !== t0);
       ok('only in numbers', t1 && strip(t1) === strip(t0));
     }
-    await page.click('#m2-ed-tidy-grid'); await page.waitForTimeout(3000);
+    await page.click('#m2-ed-tidy-grid'); await settle(page, 3000);
     var t2 = await now();
     // a map drawn by the first layout is on the grid already (its last step is Snap): Snap puts the species moved by the
     // keys back on its grid point, the file as opened
     if (/^sbml-first-/.test(id)) ok('Snap the whole map to the grid: the moved species back on its grid point, the file as opened', t2 === t0);
     else ok('Snap the whole map to the grid: the file changed', t2 && t2 !== t0);
     ok('only in numbers', t2 && strip(t2) === strip(t0));
-    for (var u = 0; u < 4; u++) { await page.keyboard.press('Control+z'); await page.waitForTimeout(700); }
+    for (var u = 0; u < 4; u++) { await page.keyboard.press('Control+z'); await settle(page, 700); }
     ok('undone: the file as opened', (await now()) === t0);
-    await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800);
+    await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800);
   }
   ok('no script error', !errs.length, errs.slice(0, 3).join(' | '));
   await b.close();

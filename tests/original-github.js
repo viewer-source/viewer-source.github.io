@@ -4,6 +4,7 @@
 // repository in memory, shared by the two browsers). On the root page, the triacylglycerol map (CellDesigner).
 //   node tests/original-github.js [base address] [viewer folder: its editor served in place of the page's] [clone of the data repository]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
@@ -51,7 +52,7 @@ async function computer(b) {
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector(F, { state: 'visible', timeout: 30000 });
-  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return n && n.svg; }, null, { timeout: 30000 }); await page.waitForTimeout(2000);
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return n && n.svg; }, null, { timeout: 30000 }); await settle(page, 2000);
   return { ctx: ctx, page: page };
 }
 var F = '#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd';
@@ -60,13 +61,13 @@ var paint = function (page) { return page.evaluate(function () {
   var d = new DOMParser().parseFromString(window.m2EditNow().svg, 'image/svg+xml');
   return Array.from(d.querySelectorAll('[fill]')).map(function (e) { return e.getAttribute('fill'); }).join(' ').toLowerCase();
 }); };
-var pick = async function (page, name) { await page.click(F); await page.waitForTimeout(200); await page.click('body > .m2-ed-pdl button:has-text("' + name + '")'); await page.waitForTimeout(3000); };
+var pick = async function (page, name) { await page.click(F); await settle(page, 200); await page.click('body > .m2-ed-pdl button:has-text("' + name + '")'); await settle(page, 3000); };
 (async function () {
   var b = await chromium.launch();
   var A = await computer(b), p0 = await paint(A.page);
   ok('First computer: opens on Original', (await val(A.page)) === 'Original', await val(A.page));
   var b0 = builds;
-  await pick(A.page, 'Confetti'); await A.page.waitForTimeout(6000);   // the map's save (a few seconds after the change) and the record's
+  await pick(A.page, 'Confetti'); await settle(A.page, 6000);   // the map's save (a few seconds after the change) and the record's
   var rec = files['maps/colours/test-tag-celldesigner.json'];
   ok('The map’s own colours kept on GitHub', !!rec && /"fill"/.test(rec) && /"at"/.test(rec), rec ? rec.slice(0, 80) : 'none');
   ok('The map saved on GitHub in Confetti', !!files['maps/test-tag-celldesigner.xml']);
@@ -78,7 +79,7 @@ var pick = async function (page, name) { await page.click(F); await page.waitFor
   ok('Second computer: Original puts back the first computer’s own colours', (await paint(B.page)) === p0);
   ok('Second computer: Original shown', (await val(B.page)) === 'Original', await val(B.page));
   var n0 = recPuts;
-  await pick(B.page, 'Mist and sage'); await B.page.waitForTimeout(2000);
+  await pick(B.page, 'Mist and sage'); await settle(B.page, 2000);
   ok('Second computer: the same colours not written to GitHub again', recPuts === n0, (recPuts - n0) + ' writes');
   await B.page.evaluate(function () { localStorage.removeItem('atlas-edit-originals'); });   // as if this browser had lost its record
   await pick(B.page, 'Original');

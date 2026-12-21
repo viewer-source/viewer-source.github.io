@@ -7,6 +7,7 @@
 // dragged onto the third protein moves there, then onto the phenotype. Nothing is saved (no token).
 //   node tests/cd-rules.js [address] [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js'), OM = require('./lib/open-map.js');   // the acly map from the test set (kept-for-tests), as a person adds a file
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
@@ -25,11 +26,11 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   var at = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); };
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var count = function (t, re) { return (t.match(re) || []).length; };
-  var make = async function (kind, x, y) { var b4 = await ids(); await page.click('#m2-editwin button[data-make="' + kind + '"]'); await page.mouse.click(x, y); await page.waitForTimeout(900); await page.keyboard.press('Escape'); return (await ids()).filter(function (z) { return b4.indexOf(z) < 0 && !/\|/.test(z); })[0]; };
+  var make = async function (kind, x, y) { var b4 = await ids(); await page.click('#m2-editwin button[data-make="' + kind + '"]'); await page.mouse.click(x, y); await settle(page, 900); await page.keyboard.press('Escape'); return (await ids()).filter(function (z) { return b4.indexOf(z) < 0 && !/\|/.test(z); })[0]; };
   var draw = async function (kind, A, B) {   // the sign taken for one line (a click), drawn from A to B
     await page.click('#m2-editwin button[data-make="' + kind + '"]');
     await page.mouse.move(A[0], A[1]); await page.mouse.down(); await page.mouse.move(A[0] + 8, A[1] + 20, { steps: 4 }); await page.mouse.move(B[0], B[1], { steps: 12 });
-    await page.waitForTimeout(150); await page.mouse.up(); await page.waitForTimeout(1200); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+    await settle(page, 150); await page.mouse.up(); await settle(page, 1200); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   };
   var lineAt = function (id, s) { return page.evaluate(function (a) {
     var all = []; document.querySelectorAll('#m2-img [data-e="' + a[0] + '"]').forEach(function (g) { all.push(g); g.querySelectorAll('*').forEach(function (c) { all.push(c); }); });
@@ -40,11 +41,11 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   var marks = function () { return page.$$eval('.m2-ed-bend', function (l) { return l.map(function (x) { var r = x.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); }); };
   var dragEnd = async function (line, near, to) {   // the line selected, its end square nearest `near` dragged to `to`
     var m = [];
-    for (var n = 0; n < 3 && !m.length; n++) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); var mid = await lineAt(line, 0.4 + 0.1 * n); if (!mid) break; await page.mouse.click(mid[0], mid[1]); await page.waitForTimeout(600); m = await marks(); }
+    for (var n = 0; n < 3 && !m.length; n++) { await page.keyboard.press('Escape'); await settle(page, 400); var mid = await lineAt(line, 0.4 + 0.1 * n); if (!mid) break; await page.mouse.click(mid[0], mid[1]); await settle(page, 600); m = await marks(); }
     if (!m.length) return false;
     var sq = m.sort(function (u, v) { return Math.hypot(u[0] - near[0], u[1] - near[1]) - Math.hypot(v[0] - near[0], v[1] - near[1]); })[0];
     await page.mouse.move(sq[0], sq[1]); await page.mouse.down(); await page.mouse.move(sq[0] + 10, sq[1] + 10, { steps: 4 }); await page.mouse.move(to[0], to[1], { steps: 12 });
-    await page.waitForTimeout(200); await page.mouse.up(); await page.waitForTimeout(1500); await page.keyboard.press('Escape');
+    await settle(page, 200); await page.mouse.up(); await settle(page, 1500); await page.keyboard.press('Escape');
     return true;
   };
   var productOf = function (t, rid) { var r = t.match(new RegExp('<reaction\\b[^>]*\\bid="' + rid + '"[\\s\\S]*?</reaction>')); var p = r && r[0].match(/<celldesigner:baseProduct\b[^>]*\balias="([^"]+)"/); return p ? p[1] : null; };
@@ -53,7 +54,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   // the new elements top left, where the map has nothing: below and right of the middle it has grown
   var gene = await make('cd:GENE', 300, 130), p1 = await make('cd:PROTEIN', 300, 270), p2 = await make('cd:PROTEIN', 550, 270);
   var ph = await make('cd:PHENOTYPE', 550, 130), p3 = await make('cd:PROTEIN', 420, 370);

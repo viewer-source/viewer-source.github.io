@@ -10,6 +10,7 @@
 //   node tests/map-tools-redo.js <the site's data folder> [base address] [--local] [--only=<part of a map's name>]   (--local: this tree's editor and renderers)
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, only = (args.filter(function (a) { return a.indexOf('--only=') === 0; })[0] || '').slice(7);
 args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var data = args[0], base = args[1] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..'), bad = 0;
@@ -32,20 +33,20 @@ var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points
     });
   }
   await page.goto(base, { waitUntil: 'load' }); await page.evaluate(function () { localStorage.clear(); }); await page.reload({ waitUntil: 'load' });
-  await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' }); await page.waitForTimeout(2500);
+  await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' }); await idle(page, 2500);
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n ? [n.text, n.ed] : null; }); };
-  var settle = async function () { await page.waitForTimeout(1200); var a = await now(); for (var i = 0; i < 20; i++) { await page.waitForTimeout(500); var c = await now(); if (c[0] === a[0] && c[1] === a[1]) return c; a = c; } return a; };
-  var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(400);
+  var settle = async function () { await idle(page, 1200); var a = await now(); for (var i = 0; i < 20; i++) { await idle(page, 500); var c = await now(); if (c[0] === a[0] && c[1] === a[1]) return c; a = c; } return a; };
+  var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await idle(page, 400);
     return page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim(); }); }); };
   for (var m of MAPS) {
     var f = path.join(data, m), name = path.basename(m);
     if (only && name.indexOf(only) < 0) continue;
     if (!fs.existsSync(f)) { console.log('skip  ' + name + ' (not in the data folder)'); continue; }
     var was = await page.evaluate(function () { return location.hash; });
-    if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1200); }
+    if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await idle(page, 1200); }
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', f);
     await page.waitForFunction(function (was) { return location.hash.indexOf('#mine') === 0 && location.hash !== was; }, was, { polling: 200 });
-    await page.waitForTimeout(1500); await page.keyboard.press('e');
+    await idle(page, 1500); await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
     var vr = await page.evaluate(function () { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
     var spots = []; for (var gx = 0.05; gx < 1; gx += 0.15) for (var gy = 0.06; gy < 1; gy += 0.15) spots.push([vr[0] + vr[2] * gx, vr[1] + vr[3] * gy]);
@@ -74,10 +75,10 @@ var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points
   var gf = path.join(data, 'maps/ureacycle-graphml.graphml');
   if ((!only || 'turn'.indexOf(only) >= 0) && fs.existsSync(gf)) {
     var was2 = await page.evaluate(function () { return location.hash; });
-    if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1200); }
+    if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await idle(page, 1200); }
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', gf);
     await page.waitForFunction(function (was) { return location.hash.indexOf('#mine') === 0 && location.hash !== was; }, was2, { polling: 200 });
-    await page.waitForTimeout(1500); await page.keyboard.press('e');
+    await idle(page, 1500); await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
     var vr2 = await page.evaluate(function () { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }), spots = [];
     for (var hx = 0.05; hx < 1; hx += 0.15) for (var hy = 0.06; hy < 1; hy += 0.15) spots.push([vr2[0] + vr2[2] * hx, vr2[1] + vr2[3] * hy]);
@@ -91,8 +92,8 @@ var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points
     var setCentre = async function (eid) {   // the catalysis aimed at the centre by Target port X and Y, as typed
       await page.evaluate(function (id) { var g = document.querySelector('#m2-img [data-e="' + id + '"]'); var q = g && (g.getTotalLength ? g : g.querySelector('path,polyline,line')); var b = q.getBoundingClientRect(); window.__c = [b.left + b.width / 2, b.top + b.height / 2]; }, eid);
       var c = await page.evaluate(function () { return window.__c; });
-      await page.keyboard.press('Escape'); await page.mouse.click(c[0], c[1]); await page.waitForTimeout(600);
-      for (var k of ['tx', 'ty']) { await page.fill('#m2-ed-' + k, '0'); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(1000); }
+      await page.keyboard.press('Escape'); await page.mouse.click(c[0], c[1]); await idle(page, 600);
+      for (var k of ['tx', 'ty']) { await page.fill('#m2-ed-' + k, '0'); await page.press('#m2-ed-' + k, 'Enter'); await idle(page, 1000); }
     };
     var A = await at();
     if (!A) ok('turn: a catalysis at a process found', false);
@@ -101,7 +102,7 @@ var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points
       A = await at(); ok('turn: the catalysis aimed at its process\'s centre', !A[2] && !A[3], A.join(' '));
       var turn = async function () { await page.keyboard.press('Escape');
         var c = await page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, A[0]);
-        await page.mouse.click(c[0], c[1], { button: 'right' }); await page.waitForTimeout(400);
+        await page.mouse.click(c[0], c[1], { button: 'right' }); await idle(page, 400);
         var hit = await page.evaluate(function () { var x = Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), function (q) { return q.textContent.trim().indexOf('Turn process') === 0; }); if (x) x.click(); return !!x; });
         return hit ? settle() : null; };
       var s0 = await settle(), S = [s0], cen = true;
@@ -136,10 +137,10 @@ var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points
     if (only && 'move'.indexOf(only) < 0) continue;   // by its own name only: a map's name would add the same file twice in a row (part 1 then here), whose address does not change
     if (!fs.existsSync(f3)) { console.log('skip  ' + n3 + ' (not in the data folder)'); continue; }
     var was3 = await page.evaluate(function () { return location.hash; });
-    if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1200); }
+    if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await idle(page, 1200); }
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', f3);
     await page.waitForFunction(function (was) { return location.hash.indexOf('#mine') === 0 && location.hash !== was; }, was3, { polling: 200 });
-    await page.waitForTimeout(1500); await page.keyboard.press('e');
+    await idle(page, 1500); await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
     var ids = await page.evaluate(function () {   // species at a reaction's ends, seen on screen, a few
       var v = document.getElementById('m2-view').getBoundingClientRect(), out = [];
@@ -150,8 +151,8 @@ var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points
       return out; });
     var press = async function (id, key, n) { await page.keyboard.press('Escape');
       var c = await page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id);
-      await page.mouse.click(c[0], c[1]); await page.waitForTimeout(300);
-      for (var k = 0; k < n; k++) { await page.keyboard.press(key); await page.waitForTimeout(150); }
+      await page.mouse.click(c[0], c[1]); await idle(page, 300);
+      for (var k = 0; k < n; k++) { await page.keyboard.press(key); await idle(page, 150); }
       await page.keyboard.press('Escape'); return settle(); };
     var back = async function (target, max) { for (var k = 1; k <= max; k++) { await page.keyboard.press(MOD + '+z'); var u = await settle(); if (u[0] === target[0] && u[1] === target[1]) return k; } return 0; };
     var fwd = async function (n) { var r; for (var k = 0; k < n; k++) { await page.keyboard.press(MOD + '+Shift+z'); r = await settle(); } return r; };
@@ -182,10 +183,10 @@ var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points
       t4 = mk.background(t4, 'glyphs/off-grid.png', [37.5, 21.25, 300, 200]).text;
       var f4 = path.join(require('os').tmpdir(), 'snap-texts-celldesigner.xml'); fs.writeFileSync(f4, t4);
       var was4 = await page.evaluate(function () { return location.hash; });
-      if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1200); }
+      if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await idle(page, 1200); }
       await page.setInputFiles('input[type=file][accept*=".sbgn"]', f4);
       await page.waitForFunction(function (was) { return location.hash.indexOf('#mine') === 0 && location.hash !== was; }, was4, { polling: 200 });
-      await page.waitForTimeout(1500); await page.keyboard.press('e');
+      await idle(page, 1500); await page.keyboard.press('e');
       await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
       var vr4 = await page.evaluate(function () { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }), P4 = null;
       for (var gx4 = 0.05; gx4 < 1 && !P4; gx4 += 0.15) for (var gy4 = 0.06; gy4 < 1 && !P4; gy4 += 0.15) { var p4 = [vr4[0] + vr4[2] * gx4, vr4[1] + vr4[3] * gy4], m4 = await menuAt(p4); if (m4.some(function (x) { return x.indexOf('Snap map to grid') === 0; })) P4 = p4; }

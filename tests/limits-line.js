@@ -11,6 +11,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/limits-line.js [base address] [viewer folder: its editor, renderers and page served in place of the site's]  --data=<clone of the data repository>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var TIP = 'Set in Settings, Preferred environment';
@@ -56,14 +57,14 @@ var TIP = 'Set in Settings, Preferred environment';
     v = { '': 'Default', sbgn: 'Strict SBGN', cdc: 'CellDesigner compatible', both: 'Strict SBGN' }[v];
     await page.evaluate(function (v) { var s = document.getElementById('m2-set-within'); s.value = v; s.dispatchEvent(new Event('change')); }, v);
     if (two) await page.evaluate(function () { var c = document.querySelector('#m2-setwin input[data-w="cdc"]'); if (!c.checked) c.click(); });
-    await page.waitForTimeout(800);
+    await settle(page, 800);
   };
   var open = async function (name) {
     var id = await OM.resolve(page, base, name); await OM.byAddress(page, base, id);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     var ready = function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && !!window.sbgn_edit && !!window.m2EditBreaks; };
     if (!(await page.evaluate(ready))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(ready, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.waitForFunction(ready, null, { timeout: 60000 }); await settle(page, 2500);
   };
   var lines = function () { return page.evaluate(function () {   // the line under the limits as shown
     var e = document.querySelector('#m2-editwin .m2-ed-plim');
@@ -75,9 +76,9 @@ var TIP = 'Set in Settings, Preferred environment';
     return !!e && !!(a.compareDocumentPosition(e) & 4) && !!(e.compareDocumentPosition(z) & 4);
   }); };
   var sel = function () { return page.evaluate(function () { return window.m2EditSel ? { n: window.m2EditSel(), e: window.m2EditSelE ? window.m2EditSelE() : [] } : null; }); };
-  var pick = async function (key) { await page.click('#m2-editwin .m2-ed-plim button[data-lim="' + key + '"]'); await page.waitForTimeout(600); };
+  var pick = async function (key) { await page.click('#m2-editwin .m2-ed-plim button[data-lim="' + key + '"]'); await settle(page, 600); };
   var same = function (a, b) { a = a.slice().sort(); b = b.slice().sort(); return a.length === b.length && a.every(function (x, i) { return x === b[i]; }); };
-  var undo = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); };
+  var undo = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await settle(page, 1200); };
 
   // 1. a map that breaks neither limit
   await within('sbgn'); await open('colour-glycolysis-sbgn');
@@ -99,9 +100,9 @@ var TIP = 'Set in Settings, Preferred environment';
 
   // 3. Default: no line; the map's own tick brings it
   await page.keyboard.press('Escape');
-  await within(''); await page.waitForTimeout(400);
+  await within(''); await settle(page, 400);
   ok('3. Default: no line', (await lines()).length === 0, JSON.stringify(await lines()));
-  await page.click('#m2-editwin .m2-ed-psbgn input'); await page.waitForTimeout(1200);
+  await page.click('#m2-editwin .m2-ed-psbgn input'); await settle(page, 1200);
   L = await lines();
   ok('3. the map\u2019s own Strict SBGN ticked: the line', L.length === 1 && L[0].key === 'sbgn', JSON.stringify(L));
   await undo();
@@ -119,7 +120,7 @@ var TIP = 'Set in Settings, Preferred environment';
   await page.keyboard.press('Escape');
 
   // 5. both
-  await within('both'); await page.waitForTimeout(400);
+  await within('both'); await settle(page, 400);
   L = await lines();
   ok('5. both limits: two lines, Strict SBGN first', L.length === 2 && L[0].key === 'sbgn' && L[1].key === 'cdc', JSON.stringify(L));
   await within('');

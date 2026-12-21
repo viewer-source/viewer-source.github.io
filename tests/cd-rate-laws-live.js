@@ -11,6 +11,7 @@
 //   node tests/cd-rate-laws-live.js --data=<clone of the data repository> [base address] [--local]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0;
 var dataDir = (args.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7);
 args = args.filter(function (a) { return !/^--/.test(a); });
@@ -50,26 +51,26 @@ function isXml(t) { var e = null; try { new DP({ onError: function (l, m) { if (
   var box = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }); };
   var add = async function (f) {   // added from a file, then edited (E)
     var was = await page.evaluate(function () { return location.hash; });
-    if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1200); }
+    if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await settle(page, 1200); }
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', f);
     await page.waitForFunction(function (was) { return location.hash.indexOf('#mine') === 0 && location.hash !== was; }, was, { polling: 200 });
-    await page.waitForTimeout(1500);
+    await settle(page, 1500);
     await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
-    await page.waitForTimeout(3000);
+    await settle(page, 3000);
   };
   var del = async function (id) {   // selected by a click inside its box, near the left edge, then Delete
     await page.keyboard.press('Escape');
     var B = await box(id);
-    await page.mouse.click(B[0] + 3, B[1] + B[3] / 2); await page.waitForTimeout(500);
+    await page.mouse.click(B[0] + 3, B[1] + B[3] / 2); await settle(page, 500);
     var sel = await page.evaluate(function () { return window.m2EditSel(); });
-    await page.keyboard.press('Delete'); await page.waitForTimeout(2500);
+    await page.keyboard.press('Delete'); await settle(page, 2500);
     return sel;
   };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-keep-active', JSON.stringify({ ms: 0 })); });
   await page.reload({ waitUntil: 'load' });
-  await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' }); await page.waitForTimeout(2500);
+  await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' }); await settle(page, 2500);
 
   await add(path.join(dir, 'ota2015-v01.xml'));
   var t0 = await now(), r0 = rx(t0, 're2'), n0 = (await notes()).length;
@@ -86,16 +87,16 @@ function isXml(t) { var e = null; try { new DP({ onError: function (l, m) { if (
     return best;
   }, [x, G[1] + G[3], A[1]]);
   if (line != null) x = line;
-  await page.mouse.click(x, (G[1] + G[3] + A[1]) / 2 + 6); await page.waitForTimeout(500);
+  await page.mouse.click(x, (G[1] + G[3] + A[1]) / 2 + 6); await settle(page, 500);
   await page.mouse.move(x, yEnd); await page.mouse.down();
-  await page.mouse.move(x - 30, yEnd - 5, { steps: 8 }); await page.mouse.move(T[0] + T[2] / 2, T[1] + T[3] / 2, { steps: 8 }); await page.waitForTimeout(300); await page.mouse.up();
-  await page.waitForTimeout(2500);
+  await page.mouse.move(x - 30, yEnd - 5, { steps: 8 }); await page.mouse.move(T[0] + T[2] / 2, T[1] + T[3] / 2, { steps: 8 }); await settle(page, 300); await page.mouse.up();
+  await settle(page, 2500);
   var t1 = await now(), r1 = rx(t1, 're2'), s1 = (await notes()).slice(n0);
   ok('1. re2 now has Activator (s1) in place of Active GEF', r1 && r1.parts.indexOf('s1') >= 0 && r1.parts.indexOf('s4') < 0, JSON.stringify(r1));
   ok('1. its law not changed', r1 && r1.uses.join() === r0.uses.join());
   ok('1. a note names the reaction and Active GEF', s1.length === 1 && s1[0] === 'note: The rate law of Activator → GEF still uses Active GEF; it was not changed.', JSON.stringify(s1));
   // 2. undone
-  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await page.waitForTimeout(2500);
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await settle(page, 2500);
   var t2 = await now(), s2 = (await notes()).slice(n0);
   ok('2. Cmd+Z: re2 as it was, byte for byte', t2 === t0);
   ok('2. no new note', s2.length === 1, JSON.stringify(s2));

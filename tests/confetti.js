@@ -5,6 +5,7 @@
 //   node tests/confetti.js [base address] [viewer folder: its editor served in place of the page's] --data=<clone of the data repository>
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var chromium = require('playwright').chromium, fs = require('fs'), path = require('path'), OM = require('./lib/open-map.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var pos = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = pos[0] || 'https://viewer-source.github.io/', local = pos[1], bad = 0;
@@ -23,11 +24,11 @@ async function run(b, map, sign, kind) {
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-map-choices'); });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="' + sign + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="' + sign + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
-  await page.click('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd'); await page.waitForTimeout(200);
+  await page.waitForSelector('#m2-editwin button[data-make="' + sign + '"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
+  await page.click('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd'); await settle(page, 200);
   var sq = await page.$$eval('body > .m2-ed-pdl button', function (l) { var c = l.filter(function (x) { return x.querySelector('span').textContent === 'Confetti'; })[0]; return c ? c.querySelectorAll('.m2-cs-sw i').length : -1; });
   ok(kind + ': Confetti in the Colours list, with five squares', sq === 5, String(sq));
-  await page.click('body > .m2-ed-pdl button:has-text("Confetti")'); await page.waitForTimeout(200);
+  await page.click('body > .m2-ed-pdl button:has-text("Confetti")'); await settle(page, 200);
   var fillOf = function (id, cd) { return page.evaluate(function (a) {
       var t = window.m2EditNow().text;
       if (a.cd) return '#' + window.cd_make.look(t, a.id).fill.replace('#', '').slice(-6).toLowerCase();
@@ -41,7 +42,7 @@ async function run(b, map, sign, kind) {
   for (var i = 0; i < 3; i++) {
     var want = await page.evaluate(function () { return window.m2EditNow().text; });
     var before = await page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); });
-    await page.click('#m2-editwin button[data-make="' + sign + '"]'); await page.mouse.click(600 + i * 150, 800); await page.waitForTimeout(1000); await page.keyboard.press('Escape');
+    await page.click('#m2-editwin button[data-make="' + sign + '"]'); await page.mouse.click(600 + i * 150, 800); await settle(page, 1000); await page.keyboard.press('Escape');
     var id = (await page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); })).filter(function (x) { return before.indexOf(x) < 0; })[0];
     var f = await fillOf(id, kind === 'CellDesigner');
     fills.push(f);
@@ -54,7 +55,7 @@ async function run(b, map, sign, kind) {
   ok(kind + ': the three apart', new Set(fills).size === 3, fills.join(' '));
   if (kind === 'SBGN-ML') {   // a process keeps From map's look: no pastel
     var b4 = await page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); });
-    await page.click('#m2-editwin button[data-make="process"]'); await page.mouse.click(1050, 800); await page.waitForTimeout(1000); await page.keyboard.press('Escape');
+    await page.click('#m2-editwin button[data-make="process"]'); await page.mouse.click(1050, 800); await settle(page, 1000); await page.keyboard.press('Escape');
     var pid = (await page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); })).filter(function (x) { return b4.indexOf(x) < 0; })[0];
     var pf = await fillOf(pid, false);
     ok('SBGN-ML: a process placed gets no confetti fill', !!pid && fills.indexOf(pf) < 0 && !/^#(?!fff)[0-9a-f]{6}$/.test(pf === '#ffffff' ? '#fff' : pf), pid + ' ' + pf);

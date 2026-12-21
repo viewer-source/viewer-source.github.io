@@ -8,6 +8,7 @@
 // protein selected, the compartment not, nothing moved. Nothing is saved (no token). No script error.
 //   node tests/shift-select.js [base address]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
@@ -31,16 +32,16 @@ var MAPS = [['test-glycolysis-sbgn', 'compartment', 'macromolecule'], ['test-gly
     return Array.from(new Set(out)).sort(); }); };
   var drop = async function (sign, x, y) {
     var before = await ids(), s = await page.$eval('#m2-editwin button[data-make="' + sign + '"]', function (q) { var r = q.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-    await page.mouse.move(s[0], s[1]); await page.mouse.down(); await page.mouse.move(700, 500, { steps: 6 }); await page.mouse.move(x, y, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(1500);
+    await page.mouse.move(s[0], s[1]); await page.mouse.down(); await page.mouse.move(700, 500, { steps: 6 }); await page.mouse.move(x, y, { steps: 8 }); await page.mouse.up(); await settle(page, 1500);
     return (await ids()).filter(function (i) { return before.indexOf(i) < 0; })[0];
   };
   // Shift with a drag from S to E; whether the band was drawn midway; the selection after
   var shiftDrag = async function (S, E) {
-    await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.waitForTimeout(200); await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await settle(page, 200); await page.keyboard.press('Escape');
     await page.mouse.move(S[0], S[1]); await page.keyboard.down('Shift'); await page.mouse.down();
     await page.mouse.move((S[0] + E[0]) / 2, (S[1] + E[1]) / 2, { steps: 5 });
     var band = !!(await page.$('.m2-ed-band'));
-    await page.mouse.move(E[0], E[1], { steps: 5 }); await page.mouse.up(); await page.keyboard.up('Shift'); await page.waitForTimeout(600);
+    await page.mouse.move(E[0], E[1], { steps: 5 }); await page.mouse.up(); await page.keyboard.up('Shift'); await settle(page, 600);
     return { band: band, sel: await selected() };
   };
   // the band's corner opposite S round box m, 6 px outside it
@@ -70,7 +71,7 @@ var MAPS = [['test-glycolysis-sbgn', 'compartment', 'macromolecule'], ['test-gly
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-n]').length > 0; }, null, { timeout: 30000 }); await page.waitForTimeout(3000);
+    await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-n]').length > 0; }, null, { timeout: 30000 }); await settle(page, 3000);
     // the largest complex on screen holding a member that holds nothing, zoomed in (Ctrl with the wheel) to 400 px or more
     var view = await page.$eval('#m2-view', function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
     var inR = function (a, c) { return a[0] >= c[0] - 0.5 && a[1] >= c[1] - 0.5 && a[2] <= c[2] + 0.5 && a[3] <= c[3] + 0.5; }, area = function (a) { return (a[2] - a[0]) * (a[3] - a[1]); };
@@ -87,9 +88,9 @@ var MAPS = [['test-glycolysis-sbgn', 'compartment', 'macromolecule'], ['test-gly
     var pair = find(await rects());
     for (var z = 0; pair && z < 12; z++) {
       var Rc = (await rects())[pair[0]]; if (Rc[2] - Rc[0] >= 400) break;
-      await page.mouse.move((Rc[0] + Rc[2]) / 2, (Rc[1] + Rc[3]) / 2); await page.keyboard.down('Control'); await page.mouse.wheel(0, -200); await page.keyboard.up('Control'); await page.waitForTimeout(400);
+      await page.mouse.move((Rc[0] + Rc[2]) / 2, (Rc[1] + Rc[3]) / 2); await page.keyboard.down('Control'); await page.mouse.wheel(0, -200); await page.keyboard.up('Control'); await settle(page, 400);
     }
-    await page.waitForTimeout(800);
+    await settle(page, 800);
     ok(h + ': a complex with members on screen', !!pair);
     if (pair) await check(h + ', inside a complex', pair[0], pair[1]);
     if (M[1]) {

@@ -15,6 +15,7 @@
 //   node tests/minerva-pack-live.js <folder of the zips> <folder of reference packs, ref-<zip>.zip> <pathwayforge clone> [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first).
 var mapAddr = require('./lib/map-id.js');
+var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os'), clip = require('./lib/clip.js'), MSG = require('./lib/messages.js');
 var zips = process.argv[2], refs = process.argv[3], forge = process.argv[4], base = process.argv[5] && process.argv[5][0] !== '-' ? process.argv[5] : 'https://viewer-source.github.io/';
@@ -57,17 +58,17 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
     });
   }
   var ready = async function () {
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await idle(page, 3000);
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
     await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   };
   var groupMaps = function (g) { return page.evaluate(function (g) { return Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)'), function (x) { return x.dataset.group === g; }).map(function (x) { return x.querySelector('.m2-name').textContent + (x.querySelector('.m2-top') ? ' [top level]' : ''); }); }, g); };
   var marks = function () { return page.$$eval('#m2-list .m2-map .m2-top', function (l) { return l.map(function (x) { var m = x.closest('.m2-map'); return m.dataset.group + '/' + m.querySelector('.m2-name').textContent + ':' + x.textContent; }); }); };
-  var settle = async function (until, ms) { var s = Date.now(); while (Date.now() - s < (ms || 120000)) { if (await until()) return true; await page.waitForTimeout(1000); } return false; };
+  var settle = async function (until, ms) { var s = Date.now(); while (Date.now() - s < (ms || 120000)) { if (await until()) return true; await idle(page, 1000); } return false; };
   var row = function (g, name) { return '#m2-list .m2-map[data-group="' + g + '"]:has(.m2-name:text-is("' + name + '"))'; };
   var menuItems = function () { return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); };
   var download = async function (sel, item, opts) {   // right-click sel, choose item: the file downloaded, or null
-    await page.click(sel, Object.assign({ button: 'right' }, opts || {})); await page.waitForTimeout(400);
+    await page.click(sel, Object.assign({ button: 'right' }, opts || {})); await idle(page, 400);
     var items = await menuItems(), dl = page.waitForEvent('download', { timeout: 120000 }).catch(function () { return null; });
     if (items.indexOf(item) < 0) { await page.keyboard.press('Escape'); return { file: null, items: items }; }
     await page.click('.m2-cx button:text-is("' + item + '")');
@@ -93,15 +94,15 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
   ok('2. the whole group: the same files byte for byte as minerva_zip.py pack', / differ: 0 /.test(cmp.stdout) && / only in the first: 0 /.test(cmp.stdout) && /only in the second: \d+ \[('manifest\.xml'|'\.minervaignore'|, )*\]/.test(cmp.stdout), cmp.stdout.trim());   // and the manifest with .minervaignore (a COMBINE archive too)
   ok('2. named after the group, nothing said', whole.name === 'asthma_map_bg.zip' && !said.length, whole.name + ' ' + said.join(' | '));
   // 3
-  await page.click(row('asthma_map_bg', 'AF03 B Cell'), { button: 'right' }); await page.waitForTimeout(300);
+  await page.click(row('asthma_map_bg', 'AF03 B Cell'), { button: 'right' }); await idle(page, 300);
   var it3 = await menuItems();
   await page.click('.m2-cx button:text-is("Set as top level")').catch(function () {});
-  await page.waitForTimeout(1500);
+  await idle(page, 1500);
   var after = await groupMaps('asthma_map_bg');
   ok('3. Set as top level: the map first, the mark with it', after[0] === 'AF03 B Cell [top level]' && after[1] === 'map', after.slice(0, 3).join(' | ') + ' / ' + it3.join(' | '));
   await page.click(row('asthma_map_bg', 'AF05 Eosinophil'));   // a press in the list: the keys go to the list's undo
-  await page.waitForTimeout(800);
-  await page.keyboard.press('Meta+z'); await page.waitForTimeout(1500);
+  await idle(page, 800);
+  await page.keyboard.press('Meta+z'); await idle(page, 1500);
   var undone = await groupMaps('asthma_map_bg');
   ok('3. undone by Cmd+Z: the top level back, its mark too', undone[0] === 'map [top level]' && undone.indexOf('AF03 B Cell') > 0, undone.slice(0, 3).join(' | '));
   // 4
@@ -120,8 +121,8 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
     ok('4. the pictures within 5% of their boxes byte for byte', same.length > 0, same.length + ' of 18 byte for byte');
   }
   // 5
-  await page.click(row('asthma_map_bg', 'AF05 Eosinophil')); await page.waitForTimeout(300);
-  await page.click(row('asthma_map_bg', 'AF03 B Cell'), { modifiers: ['Meta'] }); await page.waitForTimeout(300);
+  await page.click(row('asthma_map_bg', 'AF05 Eosinophil')); await idle(page, 300);
+  await page.click(row('asthma_map_bg', 'AF03 B Cell'), { modifiers: ['Meta'] }); await idle(page, 300);
   var two = await download(row('asthma_map_bg', 'AF03 B Cell'), 'Download 2 maps as MINERVA zip');
   var n2 = two.file ? names(two.file) : [];
   ok('5. two maps: the first in the list at the root, the other in submaps/', n2[0] === 'AF03 B Cell.xml' && n2[1] === 'submaps/AF05 Eosinophil.xml' && n2.filter(function (n) { return /\.xml$/.test(n) && n !== 'manifest.xml'; }).length === 2, n2.slice(0, 4).join(' | ') + ' / ' + two.items.join(' | '));
@@ -168,8 +169,8 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
   var stored = await page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { var all = q.result.transaction('mine').objectStore('mine').getAll(); all.onsuccess = function () { q.result.close(); res(all.result.filter(function (r) { return r && r.title === 'svg cell'; }).map(function (r) { return r.text; })[0] || null); }; all.onerror = function () { res('err'); }; }; q.onerror = function () { res('no db'); }; }); }).catch(function (e) { return String(e); });
   ok('6. the map kept here unchanged by the pack', stored === CD, stored ? stored.length + ' chars' : String(stored));
   // 7
-  await page.click('#m2-list .m2-map:has(.m2-name:text-is("svg cell"))'); await page.waitForTimeout(300);
-  await page.click('#m2-list .m2-map:has(.m2-name:text-is("plain"))', { modifiers: ['Meta'] }); await page.waitForTimeout(300);
+  await page.click('#m2-list .m2-map:has(.m2-name:text-is("svg cell"))'); await idle(page, 300);
+  await page.click('#m2-list .m2-map:has(.m2-name:text-is("plain"))', { modifiers: ['Meta'] }); await idle(page, 300);
   await mark();
   var mix = await download('#m2-list .m2-map:has(.m2-name:text-is("plain"))', 'Download 2 maps as MINERVA zip');
   ok('7. a GraphML map among them: Download 2 maps as MINERVA zip not offered, nothing downloaded', !mix.file && mix.items.indexOf('Download 2 maps as MINERVA zip') < 0, said.join(' | ') + ' / ' + mix.items.join(' | '));   // offered only when every map can go in (own.js listItems)

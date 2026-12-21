@@ -10,6 +10,7 @@
 //   node tests/af-unit-text-live.js [base address] [--local] [--data=<clone of the site's data repository>] [file in it]   (default: the data linked beside the viewer)
 //   node tests/af-unit-props-live.js [base address] [--local] [--data=<clone of the site's data repository>] [file in it]   (default: the data linked beside the viewer)
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), OM = require('./lib/open-map.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, data = (args.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7);
 args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = args[0] || 'https://viewer-source.github.io/', file = path.join(data || path.join(__dirname, '..'), args[1] || 'maps/sbgn-ml/af/sbgn-website/downloads/figure_to_sbgn/camkii_Nov2014_AF.sbgn'), here = path.join(__dirname, '..');
@@ -41,15 +42,15 @@ var styled = function (t, id) { return (t.match(/<(?:\w+:)?style\b[\s\S]*?<\/(?:
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await OM.byFile(page, base, file);
   var opened = await OM.shown(page);
-  await page.waitForTimeout(2500);
+  await settle(page, 2500);
   await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, opened.id, { timeout: 60000 }); await page.waitForTimeout(2500);
+  await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, opened.id, { timeout: 60000 }); await settle(page, 2500);
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n && n.text; }); };
   var sel = function () { return page.evaluate(function () { var s = window.m2EditState(); return { sv: s.map && s.map.svSel, n: s.map && s.map.selN }; }); };
   var shown = function (s) { return page.$eval(s, function (x) { return !x.hidden && !x.closest('[hidden]') && x.getClientRects().length > 0; }).catch(function () { return false; }); };
   var val = function (k) { return page.$eval('#m2-ed-' + k, function (f) { return f.value; }); };
-  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(1000); };
-  var undo = async function () { await page.mouse.move(700, 880); await page.evaluate(function () { document.activeElement && document.activeElement.blur && document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); };
+  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await settle(page, 1000); };
+  var undo = async function () { await page.mouse.move(700, 880); await page.evaluate(function () { document.activeElement && document.activeElement.blur && document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await settle(page, 1200); };
   // the unit's place on screen: the smallest shape of the activity's group (its unit), and the activity's own box (the largest)
   var shapes = function (id) {
     return page.$$eval('#m2-img [data-n="' + id + '"] path, #m2-img [data-n="' + id + '"] rect, #m2-img [data-n="' + id + '"] polygon, #m2-img [data-n="' + id + '"] ellipse', function (l) {
@@ -68,7 +69,7 @@ var styled = function (t, id) { return (t.match(/<(?:\w+:)?style\b[\s\S]*?<\/(?:
   ok('0. the map open in Full editing, an activity with a unit with text on screen', !!aid, String(aid));
   if (!aid) { await b.close(); process.exit(1); }
   var uid = unitOf(t1, aid).getAttribute('id'), u0 = bb(unitOf(t1, aid));
-  var click = async function (r) { await page.keyboard.press('Escape'); await page.waitForTimeout(200); await page.mouse.click(r[0] + r[2] / 2, r[1] + r[3] / 2); await page.waitForTimeout(700); };
+  var click = async function (r) { await page.keyboard.press('Escape'); await settle(page, 200); await page.mouse.click(r[0] + r[2] / 2, r[1] + r[3] / 2); await settle(page, 700); };
   var drawn = function () { return page.$eval('#m2-img [data-n="' + aid + '"]', function (g) { return g.innerHTML; }).catch(function () { return ''; }); };
   // 1. selected alone, every row
   await click(U);
@@ -91,13 +92,13 @@ var styled = function (t, id) { return (t.match(/<(?:\w+:)?style\b[\s\S]*?<\/(?:
   ok('3. one undo step takes it back', (await now()) === before);
   // 4. Back to default
   await click((await shapes(aid))[0]);
-  await page.click('.m2-ed-pidef'); await page.waitForTimeout(1000);
+  await page.click('.m2-ed-pidef'); await settle(page, 1000);
   var t4 = await now(), u4 = bb(unitOf(t4, aid)), ab = bb(glyphs(t4).filter(function (g) { return g.getAttribute('id') === aid; })[0]);
   ok('4. Back to default: 0.3 of the activity\'s height, on its top edge', u4 && ab && Math.abs(u4[3] - ab[3] * 0.3) < 0.05 && Math.abs(u4[1] + u4[3] / 2 - ab[1]) < 0.05, JSON.stringify([u4, ab]));
   ok('4. Back to default: its colours kept', /ffcc00|color_/i.test(styled(t4, uid).join(' ')) && /#FFCC00/i.test(await drawn()));
   // 5. Delete
   await click((await shapes(aid))[0]);
-  await page.mouse.move(700, 880); await page.keyboard.press('Delete'); await page.waitForTimeout(1200);
+  await page.mouse.move(700, 880); await page.keyboard.press('Delete'); await settle(page, 1200);
   ok('5. Delete takes the unit off, its text with it', !anyUnit(await now(), aid) && !((await sel()).sv));
   await undo();
   ok('5. Cmd+Z puts it back', !!unitOf(await now(), aid));

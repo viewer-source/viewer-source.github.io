@@ -10,6 +10,7 @@
 //   No script error.
 //   node tests/tab-drag.js [base address] [viewer folder]   (PAGE=<built page> serves the working tree's atlas-app.html)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), crypto = require('crypto');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], fs = require('fs'), path = require('path');
@@ -72,23 +73,23 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
     return page;
   };
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
-  var load = async function (page, h) { await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + (h ? '#' + h : '')), { waitUntil: 'load' }); await page.waitForTimeout(6000); };   // a full load each time: an address differing by its # alone would not reload the page
+  var load = async function (page, h) { await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + (h ? '#' + h : '')), { waitUntil: 'load' }); await settle(page, 6000); };   // a full load each time: an address differing by its # alone would not reload the page
   var row = async function (page, id) { await list(page); return page.$('#m2-list .m2-map[data-id="' + id + '"]'); };
   var menuOf = async function (page, id) {
     var x = await row(page, id); if (!x) return ['(no row)'];
-    await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300);
+    await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300);
     var l = await page.$$eval('.m2-cx[role="menu"] > *', function (l) { return l.map(function (x) { return x.tagName === 'BUTTON' ? x.textContent.trim() : x.classList.contains('m2-cx-sub') ? x.firstChild.textContent.trim() : '|'; }); });
-    await page.keyboard.press('Escape'); await page.waitForTimeout(200); return l;
+    await page.keyboard.press('Escape'); await settle(page, 200); return l;
   };
   var pick = async function (page, id, item) {
-    var x = await row(page, id); await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300);
+    var x = await row(page, id); await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300);
     var bs = await page.$$('.m2-cx[role="menu"] > button');
     for (var i = 0; i < bs.length; i++) if ((await bs[i].textContent()).trim() === item) { await bs[i].click(); return true; }
     await page.keyboard.press('Escape'); return false;
   };
   var count = function (page, id) { return page.$$eval('#m2-list .m2-map', function (l, id) { return l.filter(function (x) { return x.dataset.id === id; }).length; }, id); };
   var sw = function (page) { return page.$$eval('#m2-list .m2-spaces button', function (l) { return l.map(function (x) { return x.textContent + (x.getAttribute('aria-pressed') === 'true' ? '*' : ''); }).join(' '); }); };
-  var edOn = async function (page) { await page.waitForFunction(function () { return !!document.querySelector('.m2-editing'); }, null, { timeout: 15000 }).catch(function () {}); await page.waitForTimeout(1000); };   // E: editing once the editor has the map
+  var edOn = async function (page) { await page.waitForFunction(function () { return !!document.querySelector('.m2-editing'); }, null, { timeout: 15000 }).catch(function () {}); await settle(page, 1000); };   // E: editing once the editor has the map
   var on = function (page) { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; }); };
   var exts = function (page) { return page.$$eval('#m2-list .m2-map', function (l) { return l.filter(function (r) { return !r.querySelector('.m2-fx'); }).length; }); };   // rows without their extension
   var marks = function (page) { return page.$$eval('#m2-list .m2-map .m2-draft', function (l) { return l.length; }); };
@@ -114,7 +115,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
     var b = await page.$('#m2-list .m2-space-sw button[data-space]:has-text("' + name + '")'), r = await b.boundingBox();
     await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down();
     for (var i = 1; i <= (steps || 10); i++) await page.mouse.move(r.x + r.width / 2 + by * i / (steps || 10), r.y + r.height / 2 + 1);
-    await page.mouse.up(); await page.waitForTimeout(800);
+    await page.mouse.up(); await settle(page, 800);
   };
   var page = await mk(true);
   await load(page, PN); await list(page);
@@ -128,9 +129,9 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('2. still the site\'s map', (await count(page, PN)) === 1);
   await load(page, PN); await list(page); t = await tabsAt(page);
   ok('3. a reload keeps the order', t && t.names === 'GitHub Website*', JSON.stringify(t));
-  await page.click('#m2-list .m2-space-sw button[data-space="mine"]'); await page.waitForTimeout(3000); t = await tabsAt(page);
+  await page.click('#m2-list .m2-space-sw button[data-space="mine"]'); await settle(page, 3000); t = await tabsAt(page);
   ok('4. a click switches', t.names === 'GitHub* Website' && t.line, JSON.stringify(t));
-  await drag(page, 'Website', 3, 3); await page.waitForTimeout(2500); t = await tabsAt(page);
+  await drag(page, 'Website', 3, 3); await settle(page, 2500); t = await tabsAt(page);
   ok('4. a press moved 3 px is a click', t.names === 'GitHub Website*' && t.line, JSON.stringify(t));
   await drag(page, 'Website', -w * 0.3); t = await tabsAt(page);
   ok('5. less than half way: the order unchanged, back in place', t.names === 'GitHub Website*' && t.line && !t.moved, JSON.stringify(t));

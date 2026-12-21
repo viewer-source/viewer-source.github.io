@@ -4,6 +4,7 @@
 // under the map stays between the two columns.
 //   node tests/side-scroll.js <base address> [--local]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -37,8 +38,8 @@ var near = function (a, b, d) { return Math.abs(a - b) <= (d || 2); };
   }
   await page.goto(await mapAddr.url(base + '#glycolysis'), { waitUntil: 'networkidle' });
   await page.waitForFunction(function () { var i = document.querySelector('#m2-view img'); return i && i.complete && i.naturalWidth > 0; });
-  await page.waitForTimeout(1200);
-  await page.click('#m2-rail .m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);
+  await settle(page, 1200);
+  await page.click('#m2-rail .m2-ri[data-win="edit"]'); await settle(page, 2500);
   var r = function () {
     return page.evaluate(function () {
       var g = function (s) { var e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; var b = e.getBoundingClientRect(), m = parseFloat(e.style.maxHeight), z = e.currentCSSZoom || 1; return { t: b.top, b: b.bottom, l: b.left, r: b.right, h: b.height, end: m ? b.top + m * z : b.bottom }; };
@@ -50,7 +51,7 @@ var near = function (a, b, d) { return Math.abs(a - b) <= (d || 2); };
   ok('at the top: the Edit panel\'s room ends with the map window', a.ep && near(a.ep.end, a.view.b, 3), a.ep && ('panel ' + a.ep.end.toFixed(0) + ', map window ' + a.view.b.toFixed(0)));
   var down = Math.min(300, await page.evaluate(function () { return document.documentElement.scrollHeight - innerHeight; }));
   ok('the page can scroll down', down > 100, down + ' px');
-  await page.evaluate(function (d) { window.scrollTo(0, d); }, down); await page.waitForTimeout(400);
+  await page.evaluate(function (d) { window.scrollTo(0, d); }, down); await settle(page, 400);
   var c = await r(), dy = c.y - a.y;
   ok('scrolled: the map window went up', near(a.view.t - c.view.t, dy));
   ok('scrolled: the Edit panel went up with it, not pinned at the top', c.ep && near(a.ep.t - c.ep.t, dy, 3), c.ep && ('moved ' + (a.ep.t - c.ep.t).toFixed(0) + ' of ' + dy));
@@ -58,7 +59,7 @@ var near = function (a, b, d) { return Math.abs(a - b) <= (d || 2); };
   ok('scrolled: the Edit panel\'s room still ends with the map window', c.ep && near(c.ep.end, c.view.b, 3), c.ep && ('panel ' + c.ep.end.toFixed(0) + ', map window ' + c.view.b.toFixed(0)));
   ok('scrolled: the list\'s column went up as much', c.nav && near(a.nav.t - c.nav.t, dy, 3));
   if (c.text) ok('the text under the map between the two columns', c.text.l >= c.nav.r - 1 && c.text.r <= c.ep.l + 1, 'text ' + c.text.l.toFixed(0) + '-' + c.text.r.toFixed(0));
-  await page.evaluate(function () { window.scrollTo(0, 0); }); await page.waitForTimeout(400);
+  await page.evaluate(function () { window.scrollTo(0, 0); }); await settle(page, 400);
   var e = await r();
   ok('back at the top: the Edit panel where it was', near(e.ep.t, a.ep.t) && near(e.ep.h, a.ep.h, 3));
   ok('no page errors', !errs.length, errs.slice(0, 3).join(' | '));

@@ -3,6 +3,7 @@
 //   node tests/page-full.js [page address] [--local]
 // --local: the live page with the change not yet released applied to its text, to check before a release.
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright');
 var URL0 = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/#test-glycolysis-sbgn';
 var local = process.argv.indexOf('--local') > 0;
@@ -22,7 +23,7 @@ var LOCAL = [
   });
   await page.goto(await mapAddr.url(URL0), { waitUntil: 'load' });
   await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.width; }, null, { timeout: 30000 });
-  await page.waitForTimeout(1500);
+  await settle(page, 1500);
   var sign = '#m2-rail .m2-ri[data-win="full"]';
   var at = function () { return page.evaluate(function (s) {
     var m = document.querySelector('.wrapper-masthead'), v = document.getElementById('m2-view').getBoundingClientRect(), g = document.querySelector(s);
@@ -35,14 +36,14 @@ var LOCAL = [
   }, sign));
   var a = await at();
   ok('before: the top bar is there', a.bar > 20 && !a.fs, JSON.stringify(a));
-  await page.click(sign); await page.waitForTimeout(800);
+  await page.click(sign); await settle(page, 800);
   a = await at();
   ok('a click: the whole page full screen', a.fs);
   ok('the top bar stays', a.bar > 20, a.bar);
   ok('the map window starts under the top bar and reaches the screen\'s bottom, less the download row', a.top >= a.bar - 1 && a.top < a.bar + 40 && a.bottom > a.h - 80, JSON.stringify(a));
   ok('the list and tools stay', a.list);
   ok('the sign says how to leave', a.title === 'Exit full screen (Esc)', a.title);
-  await page.click(sign); await page.waitForTimeout(800);
+  await page.click(sign); await settle(page, 800);
   a = await at();
   ok('a second click: back, the top bar still there', !a.fs && a.bar > 20, JSON.stringify(a));
   ok('the sign back to Full screen with tools', a.title === 'Full screen with tools', a.title);

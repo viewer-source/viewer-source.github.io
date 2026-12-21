@@ -13,6 +13,7 @@
 //   node tests/hidden-group-open.js [base address] [--local]
 // --local: the viewer of the working tree routed into the live page (the page's changes since REV, default HEAD)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -79,8 +80,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       };
     });
   };
-  var open = async function (page, h) { await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-map', { timeout: 30000 }); await page.waitForTimeout(4000); return state(page); };
-  var tab = async function (page, sp) { await page.click('#m2-list .m2-spaces button[data-space="' + sp + '"]'); await page.waitForTimeout(2500); return state(page); };
+  var open = async function (page, h) { await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-map', { timeout: 30000 }); await settle(page, 4000); return state(page); };
+  var tab = async function (page, sp) { await page.click('#m2-list .m2-spaces button[data-space="' + sp + '"]'); await settle(page, 2500); return state(page); };
   var hidShown = function (s) { return /^crnecy|^test-srebp/.test(s.hash); };
 
   var page = await mk(true);
@@ -97,7 +98,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('3. the owner\'s map shown in GitHub', s.tab === 'mine' && s.on.join() === 'hidtest-own', s);
   s = await tab(page, 'site');
   ok('3. Website\'s last map recorded as the hidden one: a listed map opened, lit', !hidShown(s) && s.on.length === 1 && !s.tests, s);
-  await page.goto(await mapAddr.url(base + Q + '#' + HID_ADDR)); await page.waitForTimeout(3000);
+  await page.goto(await mapAddr.url(base + Q + '#' + HID_ADDR)); await settle(page, 3000);
   s = await state(page);
   ok('4. the hidden map\'s address again: shown, nothing of Tests listed, no row lit', hidShown(s) && !s.on.length && !s.tests, s);
   s = await open(page, 'no-such-map-anywhere');

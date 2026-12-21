@@ -9,6 +9,7 @@
 // On colour-glycolysis-sbgn (kept for tests). Nothing is saved (no token). No script error.
 //   node tests/cd-compatible-file.js [base address] [viewer folder: its editor, renderers and page served in place of the site's] --data=<clone of the data repository>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var TIP = 'Set in Settings, Preferred environment';
@@ -41,7 +42,7 @@ var TIP = 'Set in Settings, Preferred environment';
   var id = await OM.resolve(page, base, 'colour-glycolysis-sbgn'); await OM.byAddress(page, base, id);
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && !!window.sbgn_edit; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && !!window.sbgn_edit; }, null, { timeout: 60000 }); await settle(page, 2500);
 
   var row = function (cls) { return page.evaluate(function (cls) {   // a row of the edit panel's Notation fold
     var e = document.querySelector('#m2-editwin ' + cls) || document.querySelector(cls), i = e && e.querySelector('input');
@@ -51,8 +52,8 @@ var TIP = 'Set in Settings, Preferred environment';
   var cdcOf = function (t) { return page.evaluate(function (t) { return window.sbgn_edit.choices(t).cdc; }, t); };
   var attr = function (t) { var m = /cd-compatible="(on|off)"/.exec(t); return m ? m[1] : null; };
   var tagOffered = function () { return page.evaluate(function () { return !!document.querySelector('#m2-editwin button[data-make="tag"]'); }); };
-  var tick = async function () { await page.click('#m2-editwin .m2-ed-pcdc input'); await page.waitForTimeout(900); };
-  var keys = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1200); };
+  var tick = async function () { await page.click('#m2-editwin .m2-ed-pcdc input'); await settle(page, 900); };
+  var keys = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await settle(page, 1200); };
   var palKept = function () { return page.evaluate(function () { var o = {}; try { o = JSON.parse(localStorage.getItem('atlas-edit-palette')) || {}; } catch (e) {} return Object.keys(o).filter(function (k) { return o[k] && o[k].cdc != null; }); }); };
 
   // 1. no choice in the file
@@ -94,7 +95,7 @@ var TIP = 'Set in Settings, Preferred environment';
   await OM.byAddress(page, base, id2);
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!n && n.id === id && !!n.ed; }, id2, { timeout: 60000 }); await page.waitForTimeout(2500);
+  await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!n && n.id === id && !!n.ed; }, id2, { timeout: 60000 }); await settle(page, 2500);
   var r5 = await row('.m2-ed-pcdc');
   ok('5. opened again from the file: ticked, the tag not offered', r5.ticked && !(await tagOffered()), JSON.stringify(r5));
 

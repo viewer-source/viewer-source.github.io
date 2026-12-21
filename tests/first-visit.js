@@ -10,6 +10,7 @@
 //   4. Ten minutes of editing (the count set just under it): the next change brings the bar.
 //   node tests/first-visit.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path'), fs = require('fs');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -26,43 +27,43 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
     if (ed) await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
     var t = noFolder ? 'no folder picker' : 'Chrome';
     var bar = function () { return page.isVisible('#m2-keepbar'); };
-    var move = async function () { await page.keyboard.press('Control+a'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(2000); };
-    var save = async function () { await page.keyboard.press('Control+s'); await page.waitForTimeout(400); };
+    var move = async function () { await page.keyboard.press('Control+a'); await page.keyboard.press('ArrowRight'); await settle(page, 2000); };
+    var save = async function () { await page.keyboard.press('Control+s'); await settle(page, 400); };
     var head = function () { return page.textContent('#m2-ask-h', { timeout: 2000 }).catch(function () { return ''; }); };
     var cards = function () { return page.$$eval('.m2-ask-pick .m2-ask-opt > button:first-child', function (l) { return l.map(function (x) { return x.querySelector('b').textContent + (x.disabled ? ' [off]' : ''); }); }); };
     await page.goto(await mapAddr.url(base + '#test-glycolysis-sbgn'), { waitUntil: 'load' });
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(2500);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 2500);
     if (!(await page.isVisible('#m2-editwin'))) await page.click('.m2-ri[data-win="edit"]');
     if (await page.isVisible('#m2-ed-this')) await page.click('#m2-ed-this');
-    await page.waitForTimeout(1500);
+    await settle(page, 1500);
     ok(t + ': nothing asked at the first edit', !(await page.$('.m2-ask')));
     await move();
     ok(t + ': 0. nothing asked at the first change', !(await page.$('.m2-ask')));
     ok(t + ': 0. no bar at the first change', !(await bar()));
     var r = await page.$eval('#m2-view', function (v) { var b = v.getBoundingClientRect(); return { x: b.left + 30, y: b.bottom - 30 }; });
-    await page.mouse.click(r.x, r.y, { button: 'right' }); await page.waitForTimeout(300);
+    await page.mouse.click(r.x, r.y, { button: 'right' }); await settle(page, 300);
     var first = await page.$$eval('.m2-cx > *', function (l) { return l.slice(0, 2).map(function (x) { return x.classList.contains('m2-sep') ? '|' : (x.firstChild && x.firstChild.textContent || ''); }); }).catch(function () { return []; });
     ok(t + ': 1. Save changes first on the right-click, a line under it', first[0] === 'Save changes' && first[1] === '|', first.join(' / '));
-    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    await page.keyboard.press('Escape'); await settle(page, 200);
     await save();
     var h = await head(), c = await cards();
     ok(t + ': 2. Cmd+S asks where to save', h === 'Where should your maps be saved?', h);
     ok(t + ': 2. cards in order', noFolder ? /this browser.*GitHub.*folder.*\[off\]/.test(c.join('|')) : /^Work from a folder \(recommended\)\|Work on GitHub\|Work in this browser$/.test(c.join('|')), c.join(' | '));
     ok(t + ': 2. no token field', !(await page.isVisible('#m2-ed-gh')));
-    await page.click('.m2-ask-gh'); await page.waitForTimeout(200);
+    await page.click('.m2-ask-gh'); await settle(page, 200);
     ok(t + ': 3. GitHub: the token step', await page.isVisible('.m2-ask-tok .m2-ask-tin') && !(await page.isVisible('.m2-ask-pick')));
     ok(t + ': 3. the token step says nothing more', (await page.$eval('.m2-ask-tok', function (k) { return k.innerText.replace(/\s+/g, ' ').trim(); })) === 'Work on GitHub Connect Back');
-    await page.click('.m2-ask-tok .m2-ask-no'); await page.waitForTimeout(200);
+    await page.click('.m2-ask-tok .m2-ask-no'); await settle(page, 200);
     ok(t + ': 3. Back returns to the choices', await page.isVisible('.m2-ask-pick') && !(await page.isVisible('.m2-ask-tok')));
-    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    await page.keyboard.press('Escape'); await settle(page, 300);
     ok(t + ': 3. Esc closes', !(await page.$('.m2-ask')));
     await save();
     ok(t + ': 3. Cmd+S asks again after a cancel', (await head()) === 'Where should your maps be saved?');
-    await page.click('.m2-ask-yes'); await page.waitForTimeout(300);
+    await page.click('.m2-ask-yes'); await settle(page, 300);
     ok(t + ': 3. this browser chosen: closed, still no bar', !(await page.$('.m2-ask')) && !(await bar()));
     await save();
     ok(t + ': 3. Cmd+S then offers Switch where maps are saved', (await head()) === 'Switch where maps are saved');
-    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    await page.keyboard.press('Escape'); await settle(page, 300);
     await page.evaluate(function () { localStorage.setItem('atlas-keep-active', JSON.stringify({ ms: 599950, last: Date.now() })); });
     ok(t + ': 4. just under ten minutes: no bar', !(await bar()));
     await move();

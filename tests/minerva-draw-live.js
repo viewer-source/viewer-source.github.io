@@ -15,6 +15,7 @@
 // The zips: pathwayforge sources/minerva/ (open projects). --local: the editor and the renderers of the working tree
 // routed into the live page (build the editor first).
 var mapAddr = require('./lib/map-id.js');
+var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -35,11 +36,11 @@ var t0 = Date.now(), ok = function (what, v, more) { if (!v) bad++; console.log(
     });
   }
   var ready = async function () {
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await idle(page, 3000);
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
     await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   };
-  var settle = async function (until, ms) { var t0 = Date.now(); while (Date.now() - t0 < (ms || 120000)) { if (await until()) return true; await page.waitForTimeout(1000); } return false; };
+  var settle = async function (until, ms) { var t0 = Date.now(); while (Date.now() - t0 < (ms || 120000)) { if (await until()) return true; await idle(page, 1000); } return false; };
   var groupMaps = function (g) {
     return page.evaluate(function (g) { return Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)'), function (x) { return x.dataset.group === g; }).map(function (x) { return x.querySelector('.m2-name').textContent; }); }, g);
   };
@@ -56,20 +57,20 @@ var t0 = Date.now(), ok = function (what, v, more) { if (!v) bad++; console.log(
   };
   var open = async function (group, title) {   // a map of the list shown
     await page.evaluate(function (q) { var x = Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)'), function (m) { return m.dataset.group === q[0] && m.querySelector('.m2-name').textContent === q[1]; })[0]; if (x) x.click(); }, [group, title]);
-    await page.waitForTimeout(2500);
+    await idle(page, 2500);
   };
   var editPics = async function () {   // edit mode on the map shown, then all moved by an arrow: the pictures in the editor's drawing before and after
     await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') !== null; }, null, { polling: 100, timeout: 60000 });
-    await page.waitForTimeout(3000);
+    await idle(page, 3000);
     var count = function () { return page.evaluate(function () { var p = document.getElementById('m2-img'); return p && p.tagName.toLowerCase() === 'svg' ? Array.prototype.filter.call(p.querySelectorAll('image'), function (i) { return !i.closest('symbol') && /^data:image\/(png|svg)/.test(i.getAttribute('href') || ''); }).length + p.querySelectorAll('use[href^="#m2img-"]').length : -1; }); };   // its own <image>, or a <use> of a shared one
     var at = await count(), before = await page.evaluate(function () { return document.getElementById('m2-img').innerHTML.length; });
     await page.click('#m2-img', { position: { x: 5, y: 5 } }).catch(function () {});
     await page.keyboard.press('Control+a'); await page.keyboard.press('ArrowRight');
     await settle(function () { return page.evaluate(function (n) { var p = document.getElementById('m2-img'); return p && p.innerHTML.length !== n; }, before); }, 60000);
-    await page.waitForTimeout(2000);
+    await idle(page, 2000);
     var after = await count(), warn = await M.status(page);
-    await page.keyboard.press('Escape'); await page.keyboard.press('e'); await page.waitForTimeout(1500);
+    await page.keyboard.press('Escape'); await page.keyboard.press('e'); await idle(page, 1500);
     return { at: at, after: after, warn: warn };
   };
   var dropBrowserPictures = function () {   // the projects' pictures kept in this browser taken out (another place must give them)
@@ -115,7 +116,7 @@ var t0 = Date.now(), ok = function (what, v, more) { if (!v) bad++; console.log(
       });
   }, AD.toString('base64'));
   await page.reload({ waitUntil: 'load' }); await ready();
-  await settle(async function () { return (await groupMaps('Skin study')).length === 1; }, 60000); await page.waitForTimeout(4000);
+  await settle(async function () { return (await groupMaps('Skin study')).length === 1; }, 60000); await idle(page, 4000);
   await dropBrowserPictures();
   await page.reload({ waitUntil: 'load' }); await ready();
   await open('Skin study', 'AD_UC_comparison');
@@ -145,7 +146,7 @@ var t0 = Date.now(), ok = function (what, v, more) { if (!v) bad++; console.log(
   await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); localStorage.setItem('atlas-edit-token', 'test-token'); });
   await page.reload({ waitUntil: 'load' }); await ready();
   await pick([{ name: 'AD_UC_comparison.zip', mimeType: 'application/zip', buffer: AD }]);
-  await settle(function () { return Promise.resolve(commits > 0); }, 60000); await page.waitForTimeout(3000);
+  await settle(function () { return Promise.resolve(commits > 0); }, 60000); await idle(page, 3000);
   var sent = (await records()).filter(function (r) { return /^AD_UC_comparison/.test(r.group); })[0];
   ok('4. a token: the list\'s picture of the map sent drawn with its 31 pictures', sent && sent.pics === 31, JSON.stringify(sent));
   await dropBrowserPictures();

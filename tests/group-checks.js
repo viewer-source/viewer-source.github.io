@@ -12,6 +12,7 @@
 //   6. A page without the editor: a click on a heading's name opens and closes it.
 //   node tests/group-checks.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');
@@ -24,7 +25,7 @@ var SITE = 'CellDesigner samples';   // a site group of one map
   page.on('pageerror', function (e) { errs.push(e.message); });
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   if (local) { var ed = require('./editor-now.js')(here); await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); }); }
-  var wait = function (t) { return page.waitForTimeout(t || 600); };
+  var wait = function (t) { return settle(page, t || 600); };
   var G = function (p) { return '#m2-list .m2-group[data-group="' + p + '"]'; };
   var M = function (n) { return '#m2-list .m2-map:has-text("' + n + '")'; };
   var groupOf = function (n) { return page.$eval(M(n), function (x) { return x.getAttribute('data-group'); }).catch(function () { return null; }); };
@@ -32,7 +33,7 @@ var SITE = 'CellDesigner samples';   // a site group of one map
     await p.goto(base, { waitUntil: 'load' });
     await p.evaluate(function (ls) { localStorage.clear(); localStorage.setItem('atlas-show-hidden', '1'); Object.keys(ls).forEach(function (k) { localStorage.setItem(k, ls[k]); }); }, ls || {});
     await p.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
-    await p.waitForSelector('.m2-ri[data-win="list"]', { state: 'attached', timeout: 30000 }); await p.waitForTimeout(3000);
+    await p.waitForSelector('.m2-ri[data-win="list"]', { state: 'attached', timeout: 30000 }); await settle(p, 3000);
     if (!(await p.$('#m2-list .m2-map:visible'))) await p.click('.m2-ri[data-win="list"]');
     await p.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   };
@@ -124,9 +125,9 @@ var SITE = 'CellDesigner samples';   // a site group of one map
   await start(p2, {});
   var sh = function () { return p2.$eval('#m2-list .m2-group[data-group="' + SITE + '"]', function (x) { return x.classList.contains('m2-shut'); }); };
   var s0 = await sh();
-  await p2.click('#m2-list .m2-group[data-group="' + SITE + '"]', { position: { x: 80, y: 8 } }); await p2.waitForTimeout(500);
+  await p2.click('#m2-list .m2-group[data-group="' + SITE + '"]', { position: { x: 80, y: 8 } }); await settle(p2, 500);
   var s1 = await sh();
-  await p2.click('#m2-list .m2-group[data-group="' + SITE + '"]', { position: { x: 80, y: 8 } }); await p2.waitForTimeout(500);
+  await p2.click('#m2-list .m2-group[data-group="' + SITE + '"]', { position: { x: 80, y: 8 } }); await settle(p2, 500);
   ok('6. no editor: a click on the name closes and opens the group', s1 !== s0 && (await sh()) === s0, s0 + ' ' + s1);
 
   ok('no script errors', !errs.length, errs.join(' | '));

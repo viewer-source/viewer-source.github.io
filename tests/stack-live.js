@@ -12,6 +12,7 @@
 // node tests/stack-live.js [base address] [--local]   (--local: the working tree's editor and renderers routed in)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var base = args[0] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..');
 function sbgn(glyphs, extra) {
@@ -39,10 +40,10 @@ function order(t) { var o = [], re = /<glyph id="([^"]*)" class="compartment"/g,
     await page.goto(base, { waitUntil: 'networkidle' });
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', f);
     await page.waitForFunction(function () { return location.hash.indexOf('#mine') === 0; });
-    await page.waitForTimeout(1500);
+    await settle(page, 1500);
     await page.keyboard.press('e');
     await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); });
-    await page.waitForTimeout(1500);
+    await settle(page, 1500);
     return page;
   }
   var now = function (page) { return page.evaluate(function () { return window.m2EditNow().text; }); };
@@ -50,16 +51,16 @@ function order(t) { var o = [], re = /<glyph id="([^"]*)" class="compartment"/g,
   async function drag(page, id, dx, dy) {   // grabbed inside, below its middle, clear of the other's
     var r = await box(page, id), x = r[0] + r[2] / 2, y = r[1] + r[3] * 0.7;
     if (process.env.STACK_SHOW) console.log('grab', id, r, x, y, await page.evaluate(function (p) { var e = document.elementFromPoint(p[0], p[1]); return e ? e.tagName + ' ' + (e.closest('[data-n]') || { getAttribute: function () { return '-'; } }).getAttribute('data-n') + ' ' + (e.closest('[id]') || {}).id : null; }, [x, y]));
-    await page.keyboard.press('Escape'); await page.waitForTimeout(300);   // nothing selected before
-    await page.mouse.click(x, y); await page.waitForTimeout(400);   // selected first: a drag inside a holder not selected may draw a selection area
+    await page.keyboard.press('Escape'); await settle(page, 300);   // nothing selected before
+    await page.mouse.click(x, y); await settle(page, 400);   // selected first: a drag inside a holder not selected may draw a selection area
     await page.mouse.move(x, y); await page.mouse.down();
-    for (var k = 1; k <= 12; k++) { await page.mouse.move(x + dx * k / 12, y + dy * k / 12); await page.waitForTimeout(25); }
-    await page.mouse.up(); await page.waitForTimeout(1500);
+    for (var k = 1; k <= 12; k++) { await page.mouse.move(x + dx * k / 12, y + dy * k / 12); await settle(page, 25); }
+    await page.mouse.up(); await settle(page, 1500);
   }
   async function moveAll(page) {
     await page.mouse.click(1300, 860);
     await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+a');
-    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(2000);
+    await page.keyboard.press('ArrowRight'); await settle(page, 2000);
   }
 
   var p1 = await open(sbgn([['small', 40, 40, 120, 100], ['large', 400, 40, 400, 300]]));
@@ -80,11 +81,11 @@ function order(t) { var o = [], re = /<glyph id="([^"]*)" class="compartment"/g,
   var p4 = await open(sbgn([['cleft', 40, 120, 600, 190], ['cytosol', 70, 270, 540, 400]],
     '    <glyph id="nachr" class="macromolecule" compartmentRef="cytosol">\n      <label text="nAChR"/>\n      <bbox x="200" y="280" w="60" h="25"/>\n    </glyph>\n'));
   var rc = await box(p4, 'cytosol');
-  await p4.keyboard.press('Escape'); await p4.mouse.click(rc[0] + rc[2] / 2, rc[1] + rc[3] * 0.8); await p4.waitForTimeout(400);
+  await p4.keyboard.press('Escape'); await p4.mouse.click(rc[0] + rc[2] / 2, rc[1] + rc[3] * 0.8); await settle(p4, 400);
   var bx = rc[0] + rc[2] / 2, by = rc[1] + rc[3] - 1;   // the bottom edge: a resize
   await p4.mouse.move(bx, by); await p4.mouse.down();
-  for (var k = 1; k <= 10; k++) { await p4.mouse.move(bx, by - 80 * k / 10); await p4.waitForTimeout(25); }
-  await p4.mouse.up(); await p4.waitForTimeout(1500);
+  for (var k = 1; k <= 10; k++) { await p4.mouse.move(bx, by - 80 * k / 10); await settle(p4, 25); }
+  await p4.mouse.up(); await settle(p4, 1500);
   var t4 = await now(p4);
   check('4a. the cytosol resized smaller: order kept', order(t4), 'cleft,cytosol');
   check('4b. the cytosol resized: its box changed', /id="cytosol"[\s\S]*?<bbox[^>]*h="400"/.test(t4) ? 'no' : 'yes', 'yes');

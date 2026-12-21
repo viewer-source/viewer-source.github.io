@@ -9,6 +9,7 @@
 //   node tests/join-live.js [base address] [--local] --data=<clone of the data repository>   (--local: the working tree's editor and renderers routed in; Testing Glycolysis from its test set, added as a person adds a file)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var OM = require('./lib/open-map.js');   // a map by its address, checked; a test-set map added from its file
@@ -56,7 +57,7 @@ var MAPS = [
     if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 60000 });
     if (sel) await page.waitForSelector(sel, { state: 'visible', timeout: 30000 });
-    await page.waitForTimeout(2000);
+    await settle(page, 2000);
   };
   // an empty spot on the map's picture: a point off every node's box
   var empty = function () {
@@ -79,15 +80,15 @@ var MAPS = [
     await open(M.hash, '#m2-editwin button[data-make="' + M.protein + '"]');
     var m0 = await members(), P = await empty();
     if (!P) { ok(M.name + ': an empty spot for the complex', false); continue; }
-    await sign(M.complex); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(1500); await page.keyboard.press('Escape');
+    await sign(M.complex); await page.mouse.click(P[0], P[1]); await settle(page, 1500); await page.keyboard.press('Escape');
     var m1 = await members(), cx = Object.keys(m1).filter(function (k) { return !(k in m0); })[0];
     ok(M.name + ': a complex placed', !!cx);
     if (!cx) continue;
     var C = await centre(cx) || P;
-    await sign(M.protein); await page.mouse.click(C[0], C[1]); await page.waitForTimeout(2000); await page.keyboard.press('Escape');
+    await sign(M.protein); await page.mouse.click(C[0], C[1]); await settle(page, 2000); await page.keyboard.press('Escape');
     var m2 = await members();
     ok(M.name + ': the protein placed on the complex is its member in the file', (m2[cx] || []).length === 1, JSON.stringify(m2[cx]));
-    await page.keyboard.press('Meta+z'); await page.waitForTimeout(1500);
+    await page.keyboard.press('Meta+z'); await settle(page, 1500);
     var m3 = await members();
     ok(M.name + ': undo takes the protein back, the complex stays', cx in m3 && !(m3[cx] || []).length, JSON.stringify(m3[cx]));
   }

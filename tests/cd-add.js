@@ -5,6 +5,7 @@
 // products' join; a reaction sign onto a square and Add reactant between two species refused. Nothing is saved.
 //   node tests/cd-add.js [address] [viewer folder: its editor served in place of the page's] [screenshot folder]
 var mapAddr = require('./lib/map-id.js'), OM = require('./lib/open-map.js');   // the acly map from the test set (kept-for-tests), as a person adds a file
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -32,11 +33,11 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   var near = function (A, B, d) { return A && B && Math.hypot(A[0] - B[0], A[1] - B[1]) <= d; };
   var drag = async function (A, B, mid) {   // mid: called with the pointer over B, before the release
     await page.mouse.move(A[0], A[1]); await page.mouse.down(); await page.mouse.move(A[0] + 8, A[1] + 25, { steps: 4 }); await page.mouse.move(B[0], B[1], { steps: 8 });
-    await page.waitForTimeout(150); var r = mid ? await mid() : null; await page.mouse.up(); await page.waitForTimeout(900); return r;
+    await settle(page, 150); var r = mid ? await mid() : null; await page.mouse.up(); await settle(page, 900); return r;
   };
   await page.goto(await OM.url(page, url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   if (local) {   // the working tree's marks (its edit layer's rules in atlas-app.html)
     var css = fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8').split('\n').filter(function (l) { return /#m2-edit-layer \.m2-ed-/.test(l); }).join('\n');
     await page.addStyleTag({ content: css });
@@ -45,7 +46,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   var e0 = await es(), J0 = await along('re_n3|r0', 1), Jp = await along('re_n3|p0', 0);
   // an added reactant from Histone acetylation's neighbour: a new protein placed at an empty spot
   var ids0 = await page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); });
-  await sign('cd:PROTEIN'); await page.mouse.click(1200, 700); await page.waitForTimeout(800);
+  await sign('cd:PROTEIN'); await page.mouse.click(1200, 700); await settle(page, 800);
   var nw = (await page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); })).filter(function (i) { return ids0.indexOf(i) < 0; })[0];
   await page.keyboard.press('Escape'); await sign('cd:ADD_REACTANT');
   var mid = await drag(await at(nw), await at('re_n3|proc'), async function () {
@@ -60,11 +61,11 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   if (add1[0]) ok('it ends at the join', near(await along(add1[0], 1), J0, 2));
   // an added product from a point on the main line after the square to a new species
   ids0 = await page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); });
-  await page.keyboard.press('Escape'); await sign('cd:SIMPLE_MOLECULE'); await page.mouse.click(1250, 600); await page.waitForTimeout(800);
+  await page.keyboard.press('Escape'); await sign('cd:SIMPLE_MOLECULE'); await page.mouse.click(1250, 600); await settle(page, 800);
   var sm = (await page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); })).filter(function (i) { return ids0.indexOf(i) < 0; })[0];
   await page.keyboard.press('Escape'); await sign('cd:ADD_PRODUCT');
   var from = await along('re_n3|b', 0.6);
-  await page.mouse.move(from[0] + 2, from[1] + 2); await page.waitForTimeout(200);
+  await page.mouse.move(from[0] + 2, from[1] + 2); await settle(page, 200);
   var dot = await page.$$eval('#m2-edit-layer .m2-ed-pickh', function (l) { return l.map(function (x) { var r = x.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); });
   ok('Add product over the main line: its join shown before the press', dot.length === 1 && near(dot[0], Jp, 2), JSON.stringify(dot));
   mid = await drag(from, await at(sm), async function () {
@@ -80,16 +81,16 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   // a click on an added reactant selects it alone; a click on the main line the whole reaction
   var blueOf = function () { return page.$$eval('#m2-img .m2-ed-blue', function (l) { return l.map(function (x) { var g = x.closest('[data-e]'); return g ? g.getAttribute('data-e') : x.getAttribute('data-n') || x.tagName; }).sort().join(' '); }); };
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
-  var c0 = await along('re_n3|r0', 0.5); await page.mouse.click(c0[0], c0[1]); await page.waitForTimeout(400);
+  var c0 = await along('re_n3|r0', 0.5); await page.mouse.click(c0[0], c0[1]); await settle(page, 400);
   ok('a click on an added reactant selects it alone', (await blueOf()) === 're_n3|r0', await blueOf());
   ok('its one end square at the species, none at the join', (await page.$$eval('#m2-edit-layer .m2-ed-bend', function (l) { return l.length; })) === 1);
-  var c1 = await along('re_n3|a', 0.3); await page.mouse.click(c1[0], c1[1]); await page.waitForTimeout(400);
+  var c1 = await along('re_n3|a', 0.3); await page.mouse.click(c1[0], c1[1]); await settle(page, 400);
   var all = (await blueOf()).split(' ');
   ok('a click on the main line lights the whole reaction', all.indexOf('re_n3|r0') >= 0 && all.indexOf('re_n3|p3') >= 0 && all.indexOf('re_n3|b') >= 0, all.join(' '));
   await page.keyboard.press('Escape');
   // an added product from the square itself
   ids0 = await page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); });
-  await page.keyboard.press('Escape'); await sign('cd:SIMPLE_MOLECULE'); await page.mouse.click(1250, 760); await page.waitForTimeout(800);
+  await page.keyboard.press('Escape'); await sign('cd:SIMPLE_MOLECULE'); await page.mouse.click(1250, 760); await settle(page, 800);
   var sm2 = (await page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); })).filter(function (i) { return ids0.indexOf(i) < 0; })[0];
   await page.keyboard.press('Escape'); await sign('cd:ADD_PRODUCT'); await drag(await at('re_n3|proc'), await at(sm2));
   var e3 = await es(), add3 = e3.filter(function (i) { return e2.indexOf(i) < 0; });

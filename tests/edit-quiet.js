@@ -6,6 +6,7 @@
 // pushed).
 //   node tests/edit-quiet.js [base address] [css]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs');
 var base = process.argv[2] && !/\.css$/.test(process.argv[2]) ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -36,13 +37,13 @@ function coloured(v) {   // 'rgb(65, 131, 196)' -> true; transparent and greys -
     var page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     await page.goto(await mapAddr.url(base + '#' + cs[0]), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     if (css) await page.addStyleTag({ content: fs.readFileSync(css, 'utf8') });
-    await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);
+    await page.click('.m2-ri[data-win="edit"]'); await settle(page, 2500);
     var box = await page.getByText(cs[1], { exact: true }).first().boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForSelector('#m2-editwin .m2-ed-props:not([hidden])', { timeout: 5000 });
     if (cs[2]) {
       var got = await Promise.all([page.waitForEvent('filechooser'), page.click('#m2-ed-pic')]);
-      await got[0].setFiles({ name: 'cell.png', mimeType: 'image/png', buffer: PNG }); await page.waitForTimeout(1500);
+      await got[0].setFiles({ name: 'cell.png', mimeType: 'image/png', buffer: PNG }); await settle(page, 1500);
     }
     var rest = await page.evaluate(look, 'm2-editwin');
     for (var k in rest) for (var p in rest[k]) { seen++; if (coloured(rest[k][p])) { bad++; console.log(cs[0] + ': ' + k + ', ' + p + ' ' + rest[k][p] + ' at rest'); } }
@@ -50,7 +51,7 @@ function coloured(v) {   // 'rgb(65, 131, 196)' -> true; transparent and greys -
     for (var b of btns) {
       if (!(await b.isVisible())) continue;
       var name = await b.evaluate(function (e) { return e.id || e.getAttribute('aria-label') || e.title || e.textContent.trim().slice(0, 24); });
-      await b.hover().catch(function () {}); await page.waitForTimeout(60);
+      await b.hover().catch(function () {}); await settle(page, 60);
       var h = await b.evaluate(function (e) { var s = getComputedStyle(e); return [s.backgroundColor, s.borderTopWidth !== '0px' ? s.borderTopColor : '', s.color]; });
       seen++; if (h.some(coloured)) { bad++; console.log(cs[0] + ': ' + name + ' under the pointer: ' + h.join(' / ')); }
     }

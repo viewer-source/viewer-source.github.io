@@ -4,6 +4,7 @@
 //   node tests/list-fold-rebuild.js [base address] [--page]
 // --page: the page's changes since HEAD (or REV, the commit live now) routed into the live page
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
 var args = process.argv.slice(2), localPage = args.indexOf('--page') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
@@ -23,11 +24,11 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
     });
   }
   await page.goto(base, { waitUntil: 'load' });
-  await page.waitForSelector('#m2-list .m2-map'); await page.waitForTimeout(3000);
+  await page.waitForSelector('#m2-list .m2-map'); await settle(page, 3000);
   // every folder opened, so the folders' sizes and places are seen
   for (var t = 0; t < 40; t++) {
     var more = await page.evaluate(function () { var g = document.querySelector('#m2-list .m2-group.m2-shut:not(.m2-link-group) .m2-gx'); if (g) g.click(); return !!g; });
-    if (!more) break; await page.waitForTimeout(150);
+    if (!more) break; await settle(page, 150);
   }
   // the last map of the longest folder whose heading can be scrolled to near the box's bottom, so that folder opened from its heading has the map's row below the box
   var pick = await page.evaluate(function () {
@@ -40,27 +41,27 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
     return best;
   });
   ok('a folder with maps low in the list', !!pick, pick && pick.n + ' maps');
-  await page.goto(await mapAddr.url(base + '#' + pick.id), { waitUntil: 'load' }); await page.waitForTimeout(3000);
+  await page.goto(await mapAddr.url(base + '#' + pick.id), { waitUntil: 'load' }); await settle(page, 3000);
   var head = function () { return page.evaluate(function (i) { var box = document.getElementById('m2-list'), h = box.querySelectorAll('.m2-group')[i], a = h.querySelector('.m2-gx').getBoundingClientRect(); return { top: box.scrollTop, y: Math.round(h.getBoundingClientRect().top), x: Math.round(h.getBoundingClientRect().left + 20), cy: Math.round(a.top + a.height / 2), shut: h.classList.contains('m2-shut'), on: !!box.querySelector('.m2-on'), h: box.clientHeight, bt: Math.round(box.getBoundingClientRect().top) }; }, pick.i); };
   // the heading near the box's bottom, then its folder closed and opened by its arrow
   await page.evaluate(function (i) { var box = document.getElementById('m2-list'), h = box.querySelectorAll('.m2-group')[i]; box.scrollTop = Math.max(0, h.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight + 3 * h.offsetHeight); }, pick.i);
-  await page.waitForTimeout(300);
+  await settle(page, 300);
   var a = await head();
-  if (!a.shut) { await page.mouse.click(a.x, a.cy); await page.waitForTimeout(500); a = await head(); }
+  if (!a.shut) { await page.mouse.click(a.x, a.cy); await page.waitForTimeout(500); a = await head(); }   // time must pass: a second press on a folder's name within 400 ms of the last counts as the same one (atlas-app.html, foldLast)
   ok('closed', a.shut);
-  await page.mouse.click(a.x, a.cy); await page.waitForTimeout(500);
+  await page.mouse.click(a.x, a.cy); await settle(page, 500);
   var o = await head();
   ok('opened in place', !o.shut && o.y === a.y, a.y + ' -> ' + o.y);
   var below = await page.evaluate(function () { var box = document.getElementById('m2-list'), on = box.querySelector('.m2-on'); return on && on.getBoundingClientRect().top > box.getBoundingClientRect().bottom; });
   ok('the map shown is out of sight below', below);
   // a rebuild of the list not caused by the folder (the search box's input event, nothing typed)
   await page.evaluate(function () { document.getElementById('m2-search').dispatchEvent(new Event('input')); });
-  await page.waitForTimeout(500);
+  await settle(page, 500);
   var r = await head();
   ok('a rebuild keeps the list where it was', r.top === o.top && r.y === o.y, 'scrollTop ' + o.top + ' -> ' + r.top);
   // another map shown: the list follows it
   await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
-  await page.keyboard.press('ArrowUp'); await page.waitForTimeout(1500);
+  await page.keyboard.press('ArrowUp'); await settle(page, 1500);
   var f = await page.evaluate(function () { var box = document.getElementById('m2-list'), on = box.querySelector('.m2-on'), br = box.getBoundingClientRect(), r = on && on.getBoundingClientRect(); return !!r && r.top >= br.top && r.bottom <= br.bottom; });
   ok('another map shown is brought into sight', f);
   ok('no page errors', !errs.length, errs.slice(0, 3).join(' | '));

@@ -6,6 +6,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/sbgn-props.js [address] [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', local = process.argv[3];
@@ -22,7 +23,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var ids = function () { return page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); }); };
   var rows = function () { return page.$$eval('.m2-ed-pnode tr[data-k]', function (l) { return l.filter(function (r) { return !r.hidden && !r.closest('[hidden]'); }).map(function (r) { return r.dataset.k; }); }); };
-  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(1200); };
+  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await settle(page, 1200); };
   var styled = function (t, id) {   // the render styles naming the glyph, as one string of their attributes
     return (t.match(/<(?:\w+:)?style\b[\s\S]*?<\/(?:\w+:)?style>/g) || []).filter(function (s) { return new RegExp('idList="[^"]*\\b' + id + '\\b').test(s); }).join(' ');
   };
@@ -31,11 +32,11 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   var select = async function (id, at) {   // a click at the node's box: at [fx, fy] its share across
     await page.keyboard.press('Escape');
     var P = await page.$eval('#m2-img [data-n="' + id + '"]', function (g, a) { var r = g.getBoundingClientRect(); return [r.left + r.width * a[0], r.top + r.height * a[1]]; }, at || [0.5, 0.5]);
-    await page.mouse.click(P[0], P[1]); await page.waitForTimeout(500);
+    await page.mouse.click(P[0], P[1]); await settle(page, 500);
   };
   await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="compartment"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="compartment"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.waitForSelector('#m2-editwin button[data-make="compartment"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
 
   // a complex with members (one with a glyph inside it), clicked on its own space (its bottom band); a process
   var t0 = await now(), cxs = [], re = /<(?:\w+:)?glyph class="complex" id="([^"]+)"/g, m;
@@ -66,7 +67,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
 
   // a compartment from the palette
   var before = await ids();
-  await page.click('#m2-editwin button[data-make="compartment"]'); await page.mouse.click(1150, 700); await page.waitForTimeout(1500);
+  await page.click('#m2-editwin button[data-make="compartment"]'); await page.mouse.click(1150, 700); await settle(page, 1500);
   var comp = (await ids()).filter(function (i) { return before.indexOf(i) < 0; })[0];
   ok('a compartment made', !!comp, comp);
   if (comp) {
@@ -81,23 +82,23 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
     var ovalIn = function (t) { var i = t.indexOf('id="' + comp + '"'), e = t.indexOf('</glyph>', i); return /<(?:\w+:)?drawing\b[^>]*shape="ellipse"/.test(t.slice(i, e)); };
     var tR = await now(), dR = await drawn();
     ok('a new compartment: Shape Rectangle', await page.$eval('#m2-ed-shape', function (f) { return f.value; }) === 'Rectangle');
-    await page.selectOption('#m2-ed-shape', 'Oval'); await page.waitForTimeout(1500);
+    await page.selectOption('#m2-ed-shape', 'Oval'); await settle(page, 1500);
     var tO = await now(), dO = await drawn();
     ok('Oval: written as the drawing shape ellipse', ovalIn(tO), tO.slice(tO.indexOf('id="' + comp + '"'), tO.indexOf('id="' + comp + '"') + 400));
     ok('Oval: drawn round (its outline of curves)', dO !== dR && /C/.test(dO), dO.slice(0, 300));
     ok('Oval: the rest of the file as it was', tO.replace(/<(?:\w+:)?extension>\s*<drawing [^>]*shape="ellipse"\/>\s*<\/(?:\w+:)?extension>\s*/, '') === tR);
     await select(comp, [0.5, 0.02]);
     ok('Oval: shown in Properties', await page.$eval('#m2-ed-shape', function (f) { return f.value; }) === 'Oval');
-    await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500);
+    await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await settle(page, 1500);
     ok('Cmd+Z: a rectangle again, the file as before', (await now()) === tR && !ovalIn(await now()));
-    await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1500);
+    await page.keyboard.press('Control+Shift+z'); await settle(page, 1500);
     ok('Shift+Cmd+Z: the oval again', (await now()) === tO);
     await select(comp, [0.5, 0.02]);
-    await page.selectOption('#m2-ed-shape', 'Rectangle'); await page.waitForTimeout(1500);
+    await page.selectOption('#m2-ed-shape', 'Rectangle'); await settle(page, 1500);
     ok('Rectangle: the drawing taken out, the file as before', (await now()) === tR);
-    await page.selectOption('#m2-ed-shape', 'Oval'); await page.waitForTimeout(1500);
+    await page.selectOption('#m2-ed-shape', 'Oval'); await settle(page, 1500);
     var b4 = await ids(); await select(comp, [0.5, 0.02]);
-    await page.keyboard.press('Control+c'); await page.mouse.move(700, 500); await page.keyboard.press('Control+v'); await page.waitForTimeout(2000);
+    await page.keyboard.press('Control+c'); await page.mouse.move(700, 500); await page.keyboard.press('Control+v'); await settle(page, 2000);
     var pasted = (await ids()).filter(function (i) { return b4.indexOf(i) < 0; })[0], tP = await now();
     ok('copied and pasted: the copy an oval too', !!pasted && (function () { var i = tP.indexOf('id="' + pasted + '"'), e = tP.indexOf('</glyph>', i); return i >= 0 && /shape="ellipse"/.test(tP.slice(i, e)); })(), pasted);
   }

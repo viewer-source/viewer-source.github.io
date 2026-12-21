@@ -7,6 +7,7 @@
 // CellDesigner colour. Nothing is saved (no token). No script error.
 //   node tests/cd-colours-default.js [base address] [viewer folder: its editor and converter scripts served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
@@ -22,15 +23,15 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   page.on('pageerror', function (e) { errs.push(e.message); });
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
   var ids = function () { return page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); }); };
-  var made = async function (k, x, y) { var a = await ids(); await page.click('#m2-editwin button[data-make="' + k + '"]'); await page.mouse.click(x, y); await page.waitForTimeout(900); await page.keyboard.press('Escape'); return (await ids()).filter(function (i) { return a.indexOf(i) < 0; })[0]; };
-  var pick = async function (name) { await page.keyboard.press('Escape'); await page.mouse.click(1350, 880); await page.waitForTimeout(300); await page.click('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd'); await page.waitForTimeout(200); await page.click('body > .m2-ed-pdl button:has-text("' + name + '")'); await page.waitForTimeout(200); };
+  var made = async function (k, x, y) { var a = await ids(); await page.click('#m2-editwin button[data-make="' + k + '"]'); await page.mouse.click(x, y); await settle(page, 900); await page.keyboard.press('Escape'); return (await ids()).filter(function (i) { return a.indexOf(i) < 0; })[0]; };
+  var pick = async function (name) { await page.keyboard.press('Escape'); await page.mouse.click(1350, 880); await settle(page, 300); await page.click('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd'); await settle(page, 200); await page.click('body > .m2-ed-pdl button:has-text("' + name + '")'); await settle(page, 200); };
   var paint = function (id) { return page.evaluate(function (id) { var t = window.m2EditNow().text, i = t.indexOf(' id="' + id + '"'), e = t.indexOf('</celldesigner:', i), m = /<celldesigner:paint color="([0-9a-fA-F]{8})"/.exec(t.slice(i, t.indexOf('Alias>', e) + 6)); return m ? m[1].toLowerCase() : null; }, id); };
   var squares = function () { return page.evaluate(async function () { document.querySelector('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd').click(); await new Promise(function (r) { setTimeout(r, 200); }); var o = {}; document.querySelectorAll('body > .m2-ed-pdl button').forEach(function (x) { o[x.querySelector('span').textContent] = Array.from(x.querySelectorAll('i')).map(function (i) { return i.title; }).join(' | '); }); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return o; }); };
   await page.goto(base, { waitUntil: 'load' }); await page.evaluate(function () { ['atlas-edit-map-choices', 'atlas-edit-cd-defaults'].forEach(function (k) { localStorage.removeItem(k); }); });
   await page.goto(await mapAddr.url(base + '#test-glycogen-liver-celldesigner'), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
-  var S = await squares(); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
+  var S = await squares(); await page.keyboard.press('Escape'); await settle(page, 200);
   var CD = /CCFFCC|CCFF66|CC99FF|FFFF66|66FF66/i;
   ok('Mist and sage squares: no CellDesigner colour', S['Mist and sage'] && !CD.test(S['Mist and sage']), S['Mist and sage']);
   ok('Custom default squares (none kept): no CellDesigner colour', S['Custom default'] && !CD.test(S['Custom default']), S['Custom default']);
@@ -60,7 +61,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   ok('a simple molecule #DBEBDB', await paint(sm) === 'ffdbebdb', await paint(sm));
   var uk2 = await made('cd:UNKNOWN', 580, 700);
   ok('Default: an Unknown light grey #DDDDDD', await paint(uk2) === 'ffdddddd', await paint(uk2));
-  await page.mouse.click(580, 700); await page.waitForTimeout(500);
+  await page.mouse.click(580, 700); await settle(page, 500);
   var ukRows = await page.evaluate(function () { var r = function (k) { var t = document.querySelector('#m2-editwin .m2-ed-pnode tr[data-k="' + k + '"]'); return !!t && !t.hidden && !!t.offsetParent; }; return { fill: r('fill'), width: r('width'), line: r('line') }; });
   ok('an Unknown selected: Fill colour in Properties, no border colour or width (no outline in CellDesigner)', ukRows.fill && !ukRows.width && !ukRows.line, JSON.stringify(ukRows));
   await page.keyboard.press('Escape');

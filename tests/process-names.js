@@ -8,6 +8,7 @@
 //   node tests/process-names.js [base address] [--local]
 // --local: the editor, the renderers and the root page's viewer of the working tree routed into the live page.
 var { chromium } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var pos = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = pos[0] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0;
@@ -87,21 +88,21 @@ fs.writeFileSync(file, sbgn);
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-keep-active', JSON.stringify({ ms: 0 })); localStorage.setItem('atlas-process-names', 'on'); });
   await page.reload({ waitUntil: 'load' });
-  await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' }); await page.waitForTimeout(2500);
+  await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' }); await settle(page, 2500);
   ok('1. Settings has no Show names on processes', await page.evaluate(function () { return !document.getElementById('m2-set-pnames') && !/names on processes/i.test(document.getElementById('m2-setwin').textContent); }));
   ok('1. the former tick let go', await page.evaluate(function () { return localStorage.getItem('atlas-process-names') === null; }));
 
   var was = await page.evaluate(function () { return location.hash; });
   await page.setInputFiles('input[type=file][accept*=".sbgn"]', file);
   await page.waitForFunction(function (w) { return location.hash.indexOf('#mine') === 0 && location.hash !== w; }, was, { polling: 200 });
-  await page.waitForTimeout(3000);
+  await settle(page, 3000);
   var s2 = await shown();
   ok('2. the name not in the drawing', !!s2 && !s2.named && !s2.old, JSON.stringify(s2));
   ok('2. the uncertain process\'s ? drawn', !!s2 && s2.sign, JSON.stringify(s2));
 
   await page.keyboard.press('e');
   await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
-  await page.waitForTimeout(3000);
+  await settle(page, 3000);
   var s3 = await shown();
   ok('3. editing: the name not drawn', !!s3 && !s3.named && !s3.old && !s3.image, JSON.stringify(s3));
   var txt = await page.evaluate(function () { return window.m2EditNow().text; });
@@ -113,7 +114,7 @@ fs.writeFileSync(file, sbgn);
     if (!g) return null;
     var r = (g.querySelector('path,rect,polygon') || g).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];
   });
-  if (at) { await page.mouse.click(at[0], at[1]); await page.waitForTimeout(1200); }
+  if (at) { await page.mouse.click(at[0], at[1]); await settle(page, 1200); }
   var props = await page.evaluate(function () { var f = document.getElementById('m2-ed-label'); return f && f.getClientRects().length ? { value: f.value, ro: f.readOnly } : null; });
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   ok('4. selected, Properties shows the name, read only', !!at && !!props && props.value === NAME && props.ro, JSON.stringify(props));

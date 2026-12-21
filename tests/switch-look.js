@@ -7,6 +7,7 @@
 // GitHub played by tests/lib/gh-mock.js (the site's maps are the owner's website maps); the website window off.
 //   node tests/switch-look.js [base address] [viewer folder: its editor served in place of the site's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
@@ -21,10 +22,10 @@ var A = 'casq-hemedan2023-mtor-casq-file-no-lines', B = 'casq-hemedan2023-mtor-c
   await require('./lib/gh-mock.js')(page, ctx, base);
   await page.goto(await mapAddr.url(base + '?style=site-and-my-maps'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-remind-off', '{"site":1}'); });
-  await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '?style=site-and-my-maps#' + A), { waitUntil: 'load' }); await page.waitForTimeout(6000);
+  await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '?style=site-and-my-maps#' + A), { waitUntil: 'load' }); await settle(page, 6000);
   await page.mouse.click(700, 450); await page.keyboard.press('e');
   await page.waitForFunction(function () { return !!document.querySelector('.m2-editing'); }, null, { timeout: 20000 }).catch(function () {});
-  await page.waitForTimeout(1500);
+  await settle(page, 1500);
   var look = function () { return page.evaluate(function () { var v = document.getElementById('m2-view'), g = document.getElementById('m2-ed-gridcv'); return { frame: v.classList.contains('m2-site-edit'), grid: !!g && g.style.display !== 'none' && g.parentNode === v, editing: !!document.querySelector('.m2-editing') }; }); };
   var l0 = await look();
   ok('0. editing the website map: tagged, the grid shown', l0.frame && l0.grid && l0.editing, JSON.stringify(l0));
@@ -46,10 +47,10 @@ var A = 'casq-hemedan2023-mtor-casq-file-no-lines', B = 'casq-hemedan2023-mtor-c
     var to = i ? A : B, s = await sw(to), gaps = s.filter(function (x) { return !x.frame || !x.grid; }), last = s[s.length - 1];
     ok('1. to ' + to + ': no frame of ' + s.length + ' without the website tag and the grid', !gaps.length, gaps.length + ' frames: ' + JSON.stringify(gaps.slice(0, 4)));
     ok('2. editing on ' + to + ' at the end, tagged', last.editing && last.frame && last.grid, JSON.stringify(last));
-    await page.waitForTimeout(800);
+    await settle(page, 800);
   }
   // 3. editing ended (E): the look goes with it
-  await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(1500);
+  await page.mouse.click(700, 450); await page.keyboard.press('e'); await settle(page, 1500);
   var l3 = await look();
   ok('3. E again: editing ended, no tag, no grid', !l3.editing && !l3.frame && !l3.grid, JSON.stringify(l3));
   ok('no script error', !errs.length, errs.join(' | '));

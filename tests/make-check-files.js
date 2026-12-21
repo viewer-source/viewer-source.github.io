@@ -5,6 +5,7 @@
 // 2. GraphML (Glycolysis): two nodes moved by the arrow keys (the GraphML editor moves, it makes nothing).
 //   node tests/make-check-files.js <out folder> [base address]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var out = process.argv[2], base = process.argv[3] || 'https://viewer-source.github.io/';
@@ -17,22 +18,22 @@ fs.mkdirSync(out, { recursive: true });   // the out folder made when it is miss
   var start = async function (h, sign) {
     await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     if (!(await page.$('#m2-editwin button[data-make="' + sign + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="' + sign + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForSelector('#m2-editwin button[data-make="' + sign + '"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   };
-  var made = async function (k, x, y) { var a = await ids(); await page.click('#m2-editwin button[data-make="' + k + '"]'); await page.mouse.click(x, y); await page.waitForTimeout(900); return (await ids()).filter(function (i) { return a.indexOf(i) < 0; })[0]; };
+  var made = async function (k, x, y) { var a = await ids(); await page.click('#m2-editwin button[data-make="' + k + '"]'); await page.mouse.click(x, y); await settle(page, 900); return (await ids()).filter(function (i) { return a.indexOf(i) < 0; })[0]; };
   var size = async function (id, w, h) {
-    await page.keyboard.press('Escape'); await page.mouse.click.apply(page.mouse, await at(id)); await page.waitForTimeout(400);
-    for (var [k, v] of [['w', w], ['h', h]]) { var f = '#m2-editwin .m2-ed-pnode tr[data-k="' + k + '"] input'; await page.fill(f, String(v)); await page.press(f, 'Enter'); await page.waitForTimeout(700); }
+    await page.keyboard.press('Escape'); await page.mouse.click.apply(page.mouse, await at(id)); await settle(page, 400);
+    for (var [k, v] of [['w', w], ['h', h]]) { var f = '#m2-editwin .m2-ed-pnode tr[data-k="' + k + '"] input'; await page.fill(f, String(v)); await page.press(f, 'Enter'); await settle(page, 700); }
     await page.keyboard.press('Escape');
   };
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
 
   await start('test-glycolysis-celldesigner', 'cd:PROTEIN');
   var before = await ids(), sg = await page.$eval('#m2-editwin button[data-make="cd:COMPLEX"]', function (x) { var q = x.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
-  await page.mouse.move(sg[0], sg[1]); await page.mouse.down(); await page.mouse.move(600, 500, { steps: 6 }); await page.mouse.move(1150, 300, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(900);
+  await page.mouse.move(sg[0], sg[1]); await page.mouse.down(); await page.mouse.move(600, 500, { steps: 6 }); await page.mouse.move(1150, 300, { steps: 10 }); await page.mouse.up(); await settle(page, 900);
   var cx = (await ids()).filter(function (i) { return before.indexOf(i) < 0; })[0];
-  var C = await at(cx); await page.click('#m2-editwin button[data-make="cd:PROTEIN"]'); await page.mouse.click(C[0], C[1]); await page.waitForTimeout(1500);
-  C = await at(cx); await page.click('#m2-editwin button[data-make="cd:PROTEIN"]'); await page.mouse.click(C[0], C[1]); await page.waitForTimeout(1500);
+  var C = await at(cx); await page.click('#m2-editwin button[data-make="cd:PROTEIN"]'); await page.mouse.click(C[0], C[1]); await settle(page, 1500);
+  C = await at(cx); await page.click('#m2-editwin button[data-make="cd:PROTEIN"]'); await page.mouse.click(C[0], C[1]); await settle(page, 1500);
   var p = await made('cd:PROTEIN', 1150, 600);
   await size(p, 120, 60);
   var cd = await text();
@@ -42,13 +43,13 @@ fs.mkdirSync(out, { recursive: true });   // the out folder made when it is miss
 
   await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   // the Edit window stays open across maps (a hash change keeps the page): opened only when it is not, as start() does
-  await page.waitForTimeout(1500); if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { var e = window.m2EditNow(); return !!e && /<graphml/.test(e.text); }, null, { timeout: 30000 }); await page.waitForTimeout(2000);
+  await settle(page, 1500); if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
+  await page.waitForFunction(function () { var e = window.m2EditNow(); return !!e && /<graphml/.test(e.text); }, null, { timeout: 30000 }); await settle(page, 2000);
   var g0 = await text(), moved = [];
   for (var n of (await ids()).slice(2, 4)) {
-    await page.mouse.click.apply(page.mouse, await at(n)); await page.waitForTimeout(300);
-    for (var i = 0; i < 4; i++) { await page.keyboard.press('Shift+ArrowRight'); await page.waitForTimeout(150); }
-    await page.waitForTimeout(900); await page.keyboard.press('Escape'); moved.push(n);
+    await page.mouse.click.apply(page.mouse, await at(n)); await settle(page, 300);
+    for (var i = 0; i < 4; i++) { await page.keyboard.press('Shift+ArrowRight'); await settle(page, 150); }
+    await settle(page, 900); await page.keyboard.press('Escape'); moved.push(n);
   }
   var g = await text();
   console.log('GraphML: moved ' + moved.join(', ') + ', changed: ' + (g !== g0));

@@ -10,6 +10,7 @@
 // REV, default HEAD, applied to the page's text; build the editor first), to check before a release.
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/';
@@ -91,13 +92,13 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   var editing = function () { return page.evaluate(function () { return document.querySelector('.m2').classList.contains('m2-editing'); }); };
   var view = function () { return page.$eval('#m2-img', function (i) { return [i.style.width, i.style.transform].join(' '); }); };
   var selCount = function () { return page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-ed-handle').length; }); };
-  var waitEdit = async function () { await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(1500); };
-  var settle = async function () { await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500); };
+  var waitEdit = async function () { await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await idle(page, 1500); };
+  var settle = async function () { await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await idle(page, 2500); };
   var pickNode = async function () {
     var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1350 && r.bottom < 850) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });
-    await page.mouse.click(c[0], c[1]); await page.waitForTimeout(400);
+    await page.mouse.click(c[0], c[1]); await idle(page, 400);
   };
-  var nudge = async function () { for (var i = 0; i < 3; i++) { await page.keyboard.press('Shift+ArrowRight'); await page.waitForTimeout(120); } await page.waitForTimeout(500); };
+  var nudge = async function () { for (var i = 0; i < 3; i++) { await page.keyboard.press('Shift+ArrowRight'); await idle(page, 120); } await idle(page, 500); };
 
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); });
@@ -108,16 +109,16 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
     puts.length = 0; dialogs.length = 0;
     await require('./lib/open-map.js').byAddress(page, base, id); await settle();   // stops when the list shows another map
     await page.click('.m2-ri[data-win="edit"]'); await waitEdit();
-    await page.mouse.move(800, 450); await page.mouse.wheel(0, 120); await page.waitForTimeout(300);   // moved
-    await page.keyboard.down('Control'); await page.mouse.wheel(0, -200); await page.keyboard.up('Control'); await page.waitForTimeout(500);   // zoomed
+    await page.mouse.move(800, 450); await page.mouse.wheel(0, 120); await idle(page, 300);   // moved
+    await page.keyboard.down('Control'); await page.mouse.wheel(0, -200); await page.keyboard.up('Control'); await idle(page, 500);   // zoomed
     await pickNode();
     var sel0 = await selCount();
     await nudge();
     var moved = await now();
-    await page.waitForTimeout(5500);   // saved
+    await idle(page, 5500);   // saved
     var v0 = await view();
     ok('a node selected, moved and saved', sel0 > 0 && moved && puts.length === 1, 'handles ' + sel0 + ', ' + puts.length + ' saves');
-    await page.reload({ waitUntil: 'load' }); await settle(); await waitEdit(); await page.waitForTimeout(1500);
+    await page.reload({ waitUntil: 'load' }); await settle(); await waitEdit(); await idle(page, 1500);
     ok('no Leave page question once saved', !dialogs.length, dialogs.join(','));
     ok('editing again after the reload', await editing());
     ok('the map where it was', (await view()) === v0, v0 + ' | ' + (await view()));
@@ -125,7 +126,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
     ok('the saved move there', (await now()) === moved);
     ok('no frame shown before editing started', (await page.evaluate(function () { return window.__early; })) === 0, (await page.evaluate(function () { return window.__early; })) + ' frames');
     // a reload before the autosave: the question as before
-    await page.keyboard.press('Escape'); await page.waitForTimeout(200);   // the node kept selected: a click on it would open its name
+    await page.keyboard.press('Escape'); await idle(page, 200);   // the node kept selected: a click on it would open its name
     await pickNode(); await nudge();
     dialogs.length = 0;
     await page.reload({ waitUntil: 'load' }); await settle();
@@ -137,8 +138,8 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
     await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }).catch(function () {});
     ok('no picture: editing starts all the same', await editing());
     noPic = null;
-    await page.waitForTimeout(5500);   // anything waiting saved
-    await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
+    await idle(page, 5500);   // anything waiting saved
+    await page.click('.m2-ri[data-win="list"]'); await idle(page, 800);
     await page.reload({ waitUntil: 'load' }); await settle();
     ok('a reload in view mode stays in view mode', !(await editing()) && !(await page.evaluate(function () { return document.querySelector('.m2').classList.contains('m2-win-edit'); })));
   }
@@ -146,7 +147,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   await page.click('.m2-ri[data-win="edit"]'); await waitEdit();
   var fresh = await ctx.newPage();
   fresh.on('pageerror', function (e) { errs.push(e.message); });
-  await fresh.goto(page.url(), { waitUntil: 'load' }); await fresh.waitForTimeout(3000);
+  await fresh.goto(page.url(), { waitUntil: 'load' }); await idle(fresh, 3000);
   ok('a new tab opens in view mode', !(await fresh.evaluate(function () { return document.querySelector('.m2').classList.contains('m2-editing'); })));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close(); process.exit(bad ? 1 : 0);

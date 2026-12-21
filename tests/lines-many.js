@@ -6,6 +6,7 @@
 // No script error.
 //   node tests/lines-many.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
@@ -22,7 +23,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   }
   var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var erows = function () { return page.$$eval('.m2-ed-pedge tr[data-k]', function (l) { return l.filter(function (r) { return !r.hidden && !r.closest('[hidden]'); }).map(function (r) { return r.dataset.k + (r.classList.contains('m2-mixed') ? '*' : '') + (r.querySelector('input:disabled,select:disabled') ? '-' : ''); }); }); };
-  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(1200); };
+  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await settle(page, 1200); };
   var lineAt = function (id) { return page.evaluate(function (id) {   // the middle of the line's longest drawn part, on screen
     var all = []; document.querySelectorAll('#m2-img [data-e="' + id + '"]').forEach(function (g) { all.push(g); g.querySelectorAll('*').forEach(function (c) { all.push(c); }); });
     var q = all.filter(function (x) { return x.getTotalLength; }).sort(function (u, v) { return v.getTotalLength() - u.getTotalLength(); })[0], pt = q.getPointAtLength(q.getTotalLength() / 2), m = q.getScreenCTM();
@@ -31,11 +32,11 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin button[data-make="' + mark + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   };
-  var pick = async function (id) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click.apply(page.mouse, await lineAt(id)); await page.waitForTimeout(600); };
-  var also = async function (id) { await page.keyboard.down('Shift'); await page.mouse.click.apply(page.mouse, await lineAt(id)); await page.keyboard.up('Shift'); await page.waitForTimeout(600); };
-  var undo = async function () { await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); };
+  var pick = async function (id) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click.apply(page.mouse, await lineAt(id)); await settle(page, 600); };
+  var also = async function (id) { await page.keyboard.down('Shift'); await page.mouse.click.apply(page.mouse, await lineAt(id)); await page.keyboard.up('Shift'); await settle(page, 600); };
+  var undo = async function () { await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await settle(page, 1200); };
   var es = function () { return page.$$eval('#m2-img [data-e]', function (l) { return Array.from(new Set(l.map(function (x) { return x.getAttribute('data-e'); }))); }); };
 
   // SBGN-ML: the two longest arcs, one made 3 wide first

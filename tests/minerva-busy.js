@@ -2,6 +2,7 @@
 // pop-up it gave before; back to itself once the zip is downloaded. No token, a demo map.
 //   node tests/minerva-busy.js [base address] [viewer folder: its editor served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
@@ -12,7 +13,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { if (d.type() !== 'beforeunload') said.push(d.message()); d.dismiss().catch(function () {}); });
   await page.goto(await mapAddr.url(base + '#test-colour-test'), { waitUntil: 'load' });
-  await page.waitForSelector('.m2-ri[data-win="list"]', { timeout: 30000 }); await page.waitForTimeout(3000);
+  await page.waitForSelector('.m2-ri[data-win="list"]', { timeout: 30000 }); await settle(page, 3000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   var row = '#m2-list .m2-map[data-id="test-colour-test"]';
   await page.waitForSelector(row, { state: 'visible', timeout: 30000 });
@@ -32,7 +33,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   await page.keyboard.press('Escape');
   var d = await dl;
   ok('3. the zip downloaded', !!d);
-  await page.waitForTimeout(300);
+  await settle(page, 300);
   var it2 = await menu();
   ok('4. after it: the item back', it2.some(function (x) { return x[0] === 'Download as MINERVA zip' && !x[1]; }), JSON.stringify(it2));
   await page.keyboard.press('Escape');

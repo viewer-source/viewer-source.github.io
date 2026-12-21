@@ -8,6 +8,7 @@
 //   node tests/cd-member-props.js [base address] [--data=<clone of the data repository>]   (default: this viewer's test-maps link)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path'), OM = require('./lib/open-map.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7) || path.join(__dirname, '..');
@@ -19,7 +20,7 @@ var F001 = path.join(data, 'test-maps/test-set/maps/f001-glycolysis.xml');
   var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var rows = function () { return page.$$eval('.m2-ed-pnode tr[data-k]', function (l) { return l.filter(function (r) { return !r.hidden && !r.closest('[hidden]'); }).map(function (r) { return r.dataset.k; }); }); };
   var fv = function (k) { return page.$eval('#m2-ed-' + k, function (f) { return f.type === 'checkbox' ? f.checked : f.value; }); };
-  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(1200); };
+  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await settle(page, 1200); };
   var alias = function (t, id) { var m = new RegExp('<celldesigner:(?:speciesAlias|complexSpeciesAlias) id="' + id + '"[\\s\\S]*?</celldesigner:(?:speciesAlias|complexSpeciesAlias)>').exec(t); return m ? m[0] : ''; };
   var info = function (id) { return page.evaluate(function (id) { var A = window.cd_make.aliasInfo(window.m2EditNow().text, id); return { name: A.name, id: A.id, cls: A.cls }; }, id); };
   var open = async function (ref) {   // a site map by its address, or a file of the test set added by Add map from file
@@ -27,14 +28,14 @@ var F001 = path.join(data, 'test-maps/test-set/maps/f001-glycolysis.xml');
     if (ref.file) await OM.byFile(page, base, ref.file); else await OM.byAddress(page, base, ref);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   };
   var select = async function (id, dx, dy) {   // a click inside the node (dx, dy from its top left; its middle by default)
-    await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.waitForTimeout(200);
+    await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await settle(page, 200);
     var P = await page.$eval('#m2-img [data-n="' + id + '"]', function (g, d) { var r = g.getBoundingClientRect(); return [r.left + (d[0] == null ? r.width / 2 : d[0]), r.top + (d[1] == null ? r.height / 2 : d[1])]; }, [dx, dy]);
-    await page.mouse.click(P[0], P[1]); await page.waitForTimeout(600);
+    await page.mouse.click(P[0], P[1]); await settle(page, 600);
   };
-  var undo = async function () { await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); };
+  var undo = async function () { await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await settle(page, 1200); };
 
   await open({ file: F001 });
   var t0 = await now(), A0 = alias(t0, 'sa2');
@@ -73,7 +74,7 @@ var F001 = path.join(data, 'test-maps/test-set/maps/f001-glycolysis.xml');
   var t4 = await now();
   ok('border width: written 3', /<celldesigner:usualView>[\s\S]*?<celldesigner:singleLine width="3(\.0)?"/.test(alias(t4, 'sa2')), (/<celldesigner:usualView>[\s\S]*?<celldesigner:singleLine [^>]*>/.exec(alias(t4, 'sa2')) || [''])[0]);
   // multimer
-  await select('sa2'); await page.click('#m2-ed-multimer'); await page.waitForTimeout(1500);
+  await select('sa2'); await page.click('#m2-ed-multimer'); await settle(page, 1500);
   var t5 = await now(), sp = /species="([^"]+)"/.exec(alias(t5, 'sa2'))[1];
   var spEl = function (t) { var m = new RegExp('<celldesigner:species id="' + sp + '"[\\s\\S]*?</celldesigner:species>|<species [^>]*id="' + sp + '"[\\s\\S]*?</species>').exec(t); return m ? m[0] : ''; };
   ok('multimer: written as a homodimer of its species', /<celldesigner:homodimer>2<\/celldesigner:homodimer>/.test(spEl(t5)) && !/homodimer>2/.test(spEl(t4)), spEl(t5).slice(0, 600));

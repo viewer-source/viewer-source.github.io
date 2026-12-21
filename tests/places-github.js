@@ -22,6 +22,7 @@
 //   node tests/places-github.js [base address] [--local]
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
+var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
@@ -81,10 +82,10 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
     await page.goto(base, { waitUntil: 'load' });
     await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-space', 'mine'); });
     await page.reload({ waitUntil: 'load' });
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(5000);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await idle(page, 5000);
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
     await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
-    await page.click('.m2-space-sw button[data-space="mine"]'); await page.waitForTimeout(2000);   // the list follows the map shown (a site map): the GitHub tab chosen
+    await page.click('.m2-space-sw button[data-space="mine"]'); await idle(page, 2000);   // the list follows the map shown (a site map): the GitHub tab chosen
     return page;
   };
   var tp = await b.newPage();
@@ -119,7 +120,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
 
   var page = await mk();
   setInterval(watch, 100);
-  var wait = function (t) { return page.waitForTimeout(t || 800); };
+  var wait = function (t) { return idle(page, t || 800); };
   var G = function (p) { return '#m2-list .m2-group[data-group="' + p + '"]'; };
   var heads = function () { return page.$$eval('#m2-list .m2-group[data-group]', function (l) { return l.map(function (x) { return x.getAttribute('data-group'); }); }); };
   var emptyIn = function (g) { return page.$$eval('#m2-list .m2-empty', function (l, g) { return l.some(function (x) { var p = x.previousElementSibling; return p && p.getAttribute('data-group') === g; }); }, g); };

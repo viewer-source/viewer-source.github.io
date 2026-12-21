@@ -8,6 +8,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/circle-distance.js [base address] [viewer folder: its editor served in place of the page's] --data=<the site's data, cloned>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var dataArg = process.argv.find(function (a) { return /^--data=/.test(a); }), data = dataArg ? dataArg.slice(7) : null;
@@ -35,7 +36,7 @@ if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('atp') >= 0; }, null, { timeout: 60000 });
-  await page.waitForTimeout(2500);
+  await settle(page, 2500);
   // map units to the screen, from the circle's ring
   var M = await page.evaluate(function () {
     var c = window.m2EditCircles().filter(function (q) { return q.m.indexOf('p1') >= 0; })[0], r0 = document.querySelector('#m2-img [data-n="p1"]').getBoundingClientRect(), P = [r0.left + r0.width / 2, r0.top + r0.height / 2], best = null;
@@ -58,15 +59,15 @@ if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.
   var drag = async function (from, to, alt) {
     if (alt) await page.keyboard.down('Alt');
     await page.mouse.move(from[0], from[1]); await page.mouse.down();
-    for (var k = 1; k <= 20; k++) { await page.mouse.move(from[0] + (to[0] - from[0]) * k / 20, from[1] + (to[1] - from[1]) * k / 20); await page.waitForTimeout(25); }
-    await page.waitForTimeout(250);
+    for (var k = 1; k <= 20; k++) { await page.mouse.move(from[0] + (to[0] - from[0]) * k / 20, from[1] + (to[1] - from[1]) * k / 20); await settle(page, 25); }
+    await settle(page, 250);
     var lines = await page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-ed-snapline').length; });
     await page.mouse.up();
     if (alt) await page.keyboard.up('Alt');
-    await page.waitForTimeout(1200);
+    await settle(page, 1200);
     return lines;
   };
-  var click = async function (p) { await page.mouse.click(p[0], p[1]); await page.waitForTimeout(400); };
+  var click = async function (p) { await page.mouse.click(p[0], p[1]); await settle(page, 400); };
   var R = M.r, s = M.s, cm = [M.c.x, M.c.y], Rm = M.c.r;
   var mapC = async function (id) { var p = await box(id); return [M.c.x + (p[0] - M.x) / s, M.c.y + (p[1] - M.y) / s]; };
   var gap = async function (id) { var p = await mapC(id), d = Math.hypot(p[0] - cm[0], p[1] - cm[1]); return d > Rm ? d - 20 - Rm : Rm - d - 20; };
@@ -74,12 +75,12 @@ if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.
   var drag2 = async function (from, to, alt) {
     if (alt) await page.keyboard.down('Alt');
     await page.mouse.move(from[0], from[1]); await page.mouse.down();
-    for (var k = 1; k <= 20; k++) { await page.mouse.move(from[0] + (to[0] - from[0]) * k / 20, from[1] + (to[1] - from[1]) * k / 20); await page.waitForTimeout(25); }
-    await page.waitForTimeout(250);
+    for (var k = 1; k <= 20; k++) { await page.mouse.move(from[0] + (to[0] - from[0]) * k / 20, from[1] + (to[1] - from[1]) * k / 20); await settle(page, 25); }
+    await settle(page, 250);
     marks = await page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-ed-mark').length; });
     await page.mouse.up();
     if (alt) await page.keyboard.up('Alt');
-    await page.waitForTimeout(1200);
+    await settle(page, 1200);
   };
   var dirOf = function (deg) { var a = deg * Math.PI / 180; return [Math.cos(a), Math.sin(a)]; };
   var gA = await gap('atp'), gN = await gap('nad');

@@ -11,6 +11,7 @@
 // --local: the working tree's editor and renderers routed into the live page.
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 // --refused=<file>: names (one a line) of files whose refusal was decided (the set's expect column): refused, they pass;
@@ -85,7 +86,7 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
       }, name.replace(/\.[^.]+$/, ''), { polling: 200, timeout: 120000 }).then(function (h) { return h.jsonValue(); }, function () { return 'nothing after 120 s'; });
       row.added = got; row.addMs = Date.now() - t0;
       if (got === 'added') {
-        await page.waitForTimeout(1500);
+        await settle(page, 1500);
         row.drawn = await page.evaluate(function () { var p = document.getElementById('m2-img'); return !!p && (p.tagName.toLowerCase() === 'svg' ? p.querySelectorAll('*').length > 5 : !!p.getAttribute('src')); });
         t0 = Date.now();
         await page.keyboard.press('e');
@@ -110,7 +111,7 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
           await page.mouse.click(700, 450);
           await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+a');
           await page.keyboard.press('ArrowRight');
-          await page.waitForTimeout(2500);
+          await settle(page, 2500);
           // a very large map (ACSN 2.0's global map, 60 MB) under several browsers at once can take longer: wait for the
           // move to reach the text, up to a minute, before reading it
           await page.waitForFunction(function (n) { return window.m2EditNow().text !== n; }, before, { polling: 1000, timeout: 60000 }).catch(function () {});

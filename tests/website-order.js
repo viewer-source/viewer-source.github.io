@@ -11,6 +11,7 @@
 //   No script error.
 //   node tests/website-order.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
+var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -87,13 +88,13 @@ var page0 = function (title, order, extra) { return '---\ntitle: "' + title + '"
     return page;
   };
   var page = await mk();
-  var load = async function (h, keep) { if (!keep) start(); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await page.waitForTimeout(6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map[data-id="' + P[0] + '"]', { state: 'visible', timeout: 30000 }); };
+  var load = async function (h, keep) { if (!keep) start(); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await idle(page, 6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map[data-id="' + P[0] + '"]', { state: 'visible', timeout: 30000 }); };
   var rows = function () { return page.$$eval('#m2-list .m2-map[data-group="Order test"]', function (l) { return l.map(function (b) { return b.dataset.id; }); }); };
   var want = function (ix) { return ix.map(function (i) { return P[i]; }).join(); };
   var ord = function (i) { var x = (D.files['maps/' + W[i] + '.md'] || '').match(/^order: *(-?\d+)/m); return x ? +x[1] : null; };
   var drag = async function (from, to, below) {   // the row from pressed on its name, dropped on the upper (or lower) part of the row to
     var a = await page.$('#m2-list .m2-map[data-id="' + from + '"] .m2-name'), z = await page.$('#m2-list .m2-map[data-id="' + to + '"]');
-    await z.evaluate(function (e) { e.scrollIntoView({ block: 'center' }); }); await a.scrollIntoViewIfNeeded(); await page.waitForTimeout(200);   // away from the list's edges, where a drag scrolls the list under the pointer
+    await z.evaluate(function (e) { e.scrollIntoView({ block: 'center' }); }); await a.scrollIntoViewIfNeeded(); await idle(page, 200);   // away from the list's edges, where a drag scrolls the list under the pointer
     var s = await a.boundingBox(), d = await z.boundingBox(), y = d.y + d.height * (below ? 0.8 : 0.2);
     await page.mouse.move(s.x + 8, s.y + s.height / 2); await page.mouse.down();
     for (var i = 1; i <= 12; i++) await page.mouse.move(s.x + 8, s.y + s.height / 2 + (y - s.y - s.height / 2) * i / 12);
@@ -101,7 +102,7 @@ var page0 = function (title, order, extra) { return '---\ntitle: "' + title + '"
     await page.mouse.up();
     return line > 0;
   };
-  var settle = async function (ms) { await page.waitForTimeout(ms || 5000); };
+  var settle = async function (ms) { await idle(page, ms || 5000); };
   await load(P[0]);
   ok('the three Website rows A, B, C', (await rows()) === undefined ? false : (await rows()).join() === want([0, 1, 2]), (await rows()).join());
   // 1

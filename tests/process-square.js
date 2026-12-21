@@ -5,6 +5,7 @@
 // stretch it. Nothing is saved (no token). No script error.
 //   node tests/process-square.js [address] [viewer folder: its editor and edit renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', local = process.argv[3];
@@ -30,7 +31,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   var select = async function (id) {
     await page.keyboard.press('Escape');
     var P = await page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-    await page.mouse.click(P[0], P[1]); await page.waitForTimeout(500);
+    await page.mouse.click(P[0], P[1]); await settle(page, 500);
   };
   var handle = function (pos) {   // a handle of the selection by where it sits: 'rb' its bottom right, 'r' its right middle
     return page.$$eval('.m2-ed-handle', function (l, pos) {
@@ -42,11 +43,11 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
       return rs[0];
     }, pos);
   };
-  var drag = async function (P, dx, dy) { await page.mouse.move(P[0], P[1]); await page.mouse.down(); await page.mouse.move(P[0] + dx, P[1] + dy, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(2000); };
+  var drag = async function (P, dx, dy) { await page.mouse.move(P[0], P[1]); await page.mouse.down(); await page.mouse.move(P[0] + dx, P[1] + dy, { steps: 8 }); await page.mouse.up(); await settle(page, 2000); };
   var sq = function (q) { return !!q && Math.abs(q[2] - q[3]) < 0.01; };
   await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="compartment"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="compartment"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.waitForSelector('#m2-editwin button[data-make="compartment"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
 
   var t0 = await now(), PR = (/<(?:\w+:)?glyph class="process" id="([^"]+)"/.exec(t0) || [])[1], MM = (/<(?:\w+:)?glyph class="macromolecule" id="([^"]+)"/.exec(t0) || [])[1];
   ok('a process and a macromolecule found', !!PR && !!MM, PR + ' ' + MM);
@@ -56,7 +57,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   var r = await rows(), lb = await page.$eval('label[for="m2-ed-w"]', function (x) { return x.textContent; });
   ok('1. a process shows Size, no Height', r.indexOf('w') >= 0 && r.indexOf('h') < 0 && lb === 'Size', JSON.stringify(r) + ' ' + lb);
   var b0 = await bbox(PR);
-  await page.fill('#m2-ed-w', '36'); await page.press('#m2-ed-w', 'Enter'); await page.waitForTimeout(1500);
+  await page.fill('#m2-ed-w', '36'); await page.press('#m2-ed-w', 'Enter'); await settle(page, 1500);
   var b1 = await bbox(PR);
   ok('1. Size 36 written as width and height', !!b1 && b1[2] === 36 && b1[3] === 36, JSON.stringify(b1));
   ok('1. its centre kept', !!b1 && Math.abs(b0[0] + b0[2] / 2 - b1[0] - 18) < 0.6 && Math.abs(b0[1] + b0[3] / 2 - b1[1] - 18) < 0.6, JSON.stringify([b0, b1]));
@@ -74,7 +75,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   ok('3. side dragged: square, smaller', sq(b3) && b3[2] < b2[2], JSON.stringify(b3));
 
   // 4. undo back to the size typed
-  await page.keyboard.press('Escape'); await page.keyboard.press('Meta+z'); await page.waitForTimeout(800); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Meta+z'); await settle(page, 800); await page.keyboard.press('Control+z'); await settle(page, 1500);
   var b4 = await bbox(PR);
   ok('4. undone: square', sq(b4), JSON.stringify(b4));
 

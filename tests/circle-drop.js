@@ -12,6 +12,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/circle-drop.js [base address] [viewer folder: its editor and converter served in place of the page's] --data=<the site's data, cloned>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 (async function () {
@@ -29,7 +30,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('pARG') >= 0; }, null, { timeout: 60000 });
-  await page.waitForTimeout(2500);
+  await settle(page, 2500);
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var onLine = function (k) { return page.evaluate(function (k) {   // a point on line a8 (pARG to ornithine) on screen, at k of its length
     var p = document.querySelector('#m2-img [data-e="a8"] path'), q = p.getPointAtLength(p.getTotalLength() * k), m = p.getScreenCTM();
@@ -37,23 +38,23 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   // 1. an area over the circle line
   var P = await onLine(0.5);
   await page.mouse.move(P[0] - 60, P[1] - 50); await page.mouse.down();
-  for (var k = 1; k <= 10; k++) { await page.mouse.move(P[0] - 60 + k * 10, P[1] - 50 + k * 9); await page.waitForTimeout(30); }
-  await page.mouse.up(); await page.waitForTimeout(800);
+  for (var k = 1; k <= 10; k++) { await page.mouse.move(P[0] - 60 + k * 10, P[1] - 50 + k * 9); await settle(page, 30); }
+  await page.mouse.up(); await settle(page, 800);
   var marks = await page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-ed-bend').length; });
   ok('1. an area over a circle line: no bend point of it selected (' + marks + ' marks)', marks === 0);
-  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await page.keyboard.press('Escape'); await settle(page, 300);
   // 2. ARG1's process slid along the circle and dropped
   var ring = await page.evaluate(function () { var c = document.querySelector('#m2-edit-layer .m2-ed-ring'), m = c.getScreenCTM(); return [m.a * +c.getAttribute('cx') + m.e, m.d * +c.getAttribute('cy') + m.f, m.a * +c.getAttribute('r')]; });
   var n = await page.evaluate(function () { var r = document.querySelector('#m2-img [data-n="pARG"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
   var at = function (d) { return [ring[0] + ring[2] * Math.cos(d * Math.PI / 180), ring[1] + ring[2] * Math.sin(d * Math.PI / 180)]; };
-  await page.mouse.click(n[0], n[1]); await page.waitForTimeout(500);
+  await page.mouse.click(n[0], n[1]); await settle(page, 500);
   await page.mouse.move(n[0], n[1]); await page.mouse.down(); await page.mouse.move(n[0] + 1, n[1] - 3); await page.mouse.move(n[0] + 2, n[1] - 6);
-  for (var d = 180; d <= 208; d += 2) { var q = at(d); await page.mouse.move(q[0], q[1]); await page.waitForTimeout(40); }
-  await page.waitForTimeout(300);
+  for (var d = 180; d <= 208; d += 2) { var q = at(d); await page.mouse.move(q[0], q[1]); await settle(page, 40); }
+  await settle(page, 300);
   var during = await page.evaluate(function () { var t = Array.prototype.map.call(document.querySelectorAll('#m2-img [data-n="pARG"]'), function (x) { return x.getAttribute('transform') || ''; }).join(' '), m = /rotate\(([-\d.]+)/.exec(t); return m ? +m[1] : 0; });   // the drag's pose: the node's group turned (live.js)
   var hRot = await page.evaluate(function () { var g = document.querySelector('#m2-edit-layer g[transform^="rotate"]'), m = g && /rotate\(([-\d.]+)/.exec(g.getAttribute('transform')); return m ? +m[1] : null; });
   ok('3. during the drag its handles turned with it (' + hRot + ', ' + during.toFixed(1) + ')', hRot != null && Math.abs(Math.atan2(Math.sin((hRot - during) * Math.PI / 180), Math.cos((hRot - during) * Math.PI / 180))) < 1.5 * Math.PI / 180);
-  await page.mouse.up(); await page.waitForTimeout(2000);
+  await page.mouse.up(); await settle(page, 2000);
   var c = (await page.evaluate(function () { return window.m2EditCircles(); }))[0];
   ok('2. dropped away from the four places: still a member', c.m.indexOf('pARG') >= 0, JSON.stringify(c.m));
   var t = await page.evaluate(function () { return window.m2EditNow().ed; });
@@ -74,14 +75,14 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   var inner = function (id) { return page.evaluate(function (id) { var t = document.querySelector('#m2-img [data-n="' + id + '"] g[transform^="rotate"]'), m = t && /rotate\(([-\d.]+)/.exec(t.getAttribute('transform')); return m ? +m[1] : 0; }, id); };
   var outer = function (id) { return page.evaluate(function (id) { var t = Array.prototype.map.call(document.querySelectorAll('#m2-img [data-n="' + id + '"]'), function (x) { return x.getAttribute('transform') || ''; }).join(' '), m = /rotate\(([-\d.]+)/.exec(t); return m ? +m[1] : 0; }, id); };
   var mid = function (id) { return page.evaluate(function (id) { var g = document.querySelector('#m2-img [data-n="' + id + '"] g[transform^="rotate"]') || document.querySelector('#m2-img [data-n="' + id + '"]'), r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
-  await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.waitForTimeout(400);
+  await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await settle(page, 400);
   var base0 = await inner('pFH'), f0 = await nodeAt('fum');
-  await page.mouse.click(f0[0], f0[1]); await page.waitForTimeout(500);
+  await page.mouse.click(f0[0], f0[1]); await settle(page, 500);
   await page.mouse.move(f0[0], f0[1]); await page.mouse.down();
-  for (var y = 1; y <= 12; y++) { await page.mouse.move(f0[0] + y, f0[1] - 5 * y); await page.waitForTimeout(40); }
-  await page.waitForTimeout(300);
+  for (var y = 1; y <= 12; y++) { await page.mouse.move(f0[0] + y, f0[1] - 5 * y); await settle(page, 40); }
+  await settle(page, 300);
   var dTurn = base0 + await outer('pFH'), dMid = await mid('pFH');
-  await page.mouse.up(); await page.waitForTimeout(2000);
+  await page.mouse.up(); await settle(page, 2000);
   var aTurn = await inner('pFH'), aMid = await mid('pFH');
   ok('4. fumarase\'s process turned during the drag as after the drop (' + dTurn.toFixed(1) + ', ' + aTurn.toFixed(1) + ')', Math.abs(dTurn - aTurn) < 1 && Math.abs(aTurn - base0) > 3);
   ok('4. and where the drop puts it (' + Math.hypot(dMid[0] - aMid[0], dMid[1] - aMid[1]).toFixed(2) + ' px apart)', Math.hypot(dMid[0] - aMid[0], dMid[1] - aMid[1]) < 1.5);

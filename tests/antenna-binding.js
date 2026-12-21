@@ -6,6 +6,7 @@
 //   node tests/antenna-binding.js --data=<clone of the data repository> [address] [viewer folder: its editor and renderers served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });   // --data=... is no address or folder
 var url = argv[0] || 'https://viewer-source.github.io/#neuromuscular-junction', local = argv[1], base = url.split('#')[0], ref = url.split('#')[1] || '', fs = require('fs'), path = require('path');
 var X = require('@xmldom/xmldom');
@@ -43,13 +44,13 @@ function hubs(s) {   // { id: { cls, w, h, ant, font } } of the processes and ga
   await OM.open(page, base, ref);
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await page.waitForTimeout(3000);
+  await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await settle(page, 3000);
   var spot = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); };
-  var pick = async function (id) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); var P = await spot(id); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(500); };
+  var pick = async function (id) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); var P = await spot(id); await page.mouse.click(P[0], P[1]); await settle(page, 500); };
   var shown = function (sel) { return page.$eval(sel, function (x) { return !x.hidden && !x.closest('[hidden]'); }); };
   var rows = function () { return page.$$eval('.m2-ed-pnode tr[data-k]', function (l) { return l.filter(function (r) { return !r.hidden && !r.closest('[hidden]'); }).map(function (r) { return r.dataset.k; }); }); };
-  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(1500); };
-  var undo = async function () { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
+  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await settle(page, 1500); };
+  var undo = async function () { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await settle(page, 1500); };
   var H0 = await now(), bind = Object.keys(H0).filter(function (i) { return /^(association|dissociation)$/.test(H0[i].cls) && H0[i].ant != null; }), procs = Object.keys(H0).filter(function (i) { return H0[i].cls === 'process' && H0[i].ant != null; });
   ok('the map has an association and a dissociation with ports', bind.some(function (i) { return H0[i].cls === 'association'; }) && bind.some(function (i) { return H0[i].cls === 'dissociation'; }), JSON.stringify(H0));
   for (var a of [bind.filter(function (i) { return H0[i].cls === 'association'; })[0], bind.filter(function (i) { return H0[i].cls === 'dissociation'; })[0]]) {
@@ -65,8 +66,8 @@ function hubs(s) {   // { id: { cls, w, h, ant, font } } of the processes and ga
   ok('the others keep theirs', bind.concat(procs).filter(function (i) { return i !== a; }).every(function (i) { return H[i].ant === H0[i].ant; }));
   await undo(); H = await now();
   ok('Undo takes it back', H[a].ant === H0[a].ant, JSON.stringify(H[a]));
-  await pick(a); await page.click('.m2-ed-pstd'); await page.waitForTimeout(1500); H = await now();
-  var q = procs[0]; await pick(q); await page.click('.m2-ed-pstd'); await page.waitForTimeout(1500); var Q = (await now())[q]; await undo(); await undo();
+  await pick(a); await page.click('.m2-ed-pstd'); await settle(page, 1500); H = await now();
+  var q = procs[0]; await pick(q); await page.click('.m2-ed-pstd'); await settle(page, 1500); var Q = (await now())[q]; await undo(); await undo();
   ok('Standard size: the size and antenna a process gets (20 and 10 at the map\u2019s scale)', H[a].w === Q.w && H[a].h === Q.h && H[a].ant === Q.ant && Math.abs(H[a].ant * 2 - H[a].w) < 0.01, JSON.stringify([H[a], Q]));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();

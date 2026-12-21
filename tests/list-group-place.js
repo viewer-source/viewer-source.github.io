@@ -4,6 +4,7 @@
 //   node tests/list-group-place.js [base address] [--page] --data=<clone of the data repository>
 // --page: the page's changes since HEAD (or REV, the commit live now) routed into the live page
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js'), clip = require('./lib/clip.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), localPage = args.indexOf('--page') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
 var data = (process.argv.filter(function (x) { return /^--data=/.test(x); })[0] || '').slice(7);
@@ -26,8 +27,8 @@ var data = (process.argv.filter(function (x) { return /^--data=/.test(x); })[0] 
   var groups = function () { return page.$$eval('#m2-list > .m2-group:not(.m2-bin)', function (l) { return l.map(function (e) { return e.getAttribute('data-group'); }).join(', '); }); };
   var moveTo = async function (id, g) {
     var e = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); await e.scrollIntoViewIfNeeded(); var r = await e.boundingBox();
-    await page.mouse.click(r.x + 30, r.y + r.height / 2, { button: 'right' }); await page.waitForTimeout(300);
-    await clip.pick(page, 'Cut'); await page.waitForTimeout(300);
+    await page.mouse.click(r.x + 30, r.y + r.height / 2, { button: 'right' }); await settle(page, 300);
+    await clip.pick(page, 'Cut'); await settle(page, 300);
     await clip.paste(page, g, 1200);   // Paste on the group's heading
     var now = await page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { return x.dataset.group || ''; }).catch(function () { return null; });
     ok('moved into ' + g, now === g, id + ' in ' + now);
@@ -38,12 +39,12 @@ var data = (process.argv.filter(function (x) { return /^--data=/.test(x); })[0] 
   var G1 = tops[0], G2 = tops[1], site1 = idx.filter(function (x) { return x.group === G1; })[0];
   if (!G1 || !G2 || !site1) { console.log('WRONG the site has fewer than two folders: ' + tops.join(', ')); process.exit(1); }
   await page.goto(base, { waitUntil: 'load' });
-  var a = await OM.byFile(page, base, path.join(data, 'test-maps/test-set/maps/testing-glycolysis-sbgn.sbgn')); await page.waitForTimeout(1000);
+  var a = await OM.byFile(page, base, path.join(data, 'test-maps/test-set/maps/testing-glycolysis-sbgn.sbgn')); await settle(page, 1000);
   var g0 = await groups();
   await moveTo(a.id, G1);
   await moveTo(site1.id, G2);
   ok('the site\'s groups keep their order after the moves', (await groups()) === g0, g0 + ' -> ' + await groups());
-  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(5000);
+  await page.reload({ waitUntil: 'load' }); await settle(page, 5000);
   ok('... and after a reload', (await groups()) === g0, await groups());
   ok('no script error', !errs.length, errs.slice(0, 3).join(' | '));
   await b.close();

@@ -3,6 +3,7 @@
 // editor, by default the root page on an SBGN-ML map (full editing, so the palette shows); on a CellDesigner map its own palette.
 //   node tests/hover.js [address]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn';
@@ -17,7 +18,7 @@ var WANT = { bg: null, border: 'rgba(0, 0, 0, 0)', color: 'rgb(128, 134, 139)' }
   for (var i = 0; i < n; i++) {
     var b = page.locator(sel).nth(i);
     if (!(await b.isVisible()) || await b.isDisabled() || (await b.getAttribute('aria-pressed')) === 'true') continue;
-    await b.hover(); await page.waitForTimeout(50);
+    await b.hover(); await settle(page, 50);
     var got = await b.evaluate(function (e) { var c = getComputedStyle(e); return { name: e.getAttribute('aria-label'), bg: c.backgroundColor, border: c.borderTopWidth === '0px' ? 'rgba(0, 0, 0, 0)' : c.borderTopColor, color: c.color }; });
     seen++;
     if (got.bg !== WANT.bg || got.border !== WANT.border || got.color !== WANT.color) { bad++; console.log('different hover:', JSON.stringify(got)); }
@@ -25,10 +26,10 @@ var WANT = { bg: null, border: 'rgba(0, 0, 0, 0)', color: 'rgb(128, 134, 139)' }
   // the circled i: no shade or highlight under the pointer, closed or open
   var langs = await page.locator('#m2-editwin button[data-lang="pd"]').isVisible() ? ['pd', 'af'] : [null];   // a CellDesigner map has no PD and AF
   for (var lang of langs) {
-    if (lang) { await page.click('#m2-editwin button[data-lang="' + lang + '"]'); await page.waitForTimeout(200); }
+    if (lang) { await page.click('#m2-editwin button[data-lang="' + lang + '"]'); await settle(page, 200); }
     for (var k of await page.locator('#m2-editwin .m2-ed-pinfo:visible').all()) {
       for (var round = 0; round < 2; round++) {
-        await k.hover(); await page.waitForTimeout(50);
+        await k.hover(); await settle(page, 50);
         var c = await k.evaluate(function (e) { var c = getComputedStyle(e); return { name: e.getAttribute('aria-label'), bg: c.backgroundColor, color: c.color }; });
         seen++;
         if (c.bg !== 'rgba(0, 0, 0, 0)' || c.color !== WANT.color) { bad++; console.log('circled i highlighted:', JSON.stringify(c)); }

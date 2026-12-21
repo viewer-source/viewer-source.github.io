@@ -8,6 +8,7 @@
 //   node tests/holding-live.js --data=<clone of the data repository> [viewer folder]   (LIVE=1: the page's own code)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });   // --data=... is no address or folder
 var here = argv[0] || path.join(__dirname, '..'), BASE = 'https://viewer-source.github.io/', bad = 0;
@@ -51,20 +52,20 @@ function compare(what, want, got) {
   await p.addInitScript(function () { try { localStorage.removeItem('atlas-edit-padding'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); } catch (e) {} });
   await OM.open(p, BASE, 'testing-glycolysis-sbgn');
   await p.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await p.click('.m2-ri[data-win="edit"]');
-  await p.waitForSelector('#m2-editwin button[data-make="compartment"]', { state: 'visible', timeout: 30000 }); await p.waitForTimeout(2500);
+  await p.waitForSelector('#m2-editwin button[data-make="compartment"]', { state: 'visible', timeout: 30000 }); await settle(p, 2500);
   var text = function () { return p.evaluate(function () { var s = window.m2EditState(), t = null; Object.keys(s).forEach(function (k) { if (s[k] && typeof s[k].text === 'string') t = s[k].text; }); return t; }); };
   var ids = function () { return p.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); }); };
   var rect = function (id) { return p.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }); };
-  var make = async function (kind, x, y) { var b4 = await ids(); await p.click('#m2-editwin button[data-make="' + kind + '"]'); await p.mouse.click(x, y); await p.waitForTimeout(1200); await p.keyboard.press('Escape'); return (await ids()).filter(function (z) { return b4.indexOf(z) < 0; })[0]; };
+  var make = async function (kind, x, y) { var b4 = await ids(); await p.click('#m2-editwin button[data-make="' + kind + '"]'); await p.mouse.click(x, y); await settle(p, 1200); await p.keyboard.press('Escape'); return (await ids()).filter(function (z) { return b4.indexOf(z) < 0; })[0]; };
   var drag = async function (from, to, shift) {
-    await p.keyboard.press('Escape'); await p.waitForTimeout(150);
-    await p.mouse.click(from[0], from[1]); await p.waitForTimeout(300);   // selected first, as a person does
+    await p.keyboard.press('Escape'); await settle(p, 150);
+    await p.mouse.click(from[0], from[1]); await settle(p, 300);   // selected first, as a person does
     if (shift) await p.keyboard.down('Shift');
-    await p.mouse.move(from[0], from[1]); await p.mouse.down(); await p.mouse.move(to[0], to[1], { steps: 16 }); await p.waitForTimeout(150); await p.mouse.up();
+    await p.mouse.move(from[0], from[1]); await p.mouse.down(); await p.mouse.move(to[0], to[1], { steps: 16 }); await settle(p, 150); await p.mouse.up();
     if (shift) await p.keyboard.up('Shift');
-    await p.waitForTimeout(1800);
+    await settle(p, 1800);
   };
-  var undo = async function () { await p.keyboard.press('Control+z'); await p.waitForTimeout(1500); };
+  var undo = async function () { await p.keyboard.press('Control+z'); await settle(p, 1500); };
   var C = await make('compartment', 900, 450);
   var c = await rect(C);
   var A = await make('macromolecule', c[0] + c[2] / 2, c[1] + c[3] / 2), F = await make('macromolecule', c[0] - 200, c[1] + c[3] / 2);
@@ -87,8 +88,8 @@ function compare(what, want, got) {
   await gesture('the free glyph dragged into the compartment (it joins)', 'plain', [F], function () { return drag([f[0] + f[2] / 2, f[1] + f[3] / 2], [cr[0] + cr[2] / 2, cr[1] + cr[3] / 2 + a[3] + 10]); });
   // the compartment resized from its left edge past the member (it is let go): selected first by a click on its border
   await gesture('the compartment resized past its member (it is let go)', 'box', [C], async function () {
-    await p.keyboard.press('Escape'); await p.mouse.click(cr[0] + 1, cr[1] + cr[3] / 2); await p.waitForTimeout(400);
-    await p.mouse.move(cr[0] + 1, cr[1] + cr[3] / 2); await p.mouse.down(); await p.mouse.move(a[0] + a[2] + 30, cr[1] + cr[3] / 2, { steps: 16 }); await p.waitForTimeout(150); await p.mouse.up(); await p.waitForTimeout(1800);
+    await p.keyboard.press('Escape'); await p.mouse.click(cr[0] + 1, cr[1] + cr[3] / 2); await settle(p, 400);
+    await p.mouse.move(cr[0] + 1, cr[1] + cr[3] / 2); await p.mouse.down(); await p.mouse.move(a[0] + a[2] + 30, cr[1] + cr[3] / 2, { steps: 16 }); await settle(p, 150); await p.mouse.up(); await settle(p, 1800);
   });
   ok('no page errors', !errs.length, errs.slice(0, 3).join(' | '));
   console.log(bad ? bad + ' wrong' : 'all right');

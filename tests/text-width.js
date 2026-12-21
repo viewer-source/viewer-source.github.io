@@ -4,6 +4,7 @@
 // width on the page as they are. On test-glycogen-muscle-graphml (the glycogen muscle map that left the website had it before); no script error.
 //   node tests/text-width.js [base address] [viewer folder: its page's hunks applied to the page served]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), cp = require('child_process');
 var argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
@@ -24,23 +25,23 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
       if (miss) console.log('note: ' + miss + ' of ' + hunks.length + ' hunks of the page not applied');
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
   }
-  await page.goto(await mapAddr.url(base + '#test-glycogen-muscle-graphml'), { waitUntil: 'networkidle' });   // by its list id, turned into its ID (map-id.js) await page.waitForTimeout(2500);
+  await page.goto(await mapAddr.url(base + '#test-glycogen-muscle-graphml'), { waitUntil: 'networkidle' });   // by its list id, turned into its ID (map-id.js) await settle(page, 2500);
   var at = function () { return page.evaluate(function () {
     var r = function (id) { var b = document.getElementById(id).getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; };
     return { text: r('m2-text'), title: r('m2-title'), view: r('m2-view'), page: document.documentElement.clientWidth,
       open: !!document.getElementById('m2-info').getBoundingClientRect().width }; }); };
   var near = function (a, b) { return Math.abs(a - b) <= 2; };
   var shut = await at();
-  await page.mouse.click(700, 175); await page.waitForTimeout(1000);
+  await page.mouse.click(700, 175); await settle(page, 1000);
   var open = await at();
   ok('the panel opened by a click on the map', open.open);
   ok('usual widths, panel open: the description lines up with the map window', near(open.text[0], open.view[0]) && near(open.text[1], open.view[1]), JSON.stringify([open.text, open.view]));
   ok('panel shut: the same place and width', near(shut.text[0], open.text[0]) && near(shut.text[1], open.text[1]), JSON.stringify([shut.text, open.text]));
   ok('the title the same', near(open.title[0], open.text[0]) && near(open.title[1], open.text[1]), JSON.stringify(open.title));
-  await page.evaluate(function () { document.querySelector('.m2').style.setProperty('--m2-info-w', '360px'); }); await page.waitForTimeout(600);
+  await page.evaluate(function () { document.querySelector('.m2').style.setProperty('--m2-info-w', '360px'); }); await settle(page, 600);
   var wide = await at();
   ok('panel dragged to 360 px: the same place and width', near(wide.text[0], open.text[0]) && near(wide.text[1], open.text[1]), JSON.stringify(wide.text));
-  await page.evaluate(function () { var g = document.querySelector('.m2'); g.style.removeProperty('--m2-info-w'); g.style.setProperty('--m2-list-w', '420px'); }); await page.waitForTimeout(600);
+  await page.evaluate(function () { var g = document.querySelector('.m2'); g.style.removeProperty('--m2-info-w'); g.style.setProperty('--m2-list-w', '420px'); }); await settle(page, 600);
   var list = await at();
   ok('list dragged to 420 px: the same place and width', near(list.text[0], open.text[0]) && near(list.text[1], open.text[1]), JSON.stringify(list.text));
   ok('the text centred on the page', Math.abs((open.text[0] + open.text[1]) / 2 - open.page / 2) <= 12, JSON.stringify([open.text, open.page]));

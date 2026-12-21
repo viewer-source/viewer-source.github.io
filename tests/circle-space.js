@@ -8,6 +8,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/circle-space.js [base address] [viewer folder] --data=<clone of the site's data repository>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7);
@@ -25,7 +26,7 @@ var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] 
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('pARG') >= 0; }, null, { timeout: 60000 });
-  await page.waitForTimeout(2500);
+  await settle(page, 2500);
   var L0 = await page.evaluate(function () { return window.m2EditCircles(); });
   var rings = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#m2-edit-layer .m2-ed-ring'), function (c) { var m = c.getScreenCTM(); return [m.a * +c.getAttribute('cx') + m.e, m.d * +c.getAttribute('cy') + m.f, m.a * +c.getAttribute('r')]; }); });
   var R = rings[1];
@@ -40,10 +41,10 @@ var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] 
   for (var id of ids) {
     var n = await page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id);
     var a = Math.atan2(n[1] - R[1], n[0] - R[0]) - 25 * Math.PI / 180, T = [R[0] + R[2] * Math.cos(a), R[1] + R[2] * Math.sin(a)];
-    await page.mouse.click(n[0], n[1]); await page.waitForTimeout(300);
+    await page.mouse.click(n[0], n[1]); await settle(page, 300);
     await page.mouse.move(n[0], n[1]); await page.mouse.down();
-    for (var k = 1; k <= 12; k++) { await page.mouse.move(n[0] + (T[0] - n[0]) * k / 12, n[1] + (T[1] - n[1]) * k / 12); await page.waitForTimeout(40); }
-    await page.waitForTimeout(300); await page.mouse.up(); await page.waitForTimeout(1500);
+    for (var k = 1; k <= 12; k++) { await page.mouse.move(n[0] + (T[0] - n[0]) * k / 12, n[1] + (T[1] - n[1]) * k / 12); await settle(page, 40); }
+    await settle(page, 300); await page.mouse.up(); await settle(page, 1500);
     var L = await page.evaluate(function () { return window.m2EditCircles(); });
     ok('2. ' + id + ' let go on the second circle joins it', L[1] && L[1].m.indexOf(id) >= 0, JSON.stringify(L.map(function (c) { return c.m; })));
   }

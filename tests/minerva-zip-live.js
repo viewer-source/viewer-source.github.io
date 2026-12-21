@@ -15,6 +15,7 @@
 // The zips: pathwayforge sources/minerva/ (AD_UC_comparison.zip, asthma_map_bg.zip, HIDmap_v14.zip; open projects). --local: the editor
 // and the viewer of the working tree routed into the live page (build the editor first).
 var mapAddr = require('./lib/map-id.js');
+var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), zlib = require('zlib'), clip = require('./lib/clip.js');
 var zips = process.argv[2], base = process.argv[3] && process.argv[3][0] !== '-' ? process.argv[3] : 'https://viewer-source.github.io/';
@@ -58,7 +59,7 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
     });
   }
   var ready = async function () {
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await idle(page, 3000);
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
     await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   };
@@ -69,7 +70,7 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
   var stored = function () {
     return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { try { var g = q.result.transaction('folder').objectStore('folder').getAll(); g.onsuccess = function () { res(g.result.filter(function (r) { return r && /^mz-/.test(r.id || ''); }).map(function (r) { return { zip: r.zip, maps: r.maps, glyphs: Object.keys(r.glyphs).length, kept: Object.keys(r.kept), size: Object.keys(r.glyphs).reduce(function (n, k) { return n + r.glyphs[k].size; }, 0) }; })); }; } catch (e) { res(String(e)); } }; q.onerror = function () { res('no database'); }; }); });
   };
-  var settle = async function (until, ms) { var t0 = Date.now(); while (Date.now() - t0 < (ms || 120000)) { if (await until()) return true; await page.waitForTimeout(1000); } return false; };
+  var settle = async function (until, ms) { var t0 = Date.now(); while (Date.now() - t0 < (ms || 120000)) { if (await until()) return true; await idle(page, 1000); } return false; };
   var pick = async function (files) {
     await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
     var ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
@@ -120,7 +121,7 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
   await page.reload({ waitUntil: 'load' }); await ready();
   await settle(async function () { return (await groupMaps('Skin study')).length === 1; }, 60000);
   ok('4. a zip in the folder opened as a group on the next visit', (await groupMaps('Skin study')).join() === 'AD_UC_comparison', JSON.stringify(await groups()));
-  await page.waitForTimeout(3000);
+  await idle(page, 3000);
   var inFolder = await page.evaluate(function () {
     var list = function (d) { var it = d.entries(), out = []; return (function n() { return it.next().then(function (x) { if (x.done) return out; out.push(x.value); return n(); }); })(); };
     var walk = function (d, pre) { return list(d).then(function (es) { return Promise.all(es.map(function (e) { return e[1].kind === 'directory' ? walk(e[1], pre + e[0] + '/') : [pre + e[0]]; })).then(function (a) { return [].concat.apply([], a); }); }); };
@@ -129,10 +130,10 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
   var rec = inFolder.filter(function (f) { return /^\.viewer\/minerva\/mz-[^/]+\/record\.json$/.test(f); });
   ok('4. its map written in its group\'s folder, beside the zip', inFolder.indexOf('Skin study/AD_UC_comparison.xml') >= 0, inFolder.filter(function (f) { return !/^glyphs\//.test(f); }).join(', '));
   ok('4. its pictures in glyphs/, its other files and record in .viewer/minerva/', inFolder.filter(function (f) { return /^glyphs\/[^/]+\.png$/.test(f); }).length === 18 && rec.length === 1 && inFolder.indexOf(rec[0].replace('record.json', 'submaps/mapping.xml')) >= 0);
-  await page.reload({ waitUntil: 'load' }); await ready(); await page.waitForTimeout(8000);
+  await page.reload({ waitUntil: 'load' }); await ready(); await idle(page, 8000);
   ok('4. not opened again on the visit after', !(await groups()).some(function (g) { return /^Skin study \d/.test(g); }) && (await groupMaps('Skin study')).length === 1, JSON.stringify(await groups()));
   await page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { var t = q.result.transaction('folder', 'readwrite'); t.objectStore('folder').put({}, 'files'); t.oncomplete = function () { q.result.close(); res(); }; }; }); });   // the folder chosen again: its record new
-  await page.reload({ waitUntil: 'load' }); await ready(); await page.waitForTimeout(8000);
+  await page.reload({ waitUntil: 'load' }); await ready(); await idle(page, 8000);
   ok('4. the folder chosen again: the zip not opened a second time', !(await groups()).some(function (g) { return /^Skin study \d/.test(g); }), JSON.stringify(await groups()));
   ok('no message box, no script errors (folder)', !said.length && !errs.length, said.concat(errs).join(' | '));
   // 5: with a token, GitHub played here (a repository in memory)
@@ -167,7 +168,7 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
   await page.reload({ waitUntil: 'load' }); await ready();
   var c0 = commits;
   await pick([{ name: 'AD_UC_comparison.zip', mimeType: 'application/zip', buffer: AD }]);
-  await settle(function () { return Promise.resolve(commits > c0); }, 60000); await page.waitForTimeout(3000);
+  await settle(function () { return Promise.resolve(commits > c0); }, 60000); await idle(page, 3000);
   var paths = Object.keys(files), map = paths.filter(function (p) { return /^maps\/[^/]+\.xml$/.test(p); }), recp = paths.filter(function (p) { return /^maps\/minerva\/mz-[^/]+\/record\.json$/.test(p); });
   ok('5. one commit: the map and its page', commits === c0 + 1 && map.length === 1 && files[map[0].replace(/\.xml$/, '.md')] != null, commits + ' commits; ' + map.join());
   ok('5. the map sent as a blob, its text whole', typeof files[map[0]] === 'string' && files[map[0]].length > 100000 && Object.keys(trees).every(function (k) { return trees[k].every(function (e) { return !(/\.xml$/.test(e.path) && e.content); }); }));
@@ -179,7 +180,7 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
   ok('5. the group named after the zip', (await groups()).some(function (g) { return /^AD_UC_comparison/.test(g); }));
   var gAD = (await groups()).filter(function (g) { return /^AD_UC_comparison/.test(g); })[0];
   await page.evaluate(function () { return new Promise(function (res) { setTimeout(res, 61000); }); });   // the records read a minute ago read again
-  await page.click('#m2-list .m2-group[data-group="' + gAD + '"]', { button: 'right' }); await page.waitForTimeout(400);
+  await page.click('#m2-list .m2-group[data-group="' + gAD + '"]', { button: 'right' }); await idle(page, 400);
   var it5 = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); });
   var dl5 = page.waitForEvent('download', { timeout: 120000 }).catch(function () { return null; });
   if (it5.indexOf('Download as MINERVA zip') >= 0) await page.click('.m2-cx button:text-is("Download as MINERVA zip")'); else await page.keyboard.press('Escape');

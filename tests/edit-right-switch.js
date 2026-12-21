@@ -7,6 +7,7 @@
 // centred in the map window between the two panels. GitHub played by the script.
 //   node tests/edit-right-centre.js <base address> <clone of the site's data repository> [--local]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -73,23 +74,23 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.removeItem('atlas-info-side'); });
   var id = process.env.MAP || 'test-glycolysis-celldesigner', next = process.env.NEXT || 'test-glycolysis-graphml';
   await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
-  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
-  await page.click('.m2-ri[data-win="edit"]'); await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(2000);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 2500);
+  await page.click('.m2-ri[data-win="edit"]'); await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await settle(page, 2000);
   var cs = await page.$$eval('#m2-img [data-n]', function (l) { var out = []; for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1100 && r.bottom < 850) out.push([r.left + r.width / 2, r.top + r.height / 2]); } return out; });
   var c = null;
-  for (var ci = 0; ci < cs.length && !c; ci++) { await page.keyboard.press('Escape'); await page.mouse.click(cs[ci][0], cs[ci][1]); await page.waitForTimeout(300);
+  for (var ci = 0; ci < cs.length && !c; ci++) { await page.keyboard.press('Escape'); await page.mouse.click(cs[ci][0], cs[ci][1]); await settle(page, 300);
     if ((await page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-ed-handle').length; })) === 8) c = cs[ci]; }
   var before = await page.evaluate(function () { return window.m2EditNow().text; });
   if (process.env.SLOW) { var cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 }); }
   await page.keyboard.press('Shift+ArrowRight');
   await page.click('.m2-map[data-id="' + next + '"]');   // at once, while the move is still being drawn
-  await page.waitForTimeout(process.env.SLOW ? 25000 : 9000);
+  await settle(page, process.env.SLOW ? 25000 : 9000);
   var mine = puts.filter(function (p) { return p.indexOf(process.env.FILE || 'glycolysis') >= 0; });
   console.log('saves: ' + JSON.stringify(puts));
   var status = await M.status(page);
   console.log('status on the next map: ' + JSON.stringify(status));
   ok('the move of the map left reached GitHub', mine.length > 0);
-  await page.click('.m2-map[data-id="' + id + '"]'); await page.waitForTimeout(process.env.SLOW ? 15000 : 6000);
+  await page.click('.m2-map[data-id="' + id + '"]'); await settle(page, process.env.SLOW ? 15000 : 6000);
   var back = await page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : null; });
   ok('going back: the move is there', back && back !== before);
   console.log('saves after going back: ' + JSON.stringify(puts));

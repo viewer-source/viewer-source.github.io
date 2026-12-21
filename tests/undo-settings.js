@@ -6,6 +6,7 @@
 //   node tests/undo-settings.js [base address] [--local] --data=<clone of the data repository>
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/edit-reload.js).
 var mapAddr = require('./lib/map-id.js');
+var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/notation-open.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -44,9 +45,9 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
     });
   }
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : null; }); };
-  var waitEdit = async function () { await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(1500); };
-  var settle = async function () { await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500); };
-  var key = async function (redo) { await page.keyboard.press(redo ? 'Control+Shift+KeyZ' : 'Control+KeyZ'); await page.waitForTimeout(700); };
+  var waitEdit = async function () { await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await idle(page, 1500); };
+  var settle = async function () { await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await idle(page, 2500); };
+  var key = async function (redo) { await page.keyboard.press(redo ? 'Control+Shift+KeyZ' : 'Control+KeyZ'); await idle(page, 700); };
   var gsize = function () { return page.$eval('#m2-ed-gsize', function (i) { return i.value; }); };
   var pressed = function (s) { return page.$eval(s, function (x) { return x.getAttribute('aria-pressed'); }); };
   var ls = function (k) { return page.evaluate(function (k) { return localStorage.getItem(k); }, k); };
@@ -55,12 +56,12 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
     // with want (a selector), the first such node whose selection shows it (Set as default: some kinds only)
     var cs = await page.$$eval('#m2-img [data-n]', function (l) { var o = []; for (var g of l) { var r = g.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, at = document.elementFromPoint(x, y); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1350 && r.bottom < 850 && at && !!at.closest('#m2-view')) o.push([x, y]); } return o; });
     for (var j = 0; j < Math.min(cs.length, want ? 30 : 1); j++) {
-      await page.mouse.click(cs[j][0], cs[j][1]); await page.waitForTimeout(400);
+      await page.mouse.click(cs[j][0], cs[j][1]); await idle(page, 400);
       if (!want || await page.$eval(want, function (x) { return !!x.offsetParent; }).catch(function () { return false; })) return;
-      await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+      await page.keyboard.press('Escape'); await idle(page, 150);
     }
   };
-  var setSize = async function (v) { await page.fill('#m2-ed-gsize', String(v)); await page.press('#m2-ed-gsize', 'Enter'); await page.waitForTimeout(400); };
+  var setSize = async function (v) { await page.fill('#m2-ed-gsize', String(v)); await page.press('#m2-ed-gsize', 'Enter'); await idle(page, 400); };
 
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); });
@@ -77,100 +78,100 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   ok('grid size changed', (await gsize()) === g1);
   await key(); ok('Cmd+Z: grid size back', (await gsize()) === g0, await gsize());
   await key(true); ok('Cmd+Shift+Z: grid size again', (await gsize()) === g1);
-  await page.click('#m2-ed-undo'); await page.waitForTimeout(500); ok('Undo button: grid size back', (await gsize()) === g0);
-  await page.click('#m2-ed-redo'); await page.waitForTimeout(500); ok('Redo button: grid size again', (await gsize()) === g1);
+  await page.click('#m2-ed-undo'); await idle(page, 500); ok('Undo button: grid size back', (await gsize()) === g0);
+  await page.click('#m2-ed-redo'); await idle(page, 500); ok('Redo button: grid size again', (await gsize()) === g1);
   var sh0 = await pressed('#m2-ed-grid');
-  await page.click('#m2-ed-grid'); await page.waitForTimeout(300);
+  await page.click('#m2-ed-grid'); await idle(page, 300);
   ok('Grid switched', (await pressed('#m2-ed-grid')) !== sh0);
   await key(); ok('Cmd+Z: Grid as it was', (await pressed('#m2-ed-grid')) === sh0);
   var sn0 = await pressed('#m2-ed-snap');
-  await page.click('#m2-ed-snap'); await page.waitForTimeout(300);
+  await page.click('#m2-ed-snap'); await idle(page, 300);
   await key(); ok('Cmd+Z: Snap as it was', (await pressed('#m2-ed-snap')) === sn0);
 
   console.log('-- a map change and a setting, in the order made');
   var t0 = await now();
   await page.keyboard.press('Escape'); await pickNode();
-  for (var i = 0; i < 3; i++) { await page.keyboard.press('Shift+ArrowRight'); await page.waitForTimeout(120); }
-  await page.waitForTimeout(1500);
+  for (var i = 0; i < 3; i++) { await page.keyboard.press('Shift+ArrowRight'); await idle(page, 120); }
+  await idle(page, 1500);
   var t1 = await now();
   ok('a node moved', t1 && t1 !== t0);
   await setSize(g0 === '8' ? '64' : '8'); var g2 = await gsize();
-  await page.mouse.click(700, 880); await page.waitForTimeout(200);   // the keys back on the page
+  await page.mouse.click(700, 880); await idle(page, 200);   // the keys back on the page
   await key(); ok('first Cmd+Z: the grid size (the newer)', (await gsize()) !== g2 && (await now()) === t1, await gsize());
-  await key(); await page.waitForTimeout(1200); ok('second Cmd+Z: the move', (await now()) === t0);
-  await key(true); await page.waitForTimeout(1200); ok('Cmd+Shift+Z: the move again first', (await now()) === t1 && (await gsize()) !== g2);
+  await key(); await idle(page, 1200); ok('second Cmd+Z: the move', (await now()) === t0);
+  await key(true); await idle(page, 1200); ok('Cmd+Shift+Z: the move again first', (await now()) === t1 && (await gsize()) !== g2);
   await key(true); ok('Cmd+Shift+Z: then the grid size', (await gsize()) === g2);
 
   console.log('-- the panel\'s Process Description only tick box');
   var pin = '.m2-ed-pstrict input';
-  if (await page.$eval('.m2-ed-pfoldb', function (e) { return e.getAttribute('aria-expanded') !== 'true'; }).catch(function () { return false; })) { await page.click('.m2-ed-pfoldb'); await page.waitForTimeout(200); }   // in the palette's Notation fold, closed by default
+  if (await page.$eval('.m2-ed-pfoldb', function (e) { return e.getAttribute('aria-expanded') !== 'true'; }).catch(function () { return false; })) { await page.click('.m2-ed-pfoldb'); await idle(page, 200); }   // in the palette's Notation fold, closed by default
   if (await page.$(pin) && await page.$eval(pin, function (x) { return !!x.offsetParent; })) {
     var c0 = await page.$eval(pin, function (x) { return x.checked; });
-    await page.click(pin); await page.waitForTimeout(300);
+    await page.click(pin); await idle(page, 300);
     ok('ticked or unticked', (await page.$eval(pin, function (x) { return x.checked; })) !== c0);
     await key(); ok('Cmd+Z: as it was', (await page.$eval(pin, function (x) { return x.checked; })) === c0);
   } else ok('the panel\'s Process Description only shown', false);
 
   console.log('-- Settings, while editing');
-  await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
+  await page.click('.m2-ri[data-win="set"]'); await idle(page, 800);
   var grab0 = await page.$eval('#m2-set-grab', function (x) { return x.checked; });
-  await page.click('#m2-set-grab'); await page.waitForTimeout(300);
+  await page.click('#m2-set-grab'); await idle(page, 300);
   await key(); ok('Cmd+Z: Drag selects an area as it was', (await page.$eval('#m2-set-grab', function (x) { return x.checked; })) === grab0 && (await ls('atlas-drag-moves')) === null);
-  await page.selectOption('#m2-set-pad-comp', '24'); await page.waitForTimeout(300);
+  await page.selectOption('#m2-set-pad-comp', '24'); await idle(page, 300);
   ok('Paddings: Compartments 24', JSON.parse((await ls('atlas-edit-padding')) || '{}').comp === 24);
   await key(); ok('Cmd+Z: Compartments back', (await page.$eval('#m2-set-pad-comp', function (x) { return x.value; })) === '12' && JSON.parse((await ls('atlas-edit-padding')) || '{}').comp == null);
   await key(true); ok('Cmd+Shift+Z: 24 again', (await page.$eval('#m2-set-pad-comp', function (x) { return x.value; })) === '24');
 
   console.log('-- outside editing');
   await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.evaluate(function () { localStorage.setItem('atlas-info-side', 'left'); }); await page.reload({ waitUntil: 'load' }); await settle();
-  if (await page.evaluate(function () { return document.querySelector('.m2').classList.contains('m2-editing'); })) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800); }
-  await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
+  if (await page.evaluate(function () { return document.querySelector('.m2').classList.contains('m2-editing'); })) { await page.click('.m2-ri[data-win="list"]'); await idle(page, 800); }
+  await page.click('.m2-ri[data-win="set"]'); await idle(page, 800);
   var f0 = await page.$eval('#m2-set-formats', function (x) { return x.checked; });
   if (await page.$eval('#m2-set-formats', function (x) { return !!x.offsetParent; })) {
-    await page.click('#m2-set-formats'); await page.waitForTimeout(400);
+    await page.click('#m2-set-formats'); await idle(page, 400);
     await key(); ok('Cmd+Z: File extensions as it was', (await page.$eval('#m2-set-formats', function (x) { return x.checked; })) === f0);
     await key(true); ok('Cmd+Shift+Z: changed again', (await page.$eval('#m2-set-formats', function (x) { return x.checked; })) !== f0);
   } else console.log('-     File extensions not offered on this page');
   // a list change, then a setting: Cmd+Z the setting first, then the list's (a click in the list gives it the keys)
   var groups = function () { return page.$$eval('#m2-list .m2-group', function (l) { return l.map(function (x) { return x.textContent; }).join('|'); }); };
-  await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
+  await page.click('.m2-ri[data-win="list"]'); await idle(page, 800);
   var gr0 = await groups();
   await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
   var ag = await page.$('.m2-cx button:text-is("New folder")');
   if (ag) {
-    await ag.click(); await page.waitForTimeout(500);
-    await page.keyboard.type('Undo test group'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
+    await ag.click(); await idle(page, 500);
+    await page.keyboard.type('Undo test group'); await page.keyboard.press('Enter'); await idle(page, 1500);
     ok('New folder: the group there', (await groups()).indexOf('Undo test group') >= 0);
     // File extensions in Settings (out of the list's menu)
-    await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
+    await page.click('.m2-ri[data-win="set"]'); await idle(page, 800);
     var ext = await page.$('#m2-set-formats:visible'), e0 = await ls('atlas-format-ext');
     if (ext) {
-      await ext.click(); await page.waitForTimeout(500);
-      await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
-      await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await page.waitForTimeout(800);
+      await ext.click(); await idle(page, 500);
+      await page.click('.m2-ri[data-win="list"]'); await idle(page, 800);
+      await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await idle(page, 800);
       await key(); ok('Cmd+Z after a list change and a setting: the setting first', (await ls('atlas-format-ext')) === e0 && (await groups()).indexOf('Undo test group') >= 0);
-      await key(); await page.waitForTimeout(1500); ok('Cmd+Z again: the group undone', (await groups()) === gr0);
+      await key(); await idle(page, 1500); ok('Cmd+Z again: the group undone', (await groups()) === gr0);
     } else ok('Settings offers File extensions', false);
   } else ok('the list menu offers New folder', false);
-  await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
+  await page.click('.m2-ri[data-win="set"]'); await idle(page, 800);
   ok('Settings has no Layout only', !(await page.$('#m2-set-edit')));
   // Map size (a slider: one step from its start to where it is let go), Source (its buttons and the S key), shapes
   var lsIs = async function (k, v, what) { ok(what, (await ls(k)) === v, String(await ls(k))); };
   var sz0 = await ls('atlas-map-size');
-  await page.focus('#m2-set-size'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(400);   // one key, one step
-  await page.mouse.click(700, 880); await page.waitForTimeout(200);
+  await page.focus('#m2-set-size'); await page.keyboard.press('ArrowRight'); await idle(page, 400);   // one key, one step
+  await page.mouse.click(700, 880); await idle(page, 200);
   ok('Map size changed', (await ls('atlas-map-size')) !== sz0);
   await key(); await lsIs('atlas-map-size', sz0, 'Cmd+Z: Map size back');
   var sbId = await OM.resolve(page, base, process.env.SBMAP || 'test-glycolysis-celldesigner');
   await OM.byAddress(page, base, sbId); await settle();
-  await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
+  await page.click('.m2-ri[data-win="set"]'); await idle(page, 800);
   if (await page.$eval('.m2-set-source', function (x) { return x.style.display !== 'none'; }).catch(function () { return false; })) {
     var src0 = await ls('atlas-map-source');
-    await page.keyboard.press('KeyS'); await page.waitForTimeout(1500);
+    await page.keyboard.press('KeyS'); await idle(page, 1500);
     ok('S: the other source', (await ls('atlas-map-source')) !== src0);
-    await key(); await page.waitForTimeout(1500); await lsIs('atlas-map-source', src0, 'Cmd+Z: Source back');
-    await key(true); await page.waitForTimeout(1500); ok('Cmd+Shift+Z: the other source again', (await ls('atlas-map-source')) !== src0);
-    await key(); await page.waitForTimeout(1500); await lsIs('atlas-map-source', src0, 'Cmd+Z: Source back once more');
+    await key(); await idle(page, 1500); await lsIs('atlas-map-source', src0, 'Cmd+Z: Source back');
+    await key(true); await idle(page, 1500); ok('Cmd+Shift+Z: the other source again', (await ls('atlas-map-source')) !== src0);
+    await key(); await idle(page, 1500); await lsIs('atlas-map-source', src0, 'Cmd+Z: Source back once more');
   } else ok('Source offered on ' + sbId, false);
 
 
@@ -182,17 +183,17 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   var entry = async function (k) { return page.evaluate(function (a) { var o = JSON.parse(localStorage.getItem(a[0]) || '{}'); var ks = Object.keys(o).filter(function (x) { return x.indexOf(a[1]) >= 0; }); return ks.length ? JSON.stringify(o[ks[0]]) : null; }, [k, pm.replace(/-sbgn$/, '')]); };
   var pal0 = await entry('atlas-edit-palette');
   var lang0 = await page.$eval('.m2-ed-palette button[data-lang="pd"]', function (b) { return b.getAttribute('aria-pressed') || b.className; });
-  await page.click('.m2-ed-palette button[data-lang="af"]'); await page.waitForTimeout(500);
+  await page.click('.m2-ed-palette button[data-lang="af"]'); await idle(page, 500);
   ok('AF chosen', (await entry('atlas-edit-palette')) !== pal0 && /"af"/.test(await entry('atlas-edit-palette')), await entry('atlas-edit-palette'));
-  await page.mouse.click(700, 880); await page.waitForTimeout(200);
+  await page.mouse.click(700, 880); await idle(page, 200);
   await key(); ok('Cmd+Z: PD again', (await entry('atlas-edit-palette')) === pal0 || /"pd"/.test(await entry('atlas-edit-palette') || '"pd"'), await entry('atlas-edit-palette'));
   await key(true); ok('Cmd+Shift+Z: AF again', /"af"/.test(await entry('atlas-edit-palette') || ''));
   await key(); ok('Cmd+Z: PD', !/"af"/.test(await entry('atlas-edit-palette') || ''));
   var st0 = await entry('atlas-edit-map-choices');
   var dd = await page.$('tr[data-k="style"] .m2-ed-pdd');
   if (dd) {
-    await dd.click(); await page.waitForTimeout(300);
-    await page.click('.m2-ed-pdl button:has-text("Standard sizes")'); await page.waitForTimeout(400);
+    await dd.click(); await idle(page, 300);
+    await page.click('.m2-ed-pdl button:has-text("Standard sizes")'); await idle(page, 400);
     ok('Style: Standard sizes', /"style":"default"/.test(await entry('atlas-edit-map-choices') || ''), await entry('atlas-edit-map-choices'));
     await key(); ok('Cmd+Z: Style back', !/"style":"default"/.test(await entry('atlas-edit-map-choices') || ''), await entry('atlas-edit-map-choices'));
     await key(true); ok('Cmd+Shift+Z: Standard sizes again', /"style":"default"/.test(await entry('atlas-edit-map-choices') || ''));
@@ -202,13 +203,13 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   await page.keyboard.press('Escape'); await pickNode('.m2-ed-pdef');   // a macromolecule, simple chemical or biological activity
   var pdef = await page.$('.m2-ed-pdef');
   if (pdef && await pdef.isVisible()) {
-    await pdef.click(); await page.waitForTimeout(500);
+    await pdef.click(); await idle(page, 500);
     ok('Set as default: a look kept, Style Custom', (await ls('atlas-edit-defaults')) !== def0 && /"style":"custom"/.test(await entry('atlas-edit-map-choices') || ''));
-    await page.mouse.click(700, 880); await page.waitForTimeout(200);
+    await page.mouse.click(700, 880); await idle(page, 200);
     await key(); ok('Cmd+Z: the look and the choices as they were', (await ls('atlas-edit-defaults')) === def0 && (await entry('atlas-edit-map-choices')) === ch0, String(await ls('atlas-edit-defaults')));
   } else ok('Set as default shown for a selected node', false);
-  await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
-  await page.selectOption('#m2-set-pad-cx', '16'); await page.waitForTimeout(300);
+  await page.click('.m2-ri[data-win="set"]'); await idle(page, 800);
+  await page.selectOption('#m2-set-pad-cx', '16'); await idle(page, 300);
   ok('Paddings: Complexes 16', JSON.parse((await ls('atlas-edit-padding')) || '{}').cx === 16);
   await key(); ok('Cmd+Z: Complexes back', JSON.parse((await ls('atlas-edit-padding')) || '{}').cx == null && (await page.$eval('#m2-set-pad-cx', function (x) { return x.value; })) === 'repack');
   ok('no page errors', !errs.length, errs.join(' | '));

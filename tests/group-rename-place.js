@@ -5,6 +5,7 @@
 //      the same maps, every other heading where it was. No script error.
 //   node tests/group-rename-place.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
 var { chromium } = require('playwright'), path = require('path'), fs = require('fs');
@@ -21,17 +22,17 @@ var G0;   // the folder of the ERK maps, read from the site's list (its name has
   if (process.env.PAGE) await page.route(function (u) { return u.origin + u.pathname === base.replace(/\/$/, '') + '/'; }, function (r) { r.fulfill({ status: 200, contentType: 'text/html', body: fs.readFileSync(process.env.PAGE, 'utf8') }); });
   await page.goto(await mapAddr.url(base + '#test-colour-test'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-show-hidden', '1'); localStorage.setItem('atlas-edit-token', 'test-token'); });
-  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(4000);
+  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 4000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
-  await page.waitForTimeout(800);
+  await settle(page, 800);
   var list = function () { return page.$$eval('#m2-list .m2-group, #m2-list .m2-map', function (l) { return l.map(function (x) { return x.classList.contains('m2-group') ? '#' + x.dataset.group : x.dataset.id; }); }); };
   var rename = async function (from, to) {
     var sel = '#m2-list .m2-group[data-group="' + from + '"]', h = await page.$(sel + ' .m2-gname') || await page.$(sel);
     if (!h) return false;
-    await h.click({ button: 'right' }); await page.waitForTimeout(300);   // Rename folder on its menu (renaming by the menu only)
-    await page.evaluate(function () { var x = Array.prototype.filter.call(document.querySelectorAll('.m2-cx[role="menu"] button'), function (b) { return b.firstChild && b.firstChild.textContent.trim() === 'Rename folder'; })[0]; if (x) x.click(); }); await page.waitForTimeout(800);
+    await h.click({ button: 'right' }); await settle(page, 300);   // Rename folder on its menu (renaming by the menu only)
+    await page.evaluate(function () { var x = Array.prototype.filter.call(document.querySelectorAll('.m2-cx[role="menu"] button'), function (b) { return b.firstChild && b.firstChild.textContent.trim() === 'Rename folder'; })[0]; if (x) x.click(); }); await settle(page, 800);
     if (!(await page.$('#m2-list .m2-group-edit'))) return false;
-    await page.keyboard.press('Control+A'); await page.keyboard.type(to); await page.keyboard.press('Enter'); await page.waitForTimeout(2500);
+    await page.keyboard.press('Control+A'); await page.keyboard.type(to); await page.keyboard.press('Enter'); await settle(page, 2500);
     return true;
   };
   G0 = (await page.evaluate(function () { return fetch('index.json').then(function (r) { return r.json(); }); })).filter(function (m) { return /^erk-u0126-/.test(m.id) && m.group; }).map(function (m) { return m.group; })[0];

@@ -9,6 +9,7 @@
 //   node tests/member-arcs-live.js <the converter's repository> [base address] [--local] [--data <the site's data folder>]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process'), { chromium } = require('playwright');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, di = args.indexOf('--data'), data = di >= 0 ? args.splice(di, 2)[1] : null; args = args.filter(function (a) { return a !== '--local'; });
 var conv = args[0], base = args[1] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..'), bad = 0;
 if (!conv) { console.log('usage: node tests/member-arcs-live.js <the converter\'s repository> [base] [--local]'); process.exit(2); }
@@ -41,18 +42,18 @@ fs.writeFileSync(path.join(dir, 'members-v01.graphml'), g.stdout);
   }
   var add = async function (f) {   // added from a file, then edited (E); the text the editor works on and the messages its opening gave
     var was = await page.evaluate(function () { return location.hash; }), n0 = await page.evaluate(function () { return window.m2Messages ? window.m2Messages.list().length : 0; });
-    if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1200); }
+    if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await settle(page, 1200); }
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', f);
     await page.waitForFunction(function (was) { return location.hash.indexOf('#mine') === 0 && location.hash !== was; }, was, { polling: 200 });
-    await page.waitForTimeout(1500);
+    await settle(page, 1500);
     await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
-    await page.waitForTimeout(1500);
+    await settle(page, 1500);
     return page.evaluate(function (n0) { return { text: window.m2EditNow().text, said: window.m2Messages ? window.m2Messages.list().slice(n0).map(function (e) { return e.text; }).join(' | ') : '' }; }, n0);   // what this file's opening said
   };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); }); await page.reload({ waitUntil: 'load' });
-  await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' }); await page.waitForTimeout(2500);
+  await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' }); await settle(page, 2500);
   var nwt = path.join(conv, 'tests/external/newt/pd/samples/cam-camk_dependent_signaling_to_the_nucleus.nwt');
   var r1 = await add(nwt), arc = (r1.text.match(/<arc [^>]*id="arc25"[^>]*>/) || [''])[0];
   ok('1. CaMKK\'s catalysis starts at its complex', /source="glyph2"/.test(arc), arc);

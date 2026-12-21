@@ -4,6 +4,7 @@
 // the file would go to GitHub and get no address of this browser).
 //   node tests/edit-right-centre.js [base address] --data=<clone of the site's data repository> [--local]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var pos = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
@@ -77,14 +78,14 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.removeItem('atlas-info-side'); });
   var id = process.env.MAP || 'test-glycolysis-graphml';
   await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
-  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 2500);
   var a = await off();
-  await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);
+  await page.click('.m2-ri[data-win="edit"]'); await settle(page, 2500);
   var b = await off();
   ok('panel open: the map window narrower', b.vw < a.vw - 100, a.vw + ' to ' + b.vw);
   ok('panel open: the map on screen not moved', Math.abs((b.d - (a.vw - b.vw) / 2) - a.d) < 2 && Math.abs(b.w - a.w) < 1, 'offset ' + a.d.toFixed(1) + ' then ' + b.d.toFixed(1));
   for (var i = 0; i < others.length; i++) {
-    await page.click('.m2-map[data-id="' + others[i] + '"]'); await page.waitForTimeout(4000);
+    await page.click('.m2-map[data-id="' + others[i] + '"]'); await settle(page, 4000);
     var n = await off();
     ok('next map ' + others[i] + ' centred between the panels', Math.abs(n.d) < 2, 'offset ' + n.d.toFixed(1) + ', window ' + n.vw + ', map ' + n.w.toFixed(0));
   }

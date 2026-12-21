@@ -5,6 +5,7 @@
 // none, or when the zoom an element reports differs from the one its boxes show.
 //   node tests/zoom-probe.js [base address]      BROWSER=webkit or firefox: the same in another engine
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];
 var base = process.argv[2] || 'https://viewer-source.github.io/', bad = 0;
@@ -14,9 +15,9 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); });
   await page.goto(await mapAddr.url(base + '#' + (process.env.MAP || 'test-glycolysis-graphml')), { waitUntil: 'load' });
-  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 1500);
   await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await settle(page, 1500);
   var z = await page.evaluate(function () {
     var v = document.getElementById('m2-view') || document.querySelector('#m2-img').parentElement, d = document.documentElement, r = v.getBoundingClientRect();
     return { currentCSSZoom: v.currentCSSZoom, boxes: +(r.width / v.offsetWidth).toFixed(4), page: +(d.getBoundingClientRect().width / d.clientWidth).toFixed(4),
@@ -30,9 +31,9 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   });
   for (var i = 0; i < nodes.length; i++) {
     var n = nodes[i];
-    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    await page.keyboard.press('Escape'); await settle(page, 150);
     var under = await page.evaluate(function (p) { var g = document.elementsFromPoint(p[0], p[1]).map(function (h) { return h.closest && h.closest('#m2-img [data-n]'); }).filter(Boolean)[0]; return g ? g.dataset.n : 'no node'; }, [n[1], n[2]]);
-    await page.mouse.click(n[1], n[2]); await page.waitForTimeout(400);
+    await page.mouse.click(n[1], n[2]); await settle(page, 400);
     var sel = await page.evaluate(function (p) {   // the selection's handles: one node selected, its handles round the click
       var hs = Array.from(document.querySelectorAll('#m2-edit-layer .m2-ed-handle')).map(function (h) { return h.getBoundingClientRect(); });
       if (!hs.length) return 'nothing selected';

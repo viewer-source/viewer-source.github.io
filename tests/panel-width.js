@@ -5,6 +5,7 @@
 // the root page on an SBGN-ML map; [css] adds a style sheet first (to try a change before it is pushed).
 //   node tests/panel-width.js [address] [css]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', css = process.argv[3];
@@ -21,7 +22,7 @@ async function shot(browser, wide, win) {   // wide: the panel's width, else its
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForSelector('#m2-editwin .m2-ed-props:not([hidden])', { timeout: 5000 });
   }
-  await page.waitForTimeout(300);
+  await settle(page, 300);
   var got = await page.evaluate(function (id) {
     var w = document.getElementById(id), o = w.getBoundingClientRect(), out = {}, n = {};
     w.querySelectorAll('input, select, button, textarea, table').forEach(function (e) {

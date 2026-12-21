@@ -14,6 +14,7 @@
 //   node tests/combine-live.js <clone of the data repository> [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page.
 var mapAddr = require('./lib/map-id.js');
+var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os'), clip = require('./lib/clip.js'), MSG = require('./lib/messages.js');
@@ -48,15 +49,15 @@ var SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBo
     });
   }
   var ready = async function () {
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await idle(page, 3000);
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
     await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   };
   var groupMaps = function (g) { return page.evaluate(function (g) { return Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)'), function (x) { return x.dataset.group === g; }).map(function (x) { return x.querySelector('.m2-name').textContent; }); }, g); };
-  var settle = async function (until, ms) { var s = Date.now(); while (Date.now() - s < (ms || 120000)) { if (await until()) return true; await page.waitForTimeout(1000); } return false; };
+  var settle = async function (until, ms) { var s = Date.now(); while (Date.now() - s < (ms || 120000)) { if (await until()) return true; await idle(page, 1000); } return false; };
   var menuItems = function () { return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); };
   var download = async function (sel, item) {
-    await page.click(sel, { button: 'right' }); await page.waitForTimeout(400);
+    await page.click(sel, { button: 'right' }); await idle(page, 400);
     var items = await menuItems(), dl = page.waitForEvent('download', { timeout: 120000 }).catch(function () { return null; });
     if (items.indexOf(item) < 0) { await page.keyboard.press('Escape'); return { file: null, items: items }; }
     await page.click('.m2-cx button:text-is("' + item + '")');
@@ -79,7 +80,7 @@ var SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBo
   await settle(async function () { return (await groupMaps('glycolysis-images')).length === 1; }, 180000);
   var g1 = await groupMaps('glycolysis-images');
   ok('1. the .omex opened as one group of its name, its one map', g1.join() === 'glycolysis-images', g1.join(', '));
-  await page.click('#m2-list .m2-map[data-group="glycolysis-images"]'); await page.waitForTimeout(4000);
+  await page.click('#m2-list .m2-map[data-group="glycolysis-images"]'); await idle(page, 4000);
   var n1 = await imagesDrawn();
   ok('1. its three images drawn', n1 >= 3, String(n1));
   // 2
@@ -101,24 +102,24 @@ var SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBo
   await addFile('glycolysis-images.omex', fs.readFileSync(om.file));
   await settle(async function () { return (await groupMaps('glycolysis-images 2')).length === 1; }, 180000);
   ok('4. the archive downloaded opened again: glycolysis-images 2 with its map', (await groupMaps('glycolysis-images 2')).join() === 'glycolysis-images');
-  await page.click('#m2-list .m2-map[data-group="glycolysis-images 2"]'); await page.waitForTimeout(4000);
+  await page.click('#m2-list .m2-map[data-group="glycolysis-images 2"]'); await idle(page, 4000);
   ok('4. its images drawn', (await imagesDrawn()) >= 3);
   // 5
-  await page.click('#m2-list .m2-map[data-group="glycolysis-images"]', { button: 'right' }); await page.waitForTimeout(400);
+  await page.click('#m2-list .m2-map[data-group="glycolysis-images"]', { button: 'right' }); await idle(page, 400);
   var mi = await menuItems(); await page.keyboard.press('Escape');
   ok('5. a map\'s right-click: Download as MINERVA zip, then Download as COMBINE archive', mi.indexOf('Download as COMBINE archive') === mi.indexOf('Download as MINERVA zip') + 1 && mi.indexOf('Download as MINERVA zip') > 0, mi.join(' | '));
   // 6
   await page.goto(await mapAddr.url(base + '#test-srebp-sbgn'), { waitUntil: 'load' }); await ready();
   if (!(await page.$('#m2-editwin button[data-make="macromolecule"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="macromolecule"]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2500);
+  await page.waitForSelector('#m2-editwin button[data-make="macromolecule"]', { state: 'visible', timeout: 60000 }); await idle(page, 2500);
   var r = await page.$eval('#m2-img [data-n="n2__n2"]', function (g) { var x = g.getBoundingClientRect(); return [x.left, x.top]; });
-  await page.mouse.click(r[0] + 6, r[1] + 6); await page.waitForTimeout(600);
+  await page.mouse.click(r[0] + 6, r[1] + 6); await idle(page, 600);
   var ch = page.waitForEvent('filechooser'); await page.click('#m2-ed-pic'); await (await ch).setFiles({ name: 'green box.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(SVG) });
-  await page.waitForTimeout(3000);
+  await idle(page, 3000);
   var svgNamed = await page.evaluate(function () { var m = /href="(glyphs\/green-box[^"]*)"/.exec(window.m2EditNow().text); return m ? m[1] : null; });
   ok('6. the SVG put on, the map naming it as PNG', svgNamed === 'glyphs/green-box.png', svgNamed);
   await page.keyboard.press('Escape');
-  if (!(await page.$('#m2-list .m2-map[data-id="test-srebp-sbgn"]:visible'))) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800); }   // the list back in the Edit window's place
+  if (!(await page.$('#m2-list .m2-map[data-id="test-srebp-sbgn"]:visible'))) { await page.click('.m2-ri[data-win="list"]'); await idle(page, 800); }   // the list back in the Edit window's place
   await page.$eval('#m2-list .m2-map[data-id="test-srebp-sbgn"]', function (x) { x.scrollIntoView({ block: 'center' }); });
   var sv = await download('#m2-list .m2-map[data-id="test-srebp-sbgn"]', 'Download as COMBINE archive');
   var pngB = sv.file && names(sv.file).indexOf('glyphs/green-box.png') >= 0 ? member(sv.file, 'glyphs/green-box.png') : null;

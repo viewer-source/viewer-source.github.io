@@ -5,6 +5,7 @@
 // the file back as it was. A single glyph keeps its own rows. Nothing is saved (no token). No script error.
 //   node tests/both-widths.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
@@ -25,14 +26,14 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     if (!p || p.hidden) return null;
     return Array.from(p.querySelectorAll('tr[data-k]')).filter(function (r) { return !r.hidden && !r.closest('[hidden]'); }).map(function (r) { return r.dataset.k + (r.classList.contains('m2-mixed') ? '*' : ''); });
   }); };
-  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(1500); };
-  var selAll = async function () { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.focus('#m2-view'); await page.keyboard.press('Meta+a'); await page.waitForTimeout(800); };
-  var undo = async function () { await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
+  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await settle(page, 1500); };
+  var selAll = async function () { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.focus('#m2-view'); await page.keyboard.press('Meta+a'); await settle(page, 800); };
+  var undo = async function () { await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await settle(page, 1500); };
   var open = async function (hash, mark) {
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin button[data-make="' + mark + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   };
   var round = async function (name, hash, mark) {
     await open(hash, mark);

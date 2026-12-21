@@ -9,6 +9,7 @@
 //   node tests/folder-click-tab.js [base address] [--local]
 // --local: the viewer of the working tree routed into the live page
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto'), cp = require('child_process');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var dataArg = process.argv.filter(function (x) { return /^--data=/.test(x); })[0], root = path.join(here, '..');
 var DATA = dataArg ? dataArg.slice(7) : process.env.VIEWER_DATA || path.join(root, '..', path.basename(path.resolve(root)) + '-data');   // else the data clone beside this repository, named after it
@@ -68,14 +69,14 @@ function viewerHunks() {
   await page.goto(base + '#hw4gvp');
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   await page.reload();
-  await page.waitForTimeout(8000);
-  await page.click('.m2-space-sw [data-space="mine"]'); await page.waitForTimeout(1500);   // the GitHub tab drawn once: its maps read
+  await settle(page, 8000);
+  await page.click('.m2-space-sw [data-space="mine"]'); await settle(page, 1500);   // the GitHub tab drawn once: its maps read
   var pl = fs.readFileSync(path.join(DATA, 'places.tsv'), 'utf8').split('\n').map(function (l) { return l.split('\t'); });
   var ghF = pl.filter(function (r) { return r[0] === 'folder' && r[2] === 'github' && r[3] === '' && r[5] === 'CellDesigner'; })[0];
   var ghHas = ghF ? pl.filter(function (r) { return r[0] === 'map' && r[2] === 'github' && r[3] === ghF[1] && !r[6]; }).length : 0;
   ok('the GitHub tab\'s folder CellDesigner holds maps (the case)', ghHas > 0, ghHas);
-  await page.goto(base + '#hw4gvp'); await page.waitForTimeout(3000);
-  if ((await state()).tab !== 'site') { await page.click('.m2-space-sw [data-space="site"]'); await page.waitForTimeout(1500); }
+  await page.goto(base + '#hw4gvp'); await settle(page, 3000);
+  if ((await state()).tab !== 'site') { await page.click('.m2-space-sw [data-space="site"]'); await settle(page, 1500); }
   await page.waitForFunction(function () { return [].slice.call(document.querySelectorAll('#m2-list .m2-group')).some(function (g) { return g.getAttribute('data-group') === 'CellDesigner' && g.getBoundingClientRect().height > 0; }); }, null, { timeout: 30000 });
   var s0 = await state();
   ok('1. Website tab, #hw4gvp shown before the click', s0.tab === 'site' && s0.hash === '#hw4gvp', JSON.stringify(s0));
@@ -84,7 +85,7 @@ function viewerHunks() {
   var hd = await page.evaluateHandle(function () { return [].slice.call(document.querySelectorAll('#m2-list .m2-group')).filter(function (g) { return g.getAttribute('data-group') === 'CellDesigner'; })[0]; });
   await hd.scrollIntoViewIfNeeded(); var bx = await hd.boundingBox();
   await page.mouse.click(bx.x + 25, bx.y + bx.height / 2);
-  await page.waitForTimeout(3000);
+  await settle(page, 3000);
   var s1 = await state();
   ok('1. after the click: the tab still Website', s1.tab === 'site', JSON.stringify(s1));
   ok('1. after the click: the address still #hw4gvp', s1.hash === '#hw4gvp', JSON.stringify(s1));

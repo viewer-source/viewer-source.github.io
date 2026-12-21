@@ -5,6 +5,7 @@
 // Each run starts from an empty profile. Behind a proxy with its own certificate authority (CA_BUNDLE, a PEM file),
 // the authority is put into that profile with certutil, as Firefox refuses a worker on a site it does not trust.
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { firefox } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 var args = process.argv.slice(2);
@@ -38,7 +39,7 @@ async function fileKept(page, id, ms) {
   while (Date.now() - t < ms) {
     k = await keptOf(page, id);
     if (k.some(function (p) { return /^\/downloads\/.*\.(xml|graphml|sbgn)$/.test(p); })) return { at: Date.now() - t, k: k };
-    await page.waitForTimeout(1000);
+    await settle(page, 1000);
   }
   return { at: -1, k: k };
 }
@@ -62,7 +63,7 @@ async function run(how, onLine, after) {
     if (!(await page.isVisible(row))) {   // in a closed folder (the list opens the first map's alone, a shut one holds no rows): its arrow pressed, as a person opens it
       var g = await page.evaluate(function (id) { return fetch('/index.json').then(function (r) { return r.json(); }).then(function (l) { var m = l.filter(function (x) { return x.id === id; })[0]; return m ? m.group : ''; }); }, ID);
       var parts = String(g).split('/');
-      for (var i = 1; i <= parts.length; i++) { var hd = '#m2-list .m2-group.m2-shut[data-group=' + JSON.stringify(parts.slice(0, i).join('/')) + '] .m2-gx'; if (await page.$(hd)) { await page.click(hd); await page.waitForTimeout(500); } }
+      for (var i = 1; i <= parts.length; i++) { var hd = '#m2-list .m2-group.m2-shut[data-group=' + JSON.stringify(parts.slice(0, i).join('/')) + '] .m2-gx'; if (await page.$(hd)) { await page.click(hd); await settle(page, 500); } }
     }
     await page.waitForSelector(row, { timeout: 30000 });
     await page.click(row);
@@ -73,7 +74,7 @@ async function run(how, onLine, after) {
   if (after === 'reload') {
     await page.reload({ waitUntil: 'load' }).catch(function () {});
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }).catch(function () {});
-    await page.waitForTimeout(3000);
+    await settle(page, 3000);
   }
   await page.mouse.click(700, 450);
   await page.keyboard.press('e');

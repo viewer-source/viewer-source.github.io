@@ -18,6 +18,7 @@
 // to start from (default the data repository's test-maps/kept-for-tests/pdh-compartments-celldesigner.xml, played as maps/pdh-celldesigner.xml); a .sbgn file is played as an SBGN-ML map of the
 // owner's (the examples' extra/pdh-graphml/pdh-graphml.sbgn), its leftmost glyph moved
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var fs = require('fs'), path = require('path'), crypto = require('crypto'), { chromium } = require('playwright'), editorNow = require('./editor-now.js');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, pos = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
@@ -93,12 +94,12 @@ var COMP = comps.filter(function (c) { return c[0] !== 'ca_n0'; }).sort(function
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); });
   await page.goto(await mapAddr.url(base + '#' + ID), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
-  await page.waitForSelector('#m2-list .m2-item.m2-on[data-id="' + ID + '"]', { state: 'attached', timeout: 60000 }); await page.waitForTimeout(4000);
+  await page.waitForSelector('#m2-list .m2-item.m2-on[data-id="' + ID + '"]', { state: 'attached', timeout: 60000 }); await settle(page, 4000);
   var moves = [[-40, 0], [90, -60], [-50, 50]], lastText = null, leftAt = null, viewShot = await shot();
   for (var k = 0; k < moves.length; k++) {
     var R0 = 'round ' + (k + 1) + ': ', t0 = Date.now();
     await page.click('.m2-ri[data-win="edit"]');
-    while (!(await ready()) && Date.now() - t0 < 30000) await page.waitForTimeout(30);
+    while (!(await ready()) && Date.now() - t0 < 30000) await settle(page, 30);
     var waitMs = Date.now() - t0;
     ok(R0 + 'the editor usable within 500 ms of Edit (' + waitMs + ' ms)', waitMs <= 500);
     if (!BOX) BOX = await page.$eval('#m2-img [data-n="ca_n0"]', function (g) { var q = g.getBoundingClientRect(); return [Math.round(q.left + q.width * 0.25), Math.round(q.top + 40), Math.round(q.right - 70), Math.round(q.bottom - 70)]; });
@@ -108,20 +109,20 @@ var COMP = comps.filter(function (c) { return c[0] !== 'ca_n0'; }).sort(function
     var p0 = await place(COMP);
     if (k) ok(R0 + 'the editor opens the file as left, the move before in it (' + p0 + ', left ' + leftAt + ')', (await page.evaluate(function () { return window.m2EditNow().text; })) === lastText);
     var px = Rc[0] + 7, py = Rc[1] + Rc[3] / 2;   // on the membrane, as the owner took it
-    await page.mouse.click(px, py); await page.waitForTimeout(300);
+    await page.mouse.click(px, py); await settle(page, 300);
     await page.mouse.move(px, py); await page.mouse.down();
     await page.mouse.move(px + moves[k][0], py + moves[k][1], { steps: 40 }); await page.mouse.up();
-    await page.waitForTimeout(250);
+    await settle(page, 250);
     var p1 = await place(COMP); leftAt = p1; lastText = await page.evaluate(function () { return window.m2EditNow().text; });
     ok(R0 + (SB ? 'the glyph' : 'the compartment') + ' moved in the file (' + p0 + ' to ' + p1 + ')', p1 !== p0);
     var e1 = await shot();   // the editor's picture after the move (the pointer moved off it)
     await page.click('.m2-ri[data-win="list"]'); var tv = Date.now();
-    await page.waitForTimeout(100); await still(R0 + 'view mode at once: the map where the editor left it, the move shown', e1, await shot());
-    await page.waitForTimeout(600); await still(R0 + 'view mode at 0.7 s: the same', e1, await shot());
-    await page.waitForTimeout(Math.max(0, BACK_MS - (Date.now() - tv) - 150)); viewShot = await shot();
+    await settle(page, 100); await still(R0 + 'view mode at once: the map where the editor left it, the move shown', e1, await shot());
+    await settle(page, 600); await still(R0 + 'view mode at 0.7 s: the same', e1, await shot());
+    await settle(page, Math.max(0, BACK_MS - (Date.now() - tv) - 150)); viewShot = await shot();
     await still(R0 + 'view mode at ' + (BACK_MS / 1000) + ' s: the same', e1, viewShot);
   }
-  await page.waitForTimeout(PUT_MS * 2 + 4000);
+  await settle(page, PUT_MS * 2 + 4000);
   ok('saves made (' + puts + '): GitHub has the last move', files[PATH] === lastText);
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();

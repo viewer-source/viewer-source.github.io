@@ -8,6 +8,7 @@
 // node tests/line-click-unbend.js [base address] [--local]
 require('./lib/side-left.js');
 var path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var base = args[0] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..');
 var g = function (id, cls, x, y, w, h, label) { return '    <glyph id="' + id + '" class="' + cls + '"' + (/process|dissociation/.test(cls) ? ' orientation="horizontal"' : '') + '>\n' + (label ? '      <label text="' + label + '"/>\n' : '') + '      <bbox x="' + x + '" y="' + y + '" w="' + w + '" h="' + h + '"/>\n    </glyph>\n'; };
@@ -40,8 +41,8 @@ var MAP = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/
   await page.goto(base, { waitUntil: 'networkidle' });
   await page.setInputFiles('input[type=file][accept*=".sbgn"]', f);
   await page.waitForFunction(function () { return location.hash.indexOf('#mine') === 0; });
-  await page.waitForTimeout(1500); await page.keyboard.press('e');
-  await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }); await page.waitForTimeout(1500);
+  await settle(page, 1500); await page.keyboard.press('e');
+  await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }); await settle(page, 1500);
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var sel = function () { return page.evaluate(function () { var s = window.m2EditState(), f = function (k) { for (var g in s) if (s[g] && k in s[g]) return s[g][k]; }; return { e: f('selE').length, n: f('selN').length, p: f('selP').length }; }); };
   // the line's bend points as the file gives them (the drawing's units are the file's) and the drawn line's middle, on the screen
@@ -54,18 +55,18 @@ var MAP = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/
       return { bends: a.nx.map(function (q) { return on(q[0], q[1]); }), mid: on(mid.x, mid.y) };
     }, { id: id, nx: nx });
   };
-  var clear = async function () { await page.mouse.click(1380, 880); await page.keyboard.press('Escape'); await page.waitForTimeout(200); };
+  var clear = async function () { await page.mouse.click(1380, 880); await page.keyboard.press('Escape'); await settle(page, 200); };
   var t0 = await text();
   for (var id of ['e2', 'e4']) {   // one bend point after the other: clicked, Delete
     ok(id + ': two bend points', (await drawn(id)).bends.length === 2);
     for (var r = 0; r < 2; r++) {
       var d = await drawn(id);
       await clear();
-      await page.keyboard.down('Shift'); await page.mouse.click(d.bends[0][0], d.bends[0][1]); await page.keyboard.up('Shift'); await page.waitForTimeout(300);
+      await page.keyboard.down('Shift'); await page.mouse.click(d.bends[0][0], d.bends[0][1]); await page.keyboard.up('Shift'); await settle(page, 300);
       var s1 = await sel();
       ok(id + ': a bend point selected', s1.p === 1 && !s1.n, JSON.stringify(s1));
       if (s1.p !== 1) break;
-      await page.keyboard.press('Delete'); await page.waitForTimeout(1500);
+      await page.keyboard.press('Delete'); await settle(page, 1500);
     }
     var arc = ((await text()).match(new RegExp('<arc id="' + id + '"[\\s\\S]*?</arc>')) || [''])[0];
     ok(id + ': its bend points removed', arc && !/<next/.test(arc), arc);
@@ -73,12 +74,12 @@ var MAP = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/
   for (var k of ['e1', 'e2', 'e3', 'e4', 'e5']) {
     await clear();
     var m = (await drawn(k)).mid;
-    await page.mouse.click(m[0], m[1]); await page.waitForTimeout(300);
+    await page.mouse.click(m[0], m[1]); await settle(page, 300);
     var s = await sel();
     ok(k + ': a click on the middle of the drawn line selects it alone', s.e === 1 && !s.n && !s.p, JSON.stringify(s));
   }
   await clear();
-  for (var u = 0; u < 4; u++) { await page.keyboard.press('ControlOrMeta+z'); await page.waitForTimeout(1200); }
+  for (var u = 0; u < 4; u++) { await page.keyboard.press('ControlOrMeta+z'); await settle(page, 1200); }
   ok('Cmd+Z four times brings the bend points back', (await text()) === t0);
   ok('no page errors', !errs.length, errs.join(' | '));
   await b.close();

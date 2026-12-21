@@ -13,6 +13,7 @@
 // On colour-glycolysis-sbgn (kept for tests), which breaks neither limit. Nothing is saved (no token). No script error.
 //   node tests/pairs.js [base address] [viewer folder: its editor, renderers and page served in place of the site's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var TIP = 'Set in Settings, Preferred environment';
@@ -50,7 +51,7 @@ var NOT_NOTATION = ['m2-set-grab', 'm2-set-formats', 'rm:bar', 'rm:site', 'rm:sa
   var id = await OM.resolve(page, base, 'colour-glycolysis-sbgn'); await OM.byAddress(page, base, id);
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && !!window.sbgn_edit; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && !!window.sbgn_edit; }, null, { timeout: 60000 }); await settle(page, 2500);
 
   // 1. every tick box paired
   var T = await page.evaluate(function () { return window.m2PairsTable ? window.m2PairsTable() : null; });
@@ -105,9 +106,9 @@ var NOT_NOTATION = ['m2-set-grab', 'm2-set-formats', 'rm:bar', 'rm:site', 'rm:sa
     return { proc: proc, empty: empty };
   });
   ok('2. a process with one line in and one out, and an empty spot, found on screen', !!spots.proc && !!spots.empty, JSON.stringify(spots));
-  var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(400);
+  var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await settle(page, 400);
     var m = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent.replace(/[⌘].*$|Ctrl\+.*$/, '').trim(); }); });
-    await page.keyboard.press('Escape'); await page.waitForTimeout(200); return m; };
+    await page.keyboard.press('Escape'); await settle(page, 200); return m; };
   var look = async function () {
     var o = await page.evaluate(function () {
       var pan = {}, set = {}, fold = document.querySelector('#m2-editwin .m2-ed-pfoldin') || document.querySelector('.m2-ed-pfoldin');
@@ -149,7 +150,7 @@ var NOT_NOTATION = ['m2-set-grab', 'm2-set-formats', 'rm:bar', 'rm:site', 'rm:sa
   for (var w of Object.keys(WHENS)) {
     var W = WHENS[w], all = w === 'af' ? [] : [w].concat(IMPLIES[w] || []);   // the AF tab on this Process Description map: the map stays PD, so no af row holds (create.js mapLang); the af rows on an Activity Flow map: limits-by-map.js
     var setAll = all.filter(function (x) { return x === 'sbgn' || x === 'cdc'; }).filter(function () { return /^within/.test(w); });   // Settings reads its own limits only
-    await W.on(); await page.waitForTimeout(900);
+    await W.on(); await settle(page, 900);
     var o = await look();
     Object.keys(base0.pan).forEach(function (t) {
       if (t === W.own) return;   // the tick just clicked
@@ -171,7 +172,7 @@ var NOT_NOTATION = ['m2-set-grab', 'm2-set-formats', 'rm:bar', 'rm:site', 'rm:sa
       if (e.refuse) ok(say + ' not offered (refuse)', o[t] === false);
       else ok(say + ' offered as with no when', o[t] === base0[t]);
     });
-    await W.off(); await page.waitForTimeout(900);
+    await W.off(); await settle(page, 900);
     var o2 = await look();
     ok('3. ' + w + ' taken back: the panel, Settings and drawing as with no when', asWas(o2.pan, base0.pan) && asWas(o2.set, base0.set) && o2.fan === base0.fan && o2.bead === base0.bead && o2.ring === base0.ring,
       JSON.stringify({ pan: o2.pan, set: o2.set, d: [o2.fan, o2.bead, o2.ring] }));

@@ -5,6 +5,7 @@
 // neither. Nothing is saved (no token). No script error.
 //   node tests/text-props.js [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js'), OM = require('./lib/open-map.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var local = process.argv[2], BASE = 'https://viewer-source.github.io/';
@@ -20,7 +21,7 @@ var local = process.argv[2], BASE = 'https://viewer-source.github.io/';
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var rows = function () { return page.$$eval('.m2-ed-pnode tr[data-k]', function (l) { return l.filter(function (r) { return !r.hidden && !r.closest('[hidden]'); }).map(function (r) { return r.dataset.k; }); }); };
-  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(1200); };
+  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await settle(page, 1200); };
   var styled = function (t, id) {
     return (t.match(/<(?:\w+:)?style\b[\s\S]*?<\/(?:\w+:)?style>/g) || []).filter(function (s) { return new RegExp('idList="[^"]*\\b' + id + '\\b').test(s); }).join(' ');
   };
@@ -30,14 +31,14 @@ var local = process.argv[2], BASE = 'https://viewer-source.github.io/';
   var select = async function (id) {
     await page.keyboard.press('Escape');
     var P = await page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-    await page.mouse.click(P[0], P[1]); await page.waitForTimeout(500);
+    await page.mouse.click(P[0], P[1]); await settle(page, 500);
   };
   var open = async function (hash) {
-    await page.goto(await OM.url(page, BASE + '#' + hash), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // a test-set name added by Add map from file await page.waitForTimeout(3000); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+    await page.goto(await OM.url(page, BASE + '#' + hash), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // a test-set name added by Add map from file await settle(page, 3000); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     if (!(await page.$('#m2-editwin button[data-make="compartment"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
     var vis = await page.waitForSelector('#m2-editwin button[data-make="compartment"]', { state: 'visible', timeout: 10000 }).catch(function () { return null; });
     if (!vis) await page.click('.m2-ri[data-win="edit"]');   // a map just added still drawing when Edit was pressed: pressed again once it is
-    await page.waitForSelector('#m2-editwin button[data-make="compartment"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForSelector('#m2-editwin button[data-make="compartment"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   };
   var glyphs = function (t, cls) {   // either order of class and id (SBGN-ED writes the id first)
     var out = [], re = /<(?:\w+:)?glyph\b([^>]*)>/g, m;
@@ -58,13 +59,13 @@ var local = process.argv[2], BASE = 'https://viewer-source.github.io/';
   ok('the colour written into its style as font-color', has(await now(), MM, 'font-color', '#FFFFFF'), styled(await now(), MM));
   ok('by value, as Newt reads it', /font-color="#ffffff"/i.test(styled(await now(), MM)), styled(await now(), MM));
   ok('drawn white', ((await drawn(MM)) || {}).fill === '#FFFFFF', JSON.stringify(await drawn(MM)));
-  await select(MM); await page.check('#m2-ed-bold'); await page.waitForTimeout(1200);
+  await select(MM); await page.check('#m2-ed-bold'); await settle(page, 1200);
   ok('Bold written as font-weight="bold"', /font-weight="bold"/.test(styled(await now(), MM)), styled(await now(), MM));
   ok('drawn bold', ((await drawn(MM)) || {}).bold, JSON.stringify(await drawn(MM)));
   ok('the colour kept with it', has(await now(), MM, 'font-color', '#FFFFFF'));
-  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await settle(page, 1200);
   ok('one undo: bold gone, white kept', !/font-weight/.test(styled(await now(), MM)) && has(await now(), MM, 'font-color', '#FFFFFF'), styled(await now(), MM));
-  await page.keyboard.press('Control+z'); await page.waitForTimeout(1200);
+  await page.keyboard.press('Control+z'); await settle(page, 1200);
   ok('a second undo: black again, no font-color', !/font-color/.test(styled(await now(), MM)) && ((await drawn(MM)) || {}).fill !== '#FFFFFF', styled(await now(), MM));
   await select(MM); await type('tcol', '#cc0000'); await select(MM); await type('tcol', '#000000');
   ok('set back to black: no font-color left', !/font-color/.test(styled(await now(), MM)), styled(await now(), MM));

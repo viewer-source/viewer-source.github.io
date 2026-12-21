@@ -4,6 +4,7 @@
 //   node tests/own-map-menu.js [base address] [--local] --data=<clone of the data repository>
 // --local: the working tree's editor and the page's changes since HEAD (or REV, the commit live now) routed in
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
 var data = (args.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7);
@@ -34,7 +35,7 @@ function pageHunks() {   // [old, new] pieces of the page's include changed sinc
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
     });
     var s = await OM.byFile(page, base, path.join(data, 'test-maps/test-set/maps', f));
-    await page.waitForTimeout(3000);
+    await settle(page, 3000);
     // a protein's name on screen: the map's own SVG read, its first protein name measured and placed over the picture
     var at = await page.evaluate(function () {
       var img = document.getElementById('m2-img'), src = img && (img.currentSrc || img.src || (img.querySelector && null));
@@ -55,13 +56,13 @@ function pageHunks() {   // [old, new] pieces of the page's include changed sinc
     });
     ok(s.format + ': a protein\'s name on the map', !!at);
     if (at) {
-      await page.mouse.click(at[0], at[1], { button: 'right' }); await page.waitForTimeout(500);
+      await page.mouse.click(at[0], at[1], { button: 'right' }); await settle(page, 500);
       var head = await page.$eval('.m2-cx .m2-cx-head', function (x) { return x.textContent; }).catch(function () { return ''; });
       var items = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent.trim(); }); }).catch(function () { return []; });
       ok(s.format + ': the menu\'s head names the protein', /^Protein: /.test(head) && head.indexOf(at[2]) >= 0, head + ' / ' + at[2]);
       ok(s.format + ': Show annotation, Copy name, Find in all maps', ['Show annotation', 'Copy name', 'Find in all maps'].every(function (x) { return items.indexOf(x) >= 0; }), JSON.stringify(items));
       var sa = await page.$('.m2-cx button:has-text("Show annotation")');
-      if (sa) { await sa.click(); await page.waitForTimeout(600); }
+      if (sa) { await sa.click(); await settle(page, 600); }
       var h3 = await page.$eval('#m2-info .m2-info-head h3', function (x) { return x.textContent; }).catch(function () { return ''; });
       ok(s.format + ': Show annotation opens the panel with its name', h3 === head, h3);
     }

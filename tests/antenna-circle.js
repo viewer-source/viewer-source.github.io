@@ -10,6 +10,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/antenna-circle.js [base address] [viewer folder: its editor, converter and renderer served in place of the page's] --data=<the site's data, cloned>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 (async function () {
@@ -27,7 +28,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('pARG') >= 0; }, null, { timeout: 60000 });
-  await page.waitForTimeout(2500);
+  await settle(page, 2500);
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   // { id: antenna } of the processes in the SBGN-ML the editor would save: the longest of its ports beyond its box
   var antsOf = function (s) {
@@ -41,9 +42,9 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   };
   var ants = async function () { return antsOf(await text()); };
   var spot = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); };
-  var pick = async function (id) { await page.keyboard.press('Escape'); await page.waitForTimeout(300); var P = await spot(id); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(600); };
+  var pick = async function (id) { await page.keyboard.press('Escape'); await settle(page, 300); var P = await spot(id); await page.mouse.click(P[0], P[1]); await settle(page, 600); };
   var antRow = function () { return page.evaluate(function () { var r = document.querySelector('.m2-ed-pnode tr[data-k="ant"]'); return !!r && !r.hidden && !r.closest('[hidden]'); }); };
-  var type = async function (v) { await page.fill('#m2-ed-ant', v); await page.press('#m2-ed-ant', 'Enter'); await page.waitForTimeout(1500); };
+  var type = async function (v) { await page.fill('#m2-ed-ant', v); await page.press('#m2-ed-ant', 'Enter'); await settle(page, 1500); };
   var member = async function (id) { var L = await page.evaluate(function () { return window.m2EditCircles(); }); return L.some(function (c) { return c.m.indexOf(id) >= 0; }); };
   var boxOf = function (t, id) { var m = new RegExp('<glyph id="' + id + '"[\\s\\S]*?<bbox x="([-\\d.]+)" y="([-\\d.]+)" w="([-\\d.]+)" h="([-\\d.]+)"').exec(t); return m ? m.slice(1).map(Number) : null; };
   var A0 = await ants(), procs = Object.keys(A0).filter(function (k) { return k !== 'pARG' && k !== 'pFH'; });
@@ -61,13 +62,13 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   ok('2. every other process keeps its antenna', procs.every(function (k) { return Math.abs(A[k] - A0[k]) < 0.05; }), JSON.stringify(procs.map(function (k) { return k + ':' + A0[k] + '>' + A[k]; })));
   // 3
   await pick('pARG');
-  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(1500);
+  await page.keyboard.press('ArrowRight'); await settle(page, 1500);
   var b3 = boxOf(await text(), 'pARG'); A = await ants();
   ok('3. slid along its circle (moved ' + Math.hypot(b3[0] - b2[0], b3[1] - b2[1]).toFixed(2) + '): still a member', (await member('pARG')) && Math.hypot(b3[0] - b2[0], b3[1] - b2[1]) > 0.1);
   ok('3. still 24 (' + A.pARG + ')', Math.abs(A.pARG - 24) < 0.05);
   // 4
-  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
-  await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500);
+  await page.keyboard.press('Escape'); await settle(page, 300);
+  await page.keyboard.press('Control+z'); await settle(page, 1200); await page.keyboard.press('Control+z'); await settle(page, 1500);
   A = await ants();
   ok('4. undone twice: 10 again (' + A.pARG + ')', Math.abs(A.pARG - 10) < 0.05);
   // 5

@@ -21,6 +21,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/mirror-guides.js [base address] [viewer folder: its editor served in place of the page's] --data=<the site's data, cloned>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var dataArg = process.argv.find(function (a) { return /^--data=/.test(a); }), data = dataArg ? dataArg.slice(7) : null;
@@ -64,7 +65,7 @@ async function open(b, file) {
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 });
-  await page.waitForTimeout(2500);
+  await settle(page, 2500);
   return page;
 }
 async function onCircle(page, label) {   // H2O dragged near urea's mirror around ARG1 on the circle
@@ -75,7 +76,7 @@ async function onCircle(page, label) {   // H2O dragged near urea's mirror aroun
   var v = [urea[0] - C[0], urea[1] - C[1]], al = v[0] * u[0] + v[1] * u[1], mir = [C[0] + 2 * al * u[0] - v[0], C[1] + 2 * al * u[1] - v[1]];
   var sw = await scrOf(page, 'h2o1'), sU = await scrOf(page, 'urea');
   var s = (sU[1] - sw[1]) / (urea[1] - h2o[1]); var scr = function (p) { return [sw[0] + (p[0] - h2o[0]) * s, sw[1] + (p[1] - h2o[1]) * s]; };   // the view may have moved
-  await page.keyboard.press('Escape'); await page.mouse.click(sw[0], sw[1]); await page.waitForTimeout(400);
+  await page.keyboard.press('Escape'); await page.mouse.click(sw[0], sw[1]); await settle(page, 400);
   await drag(page, sw, scr([mir[0] + 2, mir[1] - 2]));
   var w1 = await boxOf(page, 'h2o1'), g = Math.hypot(w1[0] - mir[0], w1[1] - mir[1]);
   var du = Math.hypot(urea[0] - arg[0], urea[1] - arg[1]), dw = Math.hypot(w1[0] - arg[0], w1[1] - arg[1]);
@@ -92,13 +93,13 @@ async function drag(page, from, to, alt) {
   if (alt) await page.keyboard.down('Alt');
   await page.mouse.move(from[0], from[1]); await page.mouse.down();
   var via = [from[0] + 40, from[1] + 40];   // out first: a short way alone stays under the drag's start
-  for (var k = 1; k <= 10; k++) { await page.mouse.move(from[0] + (via[0] - from[0]) * k / 10, from[1] + (via[1] - from[1]) * k / 10); await page.waitForTimeout(25); }
-  for (k = 1; k <= 20; k++) { await page.mouse.move(via[0] + (to[0] - via[0]) * k / 20, via[1] + (to[1] - via[1]) * k / 20); await page.waitForTimeout(25); }
-  await page.waitForTimeout(250);
+  for (var k = 1; k <= 10; k++) { await page.mouse.move(from[0] + (via[0] - from[0]) * k / 10, from[1] + (via[1] - from[1]) * k / 10); await settle(page, 25); }
+  for (k = 1; k <= 20; k++) { await page.mouse.move(via[0] + (to[0] - via[0]) * k / 20, via[1] + (to[1] - via[1]) * k / 20); await settle(page, 25); }
+  await settle(page, 250);
   var lines = await page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-ed-snapline').length; });
   await page.mouse.up();
   if (alt) await page.keyboard.up('Alt');
-  await page.waitForTimeout(1200);
+  await settle(page, 1200);
   return lines;
 }
 (async function () {
@@ -119,7 +120,7 @@ async function drag(page, from, to, alt) {
   // real drags: map units to the screen from two nodes
   var sA = await scrOf(page, 'hco3'), sB = await scrOf(page, 'cp'), mB = await boxOf(page, 'cp'), s = (sB[0] - sA[0]) / (mB[0] - hco3[0]);
   var scr = function (p) { return [sA[0] + (p[0] - hco3[0]) * s, sA[1] + (p[1] - hco3[1]) * s]; };
-  await page.mouse.click(sA[0], sA[1]); await page.waitForTimeout(400);
+  await page.mouse.click(sA[0], sA[1]); await settle(page, 400);
   var shown = await drag(page, sA, scr([mx + 2, hco3[1] + 15]));
   var h1 = await boxOf(page, 'hco3');
   ok('3. HCO3- dropped beside the mirror: on it (x ' + h1[0].toFixed(2) + '), a guide shown (' + shown + ')', Math.abs(h1[0] - mx) < 0.01 && shown > 0);
@@ -164,7 +165,7 @@ async function drag(page, from, to, alt) {
     var at11 = [got[0] + r11.dx, got[1] + r11.dy], off11 = (at11[0] - O[0]) * uu[0] + (at11[1] - O[1]) * uu[1];
     ok('11. GOT onto the line square to its turned process (' + off11.toFixed(3) + ' off it, kinds ' + r11.y.join(' ') + ')', Math.abs(off11) < 0.05 && r11.y.indexOf('axis-turned') >= 0);
     var gA = await scrOf(page, 'epGOT'), gB = await scrOf(page, 'glu'), mG = await boxOf(page, 'glu'), sg = (gB[0] - gA[0]) / (mG[0] - got[0]);
-    await page.keyboard.press('Escape'); await page.mouse.click(gA[0], gA[1]); await page.waitForTimeout(400);
+    await page.keyboard.press('Escape'); await page.mouse.click(gA[0], gA[1]); await settle(page, 400);
     var shown4 = await drag(page, gA, [gA[0] + (T4[0] - got[0]) * sg, gA[1] + (T4[1] - got[1]) * sg]);
     var g1 = await boxOf(page, 'epGOT'), off12 = (g1[0] - O[0]) * uu[0] + (g1[1] - O[1]) * uu[1];
     ok('12. GOT dropped beside that line: on it (' + off12.toFixed(3) + ' off), a guide shown (' + shown4 + ')', Math.abs(off12) < 0.05 && shown4 > 0);

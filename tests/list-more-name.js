@@ -11,6 +11,7 @@
 //   No script error.
 //   node tests/list-more-name.js [base address]   PAGE=<built page> serves a page with the working tree's atlas-app.html
 var { chromium } = require('playwright'), fs = require('fs');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 (async function () {
   var b = await chromium.launch(), errs = [], bad = 0;
@@ -22,7 +23,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
     await page.addInitScript(function (h) { try { if (h) localStorage.setItem('atlas-format-ext', 'hidden'); else localStorage.removeItem('atlas-format-ext'); } catch (e) {} }, hidden);
     await page.goto(base, { waitUntil: 'load' });
     await page.waitForSelector('#m2-list .m2-map .m2-name', { timeout: 30000 });
-    await page.waitForTimeout(800);
+    await settle(page, 800);
     return page;
   };
   var longRow = function (page) {
@@ -35,12 +36,12 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
   var dots = await page.$$eval('#m2-list .m2-map .m2-more', function (l) { return l.length; }), rest = await nameRight(page, i);
   ok('1. extensions hidden: no ··· on a map row, a long name to the row\'s end', dots === 0 && rest.row - rest.name < 14, dots + ' ' + JSON.stringify(rest));
   var row = (await page.$$('#m2-list .m2-map'))[i]; await row.scrollIntoViewIfNeeded();
-  var bb = await row.boundingBox(); await page.mouse.move(bb.x + bb.width - 12, bb.y + bb.height / 2); await page.waitForTimeout(150);
+  var bb = await row.boundingBox(); await page.mouse.move(bb.x + bb.width - 12, bb.y + bb.height / 2); await settle(page, 150);
   var on = await nameRight(page, i);
   ok('2. the pointer on the name\'s end: the name as at rest', Math.abs(on.name - rest.name) < 0.5, JSON.stringify([rest, on]));
-  await row.click({ button: 'right' }); await page.waitForTimeout(250);
+  await row.click({ button: 'right' }); await settle(page, 250);
   var menu = await page.$('.m2-cx');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  await page.keyboard.press('Escape'); await settle(page, 200);
   ok('3. the right-click opens the row\'s menu; Escape closes it', !!menu && !(await page.$('.m2-cx')));
   var heads = function (page) {
     return page.$$eval('#m2-list .m2-group', function (l) { return l.filter(function (g) { return g.offsetParent && g.querySelector('.m2-gx'); }).map(function (g) { var r = g.getBoundingClientRect(), a = g.querySelector('.m2-gx').getBoundingClientRect(); return { name: g.getAttribute('data-group') || g.textContent, dots: !!g.querySelector('.m2-more'), link: g.classList.contains('m2-link-group'), gap: Math.round(r.right - a.right), pad: parseFloat(getComputedStyle(g).paddingRight) }; }); });
@@ -48,9 +49,9 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
   var h5 = await heads(page);
   ok('5. extensions hidden: no ··· on a folder\'s heading, the arrow at the row\'s end, the name up to it', h5.length > 0 && h5.every(function (h) { return !h.dots && h.gap < 8 && h.pad === 30; }), JSON.stringify(h5.filter(function (h) { return h.dots || h.gap >= 8 || h.pad !== 30; }).slice(0, 3)));
   var gh = await page.$('#m2-list .m2-group[data-group]:not(.m2-link-group)');
-  if (gh) { await gh.scrollIntoViewIfNeeded(); await gh.click({ button: 'right' }); await page.waitForTimeout(250); }
+  if (gh) { await gh.scrollIntoViewIfNeeded(); await gh.click({ button: 'right' }); await settle(page, 250); }
   var gm = await page.$('.m2-cx');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  await page.keyboard.press('Escape'); await settle(page, 200);
   ok('5. the right-click on a folder\'s heading opens its menu', !!gh && !!gm);
   await page.context().close();
 
@@ -59,18 +60,18 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
   if (k === undefined) ok('4. a long name with its extension to try', false);
   else {
     var w0 = await nameRight(page, k), r4 = (await page.$$('#m2-list .m2-map'))[k]; await r4.scrollIntoViewIfNeeded();
-    var fb = await (await r4.$('.m2-fx')).boundingBox(); await page.mouse.move(fb.x + fb.width / 2, fb.y + fb.height / 2); await page.waitForTimeout(150);
+    var fb = await (await r4.$('.m2-fx')).boundingBox(); await page.mouse.move(fb.x + fb.width / 2, fb.y + fb.height / 2); await settle(page, 150);
     var w1 = await nameRight(page, k), op = await page.evaluate(function (k) { return getComputedStyle(document.querySelectorAll('#m2-list .m2-map')[k].querySelector('.m2-more')).opacity; }, k);
     ok('4. extensions shown: ··· in the extension\'s place, the name unchanged', op === '1' && Math.abs(w1.name - w0.name) < 0.5, JSON.stringify([w0, w1, op]));
   }
   var h6 = await heads(page);
   ok('6. extensions shown: every folder\'s heading but a group of links has its ···, every arrow just before the ··· column, all in one line', h6.length > 0 && h6.every(function (h) { return h.dots === !h.link && h.gap === h6[0].gap && h.gap >= 24 && h.gap <= 34 && h.pad === 54; }), JSON.stringify(h6.slice(0, 4)));
   var gx = await page.$('#m2-list .m2-group.m2-has-more[data-group] .m2-gx');
-  if (gx) { await gx.scrollIntoViewIfNeeded(); var gb = await gx.boundingBox(); await page.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2); await page.waitForTimeout(200); }
+  if (gx) { await gx.scrollIntoViewIfNeeded(); var gb = await gx.boundingBox(); await page.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2); await settle(page, 200); }
   var hv0 = gx && await page.evaluate(function (a) { var g = a.closest('.m2-group'); return { dots: getComputedStyle(g.querySelector(':scope > .m2-more')).opacity, arrow: getComputedStyle(a).visibility }; }, gx);
   ok('6. the pointer on a heading\'s arrow: the arrow stays, no ··· yet', !!hv0 && hv0.dots === '0' && hv0.arrow === 'visible', JSON.stringify(hv0));
   var mo = gx && await page.evaluateHandle(function (a) { return a.closest('.m2-group').querySelector(':scope > .m2-more'); }, gx);
-  if (mo) { var mb = await mo.boundingBox(); await page.mouse.move(mb.x + mb.width / 2, mb.y + mb.height / 2); await page.waitForTimeout(200); }
+  if (mo) { var mb = await mo.boundingBox(); await page.mouse.move(mb.x + mb.width / 2, mb.y + mb.height / 2); await settle(page, 200); }
   var hv = gx && await page.evaluate(function (a) { var g = a.closest('.m2-group'); return { dots: getComputedStyle(g.querySelector(':scope > .m2-more')).opacity, arrow: getComputedStyle(a).visibility }; }, gx);
   ok('6. the pointer at the row\'s end: its ··· there, the arrow still in place', !!hv && hv.dots === '1' && hv.arrow === 'visible', JSON.stringify(hv));
   ok('no script error', errs.length === 0, errs.join(' | '));

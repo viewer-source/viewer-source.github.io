@@ -4,6 +4,7 @@
 //   node tests/list-fold-still.js [base address] [--page]
 // --page: the page's changes since HEAD (or REV, the commit live now) routed into the live page
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), localPage = args.indexOf('--page') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
 (async function () {
@@ -22,19 +23,19 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
     });
   }
   await page.goto(base, { waitUntil: 'load' });
-  await page.waitForSelector('#m2-list .m2-group'); await page.waitForTimeout(3000);
+  await page.waitForSelector('#m2-list .m2-group'); await settle(page, 3000);
   // every group open at the start
   await page.evaluate(function () { try { Object.keys(localStorage).forEach(function (k) { if (/closed/i.test(k)) localStorage.removeItem(k); }); } catch (e) {} });
-  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-group'); await page.waitForTimeout(3000);
+  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-group'); await settle(page, 3000);
   var info = function (i) { return page.evaluate(function (i) { var box = document.getElementById('m2-list'), h = box.querySelectorAll('.m2-group')[i], r = h.getBoundingClientRect(); return { y: Math.round(r.top), x: Math.round(r.left + 40), cy: Math.round(r.top + r.height / 2), shut: h.classList.contains('m2-shut'), n: box.querySelectorAll('.m2-group').length, top: box.scrollTop, name: h.textContent }; }, i); };
   var n = (await info(0)).n;
   ok('the list scrolls', await page.evaluate(function () { var b = document.getElementById('m2-list'); return b.scrollHeight > b.clientHeight + 50; }));
   var trial = async function (what, i, scroll) {
     await page.evaluate(function (s) { var b = document.getElementById('m2-list'); b.scrollTop = s === 'end' ? b.scrollHeight : s === 'mid' ? (b.scrollHeight - b.clientHeight) / 2 : 0; }, scroll);
-    await page.waitForTimeout(200);
+    await settle(page, 200);
     var a = await info(i), moved = [], shut = a.shut;
     for (var k = 0; k < 6; k++) {
-      await page.mouse.click(a.x, a.cy); await page.waitForTimeout(450);   // past the double-click time
+      await page.mouse.click(a.x, a.cy); await page.waitForTimeout(450);   // time must pass: past the double-click time (a second press on a folder's name within 400 ms counts as the same, atlas-app.html foldLast)
       var c = await info(i);
       if (c.y !== a.y) moved.push(k + 1 + ': ' + (c.y - a.y));
       if (c.shut === shut) moved.push(k + 1 + ': not toggled');
@@ -49,14 +50,14 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
   await trial('a heading in the middle', Math.floor(n / 2), 'mid');
   await trial('the first heading', 0, 0);
   // close a group at the end, scroll up and back down: the blank shrinks, nothing moves on screen
-  await page.evaluate(function () { var b = document.getElementById('m2-list'); b.scrollTop = b.scrollHeight; }); await page.waitForTimeout(200);
+  await page.evaluate(function () { var b = document.getElementById('m2-list'); b.scrollTop = b.scrollHeight; }); await settle(page, 200);
   var i0 = vis[0], a0 = await info(i0);
-  await page.mouse.click(a0.x, a0.cy); await page.waitForTimeout(450);
+  await page.mouse.click(a0.x, a0.cy); await settle(page, 450);
   var pad = await page.evaluate(function () { var p = document.querySelector('#m2-list > .m2-list-pad'); return p ? p.offsetHeight : 0; });
-  await page.mouse.move(a0.x, a0.cy); await page.mouse.wheel(0, -2000); await page.waitForTimeout(500);
+  await page.mouse.move(a0.x, a0.cy); await page.mouse.wheel(0, -2000); await settle(page, 500);
   var pad2 = await page.evaluate(function () { var p = document.querySelector('#m2-list > .m2-list-pad'); return p ? p.offsetHeight : 0; });
   ok('a blank holds the closed group at the end, gone once scrolled up', pad > 0 && pad2 === 0, pad + ' then ' + pad2);
-  await page.mouse.click((await info(i0)).x, (await info(i0)).cy); await page.waitForTimeout(450);   // reopen
+  await page.mouse.click((await info(i0)).x, (await info(i0)).cy); await settle(page, 450);   // reopen
   ok('no page errors', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');

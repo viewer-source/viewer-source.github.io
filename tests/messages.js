@@ -6,6 +6,7 @@
 //   node tests/messages.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
 // --local: the editor of the working tree routed into the live page, to check before a release.
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path');
 var M = require('./lib/messages.js');
@@ -26,14 +27,14 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-where-asked', '1'); localStorage.setItem('atlas-say-test', '1'); });   // the viewer's own windows, as a person meets them
   await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
-  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 1500);
   await page.mouse.move(700, 500);
   await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return n && n.svg; }, null, { timeout: 30000 }); await page.waitForTimeout(2500);
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return n && n.svg; }, null, { timeout: 30000 }); await settle(page, 2500);
   var say = function (t) { return page.evaluate(function (t) { window.m2Messages.say(t); }, t); };
   var letGo = function () { return page.evaluate(function () { window.m2Messages.letGo(); }); };
   var win = function () { return page.$eval('.m2-say', function (w) { return w.innerText; }).catch(function () { return ''; }); };
-  var closeWin = async function () { if (await page.$('.m2-say')) { await page.keyboard.press('Escape'); await page.waitForTimeout(200); } };
+  var closeWin = async function () { if (await page.$('.m2-say')) { await page.keyboard.press('Escape'); await settle(page, 200); } };
   var dot = function () { return page.$eval('#m2-rail .m2-ri[data-win="edit"] .m2-mdot', function (d) { return !d.hidden && !!d.offsetParent; }).catch(function () { return false; }); };
   var note = function () { return page.$eval('.m2-mnote', function (n) { var r = n.getBoundingClientRect(); return n.hidden ? null : { text: n.textContent, x: r.left, y: r.top, red: getComputedStyle(n).color }; }).catch(function () { return null; }); };
   var panel = function () { return page.$eval('#m2-editwin', function (w) { return Array.from(w.querySelectorAll('p')).filter(function (p) { return p.offsetParent && /Everything moved|Not saved|kept in this browser|Saving to the folder/.test(p.textContent); }).length; }); };
@@ -50,7 +51,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   var n = await note();
   ok('one action not done: a note by the pointer', !!n && /^Image not added/.test(n.text) && Math.abs(n.x - 614) < 40 && Math.abs(n.y - 418) < 40, JSON.stringify(n));
   ok('the note in red', !!n && n.red !== 'rgb(0, 0, 0)', n && n.red);
-  await page.waitForTimeout(9000);
+  await settle(page, 9000);
   ok('the note gone after a few seconds', !(await note()));
 
   // a save failing: the dot, no window; gone with the next thing that works
@@ -59,7 +60,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   ok('no window for it', !(await win()));
   ok('the trouble in the dot', /disk is full/.test((await M.marks(page)).save || ''));
   await page.click('#m2-rail .m2-ri[data-win="edit"] .m2-mdot');
-  await page.waitForTimeout(300);
+  await settle(page, 300);
   ok('a press on the dot: a window with the state now', /disk is full/.test(await win()), await win());
   ok('the Edit window not toggled by that press', await page.$eval('#m2-editwin', function (w) { return !!w.offsetParent; }));
   await closeWin();
@@ -79,7 +80,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   // the map cannot be edited: a window every time it happens (not within a few seconds)
   await say('Test map cannot be edited: its file did not load (404).');
   ok('cannot edit: a window', /Test map cannot be edited/.test(await win()));
-  await page.click('.m2-say button:has-text("All messages")'); await page.waitForTimeout(300);
+  await page.click('.m2-say button:has-text("All messages")'); await settle(page, 300);
   var all = await win();
   ok('All messages: the list, newest first', /^Messages/.test(all) && all.indexOf('cannot be edited') < all.indexOf('Image not added'), all.slice(0, 300));
   await closeWin();
@@ -90,7 +91,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   ok('a cancel: nothing said, not listed', !(await win()) && !(await dot()) && (await M.list(page)).length === c0 && !(await note()) || ((await note()) || {}).text !== 'No folder chosen (the user aborted a request).');
 
   // no list in Settings: the list is opened from the red dot's window only
-  await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(300);
+  await page.click('.m2-ri[data-win="set"]'); await settle(page, 300);
   ok('Settings: no Messages section', !(await page.$('#m2-setwin .m2-set-msgs')) && !(await page.$('#m2-setwin .m2-set-msgs-go')));
   ok('no script error', errs.length === 0, errs.join(' | '));
   await b.close();

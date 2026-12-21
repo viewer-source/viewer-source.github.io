@@ -9,6 +9,7 @@
 // Each copy is written into its group's folder inside the folder (own.js diskSync).
 //   node tests/gh-to-folder.js [base address] [viewer folder: its editor served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -31,10 +32,10 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     var all = await page.$$eval('#m2-list .m2-map', f), first = all, tabs = await page.$$eval('#m2-list .m2-spaces button', function (l) { return l.map(function (x) { return x.getAttribute('aria-pressed') === 'true'; }); });
     if (tabs.length < 2) return all;
     var on = tabs.indexOf(true), other = on ? 0 : 1;
-    await page.click('#m2-list .m2-spaces button >> nth=' + other); await page.waitForTimeout(800);
+    await page.click('#m2-list .m2-spaces button >> nth=' + other); await settle(page, 800);
     var second = await page.$$eval('#m2-list .m2-map', f);
     all = all.concat(second); all.parts = [first, second];   // each tab its own list: a published map is in both
-    await page.click('#m2-list .m2-spaces button >> nth=' + on); await page.waitForTimeout(800);
+    await page.click('#m2-list .m2-spaces button >> nth=' + on); await settle(page, 800);
     return all;
   };
   var ids = function () { return rows(function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
@@ -45,11 +46,11 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   var inFolder = function () { return page.evaluate(async function () { var o = [], walk = async function (d, top) { for await (var h of d.values()) { if (h.kind === 'file') o.push(h.name); else if (!(top && h.name === 'Deleted') && h.name.charAt(0) !== '.') await walk(h, false); } }; await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle('maps', { create: true }), true); return o.sort(); }); };
   var FIND = 'async function find(d, n, top) { try { return await d.getFileHandle(n); } catch (e) {} for await (var h of d.values()) if (h.kind === "directory" && !(top && h.name === "Deleted") && h.name.charAt(0) !== ".") { var x = await find(h, n, false); if (x) return x; } return null; }';
   var token = function () { return page.evaluate(function () { return localStorage.getItem('atlas-edit-token'); }); };
-  var open = async function () { await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(3000); };
-  var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(500); };
+  var open = async function () { await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 3000); };
+  var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); await settle(page, 500); };
   // connected again as a person would: Switch where maps are saved, from the folder, Work on GitHub, the token, Connect
   var byWindow = async function (tag) {
-    await list(); await page.click('#m2-list .m2-map'); await page.waitForTimeout(1500);   // a map of the list open, as a person would
+    await list(); await page.click('#m2-list .m2-map'); await settle(page, 1500);   // a map of the list open, as a person would
     await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('#m2-ed-gh-off', { state: 'visible', timeout: 30000 }); await page.click('#m2-ed-gh-off');
     await page.waitForSelector('.m2-ask', { timeout: 10000 });
     var w = await page.$eval('.m2-ask-pick', function (e) { return { now: e.querySelector('.m2-ask-now').textContent, cards: Array.prototype.map.call(e.querySelectorAll('.m2-ask-opt b'), function (b) { return b.textContent; }) }; });
@@ -75,7 +76,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   await page.waitForSelector('.m2-ask-say.m2-ask-bad', { timeout: 60000 }).catch(function () {});
   var said = await page.$eval('.m2-ask-say', function (e) { return e.textContent; }).catch(function () { return ''; });
   ok('1. refused halfway: said in the window, still connected', /Not copied, still on GitHub/.test(said) && (await token()) === 'test-token', said);
-  await page.keyboard.press('Escape'); await page.waitForTimeout(800);
+  await page.keyboard.press('Escape'); await settle(page, 800);
   await list();
   var mid = await ids();
   ok('1. the list as before, no copies left in it', JSON.stringify(mid) === JSON.stringify(before) && !(await recs()).some(function (r) { return r.from; }), mid.join(' '));
@@ -87,7 +88,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   var doneSaid = await page.$eval('.m2-ask-done', function (e) { return e.textContent; });
   ok('2. the window says where it now works, OK closes it', /Working from .*Every change is saved in this folder/.test(doneSaid), doneSaid);
   await page.click('.m2-ask-ok'); await page.waitForSelector('.m2-ask', { state: 'detached', timeout: 5000 });
-  await page.waitForTimeout(2500);
+  await settle(page, 2500);
   var rs = (await recs()).filter(function (r) { return r.from; }), fl = await inFolder();
   ok('2. copied: four copies, their files in the folder (the one stopped before reused, not doubled)', rs.length === 4 && fl.filter(function (n) { return /\.(xml|graphml|sbgn)$/.test(n); }).length === 4, fl.join(' '));
   var paths = await page.evaluate(async function () { var o = [], walk = async function (d, p) { for await (var h of d.values()) { var q = p ? p + '/' + h.name : h.name; if (h.kind === 'file') o.push(q); else if (h.name !== 'glyphs' && h.name.charAt(0) !== '.') await walk(h, q); } }; await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle('maps'), ''); return o; });
@@ -122,7 +123,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
 
   // connected again
   S.puts = [];
-  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(3000); await byWindow('4.'); await page.waitForTimeout(3000); await list();
+  await page.reload({ waitUntil: 'load' }); await settle(page, 3000); await byWindow('4.'); await settle(page, 3000); await list();
   var mapPuts = S.puts.filter(function (p) { return !/\.md$/.test(p); });
   ok('4. all back cleanly: no window', !(await page.$('.m2-back')));
   ok('4. connected again: only the changed map saved to GitHub', mapPuts.length === 1 && mapPuts[0] === changed.from.path && /changed in the folder/.test(files[changed.from.path]), String(S.puts));
@@ -135,12 +136,12 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   ok('4. the renamed one under its new name', tt.some(function (x) { return /Renamed in the folder/.test(x); }) && !tt.some(function (x) { return /Triacylglycerol/.test(x); }), tt.join(' / '));
   // the site's build of that save: its map takes the copy's place
   S.built[changed.from.site] = gitSha(files[changed.from.path]); S.built['test-tag-celldesigner'] = gitSha(files['maps/test-tag-celldesigner.xml']);
-  await page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); }); await page.waitForTimeout(3000);
+  await page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); }); await settle(page, 3000);
   after = await ids();
   ok('5. the builds of the saves: the site\'s maps in the copies\' places, each once', !twice(after).length && !after.some(function (x) { return /^mine-/.test(x); }) && after.indexOf('test-colour-test') >= 0 && after.indexOf('test-tag-celldesigner') >= 0 && !(await recs()).length, after.join(' '));
   // a second time in the folder: one copy changed both there and on GitHub (joined, a clash: GitHub's kept as the other version), one GitHub refuses (not back yet)
   await askOff(); await page.click('.m2-ask-copy');
-  await page.waitForSelector('.m2-ask-done:not([hidden])', { timeout: 120000 }); await page.click('.m2-ask-ok'); await page.waitForTimeout(2500);
+  await page.waitForSelector('.m2-ask-done:not([hidden])', { timeout: 120000 }); await page.click('.m2-ask-ok'); await settle(page, 2500);
   var rs2 = (await recs()).filter(function (r) { return r.from; });
   var bothC = rs2.filter(function (r) { return r.from.site === 'test-colour-glycolysis-sbgn'; })[0], failC = rs2.filter(function (r) { return r.from.site === 'test-colour-test'; })[0];
   ok('6. copied again', !!bothC && !!failC, JSON.stringify(rs2.map(function (r) { return r.from.site; })));
@@ -171,7 +172,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     await askOff(); await page.click('.m2-ask-yes'); await page.waitForSelector('.m2-ask-done:not([hidden])', { timeout: 60000 }).catch(function () {});
     var d8 = await page.$eval('.m2-ask-done', function (e) { return e.textContent; }).catch(function () { return ''; });
     ok('8. Work in this browser from GitHub: the maps copied, said', /Working in this browser/.test(d8), d8);
-    await page.click('.m2-ask-ok'); await page.waitForTimeout(1000);
+    await page.click('.m2-ask-ok'); await settle(page, 1000);
     ok('8. the token removed', (await token()) === null);
     ok('8. the folder remembered let go too', (await page.evaluate(function () { return localStorage.getItem('atlas-edit-folder'); })) === null);
     if (!(await page.isVisible('#m2-ed-gh-off'))) await page.click('.m2-ri[data-win="edit"]');   // the Edit window, closed by the copy as by the folder's
