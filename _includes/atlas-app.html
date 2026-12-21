@@ -3086,8 +3086,8 @@ page, so its styles keep the base they were made on).
       ].concat(ARRANGE ? [['Shift + drag in the list', 'puts a map or a folder in another place' + (own ? ' (where the Edit tab is, a plain drag on its name too)' : '')]] : [], [
         ['S', 'outside editing: the map’s own file or its SBGN-ML (Settings, Source)'],
         ['Esc', 'clears the selection, closes a window or a menu']].concat(document.getElementById('sp-chip') ? [['[ and ]', 'the previous or the next style']] : [], own ? [
-        ['Click the map shown, or a folder’s name twice with a pause', 'renames it in the list, as in ' + (MOD === 'Cmd' ? 'Finder' : 'File Explorer')],
-        ['Double-click a folder’s name', 'opens or closes the folder'],
+        ['Right click a map or a folder in the list, Rename; or Return on the map shown', 'renames it in the list'],
+        ['Click a folder’s name', 'opens or closes the folder'],
         [MOD + ' + Z, ' + MOD + ' + Shift + Z in the list', 'undo, redo the list’s last change: a move, Delete, Restore, a name, a folder, a new map (while editing: after a click in the list)'],
         MOD === 'Cmd' ? [MOD + ' + Delete', 'with the list in sight and nothing selected on the map: puts the map shown, or the maps selected in the list, in Deleted and shows the next one; Delete alone does not, as in Finder']
           : ['Delete, or Ctrl + Delete', 'after a click in the list, with nothing selected on the map: puts the map shown, or the maps selected in the list, in Deleted and shows the next one, as in File Explorer; on a map in Deleted, Ctrl + Delete deletes it forever']] : []))));
