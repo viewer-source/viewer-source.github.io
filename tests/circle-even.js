@@ -7,6 +7,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/circle-even.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), room = require('./lib/circle-room.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 // a loop of n simple chemicals and n processes round (300, 300), molecule i at angle 360 i / n, process i half way on
@@ -66,8 +67,8 @@ function LOOP(n, r, lbl) {
   var offC = function (c, p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r); };
   var quarter = function (a) { return a - Math.round(a / (Math.PI / 2)) * Math.PI / 2; };   // an angle less the nearest quarter
   var levelPorts = function (g) { var c = cen(g); return g.p.length === 2 && g.p.every(function (q) { return Math.abs(q[0] - c[0]) < 0.02 || Math.abs(q[1] - c[1]) < 0.02; }); };
-  var undo = async function () { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
-  var redo = async function () { await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1500); };
+  var undo = async function () { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await settle(page, 1500); };
+  var redo = async function () { await page.keyboard.press('Control+Shift+z'); await settle(page, 1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var open = async function (name, text, lbl) {
     var f = path.join(dir, name); fs.writeFileSync(f, text);
@@ -75,28 +76,28 @@ function LOOP(n, r, lbl) {
     await OM.byAddress(page, base, id);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function (l) { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf(l) >= 0; }, lbl, { timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.waitForFunction(function (l) { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf(l) >= 0; }, lbl, { timeout: 60000 }); await settle(page, 2500);
   };
   var make = async function (on) {   // everything selected, Make a circle on the first molecule's right-click
-    await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
-    var e0 = await nodeAt(on || 'm0'); await page.mouse.click(e0[0], e0[1], { button: 'right' }); await page.waitForTimeout(400);
-    await page.click('.m2-cx >> text="Make a circle (experimental)"'); await page.waitForTimeout(1500);
-    await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.waitForTimeout(400);
+    await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.keyboard.press('Control+a'); await settle(page, 500);
+    var e0 = await nodeAt(on || 'm0'); await page.mouse.click(e0[0], e0[1], { button: 'right' }); await settle(page, 400);
+    await page.click('.m2-cx >> text="Make a circle (experimental)"'); await settle(page, 1500);
+    await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await settle(page, 400);
     return (await circles())[0];
   };
   var pickN = async function (id, add) {   // node clicked (Shift adds it)
-    if (!add) { await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.waitForTimeout(400); }
+    if (!add) { await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await settle(page, 400); }
     var q = await nodeAt(id);
     if (add) await page.keyboard.down('Shift');
     await page.mouse.click(q[0], q[1]);
     if (add) await page.keyboard.up('Shift');
-    await page.waitForTimeout(500);
+    await settle(page, 500);
   };
-  var press = async function (k, n, wait) { for (var j = 0; j < (n || 1); j++) { await page.keyboard.press(k); await page.waitForTimeout(wait || 120); } await page.waitForTimeout(900); };
+  var press = async function (k, n, wait) { for (var j = 0; j < (n || 1); j++) { await page.keyboard.press(k); await settle(page, wait || 120); } await settle(page, 900); };
   var where = async function (c, id) { var g = (await file())[id], p = cen(g); return { a: angOf(c, p), off: offC(c, p), g: g }; };
-  var menuOn = async function (p) { await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(400);
+  var menuOn = async function (p) { await page.mouse.click(p[0], p[1], { button: 'right' }); await settle(page, 400);
     return page.$$eval('.m2-cx button, .m2-cx .m2-cx-item', function (l) { return l.map(function (x) { return x.textContent.trim(); }); }); };
-  var choose = async function (label) { await page.click('.m2-cx >> text="' + label + '"'); await page.waitForTimeout(1800); };
+  var choose = async function (label) { await page.click('.m2-cx >> text="' + label + '"'); await settle(page, 1800); };
   var M = function (F, id) { return { b: F[id].b, p: F[id].p, proc: /^p/.test(id) }; };
   // the members in order round the circle and the room between each and the next
   var gaps = async function (c) {
@@ -108,9 +109,9 @@ function LOOP(n, r, lbl) {
     var w = await where(c, 'm1'), t = [-Math.sin(w.a), Math.cos(w.a)];
     var k = Math.abs(t[0]) > Math.abs(t[1]) ? (t[0] > 0 ? 'ArrowRight' : 'ArrowLeft') : (t[1] > 0 ? 'ArrowDown' : 'ArrowUp');
     await press('Shift+' + k, 2);
-    await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.waitForTimeout(500);
+    await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await settle(page, 500);
   };
-  var circleMenu = async function () { var R = await ring(); await page.mouse.click(R.c[0], R.c[1]); await page.waitForTimeout(600); return menuOn([R.c[0], R.c[1]]); };   // a click inside selects the circle, its right-click its own menu
+  var circleMenu = async function () { var R = await ring(); await page.mouse.click(R.c[0], R.c[1]); await settle(page, 600); return menuOn([R.c[0], R.c[1]]); };   // a click inside selects the circle, its right-click its own menu
 
   // 1. the menu, the spread, one undo step
   await open('even3.sbgn', LOOP(3, 130, 'E'), '"E2"');

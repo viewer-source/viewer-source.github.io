@@ -13,6 +13,7 @@
 //   node tests/sbml-files.js <files ...> [--base=address] [--local]    (--local: the working tree's editor and renderers)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, base = 'https://viewer-source.github.io/';
 args = args.filter(function (a) { var m = a.match(/^--base=(.+)$/); if (m) base = m[1]; return a !== '--local' && !m; });
 var here = path.join(__dirname, '..'), bad = 0, errs = [];
@@ -51,14 +52,14 @@ async function add(p, f) {   // through the picker, as a person does; 'added' or
 async function edit(p) {   // editing started on the map shown; the text it would save
   if (!(await p.evaluate(function () { return document.querySelector('.m2').classList.contains('m2-editing'); }))) await p.click('.m2-ri[data-win="edit"]');
   await p.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 60000 }).catch(function () {});
-  await p.waitForTimeout(1500);
+  await settle(p, 1500);
   return now(p);
 }
 async function nudge(p) {   // everything selected and moved five steps right
   await p.mouse.click(700, 450);
   await p.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+a');
   for (var k = 0; k < 5; k++) await p.keyboard.press('ArrowRight');
-  await p.waitForTimeout(2000);
+  await settle(p, 2000);
   return true;
 }
 var palette = function (p) { return p.evaluate(function () { var x = document.querySelector('#m2-editwin [data-make]'); return !!(x && x.offsetParent); }); };
@@ -82,12 +83,12 @@ var fmtTag = function (p) { return p.evaluate(function () { var r = document.que
     var t1 = await now(A.p);
     ok('A. moved: the file changed, only in numbers', t1 && t1 !== t0 && words(t1) === words(t0), t1 === t0 ? 'unchanged' : '');
     if (process.env.SBML_DUMP && t1) { fs.writeFileSync(path.join(process.env.SBML_DUMP, name + '.0'), t0); fs.writeFileSync(path.join(process.env.SBML_DUMP, name + '.1'), t1); }
-    for (var u = 0; u < 5; u++) { await A.p.keyboard.press('Control+z'); await A.p.waitForTimeout(500); }
+    for (var u = 0; u < 5; u++) { await A.p.keyboard.press('Control+z'); await settle(A.p, 500); }
     ok('A. undone: the file as added', (await now(A.p)) === t0);
-    for (var r = 0; r < 5; r++) { await A.p.keyboard.press('Control+Shift+z'); await A.p.waitForTimeout(500); }
+    for (var r = 0; r < 5; r++) { await A.p.keyboard.press('Control+Shift+z'); await settle(A.p, 500); }
     ok('A. redone: the move back', (await now(A.p)) === t1);
-    await A.p.keyboard.press('Escape'); await A.p.click('.m2-ri[data-win="list"]').catch(function () {}); await A.p.waitForTimeout(3000);
-    await A.p.reload({ waitUntil: 'networkidle' }); await A.p.waitForTimeout(2500);
+    await A.p.keyboard.press('Escape'); await A.p.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(A.p, 3000);
+    await A.p.reload({ waitUntil: 'networkidle' }); await settle(A.p, 2500);
     var kept = await edit(A.p);
     ok('A. kept in this browser: after a reload it opens with the move', kept === t1, kept ? kept.length + ' against ' + t1.length : 'not opened');
     await A.ctx.close();
@@ -99,24 +100,24 @@ var fmtTag = function (p) { return p.evaluate(function () { var r = document.que
     if (sent.length === 1) {
       var tb = await edit(B.p);
       if (tb && await nudge(B.p)) {
-        await B.p.keyboard.press('Meta+s').catch(function () {}); await B.p.waitForTimeout(6000);
+        await B.p.keyboard.press('Meta+s').catch(function () {}); await settle(B.p, 6000);
         var tb1 = await now(B.p), saved = S.files[sent[0]];
         ok('B. the move saved into the same file, ' + (lay ? 'only in numbers' : 'with its first layout'), saved === tb1 && saved !== orig && (lay ? words(saved) === words(orig) : within(orig, saved) && /listOfLayouts/.test(saved)), [saved === tb1, saved !== orig, words(saved) === words(orig)].join(' ') + ' ' + S.puts.slice(-3).join(' '));
       } else ok('B. editing started with a node in view', false);
       await B.p.keyboard.press('Escape');
-      await B.p.click('.m2-ri[data-win="list"]').catch(function () {}); await B.p.waitForTimeout(800);
+      await B.p.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(B.p, 800);
       // read back from GitHub as the owner's map of the data repository (own.js privRead), after a reload
       var md = sent[0].replace(/\.sbml$/, '.md'), savedNow = S.files[sent[0]];
       S.listing = [sent[0], md];
-      await B.p.reload({ waitUntil: 'networkidle' }); await B.p.waitForTimeout(4000);
+      await B.p.reload({ waitUntil: 'networkidle' }); await settle(B.p, 4000);
       var back = await B.p.$('#m2-list .m2-map:has-text("' + name.replace(/\.[^.]+$/, '') + '")');
-      if (back) { await back.click(); await B.p.waitForTimeout(1500); }
+      if (back) { await back.click(); await settle(B.p, 1500); }
       var tr = back ? await edit(B.p) : null;
       ok('B. read back from GitHub after a reload: opens as saved, layout only', tr === savedNow && !(await palette(B.p)), back ? (tr ? tr.length + ' against ' + savedNow.length : 'not opened') : 'not in the list');
       await B.p.keyboard.press('Escape');
-      await B.p.click('.m2-ri[data-win="list"]').catch(function () {}); await B.p.waitForTimeout(800);
+      await B.p.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(B.p, 800);
       var row = await B.p.$('#m2-list .m2-map:has-text("' + name.replace(/\.[^.]+$/, '') + '")');
-      if (row) { await row.click({ button: 'right' }); await B.p.waitForTimeout(600); }
+      if (row) { await row.click({ button: 'right' }); await settle(B.p, 600); }
       var items = await B.p.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent.trim(); }); }).catch(function () { return []; });
       ok('B. Publish on its right-click, its file downloaded as SBML', row && items.length && items.indexOf('Publish') >= 0 && items.indexOf('Download SBML') >= 0, items.join('|'));
     }

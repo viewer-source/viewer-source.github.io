@@ -1702,26 +1702,30 @@
           return String(v == null ? "" : v).replace(/[\t\r\n]+/g, " ").trim();
         }
         function parse2(text) {
-          var lines2 = String(text || "").replace(/\r\n?/g, "\n").split("\n"), rows2 = [], problems2 = [];
+          var lines2 = String(text || "").replace(/\r\n?/g, "\n").split("\n"), rows2 = [], unread = [];
           var head = (lines2[0] || "").split("	");
-          if (COLUMNS.some(function(c2, i2) {
+          if (head.length !== COLUMNS.length || COLUMNS.some(function(c2, i2) {
             return head[i2] !== c2;
           })) {
-            problems2.push("line 1: the header is not " + COLUMNS.join(", "));
-            return { rows: rows2, problems: problems2 };
+            unread.push("line 1: the header is not " + COLUMNS.join(", "));
+            return { rows: rows2, problems: unread.slice(), unread };
           }
           for (var i = 1; i < lines2.length; i++) {
             if (!lines2[i].trim()) continue;
             var c = lines2[i].split("	");
+            if (c.length > COLUMNS.length) {
+              unread.push("line " + (i + 1) + ": more than " + COLUMNS.length + " columns");
+              continue;
+            }
             while (c.length < COLUMNS.length) c.push("");
             var r = { kind: c[0], id: c[1], space: c[2], folder: c[3], position: Number(c[4]), name: c[5], deleted: c[6] };
             if (r.kind !== "folder" && r.kind !== "map" || !r.id || SPACES.indexOf(r.space) < 0 || c[4] === "" || !isFinite(r.position)) {
-              problems2.push("line " + (i + 1) + ": not read (kind, id, space or position)");
+              unread.push("line " + (i + 1) + ": not read (kind, id, space or position)");
               continue;
             }
             rows2.push(r);
           }
-          return { rows: rows2, problems: problems2.concat(check(rows2)) };
+          return { rows: rows2, problems: unread.concat(check(rows2)), unread };
         }
         function num2(n) {
           return String(Math.round(n * 1e6) / 1e6);
@@ -16914,6 +16918,10 @@
         return false;
       }
       var was = plc && plc.repo === repo() ? import_places.default.write(plc.rows) : "", got = import_places.default.parse(textOf(d.content || ""));
+      if (got.unread.length) {
+        placesUnread(got.unread);
+        return false;
+      }
       var rows = placesWaiting(got.rows);
       placesKeep(rows, d.sha);
       return import_places.default.write(rows) !== was;
@@ -16926,7 +16934,12 @@
     return api("/contents/places.tsv?ref=main").then(function(r) {
       return r.status === 404 ? {} : ghJson(r);
     }).then(function(d) {
-      rows = import_places.default.apply(d.content ? import_places.default.parse(textOf(d.content)).rows : [], acts).rows;
+      var got = d.content ? import_places.default.parse(textOf(d.content)) : { rows: [], unread: [] };
+      if (got.unread.length) {
+        placesUnread(got.unread);
+        throw new Error("places.tsv on GitHub has lines this viewer cannot read (" + got.unread[0] + "), not written");
+      }
+      rows = import_places.default.apply(got.rows, acts).rows;
       return api("/contents/places.tsv", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, content: b64(import_places.default.write(rows)), sha: d.sha || void 0, branch: "main" }) });
     }).then(function(r) {
       if ((r.status === 409 || r.status === 422) && tries < 3) return new Promise(function(ok) {
@@ -16946,6 +16959,13 @@
       }, function() {
       });
     });
+  }
+  var plUnreadSaid;
+  function placesUnread(unread) {
+    var k = unread.join("; ");
+    if (plUnreadSaid === k) return;
+    plUnreadSaid = k;
+    warn("places.tsv on GitHub could not be read whole (" + unread[0] + (unread.length > 1 ? ", and " + (unread.length - 1) + " more" : "") + "). Folders and places not changed until it is put right.");
   }
   function placesDo(acts, message) {
     if (!placesOn() || !acts || !acts.length) return null;
@@ -19442,10 +19462,11 @@
         D.gateFanout.push(id);
       });
     });
+    var at2 = lineTable();
     edges2.forEach(function(e, j) {
       var ks = ntKind(e.s), kt = ntKind(e.t);
       if (arc[e.id] || !ks || !kt || !edges2[j]) return;
-      var cls = moveCls(j, e.s, e.t), chk = ntCheck(cls, e.s, e.t, j), noGate = function(c) {
+      var cls = moveCls(j, e.s, e.t), chk = ntCheck(cls, e.s, e.t, j, at2), noGate = function(c) {
         return c === "gateOneOut" ? null : chk(c);
       };
       var base = lang === "af" ? ["af"] : ["pd"];
@@ -19472,6 +19493,26 @@
     var b = { sbgn: any(IN.sbgn), cdc: any(IN.cdc), pdo: any(IN.pdo), delays: D.delays.length, lang, pdKind: mapPdKind(), in: IN };
     brMemo = [shared.text, b, lang];
     return b;
+  }
+  function lineTable() {
+    var at2 = {};
+    edges2.forEach(function(e, j) {
+      (at2[e.s] = at2[e.s] || []).push(j);
+      if (e.t !== e.s) (at2[e.t] = at2[e.t] || []).push(j);
+    });
+    return at2;
+  }
+  function limitsHeld() {
+    var w = V.within || {};
+    return !!(w.sbgn || w.cdc || mapStrict() || mapCdc() || mapPdo());
+  }
+  function lightBreaks() {
+    var n = 0;
+    nodes2.forEach(function(x, i) {
+      var k = ntKind(i);
+      if (k && k.kind === "gate" && k.cls === "delay") n++;
+    });
+    return { light: true, delays: n, lang: mapLang(), pdKind: mapPdKind() };
   }
   function cdBeyond(D) {
     var res = null;
@@ -19564,7 +19605,12 @@
       }
     };
     shared.vetoes = [function(pre) {
-      if (!arguments.length) return mapBreaks();
+      var light = !shared.F.line && !limitsHeld();
+      if (!arguments.length) return light ? lightBreaks() : mapBreaks();
+      if (light || pre && pre.light) {
+        var nl = shared.F.line ? mapBreaks() : lightBreaks();
+        return nl.pdKind && pre && pre.lang !== "af" && (nl.delays || 0) > (pre.delays || 0) ? "A Process Description map takes no delay, so it was undone." : null;
+      }
       var now = mapBreaks(), w = V.within || {};
       var grew = function(lim) {
         var a = pre && pre.in && pre.in[lim] || {}, z = now.in && now.in[lim] || {};
@@ -22876,28 +22922,31 @@
     if (!(id in revMemo.r)) revMemo.r[id] = sbJs.reversibility(shared.text, id, { sbgn: srcEd() });
     return revMemo.r[id];
   }
-  function ntCheck(cls, s, t, skip) {
+  function ntCheck(cls, s, t, skip, at2) {
     var plain = import_notation2.default.arcHead("graphml", cls) === "none", same2 = function(q) {
       return plain ? q.arr[1] === "none" : import_notation2.default.arcKind("graphml", q.arr[1]) === cls;
     };
-    var lines2 = function(f) {
-      return edges2.filter(function(q, j) {
+    var lines2 = function(f, x) {
+      if (!at2) return edges2.filter(function(q, j) {
         return j !== skip && f(q);
+      }).length;
+      return (at2[x] || []).filter(function(j) {
+        return j !== skip && f(edges2[j]);
       }).length;
     };
     return function(c) {
       if (c === "gateOneOut") return lines2(function(q) {
         return q.s === s;
-      }) ? "A logic gate has one line out, and this one has it." : null;
+      }, s) ? "A logic gate has one line out, and this one has it." : null;
       if (c === "oneInput") {
         var kg = ntKind(t);
         return lines2(function(q) {
           return q.t === t;
-        }) ? "A " + (kg && kg.cls === "delay" ? "delay" : "NOT gate") + " has one input, and this one has it." : null;
+        }, t) ? "A " + (kg && kg.cls === "delay" ? "delay" : "NOT gate") + " has one input, and this one has it." : null;
       }
       if (c === "already") return s >= 0 && t >= 0 && lines2(function(q) {
         return same2(q) && (q.s === s && q.t === t || plain && q.s === t && q.t === s);
-      }) ? "This " + (cls === "logic arc" && roleOf(t) !== "gate" ? "line" : cls) + " is there already." : null;
+      }, s) ? "This " + (cls === "logic arc" && roleOf(t) !== "gate" ? "line" : cls) + " is there already." : null;
       if (c === "tagRoom") {
         if (s < 0 || t < 0) return null;
         var tg = roleOf(s) === "tag" ? s : t;
@@ -22909,12 +22958,12 @@
       }
       if (c === "oneCatalysis" || c === "oneNecessary") return t >= 0 && lines2(function(q) {
         return q.t === t && same2(q);
-      }) ? "A process has one " + cls + " in SBGN (" + strictWhy() + ")." : null;
+      }, t) ? "A process has one " + cls + " in SBGN (" + strictWhy() + ")." : null;
       if (c === "emptyOne") {
         var x = cls === "consumption" ? s : t;
         return x >= 0 && lines2(function(q) {
           return q.s === x || q.t === x;
-        }) ? "An empty set has one line in SBGN (" + strictWhy() + ")." : null;
+        }, x) ? "An empty set has one line in SBGN (" + strictWhy() + ")." : null;
       }
       return null;
     };
@@ -36535,11 +36584,11 @@
   function letGo2(c, L) {
     var ix = idx();
     for (var k = L.length - 1; k >= 0; k--) {
-      var d = L[k], C = circleOf(d), sh = sharedIn(d, L);
+      var d = L[k], C = circleOf(d), sh = sharedIn(d, L), n0 = d.m.length;
       d.m = d.m.filter(function(id) {
         return c.m.indexOf(id) < 0 || sh[id] || ix[id] == null || onRail(C, ix[id], d);
       });
-      if (d.m.length < 2) L.splice(k, 1);
+      if (d.m.length < 2 && d.m.length < n0) L.splice(k, 1);
     }
   }
   function anchored(c, i, only) {

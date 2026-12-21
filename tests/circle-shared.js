@@ -29,6 +29,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/circle-shared.js [base address] [viewer folder] --data=<clone of the site's data repository> [--only=<file>] [--shots=<folder>]
 var { chromium } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7), DIR = path.join(data, 'test-maps', 'circles-forgiving');
@@ -67,36 +68,36 @@ var PARTS = [
     });
     return o; }); };
   var procs = function () { return page.evaluate(function () { var d = new DOMParser().parseFromString(window.m2EditNow().ed, 'text/xml'), o = {}; Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) { if (/process$/.test(g.getAttribute('class'))) o[g.getAttribute('id')] = 1; }); return o; }); };
-  var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
+  var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await settle(page, 1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var openFile = async function (file) {
     var id = (await OM.byFile(page, base, file)).id;
     await OM.byAddress(page, base, id);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await settle(page, 2500);
   };
-  var fit = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { var b = document.querySelector('[data-act="fit"], #m2-fit'); if (b) b.click(); }); await page.waitForTimeout(500); };
+  var fit = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { var b = document.querySelector('[data-act="fit"], #m2-fit'); if (b) b.click(); }); await settle(page, 500); };
   var select = async function (ids) {
-    await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(300);
+    await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await settle(page, 300);
     for (var k = 0; k < ids.length; k++) {
       var p = await nodeAt(ids[k]);
       if (k) await page.keyboard.down('Shift');
-      await page.mouse.click(p[0], p[1]); await page.waitForTimeout(150);
+      await page.mouse.click(p[0], p[1]); await settle(page, 150);
       if (k) await page.keyboard.up('Shift');
     }
   };
   var menu = async function (rc) {
     var p0 = await nodeAt(rc);
-    await page.mouse.click(p0[0], p0[1], { button: 'right' }); await page.waitForTimeout(400);
+    await page.mouse.click(p0[0], p0[1], { button: 'right' }); await settle(page, 400);
     return !!(await page.$('.m2-cx >> text="Make a circle (experimental)"'));
   };
   var makeOn = async function (sel, rc) {
     await select(sel);
     var offered = await menu(rc);
-    if (offered) { await page.click('.m2-cx >> text="Make a circle (experimental)"'); await page.waitForTimeout(1800); }
-    else { await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
-    await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(300);
+    if (offered) { await page.click('.m2-cx >> text="Make a circle (experimental)"'); await settle(page, 1800); }
+    else { await page.keyboard.press('Escape'); await settle(page, 200); }
+    await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await settle(page, 300);
     return offered;
   };
   var setEq = function (a, z) { return !!a && !!z && a.slice().sort().join() === z.slice().sort().join(); };
@@ -172,7 +173,7 @@ var PARTS = [
       var q = P.refuse[r];
       await select(q.sel);
       ok(tag + ': not offered: ' + q.what, !(await menu(q.rc)), JSON.stringify(await page.evaluate(function () { return window.m2EditLoop; })));
-      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+      await page.keyboard.press('Escape'); await settle(page, 200);
     }
     // the file as saved, opened again
     var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circle-shared-')), file = path.join(dir, P.f + '-saved.sbgn');
@@ -206,10 +207,10 @@ var PARTS = [
     var p = await nodeAt(id);
     await page.mouse.move(p[0], p[1]); await page.mouse.down();
     if (shift) await page.keyboard.down('Shift');
-    await page.mouse.move(p[0] + d[0] / 2, p[1] + d[1] / 2, { steps: 5 }); await page.mouse.move(p[0] + d[0], p[1] + d[1], { steps: 5 }); await page.waitForTimeout(300);
-    await page.mouse.up(); if (shift) await page.keyboard.up('Shift'); await page.waitForTimeout(1800);
+    await page.mouse.move(p[0] + d[0] / 2, p[1] + d[1] / 2, { steps: 5 }); await page.mouse.move(p[0] + d[0], p[1] + d[1], { steps: 5 }); await settle(page, 300);
+    await page.mouse.up(); if (shift) await page.keyboard.up('Shift'); await settle(page, 1800);
   };
-  var pickCircle = async function (c, a, z) { var q = await toScr([c.x, c.y], a, z); await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(300); await page.mouse.click(q[0], q[1]); await page.waitForTimeout(500); return q; };
+  var pickCircle = async function (c, a, z) { var q = await toScr([c.x, c.y], a, z); await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await settle(page, 300); await page.mouse.click(q[0], q[1]); await settle(page, 500); return q; };
   var pair = async function (f, first, rc1, second, rc) {
     await openFile(path.join(DIR, f + '.sbgn'));
     var L0 = await circles();
@@ -245,18 +246,18 @@ var PARTS = [
     await key('Control+z');
     ok(t4 + ', Shift drag: one undo step, back byte for byte', (await now()) === S0.t);
     await pickCircle(S0.L[0], 'cit', 'pyr');
-    await page.fill('#m2-ed-cdiam', String(Math.round(2 * S0.L[0].r) + 40)); await page.press('#m2-ed-cdiam', 'Enter'); await page.waitForTimeout(1800);
+    await page.fill('#m2-ed-cdiam', String(Math.round(2 * S0.L[0].r) + 40)); await page.press('#m2-ed-cdiam', 'Enter'); await settle(page, 1800);
     await checkAfter(t4 + ', the first circle\'s Diameter', S0, async function (S1) {
       ok(t4 + ', the first circle\'s Diameter: the second fitted again through both crossing points', Math.abs(S1.L[0].r - S0.L[0].r - 20) < 0.5 && !same(S0.L[1], S1.L[1]) && both(S1), bothSaid(S1));
     });
     var still = function (S1) { return same(S0.L[0], S1.L[0]) && Math.hypot.apply(null, oShift(S1)) < 0.01 && S1.B.p0.every(function (v, k) { return Math.abs(v - S0.B.p0[k]) < 0.01; }) && both(S1); };
     var q = await pickCircle(S0.L[1], 'cit', 'pyr');
-    await page.mouse.move(q[0], q[1]); await page.mouse.down(); await page.mouse.move(q[0] - 30, q[1] - 25, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(1800);
+    await page.mouse.move(q[0], q[1]); await page.mouse.down(); await page.mouse.move(q[0] - 30, q[1] - 25, { steps: 6 }); await page.mouse.up(); await settle(page, 1800);
     await checkAfter(t4 + ', the second circle moved', S0, async function (S1) {
       ok(t4 + ', the second circle moved: it moved, the cycle, oxaloacetate and CS where they were, it still through both', Math.hypot.apply(null, moved(S0, S1, 1)) > 5 && still(S1), bothSaid(S1));
     });
     await pickCircle(S0.L[1], 'cit', 'pyr');
-    await page.fill('#m2-ed-cdiam', String(Math.round(2 * S0.L[1].r) + 40)); await page.press('#m2-ed-cdiam', 'Enter'); await page.waitForTimeout(1800);
+    await page.fill('#m2-ed-cdiam', String(Math.round(2 * S0.L[1].r) + 40)); await page.press('#m2-ed-cdiam', 'Enter'); await settle(page, 1800);
     await checkAfter(t4 + ', the second circle\'s Diameter', S0, async function (S1) {
       ok(t4 + ', the second circle\'s Diameter: grown, the cycle, oxaloacetate and CS where they were, it still through both', Math.abs(S1.L[1].r - S0.L[1].r - 20) < 0.5 && still(S1), bothSaid(S1));
     });

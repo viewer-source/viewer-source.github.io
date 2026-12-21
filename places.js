@@ -21,26 +21,29 @@
   function clean(v) { return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim(); }
 
   // The file's text to rows ({kind, id, space, folder, position (a number), name, deleted}); a line that cannot be read
-  // is said in problems with its line number and left out, never guessed
+  // is said in problems with its line number and left out, never guessed. unread: those lines alone (a header other
+  // than the seven columns, a line not read, a line with more cells than the columns): the rows then miss part of the
+  // file, so a writer refuses to write them back (it would drop what it could not read)
   function parse(text) {
-    var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n'), rows = [], problems = [];
+    var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n'), rows = [], unread = [];
     var head = (lines[0] || '').split('\t');
-    if (COLUMNS.some(function (c, i) { return head[i] !== c; })) {
-      problems.push('line 1: the header is not ' + COLUMNS.join(', '));
-      return { rows: rows, problems: problems };
+    if (head.length !== COLUMNS.length || COLUMNS.some(function (c, i) { return head[i] !== c; })) {
+      unread.push('line 1: the header is not ' + COLUMNS.join(', '));
+      return { rows: rows, problems: unread.slice(), unread: unread };
     }
     for (var i = 1; i < lines.length; i++) {
       if (!lines[i].trim()) continue;
       var c = lines[i].split('\t');
+      if (c.length > COLUMNS.length) { unread.push('line ' + (i + 1) + ': more than ' + COLUMNS.length + ' columns'); continue; }
       while (c.length < COLUMNS.length) c.push('');
       var r = { kind: c[0], id: c[1], space: c[2], folder: c[3], position: Number(c[4]), name: c[5], deleted: c[6] };
       if ((r.kind !== 'folder' && r.kind !== 'map') || !r.id || SPACES.indexOf(r.space) < 0 || c[4] === '' || !isFinite(r.position)) {
-        problems.push('line ' + (i + 1) + ': not read (kind, id, space or position)');
+        unread.push('line ' + (i + 1) + ': not read (kind, id, space or position)');
         continue;
       }
       rows.push(r);
     }
-    return { rows: rows, problems: problems.concat(check(rows)) };
+    return { rows: rows, problems: unread.concat(check(rows)), unread: unread };
   }
 
   function num(n) { return String(Math.round(n * 1e6) / 1e6); }   // 2.5, 3, -1: no float noise, no trailing zeros

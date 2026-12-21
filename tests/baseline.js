@@ -8,6 +8,7 @@
 //   node tests/baseline.js [base address] [map ids ...] [--add <file> ...] [--runs N] --data=<clone of the data repository>
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path'), zlib = require('zlib'), OM = require('./lib/open-map.js'), clip = require('./lib/clip.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), base = 'https://viewer-source.github.io/', ids = [], adds = [], runs = 1;
 for (var i = 0; i < args.length; i++) {
   if (args[i] === '--add') adds.push(args[++i]); else if (args[i] === '--runs') runs = +args[++i];
@@ -44,7 +45,7 @@ async function one(b, what) {
     await page.reload({ waitUntil: 'load' });   // the address opened afresh, the files in the browser's cache as a returning reader has them
     await shown();
   } else {
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 60000 }); await page.waitForTimeout(3000);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 60000 }); await settle(page, 3000);
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
     await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
     var chooser = page.waitForEvent('filechooser');
@@ -58,14 +59,14 @@ async function one(b, what) {
   }
   r.open = Date.now() - t; r.heapOpen = await heap();
   await page.waitForSelector('.m2-ri[data-win="edit"]:visible', { timeout: 60000 });
-  await page.waitForTimeout(3000);   // the read-ahead a reader's pause gives
+  await settle(page, 3000);   // the read-ahead a reader's pause gives
   t = Date.now();
   await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()) && !!document.querySelector('#m2-ed-overlay, .m2-editing') && !!document.querySelector('[data-n]'); }, null, { timeout: LONG, polling: 50 });
   r.edit = Date.now() - t; r.heapEdit = await heap();
   var c = await page.$$eval('[data-n]', function (l) { for (var g of l) { var q = g.getBoundingClientRect(); if (q.width > 8 && q.left > 320 && q.top > 120 && q.right < 1400 && q.bottom < 860) return [q.left + q.width / 2, q.top + q.height / 2]; } return null; });
   if (c) {
-    await page.mouse.click(c[0], c[1]); await page.waitForTimeout(1500);
+    await page.mouse.click(c[0], c[1]); await settle(page, 1500);
     var before = await page.evaluate(function () { return window.m2EditNow().svg; });
     await page.evaluate(function (b0) { window.__b0 = b0; }, before);
     t = Date.now();

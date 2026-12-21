@@ -12,6 +12,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/bead-live.js [base address] [viewer folder: its editor, renderers and page served in place of the site's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 (async function () {
@@ -44,17 +45,17 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     var id = await OM.resolve(page, base, ref); await OM.byAddress(page, base, id);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && !!window.sbgn_edit; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && !!window.sbgn_edit; }, null, { timeout: 60000 }); await settle(page, 2500);
   };
   var now = function () { return page.evaluate(function () { return window.m2EditNow().ed; }); };
   // the map as GraphML (an SBGN-ML file read as the editor reads it), for sbgn_edit's own measures
   var G = function () { return page.evaluate(function () { var s = window.m2EditState(), t = null; Object.keys(s).forEach(function (k) { if (s[k] && typeof s[k].text === 'string') t = s[k].text; }); return t; }); };
-  var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(400);
+  var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await settle(page, 400);
     if (process.env.SHOT) await page.screenshot({ path: path.join(require('os').tmpdir(), 'bead-menu-' + Date.now() + '.png') });
     return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return [x.textContent.replace(/[⌘].*$|Ctrl\+.*$/, '').trim(), x.disabled]; }); }); };
   var has = function (m, label) { return m.some(function (q) { return q[0] === label && !q[1]; }); };
-  var click = async function (label) { await page.click('.m2-cx >> text="' + label + '"'); await page.waitForTimeout(1500); };
-  var undo = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
+  var click = async function (label) { await page.click('.m2-cx >> text="' + label + '"'); await settle(page, 1500); };
+  var undo = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await settle(page, 1500); };
   // a node's centre in map units, from the GraphML, and on screen by the drawing's transform
   var centre = function (g, id) { return page.evaluate(function (a) {
     var d = new DOMParser().parseFromString(a[0], 'text/xml'), r = null;
@@ -97,7 +98,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   for (var fmt of ['sbgn', 'graphml']) {
     var F = fmt === 'sbgn' ? 'SBGN-ML: ' : 'GraphML: ', ref = fmt === 'sbgn' ? 'testing-glycolysis-sbgn' : 'asthmamap-mast-cell-graphml';
     await start(false); await open(ref);
-    await page.evaluate(function () { var c = document.querySelector('#m2-editwin .m2-ed-psbgn input'); if (c && !c.checked) c.click(); }); await page.waitForTimeout(800);   // the map's own Strict SBGN (Settings' would not hold here: this map already breaks it)
+    await page.evaluate(function () { var c = document.querySelector('#m2-editwin .m2-ed-psbgn input'); if (c && !c.checked) c.click(); }); await settle(page, 800);   // the map's own Strict SBGN (Settings' would not hold here: this map already breaks it)
     var P = await pick();
     ok(F + 'a process with one line in and one out found on screen', !!P);
     if (!P) { await page.close(); continue; }
@@ -120,10 +121,10 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     // dragged across its line: stays on it
     var s1 = await toScreen(c1), dn = r1 ? [-(r1.b[1] - r1.a[1]), r1.b[0] - r1.a[0]] : [0, 1], dl = Math.hypot(dn[0], dn[1]);
     await page.keyboard.press('Escape');
-    await page.mouse.click(s1[0], s1[1]); await page.waitForTimeout(300);
+    await page.mouse.click(s1[0], s1[1]); await settle(page, 300);
     await page.mouse.move(s1[0], s1[1]); await page.mouse.down();
     for (var k = 1; k <= 6; k++) await page.mouse.move(s1[0] + 6 * k * dn[0] / dl + 3 * k, s1[1] + 6 * k * dn[1] / dl);
-    await page.mouse.up(); await page.waitForTimeout(1800);
+    await page.mouse.up(); await settle(page, 1800);
     var g2 = await G(), c2 = await centre(g2, P[0]), r2 = await rail(g2, P[0]);
     ok(F + 'dragged across its line: still on it, between its ends', !!r2 && off(r2, c2) < 0.6 && along(r2, c2) > -0.01 && along(r2, c2) < 1.01, r2 && off(r2, c2) + ' ' + along(r2, c2));
     ok(F + 'still a bead after the drag', /style\.bead/.test(g2));
@@ -141,10 +142,10 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     if (cs) {
       var ss = await toScreen(cs);
       await page.keyboard.press('Escape');
-      await page.mouse.click(ss[0], ss[1]); await page.waitForTimeout(300);
+      await page.mouse.click(ss[0], ss[1]); await settle(page, 300);
       await page.mouse.move(ss[0], ss[1]); await page.mouse.down();
       for (k = 1; k <= 5; k++) await page.mouse.move(ss[0] - 5 * k, ss[1] + 8 * k);
-      await page.mouse.up(); await page.waitForTimeout(1800);
+      await page.mouse.up(); await settle(page, 1800);
       var g3 = await G(), c3 = await centre(g3, P[0]), r3 = await rail(g3, P[0]);
       ok(F + 'its line\'s start moved: the process still on the line', !!r3 && off(r3, c3) < 0.6, r3 && off(r3, c3));
       if (fmt === 'graphml') ok(F + 'after its line\'s start moved: its lines still end on the outline', onOutline(g3, P[0], P[1], P[2]));

@@ -17,6 +17,7 @@
 //   tree's editor, renderers and page routed in)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), cp = require('child_process'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var argv = process.argv.slice(2), local = argv.indexOf('--local') >= 0, data = (argv.filter(function (a) { return a.indexOf('--data=') === 0; })[0] || '').slice(7);
 var args = argv.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var OM = require('./lib/open-map.js');
@@ -56,7 +57,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 60000 });
-    await page.waitForTimeout(2500);
+    await settle(page, 2500);
   };
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   // the file's nodes: id, kind (yEd's configuration), group, the node it sits in, children; edges [source, target, id]
@@ -87,12 +88,12 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
   };
   var inView = function (p) { return p && p[0] > 420 && p[0] < 1360 && p[1] > 140 && p[1] < 860; };
   var menu = async function (p, keep) {
-    await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(250);
+    await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await settle(page, 250);
     var rows = await page.evaluate(function () {
       var m = document.querySelector('.m2-cx:not(.m2-me-card)'); if (!m) return [];
       return Array.prototype.map.call(m.children, function (c) { return c.classList.contains('m2-sep') ? '|' : c.classList.contains('m2-cx-head') ? null : ((c.querySelector('button') || c).childNodes[0].nodeValue || '').trim(); }).filter(function (x) { return x !== null; });
     });
-    if (!keep) { await page.keyboard.press('Escape'); await page.waitForTimeout(100); }
+    if (!keep) { await page.keyboard.press('Escape'); await settle(page, 100); }
     return rows;
   };
   var choose = async function (name) {   // an item of the open menu
@@ -101,11 +102,11 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
       var it = Array.prototype.filter.call(m.children, function (c) { var k = (c.querySelector('button') || c).childNodes[0]; return !!k && (k.nodeValue || '').trim() === name; })[0];
       (it.querySelector('button') || it).click();
     }, name);
-    await page.waitForTimeout(1500);
+    await settle(page, 1500);
   };
-  var key = async function (k) { await page.keyboard.press(k); await page.waitForTimeout(1500); };
+  var key = async function (k) { await page.keyboard.press(k); await settle(page, 1500); };
   var pickOne = async function (ids) { for (var i = 0; i < ids.length; i++) { var p = await centre(ids[i]); if (inView(p)) return [ids[i], p]; } return [null, null]; };
-  var select = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1]); await page.waitForTimeout(400); };
+  var select = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1]); await settle(page, 400); };
   var at = function (M, id) { return M.E.filter(function (e) { return e[0] === id || e[1] === id; }).length; };
   var marked = function (t) { return /<!-- deleted:/.test(t); };
 
@@ -190,7 +191,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
     var qspot = [qbox[0] + 4, qbox[1] + qbox[3] / 2];   // just inside its left side
     var mq = await menu(qspot);
     ok('a compartment with content, its menu: neither Cut nor Delete', mq.indexOf('Cut') < 0 && mq.indexOf('Delete') < 0, mq.join(' / '));
-    await page.keyboard.press('Escape'); await page.mouse.click(qbox[0] + 1, qbox[1] + qbox[3] / 2); await page.waitForTimeout(400);
+    await page.keyboard.press('Escape'); await page.mouse.click(qbox[0] + 1, qbox[1] + qbox[3] / 2); await settle(page, 400);
     await key('Delete');
     ok('the Delete key changes nothing on it', (await text()) === t0);
   } else console.log('note  no compartment with content in sight on this map');

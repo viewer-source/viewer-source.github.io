@@ -9,6 +9,7 @@
 // Nothing is saved (no token).
 //   node tests/limits-by-map.js [address] [viewer folder: its editor, renderers and page changes served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 require('./lib/notation-open.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), MSG = require('./lib/messages.js');
@@ -38,25 +39,25 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   var arcs = function () { return count(/<arc /g); };
   var delays = function () { return count(/class="delay"|>\u03c4</g); };
   var offered = function (kind) { return page.$eval('#m2-editwin', function (w, k) { var x = w.querySelector('button[data-make="' + k + '"]'); return !!x && !!x.offsetParent; }, kind); };
-  var tab = async function (lang) { await page.click('#m2-editwin button[data-lang="' + lang + '"]'); await page.waitForTimeout(700); };
-  var tick = async function (c, on) { var now = await page.$eval('#m2-editwin ' + c + ' input', function (i) { return i.checked; }); if (now !== on) { await page.click('#m2-editwin ' + c + ' input'); await page.waitForTimeout(700); } };
-  var make = async function (kind, x, y) { var b4 = await ids(); await page.click('#m2-editwin button[data-make="' + kind + '"]'); await page.mouse.click(x, y); await page.waitForTimeout(900); await page.keyboard.press('Escape'); return (await ids()).filter(function (z) { return b4.indexOf(z) < 0; })[0]; };
+  var tab = async function (lang) { await page.click('#m2-editwin button[data-lang="' + lang + '"]'); await settle(page, 700); };
+  var tick = async function (c, on) { var now = await page.$eval('#m2-editwin ' + c + ' input', function (i) { return i.checked; }); if (now !== on) { await page.click('#m2-editwin ' + c + ' input'); await settle(page, 700); } };
+  var make = async function (kind, x, y) { var b4 = await ids(); await page.click('#m2-editwin button[data-make="' + kind + '"]'); await page.mouse.click(x, y); await settle(page, 900); await page.keyboard.press('Escape'); return (await ids()).filter(function (z) { return b4.indexOf(z) < 0; })[0]; };
   var line = async function (kind, s, t) {
     var A = await rect(s), B = await rect(t), n0 = await arcs();
     await page.click('#m2-editwin button[data-make="' + kind + '"]');
     await page.mouse.move(A[0] + A[2] / 2, A[1] + A[3] / 2); await page.mouse.down(); await page.mouse.move(A[0] + A[2] / 2 + 8, A[1] + A[3] / 2 + 20, { steps: 4 });
-    await page.mouse.move(B[0] + B[2] / 2, B[1] + B[3] / 2, { steps: 12 }); await page.waitForTimeout(150); await page.mouse.up(); await page.waitForTimeout(1200);
+    await page.mouse.move(B[0] + B[2] / 2, B[1] + B[3] / 2, { steps: 12 }); await settle(page, 150); await page.mouse.up(); await settle(page, 1200);
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
     return (await arcs()) - n0;
   };
-  var clear = async function () { await page.focus('#m2-view'); await page.keyboard.press('Meta+a'); await page.keyboard.press('Delete'); await page.waitForTimeout(1500); await page.keyboard.press('Escape'); };
-  var key = async function (k) { await page.focus('#m2-view'); await page.keyboard.press(k); await page.waitForTimeout(1200); };
+  var clear = async function () { await page.focus('#m2-view'); await page.keyboard.press('Meta+a'); await page.keyboard.press('Delete'); await settle(page, 1500); await page.keyboard.press('Escape'); };
+  var key = async function (k) { await page.focus('#m2-view'); await page.keyboard.press(k); await settle(page, 1200); };
   var said = async function () { return (await MSG.list(page)).map(function (m) { return m.text; }).join(' | ') + ' ' + (await MSG.status(page)); };
   await page.goto(await mapAddr.url(url), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-palette'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="phenotype"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(2000);
+  await page.waitForSelector('#m2-editwin button[data-make="phenotype"]', { state: 'visible', timeout: 30000 }); await settle(page, 2000);
   await clear();
   // a Process Description map: two proteins and a process between them
   var m1 = await make('macromolecule', 860, 440), m2 = await make('macromolecule', 860, 640), p = await make('process', 1100, 440);
@@ -106,7 +107,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   // 22: a delay copied from the AF map and pasted into a Process Description one: undone
   var dl = await make('delay', 700, 540);
   ok('22: a delay drawn on an AF map', (await delays()) === 1);
-  var R = await rect(dl); await page.mouse.click(R[0] + R[2] / 2, R[1] + R[3] / 2); await page.waitForTimeout(500); await key('Meta+c');
+  var R = await rect(dl); await page.mouse.click(R[0] + R[2] / 2, R[1] + R[3] / 2); await settle(page, 500); await key('Meta+c');
   await clear(); await tab('pd');
   m1 = await make('macromolecule', 860, 440); p = await make('process', 1100, 440); await line('consumption', m1, p);
   ok('22: back on a PD map', (await lang()) === 'pd', await lang());

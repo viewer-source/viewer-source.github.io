@@ -17,6 +17,7 @@
 // On colour-glycolysis-sbgn (kept for tests), which breaks neither limit; 6 on circle-urea-cycle-sbgn and testing-glycolysis-sbgn. Nothing is saved (no token). No script error.
 //   node tests/work-within.js [base address] [viewer folder: its editor, renderers and page served in place of the site's] --data=<clone of the data repository>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var TIP = 'Set in Settings, Preferred environment';
@@ -49,7 +50,7 @@ var TIP = 'Set in Settings, Preferred environment';
   var id = await OM.resolve(page, base, 'colour-glycolysis-sbgn'); await OM.byAddress(page, base, id);
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && !!window.sbgn_edit; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && !!window.sbgn_edit; }, null, { timeout: 60000 }); await settle(page, 2500);
 
   var row = function (cls) { return page.evaluate(function (cls) {   // a row of the edit panel's Notation fold
     var e = document.querySelector('#m2-editwin ' + cls) || document.querySelector(cls), i = e && e.querySelector('input'), l = e && e.querySelector('label');
@@ -66,12 +67,12 @@ var TIP = 'Set in Settings, Preferred environment';
     v = { '': 'Default', sbgn: 'Strict SBGN', cdc: 'CellDesigner compatible', both: 'Strict SBGN' }[v];
     await page.evaluate(function (v) { var s = document.getElementById('m2-set-within'); s.value = v; s.dispatchEvent(new Event('change')); }, v);
     if (two) await page.evaluate(function () { var c = document.querySelector('#m2-setwin input[data-w="cdc"]'); if (!c.checked) c.click(); });
-    await page.waitForTimeout(800);
+    await settle(page, 800);
   };
   var back = async function () {};
-  var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(400);
+  var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await settle(page, 400);
     var m = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return [x.textContent.replace(/[⌘].*$|Ctrl\+.*$/, '').trim(), x.disabled]; }); });
-    await page.keyboard.press('Escape'); await page.waitForTimeout(200); return m; };
+    await page.keyboard.press('Escape'); await settle(page, 200); return m; };
   var has = function (m, label) { return m.some(function (q) { return q[0] === label; }); };   // offered: in the menu, greyed where this process's lines do not fit it
   // a process with one line in and one out, on screen; and a spot of the map window with nothing drawn under it
   var spots = await page.evaluate(function () {
@@ -116,7 +117,7 @@ var TIP = 'Set in Settings, Preferred environment';
 
   // 3. undone
   await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
-  await page.keyboard.press('Control+z'); await page.waitForTimeout(1000);
+  await page.keyboard.press('Control+z'); await settle(page, 1000);
   sg = await row('.m2-ed-psbgn');
   ok('undone: Environment Default again', (await kept('atlas-work-within')) == null && (await page.$eval('#m2-set-within', function (s) { return s.value; })) === 'Default');
   ok('undone: the panel’s Strict SBGN the map’s own again, unticked, in use', sg.shown && !sg.ticked && !sg.pale && sg.tip !== TIP, JSON.stringify(sg));
@@ -145,7 +146,7 @@ var TIP = 'Set in Settings, Preferred environment';
   var id6 = await OM.resolve(page, base, 'circle-urea-cycle-sbgn'); await OM.byAddress(page, base, id6);
   await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('<circle') >= 0; }, id6, { timeout: 60000 }).catch(function () {});
   if (!(await page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && n.text.indexOf('<circle') >= 0; }))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('<circle') >= 0; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('<circle') >= 0; }, null, { timeout: 60000 }); await settle(page, 2500);
   sg = await row('.m2-ed-psbgn');
   ok('6. a map with circles: Strict SBGN held, its hover saying it is not in force for what the map holds', sg.shown && sg.ticked && sg.pale && sg.tip.indexOf(TIP) === 0 && /Not in force for what this map already holds/.test(sg.tip), JSON.stringify(sg));
   var on6 = await page.evaluate(function () { var f = window.m2EditLimitOn; return { circles: f('sbgn', 'circles'), beads: f('sbgn', 'beads'), lines: f('sbgn', 'lines'), arcs: f('sbgn', 'arcs') }; });
@@ -159,7 +160,7 @@ var TIP = 'Set in Settings, Preferred environment';
   // the test set's glycolysis: a gate's stimulation onto an entity (reduced notation) and submap terminals (no tag in CellDesigner)
   await within('both');
   var id7 = await OM.resolve(page, base, 'testing-glycolysis-sbgn'); await OM.byAddress(page, base, id7);
-  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('<circle') < 0 && !!window.m2EditBreaks; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('<circle') < 0 && !!window.m2EditBreaks; }, null, { timeout: 60000 }); await settle(page, 2500);
   var br = await page.evaluate(function () { return window.m2EditBreaks(); });
   ok('6. the test set’s glycolysis breaks both limits', br.sbgn && br.cdc, JSON.stringify(br));
   sg = await row('.m2-ed-psbgn'); cc = await row('.m2-ed-pcdc');
@@ -170,18 +171,18 @@ var TIP = 'Set in Settings, Preferred environment';
   // 7. paste, a way in the menus do not check: the glycolysis copied whole, pasted into a map that keeps Strict SBGN: undone
   await within('');
   await page.mouse.click(700, 450); await page.keyboard.press('Escape');
-  await page.keyboard.press('Control+a'); await page.waitForTimeout(300); await page.keyboard.press('Control+c'); await page.waitForTimeout(500);
+  await page.keyboard.press('Control+a'); await settle(page, 300); await page.keyboard.press('Control+c'); await settle(page, 500);
   await within('sbgn');
   var id8 = await OM.resolve(page, base, 'colour-glycolysis-sbgn'); await OM.byAddress(page, base, id8);
-  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('style.bead') < 0 && window.m2EditBreaks && !window.m2EditBreaks().sbgn; }, null, { timeout: 60000 }); await page.waitForTimeout(2000);
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('style.bead') < 0 && window.m2EditBreaks && !window.m2EditBreaks().sbgn; }, null, { timeout: 60000 }); await settle(page, 2000);
   var tb = await text();
-  await page.mouse.move(700, 450); await page.keyboard.press('Control+v'); await page.waitForTimeout(2500);
+  await page.mouse.move(700, 450); await page.keyboard.press('Control+v'); await settle(page, 2500);
   var ta = await text(), br8 = await page.evaluate(function () { return window.m2EditBreaks(); });
   ok('7. the paste undone: the map as it was, Strict SBGN still kept', ta === tb && !br8.sbgn, JSON.stringify({ same: ta === tb, br: br8, lenB: tb.length, lenA: ta.length }));
   await within('');
-  await page.mouse.move(700, 450); await page.keyboard.press('Control+v'); await page.waitForTimeout(2500);
+  await page.mouse.move(700, 450); await page.keyboard.press('Control+v'); await settle(page, 2500);
   ok('7. the same paste with no limit: made (so the paste above was refused, not lost)', (await text()) !== tb);
-  await page.keyboard.press('Control+z'); await page.waitForTimeout(1500);
+  await page.keyboard.press('Control+z'); await settle(page, 1500);
   ok('7. undone: the map as it was', (await text()) === tb);
   await back();
   ok('no page errors', !errs.length, errs.join(' | '));

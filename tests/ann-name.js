@@ -4,6 +4,7 @@
 // name nothing; a molecule is never named by an identifier. Nothing is saved (no token). No script error.
 //   node tests/ann-name.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
@@ -22,18 +23,18 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin button[data-make="' + mark + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   };
   var place = async function (mark, x, y) {   // a glyph from the palette at an empty spot, its name box left empty
     var was = await ids();
-    await page.click('#m2-editwin button[data-make="' + mark + '"]'); await page.mouse.click(x, y); await page.waitForTimeout(800);
-    await page.keyboard.press('Escape'); await page.waitForTimeout(300); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    await page.click('#m2-editwin button[data-make="' + mark + '"]'); await page.mouse.click(x, y); await settle(page, 800);
+    await page.keyboard.press('Escape'); await settle(page, 300); await page.keyboard.press('Escape'); await settle(page, 300);
     return (await ids()).filter(function (i) { return was.indexOf(i) < 0; })[0];
   };
-  var pick = async function (id) { var p = await at(id); await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1]); await page.waitForTimeout(700); };
+  var pick = async function (id) { var p = await at(id); await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1]); await settle(page, 700); };
   var paste = async function (v) {
-    if (await page.$eval('.m2-ed-padd', function (r) { return r.hidden; })) { await page.click('.m2-ed-pplus'); await page.waitForTimeout(200); }
-    await page.fill('.m2-ed-pin', v); await page.press('.m2-ed-pin', 'Enter'); await page.waitForTimeout(1200);
+    if (await page.$eval('.m2-ed-padd', function (r) { return r.hidden; })) { await page.click('.m2-ed-pplus'); await settle(page, 200); }
+    await page.fill('.m2-ed-pin', v); await page.press('.m2-ed-pin', 'Enter'); await settle(page, 1200);
   };
   var formats = [
     { hash: 'test-glycolysis-sbgn', protein: 'macromolecule', molecule: 'simple chemical', name: function (t, id) { var g = new DOMParser().parseFromString(t, 'application/xml').querySelector('glyph[id="' + id + '"] > label'); return g ? g.getAttribute('text') : ''; } },
@@ -52,9 +53,9 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     var tn = await page.evaluate(function () { return window.m2EditNow().text; });
     await pick(p1); await paste('PDPK1');
     ok(f.hash + ': one symbol names it', (await nameOf(p1)) === 'PDPK1', await nameOf(p1));
-    await page.keyboard.press('Escape'); await page.mouse.click(700, 120); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200);
+    await page.keyboard.press('Escape'); await page.mouse.click(700, 120); await page.keyboard.press('Control+z'); await settle(page, 1200);
     ok(f.hash + ': one undo takes the symbol and the name back together', (await page.evaluate(function () { return window.m2EditNow().text; })) === tn);
-    await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1200);
+    await page.keyboard.press('Control+Shift+z'); await settle(page, 1200);
     await pick(p1); await paste('PDPK2P');
     ok(f.hash + ': a second symbol leaves the name', (await nameOf(p1)) === 'PDPK1', await nameOf(p1));
     var p2 = await place(f.protein, 1150, 820);

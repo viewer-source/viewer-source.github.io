@@ -14,6 +14,7 @@
 //   node tests/save-paths.js <base address> <clone of the site's data repository> [--local]
 // --local: the editor of the working tree routed into the live page, to check before a release.
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');   // BROWSER=webkit or firefox: the same test in another engine
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -33,19 +34,19 @@ function helpers(page) {
   h.edit = async function () {
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await settle(page, 1500);
   };
-  h.leave = async function () { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800); };
+  h.leave = async function () { await page.click('.m2-ri[data-win="list"]'); await settle(page, 800); };
   h.move = async function () {
     var before = await h.now();
     var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.left > 300 && r.top > 100 && r.right < 1380 && r.bottom < 880) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });
-    await page.keyboard.press('Escape'); await page.waitForTimeout(150);   // a second click on a selected node deselects it
-    await page.mouse.click(c[0], c[1]); await page.waitForTimeout(300);
-    for (var i = 0; i < 2; i++) { await page.keyboard.press('Shift+ArrowRight'); await page.waitForTimeout(120); }
-    await page.waitForTimeout(400);
+    await page.keyboard.press('Escape'); await settle(page, 150);   // a second click on a selected node deselects it
+    await page.mouse.click(c[0], c[1]); await settle(page, 300);
+    for (var i = 0; i < 2; i++) { await page.keyboard.press('Shift+ArrowRight'); await settle(page, 120); }
+    await settle(page, 400);
     if ((await h.now()) === before) console.log('note  a move changed nothing');
   };
-  h.open = async function () { await page.goto(await mapAddr.url(base + '#' + MAP), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500); };
+  h.open = async function () { await page.goto(await mapAddr.url(base + '#' + MAP), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 1500); };
   return h;
 }
 
@@ -86,13 +87,13 @@ async function github(b) {
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-token', 'test-token'); });
   await h.open(); await h.edit();
-  await h.move(); await page.waitForTimeout(5000);
+  await h.move(); await settle(page, 5000);
   var p = puts.length ? puts[0].path : null;
   ok('a move saved', puts.length === 1 && body[p] === (await h.now()), puts.length + ' ' + p);
 
   // another tab saved the same file: the branch moved, the file as last saved
   sha[p] = 'branch-moved';
-  await h.move(); var t2 = await h.now(); await page.waitForTimeout(6000);
+  await h.move(); var t2 = await h.now(); await settle(page, 6000);
   var after = puts.slice(1);
   ok('refused as changed, the file still ours: saved again on the new sha', after.length === 2 && after[0].sha !== 'branch-moved' && after[1].sha === 'branch-moved' && body[p] === t2,
     after.map(function (x) { return x.sha; }).join(','));
@@ -100,7 +101,7 @@ async function github(b) {
 
   // the kept drawing finds the browser's storage full: the save goes through all the same
   await page.evaluate(function () { window.__full = true; });
-  var n0 = puts.length; await h.move(); var t3 = await h.now(); await page.waitForTimeout(5000);
+  var n0 = puts.length; await h.move(); var t3 = await h.now(); await settle(page, 5000);
   ok('storage full for the kept drawing: the save goes through', puts.length === n0 + 1 && body[p] === t3);
   ok('and nothing said', !/Not saved/.test(await h.status()), await h.status());
   await page.evaluate(function () { window.__full = false; });
@@ -109,7 +110,7 @@ async function github(b) {
   // written over). a. Another item changed there (a comment added): joined silently, their change and the move both saved.
   var other = body[p].replace(/<\/graphml>\s*$/, '<!-- another person -->\n</graphml>\n');
   sha[p] = 'someone-else'; body[p] = other;
-  n0 = puts.length; await h.move(); var t4 = await h.now(); await page.waitForTimeout(4500);
+  n0 = puts.length; await h.move(); var t4 = await h.now(); await settle(page, 4500);
   var grey = async function () { var l = await page.$$eval('#m2-list > .m2-wait', function (l) { return l.filter(function (x) { return x.offsetParent && !x.hidden; }).map(function (x) { return x.textContent; }).join(' | '); }); return l || M.waiting(page); };   // the one shown
   ok('changed by someone else elsewhere in the file: their change not written over', /<!-- another person -->/.test(body[p] || ''));
   ok('and the move joined in', (body[p] || '').replace('<!-- another person -->\n', '').replace(/\n$/, '') === t4.replace('<!-- another person -->\n', '').replace(/\n$/, ''));
@@ -121,11 +122,11 @@ async function github(b) {
   var L2 = t2.split('\n'), L3 = t3.split('\n'), gi = L2.findIndex(function (l, i) { return /<y:Geometry /.test(l) && l !== L3[i]; });
   var BL = body[p].split('\n'), fi = gi + 1, mineFill = BL[fi]; BL[fi] = BL[fi].replace(/color="#[0-9A-Fa-f]{6}"/, 'color="#FFEEAA"'); var theirs = BL[fi];
   sha[p] = 'someone-else-2'; body[p] = BL.join('\n');
-  n0 = puts.length; await h.move(); var t4b = await h.now(); await page.waitForTimeout(4500);
+  n0 = puts.length; await h.move(); var t4b = await h.now(); await settle(page, 4500);
   var said = await grey(), BS = (body[p] || '').split('\n');
   ok('the same node changed by someone else: the reader\'s version of it saved', gi > 0 && /<y:Fill /.test(mineFill) && theirs !== mineFill && BS[fi] === mineFill && BS[gi] === t4b.split('\n')[gi], gi + ' ' + (BS[fi] || '').trim());
   ok('and said in the grey line, not in red', /also changed elsewhere\. Joined, yours kept where they differ\. The other version is in the map’s history/.test(said) && !/Not saved/.test(await h.status()), said + ' | ' + (await h.status()));
-  await h.move(); var t5 = await h.now(); await page.waitForTimeout(5000);
+  await h.move(); var t5 = await h.now(); await settle(page, 5000);
   ok('after it, editing saves as before', body[p] === t5, (puts.length - n0) + ' saves');
   ok('no script error', !errs.length, errs.join(' | '));
   await page.close();
@@ -151,12 +152,12 @@ async function folder(b) {
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); });
   await h.open(); await h.edit();
-  await h.move(); await page.waitForTimeout(2000);
-  await M.chooseFolder(page); await page.waitForTimeout(3000);
+  await h.move(); await settle(page, 2000);
+  await M.chooseFolder(page); await settle(page, 3000);
   var f = await files(), names = Object.keys(f), t1 = await h.now();
   ok('folder chosen: the map written there', names.length === 1 && f[names[0]] === t1, names.join(','));
   var nm = names[0];
-  await h.move(); await page.waitForTimeout(3000);
+  await h.move(); await settle(page, 3000);
   var t2 = await h.now(); f = await files();
   ok('the next move written into the same file', Object.keys(f).length === 1 && f[nm] === t2);
   var mark = t2.replace(/<\/graphml>\s*$/, '<!-- changed in yEd -->\n</graphml>\n');
@@ -164,13 +165,13 @@ async function folder(b) {
     return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps'); }).then(function (d) { return d.getFileHandle(a[0]); })
       .then(function (fh) { return fh.createWritable(); }).then(function (w) { return w.write(a[1]).then(function () { return w.close(); }); });
   }, [nm, mark]);
-  await page.waitForTimeout(1100);   // a later modification time
-  await h.move(); await page.waitForTimeout(3000);
+  await settle(page, 1100);   // a later modification time
+  await h.move(); await settle(page, 3000);
   var t3 = await h.now(), beside = nm.replace(/(\.[^.]+)$/, '-2$1'); f = await files();
   ok('a file changed by another program is not overwritten', f[nm] === mark);
   ok('the move written beside it', f[beside] === t3, Object.keys(f).join(','));
   await page.evaluate(function () { return navigator.storage.getDirectory().then(function (r) { return r.removeEntry('maps', { recursive: true }); }); });
-  await h.move(); await page.waitForTimeout(3000);
+  await h.move(); await settle(page, 3000);
   ok('the folder gone: said', /Not saved to the folder/.test(await h.status()), await h.status());
   ok('and the dot on the Edit button while it lasts', /Not saved to the folder/.test((await M.marks(page)).save || ''));
   ok('no script error', !errs.length, errs.join(' | '));
@@ -199,15 +200,15 @@ async function browser(b) {
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-keep-active', '{"ms":600000}'); });   // the bar's ten minutes reached (first-visit.js checks the count)
   await h.open(); await h.edit();
   var t0 = await h.now();
-  await h.move(); await page.waitForTimeout(2500);
+  await h.move(); await settle(page, 2500);
   var t1 = await h.now();
   ok('a move kept as a draft in this browser', (await draft()) === t1 && t1 !== t0);
-  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(2500);
+  await page.reload({ waitUntil: 'load' }); await settle(page, 2500);
   ok('after a reload the bar says the draft is kept here', await page.$eval('#m2-keepbar', function (e) { return !e.hidden && /kept in this browser only/.test(e.textContent); }).catch(function () { return false; }));
   if (!(await page.$('#m2-editwin:visible'))) await h.edit(); else await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 });
   ok('and editing goes on from it', (await h.now()) === t1);
   await page.evaluate(function () { window.__full = true; });
-  await h.move(); await page.waitForTimeout(2500);
+  await h.move(); await settle(page, 2500);
   ok('the store full: said', /Not kept in this browser/.test(await h.status()), await h.status());
   ok('the draft before it left as it was', (await draft()) === t1);
   await page.evaluate(function () { window.__full = false; });
@@ -216,7 +217,7 @@ async function browser(b) {
     localStorage.clear(); sessionStorage.clear();
     return new Promise(function (res) { var q = indexedDB.deleteDatabase('atlas-edit-drafts'); q.onsuccess = q.onerror = q.onblocked = function () { res(); }; });
   });
-  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(2500);
+  await page.reload({ waitUntil: 'load' }); await settle(page, 2500);
   ok("the site's data cleared: no draft shown, no bar", await page.$eval('#m2-keepbar', function (e) { return e.hidden; }).catch(function () { return true; }));
   await h.edit();
   ok("and editing starts from the site's map", (await h.now()) === t0);

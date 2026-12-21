@@ -3,6 +3,7 @@
 // tests/spaces.js, with 80 more maps above the working map so the list scrolls; the Edit window on the right.
 //   node tests/tab-row.js [base address]   (PAGE=<built page>: served in place of the site's root page)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), crypto = require('crypto');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], fs = require('fs'), path = require('path');
@@ -78,23 +79,23 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
     return page;
   };
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
-  var load = async function (page, h) { await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + (h ? '#' + h : '')), { waitUntil: 'load' }); await page.waitForTimeout(6000); };   // a full load each time: an address differing by its # alone would not reload the page
+  var load = async function (page, h) { await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + (h ? '#' + h : '')), { waitUntil: 'load' }); await settle(page, 6000); };   // a full load each time: an address differing by its # alone would not reload the page
   var row = async function (page, id) { await list(page); return page.$('#m2-list .m2-map[data-id="' + id + '"]'); };
   var menuOf = async function (page, id) {
     var x = await row(page, id); if (!x) return ['(no row)'];
-    await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300);
+    await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300);
     var l = await page.$$eval('.m2-cx[role="menu"] > *', function (l) { return l.map(function (x) { return x.tagName === 'BUTTON' ? x.textContent.trim() : x.classList.contains('m2-cx-sub') ? x.firstChild.textContent.trim() : '|'; }); });
-    await page.keyboard.press('Escape'); await page.waitForTimeout(200); return l;
+    await page.keyboard.press('Escape'); await settle(page, 200); return l;
   };
   var pick = async function (page, id, item) {
-    var x = await row(page, id); await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300);
+    var x = await row(page, id); await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300);
     var bs = await page.$$('.m2-cx[role="menu"] > button');
     for (var i = 0; i < bs.length; i++) if ((await bs[i].textContent()).trim() === item) { await bs[i].click(); return true; }
     await page.keyboard.press('Escape'); return false;
   };
   var count = function (page, id) { return page.$$eval('#m2-list .m2-map', function (l, id) { return l.filter(function (x) { return x.dataset.id === id; }).length; }, id); };
   var sw = function (page) { return page.$$eval('#m2-list .m2-spaces button', function (l) { return l.map(function (x) { return x.textContent + (x.getAttribute('aria-pressed') === 'true' ? '*' : ''); }).join(' '); }); };
-  var edOn = async function (page) { await page.waitForFunction(function () { return !!document.querySelector('.m2-editing'); }, null, { timeout: 15000 }).catch(function () {}); await page.waitForTimeout(1000); };   // E: editing once the editor has the map
+  var edOn = async function (page) { await page.waitForFunction(function () { return !!document.querySelector('.m2-editing'); }, null, { timeout: 15000 }).catch(function () {}); await settle(page, 1000); };   // E: editing once the editor has the map
   var on = function (page) { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; }); };
   var exts = function (page) { return page.$$eval('#m2-list .m2-map', function (l) { return l.filter(function (r) { return !r.querySelector('.m2-fx'); }).length; }); };   // rows without their extension
   var marks = function (page) { return page.$$eval('#m2-list .m2-map .m2-draft', function (l) { return l.length; }); };
@@ -111,7 +112,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
 
   for (var i = 0; i < 80; i++) { D.files['maps/fill-' + i + '.xml'] = text; D.files['maps/fill-' + i + '.md'] = '---\ntitle: "Filler ' + i + '"\ntopic: "Filler ' + i + '"\ngroup: "Fill"\norder: ' + i + '\n---\nText.\n'; }
   D.files['maps/' + ID + '.md'] = D.files['maps/' + ID + '.md'].replace('group: "Space test"', 'group: "Zz test"'); commit('fill');
-  var tab = async function (page, name) { await page.click('#m2-list .m2-spaces button:has-text("' + name + '")'); await page.waitForTimeout(3000); };
+  var tab = async function (page, name) { await page.click('#m2-list .m2-spaces button:has-text("' + name + '")'); await settle(page, 3000); };
   var seen = function (page) { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); if (!c || !c.offsetParent) return false; var r = c.getBoundingClientRect(), lr = c.closest('#m2-list').getBoundingClientRect(); return r.top >= lr.top && r.bottom <= lr.bottom; }); };
   var page = await mk(true);
   await load(page, ID2); await tab(page, 'GitHub'); await load(page, 'fill-0');
@@ -119,7 +120,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
   await tab(page, 'GitHub');
   ok('editing a Website map, then GitHub: its working map\'s row lit and in sight', (await on(page)) === ID && await seen(page), await on(page));
-  await tab(page, 'Website'); await page.keyboard.press('e'); await page.waitForTimeout(2000);
+  await tab(page, 'Website'); await page.keyboard.press('e'); await settle(page, 2000);
   await tab(page, 'GitHub');
   ok('not editing, a Website map, then GitHub: the row lit and in sight', !!(await on(page)) && await seen(page), await on(page));
   ok('no script error', !errs.length, errs.join(' | '));

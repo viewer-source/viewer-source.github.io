@@ -8,6 +8,7 @@
 // It lists and exits 0; with --check it exits 1 on any question answered differently: since drawing and dragging ask the
 // table (plan 3 step 6, item 6) every question should agree, and tests/run-browser.sh runs it so.
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
@@ -24,19 +25,19 @@ var url = args[0] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', lo
   page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
   var ids = function () { return page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); }); };
   var rect = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }); };
-  var make = async function (kind, x, y) { var b4 = await ids(); await page.click('#m2-editwin button[data-make="' + kind + '"]'); await page.mouse.click(x, y); await page.waitForTimeout(900); await page.keyboard.press('Escape'); return (await ids()).filter(function (z) { return b4.indexOf(z) < 0; })[0]; };
+  var make = async function (kind, x, y) { var b4 = await ids(); await page.click('#m2-editwin button[data-make="' + kind + '"]'); await page.mouse.click(x, y); await settle(page, 900); await page.keyboard.press('Escape'); return (await ids()).filter(function (z) { return b4.indexOf(z) < 0; })[0]; };
   var line = async function (kind, s, t) {
     var A = await rect(s), B = await rect(t);
     await page.click('#m2-editwin button[data-make="' + kind + '"]');
     await page.mouse.move(A[0] + A[2] / 2, A[1] + A[3] / 2); await page.mouse.down(); await page.mouse.move(A[0] + A[2] / 2 + 8, A[1] + A[3] / 2 + 20, { steps: 4 });
-    await page.mouse.move(B[0] + B[2] / 2, B[1] + B[3] / 2, { steps: 12 }); await page.waitForTimeout(150); await page.mouse.up(); await page.waitForTimeout(1000);
+    await page.mouse.move(B[0] + B[2] / 2, B[1] + B[3] / 2, { steps: 12 }); await settle(page, 150); await page.mouse.up(); await settle(page, 1000);
     await page.keyboard.press('Escape');
   };
   await page.goto(await mapAddr.url(url), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="submap"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(2000);
+  await page.waitForSelector('#m2-editwin button[data-make="submap"]', { state: 'visible', timeout: 30000 }); await settle(page, 2000);
   var K = ['macromolecule', 'simple chemical', 'nucleic acid feature ct:gene', 'perturbing agent', 'source and sink', 'process', 'phenotype',
            'submap', 'tag', 'and', 'not', 'equivalence', 'macromolecule', 'process'], N = [];
   for (var i = 0; i < K.length; i++) N.push(await make(K[i], 840 + (i % 4) * 140, 390 + Math.floor(i / 4) * 125));

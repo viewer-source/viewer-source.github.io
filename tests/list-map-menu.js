@@ -18,6 +18,7 @@
 //   No script error, no dialog.
 //   node tests/list-map-menu.js [base address] [--local]   (--local: the working tree's editor routed in)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -39,30 +40,30 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     o.list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
     o.load = async function (h) {
       await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' });
-      await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); await o.list();
+      await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000); await o.list();
     };
     o.menuOf = async function (sel) {   // the menu's lines: names, '|' for a line
-      await o.list(); await page.click(sel, { button: 'right' }); await page.waitForTimeout(300);
+      await o.list(); await page.click(sel, { button: 'right' }); await settle(page, 300);
       var l = await page.$$eval('.m2-cx[role="menu"] > *', function (l) { return l.map(function (x) { return x.tagName === 'BUTTON' ? x.textContent.trim() : x.classList.contains('m2-cx-sub') ? x.firstChild.textContent.trim() : '|'; }); });
-      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+      await page.keyboard.press('Escape'); await settle(page, 200);
       return l;
     };
-    o.menu = async function (sel, item) { await o.list(); await page.click(sel, { button: 'right' }); await page.waitForTimeout(300); await page.click('.m2-cx button:text-is("' + item + '")'); await page.waitForTimeout(2000); };
+    o.menu = async function (sel, item) { await o.list(); await page.click(sel, { button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 2000); };
     o.ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
     o.row = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { return [x.querySelector('.m2-name').textContent, x.dataset.group || '']; }).catch(function () { return null; }); };
     o.hash = function () { return page.evaluate(function () { return decodeURIComponent(location.hash.slice(1)); }); };
-    o.toList = async function () { await page.keyboard.press('Escape'); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800); if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="edit"]').catch(function () {}); await page.waitForTimeout(800); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800); } await o.list(); };
+    o.toList = async function () { await page.keyboard.press('Escape'); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800); if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="edit"]').catch(function () {}); await settle(page, 800); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800); } await o.list(); };
     o.drag = async function (id, onto) {   // a map pressed on its name and dropped on the upper part of another map's row
       await page.$eval('#m2-list', function (x) { x.scrollTop = 0; });
       var src = await page.$('#m2-list .m2-map[data-id="' + id + '"] .m2-name'); await src.scrollIntoViewIfNeeded();
       var s = await src.boundingBox(), t = await (await page.$('#m2-list .m2-map[data-id="' + onto + '"]')).boundingBox();
       if (!t || t.y < 0 || t.y > 880) { var d = await page.$('#m2-list .m2-map[data-id="' + onto + '"]'); await d.scrollIntoViewIfNeeded(); t = await d.boundingBox(); s = await (await page.$('#m2-list .m2-map[data-id="' + id + '"] .m2-name')).boundingBox(); }
       if (s.y < 0 || s.y + s.height > 880) {   // the source past the window's edge (a long list): the list scrolled to bring it up, both measured again
-        await page.$eval('#m2-list', function (x, d) { x.scrollTop += d; }, Math.round(s.y - 700)); await page.waitForTimeout(200);
+        await page.$eval('#m2-list', function (x, d) { x.scrollTop += d; }, Math.round(s.y - 700)); await settle(page, 200);
         s = await (await page.$('#m2-list .m2-map[data-id="' + id + '"] .m2-name')).boundingBox(); t = await (await page.$('#m2-list .m2-map[data-id="' + onto + '"]')).boundingBox();
       }
       await page.mouse.move(s.x + 5, s.y + s.height / 2); await page.mouse.down();
-      await page.mouse.move(s.x + 5, t.y + t.height * 0.3, { steps: 12 }); await page.mouse.up(); await page.waitForTimeout(2000);
+      await page.mouse.move(s.x + 5, t.y + t.height * 0.3, { steps: 12 }); await page.mouse.up(); await settle(page, 2000);
     };
     return o;
   };
@@ -109,7 +110,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     if (MX.indexOf('Make a copy') < 0) continue;
     await page.keyboard.press('Escape');
     await o.menu('#m2-list .m2-map[data-id="' + ex[0] + '"]', 'Make a copy');
-    await page.waitForTimeout(3000);
+    await settle(page, 3000);
     var cx = await o.hash(); I = await o.ids();
     ok('3b. ' + ex[0] + ' copied: Copy of <its name>, opened, right under it', cx !== ex[0] && ((await o.row(cx)) || [])[0] === 'Copy of ' + row[0] && I.indexOf(cx) === I.indexOf(ex[0]) + 1, cx + ' ' + JSON.stringify(await o.row(cx)));
     var tx = await page.evaluate(function (id) { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onerror = function () { res(null); }; q.onsuccess = function () { try { var g = q.result.transaction('mine').objectStore('mine').getAll(); g.onsuccess = function () { var r = g.result.filter(function (x) { return x.id === id; })[0]; res(r ? String(r.text || '').slice(0, 400) : null); }; g.onerror = function () { res(null); }; } catch (e) { res('err ' + e.message); } }; }); }, cx);
@@ -129,7 +130,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var mover = free.filter(function (x) { return x[1] && x[1] !== g0; })[1] || free.filter(function (x) { return x[1] !== g0; })[0];
   await o.drag(mover[0], S[0][0]);
   ok('5. site map dragged into ' + g0, ((await o.row(mover[0])) || [])[1] === g0, mover[1] + ' -> ' + JSON.stringify(await o.row(mover[0])));
-  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(4000); await o.list();
+  await page.reload({ waitUntil: 'load' }); await settle(page, 4000); await o.list();
   ok('4. after a reload: still in ' + tgt[1], ((await o.row(a)) || [])[1] === tgt[1], JSON.stringify(await o.row(a)));
   ok('5. after a reload: still in ' + g0, ((await o.row(mover[0])) || [])[1] === g0, JSON.stringify(await o.row(mover[0])));
   // 5b. a published copy moved the same way, with no token: kept in this browser
@@ -140,7 +141,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   if (pm && pt) {
     await o.drag(pm[0], pt[0]);
     ok('5b. published copy dragged into ' + pt[1], ((await o.row(pm[0])) || [])[1] === pt[1], pm[1] + ' -> ' + JSON.stringify(await o.row(pm[0])));
-    await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(4000); await o.list();
+    await page.reload({ waitUntil: 'load' }); await settle(page, 4000); await o.list();
     ok('5b. after a reload: still in ' + pt[1], ((await o.row(pm[0])) || [])[1] === pt[1], JSON.stringify(await o.row(pm[0])));
   }
   await page.context().close();
@@ -172,12 +173,12 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // two site maps with a page (held by the script's repository), of different groups
   var p1 = S.filter(function (x) { return /-graphml$/.test(x[0]) && x[1]; })[0], p2 = S.filter(function (x) { return x[1] && x[1] !== p1[1] && !/^(SBGN samples|SBML|CellDesigner samples)/.test(x[1]); })[0];   // not the example groups (published/), which take no page
   [p1, p2].forEach(function (x) { files['maps/' + x[0] + '.md'] = '---\ntitle: "' + x[2] + '"\ntopic: "' + x[2] + '"\ngroup: "' + x[1] + '"\norder: 5\n---\nIts text.\n'; });
-  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(4000); await o.list();
+  await page.reload({ waitUntil: 'load' }); await settle(page, 4000); await o.list();
   M = await o.menuOf('#m2-list .m2-map[data-id="' + p1[0] + '"]');
   ok('6. site map with a token: Rename map, Cut, Copy, Make a copy first', M.slice(0, 4).join() === 'Rename map,Cut,Copy,Make a copy', M.join(' / '));
   ok('6. Delete map the last line, under a line of its own', M[M.length - 1] === 'Delete map' && M[M.length - 2] === '|', M.join(' / '));
   puts = [];
-  await o.drag(p1[0], p2[0]); await page.waitForTimeout(2000);
+  await o.drag(p1[0], p2[0]); await settle(page, 2000);
   var g7 = (files['maps/' + p1[0] + '.md'].match(/^group: "(.*)"$/m) || [])[1];
   ok('7. dragged into ' + p2[1] + ': in that group in the list', ((await o.row(p1[0])) || [])[1] === p2[1], JSON.stringify(await o.row(p1[0])));
   ok('7. and its page written with that group', puts.indexOf('maps/' + p1[0] + '.md') >= 0 && g7 === p2[1], puts.join() + ' group ' + g7);

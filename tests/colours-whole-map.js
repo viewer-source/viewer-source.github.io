@@ -4,6 +4,7 @@
 // one undo takes a choice back. Read from the editor's drawing (the role classes c-<role>). Nothing is saved (no token).
 //   node tests/colours-whole-map.js [base address] [viewer folder: its editor served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var chromium = require('playwright').chromium, fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
@@ -20,7 +21,7 @@ async function run(b, map, kind, protein, link) {
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-map-choices'); });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(2000);
+  await page.waitForSelector('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd', { state: 'visible', timeout: 30000 }); await settle(page, 2000);
   var fills = function () { return page.evaluate(function () {
     var d = new DOMParser().parseFromString(window.m2EditNow().svg, 'image/svg+xml'), o = {};
     Array.from(d.querySelectorAll('[class]')).forEach(function (e) { var m = /\bc-(\w+)/.exec(e.getAttribute('class')); if (m && e.getAttribute('fill')) (o[m[1]] = o[m[1]] || []).push(e.getAttribute('fill').toLowerCase()); });
@@ -32,7 +33,7 @@ async function run(b, map, kind, protein, link) {
     return o;
   }); };
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
-  var pick = async function (name) { await page.click('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd'); await page.waitForTimeout(200); await page.click('body > .m2-ed-pdl button:has-text("' + name + '")'); await page.waitForTimeout(2500); };
+  var pick = async function (name) { await page.click('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd'); await settle(page, 200); await page.click('body > .m2-ed-pdl button:has-text("' + name + '")'); await settle(page, 2500); };
   var t0 = await text(), f0 = await fills();
   ok(kind + ': proteins drawn', (f0.protein || []).length > 5, JSON.stringify(Object.keys(f0)));
   await pick('Mist and sage'); var f = await fills();
@@ -41,7 +42,7 @@ async function run(b, map, kind, protein, link) {
   var sd = await strokes(); delete sd['#dfdbce'];   // a CellDesigner compartment's lines drawn in its Default paint
   ok(kind + ': Default, every line and border black', Object.keys(sd).length === 0, JSON.stringify(sd));
   ok(kind + ': the file changed', (await text()) !== t0);
-  await page.keyboard.press('Control+z'); await page.waitForTimeout(2500);
+  await page.keyboard.press('Control+z'); await settle(page, 2500);
   ok(kind + ': one undo, the file as it was', (await text()) === t0);
   await pick('No colours'); f = await fills();
   var all = [].concat(f.protein, f.metabolite || [], f.complex || []);
@@ -55,13 +56,13 @@ async function run(b, map, kind, protein, link) {
   var ids = async function () { return page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); }); };
   var at = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); };
   var made = [];
-  for (var q = 0; q < 2; q++) { var b4 = await ids(); await page.click('#m2-editwin button[data-make="' + protein + '"]'); await page.mouse.click(1150 + q * 180, 820); await page.waitForTimeout(900); await page.keyboard.press('Escape'); made.push((await ids()).filter(function (x) { return b4.indexOf(x) < 0; })[0]); }
+  for (var q = 0; q < 2; q++) { var b4 = await ids(); await page.click('#m2-editwin button[data-make="' + protein + '"]'); await page.mouse.click(1150 + q * 180, 820); await settle(page, 900); await page.keyboard.press('Escape'); made.push((await ids()).filter(function (x) { return b4.indexOf(x) < 0; })[0]); }
   var A = await at(made[0]), B = await at(made[1]);
   await page.click('#m2-editwin button[data-make="' + link + '"]');
-  await page.mouse.move(A[0], A[1]); await page.mouse.down(); await page.mouse.move(A[0] + 8, A[1] + 25, { steps: 4 }); await page.mouse.move(B[0], B[1], { steps: 8 }); await page.waitForTimeout(150); await page.mouse.up(); await page.waitForTimeout(1500);
+  await page.mouse.move(A[0], A[1]); await page.mouse.down(); await page.mouse.move(A[0] + 8, A[1] + 25, { steps: 4 }); await page.mouse.move(B[0], B[1], { steps: 8 }); await settle(page, 150); await page.mouse.up(); await settle(page, 1500);
   var sk2 = await strokes(), fresh = Object.keys(sk2).filter(function (c) { return !sk[c]; });
   ok(kind + ': a new line under Confetti a colour of its own', fresh.length >= 1, fresh.join(' '));
-  await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await settle(page, 300);
   var t1 = await text(); await pick('Original'); var fo = await fills(), had = new Set(fo.protein);
   ok(kind + ': Original puts back the map\u2019s own colours', (await text()) !== t1 && f0.protein.every(function (x) { return had.has(x); }), Array.from(new Set(f0.protein)).filter(function (x) { return !had.has(x); }).join(' '));
   ok(kind + ': no script error', errs.length === 0, errs.join(' | '));

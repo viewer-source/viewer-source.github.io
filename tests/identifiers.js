@@ -9,6 +9,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/identifiers.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
@@ -33,23 +34,23 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin button[data-make="' + mark + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   };
   var nodeAt = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); };
   var lineAt = function (id) { return page.evaluate(function (id) {
     var all = []; document.querySelectorAll('#m2-img [data-e="' + id + '"]').forEach(function (g) { all.push(g); g.querySelectorAll('*').forEach(function (c) { all.push(c); }); });
     var q = all.filter(function (x) { return x.getTotalLength; }).sort(function (u, v) { return v.getTotalLength() - u.getTotalLength(); })[0], pt = q.getPointAtLength(q.getTotalLength() / 2), m = q.getScreenCTM();
     return [m.a * pt.x + m.c * pt.y + m.e, m.b * pt.x + m.d * pt.y + m.f]; }, id); };
-  var click = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(700); };
-  var rows = async function () { var m = await page.$('.m2-ed-pmore'); if (m && (await m.getAttribute('aria-expanded')) === 'false') { await m.click(); await page.waitForTimeout(300); } return rows0(); };   // a folded list opened first
+  var click = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click(P[0], P[1]); await settle(page, 700); };
+  var rows = async function () { var m = await page.$('.m2-ed-pmore'); if (m && (await m.getAttribute('aria-expanded')) === 'false') { await m.click(); await settle(page, 300); } return rows0(); };   // a folded list opened first
   var rows0 = function () { return page.$$eval('.m2-ed-prefs', function (l) {
     var t = l[0]; if (!t || t.hidden || t.closest('[hidden]')) return null;
     return { title: t.querySelector('.m2-ed-prefh th[colspan]').firstChild.textContent, items: Array.from(t.querySelectorAll('.m2-ed-prefl tr')).map(function (r) { return r.querySelector('th').textContent + ' ' + r.querySelector('.m2-ed-ppicname').textContent + (r.querySelector('.m2-ed-px') ? ' x' : ''); }),
       say: (function () { var l = window.m2Messages ? window.m2Messages.list() : []; return l.length ? l[l.length - 1].text : ''; })(), box: t.querySelector('.m2-ed-pin').value }; }); };
-  var plus = async function () { if (await page.$eval('.m2-ed-padd', function (r) { return r.hidden; })) { await page.click('.m2-ed-pplus'); await page.waitForTimeout(200); } };   // the row to add opened by the + by the heading
-  var paste = async function (v) { await plus(); await page.fill('.m2-ed-pin', v); await page.press('.m2-ed-pin', 'Enter'); await page.waitForTimeout(1200); };
-  var cross = async function (k) { await page.click('.m2-ed-px[data-key="' + k + '"]'); await page.waitForTimeout(1200); };
-  var undo = async function () { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); };   // no click: Properties stays open after an undo, a click there could land in a field
+  var plus = async function () { if (await page.$eval('.m2-ed-padd', function (r) { return r.hidden; })) { await page.click('.m2-ed-pplus'); await settle(page, 200); } };   // the row to add opened by the + by the heading
+  var paste = async function (v) { await plus(); await page.fill('.m2-ed-pin', v); await page.press('.m2-ed-pin', 'Enter'); await settle(page, 1200); };
+  var cross = async function (k) { await page.click('.m2-ed-px[data-key="' + k + '"]'); await settle(page, 1200); };
+  var undo = async function () { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await settle(page, 1200); };   // no click: Properties stays open after an undo, a click there could land in a field
   var es = function () { return page.$$eval('#m2-img [data-e]', function (l) { return Array.from(new Set(l.map(function (x) { return x.getAttribute('data-e'); }))); }); };
   var glyphs = function (t, cls) { var re = new RegExp('<(?:\\w+:)?glyph\\b[^>]*class="' + cls + '"[^>]*>', 'g'); return (t.match(re) || []).map(function (g) { return /\bid="([^"]+)"/.exec(g)[1]; }); };
   var shown = function (id) { return page.$('#m2-img [data-n="' + id + '"]').then(function (h) { return !!h; }); };
@@ -82,34 +83,35 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   var name0 = await page.evaluate(function (id) { var g = new DOMParser().parseFromString(window.m2EditNow().text, 'application/xml').querySelector('glyph[id="' + id + '"] > label'); return g ? g.getAttribute('text') : ''; }, mac);
   var rowNow = function () { return page.$eval('.m2-ed-padd', function (r) { var f = r.querySelector('.m2-ed-pin'); return (r.hidden ? 'closed' : 'open') + (document.activeElement === f ? ' focus' : '') + ' ' + r.querySelector('.m2-ed-pdb').value; }); };
   ok(mac + ': no row to add until +', (await rowNow()).indexOf('closed') === 0, await rowNow());
-  await page.click('.m2-ed-pplus'); await page.waitForTimeout(200);
+  await page.click('.m2-ed-pplus'); await settle(page, 200);
   ok(mac + ': + opens the row, the cursor in the box, HGNC symbol chosen', (await rowNow()) === 'open focus hgnc.symbol', await rowNow());
-  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  await page.keyboard.press('Escape'); await settle(page, 200);
   ok(mac + ': Esc closes it', (await rowNow()).indexOf('closed') === 0, await rowNow());
-  await page.click('.m2-ed-pplus'); await page.waitForTimeout(200); await page.mouse.click(10, 880); await page.waitForTimeout(300);
+  await page.click('.m2-ed-pplus'); await settle(page, 200); await page.mouse.click(10, 880); await settle(page, 300);
   await click(await nodeAt(mac));
   ok(mac + ': a click away from the empty row closes it', (await rowNow()).indexOf('closed') === 0, await rowNow());
   await paste('ALDOA');
   var t2 = await now();
   ok(mac + ': a plain symbol added as HGNC symbol, the row closed', (await rowNow()).indexOf('closed') === 0 && /identifiers\.org\/hgnc\.symbol:ALDOA"/.test(t2), await rowNow());
   ok(mac + ': a name already there kept', (await page.evaluate(function (id) { var g = new DOMParser().parseFromString(window.m2EditNow().text, 'application/xml').querySelector('glyph[id="' + id + '"] > label'); return g ? g.getAttribute('text') : ''; }, mac)) === name0);
-  await page.click('.m2-ed-pplus'); await page.waitForTimeout(200);
+  await page.click('.m2-ed-pplus'); await settle(page, 200);
   ok(mac + ': + again keeps HGNC symbol (a family: its members have both)', (await rowNow()) === 'open focus hgnc.symbol', await rowNow());
   await page.keyboard.press('Escape');
-  await plus(); await page.selectOption('.m2-ed-pdb', 'uniprot'); await page.fill('.m2-ed-pin', '8816'); await page.press('.m2-ed-pin', 'Enter'); await page.waitForTimeout(1200);
+  await plus(); await page.selectOption('.m2-ed-pdb', 'uniprot'); await page.fill('.m2-ed-pin', '8816'); await page.press('.m2-ed-pin', 'Enter'); await settle(page, 1200);
   R = await rows();
   ok(mac + ': an HGNC number not read, the symbol asked for', R && /Not read: 8816 \(UniProt is/.test(R.say) && (await now()) === t2, JSON.stringify(R));
-  await page.fill('.m2-ed-pin', 'PDPK1'); await page.press('.m2-ed-pin', 'Enter'); await page.waitForTimeout(1200);
+  await page.fill('.m2-ed-pin', 'PDPK1'); await page.press('.m2-ed-pin', 'Enter'); await settle(page, 1200);
+  await page.waitForTimeout(250);   // time must pass: the box left within 200 ms of an Enter is taken as that Enter's (editor/src/create.js, enterAt), so the database chosen next is read apart
   R = await rows();
   ok(mac + ': a symbol with UniProt chosen not read, said to fit HGNC symbol', R && /PDPK1 looks like HGNC symbol: choose it in the list/.test(R.say) && R.box === 'PDPK1' && (await now()) === t2, JSON.stringify(R));
-  await page.selectOption('.m2-ed-pdb', 'hgnc.symbol'); await page.waitForTimeout(300);
+  await page.selectOption('.m2-ed-pdb', 'hgnc.symbol'); await settle(page, 300);
   ok(mac + ': choosing HGNC symbol puts the cursor back in the box', await page.$eval('.m2-ed-pin', function (f) { return document.activeElement === f; }));
-  await page.press('.m2-ed-pin', 'Enter'); await page.waitForTimeout(1200);
+  await page.press('.m2-ed-pin', 'Enter'); await settle(page, 1200);
   R = await rows();
   ok(mac + ': Enter adds it as HGNC symbol', R && /1 added/.test(R.say) && R.box === '' && /identifiers\.org\/hgnc\.symbol:PDPK1"/.test(await now()), JSON.stringify(R));
-  await plus(); await page.selectOption('.m2-ed-pdb', 'uniprot'); await page.fill('.m2-ed-pin', 'P31749'); await page.focus('.m2-ed-pdb'); await page.waitForTimeout(600);
+  await plus(); await page.selectOption('.m2-ed-pdb', 'uniprot'); await page.fill('.m2-ed-pin', 'P31749'); await page.focus('.m2-ed-pdb'); await settle(page, 600);
   ok(mac + ': leaving the box for the list adds nothing', (await page.$eval('.m2-ed-pin', function (f) { return f.value; })) === 'P31749' && !/P31749/.test(await now()));
-  await page.press('.m2-ed-pin', 'Enter'); await page.waitForTimeout(1200);
+  await page.press('.m2-ed-pin', 'Enter'); await settle(page, 1200);
   ok(mac + ': Enter adds it as UniProt', /identifiers\.org\/uniprot:P31749/.test(await now()));
   await paste('uniprot:P53396');
   R = await rows();
@@ -167,10 +169,10 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     await plus();
     var top = await page.evaluate(function () { var h = document.querySelector('.m2-ed-prefh tr').getBoundingClientRect(), r = document.querySelector('.m2-ed-padd').getBoundingClientRect(), l = document.querySelector('.m2-ed-prefl tr').getBoundingClientRect(); return h.bottom <= r.top + 0.5 && r.bottom <= l.top + 0.5; });
     ok('the row to add right under the heading, the list under it', top);
-    await page.selectOption('.m2-ed-pdb', 'uniprot'); await page.fill('.m2-ed-pin', 'Q15118'); await page.press('.m2-ed-pin', 'Enter'); await page.waitForTimeout(400);
+    await page.selectOption('.m2-ed-pdb', 'uniprot'); await page.fill('.m2-ed-pin', 'Q15118'); await page.press('.m2-ed-pin', 'Enter'); await settle(page, 400);
     var landed = await page.evaluate(function () { var l = Array.from(document.querySelectorAll('.m2-ed-prefl tr')), n = l.filter(function (r) { return r.classList.contains('m2-ed-pnew'); }); return { all: l.length, open: document.querySelector('.m2-ed-pmore') ? document.querySelector('.m2-ed-pmore').getAttribute('aria-expanded') : 'none', fresh: n.map(function (r) { return r.querySelector('.m2-ed-ppicname').textContent; }), shade: n[0] ? getComputedStyle(n[0].querySelector('td')).backgroundColor : '' }; });
     ok('the UniProt added: the list open in full, its row shaded where it landed', landed.fresh.join() === 'Q15118' && landed.all >= 2 && landed.open === 'true' && !/rgba\(0, 0, 0, 0\)|transparent/.test(landed.shade), JSON.stringify(landed));
-    await page.waitForTimeout(2500);
+    await settle(page, 2500);
     ok('the shade fades after a moment', await page.$eval('.m2-ed-pnew > td', function (c) { return /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(c).backgroundColor); }));
     await undo();
     await cross(sym[1]);

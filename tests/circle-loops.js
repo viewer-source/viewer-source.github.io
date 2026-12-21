@@ -18,6 +18,7 @@
 //   node tests/circle-loops.js [base address] [viewer folder] --data=<clone of the site's data repository> [--no-preview]
 // --no-preview: the lit loop not checked (a local run whose page, atlas-app.html, is the live one from before the preview)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1], noPreview = process.argv.indexOf('--no-preview') >= 0;
 var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7), DIR = path.join(data, 'test-maps', 'circles-forgiving');
@@ -65,7 +66,7 @@ var CASES = [
   }
   var now = function () { return page.evaluate(function () { return window.m2EditNow().ed; }); };
   var circles = function () { return page.evaluate(function () { return window.m2EditCircles ? window.m2EditCircles() : null; }); };
-  var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
+  var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await settle(page, 1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var opened = '';
   var open = async function (name) {
@@ -74,32 +75,32 @@ var CASES = [
     await OM.byAddress(page, base, id);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await settle(page, 2500);
     opened = name;
   };
   var select = async function (ids, all) {
-    await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(300);
-    if (all) { await page.keyboard.press('Control+a'); await page.waitForTimeout(500); return; }
+    await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await settle(page, 300);
+    if (all) { await page.keyboard.press('Control+a'); await settle(page, 500); return; }
     var rects = function () { return page.evaluate(function (ids) { return ids.map(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }); }, ids); };
     var out = function (R) { return R.some(function (r) { return r[0] < 300 || r[1] < 80 || r[2] > 1340 || r[3] > 860; }); };
     for (var z = 0; z < 12; z++) {   // every glyph in view and large enough to click (the glucose map's steps are a few pixels at first)
       var R = await rects();
-      if (out(R)) { await page.mouse.move(800, 100); await page.keyboard.down('Control'); await page.mouse.wheel(0, 150); await page.keyboard.up('Control'); await page.waitForTimeout(250); continue; }
+      if (out(R)) { await page.mouse.move(800, 100); await page.keyboard.down('Control'); await page.mouse.wheel(0, 150); await page.keyboard.up('Control'); await settle(page, 250); continue; }
       if (Math.min.apply(null, R.map(function (r) { return Math.min(r[2] - r[0], r[3] - r[1]); })) >= 14) break;
       await page.mouse.move(R.reduce(function (s, r) { return s + (r[0] + r[2]) / 2; }, 0) / R.length, R.reduce(function (s, r) { return s + (r[1] + r[3]) / 2; }, 0) / R.length);
-      await page.keyboard.down('Control'); await page.mouse.wheel(0, -150); await page.keyboard.up('Control'); await page.waitForTimeout(250);
-      if (out(await rects())) { await page.keyboard.down('Control'); await page.mouse.wheel(0, 150); await page.keyboard.up('Control'); await page.waitForTimeout(250); break; }
+      await page.keyboard.down('Control'); await page.mouse.wheel(0, -150); await page.keyboard.up('Control'); await settle(page, 250);
+      if (out(await rects())) { await page.keyboard.down('Control'); await page.mouse.wheel(0, 150); await page.keyboard.up('Control'); await settle(page, 250); break; }
     }
     for (var k = 0; k < ids.length; k++) {
       var p = await nodeAt(ids[k]);
       if (k) await page.keyboard.down('Shift');
-      await page.mouse.click(p[0], p[1]); await page.waitForTimeout(150);
+      await page.mouse.click(p[0], p[1]); await settle(page, 150);
       if (k) await page.keyboard.up('Shift');
     }
   };
   var menu = async function (rc) {   // the right-click on rc: Make a circle offered?
     var p0 = await nodeAt(rc);
-    await page.mouse.click(p0[0], p0[1], { button: 'right' }); await page.waitForTimeout(400);
+    await page.mouse.click(p0[0], p0[1], { button: 'right' }); await settle(page, 400);
     return !!(await page.$('.m2-cx >> text="Make a circle (experimental)"'));
   };
   var setEq = function (a, z) { return !!a && !!z && a.slice().sort().join() === z.slice().sort().join(); };
@@ -124,7 +125,7 @@ var CASES = [
     var offered = await menu(c.rc);
     if (!c.want) {
       ok(tag + ': Make a circle not offered', !offered, JSON.stringify(await page.evaluate(function () { return window.m2EditLoop; })));
-      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+      await page.keyboard.press('Escape'); await settle(page, 200);
       continue;
     }
     ok(tag + ': Make a circle offered', offered);
@@ -132,23 +133,23 @@ var CASES = [
     var found = await page.evaluate(function () { return window.m2EditLoop; });
     var lit = null;
     if (!noPreview) {
-      await page.hover('.m2-cx >> text="Make a circle (experimental)"'); await page.waitForTimeout(300);
+      await page.hover('.m2-cx >> text="Make a circle (experimental)"'); await settle(page, 300);
       lit = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#m2-edit-layer .m2-ed-ringlit'), function (r) { return r.getAttribute('data-n'); }); });
       ok(tag + ': the pointer on the item lights the loop found', setEq(lit, found), JSON.stringify([lit, found]));
     }
-    await page.click('.m2-cx >> text="Make a circle (experimental)"'); await page.waitForTimeout(1500);
+    await page.click('.m2-cx >> text="Make a circle (experimental)"'); await settle(page, 1500);
     var C = (await circles()) || [], m = C[0] && C[0].m;
     ok(tag + ': one circle of the expected members', C.length === 1 && setEq(m, c.want), JSON.stringify([m, c.want]));
     ok(tag + ': in the loop\'s order', ringEq(found, c.want), JSON.stringify(found));
     if (lit) ok(tag + ': the lit nodes are the circle\'s members', setEq(lit, m), JSON.stringify([lit, m]));
     ok(tag + ': nothing lit after the menu', (await page.$$('#m2-edit-layer .m2-ed-ringlit')).length === 0);
-    await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(300);
+    await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await settle(page, 300);
     await key('Control+z');
     ok(tag + ': undone, the file byte for byte', (await now()) === t0 && !((await circles()) || []).length);
     await select(c.all ? null : c.sel.slice().reverse(), c.all);   // the same nodes, the other order
     var again = (await menu(c.rc)) && await page.evaluate(function () { return window.m2EditLoop; });
     ok(tag + ': the same selection again, the same loop', JSON.stringify(again) === JSON.stringify(found), JSON.stringify([again, found]));
-    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    await page.keyboard.press('Escape'); await settle(page, 200);
   }
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-grid'); });
   ok('no script error', errs.length === 0, errs.join(' | '));

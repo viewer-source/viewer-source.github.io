@@ -11,6 +11,7 @@
 // Nothing is saved (no token).
 //   node tests/limits-rows.js [address] [viewer folder: its editor, renderers and page changes served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 require('./lib/notation-open.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), MSG = require('./lib/messages.js');
@@ -29,20 +30,20 @@ var site = url.replace(/#.*$/, '');
   var rect = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }); };
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var arcs = async function () { return ((await text()).match(/<arc /g) || []).length; };
-  var make = async function (kind, x, y) { var b4 = await ids(); await page.click('#m2-editwin button[data-make="' + kind + '"]'); await page.mouse.click(x, y); await page.waitForTimeout(900); await page.keyboard.press('Escape'); return (await ids()).filter(function (i) { return b4.indexOf(i) < 0; })[0]; };
+  var make = async function (kind, x, y) { var b4 = await ids(); await page.click('#m2-editwin button[data-make="' + kind + '"]'); await page.mouse.click(x, y); await settle(page, 900); await page.keyboard.press('Escape'); return (await ids()).filter(function (i) { return b4.indexOf(i) < 0; })[0]; };
   var esc = async function () { for (var n = 0; n < 2 && (await page.$('.m2-cx')); n++) await page.keyboard.press('Escape'); };
-  var menu = async function (P) { await esc(); await page.mouse.click(P[0], P[1], { button: 'right' }); await page.waitForTimeout(400); var L = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); await esc(); return L; };
+  var menu = async function (P) { await esc(); await page.mouse.click(P[0], P[1], { button: 'right' }); await settle(page, 400); var L = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); await esc(); return L; };
   var mid = async function (id) { var R = await rect(id); return [R[0] + R[2] / 2, R[1] + R[3] / 2]; };
-  var tick = async function (c, on) { var now = await page.$eval('#m2-editwin ' + c + ' input', function (i) { return i.checked; }); if (now !== on) { await page.click('#m2-editwin ' + c + ' input'); await page.waitForTimeout(700); } };
-  var clear = async function () { await page.focus('#m2-view'); await page.keyboard.press('Meta+a'); await page.keyboard.press('Delete'); await page.waitForTimeout(1500); await page.keyboard.press('Escape'); };
-  var key = async function (k) { await page.focus('#m2-view'); await page.keyboard.press(k); await page.waitForTimeout(1200); };
+  var tick = async function (c, on) { var now = await page.$eval('#m2-editwin ' + c + ' input', function (i) { return i.checked; }); if (now !== on) { await page.click('#m2-editwin ' + c + ' input'); await settle(page, 700); } };
+  var clear = async function () { await page.focus('#m2-view'); await page.keyboard.press('Meta+a'); await page.keyboard.press('Delete'); await settle(page, 1500); await page.keyboard.press('Escape'); };
+  var key = async function (k) { await page.focus('#m2-view'); await page.keyboard.press(k); await settle(page, 1200); };
   var said = async function () { return (await MSG.list(page)).map(function (m) { return m.text; }).join(' | ') + ' ' + (await MSG.status(page)); };
   var how = function (a, z, kind) { return page.evaluate(function (q) { return window.m2EditHow(q[0], q[1], q[2]); }, [a, z, kind]); };
   var line = async function (kind, s, t) {
     var A = await rect(s), B = await rect(t), n0 = await arcs();
     await page.click('#m2-editwin button[data-make="' + kind + '"]');
     await page.mouse.move(A[0] + A[2] / 2, A[1] + A[3] / 2); await page.mouse.down(); await page.mouse.move(A[0] + A[2] / 2 + 8, A[1] + A[3] / 2 + 20, { steps: 4 });
-    await page.mouse.move(B[0] + B[2] / 2, B[1] + B[3] / 2, { steps: 12 }); await page.waitForTimeout(150); await page.mouse.up(); await page.waitForTimeout(1200);
+    await page.mouse.move(B[0] + B[2] / 2, B[1] + B[3] / 2, { steps: 12 }); await settle(page, 150); await page.mouse.up(); await settle(page, 1200);
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
     return (await arcs()) - n0;
   };
@@ -53,16 +54,16 @@ var site = url.replace(/#.*$/, '');
   };
   var openEdit = async function (id) {   // a site map by its address, the editor open on it, Settings read again
     await page.goto(await mapAddr.url(site + '#' + id), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 1500);
     var mine = function () { return page.evaluate(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!n && n.id === id && !!n.text; }, id); };
     if (!(await mine())) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!n && n.id === id && !!n.text; }, id, { timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!n && n.id === id && !!n.text; }, id, { timeout: 60000 }); await settle(page, 2500);
   };
   await page.goto(await mapAddr.url(url), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-palette'); localStorage.removeItem('atlas-work-within'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="phenotype"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(2000);
+  await page.waitForSelector('#m2-editwin button[data-make="phenotype"]', { state: 'visible', timeout: 30000 }); await settle(page, 2000);
   await clear(); await tick('.m2-ed-pcdc', false);
   // 3: a gate feeding a gate
   var m1 = await make('macromolecule', 760, 300), g1 = await make('and', 900, 300), g2 = await make('and', 1040, 300), p = await make('process', 1180, 420);

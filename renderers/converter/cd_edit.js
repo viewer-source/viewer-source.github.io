@@ -894,8 +894,16 @@
       lyB.forEach(function (b) { far[0] = Math.max(far[0], b[2] + sh[0]); far[1] = Math.max(far[1], b[3] + sh[1]); });
       var fW = String(Math.ceil(far[0] + MARGIN)), fH = String(Math.ceil(far[1] + MARGIN));
       if (F(fW) !== d.W || F(fH) !== d.H) T.attrs(md[0], [['sizeX', fW], ['sizeY', fH]]);
-    } else if (md && (far[0] > d.W || far[1] > d.H))
-      T.attrs(md[0], [['sizeX', far[0], d.W], ['sizeY', far[1], d.H]].filter(function (q) { return q[1] > q[2]; }).map(function (q) { return [q[0], String(Math.ceil(q[1] + 40))]; }));
+    } else if (md) {   // the canvas grown only for what this change moved past it: an element the file already had past its own canvas leaves it as it is
+      var farM = [-Infinity, -Infinity];
+      nw.forEach(function (n, i) {
+        var o = old.get(i);
+        if (o && o[0] === n[0] && o[1] === n[1] && o[2] === n[2] && o[3] === n[3]) return;
+        farM[0] = Math.max(farM[0], n[0] + n[2]); farM[1] = Math.max(farM[1], n[1] + n[3]);
+      });
+      if (farM[0] > d.W || farM[1] > d.H)
+        T.attrs(md[0], [['sizeX', farM[0], d.W], ['sizeY', farM[1], d.H]].filter(function (q) { return q[1] > q[2]; }).map(function (q) { return [q[0], String(Math.ceil(q[1] + 40))]; }));
+    }
     d.alias.forEach(function (a, i) { d.alias.set(i, boxed(a, nw.get(i))); });
     rxsAll.forEach(function (rx) {
       var o = olds[rxid(rx)];

@@ -9,6 +9,7 @@
 // for one line, nothing. Nothing is saved.
 //   node tests/sign-in-hand.js [viewer folder: its editor served in place of the page's] [base address]
 var mapAddr = require('./lib/map-id.js'), OM = require('./lib/open-map.js');   // the acly map from the test set (kept-for-tests), as a person adds a file
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var local = process.argv[2], base = process.argv[3] || 'https://viewer-source.github.io/';
@@ -26,8 +27,8 @@ var local = process.argv[2], base = process.argv[3] || 'https://viewer-source.gi
   var box = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }); };
   var at = async function (id) { var r = await box(id); return [r[0] + r[2] / 2, r[1] + r[3] / 2]; };
   var sign = function (k) { return page.click('#m2-editwin button[data-make="' + k + '"]'); };
-  var made = async function (k, x, y) { var a = await ids(); await page.keyboard.press('Escape'); await sign(k); await page.mouse.click(x, y); await page.waitForTimeout(700); return (await ids()).filter(function (i) { return a.indexOf(i) < 0; }); };
-  var drag = async function (A, B) { await page.mouse.move(A[0], A[1]); await page.mouse.down(); await page.mouse.move(A[0] + 8, A[1] + 25, { steps: 4 }); await page.mouse.move(B[0], B[1], { steps: 8 }); await page.waitForTimeout(150); await page.mouse.up(); await page.waitForTimeout(900); };
+  var made = async function (k, x, y) { var a = await ids(); await page.keyboard.press('Escape'); await sign(k); await page.mouse.click(x, y); await settle(page, 700); return (await ids()).filter(function (i) { return a.indexOf(i) < 0; }); };
+  var drag = async function (A, B) { await page.mouse.move(A[0], A[1]); await page.mouse.down(); await page.mouse.move(A[0] + 8, A[1] + 25, { steps: 4 }); await page.mouse.move(B[0], B[1], { steps: 8 }); await settle(page, 150); await page.mouse.up(); await settle(page, 900); };
   var line = async function (A, B, k, once) {   // a line drawn with sign k kept in hand (once: taken for one line): the lines it made
     var e0 = await es(); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
     if (once) await sign(k); else await page.dblclick('#m2-editwin button[data-make="' + k + '"]');
@@ -40,8 +41,8 @@ var local = process.argv[2], base = process.argv[3] || 'https://viewer-source.gi
     return [m.a * pt.x + m.c * pt.y + m.e, m.b * pt.x + m.d * pt.y + m.f]; }, id); };
   var kindOf = async function (id) {   // the kind checked in the line's Change identity window
     for (var n = 0; n < 2 && (await page.$('.m2-cx')); n++) await page.keyboard.press('Escape');
-    var P = await lineAt(id); await page.mouse.click(P[0], P[1], { button: 'right' }); await page.waitForTimeout(300);
-    await page.click('.m2-cx button:has-text("Change identity")').catch(function () {}); await page.waitForTimeout(300);
+    var P = await lineAt(id); await page.mouse.click(P[0], P[1], { button: 'right' }); await settle(page, 300);
+    await page.click('.m2-cx button:has-text("Change identity")').catch(function () {}); await settle(page, 300);
     var k = await page.$$eval('.m2-ci button[aria-checked="true"]', function (l) { return l.map(function (x) { return x.textContent; }).join(' '); });
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); return k;
   };
@@ -49,7 +50,7 @@ var local = process.argv[2], base = process.argv[3] || 'https://viewer-source.gi
   var start = async function (hash, first) {
     await fresh(); await page.goto(await OM.url(page, base + hash), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     if (!(await page.$('#m2-editwin button[data-make="' + first + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="' + first + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForSelector('#m2-editwin button[data-make="' + first + '"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   };
 
   // SBGN-ML

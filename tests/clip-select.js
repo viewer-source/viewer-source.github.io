@@ -10,6 +10,7 @@
 //   editor and renderers routed in)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var OM = require('./lib/open-map.js');
 var base = args[0] || 'https://viewer-source.github.io/';
@@ -30,7 +31,7 @@ var MAPS = ['asthmamap-mast-cell-celldesigner', 'asthmamap-mast-cell-graphml', '
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); });
   var sel = function () { return page.evaluate(function () { return window.m2EditSel(); }); };
-  var key = async function (k) { await page.keyboard.press(k); await page.waitForTimeout(1500); };
+  var key = async function (k) { await page.keyboard.press(k); await settle(page, 1500); };
   for (var m = 0; m < MAPS.length; m++) {
     console.log('-- ' + MAPS[m]);
     var id = await OM.resolve(page, base, MAPS[m]);
@@ -38,8 +39,8 @@ var MAPS = ['asthmamap-mast-cell-celldesigner', 'asthmamap-mast-cell-graphml', '
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 60000 });
-    await page.waitForTimeout(2500);
-    for (var z = 0; z < 3; z++) { await page.click('button:text-is("+")'); await page.waitForTimeout(300); }   // closer, so a complex's members leave room to click it
+    await settle(page, 2500);
+    for (var z = 0; z < 3; z++) { await page.click('button:text-is("+")'); await settle(page, 300); }   // closer, so a complex's members leave room to click it
     // complexes in sight holding two or more nodes, with points in each on none of them, its edge first (a GraphML group
     // is taken by its border, a click on its empty inside selects nothing); the first point whose click selects one node
     var cands = await page.evaluate(function () {
@@ -60,7 +61,7 @@ var MAPS = ['asthmamap-mast-cell-celldesigner', 'asthmamap-mast-cell-graphml', '
     });
     var at = null;
     for (var c = 0; c < cands.length && !at; c++) {
-      await page.keyboard.press('Escape'); await page.mouse.click(cands[c][0], cands[c][1]); await page.waitForTimeout(400);
+      await page.keyboard.press('Escape'); await page.mouse.click(cands[c][0], cands[c][1]); await settle(page, 400);
       if ((await sel()).length === 1) at = cands[c];
     }
     ok('a complex in sight with members, clicked where none of them is', !!at, cands.length + ' points tried');

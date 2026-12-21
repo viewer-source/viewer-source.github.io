@@ -19,6 +19,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/circle-inplace.js [base address] [viewer folder] --data=<clone of the site's data repository>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7), DIR = path.join(data, 'test-maps', 'circles-forgiving');
@@ -48,31 +49,31 @@ var CIT = ['oaa', 'p0', 'cit', 'p1', 'icit', 'p2', 'akg', 'p3', 'sca', 'p4', 'su
       o.a[a.getAttribute('id')] = Array.prototype.filter.call(a.children, function (c) { return /next/.test(c.localName); }).map(function (c) { return [parseFloat(c.getAttribute('x')), parseFloat(c.getAttribute('y'))]; });
     });
     return o; }); };
-  var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
+  var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await settle(page, 1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var open = async function (name) {
     var id = (await OM.byFile(page, base, path.join(DIR, name + '.sbgn'))).id;
     await OM.byAddress(page, base, id);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await settle(page, 2500);
   };
   var make = async function (ids, all) {   // the members selected (all: Ctrl+A), Make a circle on the first's right-click: offered?
-    await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(300);
-    if (all) { await page.keyboard.press('Control+a'); await page.waitForTimeout(500); }
+    await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await settle(page, 300);
+    if (all) { await page.keyboard.press('Control+a'); await settle(page, 500); }
     else {
       for (var k = 0; k < ids.length; k++) {
         var p = await nodeAt(ids[k]);
         if (k) await page.keyboard.down('Shift');
-        await page.mouse.click(p[0], p[1]); await page.waitForTimeout(150);
+        await page.mouse.click(p[0], p[1]); await settle(page, 150);
         if (k) await page.keyboard.up('Shift');
       }
     }
     var p0 = await nodeAt(ids[0]);
-    await page.mouse.click(p0[0], p0[1], { button: 'right' }); await page.waitForTimeout(400);
+    await page.mouse.click(p0[0], p0[1], { button: 'right' }); await settle(page, 400);
     if (!(await page.$('.m2-cx >> text="Make a circle (experimental)"'))) { await page.keyboard.press('Escape'); return false; }
-    await page.click('.m2-cx >> text="Make a circle (experimental)"'); await page.waitForTimeout(1500);
-    await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(400);
+    await page.click('.m2-cx >> text="Make a circle (experimental)"'); await settle(page, 1500);
+    await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await settle(page, 400);
     return true;
   };
   var cen = function (q) { return [q[0] + q[2] / 2, q[1] + q[3] / 2]; };

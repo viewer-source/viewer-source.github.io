@@ -17,6 +17,7 @@
 //   node tests/private-view-after-edit.js [base address] [--local] --data=<clone of the site's data repository>
 // --local: the working tree's editor routed in
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var fs = require('fs'), path = require('path'), crypto = require('crypto'), { chromium } = require('playwright'), editorNow = require('./editor-now.js');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, pos = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
@@ -59,7 +60,7 @@ Object.keys(files).forEach(function (k) { blobs[gitSha(files[k])] = files[k]; })
   });
   var open = async function () {
     await page.goto(await mapAddr.url(base + '#' + ID), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
-    await page.waitForSelector('#m2-list .m2-item.m2-on[data-id="' + ID + '"]', { state: 'attached', timeout: 60000 }); await page.waitForTimeout(4000);
+    await page.waitForSelector('#m2-list .m2-item.m2-on[data-id="' + ID + '"]', { state: 'attached', timeout: 60000 }); await settle(page, 4000);
   };
   // what view mode shows: the compartments of the picture on screen (an inline drawing or the image's file), and where the
   // mitochondrion is on screen
@@ -77,22 +78,22 @@ Object.keys(files).forEach(function (k) { blobs[gitSha(files[k])] = files[k]; })
   var v0 = await shown(); ok('1. view: the mitochondrion alone', v0 && v0.comps === 'ca_n0', JSON.stringify(v0));
   await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, ID, { timeout: 60000 });
-  await page.waitForSelector('#m2-editwin button[data-make="cd:OVAL"]', { state: 'visible' }); await page.waitForTimeout(2500);
+  await page.waitForSelector('#m2-editwin button[data-make="cd:OVAL"]', { state: 'visible' }); await settle(page, 2500);
   var M = await page.$eval('#m2-img [data-n="ca_n0"]', function (g) { var q = g.getBoundingClientRect(); return [q.left, q.top, q.width, q.height]; });
   var sg = await page.$eval('#m2-editwin button[data-make="cd:OVAL"]', function (x) { var q = x.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
   await page.mouse.move(sg[0], sg[1]); await page.mouse.down(); await page.mouse.move(600, 500, { steps: 6 }); await page.mouse.move(M[0] - 150, M[1] + 150, { steps: 8 }); await page.mouse.up();
-  await page.waitForTimeout(800);
+  await settle(page, 800);
   var want = await page.evaluate(function () { return window.m2EditNow().text; });
   ok('2. editing: a compartment made', (want.match(/compartmentAlias id="/g) || []).length === 2);
   var mitoEdit = await page.$eval('#m2-img [data-n="ca_n0"]', function (g) { return Math.round(g.getBoundingClientRect().left); });
-  await page.keyboard.press('Escape'); await page.keyboard.press('e'); await page.waitForTimeout(400);
+  await page.keyboard.press('Escape'); await page.keyboard.press('e'); await settle(page, 400);
   var v1 = await shown(); ok('3. view at once: the new compartment shown', v1 && !v1.editing && v1.comps === NEW, JSON.stringify(v1));
-  await page.waitForTimeout(9000);
+  await settle(page, 9000);
   var v2 = await shown();
   ok('3. view after the save (' + puts + ') and GitHub read again: the new compartment shown', puts > 0 && v2 && v2.comps === NEW, JSON.stringify(v2));
   ok('3. the mitochondrion where the editor had it (' + mitoEdit + ')', v2 && Math.abs(v2.mito - mitoEdit) <= 2, JSON.stringify(v2));
   ok('the save is the edited file', files[PATH] === want);
-  await page.waitForTimeout(STALE);   // GitHub answers the path with the saved text again
+  await settle(page, STALE);   // GitHub answers the path with the saved text again
   await open();
   var v3 = await shown(); ok('4. after a reload: the new compartment shown', v3 && v3.comps === NEW, JSON.stringify(v3));
   if (REPAIR) {

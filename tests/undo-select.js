@@ -6,6 +6,7 @@
 //   node tests/undo-select.js --data=<clone of the data repository> [viewer folder: its editor served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), OM = require('./lib/open-map.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var local = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); })[0], BASE = 'https://viewer-source.github.io/';
 var MAPS = process.env.ONE ? [process.env.ONE] : ['testing-glycolysis-sbgn', 'test-maps/test-set/maps/enos-celldesigner.xml', 'test-maps/test-set/maps/enos-graphml.graphml'];   // a test-set name, or a file of the test set
 (async function () {
@@ -21,8 +22,8 @@ var MAPS = process.env.ONE ? [process.env.ONE] : ['testing-glycolysis-sbgn', 'te
     else await OM.open(page, BASE, url);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-ed-undo', { timeout: 30000 }); await page.waitForTimeout(2500);
-    for (var z = 0; z < 4 && (await page.$$eval('#m2-img [data-n]', function (l) { var w = l.map(function (g) { return g.getBoundingClientRect().width; }).sort(function (a, b) { return a - b; }); return w[w.length >> 1]; })) < 30; z++) { await page.click('#m2-in'); await page.waitForTimeout(800); }   // a large map shown whole: zoomed in till its nodes can be taken
+    await page.waitForSelector('#m2-ed-undo', { timeout: 30000 }); await settle(page, 2500);
+    for (var z = 0; z < 4 && (await page.$$eval('#m2-img [data-n]', function (l) { var w = l.map(function (g) { return g.getBoundingClientRect().width; }).sort(function (a, b) { return a - b; }); return w[w.length >> 1]; })) < 30; z++) { await page.click('#m2-in'); await settle(page, 800); }   // a large map shown whole: zoomed in till its nodes can be taken
     var handles = function () { return page.$$eval('.m2-ed-handle', function (l) { return l.filter(function (h) { return h.getBoundingClientRect().width > 0; }).length; }); };
     // two small nodes in view, and an empty point of the canvas
     var P = await page.evaluate(function () {
@@ -45,30 +46,30 @@ var MAPS = process.env.ONE ? [process.env.ONE] : ['testing-glycolysis-sbgn', 'te
     var at = function (n) { return page.$eval('#m2-img [data-n="' + n.id + '"]', function (g) { var r = g.getBoundingClientRect(), m = document.querySelector('#m2-img').getBoundingClientRect(); return [Math.round(r.left - m.left), Math.round(r.top - m.top)]; }); };   // on the map (a bar above it may move it on screen)
     var c = function (r) { return [r[0] + r[2] / 2, r[1] + r[3] / 2]; };
     var a = c(P.ns[0].r), bb = c(P.ns[1].r);
-    await page.mouse.click(a[0], a[1]); await page.waitForTimeout(400);
-    await page.keyboard.down('Shift'); await page.mouse.click(bb[0], bb[1]); await page.keyboard.up('Shift'); await page.waitForTimeout(600);
+    await page.mouse.click(a[0], a[1]); await settle(page, 400);
+    await page.keyboard.down('Shift'); await page.mouse.click(bb[0], bb[1]); await page.keyboard.up('Shift'); await settle(page, 600);
     var h0 = await handles(), p0 = [await at(P.ns[0]), await at(P.ns[1])];
     ok('two nodes selected', h0 > 0, String(h0));
-    await page.mouse.move(a[0], a[1]); await page.waitForTimeout(200); await page.mouse.down(); await page.waitForTimeout(150); await page.mouse.move(a[0] + 4, a[1] + 4, { steps: 2 }); await page.mouse.move(a[0] + 10, a[1] + 10, { steps: 3 }); await page.mouse.move(a[0] - 40, a[1] - 120, { steps: 8 }); await page.waitForTimeout(150); await page.mouse.up(); await page.waitForTimeout(1800);
+    await page.mouse.move(a[0], a[1]); await settle(page, 200); await page.mouse.down(); await settle(page, 150); await page.mouse.move(a[0] + 4, a[1] + 4, { steps: 2 }); await page.mouse.move(a[0] + 10, a[1] + 10, { steps: 3 }); await page.mouse.move(a[0] - 40, a[1] - 120, { steps: 8 }); await settle(page, 150); await page.mouse.up(); await settle(page, 1800);
     var p1 = [await at(P.ns[0]), await at(P.ns[1])];
     ok('both moved', p1[0][0] !== p0[0][0] && p1[1][0] !== p0[1][0], JSON.stringify([p0, p1]));
-    await page.mouse.click(P.empty[0], P.empty[1]); await page.waitForTimeout(600);
+    await page.mouse.click(P.empty[0], P.empty[1]); await settle(page, 600);
     ok('a click on empty canvas takes the selection off', (await handles()) === 0, String(await handles()));
-    await page.keyboard.press('Control+z'); await page.waitForTimeout(1800);
+    await page.keyboard.press('Control+z'); await settle(page, 1800);
     var p2 = [await at(P.ns[0]), await at(P.ns[1])], h2 = await handles();
     ok('Cmd+Z: both back where they were', JSON.stringify(p2) === JSON.stringify(p0), JSON.stringify([p0, p2]));
     ok('Cmd+Z: nothing selected', h2 === 0, String(h2));
-    await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1800);
+    await page.keyboard.press('Control+Shift+z'); await settle(page, 1800);
     var p3 = [await at(P.ns[0]), await at(P.ns[1])], h3 = await handles();
     ok('Cmd+Shift+Z: moved again', JSON.stringify(p3) === JSON.stringify(p1), JSON.stringify([p1, p3]));
     ok('Cmd+Shift+Z: nothing selected', h3 === 0, String(h3));
     var b3 = [await page.$eval('#m2-img [data-n="' + P.ns[0].id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }),
               await page.$eval('#m2-img [data-n="' + P.ns[1].id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })];
-    await page.mouse.click(b3[0][0], b3[0][1]); await page.waitForTimeout(400);
-    await page.keyboard.down('Shift'); await page.mouse.click(b3[1][0], b3[1][1]); await page.keyboard.up('Shift'); await page.waitForTimeout(600);
+    await page.mouse.click(b3[0][0], b3[0][1]); await settle(page, 400);
+    await page.keyboard.down('Shift'); await page.mouse.click(b3[1][0], b3[1][1]); await page.keyboard.up('Shift'); await settle(page, 600);
     var h4 = await handles();
     ok('the two selected again', h4 > 0, String(h4));
-    await page.keyboard.press('Control+z'); await page.waitForTimeout(1800);
+    await page.keyboard.press('Control+z'); await settle(page, 1800);
     ok('selected, Cmd+Z: back and still selected as they were', (await handles()) === h4 && JSON.stringify([await at(P.ns[0]), await at(P.ns[1])]) === JSON.stringify(p0), (await handles()) + ' of ' + h4);
     ok('no script error', !errs.length, errs.join(' | '));
     await page.close();

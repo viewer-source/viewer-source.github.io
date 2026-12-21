@@ -10,6 +10,7 @@
 // (public versions) offer no Delete map: tests/spaces.js, 6.
 //   node tests/delete-editing.js [base address] [viewer folder: its editor served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var { chromium } = require('playwright'), path = require('path');
@@ -43,18 +44,18 @@ var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
     var binned = function () { return page.$$eval('#m2-list .m2-binned', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
     var editing = function () { return page.evaluate(function () { return !!document.querySelector('.m2-editing'); }); };
     var hash = function () { return page.evaluate(function () { return decodeURIComponent(location.hash.slice(1)).replace(/^[a-z0-9]+\//, ''); }); };
-    var list = async function () { if (!(await page.$('#m2-list:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(300); };   // a tab emptied by the deletes holds no map, only Deleted
-    var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await page.waitForTimeout(300); await page.click('.m2-cx button:text-is("' + item + '")'); };
-    var mineTab = async function () { var t = await page.$('.m2-space-sw button[data-space="mine"][aria-pressed="false"]'); if (t) { await t.click(); await page.waitForTimeout(800); } };
-    var openBin = async function () { var h = await page.$('#m2-list .m2-bin.m2-shut'); if (h) { await h.click(); await page.waitForTimeout(300); } };
-    var load = async function (h) { await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); };
-    var editOn = async function () { await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('.m2-editing', { timeout: 30000 }); await page.waitForTimeout(2500); };
-    var move = async function () { await page.mouse.click(700, 500); await page.keyboard.press(mod + '+a'); await page.waitForTimeout(200); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150); };
+    var list = async function () { if (!(await page.$('#m2-list:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list', { state: 'visible', timeout: 30000 }); await settle(page, 300); };   // a tab emptied by the deletes holds no map, only Deleted
+    var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("' + item + '")'); };
+    var mineTab = async function () { var t = await page.$('.m2-space-sw button[data-space="mine"][aria-pressed="false"]'); if (t) { await t.click(); await settle(page, 800); } };
+    var openBin = async function () { var h = await page.$('#m2-list .m2-bin.m2-shut'); if (h) { await h.click(); await settle(page, 300); } };
+    var load = async function (h) { await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000); };
+    var editOn = async function () { await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('.m2-editing', { timeout: 30000 }); await settle(page, 2500); };
+    var move = async function () { await page.mouse.click(700, 500); await page.keyboard.press(mod + '+a'); await settle(page, 200); await page.keyboard.press('ArrowRight'); await settle(page, 150); };
     var folderFiles = function () { return page.evaluate(async function () { var out = []; var d = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps', { create: true }); async function walk(h, pre) { for await (var [n, x] of h.entries()) { if (x.kind === 'file') out.push(pre + n); else if (n !== '.viewer') await walk(x, pre + n + '/'); } } await walk(d, ''); return out; }); };
     var recs = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { try { var g = q.result.transaction('mine').objectStore('mine').getAll(); g.onsuccess = function () { res(g.result); }; } catch (e) { res([]); } }; q.onerror = function () { res([]); }; }); }); };
 
     await load(MAPS[0][1]);
-    if (how === 'folder') { await editOn(); await M.chooseFolder(page); await page.waitForTimeout(2500); await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(1500); }
+    if (how === 'folder') { await editOn(); await M.chooseFolder(page); await settle(page, 2500); await page.click('.m2-ri[data-win="edit"]'); await settle(page, 1500); }
     var made = [];
     for (var i = 0; i < MAPS.length; i++) {
       var fmt = MAPS[i][0], src = MAPS[i][1], t = how + ', ' + fmt + ': ';
@@ -64,28 +65,28 @@ var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
       if (how === 'github') {   // the owner's own map, opened from the GitHub tab
         id = had.filter(function (x) { return /del-edit-/.test(x) && x.indexOf(fmt.toLowerCase()) >= 0; })[0];
         if (!id) { ok(t + 'the owner\'s own map listed', false, had.join(',')); continue; }
-        await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await page.waitForTimeout(2500);
+        await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await settle(page, 2500);
       } else {
-      await menu('#m2-list .m2-map[data-id="' + src + '"]', 'Make a copy'); await page.waitForTimeout(how === 'github' ? 5000 : 2500);
+      await menu('#m2-list .m2-map[data-id="' + src + '"]', 'Make a copy'); await settle(page, how === 'github' ? 5000 : 2500);
       await mineTab();
       id = (await ids()).filter(function (x) { return had.indexOf(x) < 0; })[0] || await hash();
       if (!id || id === src) { ok(t + 'a copy made', false, String(id)); continue; }
-      if ((await hash()) !== id) { await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await page.waitForTimeout(2000); }
+      if ((await hash()) !== id) { await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await settle(page, 2000); }
       }
       await editOn();
       await move();
       if (i === 1) {   // Cmd+Delete: with the selection kept, then with nothing selected
-        await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(800);
+        await page.keyboard.press(mod + '+Delete'); await settle(page, 800);
         ok(t + mod + '+Delete with a selection on the map: the map kept', (await ids()).indexOf(id) >= 0 && (await editing()));
-        await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+        await page.keyboard.press('Escape'); await settle(page, 200);
         await list();
         await page.keyboard.press(mod + '+Delete');
       } else { await page.click('.m2-ri[data-win="list"]'); await menu('#m2-list .m2-map[data-id="' + id + '"]', 'Delete map'); }
-      await page.waitForTimeout(4000); await list(); await mineTab(); await openBin();
+      await settle(page, 4000); await list(); await mineTab(); await openBin();
       ok(t + 'editing ended, in Deleted, out of the list', !(await editing()) && (await ids()).indexOf(id) < 0 && (await binned()).indexOf(id) >= 0, (await editing()) + ' ' + (await binned()).join(','));
       made.push([id, fmt]);
     }
-    await page.waitForTimeout(3000);   // every write settled (the last move's own included)
+    await settle(page, 3000);   // every write settled (the last move's own included)
     if (how === 'browser') {
       var rs = await recs();
       ok(how + ': every record hidden', made.every(function (m) { var r = rs.filter(function (x) { return x.id === m[0]; })[0]; return r && r.hidden; }));

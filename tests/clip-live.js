@@ -26,6 +26,7 @@
 //   node tests/clip-live.js [base address] [--local] --data=<clone of the data repository>   (--local: the working tree's
 //   editor, renderers and page routed in; Testing Glycolysis from its test set, added as a person adds a file)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), cp = require('child_process'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
@@ -66,7 +67,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 60000 });
-    await page.waitForTimeout(2500);
+    await settle(page, 2500);
   };
   // the file's top glyphs: id, class, label, box, a fingerprint of what it carries (its children's names and texts)
   var glyphs = function () {
@@ -100,15 +101,15 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
     });
   };
   var menu = async function (p) {
-    await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(200);
+    await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await settle(page, 200);
     var rows = await page.evaluate(function () {
       var m = document.querySelector('.m2-cx:not(.m2-me-card)'); if (!m) return [];
       return Array.prototype.map.call(m.children, function (c) { return c.classList.contains('m2-sep') ? '|' : c.classList.contains('m2-cx-head') ? null : ((c.querySelector('button') || c).childNodes[0].nodeValue || '').trim(); }).filter(function (x) { return x != null; });
     });
-    await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+    await page.keyboard.press('Escape'); await settle(page, 100);
     return rows[0] === 'Save changes' && rows[1] === '|' ? rows.slice(2) : rows;   // Save changes first while changes wait in this browser: the items under test after it
   };
-  var key = async function (k) { await page.keyboard.press(k); await page.waitForTimeout(1500); };
+  var key = async function (k) { await page.keyboard.press(k); await settle(page, 1500); };
   var fresh = function (now, was) { return Object.keys(now).filter(function (id) { return !was[id]; }); };
   var same = function (a, c) { return a.cls === c.cls && a.label === c.label && a.carry === c.carry && a.svs === c.svs && a.box[2] === c.box[2] && a.box[3] === c.box[3]; };
 
@@ -119,7 +120,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
   var pick = Object.keys(G0).filter(function (id) { return G0[id].cls === 'macromolecule' && G0[id].carry; })[0] || Object.keys(G0).filter(function (id) { return G0[id].cls === 'macromolecule'; })[0];
   var at = pick && await centre(pick);
   ok('a macromolecule to copy (' + (pick && G0[pick].label) + ')', !!at);
-  await page.mouse.click(at[0], at[1]); await page.waitForTimeout(400);
+  await page.mouse.click(at[0], at[1]); await settle(page, 400);
   await key('Control+c');
   ok('Cmd+C changes nothing', (await text()) === t0);
   await key('Control+v');
@@ -147,7 +148,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
   await key('Control+z');
   // 3. cut
   at = await centre(pick);
-  await page.mouse.click(at[0], at[1]); await page.waitForTimeout(400);
+  await page.mouse.click(at[0], at[1]); await settle(page, 400);
   await key('Control+x');
   var G4 = await glyphs();
   ok('Cmd+X: the glyph gone from the file', !G4[pick]);
@@ -164,7 +165,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
   // 5. another map, reached by the list (the clipboard kept)
   var id2 = await OM.resolve(page, base, MAP2);
   var go = async function (id) {   // another map in the same page (its address in the list's link), the clipboard kept
-    await page.evaluate(function (id) { location.hash = '#' + id; }, await mapAddr.hash(page, id)); await page.waitForTimeout(3000);
+    await page.evaluate(function (id) { location.hash = '#' + id; }, await mapAddr.hash(page, id)); await settle(page, 3000);
     var on = await page.evaluate(function () { var e = document.querySelector('#m2-list .m2-item.m2-on'); return e && e.getAttribute('data-id'); });
     if (on !== id) return false;
     await edit(); return true;
@@ -191,8 +192,8 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
     if (cin) {
       var mc = await menu(cin);
       ok('inside a compartment with content: Copy, no Cut', mc.indexOf('Copy') >= 0 && mc.indexOf('Cut') < 0, mc.join(' / '));
-      await page.mouse.click(cin[0], cin[1], { button: 'right' }); await page.waitForTimeout(200);
-      await page.click('.m2-cx button:text-is("Copy")'); await page.waitForTimeout(500);
+      await page.mouse.click(cin[0], cin[1], { button: 'right' }); await settle(page, 200);
+      await page.click('.m2-cx button:text-is("Copy")'); await settle(page, 500);
       var K0 = await glyphs();
       await key('Control+v');
       var K1 = await glyphs(), k1 = fresh(K1, K0), kc = k1.filter(function (id) { return K1[id].cls === 'compartment'; })[0];
@@ -206,7 +207,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
         var me = Array.prototype.filter.call(document.querySelectorAll('#m2-img [data-n]'), function (g) { return (g.getAttribute('data-n') || '').split('__').pop() === cid; })[0];
         var r = me && me.getBoundingClientRect(); return r ? [r.left + 2, r.top + r.height / 2] : null;
       }, comp);
-      await page.keyboard.press('Escape'); await page.mouse.click(edge[0], edge[1]); await page.waitForTimeout(400);
+      await page.keyboard.press('Escape'); await page.mouse.click(edge[0], edge[1]); await settle(page, 400);
       var sx = await page.evaluate(function () { return window.m2EditSel(); });
       if (sx.length === 1 && sx[0] === comp) {
         await key('Control+x');
@@ -255,7 +256,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
     for (var si = 0; si < sp.length && !cat; si++) { var c_ = await centre(sp[si]); if (inView(c_)) { cpick = sp[si]; cat = c_; } }
     ok('a CellDesigner species in sight to copy', !!cat);
     if (cat) {
-      await page.keyboard.press('Escape'); await page.mouse.click(cat[0], cat[1]); await page.waitForTimeout(400);
+      await page.keyboard.press('Escape'); await page.mouse.click(cat[0], cat[1]); await settle(page, 400);
       await key('Control+c');
       ok('CellDesigner: Cmd+C changes nothing', (await text()) === ct0);
       await key('Control+v');
@@ -275,7 +276,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
       await key('Control+z'); await key('Control+z');
       ok('CellDesigner: Cmd+Z twice: the file as before the pastes', (await text()) === ct0);
       cat = await centre(cpick);
-      await page.keyboard.press('Escape'); await page.mouse.click(cat[0], cat[1]); await page.waitForTimeout(400);
+      await page.keyboard.press('Escape'); await page.mouse.click(cat[0], cat[1]); await settle(page, 400);
       await key('Control+x');
       ok('CellDesigner: Cmd+X: the alias gone from the file', !(await cd()).A[cpick]);
       await key('Control+z');
@@ -294,8 +295,8 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
     ok('a reaction with both ends in sight', !!pair);
     if (pair) {
       await page.keyboard.press('Escape');
-      await page.mouse.click(pair[1][0], pair[1][1]); await page.waitForTimeout(300);
-      await page.keyboard.down('Shift'); await page.mouse.click(pair[2][0], pair[2][1]); await page.keyboard.up('Shift'); await page.waitForTimeout(400);
+      await page.mouse.click(pair[1][0], pair[1][1]); await settle(page, 300);
+      await page.keyboard.down('Shift'); await page.mouse.click(pair[2][0], pair[2][1]); await page.keyboard.up('Shift'); await settle(page, 400);
       await key('Control+c');
       var id4 = await OM.resolve(page, base, MAP_CD2);
       item = await go(id4);
@@ -347,7 +348,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
     for (var gi = 0; gi < gn.length && !gat; gi++) { var g_ = await centre(gn[gi]); if (inView(g_)) { gpick = gn[gi]; gat = g_; } }
     ok('a GraphML macromolecule in sight to copy', !!gat);
     if (gat) {
-      await page.keyboard.press('Escape'); await page.mouse.click(gat[0], gat[1]); await page.waitForTimeout(400);
+      await page.keyboard.press('Escape'); await page.mouse.click(gat[0], gat[1]); await settle(page, 400);
       await key('Control+c');
       ok('GraphML: Cmd+C changes nothing', (await text()) === gt0);
       await key('Control+v');
@@ -366,7 +367,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
       ok('GraphML: Cmd+Z twice: the map\'s nodes as before the pastes', JSON.stringify(Object.keys(M3.N).sort()) === JSON.stringify(Object.keys(M0.N).sort()), JSON.stringify(fresh(M3.N, M0.N)));
       var gt1 = await text();
       gat = await centre(gpick);
-      await page.keyboard.press('Escape'); await page.mouse.click(gat[0], gat[1]); await page.waitForTimeout(400);
+      await page.keyboard.press('Escape'); await page.mouse.click(gat[0], gat[1]); await settle(page, 400);
       await key('Control+x');
       var M4 = await gm();
       ok('GraphML: Cmd+X takes the node, as Delete takes it', !M4.N[gpick] && Object.keys(M4.N).length === Object.keys(M3.N).length - 1);
@@ -386,8 +387,8 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
     ok('GraphML: an edge with both ends in sight', !!gpair);
     if (gpair) {
       await page.keyboard.press('Escape');
-      await page.mouse.click(gpair[1][0], gpair[1][1]); await page.waitForTimeout(300);
-      await page.keyboard.down('Shift'); await page.mouse.click(gpair[2][0], gpair[2][1]); await page.keyboard.up('Shift'); await page.waitForTimeout(400);
+      await page.mouse.click(gpair[1][0], gpair[1][1]); await settle(page, 300);
+      await page.keyboard.down('Shift'); await page.mouse.click(gpair[2][0], gpair[2][1]); await page.keyboard.up('Shift'); await settle(page, 400);
       await key('Control+c');
       item = await go(await OM.resolve(page, base, MAP_G2));
       ok('the second GraphML map opened', item);

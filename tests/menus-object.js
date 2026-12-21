@@ -9,6 +9,7 @@
 //   node tests/menus-object.js [base address]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var PAGE = /^(Switch to|New SBGN-ML map|New CellDesigner map|Full screen|Download|Copy image|Open in)/, GRID = /^(Show grid|Snap to grid|Snap map to grid|Repack all complexes|Remove all bend points)/;
@@ -16,7 +17,7 @@ var PAGE = /^(Switch to|New SBGN-ML map|New CellDesigner map|Full screen|Downloa
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
   page.on('pageerror', function (e) { errs.push(e.message); });
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
-  var menu = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(P[0], P[1], { button: 'right' }); await page.waitForTimeout(350); var l = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); await page.keyboard.press('Escape'); return l; };
+  var menu = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(P[0], P[1], { button: 'right' }); await settle(page, 350); var l = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); await page.keyboard.press('Escape'); return l; };
   var has = function (l, re) { return l.some(function (t) { return re.test(t); }); };
   // the places to right-click, read from the editor's drawing: a node holding nothing, a complex's inside off its
   // members, a line's middle, and empty map space (15 px from every node box and line)
@@ -58,17 +59,17 @@ var PAGE = /^(Switch to|New SBGN-ML map|New CellDesigner map|Full screen|Downloa
 
   for (var h of ['test-glycolysis-sbgn', 'test-glycolysis-celldesigner', 'test-glycolysis-graphml']) {
     await page.goto('about:blank'); await require('./lib/open-map.js').byAddress(page, base, h);
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 }); await page.waitForTimeout(2000);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 }); await settle(page, 2000);
     var vEmpty0 = await page.evaluate(function () { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.left + 10, r.top + 10]; });
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-n]').length > 0; }, null, { timeout: 30000 }); await page.waitForTimeout(3000);
+    await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-n]').length > 0; }, null, { timeout: 30000 }); await settle(page, 3000);
     var pl = await places();
     ok(h + ': places found (a node, a line, inside a complex, empty space)', pl.leaf && pl.line && pl.cpx && pl.empty, JSON.stringify(pl));
     if (!(pl.leaf && pl.empty)) continue;
     var m;
     m = await menu(pl.leaf.P);
     ok(h + ' edit: a node not selected, its own items only', m.length && !has(m, PAGE) && !has(m, GRID), m.join(' / '));
-    await page.mouse.click(pl.leaf.P[0], pl.leaf.P[1]); await page.waitForTimeout(400);
+    await page.mouse.click(pl.leaf.P[0], pl.leaf.P[1]); await settle(page, 400);
     var selN = await page.$$eval('.m2-ed-handle', function (l) { return l.length; });   // eight handles round a node selected
     m = await menu(pl.leaf.P);
     ok(h + ' edit: the node selected, its own items only', selN > 0 && m.length && !has(m, PAGE) && !has(m, GRID), selN + ' ' + m.join(' / '));
@@ -86,7 +87,7 @@ var PAGE = /^(Switch to|New SBGN-ML map|New CellDesigner map|Full screen|Downloa
     // view mode, the map where it was
     var r0 = await page.$eval('#m2-img', function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.width]; });
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !window.m2EditNow(); }, null, { timeout: 30000 }); await page.waitForTimeout(2500);
+    await page.waitForFunction(function () { return !window.m2EditNow(); }, null, { timeout: 30000 }); await settle(page, 2500);
     var r1 = await page.$eval('#m2-img', function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.width]; });
     ok(h + ': back in view mode, the map not moved', Math.abs(r0[0] - r1[0]) < 1 && Math.abs(r0[1] - r1[1]) < 1 && Math.abs(r0[2] - r1[2]) < 1, JSON.stringify([r0, r1]));
     m = await menu(pl.leaf.P);

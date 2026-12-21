@@ -8,6 +8,7 @@
 // nothing, Delete then takes out the number (not the line). Nothing is saved (no token). No script error.
 //   node tests/cardinality-drag.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -22,13 +23,13 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     await page.route('**/renderers/converter/*.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'renderers/converter', new URL(r.request().url()).pathname.split('/').pop()), 'utf8') }); });
   }
   var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
-  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(1200); };
+  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await settle(page, 1200); };
   var shown = function (k) { return page.$eval('#m2-ed-' + k, function (f) { return !f.closest('tr').hidden && !f.closest('[hidden]') ? f.value : null; }).catch(function () { return null; }); };
   var open = async function (hash, mark) {
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin button[data-make="' + mark + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   };
   var lineAt = function (id) { return page.evaluate(function (id) {
     var all = []; document.querySelectorAll('#m2-img [data-e="' + id + '"]').forEach(function (g) { all.push(g); g.querySelectorAll('*').forEach(function (c) { all.push(c); }); });
@@ -49,20 +50,20 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     await page.mouse.move(from[0], from[1]); await page.mouse.down();
     for (var i = 1; i <= 8; i++) await page.mouse.move(from[0] + (to[0] - from[0]) * i / 8, from[1] + (to[1] - from[1]) * i / 8);
     if (esc) await page.keyboard.press('Escape');
-    await page.mouse.up(); await page.waitForTimeout(1200);
+    await page.mouse.up(); await settle(page, 1200);
   };
-  var undo = async function () { await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); };
+  var undo = async function () { await page.keyboard.press('Control+z'); await settle(page, 1200); };
 
   await open('test-glycolysis-sbgn', 'compartment');
   var t0 = await now(), ids = await page.$$eval('#m2-img [data-e]', function (l) { return Array.from(new Set(l.map(function (x) { return x.getAttribute('data-e'); }))); });
   var cons = (t0.match(/<(?:\w+:)?arc\b[^>]*class="consumption"[^>]*>/g) || []).map(function (a) { return /\bid="([^"]+)"/.exec(a)[1]; }).filter(function (a) { return ids.indexOf(a) >= 0; });
   var A = await page.evaluate(function (as) { var len = function (a) { var g = document.querySelector('#m2-img [data-e="' + a + '"] path'); return g && g.getTotalLength ? g.getTotalLength() : 0; }; return as.sort(function (u, v) { return len(v) - len(u); })[0]; }, cons);
-  await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click.apply(page.mouse, await lineAt(A)); await page.waitForTimeout(600);
+  await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click.apply(page.mouse, await lineAt(A)); await settle(page, 600);
   await type('card', '2');
   var t1 = await now(), B0 = await boxAt(A), L = await path2(A);
   ok('a box drawn for 2', !!B0);
-  await page.mouse.click(10, 880); await page.waitForTimeout(400);
-  await page.mouse.click(B0[0], B0[1]); await page.waitForTimeout(600);
+  await page.mouse.click(10, 880); await settle(page, 400);
+  await page.mouse.click(B0[0], B0[1]); await settle(page, 600);
   ok('a click on the box selects it (four squares)', (await handles()) === 4, String(await handles()));
   ok('its line\'s Properties with Cardinality 2', (await shown('card')) === '2', await shown('card'));
   var to = L[40], side0 = nearest(L, B0)[2];
@@ -88,13 +89,13 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   ok('Esc: drawn where it was', Math.hypot((await boxAt(A))[0] - B3[0], (await boxAt(A))[1] - B3[1]) < 1);
   var B4 = await boxAt(A);
   for (var i = 0; i < 3; i++) { await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown'); }
-  await page.waitForTimeout(1200);
+  await settle(page, 1200);
   ok('the arrow keys move it along its line', bbox(await now(), A) !== bbox(t3, A) && Math.hypot((await boxAt(A))[0] - B4[0], (await boxAt(A))[1] - B4[1]) > 1);
   // an arrow nearer across the line takes it to the other side
   var Ls = await path2(A), Bk = await boxAt(A), nk = nearest(Ls, Bk), i0 = Math.max(1, Math.min(199, nk[1])), ux = Ls[i0 + 1][0] - Ls[i0 - 1][0], uy = Ls[i0 + 1][1] - Ls[i0 - 1][1];
   var keys = [['ArrowLeft', -1, 0], ['ArrowRight', 1, 0], ['ArrowUp', 0, -1], ['ArrowDown', 0, 1]].filter(function (k) { return Math.abs(k[1] * uy - k[2] * ux) > Math.abs(k[1] * ux + k[2] * uy); });
   var away = keys.filter(function (k) { return Math.sign(ux * k[2] - uy * k[1]) === -nk[2]; })[0];
-  await page.keyboard.press(away[0]); await page.waitForTimeout(1200);
+  await page.keyboard.press(away[0]); await settle(page, 1200);
   var nk2 = nearest(await path2(A), await boxAt(A));
   ok('an arrow across the line (' + away[0] + '): on the other side', nk2[2] === -nk[2] && nk2[0] < 12, JSON.stringify([nk, nk2]));
   // the place in the file read by the editor's reader (as it reopens the file) as the editor shows it
@@ -106,26 +107,26 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   ok('undone step by step (' + steps + ' steps: each drag and each arrow that moved it one): the box back at the middle, as typed', (await now()) === t1 && steps >= 4, steps + ' ' + bbox(await now(), A));
   // the process moved: the box stays by its line
   await page.keyboard.press('Escape'); await page.mouse.click(10, 880);
-  await page.mouse.click(B0[0], B0[1]); await page.waitForTimeout(400);
+  await page.mouse.click(B0[0], B0[1]); await settle(page, 400);
   await drag(B0, L[170]);   // near the process, so the process's move takes the line far under it
   var pr = /target="([^"]+)"/.exec(new RegExp('<(?:\\w+:)?arc\\b[^>]*\\bid="' + A + '"[^>]*>').exec(t0)[0])[1];
   var proc = await page.evaluate(function (id) { var g = document.querySelector('#m2-img [data-n="' + id + '"]') || document.querySelector('#m2-img [data-n="' + id.replace(/\.[^.]*$/, '') + '"]'); if (!g) return null; var q = g.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }, pr);
   if (proc) {
-    await page.mouse.click(10, 880); await page.mouse.click(proc[0], proc[1]); await page.waitForTimeout(400);
+    await page.mouse.click(10, 880); await page.mouse.click(proc[0], proc[1]); await settle(page, 400);
     var Bp = await boxAt(A);
     for (var j = 0; j < 6; j++) await page.keyboard.press('Shift+ArrowDown');
-    await page.waitForTimeout(1500);
+    await settle(page, 1500);
     var B5 = await boxAt(A), n5 = B5 && nearest(await path2(A), B5);
     ok('the process moved: the box moved with its line, still by it', B5 && Math.hypot(B5[0] - Bp[0], B5[1] - Bp[1]) > 20 && n5[0] < 12 && n5[1] > 120, JSON.stringify([Bp, B5, n5]));
-    await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.waitForTimeout(300);
-    await page.mouse.click(B5[0], B5[1]); await page.waitForTimeout(500);
+    await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await settle(page, 300);
+    await page.mouse.click(B5[0], B5[1]); await settle(page, 500);
     var hs = await page.$$eval('.m2-ed-handle', function (l) { return l.map(function (h) { var q = h.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }); });
     ok('the process moved: a click on the drawn box selects it, its squares round it', hs.length === 4 && hs.every(function (h) { return Math.hypot(h[0] - B5[0], h[1] - B5[1]) < 25; }), JSON.stringify(hs));
     await page.keyboard.press('Escape');
     await undo(); await undo();
   } else ok('the process found', false, pr);
-  await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.waitForTimeout(300); var B6 = await boxAt(A); await page.mouse.click(B6[0], B6[1]); await page.waitForTimeout(400);
-  await page.keyboard.press('Delete'); await page.waitForTimeout(1200);
+  await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await settle(page, 300); var B6 = await boxAt(A); await page.mouse.click(B6[0], B6[1]); await settle(page, 400);
+  await page.keyboard.press('Delete'); await settle(page, 1200);
   var t6 = await now();
   ok('Delete: the cardinality out, its line kept', bbox(t6, A) === null && new RegExp('\\bid="' + A + '"').test(t6));
   for (var v = 0; v < 6; v++) await undo();
@@ -133,19 +134,19 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
 
   await open('test-glycolysis-celldesigner', 'cd:PROTEIN');
   var c0 = await now(), all = await page.$$eval('#m2-img [data-e]', function (l) { return Array.from(new Set(l.map(function (x) { return x.getAttribute('data-e'); }))); }), link = all.filter(function (e) { return /\|[rp]\d+$/.test(e); })[0];
-  await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click.apply(page.mouse, await lineAt(link)); await page.waitForTimeout(600);
+  await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click.apply(page.mouse, await lineAt(link)); await settle(page, 600);
   await type('card', '2');
   var c1 = await now(), C = await boxAt(link);
-  await page.mouse.click(10, 880); await page.waitForTimeout(300);
-  await page.mouse.click(C[0], C[1]); await page.waitForTimeout(600);
+  await page.mouse.click(10, 880); await settle(page, 300);
+  await page.mouse.click(C[0], C[1]); await settle(page, 600);
   ok('CellDesigner: a click on the box selects its line (Cardinality 2)', (await shown('card')) === '2', await shown('card'));
   await drag(C, [C[0] + 60, C[1] + 40]);
   var st = await M.status(page);
   ok('CellDesigner: a drag of it is not done, with no message (no red line)', !st, st);
   ok('CellDesigner: nothing changed by the drag', (await now()) === c1);
-  await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.waitForTimeout(300);
-  await page.mouse.click(C[0], C[1]); await page.waitForTimeout(500);
-  await page.keyboard.press('Delete'); await page.waitForTimeout(1200);
+  await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await settle(page, 300);
+  await page.mouse.click(C[0], C[1]); await settle(page, 500);
+  await page.keyboard.press('Delete'); await settle(page, 1200);
   var c2 = await now(), stc = await page.evaluate(function (id) { return window.cd_make.stoichiometry(window.m2EditNow().text, id); }, link);
   ok('CellDesigner: Delete after a click on the box takes out the number, the line kept', stc !== '2' && (await boxAt(link)) === null && all.every(function (id) { return id !== link; }) === false && (await page.$('#m2-img [data-e="' + link + '"]')) !== null, String(stc));
   ok('no script error', !errs.length, errs.join(' | '));

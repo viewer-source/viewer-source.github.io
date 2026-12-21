@@ -8,6 +8,7 @@
 // Glycolysis (SBGN-ML), Glycolysis (CellDesigner), Glycolysis (GraphML). Nothing is saved (no token). No script error.
 //   node tests/select-kind.js [base address] [--local]   (--local: the working tree's editor and renderers routed in)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var path = require('path'), fs = require('fs'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
@@ -30,7 +31,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await page.waitForTimeout(3000);
+    await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await settle(page, 3000);
   };
   // a point on screen inside node id's box and off every smaller node box inside it (its members), nearest its centre
   // (the drawing takes no pointer events, so the boxes are read, not elementFromPoint)
@@ -43,7 +44,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
       var d = Math.hypot(x - cx, y - cy); if (!best || d < best[2]) best = [x, y, d];
     }
     return best; }, id); };
-  var menu = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click(P[0], P[1], { button: 'right' }); await page.waitForTimeout(300); return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); };
+  var menu = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click(P[0], P[1], { button: 'right' }); await settle(page, 300); return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); };
   // the nodes selected: each has eight handles round its box (core.js handleMarks), matched to the drawn node nearest in
   // centre and size (a CellDesigner node gets no grey fill, darkSel)
   var selected = function () { return page.evaluate(function () {
@@ -57,15 +58,15 @@ var base = args[0] || 'https://viewer-source.github.io/';
     return Array.from(new Set(out)).sort(); }); };
   var rows = function () { return page.$$eval('.m2-ed-pnode tr[data-k]', function (l) { return l.filter(function (r) { return !r.hidden && !r.closest('[hidden]'); }).map(function (r) { return r.dataset.k + (r.classList.contains('m2-mixed') ? '*' : ''); }); }); };
   var centre = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); };
-  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(1500); };
-  var undo = async function () { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
+  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await settle(page, 1500); };
+  var undo = async function () { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await settle(page, 1500); };
   // every drawn node right-clicked at its own spot; Select all of this kind chosen: [id, menu, selected, rows]
   var survey = async function () {
     var ids = await page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (g) { return g.getAttribute('data-n'); }); }), out = [];
     for (var id of ids) {
       var P = await spot(id); if (!P) continue;
       var m = await menu(P), s = [], r = [];
-      if (m.indexOf('Select all of this kind') >= 0) { await page.click('.m2-cx button:text-is("Select all of this kind")'); await page.waitForTimeout(500); s = await selected(); r = await rows(); }
+      if (m.indexOf('Select all of this kind') >= 0) { await page.click('.m2-cx button:text-is("Select all of this kind")'); await settle(page, 500); s = await selected(); r = await rows(); }
       out.push({ id: id, P: P, menu: m, sel: s, rows: r });
     }
     return out;
@@ -73,7 +74,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
   var groups = function (sv) {   // the selections found, each once, with the nodes that gave them
     var g = {}; sv.forEach(function (x) { if (!x.sel.length) return; var k = x.sel.join(','); (g[k] = g[k] || { sel: x.sel, from: [], rows: x.rows, P: x.P }).from.push(x.id); }); return Object.values(g);
   };
-  var selectAll = async function (P) { await menu(P); await page.click('.m2-cx button:text-is("Select all of this kind")'); await page.waitForTimeout(600); };
+  var selectAll = async function (P) { await menu(P); await page.click('.m2-cx button:text-is("Select all of this kind")'); await settle(page, 600); };
 
   // SBGN-ML
   await open('test-glycolysis-sbgn');

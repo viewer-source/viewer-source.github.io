@@ -5,6 +5,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/repack-one.js [base address]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=webkit or firefox: the same test in another engine
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
@@ -13,11 +14,11 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
   var b = await engine.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
   page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
-  var menu = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(P[0], P[1], { button: 'right' }); await page.waitForTimeout(300); return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); };
+  var menu = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(P[0], P[1], { button: 'right' }); await settle(page, 300); return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); };
   var open = async function (h) {   // a page of its own (not a hash change), edit mode kept over a reload: not toggled off
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
-    await page.waitForTimeout(2500); if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(4000);
+    await settle(page, 2500); if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
+    await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await settle(page, 4000);
   };
   var boxes = function () { return page.$$eval('#m2-img [data-n]', function (l) { var o = {}; l.forEach(function (g) { var r = g.getBoundingClientRect(); o[g.getAttribute('data-n')] = [r.left, r.top, r.right, r.bottom].map(function (v) { return Math.round(v * 10) / 10; }); }); return o; }); };
   for (var h of ['test-glycolysis-graphml', 'test-glycolysis-celldesigner', 'test-glycolysis-sbgn']) {
@@ -54,14 +55,14 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
     // move a member a little inside its complex, then repack the complex from its empty space: the text changes
     var t0 = await page.evaluate(function () { return window.m2EditNow().text; });
     await page.mouse.click(spot.member[0], spot.member[1]); await page.mouse.move(spot.member[0], spot.member[1]); await page.mouse.down();
-    await page.mouse.move(spot.member[0] + 4, spot.member[1] + 3, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(1200);
+    await page.mouse.move(spot.member[0] + 4, spot.member[1] + 3, { steps: 4 }); await page.mouse.up(); await settle(page, 1200);
     var t1 = await page.evaluate(function () { return window.m2EditNow().text; });
     await page.keyboard.press('Escape');
     var l4 = await menu(spot.empty);
-    if (l4.indexOf('Repack complex') >= 0) { await page.click('.m2-cx button:text-is("Repack complex")'); await page.waitForTimeout(3000); }
+    if (l4.indexOf('Repack complex') >= 0) { await page.click('.m2-cx button:text-is("Repack complex")'); await settle(page, 3000); }
     var t2 = await page.evaluate(function () { return window.m2EditNow().text; }), B2 = await boxes();
     ok(h + ': moved, then chosen, the complex repacked', t1 !== t0 && t2 !== t1, JSON.stringify([t1 !== t0, t2 !== t1]));
-    await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(2000);
+    await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await settle(page, 2000);
     var B1 = await boxes(), C = B1[spot.id], moved = Object.keys(B1).filter(function (k) {   // outside the complex: drawn where it was
       var r = B1[k], inC = C && r[0] >= C[0] - 1 && r[1] >= C[1] - 1 && r[2] <= C[2] + 1 && r[3] <= C[3] + 1;
       return !inC && k !== spot.id && B2[k] && B2[k].some(function (v, j) { return Math.abs(v - r[j]) > 0.5; });
@@ -81,7 +82,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
   if (mem) {
     var lm = await menu([mem[0] + mem[2] / 2, mem[1] + mem[3] / 2]);
     if (lm.indexOf('Add state variable') >= 0) {
-      await page.click('.m2-cx button:text-is("Add state variable")'); await page.waitForTimeout(1500); await page.keyboard.press('Escape');
+      await page.click('.m2-cx button:text-is("Add state variable")'); await settle(page, 1500); await page.keyboard.press('Escape');
       for (var y = mem[1] - 8; y <= mem[1] + mem[3] + 8 && !svMenu; y += 2) for (var x = mem[0] - 8; x <= mem[0] + mem[2] + 8 && !svMenu; x += 3) {
         if (y > mem[1] + 6 && y < mem[1] + mem[3] - 6 && x > mem[0] + 6 && x < mem[0] + mem[2] - 6) continue;   // the border only
         var l = await menu([x, y]);

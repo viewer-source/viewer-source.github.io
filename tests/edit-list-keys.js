@@ -5,6 +5,7 @@
 // --local: the working tree's editor routed in
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path'), OM = require('./lib/open-map.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
@@ -22,9 +23,9 @@ var MAPS = ['test-glycolysis-graphml', 'test-glycolysis-celldesigner', 'testing-
     var hash = function () { return page.evaluate(function () { return decodeURIComponent(location.hash.slice(1)); }); };
     var editingId = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n && document.querySelector('.m2').classList.contains('m2-editing') ? n.id : null; }); };
     var text = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : ''; }); };
-    var press = async function (k) { await page.keyboard.press(k); await page.waitForTimeout(1500); };
+    var press = async function (k) { await page.keyboard.press(k); await settle(page, 1500); };
     var id = await OM.resolve(page, base, ref), s = await OM.byAddress(page, base, id), name = s.format || ref;
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached' }); await page.waitForTimeout(2500);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached' }); await settle(page, 2500);
 
     // view mode, the baseline
     await press('ArrowDown');
@@ -52,7 +53,7 @@ var MAPS = ['test-glycolysis-graphml', 'test-glycolysis-celldesigner', 'testing-
     // edit mode, a glyph selected: the arrows move it, the map stays
     var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1350 && r.bottom < 850) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });
     if (!c) { ok(name + ': a glyph to select', false); await ctx.close(); continue; }
-    await page.mouse.click(c[0], c[1]); await page.waitForTimeout(500);
+    await page.mouse.click(c[0], c[1]); await settle(page, 500);
     var t0 = await text();
     await press('ArrowDown');
     ok(name + ': edit, down with a glyph selected keeps the map', (await hash()) === id);

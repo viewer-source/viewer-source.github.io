@@ -21,6 +21,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/bead-menus.js [base address] [viewer folder: its editor, renderers and page served in place of the site's] --data=<the site's data, cloned>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 (async function () {
@@ -53,17 +54,17 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     var id = await OM.resolve(page, base, ref); await OM.byAddress(page, base, id);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && !!window.sbgn_edit; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && !!window.sbgn_edit; }, null, { timeout: 60000 }); await settle(page, 2500);
   };
   var now = function () { return page.evaluate(function () { return window.m2EditNow().ed; }); };
   // the map as GraphML (an SBGN-ML file read as the editor reads it), for sbgn_edit's own measures
   var G = function () { return page.evaluate(function () { var s = window.m2EditState(), t = null; Object.keys(s).forEach(function (k) { if (s[k] && typeof s[k].text === 'string') t = s[k].text; }); return t; }); };
-  var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(400);
+  var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await settle(page, 400);
     if (process.env.SHOT) await page.screenshot({ path: path.join(require('os').tmpdir(), 'bead-menu-' + Date.now() + '.png') });
     return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return [x.textContent.replace(/[⌘].*$|Ctrl\+.*$/, '').trim(), x.disabled]; }); }); };
   var has = function (m, label) { return m.some(function (q) { return q[0] === label && !q[1]; }); };
-  var click = async function (label) { await page.click('.m2-cx >> text="' + label + '"'); await page.waitForTimeout(1500); };
-  var undo = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
+  var click = async function (label) { await page.click('.m2-cx >> text="' + label + '"'); await settle(page, 1500); };
+  var undo = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await settle(page, 1500); };
   // a node's centre in map units, from the GraphML, and on screen by the drawing's transform
   var centre = function (g, id) { return page.evaluate(function (a) {
     var d = new DOMParser().parseFromString(a[0], 'text/xml'), r = null;
@@ -136,9 +137,9 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   // 3.
   m = await menuAt(await drawn(P[0])); await click('Select all of this kind');
   var a0 = (await pos(P[0])).along;
-  for (var k = 0; k < 3; k++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150); }
-  for (k = 0; k < 3; k++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(150); }
-  await page.waitForTimeout(1500);
+  for (var k = 0; k < 3; k++) { await page.keyboard.press('ArrowRight'); await settle(page, 150); }
+  for (k = 0; k < 3; k++) { await page.keyboard.press('ArrowDown'); await settle(page, 150); }
+  await settle(page, 1500);
   var q3 = await pos(P[0]);
   ok(F + '3. arrow keys: still on its line', onIt(q3), JSON.stringify(q3));
   for (k = 0; k < 6; k++) { var q = await pos(P[0]); if (q && Math.abs(q.along - a0) < 0.01) break; await undo(); }   // the keys' steps, however many, never past Put on line
@@ -172,7 +173,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   } else ok(F + '4. no Make reversible on a GraphML map', gml, m.map(function (q) { return q[0]; }).join(' / '));
   // 6.
   var g6 = await G(), other = await page.evaluate(function (a) { var d = new DOMParser().parseFromString(a[0], 'text/xml'), r = null; Array.prototype.forEach.call(d.getElementsByTagName('edge'), function (e) { if (e.getAttribute('id') === a[1]) r = e.getAttribute('source') === a[2] ? e.getAttribute('target') : e.getAttribute('source'); }); return r; }, [g6, P[1], P[0]]);
-  var dn = await drawn(other); await page.keyboard.press('Escape'); await page.mouse.click(dn[0], dn[1]); await page.waitForTimeout(400); await page.keyboard.press('Delete'); await page.waitForTimeout(1500);
+  var dn = await drawn(other); await page.keyboard.press('Escape'); await page.mouse.click(dn[0], dn[1]); await settle(page, 400); await page.keyboard.press('Delete'); await settle(page, 1500);
   m = await menuAt(await drawn(P[0]));
   ok(F + '6. the node at one end deleted: the mark gone, Turn process offered', !(await marked(P[0])) && has(m, 'Turn process'), m.map(function (q) { return q[0]; }).join(' / '));
   await undo();
@@ -181,15 +182,15 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   var g7 = await G(), nb = await page.evaluate(function (a) { var d = new DOMParser().parseFromString(a[0], 'text/xml'), r = []; Array.prototype.forEach.call(d.getElementsByTagName('edge'), function (e) { if (e.getAttribute('id') === a[1] || e.getAttribute('id') === a[2]) r.push(e.getAttribute('source') === a[3] ? e.getAttribute('target') : e.getAttribute('source')); }); return r; }, [g7, P[1], P[2], P[0]]);
   var bx = await page.evaluate(function (ids) { var r = [1e9, 1e9, -1e9, -1e9]; ids.forEach(function (id) { var q = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); r = [Math.min(r[0], q.left), Math.min(r[1], q.top), Math.max(r[2], q.right), Math.max(r[3], q.bottom)]; }); return r; }, [P[0]].concat(nb));
   await page.keyboard.press('Escape');
-  await page.keyboard.down('Shift'); await page.mouse.move(bx[0] - 12, bx[1] - 12); await page.mouse.down(); await page.mouse.move((bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2, { steps: 5 }); await page.mouse.move(bx[2] + 12, bx[3] + 12, { steps: 5 }); await page.mouse.up(); await page.keyboard.up('Shift'); await page.waitForTimeout(500);
+  await page.keyboard.down('Shift'); await page.mouse.move(bx[0] - 12, bx[1] - 12); await page.mouse.down(); await page.mouse.move((bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2, { steps: 5 }); await page.mouse.move(bx[2] + 12, bx[3] + 12, { steps: 5 }); await page.mouse.up(); await page.keyboard.up('Shift'); await settle(page, 500);
   var newNodes = async function (before) { var g = await G(), a = before.match(/<node id="[^"]+"/g), c = g.match(/<node id="[^"]+"/g); return c.filter(function (x) { return a.indexOf(x) < 0; }).map(function (x) { return x.slice(10, -1); }); };
-  await page.keyboard.press('Control+c'); await page.waitForTimeout(400); await page.keyboard.press('Control+v'); await page.waitForTimeout(2000);
+  await page.keyboard.press('Control+c'); await settle(page, 400); await page.keyboard.press('Control+v'); await settle(page, 2000);
   var pc = (await newNodes(g7)).filter(function (id) { return id.indexOf(P[0]) === 0; })[0], b7 = pc && await beadOf(pc);
   ok(F + '7. copied with its neighbours: the copy on its own line', !!b7 && b7.kin !== P[1] && b7.kout !== P[2] && onIt(await pos(pc)), JSON.stringify([pc, b7]));
   ok(F + '7. its mark in the file', !!pc && await marked(pc));
   await undo();
-  await page.keyboard.press('Escape'); var dq = await drawn(P[0]); await page.mouse.click(dq[0], dq[1]); await page.waitForTimeout(400);
-  await page.keyboard.press('Control+c'); await page.waitForTimeout(400); await page.keyboard.press('Control+v'); await page.waitForTimeout(2000);
+  await page.keyboard.press('Escape'); var dq = await drawn(P[0]); await page.mouse.click(dq[0], dq[1]); await settle(page, 400);
+  await page.keyboard.press('Control+c'); await settle(page, 400); await page.keyboard.press('Control+v'); await settle(page, 2000);
   var pa = (await newNodes(g7)).filter(function (id) { return id.indexOf(P[0]) === 0; })[0], fileNow = await now(), at7 = pa ? fileNow.indexOf('id="' + pa + '"') : -1;
   ok(F + '7. copied alone: a free process, no mark in the file', !!pa && !(await beadOf(pa)) && at7 >= 0 && !MARK.test(fileNow.slice(at7, fileNow.indexOf(END, at7))), pa);
   await undo();

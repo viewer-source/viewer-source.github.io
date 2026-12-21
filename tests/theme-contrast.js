@@ -3,6 +3,7 @@
 // square or panel under it must reach 3:1. Written for Dark, where signs written as greys for a white panel vanished.
 //   node tests/theme-contrast.js [base address] [--themes=dark,default]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright');
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var themes = ((process.argv.find(function (a) { return /^--themes=/.test(a); }) || '--themes=dark,default').split('=')[1]).split(',');
@@ -16,8 +17,8 @@ function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + .05)
     page.on('pageerror', function (e) { errs.push(e.message); });
     await page.addInitScript(function (t) { localStorage.setItem('atlas-tips-seen', '1'); localStorage.setItem('atlas-theme', t === 'default' ? 'white' : t); }, th);
     for (var id of MAPS) {
-      await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.waitForTimeout(5000);
-      for (var w of ['set', 'edit']) if (!(await page.$eval('.m2-ri[data-win="' + w + '"]', function (e) { return e.classList.contains('m2-open'); }))) { await page.click('.m2-ri[data-win="' + w + '"]'); await page.waitForTimeout(w === 'edit' ? 2500 : 600); }
+      await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await settle(page, 5000);
+      for (var w of ['set', 'edit']) if (!(await page.$eval('.m2-ri[data-win="' + w + '"]', function (e) { return e.classList.contains('m2-open'); }))) { await page.click('.m2-ri[data-win="' + w + '"]'); await settle(page, w === 'edit' ? 2500 : 600); }
       var n = await page.evaluate(function () {
         document.querySelectorAll('[data-hv]').forEach(function (e) { e.removeAttribute('data-hv'); });
         var l = [].slice.call(document.querySelectorAll('#m2-editwin button, #m2-setwin button, .m2-ri')).filter(function (e) { var r = e.getBoundingClientRect(); return e.offsetParent && r.width < 60; });
@@ -31,9 +32,9 @@ function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + .05)
       for (var i = 0; i < n; i++) {
         var el = await page.$('[data-hv="' + i + '"]');
         var pressed = await el.evaluate(function (e) { return e.getAttribute('aria-pressed') === 'true' || e.classList.contains('m2-on'); });
-        if (pressed) { await page.mouse.move(700, 880); await page.waitForTimeout(60); var s0 = await seen(); if (ratio(s0[0], s0[1]) < 3) low.push('pressed ' + ratio(s0[0], s0[1]).toFixed(2) + ' ' + s0[2]); }
+        if (pressed) { await page.mouse.move(700, 880); await settle(page, 60); var s0 = await seen(); if (ratio(s0[0], s0[1]) < 3) low.push('pressed ' + ratio(s0[0], s0[1]).toFixed(2) + ' ' + s0[2]); }
         try { await el.hover({ timeout: 1000 }); } catch (e) { continue; }
-        await page.waitForTimeout(60); var s = await seen();
+        await settle(page, 60); var s = await seen();
         if (ratio(s[0], s[1]) < 3) low.push('hover ' + ratio(s[0], s[1]).toFixed(2) + ' ' + s[2] + ' (' + s[0] + ' on ' + s[1] + ')');
       }
       if (low.length) bad++;

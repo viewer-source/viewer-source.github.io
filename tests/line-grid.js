@@ -10,6 +10,7 @@
 // in the file). CellDesigner maps have no line grid (F.fixedEnds, celldesigner.js), not tested here. Nothing is saved (no token). No script error.
 //   node tests/line-grid.js [base address] [--local]   (--local: the working tree's editor routed in)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var path = require('path'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
@@ -50,7 +51,7 @@ var STEPS = [[8, 4], [16, 8], [10, 5]];
 
     await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-e]').length > 0; }, null, { timeout: 30000 }); await page.waitForTimeout(3000);
+    await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-e]').length > 0; }, null, { timeout: 30000 }); await settle(page, 3000);
     // the longest drawn line between two nodes
     var arc = await page.evaluate(function () {
       var len = function (g) { var q = Array.prototype.slice.call(g.querySelectorAll('path, polyline')).filter(function (x) { return x.getTotalLength; }).map(function (x) { return x.getTotalLength(); }); return Math.max.apply(null, [0].concat(q)); };
@@ -59,14 +60,14 @@ var STEPS = [[8, 4], [16, 8], [10, 5]];
     // the port: the line selected, its source end square clicked, then Left three times
     await page.mouse.click(10, 880); await page.keyboard.press('Escape');
     var mid = await lineAt(arc, 0.5);
-    await page.mouse.click(mid[0], mid[1]); await page.waitForTimeout(500);
+    await page.mouse.click(mid[0], mid[1]); await settle(page, 500);
     var sq = await marks(), src = await lineAt(arc, 0.0);
     var end = sq.sort(function (u, v) { return Math.hypot(u[0] - src[0], u[1] - src[1]) - Math.hypot(v[0] - src[0], v[1] - src[1]); })[0];   // the end square nearest the line's drawn start
     if (!end) { ok(tag + ': the line selected, its end squares shown', false); await page.close(); continue; }
-    await page.mouse.click(end[0], end[1]); await page.waitForTimeout(500);
+    await page.mouse.click(end[0], end[1]); await settle(page, 500);
     var g0 = await geo(), p0 = await partAt(), ps = [p0], gs = [g0];
     ok(tag + ': its end clicked, the four marks round it', !!p0);
-    for (var j = 0; j < 4; j++) { await page.keyboard.press(j < 3 ? 'ArrowLeft' : 'Shift+ArrowLeft'); await page.waitForTimeout(900); ps.push(await partAt()); gs.push(await geo()); }
+    for (var j = 0; j < 4; j++) { await page.keyboard.press(j < 3 ? 'ArrowLeft' : 'Shift+ArrowLeft'); await settle(page, 900); ps.push(await partAt()); gs.push(await geo()); }
     if (/graphml/.test(h)) {
       var ch = gs.slice(1).map(function (G2, j) { return changed(gs[j], G2); });
       var xs = ch.map(function (c) { return c.length === 1 ? c[0][1].port : null; });
@@ -78,7 +79,7 @@ var STEPS = [[8, 4], [16, 8], [10, 5]];
       // the end dragged a little inside its node, Snap on: lands on the lattice in x and y
       var pe = ps[4], G3 = gs[4];
       if (pe) {
-        await page.mouse.move(pe[0], pe[1]); await page.mouse.down(); await page.mouse.move(pe[0] + 3, pe[1] + 2, { steps: 3 }); await page.mouse.move(pe[0] + 7, pe[1] + 5, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(1500);
+        await page.mouse.move(pe[0], pe[1]); await page.mouse.down(); await page.mouse.move(pe[0] + 3, pe[1] + 2, { steps: 3 }); await page.mouse.move(pe[0] + 7, pe[1] + 5, { steps: 4 }); await page.mouse.up(); await settle(page, 1500);
         var cd2 = changed(G3, await geo()), pp = cd2.length === 1 ? cd2[0][1].port : null, pv = pp && [pp[xi], pp[xi + 1]];
         ok(tag + ': the end dragged with Snap on, x and y on the lattice of ' + st + ' (' + (pv || []).join(', ') + ')', !!pv && onLat(pv[0], st) && onLat(pv[1], st), JSON.stringify(cd2));
       }
@@ -86,8 +87,8 @@ var STEPS = [[8, 4], [16, 8], [10, 5]];
     // a bend point made by dragging the line at a third of its length, Snap on
     await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.keyboard.press('Escape');
     var B0 = await geo(), q1 = await lineAt(arc, 0.33);
-    await page.mouse.click(q1[0], q1[1]); await page.waitForTimeout(400);
-    await page.mouse.move(q1[0], q1[1]); await page.mouse.down(); await page.mouse.move(q1[0] + 9, q1[1] + 13, { steps: 4 }); await page.mouse.move(q1[0] + 23, q1[1] + 37, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(1500);
+    await page.mouse.click(q1[0], q1[1]); await settle(page, 400);
+    await page.mouse.move(q1[0], q1[1]); await page.mouse.down(); await page.mouse.move(q1[0] + 9, q1[1] + 13, { steps: 4 }); await page.mouse.move(q1[0] + 23, q1[1] + 37, { steps: 6 }); await page.mouse.up(); await settle(page, 1500);
     var B1 = await geo(), cb = changed(B0, B1);
     var newPt = cb.length === 1 ? cb[0][1].pts.filter(function (p) { return !cb[0][0].pts.some(function (q) { return near(p[0], q[0]) && near(p[1], q[1]); }); })[0] : null;
     ok(tag + ': a bend point made by a drag', !!newPt, JSON.stringify(cb));
@@ -95,11 +96,11 @@ var STEPS = [[8, 4], [16, 8], [10, 5]];
       ok(tag + ': on the lattice of ' + st + ' (' + newPt.join(', ') + ')', onLat(newPt[0], st) && onLat(newPt[1], st));
       // the arrow keys on a bend point stay 1, Shift 10, as for nodes (notes/port-grid.md)
       var s1 = await partAt();
-      await page.keyboard.press('ArrowRight'); await page.waitForTimeout(1200);
+      await page.keyboard.press('ArrowRight'); await settle(page, 1200);
       var B2 = await geo(), c2 = changed(B1, B2), moved = c2.length === 1 ? c2[0][1].pts.filter(function (p) { return !c2[0][0].pts.some(function (q) { return near(p[0], q[0]) && near(p[1], q[1]); }); })[0] : null;
       ok(tag + ': Right moves the bend point by 1', !!moved && near(moved[0] - newPt[0], 1) && near(moved[1], newPt[1]), JSON.stringify([newPt, moved]));
       var s2 = await partAt();
-      await page.keyboard.press('Shift+ArrowDown'); await page.waitForTimeout(1200);
+      await page.keyboard.press('Shift+ArrowDown'); await settle(page, 1200);
       var B3 = await geo(), c3b = changed(B2, B3), m3 = c3b.length === 1 ? c3b[0][1].pts.filter(function (p) { return !c3b[0][0].pts.some(function (q) { return near(p[0], q[0]) && near(p[1], q[1]); }); })[0] : null;
       var s3 = await partAt();
       ok(tag + ': Shift with Down moves it by 10', !!m3 && !!moved && near(m3[1] - moved[1], 10) && near(m3[0], moved[0]), JSON.stringify([moved, m3]));

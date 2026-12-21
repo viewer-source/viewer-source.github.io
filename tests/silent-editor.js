@@ -16,6 +16,7 @@
 //   node tests/silent-editor.js [base address] --data=<clone of the data repository>   (Testing Glycolysis from its test set, added as a person adds a file)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
 var OM = require('./lib/open-map.js');   // a map by its address, checked; a test-set map added from its file
@@ -33,12 +34,12 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
     await page.goto('about:blank'); await OM.byAddress(page, base, id);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin button[data-make="' + mark + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(2500);
+    await page.waitForSelector('#m2-editwin button[data-make="' + mark + '"]', { state: 'visible', timeout: 30000 }); await settle(page, 2500);
   };
-  var calm = async function () { await page.keyboard.press('Escape'); await page.mouse.click(1380, 885); await page.waitForTimeout(400); };
+  var calm = async function () { await page.keyboard.press('Escape'); await page.mouse.click(1380, 885); await settle(page, 400); };
   var drag = async function (A, B, id) {   // id: the node dragged, its drawing measured before the release (it went with the pointer)
     await page.mouse.move(A[0], A[1]); await page.mouse.down(); await page.mouse.move(A[0] + 8, A[1] + 8, { steps: 3 }); await page.mouse.move(B[0], B[1], { steps: 12 });
-    await page.waitForTimeout(200); var mid = id ? await at(id) : null; await page.mouse.up(); await page.waitForTimeout(2500);
+    await settle(page, 200); var mid = id ? await at(id) : null; await page.mouse.up(); await settle(page, 2500);
     return mid && Math.hypot(mid[0] - B[0], mid[1] - B[1]) < Math.hypot(A[0] - B[0], A[1] - B[1]) / 3;
   };
   // a gesture: the file and the Edit window's words compared before and after (the file: same, or same but for `allow`);
@@ -59,7 +60,7 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   // CellDesigner
   await open('test-glycolysis-celldesigner', 'cd:PROTEIN');
   var r1 = await silent('1. CellDesigner: a species with lines dropped on a complex', async function () {
-    var A = await at('sa_n22'); await page.mouse.click(A[0], A[1]); await page.waitForTimeout(300);
+    var A = await at('sa_n22'); await page.mouse.click(A[0], A[1]); await settle(page, 300);
     return drag(A, await at('sa_n3'), 'sa_n22');
   });
   ok('1. the species went with the pointer onto the complex before the release', r1[2]);
@@ -71,7 +72,7 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   });
   await open('test-carnitine-celldesigner', 'cd:PROTEIN');
   var r5 = await silent('5. CellDesigner: a member pushed against its compartment’s border', async function () {
-    var A = await at('sa_n0_n1'); await page.mouse.click(A[0], A[1]); await page.waitForTimeout(300);
+    var A = await at('sa_n0_n1'); await page.mouse.click(A[0], A[1]); await settle(page, 300);
     await drag(A, [A[0] - 150, A[1] - 40]);
   }, false);
   ok('5. the compartment grew (the move done)', r5[1] !== r5[0]);
@@ -79,12 +80,12 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   var cbox = function (t, id) { var m = new RegExp('<celldesigner:compartmentAlias id="' + id + '"[\\s\\S]*?<celldesigner:bounds ([^/]*)/>').exec(t); return m ? ['x', 'y', 'w', 'h'].map(function (k) { return +new RegExp(k + '="([^"]+)"').exec(m[1])[1]; }) : null; };
   var inside = false;
   var r4 = await silent('4. CellDesigner: arrow keys carrying one copy of a species drawn twice (sa_n9) into a compartment', async function () {
-    var P = await at('sa_n9'); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(300);
+    var P = await at('sa_n9'); await page.mouse.click(P[0], P[1]); await settle(page, 300);
     for (var k = 0; k < 60; k++) {
-      await page.keyboard.press(k < 24 ? 'Shift+ArrowLeft' : 'Shift+ArrowUp'); await page.waitForTimeout(120);
+      await page.keyboard.press(k < 24 ? 'Shift+ArrowLeft' : 'Shift+ArrowUp'); await settle(page, 120);
       if (k % 6 === 5 || k > 50) { var t = await now(), q = box(t, 'sa_n9'), c = cbox(t, 'ca_n0'); if (q && c && q[0] >= c[0] && q[1] >= c[1] && q[0] + q[2] <= c[0] + c[2] && q[1] + q[3] <= c[1] + c[3]) inside = true; }
     }
-    await page.waitForTimeout(2000);
+    await settle(page, 2000);
   }, false);
   var b0 = box(r4[0], 'sa_n9'), b1 = box(r4[1], 'sa_n9'), c1 = cbox(r4[1], 'ca_n0');
   ok('4. it moved as far as allowed, never fully inside the compartment', b1[0] < b0[0] && b1[1] < b0[1] && !inside && !(b1[1] >= c1[1] && b1[1] + b1[3] <= c1[1] + c1[3] && b1[0] >= c1[0] && b1[0] + b1[2] <= c1[0] + c1[2]), JSON.stringify([b0, b1, c1]));
@@ -109,7 +110,7 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   else ok('6. two macromolecules on the map', false, JSON.stringify(sb));
   var withLines = sb.macro.filter(function (x) { return x[1]; }).map(function (x) { return x[0]; }).concat(sb.chem)[0];
   if (sb.complex.length && withLines) await silent('7. SBGN-ML: a glyph with lines dropped on a complex', async function () {
-    var A = await at(withLines); await page.mouse.click(A[0], A[1]); await page.waitForTimeout(300);
+    var A = await at(withLines); await page.mouse.click(A[0], A[1]); await settle(page, 300);
     ok('7. the glyph went with the pointer onto the complex before the release', await drag(A, await at(sb.complex[0]), withLines));
   });
   else ok('7. a complex and a glyph with lines on the map', false, JSON.stringify(sb));

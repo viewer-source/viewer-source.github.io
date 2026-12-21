@@ -12,6 +12,7 @@
 // Nothing is saved to GitHub (no token). No script error.
 //   node tests/sbgn-unit-images-live.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), zlib = require('zlib'), OM = require('./lib/open-map.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -40,9 +41,9 @@ var MAP = 'test-glycolysis-sbgn', SVI = 'n23_sv0', UII = 'n23_ui0', SV2 = 'n24_s
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n && n.text; }); };
   var enter = async function (hash) {
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
-    await page.waitForTimeout(1500);
+    await settle(page, 1500);
     if (!(await page.$('#m2-editwin button[data-make]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.waitForSelector('#m2-editwin button[data-make]', { state: 'visible', timeout: 60000 }); await settle(page, 2500);
   };
   var rect = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }).catch(function () { return null; }); };
   var bbox = function (t, id) {
@@ -60,11 +61,11 @@ var MAP = 'test-glycolysis-sbgn', SVI = 'n23_sv0', UII = 'n23_ui0', SV2 = 'n24_s
   var drawnU = function (key) { return page.$eval('#m2-img image[data-u="' + key + '"]', function (i) { return (i.getAttribute('href') || '').slice(0, 22); }).catch(function () { return null; }); };
   var textIn = function (id, s) { return page.$$eval('#m2-img [data-n="' + id + '"] text', function (l, s) { return l.some(function (x) { return x.textContent.trim() === s; }); }, s).catch(function () { return false; }); };
   var row = function () { return page.$eval('.m2-ed-picon tr[data-k="ipic"]', function (r) { return !r.hidden && !r.closest('[hidden]') ? r.textContent : null; }).catch(function () { return null; }); };
-  var pick = async function (id) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); var P = await screen(await now(), id); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(600); };
-  var choose = async function (trigger, file) { var ch = page.waitForEvent('filechooser'); await trigger(); await (await ch).setFiles(file); await page.waitForTimeout(2500); };
-  var undo = async function () { await page.mouse.move(700, 450); await page.evaluate(function () { document.activeElement && document.activeElement.blur && document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
-  var redo = async function () { await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1500); };
-  var menuAt = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(P[0], P[1], { button: 'right' }); await page.waitForTimeout(500); return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); };
+  var pick = async function (id) { await page.keyboard.press('Escape'); await settle(page, 150); var P = await screen(await now(), id); await page.mouse.click(P[0], P[1]); await settle(page, 600); };
+  var choose = async function (trigger, file) { var ch = page.waitForEvent('filechooser'); await trigger(); await (await ch).setFiles(file); await settle(page, 2500); };
+  var undo = async function () { await page.mouse.move(700, 450); await page.evaluate(function () { document.activeElement && document.activeElement.blur && document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await settle(page, 1500); };
+  var redo = async function () { await page.keyboard.press('Control+Shift+z'); await settle(page, 1500); };
+  var menuAt = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(P[0], P[1], { button: 'right' }); await settle(page, 500); return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); };
   var item = async function (name) { var it = await page.$('.m2-cx button:text-is("' + name + '")'); if (it) await it.click(); return !!it; };
 
   await page.goto(base, { waitUntil: 'load' });
@@ -94,7 +95,7 @@ var MAP = 'test-glycolysis-sbgn', SVI = 'n23_sv0', UII = 'n23_ui0', SV2 = 'n24_s
   ok('2. a style names the unit', images(t3)[UII] === 'glyphs/blue.png' && !!(await drawnU('n23#u0')), JSON.stringify(images(t3)));
   var m2b = await menuAt(Pu);
   ok('2. then Replace image..., Fit box to image, Remove image', ['Replace image\u2026', 'Fit box to image', 'Remove image'].every(function (x) { return m2b.indexOf(x) >= 0; }), m2b.join(' | '));
-  var u0 = bbox(t3, UII); await item('Fit box to image'); await page.waitForTimeout(2000);
+  var u0 = bbox(t3, UII); await item('Fit box to image'); await settle(page, 2000);
   var u1 = bbox(await now(), UII);
   ok('2. Fit box to image: square, width kept', u1 && Math.abs(u1[2] - u0[2]) < 0.02 && Math.abs(u1[3] - u0[2]) < 0.05, JSON.stringify([u0, u1]));
   await undo();
@@ -107,21 +108,21 @@ var MAP = 'test-glycolysis-sbgn', SVI = 'n23_sv0', UII = 'n23_ui0', SV2 = 'n24_s
     var dt = new DataTransfer(); dt.items.add(new File([u], 'blue.png', { type: 'image/png' }));
     document.elementFromPoint(q.P[0], q.P[1]).dispatchEvent(new DragEvent('drop', { dataTransfer: dt, clientX: q.P[0], clientY: q.P[1], bubbles: true, cancelable: true }));
   }, { b64: BLUE.toString('base64'), P: P3 });
-  await page.waitForTimeout(2500);
+  await settle(page, 2500);
   ok('3. a PNG dropped on a state variable: put on it', images(await now())[SV2] === 'glyphs/blue.png' && !!(await drawnU('n24#s0')), JSON.stringify(images(await now())));
   // 4. the state variable deleted
-  await pick(SVI); await page.keyboard.press('Delete'); await page.waitForTimeout(2000);
+  await pick(SVI); await page.keyboard.press('Delete'); await settle(page, 2000);
   var t4 = await now();
   ok('4. the state variable deleted: its image gone, the unit\'s kept', !bbox(t4, SVI) && !images(t4)[SVI] && images(t4)[UII] === 'glyphs/blue.png', JSON.stringify(images(t4)));
   await undo();
   ok('4. undone: back with its image', images(await now())[SVI] === 'glyphs/red-sv.png' && !!(await drawnU('n23#s0')));
   // 4b. a second state variable added, then the first one (with the image) deleted: the second keeps none
   var rn = await rect('n23'); await page.keyboard.press('Escape');
-  await page.mouse.click(rn[0] + rn[2] / 2, rn[1] + rn[3] / 2, { button: 'right' }); await page.waitForTimeout(400);
-  var add4 = await page.$('.m2-cx button:text-is("Add state variable")'); if (add4) { await add4.click(); await page.waitForTimeout(1500); }
+  await page.mouse.click(rn[0] + rn[2] / 2, rn[1] + rn[3] / 2, { button: 'right' }); await settle(page, 400);
+  var add4 = await page.$('.m2-cx button:text-is("Add state variable")'); if (add4) { await add4.click(); await settle(page, 1500); }
   var two = await page.$$eval('#m2-img image[data-u^="n23#s"], #m2-img [data-n="n23"] text', function (l) { return l.length; });
   ok('4b. a second state variable added, the first keeps its image', !!add4 && !!(await drawnU('n23#s0')) && !(await drawnU('n23#s1')), String(two));
-  await page.keyboard.press('Escape'); await pick(SVI); await page.keyboard.press('Delete'); await page.waitForTimeout(2000);
+  await page.keyboard.press('Escape'); await pick(SVI); await page.keyboard.press('Delete'); await settle(page, 2000);
   var t4b = await now();
   ok('4b. the first deleted: the second drawn without its image', !(await drawnU('n23#s0')) && !images(t4b)[SVI], JSON.stringify(images(t4b)));
   var m4b = await menuAt(await screen(t4b, Object.keys(images(t4b)).length >= 0 && (t4b.match(/id="(n23_sv\w*)"/) || [])[1] || SVI));
@@ -130,15 +131,15 @@ var MAP = 'test-glycolysis-sbgn', SVI = 'n23_sv0', UII = 'n23_ui0', SV2 = 'n24_s
   ok('4b. both undone: the first back with its image', images(await now())[SVI] === 'glyphs/red-sv.png' && !!(await drawnU('n23#s0')) && !(await drawnU('n23#s1')));
   // 5. Remove in Properties
   await pick(UII);
-  await page.click('.m2-ed-picon tr[data-k="ipic"] .m2-ed-ppicoff'); await page.waitForTimeout(2000);
+  await page.click('.m2-ed-picon tr[data-k="ipic"] .m2-ed-ppicoff'); await settle(page, 2000);
   ok('5. Remove: the unit\'s image gone', !images(await now())[UII] && !(await drawnU('n23#u0')), JSON.stringify(images(await now())));
   // 6. an Activity Flow unit
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await OM.byFile(page, base, path.join(here, 'maps/w-egfr-signalling-lines-2.sbgn'));
-  var opened = await OM.shown(page); await page.waitForTimeout(2500);
+  var opened = await OM.shown(page); await settle(page, 2500);
   await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, opened.id, { timeout: 60000 }); await page.waitForTimeout(2500);
+  await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, opened.id, { timeout: 60000 }); await settle(page, 2500);
   var X = require('@xmldom/xmldom'), ta = await now(), glyphs = Array.prototype.slice.call(new X.DOMParser().parseFromString(ta, 'application/xml').getElementsByTagName('glyph'));
   var kids = function (g, n) { return Array.prototype.filter.call(g.childNodes, function (c) { return c.localName === n; }); }, aid = null, U = null;
   for (var g of glyphs) {
@@ -150,7 +151,7 @@ var MAP = 'test-glycolysis-sbgn', SVI = 'n23_sv0', UII = 'n23_ui0', SV2 = 'n24_s
   }
   ok('6. an Activity Flow map open, an activity\'s unit on screen', !!aid, String(aid));
   if (aid) {
-    await page.keyboard.press('Escape'); await page.mouse.click(U[0] + U[2] / 2, U[1] + U[3] / 2); await page.waitForTimeout(700);
+    await page.keyboard.press('Escape'); await page.mouse.click(U[0] + U[2] / 2, U[1] + U[3] / 2); await settle(page, 700);
     var r6 = await row();
     ok('6. the unit selected: an Image row', !!r6 && /none/.test(r6), r6);
     await choose(function () { return page.click('#m2-ed-ipic'); }, { name: 'red unit.png', mimeType: 'image/png', buffer: RED });

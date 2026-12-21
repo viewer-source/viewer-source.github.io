@@ -6,6 +6,7 @@
 // unticks it again. Nothing is saved (no token).
 //   node tests/strict-sbgn.js [address] [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 require('./lib/notation-open.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -21,13 +22,13 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   page.on('pageerror', function (e) { errs.push(e.message); });
   var ids = function () { return page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); }); };
   var rect = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }); };
-  var make = async function (kind, x, y) { var b4 = await ids(); await page.click('#m2-editwin button[data-make="' + kind + '"]'); await page.mouse.click(x, y); await page.waitForTimeout(900); await page.keyboard.press('Escape'); return (await ids()).filter(function (z) { return b4.indexOf(z) < 0; })[0]; };
+  var make = async function (kind, x, y) { var b4 = await ids(); await page.click('#m2-editwin button[data-make="' + kind + '"]'); await page.mouse.click(x, y); await settle(page, 900); await page.keyboard.press('Escape'); return (await ids()).filter(function (z) { return b4.indexOf(z) < 0; })[0]; };
   var arcs = async function () { return ((await page.evaluate(function () { return window.m2EditNow().text; })).match(/<arc /g) || []).length; };
   var line = async function (kind, s, t) {   // drawn from the middle of s to the middle of t; the arcs it added
     var A = await rect(s), B = await rect(t), n0 = await arcs();
     await page.click('#m2-editwin button[data-make="' + kind + '"]');
     await page.mouse.move(A[0] + A[2] / 2, A[1] + A[3] / 2); await page.mouse.down(); await page.mouse.move(A[0] + A[2] / 2 + 8, A[1] + A[3] / 2 + 20, { steps: 4 });
-    await page.mouse.move(B[0] + B[2] / 2, B[1] + B[3] / 2, { steps: 12 }); await page.waitForTimeout(150); await page.mouse.up(); await page.waitForTimeout(1200);
+    await page.mouse.move(B[0] + B[2] / 2, B[1] + B[3] / 2, { steps: 12 }); await settle(page, 150); await page.mouse.up(); await settle(page, 1200);
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
     return (await arcs()) - n0;
   };
@@ -36,8 +37,8 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-palette'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="phenotype"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(2000);
-  await page.focus('#m2-view'); await page.keyboard.press('Meta+a'); await page.keyboard.press('Delete'); await page.waitForTimeout(1500); await page.keyboard.press('Escape');   // an empty map, so new glyphs land on nothing
+  await page.waitForSelector('#m2-editwin button[data-make="phenotype"]', { state: 'visible', timeout: 30000 }); await settle(page, 2000);
+  await page.focus('#m2-view'); await page.keyboard.press('Meta+a'); await page.keyboard.press('Delete'); await settle(page, 1500); await page.keyboard.press('Escape');   // an empty map, so new glyphs land on nothing
   ok('the map\u2019s lines and glyphs taken away (its compartments may stay)', (await arcs()) === 0, String(await arcs()) + ' arcs');
   var s0 = await box('.m2-ed-psbgn'), r0 = await box('.m2-ed-pstrict');
   ok('Strict SBGN shown on the PD tab, unticked', s0.shown && !s0.on && !s0.off);
@@ -57,7 +58,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   ok('an empty set consumed', (await line('consumption', es, p1)) === 1);
   ok('unticked: the empty set consumed again', (await line('consumption', es, p2)) === 1);
   var held = await arcs();
-  await page.click('#m2-editwin .m2-ed-psbgn input'); await page.waitForTimeout(600);
+  await page.click('#m2-editwin .m2-ed-psbgn input'); await settle(page, 600);
   var s1 = await box('.m2-ed-psbgn'), r1 = await box('.m2-ed-pstrict');
   ok('Strict SBGN ticked', s1.on);
   ok('Process Description only pale (in force under Strict SBGN), its own tick kept', !r1.on && r1.off && r1.pale);
@@ -77,7 +78,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   ok('ticked: catalysis onto a phenotype (the specification allows it)', (await line('catalysis', m2, ph)) === 1);
   await page.focus('#m2-view'); await page.keyboard.press('Escape');
   var undone = false;
-  for (var i = 0; i < 6 && !undone; i++) { await page.keyboard.press('Meta+z'); await page.waitForTimeout(400); undone = !(await box('.m2-ed-psbgn')).on; }
+  for (var i = 0; i < 6 && !undone; i++) { await page.keyboard.press('Meta+z'); await settle(page, 400); undone = !(await box('.m2-ed-psbgn')).on; }
   var r2 = await box('.m2-ed-pstrict');
   ok('Cmd+Z unticks Strict SBGN', undone);
   ok('Process Description only back in use, still unticked', !r2.on && !r2.off && !r2.pale);

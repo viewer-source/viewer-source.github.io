@@ -10,6 +10,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/rounded-bends-live.js --data=<clone of the data repository> [base address] [viewer folder: its editor and renderers served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 (async function () {
@@ -28,16 +29,16 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     var q = all.filter(function (x) { return x.getTotalLength; }).sort(function (u, v) { return v.getTotalLength() - u.getTotalLength(); })[0], pt = q.getPointAtLength(q.getTotalLength() / 3), m = q.getScreenCTM();
     return [m.a * pt.x + m.c * pt.y + m.e, m.b * pt.x + m.d * pt.y + m.f]; }, id); };
   var curved = function (id) { return page.$$eval('#m2-img [data-e="' + id + '"] path', function (l) { return l.some(function (x) { return /[QC]/.test(x.getAttribute('d') || ''); }); }); };
-  var pick = async function (id) { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.mouse.click.apply(page.mouse, await lineAt(id)); await page.waitForTimeout(600); };
-  var undo = async function () { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); };
-  var menu = async function (id) { var p = await lineAt(id); await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(400);
+  var pick = async function (id) { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.mouse.click.apply(page.mouse, await lineAt(id)); await settle(page, 600); };
+  var undo = async function () { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await settle(page, 1200); };
+  var menu = async function (id) { var p = await lineAt(id); await page.mouse.click(p[0], p[1], { button: 'right' }); await settle(page, 400);
     return page.$$eval('.m2-cx button, .m2-cx .m2-cx-item', function (l) { return l.map(function (x) { return x.textContent.replace(/[⌘].*$|Ctrl\+.*$/, '').trim(); }); }); };
-  var click = async function (label) { await page.click('.m2-cx >> text="' + label + '"'); await page.waitForTimeout(1200); };
+  var click = async function (label) { await page.click('.m2-cx >> text="' + label + '"'); await settle(page, 1200); };
   var open = async function (ref) {
     var id = await OM.resolve(page, base, ref); await OM.byAddress(page, base, id);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await settle(page, 2500);
   };
   var bendy = function (fmt) { return page.evaluate(function (fmt) {   // the drawn line with the most bend points, its bends sharp
     var d = new DOMParser().parseFromString(window.m2EditNow().text, 'text/xml'), best = null;
@@ -72,9 +73,9 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
       c.forEach(function (p) { c.forEach(function (q) { var dd = Math.hypot(p[0] - q[0], p[1] - q[1]); if (dd < 400 && (!best || dd > best[2])) best = [p, q, dd]; }); });
       return best; });
     if (!two) return [];
-    await page.click('#m2-editwin button[data-make="production"]'); await page.waitForTimeout(300);
+    await page.click('#m2-editwin button[data-make="production"]'); await settle(page, 300);
     await page.mouse.move(two[0][0], two[0][1]); await page.mouse.down(); await page.mouse.move(two[0][0] + 30, two[0][1] + 30, { steps: 6 });
-    await page.mouse.move(two[1][0], two[1][1], { steps: 10 }); await page.waitForTimeout(200); await page.mouse.up(); await page.waitForTimeout(1800); await page.keyboard.press('Escape');
+    await page.mouse.move(two[1][0], two[1][1], { steps: 10 }); await settle(page, 200); await page.mouse.up(); await settle(page, 1800); await page.keyboard.press('Escape');
     var t2 = await now(), was = (t.match(/<(?:\w+:)?arc [^>]*>/g) || []).map(function (a) { return /\bid="([^"]+)"/.exec(a)[1]; });
     var out = (t2.match(/<(?:\w+:)?arc [^>]*>/g) || []).map(function (a) { return /\bid="([^"]+)"/.exec(a)[1]; }).filter(function (id) { return was.indexOf(id) < 0; });
     out.t = t2; return out;
@@ -90,7 +91,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     ok(F + 'Bends shown, Sharp', er.indexOf('bend') >= 0 && (await page.inputValue('#m2-ed-bend')) === 'Sharp', JSON.stringify(er));
     ok(F + 'Apply to all lines shown', await page.isVisible('.m2-ed-plall'));
     ok(F + 'drawn sharp', !(await curved(L)));
-    await page.selectOption('#m2-ed-bend', 'Rounded'); await page.waitForTimeout(1500);
+    await page.selectOption('#m2-ed-bend', 'Rounded'); await settle(page, 1500);
     var t1 = await now();
     ok(F + 'Rounded written into the file', isR(t1, L));
     ok(F + 'drawn with curves at its bends', await curved(L));
@@ -109,8 +110,8 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
       ok(F + 'undone, the file as it was', (await now()) === t0);
     }
     await page.keyboard.press('Escape');
-    await pick(L); await page.selectOption('#m2-ed-bend', 'Rounded'); await page.waitForTimeout(1500);
-    await page.click('.m2-ed-plall'); await page.waitForTimeout(2500);
+    await pick(L); await page.selectOption('#m2-ed-bend', 'Rounded'); await settle(page, 1500);
+    await page.click('.m2-ed-plall'); await settle(page, 2500);
     var t3 = await now(), ids = fmt === 'sbgn' ? (t3.match(/<(?:\w+:)?arc [^>]*>/g) || []).map(function (a) { return /\bid="([^"]+)"/.exec(a)[1]; }) : (t3.match(/<edge [^>]*>/g) || []).map(function (a) { return /\bid="([^"]+)"/.exec(a)[1]; });
     var notR = ids.filter(function (id) { return !isR(t3, id); });
     ok(F + 'Apply to all lines: all ' + ids.length + ' lines rounded', ids.length > 1 && !notR.length, notR.slice(0, 5).join(' '));
@@ -128,7 +129,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
       await pick(S);
       ok(F + 'straight line: Bends hidden', (await erows()).indexOf('bend') < 0, JSON.stringify(await erows()));
       if (await page.isVisible('.m2-ed-plall')) {
-        await page.click('.m2-ed-plall'); await page.waitForTimeout(2500);
+        await page.click('.m2-ed-plall'); await settle(page, 2500);
         var t5 = await now();
         ok(F + 'Apply to all lines from a straight line: the rounded lines stay rounded', isR(t5, L), '');
         if (t5 !== t3) await undo();

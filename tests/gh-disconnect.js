@@ -7,6 +7,7 @@
 // tag map (CellDesigner).
 //   node tests/gh-disconnect.js [base address] [viewer folder: its editor served in place of the page's] [clone of the data repository]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -57,89 +58,89 @@ var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g)
   var status = function () { return M.status(page); };
   var tok = function () { return page.evaluate(function () { return localStorage.getItem('atlas-edit-token'); }); };
   var dlg = function () { return page.$('.m2-ask'); };
-  var editOn = async function () { if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500); };   // the switch leaves editing
-  var make = async function (x, y) { await editOn(); await page.click('#m2-editwin button[data-make="cd:PROTEIN"]'); await page.mouse.click(x, y); await page.waitForTimeout(900); await page.keyboard.press('Escape'); };
+  var editOn = async function () { if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500); };   // the switch leaves editing
+  var make = async function (x, y) { await editOn(); await page.click('#m2-editwin button[data-make="cd:PROTEIN"]'); await page.mouse.click(x, y); await settle(page, 900); await page.keyboard.press('Escape'); };
   // Work in this browser: the maps copied here, the window says so, OK; the switch's text returned
   var offline = async function () {
-    await editOn(); await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300); await page.click('.m2-ask-yes');
+    await editOn(); await page.click('#m2-ed-gh-off'); await settle(page, 300); await page.click('.m2-ask-yes');
     await page.waitForSelector('.m2-ask-ok', { state: 'visible', timeout: 60000 }).catch(function () {});
     var t = await page.$eval('.m2-ask-done', function (x) { return x.textContent; }).catch(function () { return ''; });
-    await page.click('.m2-ask-ok').catch(function () {}); await page.waitForTimeout(1500); return t;
+    await page.click('.m2-ask-ok').catch(function () {}); await settle(page, 1500); return t;
   };
   // Work on GitHub, the token pasted
   var connect = async function () {
-    await editOn(); await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300); await page.click('.m2-ask-gh');
+    await editOn(); await page.click('#m2-ed-gh-off'); await settle(page, 300); await page.click('.m2-ask-gh');
     await page.waitForSelector('.m2-ask-tin', { state: 'visible', timeout: 10000 }); await page.fill('.m2-ask-tin', 'test-token'); await page.keyboard.press('Enter');
-    await page.waitForTimeout(6000); await page.click('.m2-ask-ok').catch(function () {}); await page.waitForTimeout(1500);
+    await settle(page, 6000); await page.click('.m2-ask-ok').catch(function () {}); await settle(page, 1500);
   };
   await page.goto(await mapAddr.url(base + '#test-tag-celldesigner'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(2000);
+  await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await settle(page, 2000);
   var n0 = prot();
 
   // 1. a save made while connected
-  await make(800, 400); await page.waitForTimeout(6000);
+  await make(800, 400); await settle(page, 6000);
   ok('1. connected: the protein saved to GitHub', prot() === n0 + 1, prot() + ' | ' + (await status()));
 
   // 2. Disconnect asks; Esc, Enter on Cancel and a click beside leave the token
-  await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300);
+  await page.click('#m2-ed-gh-off'); await settle(page, 300);
   ok('2. Disconnect opens a question, Cancel focused', !!(await dlg()) && (await page.evaluate(function () { return document.activeElement && document.activeElement.className; })) === 'm2-ask-no');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  await page.keyboard.press('Escape'); await settle(page, 200);
   ok('2. Esc: closed, still connected', !(await dlg()) && (await tok()) === 'test-token');
-  await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+  await page.click('#m2-ed-gh-off'); await settle(page, 300); await page.keyboard.press('Enter'); await settle(page, 200);
   ok('2. Enter (on Cancel): closed, still connected', !(await dlg()) && (await tok()) === 'test-token');
-  await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300); await page.mouse.click(20, 880); await page.waitForTimeout(200);
+  await page.click('#m2-ed-gh-off'); await settle(page, 300); await page.mouse.click(20, 880); await settle(page, 200);
   ok('2. a click beside: closed, still connected', !(await dlg()) && (await tok()) === 'test-token');
   // the circled i: its text in a window beside the dialog, level with its card; a click anywhere closes that window
   // only, the dialog stays; with none open, a click beside closes the dialog
-  await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300);
+  await page.click('#m2-ed-gh-off'); await settle(page, 300);
   var bx = async function (sel) { return page.$eval(sel, function (e) { var r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }).catch(function () { return null; }); };
   ok('2. two cards of one height, each with a circled i', await page.evaluate(function () {
     var c = Array.prototype.map.call(document.querySelectorAll('.m2-ask-opt > button:first-child'), function (b) { return b.offsetHeight; });
     return c.length >= 1 && c.every(function (h) { return h === c[0]; }) && document.querySelectorAll('.m2-ask-opt .m2-itip').length === c.length;
   }));
-  await page.click('.m2-ask-opt:last-of-type .m2-itip'); await page.waitForTimeout(200);
+  await page.click('.m2-ask-opt:last-of-type .m2-itip'); await settle(page, 200);
   var d = await bx('.m2-ask'), p = await bx('.m2-ipop'), o = await bx('.m2-ask-opt:last-of-type');
   ok('2. the circled i: its text beside the dialog, level with its card, not over it', !!(d && p && o) && p.l >= d.r && Math.abs(p.t - o.t) < 2, JSON.stringify([d, p, o]));
-  await page.mouse.click(20, 880); await page.waitForTimeout(200);
+  await page.mouse.click(20, 880); await settle(page, 200);
   ok('2. a click beside with the text open: the text closed, the dialog kept', !(await page.$('.m2-ipop')) && !!(await dlg()));
-  await page.click('.m2-ask-opt:last-of-type .m2-itip'); await page.waitForTimeout(200); await page.click('.m2-ask-opt:last-of-type .m2-itip'); await page.waitForTimeout(200);
+  await page.click('.m2-ask-opt:last-of-type .m2-itip'); await settle(page, 200); await page.click('.m2-ask-opt:last-of-type .m2-itip'); await settle(page, 200);
   ok('2. the circled i again closes its text', !(await page.$('.m2-ipop')) && !!(await dlg()));
-  await page.click('.m2-ask-opt:last-of-type .m2-itip'); await page.waitForTimeout(200); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  await page.click('.m2-ask-opt:last-of-type .m2-itip'); await settle(page, 200); await page.keyboard.press('Escape'); await settle(page, 200);
   ok('2. Esc with the text open: the text closed, the dialog kept', !(await page.$('.m2-ipop')) && !!(await dlg()));
-  await page.mouse.click(20, 880); await page.waitForTimeout(200);
+  await page.mouse.click(20, 880); await settle(page, 200);
   ok('2. then a click beside closes the dialog, still connected', !(await dlg()) && (await tok()) === 'test-token');
   var n1 = prot(), said = await offline();
   ok('2. Work in this browser: copied, said in the window, the token gone, GitHub unchanged', !(await dlg()) && !(await tok()) && /Working in this browser/.test(said) && /GitHub is unchanged/.test(said) && prot() === n1, said);
 
   // 3. a move while disconnected stays in the browser; connected again it is saved, with no false clash
-  await make(900, 450); await page.waitForTimeout(3000);
+  await make(900, 450); await settle(page, 3000);
   ok('3. disconnected: the move not on GitHub', prot() === n0 + 1, String(prot()));
   ok('3. still in this browser after the move', !(await tok()), String(await tok()));
   await connect();
   ok('3. connected again: no false "changed elsewhere"', !/changed elsewhere|newer than/.test(await status()), await status());
   ok('3. the move made while disconnected saved', prot() === n0 + 2, prot() + ' | ' + (await status()));
-  await make(950, 500); await page.waitForTimeout(6000);
+  await make(950, 500); await settle(page, 6000);
   ok('3. saving goes on after', prot() === n0 + 3, String(prot()));
 
   // 4. changed on GitHub while disconnected, with a move here: connected again, the two joined by element as after a
   // lost connection (own.js moveBack, joinBack; merge.js): GitHub has both changes, nothing said, the map listed once
   await offline();
-  await make(1000, 550); await page.waitForTimeout(2000);
+  await make(1000, 550); await settle(page, 2000);
   files[P] = files[P].replace('name="glycerol"', 'name="glycerol on GitHub"');
-  await connect(); await page.waitForTimeout(2000);
+  await connect(); await settle(page, 2000);
   var back = await page.$eval('.m2-back', function (x) { return x.textContent; }).catch(function () { return ''; });
   ok('4. changed in both places: joined on GitHub, the move and GitHub\'s change both there', /name="glycerol on GitHub"/.test(files[P]) && prot() === n0 + 4, prot() + '/' + (n0 + 4));
   ok('4. joined without a clash: no window', !back, back);
   var named = async function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.filter(function (x) { return /triacylglycerol/i.test(x.textContent); }).map(function (x) { var n = x.querySelector('.m2-name'), f = x.querySelector('.m2-fx'); return n && f && f.textContent.trim() ? n.textContent.trim() + '.' + f.textContent.trim() : x.textContent.trim(); }); }); };   // name.ext, as the row shows them apart
   var seen = async function () {
-    if (!(await page.$('#m2-list .m2-map:visible'))) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(500); }   // the list in the Edit window's place
+    if (!(await page.$('#m2-list .m2-map:visible'))) { await page.click('.m2-ri[data-win="list"]'); await settle(page, 500); }   // the list in the Edit window's place
     var tabs = await page.$$eval('button[data-space]', function (l) { return l.map(function (x) { return x.getAttribute('data-space'); }); }), all = [];
     if (!tabs.length) return named();
-    for (var t = 0; t < tabs.length; t++) { await page.click('button[data-space="' + tabs[t] + '"]'); await page.waitForTimeout(500); all = all.concat(await named()); }   // the Website and GitHub tabs: each read
+    for (var t = 0; t < tabs.length; t++) { await page.click('button[data-space="' + tabs[t] + '"]'); await settle(page, 500); all = all.concat(await named()); }   // the Website and GitHub tabs: each read
     return all;
   };
   var seen4 = await seen();
@@ -148,13 +149,13 @@ var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g)
   // 4b. GitHub's file no longer read as XML: not joined; as a send after a lost connection, the move saved and GitHub's
   // version kept as '<map> (other version)' under the map, said in the window
   await offline();
-  await make(1050, 600); await page.waitForTimeout(2000);
+  await make(1050, 600); await settle(page, 2000);
   var gh4b = files[P] = files[P].replace('</sbml>', '');
-  await connect(); await page.waitForTimeout(3000);
+  await connect(); await settle(page, 3000);
   back = await page.$eval('.m2-back', function (x) { return x.textContent; }).catch(function () { return ''; });
   ok('4b. not joined: the move saved over GitHub\'s', prot() === n0 + 5 && /<\/sbml>/.test(files[P]), prot() + '/' + (n0 + 5));
   ok('4b. said in the window: could not be joined, the other version saved', /could not be joined/.test(back) && /other version/.test(back), back);
-  await page.click('.m2-back .m2-ask-no').catch(function () {}); await page.waitForTimeout(500);
+  await page.click('.m2-back .m2-ask-no').catch(function () {}); await settle(page, 500);
   var seen4b = await seen();
   ok('4b. the other version listed beside the map', seen4b.some(function (x) { return /other version/.test(x); }), seen4b.join(' / '));
   ok('4b. GitHub\'s version kept in it', Object.keys(files).some(function (k) { return k !== P && files[k] === gh4b; }), Object.keys(files).join());

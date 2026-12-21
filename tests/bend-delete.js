@@ -5,6 +5,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/bend-delete.js [base address] [map addresses, comma-separated] [--local]   (--local: the working tree's editor routed in)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright');
 var path = require('path'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
@@ -40,42 +41,42 @@ var MAPS = args[1] ? args[1].split(',') : ['test-glycolysis-sbgn', 'inos-pathway
   var marks = function () { return page.$$eval('rect.m2-ed-bend', function (l) { return l.length; }); };
   for (var map of MAPS) {
     console.log('-- ' + map);
-    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + map), { waitUntil: 'networkidle' }); await page.waitForTimeout(2500);
+    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + map), { waitUntil: 'networkidle' }); await settle(page, 2500);
     await page.click('button[data-win="edit"]');
-    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await settle(page, 2500);
     // a line whose second point is a bend point (a mark shown there once the line is selected), not a reaction's
     // process square on a CellDesigner map, which is drawn on the line too
     var L = null, tried = [];
     for (var k = 0; k < 12; k++) {
       var c = await line(null, tried); if (!c) break; tried.push(c.id);
       var cm = [(c.pts[1][0] + c.pts[2][0]) / 2, (c.pts[1][1] + c.pts[2][1]) / 2];
-      await page.mouse.click(cm[0], cm[1]); await page.waitForTimeout(600);
+      await page.mouse.click(cm[0], cm[1]); await settle(page, 600);
       var at = await page.$$eval('rect.m2-ed-bend', function (l, p) { return l.some(function (r) { var b = r.getBoundingClientRect(); return Math.abs(b.x + b.width / 2 - p[0]) < 4 && Math.abs(b.y + b.height / 2 - p[1]) < 4; }); }, c.pts[1]);
-      await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      await page.keyboard.press('Escape'); await settle(page, 300);
       if (at) { L = c; break; }
     }
     ok('a line with a bend in view', !!L, await page.evaluate(function () { return document.querySelectorAll('#m2-img [data-e]').length + ' lines drawn, the map ' + (window.m2EditNow() || {}).id; })); if (!L) continue;
     var n0 = L.pts.length, t0 = await now();
     var mid = [(L.pts[1][0] + L.pts[2][0]) / 2, (L.pts[1][1] + L.pts[2][1]) / 2];   // the second part: lines from one node often share their first
-    await page.mouse.click(mid[0], mid[1]); await page.waitForTimeout(700);
+    await page.mouse.click(mid[0], mid[1]); await settle(page, 700);
     ok('the line selected (its bend marks shown)', (await marks()) > 0);
-    await page.mouse.click(L.pts[1][0], L.pts[1][1]); await page.waitForTimeout(700);
-    await page.keyboard.press('Delete'); await page.waitForTimeout(1800);
+    await page.mouse.click(L.pts[1][0], L.pts[1][1]); await settle(page, 700);
+    await page.keyboard.press('Delete'); await settle(page, 1800);
     var L1 = await line(L.id);
     ok('Delete on the picked bend point keeps the line', !L1.gone);
     ok('the line has one bend fewer', L1.pts.length === n0 - 1, n0 + ' points before, ' + L1.pts.length + ' after');
     ok('the line still selected', (await marks()) > 0);
     ok('the file changed', (await now()) !== t0);
-    await page.keyboard.press('Control+z'); await page.waitForTimeout(1500);
+    await page.keyboard.press('Control+z'); await settle(page, 1500);
     var tu = await now();
     ok('Ctrl+Z brings the bend back', tu === t0 && (await line(L.id)).pts.length === n0, (tu === t0 ? 'text same' : 'text differs') + ', ' + (await line(L.id)).pts.length + ' points');
     var L2 = await line(L.id);
     await page.keyboard.press('Escape');
     var m2 = [(L2.pts[1][0] + L2.pts[2][0]) / 2, (L2.pts[1][1] + L2.pts[2][1]) / 2];
-    await page.mouse.click(m2[0], m2[1]); await page.waitForTimeout(700);
-    await page.keyboard.press('Delete'); await page.waitForTimeout(1800);
+    await page.mouse.click(m2[0], m2[1]); await settle(page, 700);
+    await page.keyboard.press('Delete'); await settle(page, 1800);
     ok('Delete on the line with no bend point picked removes the line', (await line(L.id)).gone);
-    await page.keyboard.press('Control+z'); await page.waitForTimeout(1500);
+    await page.keyboard.press('Control+z'); await settle(page, 1500);
   }
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();

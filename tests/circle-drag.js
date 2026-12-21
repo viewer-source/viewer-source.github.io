@@ -19,6 +19,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/circle-drag.js [base address] [viewer folder] --data=<clone of the site's data repository>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7);
@@ -96,28 +97,28 @@ var UREA = path.join(data, 'test-maps', 'circles-forgiving', 'drag-urea-citrulli
   await OM.byAddress(page, base, id);
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await settle(page, 2500);
   var L0 = await page.evaluate(function () { return window.m2EditCircles ? window.m2EditCircles() : []; });
   ok('two circles read, MTR on both', L0.length === 2 && L0[0].m.indexOf('pMTR') >= 0 && L0[1].m.indexOf('pMTR') >= 0, JSON.stringify(L0.map(function (c) { return c.m; })));
   var p0 = await nodeAt('pMTR');
-  await page.mouse.click(p0[0], p0[1]); await page.waitForTimeout(400);
+  await page.mouse.click(p0[0], p0[1]); await settle(page, 400);
   var T0 = await now(), F0 = await folate(), B0 = await boxes();
   var ways = [['up', [-12, -36]], ['down', [8, 40]]];
   for (var w = 0; w < ways.length; w++) {
     for (var s = 1; s <= 3; s++) {
       var tag = 'MTR dragged ' + ways[w][0] + ', step ' + s, d = ways[w][1], p = await nodeAt('pMTR');
-      await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1]); await page.waitForTimeout(400);   // selected: a drag moves what is selected
+      await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1]); await settle(page, 400);   // selected: a drag moves what is selected
       await page.mouse.move(p[0], p[1]); await page.mouse.down();
-      for (var k = 1; k <= s; k++) { await page.mouse.move(p[0] + d[0] * k, p[1] + d[1] * k, { steps: 4 }); await page.waitForTimeout(120); }
-      await page.waitForTimeout(400);
+      for (var k = 1; k <= s; k++) { await page.mouse.move(p[0] + d[0] * k, p[1] + d[1] * k, { steps: 4 }); await settle(page, 120); }
+      await settle(page, 400);
       var D = await drawing();
-      await page.mouse.up(); await page.waitForTimeout(1800);
+      await page.mouse.up(); await settle(page, 1800);
       var E = await drawing(), T1 = await now();
       ok(tag + ': dropped, the map changed', T1 !== T0);
       compare(tag, D, E);
       await carried(tag, F0, B0, ['ser1', 'gly']);
       await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
-      await page.keyboard.press('Control+z'); await page.waitForTimeout(1500);
+      await page.keyboard.press('Control+z'); await settle(page, 1500);
       ok(tag + ': one undo step, back byte for byte', (await now()) === T0);
     }
   }
@@ -137,20 +138,20 @@ var UREA = path.join(data, 'test-maps', 'circles-forgiving', 'drag-urea-citrulli
   for (var w2 = 0; w2 < cways.length; w2++) {
     for (var s2 = 1; s2 <= 3; s2++) {
       var tg = 'the folate circle dragged ' + cways[w2][0] + ', step ' + s2, dd = cways[w2][1], R0 = await ringAt();
-      await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(200);
+      await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await settle(page, 200);
       var cp = [R0[0] + 0.25 * R0[2], R0[1] + 0.2 * R0[2]];   // free space inside the circle
-      await page.mouse.click(cp[0], cp[1]); await page.waitForTimeout(500);
+      await page.mouse.click(cp[0], cp[1]); await settle(page, 500);
       await page.mouse.move(cp[0], cp[1]); await page.mouse.down();
-      for (var k2 = 1; k2 <= s2; k2++) { await page.mouse.move(cp[0] + dd[0] * k2, cp[1] + dd[1] * k2, { steps: 2 }); await page.waitForTimeout(60); }
-      await page.waitForTimeout(400);
+      for (var k2 = 1; k2 <= s2; k2++) { await page.mouse.move(cp[0] + dd[0] * k2, cp[1] + dd[1] * k2, { steps: 2 }); await settle(page, 60); }
+      await settle(page, 400);
       var D3 = await drawing(), X3 = await crossed();
-      await page.mouse.up(); await page.waitForTimeout(1800);
+      await page.mouse.up(); await settle(page, 1800);
       var E3 = await drawing(), T3 = await now();
       ok(tg + ': dropped, the map changed', T3 !== T0);
       compare(tg, D3, E3);
       ok(tg + ': no dashed ring drawn across a member during the drag', !X3.length, JSON.stringify(X3));
       await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
-      await page.keyboard.press('Control+z'); await page.waitForTimeout(1500);
+      await page.keyboard.press('Control+z'); await settle(page, 1500);
       ok(tg + ': one undo step, back byte for byte', (await now()) === T0);
     }
   }
@@ -158,11 +159,11 @@ var UREA = path.join(data, 'test-maps', 'circles-forgiving', 'drag-urea-citrulli
   await page.keyboard.press('Escape');
   var id2 = (await OM.byFile(page, base, LINKED)).id;
   await OM.byAddress(page, base, id2);
-  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && /a99/.test(n.ed); }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && /a99/.test(n.ed); }, null, { timeout: 60000 }); await settle(page, 2500);
   var G0 = await folate(), C0 = await boxes(), q = await nodeAt('pMTR');
-  await page.mouse.click(q[0], q[1]); await page.waitForTimeout(400);
-  await page.mouse.move(q[0], q[1]); await page.mouse.down(); await page.mouse.move(q[0] - 24, q[1] - 72, { steps: 8 }); await page.waitForTimeout(400);
-  var D2 = await drawing(); await page.mouse.up(); await page.waitForTimeout(1800);
+  await page.mouse.click(q[0], q[1]); await settle(page, 400);
+  await page.mouse.move(q[0], q[1]); await page.mouse.down(); await page.mouse.move(q[0] - 24, q[1] - 72, { steps: 8 }); await settle(page, 400);
+  var D2 = await drawing(); await page.mouse.up(); await settle(page, 1800);
   compare('linked copy, MTR dragged', D2, await drawing());
   await carried('linked copy, MTR dragged', G0, C0, ['ser1']);
   var C1 = await boxes();
@@ -174,29 +175,29 @@ var UREA = path.join(data, 'test-maps', 'circles-forgiving', 'drag-urea-citrulli
   await page.keyboard.press('Escape');
   var id3 = (await OM.byFile(page, base, UREA)).id;
   await OM.byAddress(page, base, id3);
-  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && /pNOS1/.test(n.ed); }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && /pNOS1/.test(n.ed); }, null, { timeout: 60000 }); await settle(page, 2500);
   var U0 = await now(), ringsNow = function () { return page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-ed-ring'), function (el) { var r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width / 2]; }); }); };
   var uways = [['the citrulline-NO circle resized', 1, 'handle', [24, -24]], ['the citrulline-NO circle moved', 1, 'inside', [16, 10]], ['the urea circle resized', 0, 'handle', [-20, -20]]];
   for (var w3 = 0; w3 < uways.length; w3++) {
     for (var s3 = 1; s3 <= 2; s3++) {
       var tu = uways[w3][0] + ', step ' + s3, du = uways[w3][3], RU = (await ringsNow())[uways[w3][1]];
-      await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(200);
+      await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await settle(page, 200);
       var cu = [RU[0] + (uways[w3][1] ? 0.3 : -0.3) * RU[2], RU[1] + 0.25 * RU[2]];   // free space inside the circle
-      await page.mouse.click(cu[0], cu[1]); await page.waitForTimeout(500);
+      await page.mouse.click(cu[0], cu[1]); await settle(page, 500);
       if (uways[w3][2] === 'handle') {
         var hs = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-ed-handle'), function (el) { var r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); });
         cu = hs[uways[w3][1] ? 1 : 0];   // the top right corner of the second circle, the top left of the urea circle
       }
       await page.mouse.move(cu[0], cu[1]); await page.mouse.down();
-      for (var k3 = 1; k3 <= s3; k3++) { await page.mouse.move(cu[0] + du[0] * k3, cu[1] + du[1] * k3, { steps: 3 }); await page.waitForTimeout(80); }
-      await page.waitForTimeout(400);
+      for (var k3 = 1; k3 <= s3; k3++) { await page.mouse.move(cu[0] + du[0] * k3, cu[1] + du[1] * k3, { steps: 3 }); await settle(page, 80); }
+      await settle(page, 400);
       var D4 = await drawing();
-      await page.mouse.up(); await page.waitForTimeout(1800);
+      await page.mouse.up(); await settle(page, 1800);
       var E4 = await drawing();
       ok(tu + ': dropped, the map changed', (await now()) !== U0);
       compare(tu, D4, E4);
       await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
-      await page.keyboard.press('Control+z'); await page.waitForTimeout(1500);
+      await page.keyboard.press('Control+z'); await settle(page, 1500);
       ok(tu + ': one undo step, back byte for byte', (await now()) === U0);
     }
   }

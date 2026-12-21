@@ -8,6 +8,7 @@
 //   node tests/drag-preview.js --data=<clone of the data repository> [viewer folder]   (LIVE=1: the page's own code; ONLY=<case name part>; SHOT=<prefix>)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });   // --data=... is no address or folder
 var here = argv[0] || path.join(__dirname, '..'), BASE = 'https://viewer-source.github.io/', bad = 0;
@@ -25,7 +26,7 @@ async function open(b) {
   await OM.open(p, BASE, 'testing-glycolysis-sbgn');
   await p.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await p.click('.m2-ri[data-win="edit"]');
-  await p.waitForSelector('#m2-editwin button[data-make="submap"]', { state: 'visible', timeout: 30000 }); await p.waitForTimeout(2500);
+  await p.waitForSelector('#m2-editwin button[data-make="submap"]', { state: 'visible', timeout: 30000 }); await settle(p, 2500);
   p.errs = errs;
   return p;
 }
@@ -65,7 +66,7 @@ function rect(p, id) { return p.$eval('#m2-img [data-n="' + id + '"]', function 
 function ids(p) { return p.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); }); }
 async function make(p, kind, x, y) {
   var b4 = await ids(p);
-  await p.click('#m2-editwin button[data-make="' + kind + '"]'); await p.mouse.click(x, y); await p.waitForTimeout(1200);
+  await p.click('#m2-editwin button[data-make="' + kind + '"]'); await p.mouse.click(x, y); await settle(p, 1200);
   await p.keyboard.press('Escape');
   return (await ids(p)).filter(function (z) { return b4.indexOf(z) < 0; })[0];
 }
@@ -73,8 +74,8 @@ async function line(p, from, to) {   // a consumption from glyph from to glyph t
   var E = await rect(p, from), F = await rect(p, to);
   await p.click('#m2-editwin button[data-make="consumption"]');
   await p.mouse.move(E[0] + E[2] / 2, E[1] + E[3] / 2); await p.mouse.down(); await p.mouse.move(E[0] + E[2] / 2 + 8, E[1] + E[3] / 2 + 20, { steps: 4 });
-  await p.mouse.move(F[0] + F[2] / 2, F[1] + F[3] / 2, { steps: 12 }); await p.waitForTimeout(150); await p.mouse.up(); await p.waitForTimeout(1500);
-  await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  await p.mouse.move(F[0] + F[2] / 2, F[1] + F[3] / 2, { steps: 12 }); await settle(p, 150); await p.mouse.up(); await settle(p, 1500);
+  await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await settle(p, 300);
 }
 // one case: press at P (after a click selecting it, unless pick is false), go through the points pts; at each, the
 // drawing compared with a release there. shift: Shift held for the drag
@@ -83,21 +84,21 @@ async function steps(p, name, P, pts, o) {
   if (process.env.ONLY && name.indexOf(process.env.ONLY) < 0) return;
   var text = function () { return p.evaluate(function () { return window.m2EditNow().text; }); };
   for (var k = 0; k < pts.length; k++) {
-    await p.keyboard.press('Escape'); await p.waitForTimeout(150);
-    if (o.pick !== false) { var Q = o.pickAt || P; await p.mouse.click(Q[0], Q[1]); await p.waitForTimeout(300); }   // pickAt: the click that selects, when the press is on a handle
+    await p.keyboard.press('Escape'); await settle(p, 150);
+    if (o.pick !== false) { var Q = o.pickAt || P; await p.mouse.click(Q[0], Q[1]); await settle(p, 300); }   // pickAt: the click that selects, when the press is on a handle
     if (o.line) {   // its line selected too, by Shift with a click on it outside the submap
       var lp = await p.evaluate(function (id) {
         var g = document.querySelector('#m2-img [data-e="' + id + '"] path'); if (!g) return null;
         var L = g.getTotalLength(), q = g.getPointAtLength(L * 0.3), m = window.__ctm(g); return [m.a * q.x + m.c * q.y + m.e, m.b * q.x + m.d * q.y + m.f];
       }, o.line);
-      await p.keyboard.down('Shift'); await p.mouse.click(lp[0], lp[1]); await p.keyboard.up('Shift'); await p.waitForTimeout(300);
+      await p.keyboard.down('Shift'); await p.mouse.click(lp[0], lp[1]); await p.keyboard.up('Shift'); await settle(p, 300);
     }
     if (o.shift) await p.keyboard.down('Shift');
     var t0 = await text();
     await p.mouse.move(P[0], P[1]); await p.mouse.down();
     await p.mouse.move(P[0] + 5, P[1] + 5, { steps: 2 });
     for (var j = 0; j <= k; j++) await p.mouse.move(pts[j][0], pts[j][1], { steps: 4 });
-    await p.waitForTimeout(250);
+    await settle(p, 250);
     var mid = await drawn(p);
     var laid = await p.evaluate(function () {   // the posed glyphs' boxes as the browser lays them out, to tell a drawing apart from a reading of it
       var s = window.m2EditState(), pn = null; Object.keys(s).forEach(function (k) { if (s[k] && s[k].poseNow) pn = s[k].poseNow; });
@@ -105,7 +106,7 @@ async function steps(p, name, P, pts, o) {
     });
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-' + name.replace(/\W+/g, '-') + '-' + k + '-mid.png' });
     await p.mouse.up(); if (o.shift) await p.keyboard.up('Shift');
-    await p.waitForTimeout(1800);
+    await settle(p, 1800);
     var drop = await drawn(p);
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-' + name.replace(/\W+/g, '-') + '-' + k + '-drop.png' });
     var d = diff(mid, drop), same = !d.mid.length && !d.drop.length;
@@ -113,7 +114,7 @@ async function steps(p, name, P, pts, o) {
       'drawn only during the drag: ' + d.mid.slice(0, 3).map(fmt).join(' | ') + '  drawn only after the drop: ' + d.drop.slice(0, 3).map(fmt).join(' | ') + (laid ? '  laid out during the drag: ' + laid : ''));
     var moved = (await text()) !== t0;   // a drop that changed nothing has no undo step: Cmd+Z would take back the change before it
     ok(name + ', step ' + (k + 1) + ': the drop changes the map', moved);
-    if (moved) { await p.keyboard.press('Control+z'); await p.waitForTimeout(1500); }
+    if (moved) { await p.keyboard.press('Control+z'); await settle(p, 1500); }
     ok(name + ', step ' + (k + 1) + ': the next step starts from the same map', (await text()) === t0);
   }
 }
@@ -121,10 +122,10 @@ async function steps(p, name, P, pts, o) {
   var b = await engine.launch(), p = await open(b);
   // a submap made 240 by 160 in empty room, a terminal on its right side, a line to it from an entity of the map
   var sm = await make(p, 'submap', 1100, 700), S = await rect(p, sm);
-  await p.mouse.click(S[0] + S[2] / 2, S[1] + S[3] / 2); await p.waitForTimeout(500);
-  await p.fill('#m2-ed-w', '240'); await p.press('#m2-ed-w', 'Enter'); await p.waitForTimeout(1200);
-  await p.fill('#m2-ed-h', '160'); await p.press('#m2-ed-h', 'Enter'); await p.waitForTimeout(1200);
-  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  await p.mouse.click(S[0] + S[2] / 2, S[1] + S[3] / 2); await settle(p, 500);
+  await p.fill('#m2-ed-w', '240'); await p.press('#m2-ed-w', 'Enter'); await settle(p, 1200);
+  await p.fill('#m2-ed-h', '160'); await p.press('#m2-ed-h', 'Enter'); await settle(p, 1200);
+  await p.keyboard.press('Escape'); await settle(p, 300);
   S = await rect(p, sm);
   var tr = await make(p, 'tag', S[0] + S[2] - 1, S[1] + S[3] / 2);
   var ent = await p.evaluate(function () { var t = window.m2EditNow().text, m = /<glyph [^>]*class="macromolecule"[^>]*id="([^"]*)"|<glyph [^>]*id="([^"]*)"[^>]*class="macromolecule"/.exec(t); return m ? m[1] || m[2] : null; });
@@ -142,9 +143,9 @@ async function steps(p, name, P, pts, o) {
   var tf = await make(p, 'tag', 1250, 160), F = await rect(p, tf), fc = [F[0] + F[2] / 2, F[1] + F[3] / 2];
   await steps(p, 'free tag dragged into the submap', fc, [[L + S[2] * 0.5, T - 60], [L + S[2] * 0.5, T + S[3] * 0.25], [L + S[2] * 0.85, T + S[3] * 0.5]]);
   // a terminal on the bottom side near the right corner, dragged round it and up the right side
-  await p.keyboard.press('Escape'); await p.mouse.click(c[0], c[1]); await p.waitForTimeout(300);
+  await p.keyboard.press('Escape'); await p.mouse.click(c[0], c[1]); await settle(p, 300);
   await p.mouse.move(c[0], c[1]); await p.mouse.down(); await p.mouse.move(c[0] + 5, c[1] + 5, { steps: 2 });
-  await p.mouse.move(Rt + 6, B + 6, { steps: 6 }); await p.mouse.move(Rt - 30, B + 4, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(1800);
+  await p.mouse.move(Rt + 6, B + 6, { steps: 6 }); await p.mouse.move(Rt - 30, B + 4, { steps: 6 }); await p.mouse.up(); await settle(p, 1800);
   var tb = await p.evaluate(function (id) { var m = new RegExp('<glyph [^>]*id="' + id + '"[^>]*>').exec(window.m2EditNow().text); return m && (/orientation="([^"]*)"/.exec(m[0]) || [])[1]; }, tr);
   ok('set up: the terminal on the bottom side near the right corner, pointing up', tb === 'up', tb);
   var Rb = await rect(p, tr), cb = [Rb[0] + Rb[2] / 2, Rb[1] + Rb[3] / 2];

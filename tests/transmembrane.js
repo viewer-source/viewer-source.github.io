@@ -9,6 +9,7 @@
 //   node tests/transmembrane.js [--local] --data=<clone of the data repository>   (needs Playwright; run from viewer/)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), OM = require('./lib/open-map.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var here = path.join(__dirname, '..'), local = process.argv.indexOf('--local') >= 0, BASE = 'https://viewer-source.github.io/';
 function editor() {   // editor.js joined as Jekyll joins it
@@ -20,10 +21,10 @@ async function open(b, map, id, zoom) {
   await p.addInitScript(function () { try { localStorage.setItem('atlas-edit-level', 'full'); } catch (e) {} });
   await OM.open(p, BASE, map);   // the test-set file added in this page's context, then opened by its own address
   await p.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await p.click('.m2-ri[data-win="edit"]');
-  await p.waitForSelector('[data-n="' + id + '"]', { timeout: 60000 }); await p.waitForTimeout(3000);
+  await p.waitForSelector('[data-n="' + id + '"]', { timeout: 60000 }); await settle(p, 3000);
   var r = await box(p, id); await p.mouse.move((r[0] + r[2]) / 2, (r[1] + r[3]) / 2);
-  for (var i = 0; i < zoom; i++) { await p.keyboard.down('Control'); await p.mouse.wheel(0, -200); await p.keyboard.up('Control'); await p.waitForTimeout(300); }
-  await p.waitForTimeout(1500);
+  for (var i = 0; i < zoom; i++) { await p.keyboard.down('Control'); await p.mouse.wheel(0, -200); await p.keyboard.up('Control'); await settle(p, 300); }
+  await settle(p, 1500);
   return p;
 }
 function box(p, id) { return p.evaluate(function (id) { var q = document.querySelector('[data-n="' + id + '"]').getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom].map(Math.round); }, id); }
@@ -31,14 +32,14 @@ function box(p, id) { return p.evaluate(function (id) { var q = document.querySe
 // of a page clicks first to select (a second click on what is selected would deselect it)
 async function drag(p, id, dy, o) {
   var r = await box(p, id), x = r[0] + (r[2] - r[0]) * o.at[0], y = r[1] + (r[3] - r[1]) * o.at[1];
-  if (!p.clicked) { p.clicked = true; await p.mouse.click(x, y); await p.waitForTimeout(300); }
+  if (!p.clicked) { p.clicked = true; await p.mouse.click(x, y); await settle(p, 300); }
   if (o.shift) await p.keyboard.down('Shift');
   await p.mouse.move(x, y); await p.mouse.down();
-  for (var k = 1; k <= 15; k++) { await p.mouse.move(x, y + dy * k / 15); await p.waitForTimeout(30); }
+  for (var k = 1; k <= 15; k++) { await p.mouse.move(x, y + dy * k / 15); await settle(p, 30); }
   await p.mouse.up(); if (o.shift) await p.keyboard.up('Shift');
-  await p.waitForTimeout(3500);
+  await settle(p, 3500);
   // the keep bar, once ten minutes of editing are reached in this browser, lies over the map's top, where INS lies: closed, so the next press reaches the map
-  var x = await p.$('#m2-keepbar:not([hidden]) [data-k="x"]'); if (x) { await x.click(); await p.waitForTimeout(400); }
+  var x = await p.$('#m2-keepbar:not([hidden]) [data-k="x"]'); if (x) { await x.click(); await settle(p, 400); }
 }
 function inside(n, c) { return c[0] <= n[0] && c[1] <= n[1] && n[2] <= c[2] && n[3] <= c[3]; }
 function cross(n, c) { return n[0] < c[2] && c[0] < n[2] && n[1] < c[3] && c[1] < n[3] && !inside(n, c); }

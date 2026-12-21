@@ -283,10 +283,11 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         var kt = ks && ks.kind === 'gate' && ks.cls !== 'equivalence' && ntKind(e.t); if (kt && kt.kind === 'gate' && kt.cls !== 'equivalence') D.gateChains.push(e.id);   // a gate feeding a gate
       });
       Object.keys(outs).forEach(function (g) { if (outs[g].length > 1) outs[g].forEach(function (id) { arc[id] = 1; D.gateFanout.push(id); }); });
+      var at = lineTable();
       edges2.forEach(function (e, j) {
         var ks = ntKind(e.s), kt = ntKind(e.t);
         if (arc[e.id] || !ks || !kt || !edges2[j]) return;
-        var cls = moveCls(j, e.s, e.t), chk = ntCheck(cls, e.s, e.t, j), noGate = function (c) { return c === 'gateOneOut' ? null : chk(c); };
+        var cls = moveCls(j, e.s, e.t), chk = ntCheck(cls, e.s, e.t, j, at), noGate = function (c) { return c === 'gateOneOut' ? null : chk(c); };
         var base = lang === 'af' ? ['af'] : ['pd'];   // the map's own notation
         var free = NT.allowed(cls, ks, kt, { sets: base.concat(lang === 'af' ? [] : ['reduced'], ['fanout']), check: noGate });   // what the editor draws with no limit
         if (free) return;
@@ -303,6 +304,19 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var b = { sbgn: any(IN.sbgn), cdc: any(IN.cdc), pdo: any(IN.pdo), delays: D.delays.length, lang: lang, pdKind: mapPdKind(), in: IN };   // in: lifted() and the veto, by row
       brMemo = [shared.text, b, lang];
       return b;
+    }
+    function lineTable() {   // node index -> the indices of its lines (a loop once)
+      var at = {};
+      edges2.forEach(function (e, j) { (at[e.s] = at[e.s] || []).push(j); if (e.t !== e.s) (at[e.t] = at[e.t] || []).push(j); });
+      return at;
+    }
+    // no limit in force on the map open (Settings' or the map's own): the change's check needs only the delays a
+    // Process Description map refuses, counted without reading the map's lines
+    function limitsHeld() { var w = V.within || {}; return !!(w.sbgn || w.cdc || mapStrict() || mapCdc() || mapPdo()); }
+    function lightBreaks() {
+      var n = 0;
+      nodes2.forEach(function (x, i) { var k = ntKind(i); if (k && k.kind === 'gate' && k.cls === 'delay') n++; });
+      return { light: true, delays: n, lang: mapLang(), pdKind: mapPdKind() };
     }
     // the auxiliary units an SBGN-ML map holds that CellDesigner cannot (notes/notation-matrix/units, findings 36 and 39;
     // measured through the converter and seen in CellDesigner 4.4.2): a state variable on a nucleic acid feature or on a
@@ -365,7 +379,12 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // map that keeps a limit break it is undone at once, with the reason (core.js commit). A limit kept: Settings' limit or
     // the map's own tick, on a map that did not break it before the change
     shared.vetoes = [function (pre) {
-      if (!arguments.length) return mapBreaks();
+      var light = !shared.F.line && !limitsHeld();
+      if (!arguments.length) return light ? lightBreaks() : mapBreaks();
+      if (light || (pre && pre.light)) {   // no limit before or after the change (a limit turned on by the change itself holds from the next one)
+        var nl = shared.F.line ? mapBreaks() : lightBreaks();
+        return nl.pdKind && pre && pre.lang !== 'af' && (nl.delays || 0) > (pre.delays || 0) ? 'A Process Description map takes no delay, so it was undone.' : null;
+      }
       var now = mapBreaks(), w = V.within || {};
       // a row is kept when the map held none of it before the change: what it held already can grow (one break lifts one row)
       var grew = function (lim) { var a = pre && pre.in && pre.in[lim] || {}, z = now.in && now.in[lim] || {}; return pre && Object.keys(z).some(function (k) { return z[k].length > 0 && !(a[k] || []).length; }); };
@@ -2609,17 +2628,21 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (!(id in revMemo.r)) revMemo.r[id] = sbJs.reversibility(shared.text, id, { sbgn: srcEd() });
       return revMemo.r[id];
     }
-    function ntCheck(cls, s, t, skip) {
+    // at: the lines at each node (lineTable), so a check over the whole map reads each node's lines, never every line
+    function ntCheck(cls, s, t, skip, at) {
       var plain = NT.arcHead('graphml', cls) === 'none', same = function (q) { return plain ? q.arr[1] === 'none' : NT.arcKind('graphml', q.arr[1]) === cls; };   // by kind: crows_foot_one and t_shape are both an inhibition
-      var lines = function (f) { return edges2.filter(function (q, j) { return j !== skip && f(q); }).length; };
+      var lines = function (f, x) {   // x: the one node every line f counts touches (the check's s or t); with no table, every line read
+        if (!at) return edges2.filter(function (q, j) { return j !== skip && f(q); }).length;
+        return (at[x] || []).filter(function (j) { return j !== skip && f(edges2[j]); }).length;
+      };
       return function (c) {
-        if (c === 'gateOneOut') return lines(function (q) { return q.s === s; }) ? 'A logic gate has one line out, and this one has it.' : null;
-        if (c === 'oneInput') { var kg = ntKind(t); return lines(function (q) { return q.t === t; }) ? 'A ' + (kg && kg.cls === 'delay' ? 'delay' : 'NOT gate') + ' has one input, and this one has it.' : null; }
-        if (c === 'already') return s >= 0 && t >= 0 && lines(function (q) { return same(q) && ((q.s === s && q.t === t) || (plain && q.s === t && q.t === s)); }) ? 'This ' + (cls === 'logic arc' && roleOf(t) !== 'gate' ? 'line' : cls) + ' is there already.' : null;
+        if (c === 'gateOneOut') return lines(function (q) { return q.s === s; }, s) ? 'A logic gate has one line out, and this one has it.' : null;
+        if (c === 'oneInput') { var kg = ntKind(t); return lines(function (q) { return q.t === t; }, t) ? 'A ' + (kg && kg.cls === 'delay' ? 'delay' : 'NOT gate') + ' has one input, and this one has it.' : null; }
+        if (c === 'already') return s >= 0 && t >= 0 && lines(function (q) { return same(q) && ((q.s === s && q.t === t) || (plain && q.s === t && q.t === s)); }, s) ? 'This ' + (cls === 'logic arc' && roleOf(t) !== 'gate' ? 'line' : cls) + ' is there already.' : null;
         if (c === 'tagRoom') { if (s < 0 || t < 0) return null; var tg = roleOf(s) === 'tag' ? s : t; return tagRoom(tg, tg === s ? t : s, skip); }
         if (c === 'reversible') { var rv = t >= 0 && reversibleNow(nodes2[t].id); return rv && rv.rev ? 'A reversible process has productions on both sides.' : null; }   // 3.5.2.5
-        if (c === 'oneCatalysis' || c === 'oneNecessary') return t >= 0 && lines(function (q) { return q.t === t && same(q); }) ? 'A process has one ' + cls + ' in SBGN (' + strictWhy() + ').' : null;
-        if (c === 'emptyOne') { var x = cls === 'consumption' ? s : t; return x >= 0 && lines(function (q) { return q.s === x || q.t === x; }) ? 'An empty set has one line in SBGN (' + strictWhy() + ').' : null; }
+        if (c === 'oneCatalysis' || c === 'oneNecessary') return t >= 0 && lines(function (q) { return q.t === t && same(q); }, t) ? 'A process has one ' + cls + ' in SBGN (' + strictWhy() + ').' : null;
+        if (c === 'emptyOne') { var x = cls === 'consumption' ? s : t; return x >= 0 && lines(function (q) { return q.s === x || q.t === x; }, x) ? 'An empty set has one line in SBGN (' + strictWhy() + ').' : null; }
         return null;
       };
     }

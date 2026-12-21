@@ -17,6 +17,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/circle-clip.js [base address] [viewer folder: its editor, layout and converter served in place of the page's] --data=<the site's data, cloned>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var dataArg = process.argv.filter(function (a) { return /^--data=/.test(a); })[0];
@@ -41,16 +42,16 @@ var dataArg = process.argv.filter(function (a) { return /^--data=/.test(a); })[0
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function () { return window.m2EditCircles && window.m2EditCircles().length === 1; }, null, { timeout: 60000 });
-    await page.waitForTimeout(2500);
+    await settle(page, 2500);
     var M = process.platform === 'darwin' ? 'Meta' : 'Control';
-    var key = async function (k) { await page.keyboard.press(k); await page.waitForTimeout(1300); };
+    var key = async function (k) { await page.keyboard.press(k); await settle(page, 1300); };
     var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
     var circles = function () { return page.evaluate(function () { return window.m2EditCircles(); }); };
     var glyphs = function (t) { return (t.match(run[1] ? /<node /g : /<glyph /g) || []).length; };
     var mapId = function () { return page.evaluate(function () { return window.m2EditNow().id; }); };
     var T0 = await text(), C0 = (await circles())[0], id0 = await mapId(), G0 = glyphs(T0);
     var ring = await page.evaluate(function () { var c = document.querySelector('#m2-edit-layer .m2-ed-ring'), m = c.getScreenCTM(); return [m.a * +c.getAttribute('cx') + m.e, m.d * +c.getAttribute('cy') + m.f, m.a * +c.getAttribute('r')]; });
-    var away = async function () { await page.keyboard.press('Escape'); await page.mouse.click(ring[0] + ring[2] + 300, ring[1] - ring[2] - 30); await page.waitForTimeout(300); };
+    var away = async function () { await page.keyboard.press('Escape'); await page.mouse.click(ring[0] + ring[2] + 300, ring[1] - ring[2] - 30); await settle(page, 300); };
     var onRing = function (C) { return page.evaluate(function (C) { return C.m.every(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]'); return !!r; }); }, C); };
     var undoTo = async function (n) { for (var i = 0; i < n; i++) await key(M + '+z'); return (await text()) === T0; };
     // 1.
@@ -71,14 +72,14 @@ var dataArg = process.argv.filter(function (a) { return /^--data=/.test(a); })[0
     // 3.
     await away();
     var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
-    var P = await nodeAt('pOTC'); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(500);
+    var P = await nodeAt('pOTC'); await page.mouse.click(P[0], P[1]); await settle(page, 500);
     await key(M + '+x');
     L = await circles();
     ok(fmt + '3. a member cut: the circle keeps the seven others', L.length === 1 && L[0].m.length === 7 && L[0].m.indexOf('pOTC') < 0, JSON.stringify(L));
     ok(fmt + '3. undone byte for byte', await undoTo(1));
     // 4.
     await away();
-    P = await nodeAt('orn'); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(500);
+    P = await nodeAt('orn'); await page.mouse.click(P[0], P[1]); await settle(page, 500);
     await key(M + '+c'); await key(M + '+v');
     L = await circles();
     ok(fmt + '4. a member copied and pasted: the circle as it was, the copy on none', L.length === 1 && JSON.stringify(L[0]) === JSON.stringify(C0), JSON.stringify(L));
@@ -87,21 +88,21 @@ var dataArg = process.argv.filter(function (a) { return /^--data=/.test(a); })[0
     await away();
     var lineId = await page.evaluate(function () { return Object.keys(window.m2EditOwnLines())[0]; });
     P = await page.evaluate(function (id) { var p = document.querySelector('#m2-img [data-e="' + id + '"] path'), q = p.getPointAtLength(p.getTotalLength() * 0.5), m = p.getScreenCTM(); return [m.a * q.x + m.c * q.y + m.e, m.b * q.x + m.d * q.y + m.f]; }, lineId);
-    await page.mouse.click(P[0], P[1]); await page.waitForTimeout(700);
+    await page.mouse.click(P[0], P[1]); await settle(page, 700);
     ok(fmt + '5. the circle selected', await page.evaluate(function () { return !!document.querySelector('#m2-img .m2-ed-ringsel'); }));
     var box0 = await page.evaluate(function () { var r = document.querySelector('#m2-img [data-n="orn"]').getBoundingClientRect(); return [r.left, r.top]; });
-    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(400);
+    await page.keyboard.press('ArrowRight'); await settle(page, 400);
     ok(fmt + '5. ArrowRight: the same map still open', (await mapId()) === id0);
     L = await circles();
     ok(fmt + '5. the circle 1 to the right', L.length === 1 && Math.abs(L[0].x - C0.x - 1) < 0.01 && Math.abs(L[0].y - C0.y) < 0.01, JSON.stringify(L[0]));
-    await page.keyboard.press('Shift+ArrowDown'); await page.waitForTimeout(300); await page.keyboard.press('Shift+ArrowDown'); await page.waitForTimeout(1200);
+    await page.keyboard.press('Shift+ArrowDown'); await settle(page, 300); await page.keyboard.press('Shift+ArrowDown'); await settle(page, 1200);
     L = await circles();
     ok(fmt + '5. Shift+ArrowDown twice: 20 down', L.length === 1 && Math.abs(L[0].x - C0.x - 1) < 0.01 && Math.abs(L[0].y - C0.y - 20) < 0.01, JSON.stringify(L[0]));
     var box1 = await page.evaluate(function () { var r = document.querySelector('#m2-img [data-n="orn"]').getBoundingClientRect(); return [r.left, r.top]; });
     ok(fmt + '5. its members moved with it', box1[1] - box0[1] > 5, JSON.stringify([box0, box1]));
     ok(fmt + '5. the presses one undo step, back byte for byte', await undoTo(1));
     // 7. what you select is what you copy (piece 4b): the circle selected alone copied as itself, no members
-    var pickRing = async function () { await away(); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(700); return page.evaluate(function () { return !!document.querySelector('#m2-img .m2-ed-ringsel'); }); };
+    var pickRing = async function () { await away(); await page.mouse.click(P[0], P[1]); await settle(page, 700); return page.evaluate(function () { return !!document.querySelector('#m2-img .m2-ed-ringsel'); }); };
     ok(fmt + '7. the circle selected', await pickRing());
     await key(M + '+c'); await key(M + '+v');
     L = await circles();
@@ -123,16 +124,16 @@ var dataArg = process.argv.filter(function (a) { return /^--data=/.test(a); })[0
     ok(fmt + '7. two undo steps back byte for byte', await undoTo(2));
     // its right-click: Cut and Copy at the top, a line under them; Copy there copies the circle alone, Paste on empty space
     ok(fmt + '7. selected for its menu', await pickRing());
-    await page.mouse.click(ring[0], ring[1] - ring[2] * 0.3, { button: 'right' }); await page.waitForTimeout(600);
+    await page.mouse.click(ring[0], ring[1] - ring[2] * 0.3, { button: 'right' }); await settle(page, 600);
     var menu = await page.evaluate(function () { var m = document.querySelector('.m2-cx'); return m ? Array.prototype.map.call(m.children, function (b) { return b.tagName === 'BUTTON' ? b.textContent.trim().replace(/[\u2318]|Ctrl\+/g, '').replace(/[CXV]$/, '') : '-'; }) : []; });
     if (/^Save changes/.test(menu[0]) && menu[1] === '-') menu = menu.slice(2);   // Save changes first while the change is kept in this browser only (no token)
     ok(fmt + '7. its menu: Cut, Copy, a line, then its own items', menu[0] === 'Cut' && menu[1] === 'Copy' && menu[2] === '-' && menu.some(function (q, j) { return j > 2 && q.indexOf('Remove circle') === 0; }), JSON.stringify(menu));
     await page.evaluate(function () { Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim().indexOf('Copy') === 0; }).click(); });
-    await page.waitForTimeout(500);
-    await page.mouse.click(ring[0] + ring[2] + 300, ring[1] - ring[2] - 30, { button: 'right' }); await page.waitForTimeout(600);
+    await settle(page, 500);
+    await page.mouse.click(ring[0] + ring[2] + 300, ring[1] - ring[2] - 30, { button: 'right' }); await settle(page, 600);
     var hasPaste = await page.evaluate(function () { return Array.prototype.some.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim().indexOf('Paste') === 0; }); });
     ok(fmt + '7. Paste on empty space', hasPaste);
-    if (hasPaste) { await page.evaluate(function () { Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim().indexOf('Paste') === 0; }).click(); }); await page.waitForTimeout(1300); }
+    if (hasPaste) { await page.evaluate(function () { Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim().indexOf('Paste') === 0; }).click(); }); await settle(page, 1300); }
     L = await circles();
     ok(fmt + '7. the menu\'s Paste: an empty circle one step on', L.length === 2 && L[1].m.length === 0 && Math.abs(L[1].x - C0.x - st7) < 0.01, JSON.stringify(L));
     ok(fmt + '7. undone byte for byte', await undoTo(1));
@@ -149,12 +150,12 @@ var dataArg = process.argv.filter(function (a) { return /^--data=/.test(a); })[0
   await OM.open(p6, base, 'sites-tag-2026-celldesigner');
   await p6.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await p6.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await p6.click('.m2-ri[data-win="edit"]');
-  await p6.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 60000 }); await p6.waitForTimeout(2500);
+  await p6.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 60000 }); await settle(p6, 2500);
   var n6 = await p6.evaluate(function () { var e = document.querySelector('#m2-img [data-n]'), r = e.getBoundingClientRect(); return { id: e.getAttribute('data-n'), P: [r.left + r.width / 2, r.top + r.height / 2] }; });
-  await p6.mouse.click(n6.P[0], n6.P[1]); await p6.waitForTimeout(500);
-  await p6.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+a'); await p6.waitForTimeout(300);
+  await p6.mouse.click(n6.P[0], n6.P[1]); await settle(p6, 500);
+  await p6.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+a'); await settle(p6, 300);
   var t6 = await p6.evaluate(function () { return window.m2EditNow().text; });
-  await p6.keyboard.press('ArrowRight'); await p6.waitForTimeout(1500);
+  await p6.keyboard.press('ArrowRight'); await settle(p6, 1500);
   ok('6. CellDesigner: Cmd+A, ArrowRight changes the file', (await p6.evaluate(function () { return window.m2EditNow().text; })) !== t6, n6.id);
   await ctx6.close();
   ok('no script error', !errs.length, errs.join(' | '));

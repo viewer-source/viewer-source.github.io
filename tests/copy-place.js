@@ -9,6 +9,7 @@
 //   node tests/copy-place.js [base address] [viewer folder: its editor served in place of the site's]
 //   PAGE=<a built index.html>: that page served in place of the site's (the working tree's atlas-app.html)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), fs = require('fs'), path = require('path');
 var Q = '?style=site-and-my-maps';
@@ -70,15 +71,15 @@ var A = 'copyplace-first', B = 'copyplace-second', C = 'copyplace-third', page0 
   });
   var rows = function () { return page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
-  var github = async function () { await list(); var t = await page.$('#m2-list .m2-spaces button:has-text("GitHub")'); if (t && (await t.getAttribute('aria-pressed')) !== 'true') { await t.click(); await page.waitForTimeout(3000); } await list(); };
-  var load = async function () { await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + A), { waitUntil: 'load' }); await page.waitForTimeout(6000); await github(); };
+  var github = async function () { await list(); var t = await page.$('#m2-list .m2-spaces button:has-text("GitHub")'); if (t && (await t.getAttribute('aria-pressed')) !== 'true') { await t.click(); await settle(page, 3000); } await list(); };
+  var load = async function () { await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + A), { waitUntil: 'load' }); await settle(page, 6000); await github(); };
   var recs = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { try { var g = q.result.transaction('mine').objectStore('mine').getAll(); g.onsuccess = function () { res(g.result); }; } catch (e) { res([]); } }; q.onerror = function () { res([]); }; }); }); };
-  var refresh = async function () { await page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); }); await page.waitForTimeout(4000); await list(); };
+  var refresh = async function () { await page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); }); await settle(page, 4000); await list(); };
   var after = async function (o) { var r = await rows(), i = r.indexOf(o); return i >= 0 ? r[i + 1] : null; };
   var copy = async function (o) {   // Make a copy of map o: { id (the browser's record), site (the repository's id) }
     var before = await rows();
-    var x = await page.$('#m2-list .m2-map[data-id="' + o + '"]'); await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300);
-    await page.click('.m2-cx button:text-is("Make a copy")'); await page.waitForTimeout(4000); await list();
+    var x = await page.$('#m2-list .m2-map[data-id="' + o + '"]'); await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300);
+    await page.click('.m2-cx button:text-is("Make a copy")'); await settle(page, 4000); await list();
     var id = (await rows()).filter(function (y) { return before.indexOf(y) < 0; })[0], r = (await recs()).filter(function (y) { return y.id === id; })[0];
     return { id: id, site: r ? r.site : id };   // listed already (the record gone): the row is the repository's entry
   };

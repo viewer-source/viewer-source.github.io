@@ -12,6 +12,7 @@
 //   node tests/tool-map.js <base address> <clone of the site's data repository> [--local]
 // --local: the editor of the working tree routed into the live page, to check before a release.
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -36,7 +37,7 @@ async function open(ctx, setup) {
   await page.goto(await mapAddr.url(base + '#' + MAP), { waitUntil: 'load' });
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(function () { return !!window.m2Tools; }, null, { timeout: 60000 });
-  await page.waitForTimeout(2000);
+  await settle(page, 2000);
   await page.evaluate(function (a) {
     window.m2Tools.register({ id: 'mark', label: 'Marked', kinds: ['GraphML'], run: function (ctx) { return ctx.text().then(function (t) { return ctx.add(t.replace('</graphml>', a[0] + '\n</graphml>')); }); } });
     window.m2Tools.register({ id: 'to-sbgn', label: 'Empty SBGN-ML', kinds: ['*'], run: function (ctx) { return ctx.add(a[1], 'Made by a tool'); } });
@@ -53,7 +54,7 @@ async function common(P, kept, label) {   // kept(): { texts: [text], files: [na
   await page.waitForSelector('#m2-list .m2-map[data-id="' + MAP + '"]', { state: 'attached', timeout: 120000 }).catch(function () {});   // with a token the list waits for the owner's private maps (setPrivate)
   var srcGroup = await page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map[data-id="test-glycolysis-graphml"]'); return r ? r.dataset.group || '' : null; });
   var made = await page.evaluate(function () { return window.m2Tools.run('mark').then(function (r) { return r; }, function (e) { return { err: e.message }; }); });
-  await page.waitForTimeout(label === 'on GitHub' ? 3000 : 1500);
+  await settle(page, label === 'on GitHub' ? 3000 : 1500);
   ok('the tool\'s map made', made && made.id && !made.err, JSON.stringify(made));
   ok('named after its source and the tool', made && /\(Marked\)$/.test(made.name || '') && made.name.indexOf(src.replace(/\.graphml$/, '').trim().split(' (')[0]) === 0, (made && made.name) + ' / ' + src);
   var k = await kept();
@@ -70,15 +71,15 @@ async function common(P, kept, label) {   // kept(): { texts: [text], files: [na
     ok('under the GitHub tab, in its source\'s group, shown', /mine:true/.test(tabsNow) && mg === srcGroup && (near[2] === '#' + (made && made.id) || (!!mid && near[2] === '#' + mid)), tabsNow + ' | ' + mg + ' / ' + srcGroup + ' ' + near[2]);
   } else ok('right under its source in the list', near[0] >= 0 && near[1] === near[0] + 1, near.join(' '));
   ok('opened', near[2] !== '#' + MAP, near[2]);
-  if (tabsNow) { await page.click('button[data-space="site"]'); await page.waitForTimeout(800); }   // the source is under Website
-  await page.click('#m2-list .m2-map[data-id="' + MAP + '"]'); await page.waitForTimeout(1500);   // the source shown again: its tools
+  if (tabsNow) { await page.click('button[data-space="site"]'); await settle(page, 800); }   // the source is under Website
+  await page.click('#m2-list .m2-map[data-id="' + MAP + '"]'); await settle(page, 1500);   // the source shown again: its tools
   var sb = await page.evaluate(function () { return window.m2Tools.run('to-sbgn').then(function (r) { return r; }, function (e) { return { err: e.message }; }); });
-  await page.waitForTimeout(label === 'on GitHub' ? 3000 : 1500);
+  await settle(page, label === 'on GitHub' ? 3000 : 1500);
   k = await kept();
   ok('a text of another format kept as that format (.sbgn)', sb && !sb.err && sb.name === 'Made by a tool' && k.files.some(function (f) { return /\.sbgn$/.test(f); }), JSON.stringify(sb) + ' ' + k.files.join(','));
   var n = k.texts.length;
   var no = await page.evaluate(function () { return window.m2Tools.run('other').then(function () { return ''; }, function (e) { return e.message; }); });
-  await page.waitForTimeout(label === 'on GitHub' ? 3000 : 1500);
+  await settle(page, label === 'on GitHub' ? 3000 : 1500);
   ok('another editor\'s SBGN-ML added as a map of its own', !no && (await kept()).texts.length === n + 1, no);
   return made;
 }
@@ -129,9 +130,9 @@ async function folder(b) {
     window.showDirectoryPicker = function () { return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps', { create: true }); }); };
   });
   var P = await open(ctx);
-  await P.page.click('.m2-ri[data-win="edit"]'); await P.page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await P.page.waitForTimeout(1500);
-  await M.chooseFolder(P.page); await P.page.waitForTimeout(2500);
-  await P.page.click('.m2-ri[data-win="edit"]').catch(function () {}); await P.page.waitForTimeout(800);   // editing left: the list's maps are the work
+  await P.page.click('.m2-ri[data-win="edit"]'); await P.page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await settle(P.page, 1500);
+  await M.chooseFolder(P.page); await settle(P.page, 2500);
+  await P.page.click('.m2-ri[data-win="edit"]').catch(function () {}); await settle(P.page, 800);   // editing left: the list's maps are the work
   var kept = function () {
     return P.page.evaluate(function () {
       return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps'); }).then(function (d) {
@@ -161,22 +162,22 @@ async function browser(b) {
   };
   var kept = function () { return recs().then(function (l) { l = l.filter(function (x) { return !x.hidden; }); return { texts: l.map(function (x) { return x.text; }), files: l.map(function (x) { return x.file; }) }; }); };
   await common(P, kept, 'in this browser');
-  await P.page.click('#m2-list .m2-map[data-id="' + MAP + '"]').catch(function () {}); await P.page.waitForTimeout(800);
-  await P.page.keyboard.press('Control+z'); await P.page.waitForTimeout(1500);
+  await P.page.click('#m2-list .m2-map[data-id="' + MAP + '"]').catch(function () {}); await settle(P.page, 800);
+  await P.page.keyboard.press('Control+z'); await settle(P.page, 1500);
   var after = await recs();
   ok('Cmd+Z in the list: the last map made (the other editor\'s SBGN-ML) goes to Deleted, the others stay', after.some(function (x) { return /-other\.sbgn$/.test(x.file) && x.hidden; }) && after.every(function (x) { return /-other\.sbgn$/.test(x.file) || !x.hidden; }) && after.some(function (x) { return x.text.indexOf(MARK) >= 0; }), JSON.stringify(after.map(function (x) { return x.file + (x.hidden ? ' hidden' : ''); })));
   var gone = after.filter(function (x) { return x.hidden; })[0];
   if (gone) {
-    await P.page.evaluate(function (id) { location.hash = '#' + id; }, await mapAddr.hash(P.page, gone.id)); await P.page.waitForTimeout(1500);
+    await P.page.evaluate(function (id) { location.hash = '#' + id; }, await mapAddr.hash(P.page, gone.id)); await settle(P.page, 1500);
     var no2 = await P.page.evaluate(function (id) { return window.m2Tools.forMap().length && location.hash === '#' + id ? window.m2Tools.run('to-sbgn').then(function () { return 'made'; }, function (e) { return e.message; }) : 'not shown'; }, gone.id);
     ok('a map in Deleted is no tool\'s source', /in Deleted/.test(no2), no2);
   }
-  await P.page.click('#m2-list .m2-map[data-id="' + MAP + '"]').catch(function () {}); await P.page.waitForTimeout(1000);
+  await P.page.click('#m2-list .m2-map[data-id="' + MAP + '"]').catch(function () {}); await settle(P.page, 1000);
   var two = await P.page.evaluate(function (a) {
     window.m2Tools.register({ id: 'twice', label: 'Twice', kinds: ['*'], run: function (ctx) { return Promise.all([ctx.add(a + '<!--1-->'), ctx.add(a + '<!--2-->'), ctx.add(a + '<!--3-->', '***')]); } });
     return window.m2Tools.run('twice').then(function (r) { return r.map(function (x) { return x.name; }); }, function (e) { return [e.message]; });
   }, SB_HERE);
-  await P.page.waitForTimeout(2000);
+  await settle(P.page, 2000);
   var all = await recs(), f2 = all.filter(function (x) { return /<!--[123]-->/.test(x.text); }).map(function (x) { return x.file; });
   ok('several maps asked for at once: each its own name and file', two.length === 3 && two[0] !== two[1] && f2.length === 3 && new Set(f2).size === 3, two.join(' | ') + ' / ' + f2.join(','));
   ok('a name of no letters a to z: a file name all the same', f2.every(function (f) { return /^[a-z0-9]/.test(f); }), f2.join(','));

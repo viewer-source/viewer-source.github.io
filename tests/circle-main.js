@@ -39,6 +39,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/circle-main.js [base address] [viewer folder] --data=<clone of the site's data repository> [--only=1|2|3|4|5]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7), DIR = path.join(data, 'test-maps', 'circles-forgiving');
@@ -74,35 +75,35 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     return a ? Array.prototype.filter.call(a.children, function (c) { return c.localName === 'next'; }).map(function (c) { return [parseFloat(c.getAttribute('x')), parseFloat(c.getAttribute('y'))]; }) : null;
   }, id); };
   var procs = function () { return page.evaluate(function () { var d = new DOMParser().parseFromString(window.m2EditNow().ed, 'text/xml'), o = {}; Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) { if (/process$/.test(g.getAttribute('class'))) o[g.getAttribute('id')] = 1; }); return o; }); };
-  var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
+  var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await settle(page, 1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var openFile = async function (file) {
     var id = (await OM.byFile(page, base, file)).id;
     await OM.byAddress(page, base, id);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await settle(page, 2500);
   };
-  var clear = async function () { await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(300); };
+  var clear = async function () { await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await settle(page, 300); };
   var select = async function (ids) {
     await clear();
     for (var k = 0; k < ids.length; k++) {
       var p = await nodeAt(ids[k]);
       if (k) await page.keyboard.down('Shift');
-      await page.mouse.click(p[0], p[1]); await page.waitForTimeout(150);
+      await page.mouse.click(p[0], p[1]); await settle(page, 150);
       if (k) await page.keyboard.up('Shift');
     }
   };
   var menu = async function (rc) {
     var p0 = await nodeAt(rc);
-    await page.mouse.click(p0[0], p0[1], { button: 'right' }); await page.waitForTimeout(400);
+    await page.mouse.click(p0[0], p0[1], { button: 'right' }); await settle(page, 400);
     return !!(await page.$('.m2-cx >> text="Make a circle (experimental)"'));
   };
   var makeOn = async function (sel, rc) {
     await select(sel);
     var offered = await menu(rc);
-    if (offered) { await page.click('.m2-cx >> text="Make a circle (experimental)"'); await page.waitForTimeout(1800); }
-    else { await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
+    if (offered) { await page.click('.m2-cx >> text="Make a circle (experimental)"'); await settle(page, 1800); }
+    else { await page.keyboard.press('Escape'); await settle(page, 200); }
     await clear();
     return offered;
   };
@@ -127,30 +128,30 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     var p = await nodeAt(id), R0 = await rings(), P0 = await drawn(mols.concat([id]));
     await page.mouse.move(p[0], p[1]); await page.mouse.down();
     for (var s = 1; s <= 3; s++) {
-      await page.mouse.move(p[0] + d[0] * s / 3, p[1] + d[1] * s / 3, { steps: 4 }); await page.waitForTimeout(350);
+      await page.mouse.move(p[0] + d[0] * s / 3, p[1] + d[1] * s / 3, { steps: 4 }); await settle(page, 350);
       await check(s, R0, await rings(), P0, await drawn(mols.concat([id])));
     }
-    await page.mouse.up(); await page.waitForTimeout(1800);
+    await page.mouse.up(); await settle(page, 1800);
   };
   var dragBy = async function (id, d, shift) {
     var p = await nodeAt(id);
     await page.mouse.move(p[0], p[1]); await page.mouse.down();
     if (shift) await page.keyboard.down('Shift');
-    await page.mouse.move(p[0] + d[0] / 2, p[1] + d[1] / 2, { steps: 5 }); await page.mouse.move(p[0] + d[0], p[1] + d[1], { steps: 5 }); await page.waitForTimeout(300);
-    await page.mouse.up(); if (shift) await page.keyboard.up('Shift'); await page.waitForTimeout(1800);
+    await page.mouse.move(p[0] + d[0] / 2, p[1] + d[1] / 2, { steps: 5 }); await page.mouse.move(p[0] + d[0], p[1] + d[1], { steps: 5 }); await settle(page, 300);
+    await page.mouse.up(); if (shift) await page.keyboard.up('Shift'); await settle(page, 1800);
   };
   var toScr = async function (q, a, z) {   // map point q on screen, from two nodes a and z
     var B0 = await boxes(), pa = cen(B0[a]), pz = cen(B0[z]), sa = await nodeAt(a), sz = await nodeAt(z);
     return [0, 1].map(function (k) { return sa[k] + (q[k] - pa[k]) * (sz[k] - sa[k]) / (pz[k] - pa[k]); });
   };
-  var pickCircle = async function (c, a, z) { var q = await toScr([c.x, c.y], a, z); await clear(); await page.mouse.click(q[0], q[1]); await page.waitForTimeout(500); return q; };
-  var moveCircle = async function (c, a, z, d) { var q = await pickCircle(c, a, z); await page.mouse.move(q[0], q[1]); await page.mouse.down(); await page.mouse.move(q[0] + d[0], q[1] + d[1], { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(1800); };
+  var pickCircle = async function (c, a, z) { var q = await toScr([c.x, c.y], a, z); await clear(); await page.mouse.click(q[0], q[1]); await settle(page, 500); return q; };
+  var moveCircle = async function (c, a, z, d) { var q = await pickCircle(c, a, z); await page.mouse.move(q[0], q[1]); await page.mouse.down(); await page.mouse.move(q[0] + d[0], q[1] + d[1], { steps: 6 }); await page.mouse.up(); await settle(page, 1800); };
   var offMenu = async function (id) {
     await select([id]);
     var p0 = await nodeAt(id);
-    await page.mouse.click(p0[0], p0[1], { button: 'right' }); await page.waitForTimeout(400);
+    await page.mouse.click(p0[0], p0[1], { button: 'right' }); await settle(page, 400);
     var it = await page.$('.m2-cx >> text="Take off the circle"');
-    if (it) { await it.click(); await page.waitForTimeout(1800); } else await page.keyboard.press('Escape');
+    if (it) { await it.click(); await settle(page, 1800); } else await page.keyboard.press('Escape');
     return !!it;
   };
 
@@ -230,11 +231,11 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     var du = [S0.L[1].x - S0.L[0].x, S0.L[1].y - S0.L[0].y], dl = Math.hypot(du[0], du[1]);   // its one free way with two crossing points: along the line from the methionine centre
     var grab = null;   // a free spot inside it (its centre may hold an enzyme riding with its process): selected when its band shows
     for (var f of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3], [0.5, 0.2], [-0.5, -0.2]]) {
-      var q5 = await toScr([S0.L[1].x + f[0] * S0.L[1].r, S0.L[1].y + f[1] * S0.L[1].r], 'hcy', 'thf'); await clear(); await page.mouse.click(q5[0], q5[1]); await page.waitForTimeout(400);
+      var q5 = await toScr([S0.L[1].x + f[0] * S0.L[1].r, S0.L[1].y + f[1] * S0.L[1].r], 'hcy', 'thf'); await clear(); await page.mouse.click(q5[0], q5[1]); await settle(page, 400);
       if (await page.$('.m2-ed-ringsel')) { grab = q5; break; }
     }
     ok(t + ': the folate circle selected by a click inside it', !!grab);
-    if (grab) { await page.mouse.move(grab[0], grab[1]); await page.mouse.down(); await page.mouse.move(grab[0] + 40 * du[0] / dl, grab[1] + 40 * du[1] / dl, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(1800); }
+    if (grab) { await page.mouse.move(grab[0], grab[1]); await page.mouse.down(); await page.mouse.move(grab[0] + 40 * du[0] / dl, grab[1] + 40 * du[1] / dl, { steps: 6 }); await page.mouse.up(); await settle(page, 1800); }
     var S5 = await state();
     ok(t + ', the folate circle moved outward: it moved, the methionine circle and MTR where they were', !same(S0.L[1], S5.L[1], 1) && same(S0.L[0], S5.L[0]) && near(cen(S0.B.pMTR), cen(S5.B.pMTR), 0.01), JSON.stringify([S0.L[1], S5.L]));
     ok(t + ', the folate circle moved: still through MTR\'s two ports, every other member on its circle', through(S5) && !allOn2(S5).length, JSON.stringify([ends(S5), allOn2(S5)]));
@@ -338,7 +339,7 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     for (var q5 = 1; q5 <= 3; q5++) {
       var c5 = V0.L[q5], m5 = V0.L[0], v5 = [c5.x - m5.x, c5.y - m5.y], l5 = Math.hypot(v5[0], v5[1]) || 1;
       await pickCircle({ x: c5.x + v5[0] / l5 * c5.r * 0.5, y: c5.y + v5[1] / l5 * c5.r * 0.5 }, 'akg', 'mcac');   // a free place inside it, away from the main (its centre may hold a node)
-      await page.fill('#m2-ed-cdiam', String(Math.round(2 * V0.L[q5].r) + 60)); await page.press('#m2-ed-cdiam', 'Enter'); await page.waitForTimeout(1800);
+      await page.fill('#m2-ed-cdiam', String(Math.round(2 * V0.L[q5].r) + 60)); await page.press('#m2-ed-cdiam', 'Enter'); await settle(page, 1800);
       var SR = await state();
       var d5 = [SR.L[0].x - V0.L[0].x, SR.L[0].y - V0.L[0].y], back5 = function (c) { return { x: c.x - d5[0], y: c.y - d5[1], r: c.r }; };   // the map's own shift, when a circle grows past its edge, taken off
       ok(t5 + ', joined circle ' + q5 + '\'s Diameter: grown, the others and every crossing item where they were', Math.abs(SR.L[q5].r - V0.L[q5].r - 30) < 0.5 && Math.abs(SR.L[0].r - V0.L[0].r) < 0.01 && [1, 2, 3].every(function (k) { return k === q5 || same(V0.L[k], back5(SR.L[k])); }) && ['icit', 'mal', 'oaa', 'suc', 'akg'].every(function (id) { var p = cen(SR.B[id]); return near([p[0] - d5[0], p[1] - d5[1]], cen(V0.B[id]), 0.01); }), JSON.stringify([V0.L, SR.L]));
@@ -392,7 +393,7 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     await undo(t3 + ', an arrow key', T0);
     // at its floor: m0 held
     await pickCircle(T0.L[1], 'x', 'm2');
-    await page.fill('#m2-ed-cdiam', '10'); await page.press('#m2-ed-cdiam', 'Enter'); await page.waitForTimeout(1800);
+    await page.fill('#m2-ed-cdiam', '10'); await page.press('#m2-ed-cdiam', 'Enter'); await settle(page, 1800);
     var TF = await state();
     ok(t3 + ', the second circle\'s Diameter under its floor: held at the smallest, the first circle, m0 and m1 where they were', TF.L[1].r < T0.L[1].r - 1 && same(T0.L[0], TF.L[0]) && near(cen(TF.B.m0), cen(T0.B.m0), 0.01) && near(cen(TF.B.m1), cen(T0.B.m1), 0.01) && through(TF), JSON.stringify(TF.L));
     await clear(); await select(['m0']); await dragBy('m0', [12 * u[0], 12 * u[1]]);
@@ -407,7 +408,7 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     await undo(t3 + ', Shift drag of m0', T0);
     // the first circle's Diameter: the second fitted again through m0 and m1 (N6)
     await pickCircle(T0.L[0], 'x', 'm2');
-    await page.fill('#m2-ed-cdiam', String(Math.round(2 * T0.L[0].r) + 40)); await page.press('#m2-ed-cdiam', 'Enter'); await page.waitForTimeout(1800);
+    await page.fill('#m2-ed-cdiam', String(Math.round(2 * T0.L[0].r) + 40)); await page.press('#m2-ed-cdiam', 'Enter'); await settle(page, 1800);
     var TD = await state();
     ok(t3 + ', the first circle\'s Diameter: grown, the second through m0 and m1 where they went, scaled with the chord', Math.abs(TD.L[0].r - T0.L[0].r - 20) < 0.5 && !near(cen(TD.B.m0), cen(T0.B.m0), 1) && through(TD) && scaled(TD), JSON.stringify([TD.L, chord(T0), chord(TD)]));
     ok(t3 + ', the first circle\'s Diameter: every member on its circles', !allOn(TD, isP3).length, JSON.stringify(allOn(TD, isP3)));
@@ -420,7 +421,7 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     ok(t3 + ', the second circle moved: every member on its circles', !allOn(TM, isP3).length, JSON.stringify(allOn(TM, isP3)));
     await undo(t3 + ', the second circle moved', T0);
     await pickCircle(T0.L[1], 'x', 'm2');
-    await page.fill('#m2-ed-cdiam', String(Math.round(2 * T0.L[1].r) + 40)); await page.press('#m2-ed-cdiam', 'Enter'); await page.waitForTimeout(1800);
+    await page.fill('#m2-ed-cdiam', String(Math.round(2 * T0.L[1].r) + 40)); await page.press('#m2-ed-cdiam', 'Enter'); await settle(page, 1800);
     var TR = await state();
     ok(t3 + ', the second circle\'s Diameter: grown, the first circle, m0 and m1 where they were', Math.abs(TR.L[1].r - T0.L[1].r - 20) < 0.5 && kept(TR), JSON.stringify(TR.L));
     ok(t3 + ', the second circle\'s Diameter: every member on its circles', !allOn(TR, isP3).length, JSON.stringify(allOn(TR, isP3)));

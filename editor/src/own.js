@@ -3167,6 +3167,7 @@ import Places from '../../places.js';
         if (plc && plc.repo === repo() && plc.sha === d.sha) return false;
         if (plcWrote.shas[d.sha] && plc && plc.repo === repo() && plc.sha) { plc.sha = d.sha; return false; }   // its own write (not after a refusal: then read whole)
         var was = plc && plc.repo === repo() ? Places.write(plc.rows) : '', got = Places.parse(textOf(d.content || ''));
+        if (got.unread.length) { placesUnread(got.unread); return false; }   // part of the file not read: the rows as kept, nothing written from it
         var rows = placesWaiting(got.rows);
         placesKeep(rows, d.sha);
         return Places.write(rows) !== was;
@@ -3175,7 +3176,9 @@ import Places from '../../places.js';
     function placesWrite(acts, message, tries) {   // the outbox's send: GitHub's file read, the actions made on it, written with the sha read; refused meanwhile (409, 422): again, three tries
       var rows = null;
       return api('/contents/places.tsv?ref=main').then(function (r) { return r.status === 404 ? {} : ghJson(r); }).then(function (d) {
-        rows = Places.apply(d.content ? Places.parse(textOf(d.content)).rows : [], acts).rows;   // a change that would leave the list wrong throws: not sent again
+        var got = d.content ? Places.parse(textOf(d.content)) : { rows: [], unread: [] };
+        if (got.unread.length) { placesUnread(got.unread); throw new Error('places.tsv on GitHub has lines this viewer cannot read (' + got.unread[0] + '), not written'); }   // written back, they would be gone
+        rows = Places.apply(got.rows, acts).rows;   // a change that would leave the list wrong throws: not sent again
         return api('/contents/places.tsv', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: message, content: b64(Places.write(rows)), sha: d.sha || undefined, branch: 'main' }) });
       }).then(function (r) {
         if ((r.status === 409 || r.status === 422) && tries < 3) return new Promise(function (ok) { setTimeout(ok, 500 * (tries + 1)); }).then(function () { return placesWrite(acts, message, tries + 1); });
@@ -3191,6 +3194,13 @@ import Places from '../../places.js';
     }
     // acts applied to the rows here at once and sent; gives the actions that undo them, or null where nothing was done
     // (no places file, or a change that would leave the list wrong: said in one line, nothing written)
+    var plUnreadSaid;
+    function placesUnread(unread) {   // said once per file content: what in places.tsv could not be read
+      var k = unread.join('; ');
+      if (plUnreadSaid === k) return;
+      plUnreadSaid = k;
+      warn('places.tsv on GitHub could not be read whole (' + unread[0] + (unread.length > 1 ? ', and ' + (unread.length - 1) + ' more' : '') + '). Folders and places not changed until it is put right.');
+    }
     function placesDo(acts, message) {
       if (!placesOn() || !acts || !acts.length) return null;
       var got;

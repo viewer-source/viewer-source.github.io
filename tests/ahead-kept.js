@@ -8,6 +8,7 @@
 // --local: the working tree's editor and renderers routed in
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), OM = require('./lib/open-map.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
@@ -55,16 +56,16 @@ if (!data) { console.log('usage: node tests/ahead-kept.js <clone of the data rep
     var id = await OM.resolve(page, base, ref);   // a test-set map added with no token, so it is kept in this browser
     await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); });
     await OM.byAddress(page, base, id);
-    await page.waitForSelector('.m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);
+    await page.waitForSelector('.m2-ri[data-win="edit"]'); await settle(page, 2500);
     var editing = function () { return page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, id, { timeout: 60000 }).then(function () { return true; }, function () { return false; }); };
     await page.click('.m2-ri[data-win="edit"]');
     ok(kind + ': editing', await editing());
     var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1350 && r.bottom < 850) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });
-    if (c && !noCopy) { await page.mouse.click(c[0], c[1]); await page.waitForTimeout(400); await page.keyboard.press('Shift+ArrowRight'); await page.waitForTimeout(800); }
-    await page.evaluate(function () { var st = document.querySelector('#m2-ed-stop'); if (st && !st.hidden) st.click(); }); await page.waitForTimeout(1000);   // editing left with a move: its entry kept (keepAhead); the list's icon alone no longer ends editing
-    if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1500);
-    await page.click('#m2-list .m2-map[data-id="' + other + '"]'); await page.waitForTimeout(6000);
-    await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await page.waitForTimeout(8000);   // the sweep reads the kept entry ahead
+    if (c && !noCopy) { await page.mouse.click(c[0], c[1]); await settle(page, 400); await page.keyboard.press('Shift+ArrowRight'); await settle(page, 800); }
+    await page.evaluate(function () { var st = document.querySelector('#m2-ed-stop'); if (st && !st.hidden) st.click(); }); await settle(page, 1000);   // editing left with a move: its entry kept (keepAhead); the list's icon alone no longer ends editing
+    if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await settle(page, 1500);
+    await page.click('#m2-list .m2-map[data-id="' + other + '"]'); await settle(page, 6000);
+    await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await settle(page, 8000);   // the sweep reads the kept entry ahead
     await page.click('.m2-ri[data-win="edit"]');
     var again = await editing(), st = await M.status(page);
     ok(kind + ': edited again after leaving and coming back', again, again ? '' : st);

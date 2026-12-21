@@ -4127,9 +4127,12 @@
   // old ids marked deleted for write()). reversibility(g, id) -> null for no process, else { can: the consumptions
   // Make reversible would turn, rev: the productions on the port-in side Make irreversible would turn back }
   function fluxAt(G, pid) {   // [consumptions, productions] of process pid: its lines from and to entities, never a gate's or another process's
-    var es = Object.keys(G.edge).map(function (k) { return G.edge[k]; });
+    if (!G.ends) {   // every line by its ends, once per read: a question over every process reads the lines once
+      G.ends = { s: {}, t: {} };
+      Object.keys(G.edge).forEach(function (k) { var e = G.edge[k]; (G.ends.s[e.s] = G.ends.s[e.s] || []).push(e); (G.ends.t[e.t] = G.ends.t[e.t] || []).push(e); });
+    }
     var ent = function (x) { return G.node[x] && !/\.(Process|Operator)$/.test(G.node[x].geo.parentNode.getAttribute('configuration') || ''); };   // an entity, not a gate or another process
-    return [es.filter(function (e) { return e.t === pid && headOf(e) === 'none' && ent(e.s); }), es.filter(function (e) { return e.s === pid && headOf(e) === ARROW.production && ent(e.t); })];
+    return [(G.ends.t[pid] || []).filter(function (e) { return headOf(e) === 'none' && ent(e.s); }), (G.ends.s[pid] || []).filter(function (e) { return headOf(e) === ARROW.production && ent(e.t); })];
   }
   // the port-in side: on its line, its line in; off it, the file's own ports (.1), else the ports its ends give. b: the
   // process's place on its line (undefined: the mark its file holds; null: read as off its line)

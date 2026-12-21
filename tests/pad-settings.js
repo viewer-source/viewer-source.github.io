@@ -10,6 +10,7 @@
 // No script error.
 //   node tests/pad-settings.js [base address]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
@@ -24,13 +25,13 @@ var MAPS = [['test-glycolysis-sbgn', 'complex', 'macromolecule', 'compartment', 
     var rect = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }); };
     var drop = async function (sign, x, y) {
       var before = await ids(), s = await page.$eval('#m2-editwin button[data-make="' + sign + '"]', function (q) { var r = q.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-      await page.mouse.move(s[0], s[1]); await page.mouse.down(); await page.mouse.move(700, 500, { steps: 6 }); await page.mouse.move(x, y, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(2000);
+      await page.mouse.move(s[0], s[1]); await page.mouse.down(); await page.mouse.move(700, 500, { steps: 6 }); await page.mouse.move(x, y, { steps: 8 }); await page.mouse.up(); await settle(page, 2000);
       await page.keyboard.press('Escape');
       return (await ids()).filter(function (i) { return before.indexOf(i) < 0; })[0];
     };
     var setPad = function (id, v) { return page.evaluate(function (a) { var s = document.getElementById(a[0]); s.value = a[1]; s.dispatchEvent(new Event('change')); }, [id, v]); };
-    var sel = async function (id) { var r = await rect(id); await page.keyboard.press('Escape'); await page.mouse.click((r[0] + r[2]) / 2, r[1] + 4); await page.waitForTimeout(500); };
-    var keys = async function (k, n) { for (var j = 0; j < n; j++) await page.keyboard.press(k); await page.waitForTimeout(1800); };
+    var sel = async function (id) { var r = await rect(id); await page.keyboard.press('Escape'); await page.mouse.click((r[0] + r[2]) / 2, r[1] + 4); await settle(page, 500); };
+    var keys = async function (k, n) { for (var j = 0; j < n; j++) await page.keyboard.press(k); await settle(page, 1800); };
     var unit = async function (id) { await sel(id); var w = parseFloat(await page.inputValue('#m2-ed-w')), r = await rect(id); return (r[2] - r[0]) / w; };
     await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     var lists = await page.evaluate(function () { var o = function (id) { var s = document.getElementById(id); return [s.value, Array.prototype.map.call(s.options, function (x) { return x.value; }).join(',')]; }; return [o('m2-set-pad-comp'), o('m2-set-pad-cx')]; });
@@ -41,7 +42,7 @@ var MAPS = [['test-glycolysis-sbgn', 'complex', 'macromolecule', 'compartment', 
     var shownRp = await page.$eval('#m2-set-pad-cx', function (x) { return x.options[x.selectedIndex].textContent; });
     ok(h + ': Complexes shows Repack with a capital', shownRp === 'Repack', shownRp);
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="' + M[1] + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(3000);
+    await page.waitForSelector('#m2-editwin button[data-make="' + M[1] + '"]', { state: 'visible', timeout: 30000 }); await settle(page, 3000);
     var room = await page.evaluate(function () { return window.layout && window.layout.room; });
     var info = await page.$eval('#m2-set-pad-cx', function (x) { var l = x.closest('label'); return l.getAttribute('data-t') || l.getAttribute('title'); });
     ok(h + ': Complexes\' hover gives what Repack leaves, as layout.js has it', !!room && info.indexOf('Repack, the default: ') >= 0 && info.indexOf(room.top + ' top') >= 0 && info.indexOf(room.left + ' left') >= 0 && info.indexOf(' ' + room.named + ' from the members') >= 0, info + ' ' + JSON.stringify(room));
@@ -70,7 +71,7 @@ var MAPS = [['test-glycolysis-sbgn', 'complex', 'macromolecule', 'compartment', 
       await setPad('m2-set-pad-comp', '4');
       var u2 = await unit(Q);
       await sel(Q); await keys('ArrowRight', 200);
-      await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      await page.keyboard.press('Escape'); await settle(page, 300);
       var k = await rect(K), q = await rect(Q), gc = (k[2] - q[2]) / u2 - M[4];
       ok(h + ': Compartments 4, pushed right: 4 to the inner line (' + gc.toFixed(1) + ')', Math.abs(gc - 4) < 1.5, JSON.stringify([k, q]));
     }

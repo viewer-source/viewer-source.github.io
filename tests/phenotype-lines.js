@@ -6,6 +6,7 @@
 // from the SBGN-ML text the editor would save. Nothing is saved (no token). No script error.
 //   node tests/phenotype-lines.js [address] [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 require('./lib/notation-open.js');
 var { chromium } = require('playwright');
@@ -23,13 +24,13 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var ids = function () { return page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); }); };
   var rect = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }); };
-  var make = async function (kind, x, y) { var b4 = await ids(); await page.click('#m2-editwin button[data-make="' + kind + '"]'); await page.mouse.click(x, y); await page.waitForTimeout(1200); await page.keyboard.press('Escape'); return (await ids()).filter(function (z) { return b4.indexOf(z) < 0; })[0]; };
+  var make = async function (kind, x, y) { var b4 = await ids(); await page.click('#m2-editwin button[data-make="' + kind + '"]'); await page.mouse.click(x, y); await settle(page, 1200); await page.keyboard.press('Escape'); return (await ids()).filter(function (z) { return b4.indexOf(z) < 0; })[0]; };
   var arcs = async function () { return ((await now()).match(/<arc [^>]*>/g) || []); };
   var line = async function (kind, s, t, name) {
     var A = await rect(s), B = await rect(t), n0 = (await arcs()).length;
     await page.click('#m2-editwin button[data-make="' + kind + '"]');
     await page.mouse.move(A[0] + A[2] / 2, A[1] + A[3] / 2); await page.mouse.down(); await page.mouse.move(A[0] + A[2] / 2 + 8, A[1] + A[3] / 2 + 20, { steps: 4 });
-    await page.mouse.move(B[0] + B[2] / 2, B[1] + B[3] / 2, { steps: 12 }); await page.waitForTimeout(150); await page.mouse.up(); await page.waitForTimeout(1500);
+    await page.mouse.move(B[0] + B[2] / 2, B[1] + B[3] / 2, { steps: 12 }); await settle(page, 150); await page.mouse.up(); await settle(page, 1500);
     await page.keyboard.press('Escape');
     var a = await arcs(), made = a.length > n0 ? a.filter(function (x) { return x.indexOf('"' + s + '"') >= 0 && x.indexOf('"' + t + '"') >= 0; }).map(function (x) { return /class="([^"]*)"/.exec(x)[1]; }) : [];
     var exp = want.shift();
@@ -39,7 +40,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="submap"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(2000);
+  await page.waitForSelector('#m2-editwin button[data-make="submap"]', { state: 'visible', timeout: 30000 }); await settle(page, 2000);
   var e1 = await make('macromolecule', 900, 700), e2 = await make('macromolecule', 1250, 700);
   var sm = await make('submap', 1250, 400), ph = await make('phenotype', 1080, 820), pa = await make('perturbing agent', 900, 820);
   ok('two entities, a submap, a phenotype and a perturbing agent made', !!(e1 && e2 && sm && ph && pa), errs.join(' / '));
@@ -56,12 +57,12 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
     await line('production', sm, e2, 'submap -> entity');
   };
   want = [1, 1, 1, 1, 1, 0, 0, 1, 0, 0, 0]; await cases();
-  for (var k = 0; k < 6; k++) { await page.keyboard.press('Control+z'); await page.waitForTimeout(900); }
+  for (var k = 0; k < 6; k++) { await page.keyboard.press('Control+z'); await settle(page, 900); }
   ok('six undos take the six lines of the submap and phenotype away', (await arcs()).filter(function (x) { return x.indexOf('"' + sm + '"') >= 0 || x.indexOf('"' + ph + '"') >= 0; }).length === 0);
-  await page.click('.m2-ed-pstrict input'); await page.waitForTimeout(800);
+  await page.click('.m2-ed-pstrict input'); await settle(page, 800);
   ok('Process Description only ticked', await page.isChecked('.m2-ed-pstrict input'));
   want = [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]; await cases();
-  await page.keyboard.press('Control+z'); await page.waitForTimeout(900);
+  await page.keyboard.press('Control+z'); await settle(page, 900);
   ok('no script error', !errs.length, errs.join(' / '));
   console.log(bad ? bad + ' wrong' : 'all ok');
   await 

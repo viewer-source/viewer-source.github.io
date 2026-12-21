@@ -6,6 +6,7 @@
 // in its field, no warning in the Edit window's status line. Nothing is saved (no token). No script error.
 //   node tests/props-range.js [base address]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=webkit or firefox: the same test in another engine
 var Msg = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -37,26 +38,26 @@ var MAPS = [['test-glycolysis-sbgn', 'macromolecule'], ['test-glycolysis-celldes
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make="' + M[1] + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(3000);
+    await page.waitForSelector('#m2-editwin button[data-make="' + M[1] + '"]', { state: 'visible', timeout: 30000 }); await settle(page, 3000);
     var view = await page.$eval('#m2-view', function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
     var before = await ids(), g0 = fmt === 'sb' ? await glyphs() : [];
     var s = await page.$eval('#m2-editwin button[data-make="' + M[1] + '"]', function (q) { var r = q.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
     var X = view[2] - 300, Y = view[3] - 200;
-    await page.mouse.move(s[0], s[1]); await page.mouse.down(); await page.mouse.move(700, 500, { steps: 6 }); await page.mouse.move(X, Y, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(2000);
+    await page.mouse.move(s[0], s[1]); await page.mouse.down(); await page.mouse.move(700, 500, { steps: 6 }); await page.mouse.move(X, Y, { steps: 8 }); await page.mouse.up(); await settle(page, 2000);
     await page.keyboard.press('Escape');
     var nid = (await ids()).filter(function (i) { return before.indexOf(i) < 0; })[0], fid = fmt === 'sb' ? (await glyphs()).filter(function (i) { return g0.indexOf(i) < 0; })[0] : nid;
     ok(h + ': a protein dropped', !!nid && !!fid, nid + ' ' + fid);
     if (!nid || !fid) continue;
     var select = async function () {   // a click inside it near its top left corner
       var r = await page.$eval('#m2-img [data-n="' + nid + '"]', function (g) { var q = g.getBoundingClientRect(); return [q.left, q.top, q.width, q.height]; });
-      await page.keyboard.press('Escape'); await page.mouse.click(r[0] + Math.min(6, r[2] / 2), r[1] + Math.min(6, r[3] / 2)); await page.waitForTimeout(500);
+      await page.keyboard.press('Escape'); await page.mouse.click(r[0] + Math.min(6, r[2] / 2), r[1] + Math.min(6, r[3] / 2)); await settle(page, 500);
     };
     var cases = [['w', '0', 0, 1], ['w', '9000', 0, 5000], ['w', '80', 0, 80], ['h', '0', 1, 1], ['h', '9000', 1, 5000], ['h', '40', 1, 40], ['width', '0', 2, 0.25], ['width', '50', 2, 20]];
     await select();   // selected once: a value set keeps it selected (keepSel), and a box 5000 wide reaches off screen
     for (var c of cases) {
       if (!(await page.$('#m2-ed-' + c[0] + ':visible'))) { ok(h + ': ' + c[0] + ' row shown, the protein still selected', false); continue; }
-      await page.fill('#m2-ed-' + c[0], c[1]); await page.press('#m2-ed-' + c[0], 'Enter'); await page.waitForTimeout(1500);
-      await page.evaluate(function () { document.activeElement && document.activeElement.blur && document.activeElement.blur(); }); await page.waitForTimeout(300);
+      await page.fill('#m2-ed-' + c[0], c[1]); await page.press('#m2-ed-' + c[0], 'Enter'); await settle(page, 1500);
+      await page.evaluate(function () { document.activeElement && document.activeElement.blur && document.activeElement.blur(); }); await settle(page, 300);
       var L = await look(fmt, fid), v = L[c[2]], f = parseFloat(await page.inputValue('#m2-ed-' + c[0]));
       ok(h + ': ' + c[0] + ' ' + c[1] + ' typed: ' + c[3] + ' in the file and in the field', v != null && Math.abs(v - c[3]) < 0.01 && Math.abs(f - c[3]) < 0.01, JSON.stringify([L, f]));
     }

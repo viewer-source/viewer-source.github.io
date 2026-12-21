@@ -6,7 +6,8 @@
 //      file has none; a deleted row may share the place it had.
 //   3. The tree: a level's folders by position, each folder's maps before the folders inside it, paths as the list
 //      names them; Deleted's maps left out, or kept in place with withDeleted, never a map deleted forever.
-//   4. A line that cannot be read is said by its number and left out; a wrong header reads nothing.
+//   4. A line that cannot be read is said by its number and left out; a wrong header reads nothing; both, and a header or
+//      line with an eighth column, are in unread (a writer refuses to write such a file back); a sound file has none.
 //   5. With a data repository's places.tsv (node tests/places-file.js DATA/places.tsv): read with no problem, written
 //      again to the very same text.
 //   node tests/places-file.js [places.tsv]
@@ -55,6 +56,13 @@ ok('3 the website tree apart', same(P.tree(rows, 'website').maps.map(function (m
 var broken = P.parse(text + 'map\t\tgithub\t\t1\t\t\nnonsense\n');
 ok('4 an unread line said by its number and left out', broken.rows.length === rows.length && broken.problems.length === 2 && /^line \d+:/.test(broken.problems[0]));
 ok('4 a wrong header reads nothing', P.parse('a\tb\n' + text.split('\n').slice(1).join('\n')).rows.length === 0);
+ok('4 unread lines are in unread', broken.unread.length === 2 && broken.unread[0] === broken.problems[0]);
+ok('4 a wrong header is in unread', P.parse('a\tb\n' + text.split('\n').slice(1).join('\n')).unread.length === 1);
+var eighth = text.split('\n'); eighth[0] += '\tnote';
+ok('4 a header with an eighth column reads nothing, in unread', (function (g) { return g.rows.length === 0 && g.unread.length === 1; }(P.parse(eighth.join('\n')))));
+var wide = text.split('\n'); wide[2] += '\textra';
+ok('4 a line with an eighth cell left out, in unread', (function (g) { return g.rows.length === rows.length - 1 && g.unread.length === 1 && /^line 3:/.test(g.unread[0]); }(P.parse(wide.join('\n')))));
+ok('4 a sound file has nothing unread', back.unread.length === 0);
 
 // 6. The actions (apply): a move between two maps takes the decimal between them; at the end, first; a folder made,
 //    renamed, moved into another, dropped; a map marked deleted in both tabs and restored where its place was taken

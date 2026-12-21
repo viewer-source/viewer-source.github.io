@@ -14,6 +14,7 @@
 //   node tests/save-clash.js <base address> <clone of the site's data repository> [--local]
 // --local: the editor of the working tree routed into the live page, to check before a release.
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -33,16 +34,16 @@ function helpers(page) {
   h.edit = async function () {
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await settle(page, 1500);
   };
   h.move = async function (keys, nth) {   // nth: the nth node in view (0 the first)
     var c = await page.$$eval('#m2-img [data-n]', function (l, nth) { var k = 0; for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.left > 300 && r.top > 100 && r.right < 1380 && r.bottom < 880 && k++ === (nth || 0)) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; }, nth || 0);
-    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
-    await page.mouse.click(c[0], c[1]); await page.waitForTimeout(300);
-    for (var i = 0; i < 2; i++) { await page.keyboard.press(keys || 'Shift+ArrowRight'); await page.waitForTimeout(120); }
-    await page.waitForTimeout(400);
+    await page.keyboard.press('Escape'); await settle(page, 150);
+    await page.mouse.click(c[0], c[1]); await settle(page, 300);
+    for (var i = 0; i < 2; i++) { await page.keyboard.press(keys || 'Shift+ArrowRight'); await settle(page, 120); }
+    await settle(page, 400);
   };
-  h.open = async function () { await page.goto(await mapAddr.url(base + '#' + MAP), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500); };
+  h.open = async function () { await page.goto(await mapAddr.url(base + '#' + MAP), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 1500); };
   h.listed = function (re) { return page.$$eval('#m2-list .m2-map', function (l, s) { var r = new RegExp(s, 'i'); return l.filter(function (e) { return r.test(e.textContent); }).length; }, re.source).catch(function () { return 0; }); };
   return h;
 }
@@ -101,23 +102,23 @@ async function github(b) {
   await A.page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-token', 'test-token'); });
   await A.h.open(); await A.h.edit(); await B.h.open(); await B.h.edit();
   var t0 = await B.h.now();
-  await A.h.move(); await A.page.waitForTimeout(5000);
+  await A.h.move(); await settle(A.page, 5000);
   var tA = await A.h.now(), p = Object.keys(body).filter(function (k) { return /glycolysis-graphml\.graphml$/.test(k); })[0];
   ok('the first tab saved', p && body[p] === tA, p);
   var others = function () { return Object.keys(body).filter(function (k) { return k !== p && /\.md$/.test(k) && /(other|your) version/.test(body[k]); }); };
-  await B.h.move('Shift+ArrowDown', 3); var tB = await B.h.now(); await B.page.waitForTimeout(9000);
+  await B.h.move('Shift+ArrowDown', 3); var tB = await B.h.now(); await settle(B.page, 9000);
   var want = MG.exports.merge3(t0, tB, tA);
   ok('the second tab, another node moved: GitHub has both moves', tA !== t0 && tB !== t0 && !want.broken && !want.clashes && body[p] === want.text && body[p] !== tA && body[p] !== tB);
   ok('no copy, nothing said', !others().length && !(await B.h.status()) && !(await M.waiting(B.page)), others().join(',') + ' ' + (await B.h.status()));
   ok('the second tab goes on editing the joined map', (await B.h.now()) === body[p]);
-  await B.h.move('Shift+ArrowLeft', 3); var tB2 = await B.h.now(); await B.page.waitForTimeout(6000);
+  await B.h.move('Shift+ArrowLeft', 3); var tB2 = await B.h.now(); await settle(B.page, 6000);
   ok('its next move saved over the joined map', tB2 !== want.text && body[p] === tB2);
   console.log('-- GitHub, the same node moved in both tabs');
   await A.h.open(); if (!(await A.page.evaluate(function () { return !!window.m2EditNow(); }))) await A.h.edit();   // the joined version read afresh
-  await A.h.move('Shift+ArrowUp', 5); await A.page.waitForTimeout(5000);
+  await A.h.move('Shift+ArrowUp', 5); await settle(A.page, 5000);
   var tA3 = await A.h.now();
   ok('the first tab saved', body[p] === tA3);
-  await B.h.move('Shift+ArrowRight', 5); var tB3 = await B.h.now(); await B.page.waitForTimeout(9000);
+  await B.h.move('Shift+ArrowRight', 5); var tB3 = await B.h.now(); await settle(B.page, 9000);
   var want3 = MG.exports.merge3(tB2, tB3, tA3);
   ok('the second tab\'s position kept, silently, no copy', want3.moved >= 1 && !want3.clashes && body[p] === want3.text && !others().length && !(await B.h.status()), JSON.stringify({ moved: want3.moved, clashes: want3.clashes, broken: want3.broken }));
   ok('no script error', !A.errs.length && !B.errs.length, A.errs.concat(B.errs).join(' | '));
@@ -145,15 +146,15 @@ async function folder(b) {
   await A.page.goto(base, { waitUntil: 'load' });
   await A.page.evaluate(function () { localStorage.clear(); });
   await A.h.open(); await A.h.edit();
-  await A.h.move(); await A.page.waitForTimeout(2000);
-  await M.chooseFolder(A.page); await A.page.waitForTimeout(3000);
+  await A.h.move(); await settle(A.page, 2000);
+  await M.chooseFolder(A.page); await settle(A.page, 3000);
   var f = await files(), nm = Object.keys(f)[0];
   ok('the first tab: a folder chosen, the map written there', !!nm && f[nm] === (await A.h.now()), Object.keys(f).join(','));
   await B.h.open(); await B.h.edit();   // opens the version in the folder
-  await A.h.move(); await A.page.waitForTimeout(3000);
+  await A.h.move(); await settle(A.page, 3000);
   var tA = await A.h.now(); f = await files();
   ok('the first tab moves again: written', f[nm] === tA);
-  await B.h.move('Shift+ArrowDown'); var tB = await B.h.now(); await B.page.waitForTimeout(3000);
+  await B.h.move('Shift+ArrowDown'); var tB = await B.h.now(); await settle(B.page, 3000);
   f = await files();
   ok("the second tab: the first tab's file kept", f[nm] === tA);
   var beside = Object.keys(f).filter(function (k) { return k !== nm && f[k] === tB; });
@@ -180,15 +181,15 @@ async function browser(b) {
   await A.page.goto(base, { waitUntil: 'load' });
   await A.page.evaluate(function () { localStorage.clear(); });
   await A.h.open(); await A.h.edit(); await B.h.open(); await B.h.edit();
-  await A.h.move(); await A.page.waitForTimeout(2500);
+  await A.h.move(); await settle(A.page, 2500);
   var tA = await A.h.now();
   ok('the first tab: kept as a draft', (await store('maps', MAP))[0] === tA);
-  await B.h.move('Shift+ArrowDown'); var tB = await B.h.now(); await B.page.waitForTimeout(3500);
+  await B.h.move('Shift+ArrowDown'); var tB = await B.h.now(); await settle(B.page, 3500);
   var drafts = await store('maps', MAP), mine = await store('mine');
   ok("the second tab: the first tab's draft kept", drafts[0] === tA, drafts.map(function (x) { return x === tA ? 'A' : x === tB ? 'B' : '?'; }).join(','));
   ok("the second tab's version kept as a map of the reader's", mine.filter(function (x) { return x === tB; }).length === 1, mine.map(function (x) { return x === tA ? 'A' : x === tB ? 'B' : '?'; }).join(','));
   ok('and said', /your version/i.test(await B.h.status()), await B.h.status());
-  await B.h.move('Shift+ArrowLeft'); var tB2 = await B.h.now(); await B.page.waitForTimeout(3000);
+  await B.h.move('Shift+ArrowLeft'); var tB2 = await B.h.now(); await settle(B.page, 3000);
   drafts = await store('maps', MAP); mine = await store('mine');
   ok('editing goes on in the copy: the next move kept there, the draft left as it was', drafts[0] === tA && mine.indexOf(tB2) >= 0 && tB2 !== tB);
   ok('the status line quiet again after that move', !(await B.h.status()), await B.h.status());

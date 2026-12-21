@@ -21,6 +21,7 @@
 //   node tests/folder-link.js [base address] [--local]
 // --local: the viewer of the working tree routed into the live page
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -66,7 +67,7 @@ function viewerHunks() {
         tests: lb.querySelectorAll('.m2-group[data-group="Tests"], .m2-map[data-group="Tests"]').length, title: document.title };
     });
   };
-  var open = async function (h) { await page.goto('about:blank'); await page.goto(await mapAddr.url(base + h)); await page.waitForSelector('#m2-list .m2-map, #m2-list .m2-group', { timeout: 30000 }); await page.waitForTimeout(3000); return state(); };   // a heading too: a hidden folder's link leaves every folder shown closed, no map row drawn
+  var open = async function (h) { await page.goto('about:blank'); await page.goto(await mapAddr.url(base + h)); await page.waitForSelector('#m2-list .m2-map, #m2-list .m2-group', { timeout: 30000 }); await settle(page, 3000); return state(); };   // a heading too: a hidden folder's link leaves every folder shown closed, no map row drawn
   var enc = function (f) { return f.split('/').map(encodeURIComponent).join('/'); };
   var field = function () { return page.evaluate(function () { var f = document.querySelector('#m2-list input'); return !f ? '' : f.classList.contains('m2-map-edit') ? 'map:' + f.value : 'folder:' + f.value; }); };
   var head = function (g) { return '#m2-list .m2-group[data-group="' + g + '"]'; };
@@ -78,59 +79,59 @@ function viewerHunks() {
   ok('1. the address the map\'s own', !/^#folder=/.test(s.hash) && s.hash.length > 1, s.hash);
   s = await open('#folder=' + enc(P));
   ok('2. one of its own maps first, lit', s.shownId === 'lt-own' && s.onId === 'lt-own' && !s.linked, s);
-  if (s.shut[OTHER]) { await page.$eval(head(OTHER) + ' .m2-gx', function (a) { a.click(); }); await page.waitForTimeout(500); }
-  await page.click('#m2-list .m2-map[data-group="' + OTHER + '"] >> nth=0'); await page.waitForTimeout(2500);
+  if (s.shut[OTHER]) { await page.$eval(head(OTHER) + ' .m2-gx', function (a) { a.click(); }); await settle(page, 500); }
+  await page.click('#m2-list .m2-map[data-group="' + OTHER + '"] >> nth=0'); await settle(page, 2500);
   s = await state();
   ok('3. a map outside opened: lit, no heading lit', s.on === OTHER && !s.linked, s);
   var was = s.hash, wasShut = s.shut, wasOn = s.onId;
   var order = function () { return page.$$eval('#m2-list .m2-group[data-group], #m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.group + ':' + (x.dataset.id || ''); }).join('|'); }); };
   var o7 = await order();
-  await page.click(head(P), { position: { x: 20, y: 8 } }); await page.waitForTimeout(1500);
+  await page.click(head(P), { position: { x: 20, y: 8 } }); await settle(page, 1500);
   s = await state();
   ok('7. one click on a folder\'s name: ' + (wasShut[P] ? 'opened' : 'closed') + ', the map and its row kept', s.shut[P] === !wasShut[P] && !s.linked && s.onId === wasOn && s.hash === was && !(await field()), s);
-  await page.click(head(P), { position: { x: 20, y: 8 } }); await page.waitForTimeout(1500);
+  await page.click(head(P), { position: { x: 20, y: 8 } }); await settle(page, 1500);
   ok('7. another click: back, nothing moved', (await state()).shut[P] === wasShut[P] && (await order()) === o7, (await order()) + ' | ' + o7);
-  await page.click(head(P), { position: { x: 20, y: 8 }, modifiers: ['Meta'] }); await page.waitForTimeout(800);
-  await page.click(head(P), { position: { x: 20, y: 8 }, modifiers: ['Control'] }); await page.waitForTimeout(800);
+  await page.click(head(P), { position: { x: 20, y: 8 }, modifiers: ['Meta'] }); await settle(page, 800);
+  await page.click(head(P), { position: { x: 20, y: 8 }, modifiers: ['Control'] }); await settle(page, 800);
   ok('7. a click with Cmd or Ctrl: nothing', (await state()).shut[P] === wasShut[P] && !(await state()).linked, await state());
-  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await page.keyboard.press('Escape'); await settle(page, 300);
   var sh0 = (await state()).shut[P];
-  await page.dblclick(head(P), { position: { x: 20, y: 8 } }); await page.waitForTimeout(800);
+  await page.dblclick(head(P), { position: { x: 20, y: 8 } }); await settle(page, 800);
   s = await state();
   ok('8. a double-click: ' + (sh0 ? 'opened' : 'closed') + ' once, no heading lit, the map kept', s.shut[P] === !sh0 && !s.linked && s.hash === was && !(await field()), s);
-  await page.waitForTimeout(500);
-  await page.dblclick(head(P), { position: { x: 20, y: 8 } }); await page.waitForTimeout(800);
+  await page.waitForTimeout(500);   // time must pass: a second press on a folder's name within 400 ms of the last counts as the same one (atlas-app.html, foldLast)
+  await page.dblclick(head(P), { position: { x: 20, y: 8 } }); await settle(page, 800);
   s = await state();
   ok('8. another: back as it was', s.shut[P] === sh0 && !s.linked, s);
-  await page.waitForTimeout(500);
-  await page.click(head(P), { position: { x: 20, y: 8 } }); await page.waitForTimeout(1000);
-  await page.click(head(P), { position: { x: 20, y: 8 } }); await page.waitForTimeout(900);
+  await page.waitForTimeout(500);   // time must pass: a second press on a folder's name within 400 ms of the last counts as the same one (atlas-app.html, foldLast)
+  await page.click(head(P), { position: { x: 20, y: 8 } }); await page.waitForTimeout(1000);   // time must pass: a second press on a folder's name within 400 ms of the last counts as the same one (atlas-app.html, foldLast)
+  await page.click(head(P), { position: { x: 20, y: 8 } }); await settle(page, 900);
   s = await state();
   ok('9. click, pause, click: toggled twice, no name field', s.shut[P] === sh0 && !(await field()) && s.hash === was, s);
   // 10. a map shown by its address opens its folder and the one holding it
   s = await state();
-  if (s.shut[sub] === false) { await page.$eval(head(sub) + ' .m2-gx', function (a) { a.click(); }); await page.waitForTimeout(500); }
+  if (s.shut[sub] === false) { await page.$eval(head(sub) + ' .m2-gx', function (a) { a.click(); }); await settle(page, 500); }
   s = await state();
-  if (s.shut[P] === false) { await page.$eval(head(P) + ' .m2-gx', function (a) { a.click(); }); await page.waitForTimeout(500); }
+  if (s.shut[P] === false) { await page.$eval(head(P) + ' .m2-gx', function (a) { a.click(); }); await settle(page, 500); }
   s = await state();
   ok('10. both folders closed first', s.shut[P] === true, s.shut);
-  await page.evaluate(function () { location.hash = 'lt-inner-a'; }); await page.waitForTimeout(2500);
+  await page.evaluate(function () { location.hash = 'lt-inner-a'; }); await settle(page, 2500);
   s = await state();
   ok('10. the map shown by its address: its folder and the one holding it open, its row lit', s.shut[P] === false && s.shut[sub] === false && s.onId === 'lt-inner-a' && !s.linked, s);
-  await page.$eval(head(sub) + ' .m2-gx', function (a) { a.click(); }); await page.waitForTimeout(600);
+  await page.$eval(head(sub) + ' .m2-gx', function (a) { a.click(); }); await settle(page, 600);
   s = await state();
   ok('10. its folder closed afterwards stays closed, nothing lit', s.shut[sub] === true && !s.onId && !s.linked && s.hash === '#lt-inner-a', s);
-  await page.click('#m2-list .m2-map[data-id="lt-own"]'); await page.waitForTimeout(2500);
-  await page.keyboard.press('ArrowDown'); await page.waitForTimeout(2500);
+  await page.click('#m2-list .m2-map[data-id="lt-own"]'); await settle(page, 2500);
+  await page.keyboard.press('ArrowDown'); await settle(page, 2500);
   s = await state();
   ok('10. the down arrow from a map: the next map shown, lit, no heading lit', s.onId && s.onId !== 'lt-own' && s.onId === s.shownId && !s.linked, s);
   s = await open('#folder=No%20such%20folder');
   ok('4. a folder no map is in: a map shown, the line under the title', !!s.onId && s.line === 'No folder named No such folder.', s);
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
-  await page.click('#m2-list .m2-group[data-group="' + P + '"]', { button: 'right' }); await page.waitForTimeout(400);
+  await page.click('#m2-list .m2-group[data-group="' + P + '"]', { button: 'right' }); await settle(page, 400);
   var items = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim(); }); });
   ok('5. the right-click offers Copy link', items.indexOf('Copy link') >= 0, items);
-  await page.click('.m2-cx button:has-text("Copy link")'); await page.waitForTimeout(400);
+  await page.click('.m2-cx button:has-text("Copy link")'); await settle(page, 400);
   var clip = await page.evaluate(function () { return navigator.clipboard.readText(); });
   ok('5. it copies the folder\'s link', clip === base.split('#')[0].split('?')[0] + '#folder=' + enc(P), clip);
   s = await open('#folder=Tests');

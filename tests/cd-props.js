@@ -6,6 +6,7 @@
 // reactants and products keeping their own. Nothing is saved (no token). No script error.
 //   node tests/cd-props.js [address] [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js'), OM = require('./lib/open-map.js');   // the acly map from the test set (kept-for-tests), as a person adds a file
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldesigner', local = process.argv[3];
@@ -22,15 +23,15 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   var ids = function () { return page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); }); };
   var aliasOf = function (t, id) { var m = new RegExp('<celldesigner:(?:complexSpeciesAlias|compartmentAlias) id="' + id + '"[\\s\\S]*?</celldesigner:(?:complexSpeciesAlias|compartmentAlias)>').exec(t); return m ? m[0] : ''; };
   var rows = function () { return page.$$eval('.m2-ed-pnode tr[data-k]', function (l) { return l.filter(function (r) { return !r.hidden && !r.closest('[hidden]'); }).map(function (r) { return r.dataset.k; }); }); };
-  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(1200); };
+  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await settle(page, 1200); };
   var select = async function (id) {   // a click inside the node, near its top left corner, on nothing else
     await page.keyboard.press('Escape');
     var P = await page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + 4, r.top + 4]; });
-    await page.mouse.click(P[0], P[1]); await page.waitForTimeout(500);
+    await page.mouse.click(P[0], P[1]); await settle(page, 500);
   };
   await page.goto(await OM.url(page, url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:COMPARTMENT"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="cd:COMPARTMENT"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.waitForSelector('#m2-editwin button[data-make="cd:COMPARTMENT"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
 
   // the compartment's sign dragged: its ghost as the map draws a compartment
   var sg = await page.$eval('#m2-editwin button[data-make="cd:COMPARTMENT"]', function (x) { var q = x.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
@@ -41,7 +42,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   var COL = /#(dfdbce|cccc00)/i;
   ok('the dragged compartment drawn in its colour with its band', COL.test(ghost) && /fill-rule="evenodd"/.test(ghost), ghost.slice(0, 300));
   ok('12 between its two lines, as on the map', /<rect x="12" y="12" width="136" height="136" rx="8"/.test(ghost), ghost.slice(0, 600));
-  await page.mouse.up(); await page.waitForTimeout(1200);
+  await page.mouse.up(); await settle(page, 1200);
   var comp = (await ids()).filter(function (i) { return before.indexOf(i) < 0; })[0], t = await now(), A = aliasOf(t, comp);
   ok('a compartment dropped, 160 by 160', /^ca/.test(comp || '') && /w="160\.0" h="160\.0"/.test(A), A.slice(0, 300));
   var drawn = await page.$eval('#m2-img [data-n="' + comp + '"]', function (g) { return g.innerHTML; });
@@ -59,20 +60,20 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   var npt = function (t) { var m = /namePoint x="([^"]*)" y="([^"]*)"/.exec(aliasOf(t, comp)); return m ? [parseFloat(m[1]), parseFloat(m[2])] : null; };
   var bnd = function (t) { var m = /bounds x="([^"]*)" y="([^"]*)" w="([^"]*)" h="([^"]*)"/.exec(aliasOf(t, comp)); return m.slice(1).map(parseFloat); };
   var nameAt = function () { return page.$eval('#m2-img [data-n="' + comp + '"] text', function (x) { var r = x.getBoundingClientRect(), o = x.closest('[data-n]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, o.right, o.bottom, o.left, o.top]; }); };
-  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await page.keyboard.press('Escape'); await settle(page, 300);
   var na = await nameAt(), t0n = npt(await now());
-  await page.mouse.click(na[0], na[1]); await page.waitForTimeout(400);   // the compartment selected first: a drag on the name of one not selected moves the map
-  await page.mouse.move(na[0], na[1]); await page.mouse.down(); await page.mouse.move(na[0] + 20, na[1] + 30, { steps: 4 }); await page.mouse.move(na[2] - 30, na[3] - 15, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(1500);
+  await page.mouse.click(na[0], na[1]); await settle(page, 400);   // the compartment selected first: a drag on the name of one not selected moves the map
+  await page.mouse.move(na[0], na[1]); await page.mouse.down(); await page.mouse.move(na[0] + 20, na[1] + 30, { steps: 4 }); await page.mouse.move(na[2] - 30, na[3] - 15, { steps: 8 }); await page.mouse.up(); await settle(page, 1500);
   var tb = await now(), bb = bnd(tb), pb = npt(tb);
   ok('the name dragged to the bottom right lands there', !!pb && Math.abs(bb[1] + bb[3] - 12.5 - 23 - pb[1]) < 0.06 && pb[0] > bb[0] + bb[2] / 2, JSON.stringify([bb, pb]));
   var nb = await nameAt();
   ok('drawn at the bottom right, inside', nb[2] - nb[0] > 0 && nb[2] - nb[0] < 60 && nb[3] - nb[1] > 0 && nb[3] - nb[1] < 40, JSON.stringify(nb));
   await type('mem', '30'); var p30 = npt(await now()), b30 = bnd(await now());
   ok('the name follows a membrane of 30', Math.abs(b30[1] + b30[3] - 30.5 - 23 - p30[1]) < 0.06, JSON.stringify([b30, p30]));
-  for (var u0 = 0; u0 < 2; u0++) { await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); }
+  for (var u0 = 0; u0 < 2; u0++) { await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await settle(page, 1200); }
   ok('undone: the name at the top again', JSON.stringify(npt(await now())) === JSON.stringify(t0n) && /thickness="12\.0"/.test(dl(await now())), JSON.stringify([npt(await now()), t0n]));
   await page.keyboard.press('Escape'); na = await nameAt();
-  await page.mouse.click(na[0], na[1]); await page.waitForTimeout(500);
+  await page.mouse.click(na[0], na[1]); await settle(page, 500);
   ok('a click on the name selects the compartment', JSON.stringify(await rows()) === JSON.stringify(['label', 'w', 'h', 'fill', 'mem', 'outer', 'inner', 'pic']) && JSON.stringify(npt(await now())) === JSON.stringify(t0n));
   await select(comp);
   await type('mem', '24');
@@ -89,10 +90,10 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   await select(comp); await type('mem', '2');
   await select(comp); await type('outer', '5'); await select(comp); await type('inner', '3');
   ok('Outer line 5, Inner line 3 written', /outerWidth="5\.0" innerWidth="3\.0"/.test(dl(await now())), dl(await now()));
-  for (var u = 0; u < 6; u++) { await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); }
+  for (var u = 0; u < 6; u++) { await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await settle(page, 1200); }
   await select(comp); await type('w', '0');
   ok('Width 0 on a compartment set to 30, silently', /w="30\.0" h="160\.0"/.test(aliasOf(await now(), comp)), aliasOf(await now(), comp).slice(0, 300));
-  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await settle(page, 1200);
   ok('undone: 12, 2, 1 again', /thickness="12\.0" outerWidth="2\.0" innerWidth="1\.0"/.test(dl(await now())), dl(await now()));
   await select(comp);
   var paint0 = (/<celldesigner:paint color="ff([0-9a-f]{6})"/i.exec(aliasOf(await now(), comp)) || [])[1];
@@ -106,20 +107,20 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   ok('renamed: still at the top middle', Math.abs(m1[0] - m1[1]) < 2, JSON.stringify(m1));
   await select(comp); await type('w', '300'); var m2 = await mid();
   ok('resized: still at the top middle', Math.abs(m2[0] - m2[1]) < 2, JSON.stringify(m2));
-  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await settle(page, 1200); await page.keyboard.press('Control+z'); await settle(page, 1200);
   await select(comp);
   await type('fill', '#3366cc');
   ok('its colour written', /<celldesigner:paint color="ff3366cc"/.test(aliasOf(await now(), comp)));
   ok('drawn in the new colour', /#3366cc/i.test(await page.$eval('#m2-img [data-n="' + comp + '"]', function (g) { return g.innerHTML; })));
   await select(comp); await type('w', '240');
   ok('its width written, its centre kept', /x="[\d.]+" y="[\d.]+" w="240\.0" h="160\.0"/.test(aliasOf(await now(), comp)), aliasOf(await now(), comp).slice(0, 300));
-  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await settle(page, 1200); await page.keyboard.press('Control+z'); await settle(page, 1200);
   ok('undone: the first colour and size', /w="160\.0" h="160\.0"/.test(aliasOf(await now(), comp)) && new RegExp('color="ff' + paint0 + '"', 'i').test(aliasOf(await now(), comp)));
 
   // a complex dropped, then its Properties
   before = await ids();
   var cs = await page.$eval('#m2-editwin button[data-make="cd:COMPLEX"]', function (x) { var q = x.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
-  await page.mouse.move(cs[0], cs[1]); await page.mouse.down(); await page.mouse.move(700, 400, { steps: 6 }); await page.mouse.move(1250, 250, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(1200);
+  await page.mouse.move(cs[0], cs[1]); await page.mouse.down(); await page.mouse.move(700, 400, { steps: 6 }); await page.mouse.move(1250, 250, { steps: 8 }); await page.mouse.up(); await settle(page, 1200);
   var cx = (await ids()).filter(function (i) { return before.indexOf(i) < 0; })[0];
   ok('a complex dropped', /^csa/.test(cx || ''));
   await select(cx);
@@ -134,18 +135,18 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   var selectLow = async function (id) {   // a click in its middle (an empty complex), off the structural state that stands out of its box
     await page.keyboard.press('Escape');
     var P = await page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });   // its middle: the state may stand out at any side
-    await page.mouse.click(P[0], P[1]); await page.waitForTimeout(500);
+    await page.mouse.click(P[0], P[1]); await settle(page, 500);
   };
   await selectLow(cx); await type('ss', 'a much longer state text');
   ok('Structural state changed', /structuralState="a much longer state text"/.test(spOf(await now(), cx)));
   await selectLow(cx); await type('ss', '');
   ok('Structural state emptied: removed', !/structuralState=/.test(spOf(await now(), cx)));
-  for (var u = 0; u < 3; u++) { await page.keyboard.press('Control+z'); await page.waitForTimeout(800); }
+  for (var u = 0; u < 3; u++) { await page.keyboard.press('Control+z'); await settle(page, 800); }
   ok('the three undone, one step each', !/structuralState=/.test(spOf(await now(), cx)));
   await select(cx);
   await type('font', '17.6');
   ok('its font size written, a whole number', /<celldesigner:font size="18"\/>/.test(aliasOf(await now(), cx)), aliasOf(await now(), cx).slice(0, 400));
-  await page.keyboard.press('Control+z'); await page.waitForTimeout(800);
+  await page.keyboard.press('Control+z'); await settle(page, 800);
   ok('its font size undone', /<celldesigner:font size="12"\/>/.test(aliasOf(await now(), cx)), aliasOf(await now(), cx).slice(0, 400));
   await select(cx); await type('fill', '#ffffff');
   ok('its fill written white', /<celldesigner:paint color="ffffffff"/.test(aliasOf(await now(), cx)));
@@ -160,7 +161,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   // a member put in the complex, then the complex typed narrower than its member: it stops where the member still fits
   await page.keyboard.press('Escape'); await page.click('#m2-editwin button[data-make="cd:PROTEIN"]');
   var cc = await page.$eval('#m2-img [data-n="' + cx + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-  await page.mouse.click(cc[0], cc[1]); await page.waitForTimeout(1500); await page.keyboard.press('Escape');
+  await page.mouse.click(cc[0], cc[1]); await settle(page, 1500); await page.keyboard.press('Escape');
   await select(cx); await type('w', '10');
   var bw = function (t, id) { var m = new RegExp('<celldesigner:(?:complexSpeciesAlias|speciesAlias) id="' + id + '"[\\s\\S]*?<celldesigner:bounds [^>]*w="([\\d.]+)"').exec(t); return m ? +m[1] : null; };
   var tx2 = await now(), mem = new RegExp('<celldesigner:speciesAlias id="([^"]+)"[^>]*complexSpeciesAlias="' + cx + '"').exec(tx2);
@@ -182,7 +183,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   var drawnIn = function (id) { return page.$$eval('#m2-img [data-e="' + id + '"] *', function (l) { return l.map(function (x) { return (x.getAttribute('stroke') || '') + ' ' + (x.getAttribute('fill') || ''); }).join(' '); }); };
   for (var L of [mod, main]) {
     await page.keyboard.press('Escape'); await page.mouse.click(10, 880);
-    await page.mouse.click.apply(page.mouse, await lineAt(L)); await page.waitForTimeout(500);
+    await page.mouse.click.apply(page.mouse, await lineAt(L)); await settle(page, 500);
     var er = await erows();
     var rev = await page.$eval('.m2-ed-prx', function (x) { return !x.hidden; });
     ok(L + (L === mod ? ': Line colour and width alone' : ': Reversible, Line colour and width'), JSON.stringify(er) === JSON.stringify(['ecol', 'ewid']) && rev === (L !== mod), JSON.stringify(er) + ' ' + rev);

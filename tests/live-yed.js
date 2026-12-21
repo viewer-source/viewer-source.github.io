@@ -7,6 +7,7 @@
 // root page.
 //   node tests/live-yed.js [viewer folder]   (needs Playwright; run from viewer/; LIVE=1: the page's own code, not routed)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var here = process.argv[2] || path.join(__dirname, '..'), URL = 'https://viewer-source.github.io/#';
@@ -25,7 +26,7 @@ async function open(browser, map) {
   await p.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await p.click('.m2-ri[data-win="edit"]');
   await p.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()) && !!document.querySelector('#m2-img [data-e]'); }, null, { timeout: 60000 });
-  await p.waitForTimeout(2500);
+  await settle(p, 2500);
   p.errs = errs;
   return p;
 }
@@ -48,14 +49,14 @@ function at(p, id) { return p.evaluate(function (id) { var q = document.querySel
 async function drag(p, id, dx, dy, also, inside) {   // also: another node added to the selection by Shift and a click first;
   // inside: pressed just inside the box's top left corner (a compartment, whose middle holds other nodes)
   var r = inside ? await p.evaluate(function (id) { var q = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [q.left + 14, q.top + 14]; }, id) : await at(p, id);
-  await p.mouse.click(r[0], r[1]); await p.waitForTimeout(250);
-  if (also) { var r2 = await at(p, also); await p.keyboard.down('Shift'); await p.mouse.click(r2[0], r2[1]); await p.keyboard.up('Shift'); await p.waitForTimeout(250); }
+  await p.mouse.click(r[0], r[1]); await settle(p, 250);
+  if (also) { var r2 = await at(p, also); await p.keyboard.down('Shift'); await p.mouse.click(r2[0], r2[1]); await p.keyboard.up('Shift'); await settle(p, 250); }
   await p.mouse.move(r[0], r[1]); await p.mouse.down();
-  for (var k = 1; k <= 12; k++) { await p.mouse.move(r[0] + dx * k / 12, r[1] + dy * k / 12); await p.waitForTimeout(30); }
-  await p.waitForTimeout(300);
+  for (var k = 1; k <= 12; k++) { await p.mouse.move(r[0] + dx * k / 12, r[1] + dy * k / 12); await settle(p, 30); }
+  await settle(p, 300);
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-mid.png' });
   var mid = await drawn(p);
-  await p.mouse.up(); await p.waitForTimeout(3000);
+  await p.mouse.up(); await settle(p, 3000);
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-after.png' });
   return [mid, await drawn(p)];
 }
@@ -65,14 +66,14 @@ async function area(p, a, b, dx, dy) {   // nodes a and b selected by Shift with
     return [Math.min(rs[0].left, rs[1].left) - 4, Math.min(rs[0].top, rs[1].top) - 4, Math.max(rs[0].right, rs[1].right) + 4, Math.max(rs[0].bottom, rs[1].bottom) + 4];
   }, [a, b]);
   await p.keyboard.down('Shift'); await p.mouse.move(R[0], R[1]); await p.mouse.down(); await p.mouse.move((R[0] + R[2]) / 2, (R[1] + R[3]) / 2); await p.mouse.move(R[2], R[3]); await p.mouse.up(); await p.keyboard.up('Shift');
-  await p.waitForTimeout(300);
+  await settle(p, 300);
   var r = await at(p, b);
   await p.mouse.move(r[0], r[1]); await p.mouse.down();
-  for (var k = 1; k <= 12; k++) { await p.mouse.move(r[0] + dx * k / 12, r[1] + dy * k / 12); await p.waitForTimeout(30); }
-  await p.waitForTimeout(300);
+  for (var k = 1; k <= 12; k++) { await p.mouse.move(r[0] + dx * k / 12, r[1] + dy * k / 12); await settle(p, 30); }
+  await settle(p, 300);
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-mid.png' });
   var mid = await drawn(p);
-  await p.mouse.up(); await p.waitForTimeout(3000);
+  await p.mouse.up(); await settle(p, 3000);
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-after.png' });
   return [mid, await drawn(p)];
 }
@@ -87,21 +88,21 @@ async function endDrag(p, dx, dy) {   // a line's end dragged: the first line wi
     return l[0] || null;
   });
   if (!e) return [['no line'], []];
-  await p.mouse.click(e[1].x, e[1].y); await p.waitForTimeout(300);
+  await p.mouse.click(e[1].x, e[1].y); await settle(p, 300);
   await p.mouse.move(e[2].x, e[2].y); await p.mouse.down();
-  for (var k = 1; k <= 12; k++) { await p.mouse.move(e[2].x + dx * k / 12, e[2].y + dy * k / 12); await p.waitForTimeout(30); }
-  await p.waitForTimeout(300);
+  for (var k = 1; k <= 12; k++) { await p.mouse.move(e[2].x + dx * k / 12, e[2].y + dy * k / 12); await settle(p, 30); }
+  await settle(p, 300);
   var mid = await drawn(p);
-  await p.mouse.up(); await p.waitForTimeout(3000);
+  await p.mouse.up(); await settle(p, 3000);
   return [mid, await drawn(p)];
 }
 async function keys(p, id, key, n) {   // key with Shift+: steps of 10, pressed one by one
-  var r = await at(p, id); await p.mouse.click(r[0], r[1]); await p.waitForTimeout(250);
-  for (var k = 0; k < n; k++) { if (/^Shift\+/.test(key)) await p.keyboard.press(key); else await p.keyboard.down(key); await p.waitForTimeout(25); }
-  await p.waitForTimeout(40);   // before the keys' settling redraw (150 ms), so the live drawing is what is read
+  var r = await at(p, id); await p.mouse.click(r[0], r[1]); await settle(p, 250);
+  for (var k = 0; k < n; k++) { if (/^Shift\+/.test(key)) await p.keyboard.press(key); else await p.keyboard.down(key); await settle(p, 25); }
+  await settle(p, 40);   // before the keys' settling redraw (150 ms), so the live drawing is what is read
   var mid = await drawn(p);
   if (!/^Shift\+/.test(key)) await p.keyboard.up(key);
-  await p.waitForTimeout(3000);
+  await settle(p, 3000);
   return [mid, await drawn(p)];
 }
 // the nodes of a process: a product, a reactant and the process itself, found in the editor's drawing by the classes of

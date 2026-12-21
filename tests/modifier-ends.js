@@ -8,6 +8,7 @@
 // its row saying why. Nothing is saved (no token). No script error.
 //   node tests/modifier-ends.js --data=<clone of the data repository> [base address] [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
@@ -34,9 +35,9 @@ var dataDir = (process.argv.filter(function (a) { return /^--data=/.test(a); })[
   var squares = function (cls) { return page.$$eval(cls, function (l) { return l.map(function (x) { var r = x.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); }); };
   var near = function (L, P) { return L.slice().sort(function (u, v) { return Math.hypot(u[0] - P[0], u[1] - P[1]) - Math.hypot(v[0] - P[0], v[1] - P[1]); })[0]; };
   var rect = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); };
-  var pick = async function (arc, f) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click.apply(page.mouse, await lineAt(arc, f || 0.6)); await page.waitForTimeout(600); };
-  var key = async function (redo) { await page.mouse.click(10, 880); await page.keyboard.press(redo ? 'Control+Shift+KeyZ' : 'Control+KeyZ'); await page.waitForTimeout(1200); };
-  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(1200); };
+  var pick = async function (arc, f) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click.apply(page.mouse, await lineAt(arc, f || 0.6)); await settle(page, 600); };
+  var key = async function (redo) { await page.mouse.click(10, 880); await page.keyboard.press(redo ? 'Control+Shift+KeyZ' : 'Control+KeyZ'); await settle(page, 1200); };
+  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await settle(page, 1200); };
   var box = function (id) { return page.evaluate(function (id) {   // the process's box in the file: SBGN-ML bbox or yEd geometry
     var t = window.m2EditNow().text, d = new DOMParser().parseFromString(t, 'text/xml'), g = null;
     Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (x) { if (x.getAttribute('id') === id) g = x.getElementsByTagNameNS('*', 'bbox')[0]; });
@@ -52,23 +53,23 @@ var dataDir = (process.argv.filter(function (a) { return /^--data=/.test(a); })[
     await pick(arc);
     var c = await rect(proc), E = near(await squares('.m2-ed-bend'), c), seen = null;
     await page.mouse.move(E[0], E[1]); await page.mouse.down();
-    await page.mouse.move(c[0] + 40, c[1] - 30, { steps: 6 }); await page.mouse.move(c[0] + 3, c[1] - 2, { steps: 6 }); await page.waitForTimeout(150);
+    await page.mouse.move(c[0] + 40, c[1] - 30, { steps: 6 }); await page.mouse.move(c[0] + 3, c[1] - 2, { steps: 6 }); await settle(page, 150);
     if (look) seen = { place: await squares('.m2-ed-place'), port: await squares('.m2-ed-port') };
-    await page.mouse.move(P[0], P[1], { steps: 6 }); await page.waitForTimeout(150);
+    await page.mouse.move(P[0], P[1], { steps: 6 }); await settle(page, 150);
     var blue = await squares('.m2-ed-port');
-    await page.mouse.up(); await page.waitForTimeout(1500);
+    await page.mouse.up(); await settle(page, 1500);
     return { seen: seen, blue: blue };
   };
   var zoomIn = async function (proc) {
     var c = await rect(proc);
     await page.mouse.move(c[0], c[1]); await page.keyboard.down('Control');
-    for (var i = 0; i < 8; i++) { await page.mouse.wheel(0, -200); await page.waitForTimeout(200); }
-    await page.keyboard.up('Control'); await page.waitForTimeout(800);
+    for (var i = 0; i < 8; i++) { await page.mouse.wheel(0, -200); await settle(page, 200); }
+    await page.keyboard.up('Control'); await settle(page, 800);
   };
   var enterEdit = async function () {
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.evaluate(function () { return !!window.m2EditNow(); }))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-e]').length > 0; }, null, { timeout: 30000 }); await page.waitForTimeout(2500);
+    await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-e]').length > 0; }, null, { timeout: 30000 }); await settle(page, 2500);
   };
 
   var yEnd = function (arc) { return page.evaluate(function (id) {   // a GraphML edge's target port as its file holds it
@@ -105,10 +106,10 @@ var dataDir = (process.argv.filter(function (a) { return /^--data=/.test(a); })[
     var corner = all.filter(function (q) { return Math.abs(q[0] - c[0]) > 2 && Math.abs(q[1] - c[1]) > 2 && q[0] > c[0] && q[1] < c[1]; })[0];
     await dragEnd(arc, proc, corner);
     var before = await where();
-    await page.keyboard.press('Escape'); await page.mouse.click(c[0], c[1], { button: 'right' }); await page.waitForTimeout(400);
+    await page.keyboard.press('Escape'); await page.mouse.click(c[0], c[1], { button: 'right' }); await settle(page, 400);
     var turnBtn = await page.$('.m2-cx button:has-text("Turn")');
     ok(tag + ': Turn in the process\'s right-click menu', !!turnBtn);
-    if (turnBtn) { await turnBtn.click(); await page.waitForTimeout(1500); }
+    if (turnBtn) { await turnBtn.click(); await settle(page, 1500); }
     var after = await where(), want = [-before.ty * B[2] / B[3], before.tx * B[3] / B[2]];
     ok(tag + ': turned, the end on the corner a quarter clockwise', Math.abs(after.tx - want[0]) < 0.05 && Math.abs(after.ty - want[1]) < 0.05, key2([before.tx, before.ty]) + ' -> ' + key2([after.tx, after.ty]));
     var d2 = await dragEnd(arc, proc, await rect(proc), true), all2 = d2.seen.place.concat(d2.seen.port);
@@ -119,14 +120,14 @@ var dataDir = (process.argv.filter(function (a) { return /^--data=/.test(a); })[
     var side = all.filter(function (q) { return vertical ? Math.abs(q[1] - c[1]) < 2 && q[0] > c[0] : Math.abs(q[0] - c[0]) < 2 && q[1] < c[1]; })[0];
     await dragEnd(arc, proc, side); await pick(arc);
     var s0 = await where(), sq = near(await squares('.m2-ed-bend'), [c[0] + s0.tx * z, c[1] + s0.ty * z]);
-    await page.mouse.click(sq[0], sq[1]); await page.waitForTimeout(400);
-    await page.keyboard.press(vertical ? 'ArrowUp' : 'ArrowRight'); await page.waitForTimeout(1200);
+    await page.mouse.click(sq[0], sq[1]); await settle(page, 400);
+    await page.keyboard.press(vertical ? 'ArrowUp' : 'ArrowRight'); await settle(page, 1200);
     var s1 = await where(), wantK = vertical ? [B[2] / 2, -B[3] / 2] : [B[2] / 2, -B[3] / 2];
     ok(tag + ': an arrow key steps the end from a side middle to the corner it points to', Math.abs(s1.tx - wantK[0]) < 0.05 && Math.abs(s1.ty - wantK[1]) < 0.05, key2([s0.tx, s0.ty]) + ' -> ' + key2([s1.tx, s1.ty]));
     await key();
     await pick(arc); sq = near(await squares('.m2-ed-bend'), [c[0] + s0.tx * z, c[1] + s0.ty * z]);
-    await page.mouse.click(sq[0], sq[1]); await page.waitForTimeout(400);
-    await page.keyboard.press(vertical ? 'ArrowLeft' : 'ArrowDown'); await page.waitForTimeout(1200);
+    await page.mouse.click(sq[0], sq[1]); await settle(page, 400);
+    await page.keyboard.press(vertical ? 'ArrowLeft' : 'ArrowDown'); await settle(page, 1200);
     var s2 = await where();
     ok(tag + ': the arrow pointing inward steps the end from a side middle to the centre', Math.abs(s2.tx) < 0.05 && Math.abs(s2.ty) < 0.05, key2([s0.tx, s0.ty]) + ' -> ' + key2([s2.tx, s2.ty]));
     await key(); await key();

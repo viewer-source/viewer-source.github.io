@@ -6,6 +6,7 @@
 // the window's middle. View only, no data repository.
 //   node tests/panel-room.js <base address> [--local]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -38,7 +39,7 @@ async function open(b, width, store, map) {
   }
   await page.goto(await mapAddr.url(base + '#' + map), { waitUntil: 'networkidle' });
   await page.waitForFunction(function () { var i = document.querySelector('#m2-view img'); return i && i.complete && i.naturalWidth > 0; });
-  await page.waitForTimeout(1200);
+  await settle(page, 1200);
   return page;
 }
 function rects(page) {
@@ -51,8 +52,8 @@ function rects(page) {
 async function annotate(page) {   // a click on the map until an element's annotations open
   var v = await page.evaluate(function () { var b = document.getElementById('m2-img').getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
   for (var fy = 0.15; fy < 0.9; fy += 0.05) for (var fx = 0.15; fx < 0.9; fx += 0.05) {
-    await page.mouse.click(v[0] + v[2] * fx, v[1] + v[3] * fy); await page.waitForTimeout(60);
-    if (await page.evaluate(function () { return document.getElementById('m2-info').childNodes.length > 0; })) { await page.waitForTimeout(600); return true; }
+    await page.mouse.click(v[0] + v[2] * fx, v[1] + v[3] * fy); await settle(page, 60);
+    if (await page.evaluate(function () { return document.getElementById('m2-info').childNodes.length > 0; })) { await settle(page, 600); return true; }
   }
   return false;
 }
@@ -73,14 +74,14 @@ var mid = function (x) { return (x.l + x.r) / 2; };
   await p.close();
   // the Edit panel on the right (the default side)
   p = await open(b, 1440, { 'atlas-view': 'fit' }, 'glycolysis'); a = await rects(p);
-  await p.click('#m2-rail .m2-ri[data-win="edit"]'); await p.waitForTimeout(2500);
+  await p.click('#m2-rail .m2-ri[data-win="edit"]'); await settle(p, 2500);
   c = await rects(p);
   ok('Edit: the panel open on the right', !!c.ep && c.ep.l >= c.view.r - 1);
   ok('Edit: the map not moved', near(c.map.l, a.map.l) && near(c.map.r, a.map.r));
   ok('Edit: the map centred in the narrowed map window', near(mid(c.map), mid(c.view), 3), 'map ' + mid(c.map).toFixed(0) + ', window ' + mid(c.view).toFixed(0));
   // Fit pressed while the panel is open: the window is already narrowed, nothing more kept
-  await p.click('#m2-in'); await p.waitForTimeout(200);   // zoomed: no longer the mode's view
-  await p.click('#m2-mode'); await p.waitForTimeout(400);   // Fit again
+  await p.click('#m2-in'); await settle(p, 200);   // zoomed: no longer the mode's view
+  await p.click('#m2-mode'); await settle(p, 400);   // Fit again
   var d = await rects(p);
   ok('Edit open, map placed again: centred in the map window', near(mid(d.map), mid(d.view), 3), 'map ' + mid(d.map).toFixed(0) + ', window ' + mid(d.view).toFixed(0));
   await p.close();

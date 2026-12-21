@@ -8,6 +8,7 @@
 // is printed with the counts behind each source. Printed, not checked.
 //   node tests/hostile-files.js <clone of the site's data repository> [base address] [viewer folder: its editor and renderers served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');   // BROWSER=webkit or firefox: the same test in another engine
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -90,7 +91,7 @@ function sbgnml() {
   await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); });
   await page.reload({ waitUntil: 'load' });
-  await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   var files = [['GraphML', NAME + '.graphml', graphml()], ['CellDesigner', NAME + ' cd.xml', celldesigner()], ['CellDesigner, a quote in an id', NAME + ' id.xml', celldesigner(true)], ['SBGN-ML', NAME + ' sb.sbgn', sbgnml()], ['SBGN-ML from another editor', NAME + ' other.sbgn', sbgnml().replace('viewer-new-map', 'another-editor')]];
@@ -100,24 +101,24 @@ function sbgnml() {
     var chooser = page.waitForEvent('filechooser');
     await page.click('.m2-cx button:text-is("Add map from file")');
     await (await chooser).setFiles([{ name: f[1], mimeType: 'text/xml', buffer: Buffer.from(f[2]) }]);
-    await page.waitForTimeout(6000);
+    await settle(page, 6000);
     var shown = await page.$$eval('#m2-list .m2-map .m2-name', function (l, n) { return l.some(function (x) { return x.textContent === n; }); }, f[1].replace(/\.[^.]+$/, ''));
     ok('added and listed with its name as text', shown);
     await harmless('added and shown');
     if (!(await page.$('.m2-ri[data-win="edit"]:visible'))) { ok('the Edit tab offered', false); continue; }
     await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }).catch(function () {});
-    await page.waitForTimeout(2500);
+    await settle(page, 2500);
     var hasMap = await page.evaluate(function () { return !!window.m2EditNow(); });
     var st = hasMap ? '' : await M.status(page);
     ok('opened in the editor, or refused and said', hasMap || /cannot be edited/.test(st), st);   // an id holding a quote is no SBML id: refusing it is fine
     var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 10 && r.left > 300 && r.top > 80 && r.right < 1380 && r.bottom < 880) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });
-    if (c) { await page.mouse.click(c[0], c[1]); await page.waitForTimeout(800); }
+    if (c) { await page.mouse.click(c[0], c[1]); await settle(page, 800); }
     await harmless('edited, a node selected');
-    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    await page.keyboard.press('Escape'); await settle(page, 300);
     var cols = await page.$('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd:visible');   // the Colours list, its squares made from the map's own colours
-    if (cols) { await cols.click(); await page.waitForTimeout(600); await harmless('the Colours list open'); await page.keyboard.press('Escape'); }
-    await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
+    if (cols) { await cols.click(); await settle(page, 600); await harmless('the Colours list open'); await page.keyboard.press('Escape'); }
+    await page.click('.m2-ri[data-win="list"]'); await settle(page, 800);
   }
   ok('no script error', !errs.length, errs.slice(0, 3).join(' | '));
 

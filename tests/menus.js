@@ -12,6 +12,7 @@
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 require('./lib/show-hidden.js');   // its maps are in the group Tests, hidden from the list
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var OM = require('./lib/open-map.js'), data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7) ;
@@ -53,12 +54,12 @@ function viewerHunks() {
       });
     }
     page.mapShown = hash.file ? await OM.byFile(page, base, hash.file) : await OM.byAddress(page, base, hash.id || hash);
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(2500);
-    if (edit) { await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(4000); }
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 2500);
+    if (edit) { await page.click('.m2-ri[data-win="edit"]'); await settle(page, 4000); }
     return page;
   }
   var menuAt = async function (page, x, y, opts) {
-    await page.keyboard.press('Escape'); await page.mouse.click(x, y, Object.assign({ button: 'right' }, opts || {})); await page.waitForTimeout(150);
+    await page.keyboard.press('Escape'); await page.mouse.click(x, y, Object.assign({ button: 'right' }, opts || {})); await settle(page, 150);
     return page.evaluate(function (cd) {
       var m = document.querySelector('.m2-cx:not(.m2-me-card)'); if (!m) return null;
       var rows = Array.prototype.map.call(m.children, function (c) { return c.classList.contains('m2-cx-head') ? null : window.m2RowName(c); }).filter(function (x) { return x !== null; });
@@ -84,10 +85,10 @@ function viewerHunks() {
   var page = await open('test-glycogen-muscle-sbgn', false);
   var vm = await menuAt(page, 1590, 990);   // view mode, empty map space
   if (vm) seen['view :: ' + vm.rows.join(' / ')] = { id: vm.id, rows: vm.rows, from: 'test-glycogen-muscle-sbgn' };
-  if (!(await page.$('#m2-list .m2-map:visible'))) { await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800); }
+  if (!(await page.$('#m2-list .m2-map:visible'))) { await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800); }
   for (var ls of [['#m2-list .m2-map:not(.m2-on):not(.m2-binned) >> nth=3', 'list-map'], ['#m2-list .m2-group:not(.m2-bin) >> nth=1', 'list-group'], ['#m2-list .m2-binned >> nth=0', 'list-deleted-map']]) {
-    var le = await page.$(ls[0]); if (!le) continue; await le.scrollIntoViewIfNeeded(); await page.waitForTimeout(200); var lr = await le.boundingBox(); if (!lr) continue;
-    await page.keyboard.press('Escape'); await page.mouse.click(lr.x + 20, lr.y + lr.height / 2, { button: 'right' }); await page.waitForTimeout(250);
+    var le = await page.$(ls[0]); if (!le) continue; await le.scrollIntoViewIfNeeded(); await settle(page, 200); var lr = await le.boundingBox(); if (!lr) continue;
+    await page.keyboard.press('Escape'); await page.mouse.click(lr.x + 20, lr.y + lr.height / 2, { button: 'right' }); await settle(page, 250);
     var lm = await page.evaluate(function () { var m = document.querySelector('.m2-cx'); return m && Array.prototype.map.call(m.children, window.m2RowName); });
     if (lm) seen[ls[1] + ' :: ' + lm.join(' / ')] = { id: ls[1], rows: lm, from: 'the list' };
   }
@@ -112,46 +113,46 @@ function viewerHunks() {
   }
   console.log('      menus found: ' + Object.keys(ids).sort().join(', ') + ' (' + Object.keys(ids).length + ' of ' + list.length + ')');
   // 3. the window
-  await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(400);
+  await page.click('.m2-ri[data-win="set"]'); await settle(page, 400);
   ok('3. Settings has Edit right-click menus', await page.isVisible('#m2-set-menus'));
-  await page.click('#m2-set-menus'); await page.waitForTimeout(400);
+  await page.click('#m2-set-menus'); await settle(page, 400);
   ok('3. the window opens with every menu listed', (await page.$$('.m2-me-pickmenu')).length === list.length, (await page.$$('.m2-me-pickmenu')).length + ' ' + errs.join(' | '));
   ok('3. Menus is the last of Settings', await page.evaluate(function () { var w = document.getElementById('m2-setwin'), l = w.lastElementChild; return l.classList.contains('m2-set-menus') || (!!l.querySelector('#m2-signout') && l.previousElementSibling.classList.contains('m2-set-menus')); }));
   var counts = await page.$$eval('.m2-me-pickmenu .m2-me-n', function (l) { return l.map(function (n) { return +n.textContent.replace(/\D/g, ''); }); });
   ok('3. the menus longest first', counts.every(function (c, i) { return !i || counts[i - 1] >= c; }) && await page.evaluate(function () { return document.querySelector('.m2-me-pickmenu').classList.contains('m2-on'); }), counts.join(' '));
   var ids0 = await page.$$eval('.m2-me-pickmenu', function (l) { return l.map(function (x) { return x.dataset.id; }); });
-  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(200);
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await settle(page, 200);
   ok('3. no item chosen: the arrow keys go through the menus', await page.getAttribute('.m2-me-pickmenu.m2-on', 'data-id') === ids0[2]);
-  await page.keyboard.press('ArrowUp'); await page.waitForTimeout(200);
+  await page.keyboard.press('ArrowUp'); await settle(page, 200);
   ok('3. and back up', await page.getAttribute('.m2-me-pickmenu.m2-on', 'data-id') === ids0[1]);
-  await page.click('.m2-me-pickmenu[data-id="edit-macromolecule"]'); await page.waitForTimeout(200);
+  await page.click('.m2-me-pickmenu[data-id="edit-macromolecule"]'); await settle(page, 200);
   var its = await page.$$eval('.m2-me-main .m2-me-row', function (l) { return l.map(function (r) { return r.dataset.k; }); });
-  await page.click('.m2-me-main .m2-me-row >> nth=0'); await page.waitForTimeout(200);
+  await page.click('.m2-me-main .m2-me-row >> nth=0'); await settle(page, 200);
   for (var ak = 0; ak < its.length + 2; ak++) await page.keyboard.press('ArrowDown');
-  await page.waitForTimeout(200);
+  await settle(page, 200);
   ok('3. an item chosen: the down arrow goes through the items, over the line, to the last', await page.textContent('.m2-me-main .m2-me-pick') === its[its.length - 1], its.join(' / '));
-  await page.keyboard.press('ArrowUp'); await page.waitForTimeout(200);
+  await page.keyboard.press('ArrowUp'); await settle(page, 200);
   ok('3. the up arrow one back', await page.textContent('.m2-me-main .m2-me-pick') === its[its.length - 2]);
   ok('3. the arrow keys change no order', await page.evaluate(function () { return localStorage.getItem('atlas-menus'); }) === null);
-  await page.click('.m2-me-main .m2-me-pick'); await page.waitForTimeout(200);   // chosen again: let go
-  await page.click('.m2-me-pickmenu[data-id="edit-macromolecule"]'); await page.waitForTimeout(200);
-  await page.click('.m2-me-main .m2-me-row:text-is("Delete")'); await page.waitForTimeout(200);
+  await page.click('.m2-me-main .m2-me-pick'); await settle(page, 200);   // chosen again: let go
+  await page.click('.m2-me-pickmenu[data-id="edit-macromolecule"]'); await settle(page, 200);
+  await page.click('.m2-me-main .m2-me-row:text-is("Delete")'); await settle(page, 200);
   var cards = (await page.$$('.m2-me-deck .m2-me-mini')).length;
   ok('3. Delete chosen: the other menus holding it as cards', cards >= 8, cards + ' cards');
   var tops0 = await page.$$eval('.m2-me-deck .m2-me-mini', function (l) { return l.map(function (c) { var r = c.querySelector('.m2-me-row'); return r && r.dataset.k; }); });
-  await page.click('.m2-me-main .m2-me-row:text-is("Delete")', { button: 'right' }); await page.waitForTimeout(200);
-  await page.click('.m2-me-rowmenu button:text-is("Move to top")'); await page.waitForTimeout(300);
+  await page.click('.m2-me-main .m2-me-row:text-is("Delete")', { button: 'right' }); await settle(page, 200);
+  await page.click('.m2-me-rowmenu button:text-is("Move to top")'); await settle(page, 300);
   var first = await page.$$eval('.m2-me-main .m2-me-row, .m2-me-main .m2-me-line', function (l) { return l[0].dataset.k; });
   ok('3. Delete on top of the menu', first === 'Delete');
   var tops = await page.$$eval('.m2-me-deck .m2-me-mini', function (l) { return l.map(function (c) { var r = c.querySelector('.m2-me-row'); return r && r.dataset.k; }); });
   ok('3. and on top of every other menu holding it', tops.length && tops.every(function (t) { return t === 'Delete'; }), tops.join(', '));
   ok('3. the bar says so, with Here only', /Moved in \d+ other menus too/.test(await page.textContent('.m2-me-say')));
-  await page.click('.m2-me-say button:text-is("Here only")'); await page.waitForTimeout(300);
+  await page.click('.m2-me-say button:text-is("Here only")'); await settle(page, 300);
   tops = await page.$$eval('.m2-me-deck .m2-me-mini', function (l) { return l.map(function (c) { var r = c.querySelector('.m2-me-row'); return r && r.dataset.k; }); });
   ok('3. Here only: the others as before', tops.join() === tops0.join(), tops.join(', '));
   var lines0 = (await page.$$eval('.m2-me-main .m2-me-row, .m2-me-main .m2-me-line', function (l) { return l.map(function (r) { return r.dataset.k; }); })).filter(function (k) { return k === '|'; }).length;
-  await page.click('.m2-me-main .m2-me-row:text-is("Add unit of information")', { button: 'right' }); await page.waitForTimeout(200);
-  await page.click('.m2-me-rowmenu button:text-is("Add line below")'); await page.waitForTimeout(300);
+  await page.click('.m2-me-main .m2-me-row:text-is("Add unit of information")', { button: 'right' }); await settle(page, 200);
+  await page.click('.m2-me-rowmenu button:text-is("Add line below")'); await settle(page, 300);
   var mo = await page.$$eval('.m2-me-main .m2-me-row, .m2-me-main .m2-me-line', function (l) { return l.map(function (r) { return r.dataset.k; }); });
   ok('3. a line added below Add unit of information', mo[mo.indexOf('Add unit of information') + 1] === '|', mo.join(' / '));
   var stored = await page.evaluate(function () { return JSON.parse(localStorage.getItem('atlas-menus') || '{}'); });
@@ -166,50 +167,50 @@ function viewerHunks() {
   // Delete moved to the top joins the first group (Save changes, absent here): its line stays under it
   ok('3. the menu as built put in that order', applied === 'Delete / | / Cut / Copy / | / Add state variable / Add unit of information / | / Make multimer / | / Select all of this kind', applied);
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
-  await page.keyboard.press(mod + '+z'); await page.waitForTimeout(300);
+  await page.keyboard.press(mod + '+z'); await settle(page, 300);
   mo = await page.$$eval('.m2-me-main .m2-me-row, .m2-me-main .m2-me-line', function (l) { return l.map(function (r) { return r.dataset.k; }); });
   ok('3. undone by the keys: the line gone, Delete still on top', mo.filter(function (k) { return k === '|'; }).length === lines0 && mo[0] === 'Delete', mo.join(' / '));
-  await page.click('.m2-me-foot button:text-is("Reset all menus")'); await page.waitForTimeout(300);
+  await page.click('.m2-me-foot button:text-is("Reset all menus")'); await settle(page, 300);
   stored = await page.evaluate(function () { return localStorage.getItem('atlas-menus'); });
   ok('3. Reset all menus: nothing kept', stored === null, String(stored));
   // a real drag: Select all of this kind dragged above the first item
-  await page.click('.m2-me-pickmenu[data-id="edit-macromolecule"]'); await page.waitForTimeout(200);
+  await page.click('.m2-me-pickmenu[data-id="edit-macromolecule"]'); await settle(page, 200);
   var src = await (await page.$('.m2-me-main .m2-me-row:text-is("Select all of this kind")')).boundingBox(), dst = await (await page.$('.m2-me-main .m2-me-row')).boundingBox();
   await page.mouse.move(src.x + 40, src.y + src.height / 2); await page.mouse.down();
   for (var st = 1; st <= 8; st++) await page.mouse.move(src.x + 40, src.y + src.height / 2 + (dst.y + 3 - src.y - src.height / 2) * st / 8);
-  await page.mouse.up(); await page.waitForTimeout(300);
+  await page.mouse.up(); await settle(page, 300);
   mo = await page.$$eval('.m2-me-main .m2-me-row, .m2-me-main .m2-me-line', function (l) { return l.map(function (r) { return r.dataset.k; }); });
   ok('3. a drag puts Select all of this kind first', mo[0] === 'Select all of this kind', mo.join(' / '));
-  await page.keyboard.press('Alt+ArrowDown'); await page.waitForTimeout(300);
+  await page.keyboard.press('Alt+ArrowDown'); await settle(page, 300);
   mo = await page.$$eval('.m2-me-main .m2-me-row, .m2-me-main .m2-me-line', function (l) { return l.map(function (r) { return r.dataset.k; }); });
   ok('3. Alt with the down arrow moves it one place down', mo[1] === 'Select all of this kind', mo.join(' / '));
   ok('3. the drag leaves nothing half done', !(await page.$('.m2-me-drag')));
   // Here only after Reset all menus offers nothing
-  await page.click('.m2-me-foot button:text-is("Reset all menus")'); await page.waitForTimeout(300);
+  await page.click('.m2-me-foot button:text-is("Reset all menus")'); await settle(page, 300);
   ok('3. Reset all menus: no Here only left', !(await page.$('.m2-me-say button')));
   // a move next to a line stays in its group in the other menus: Download PNG moved to the top of the page's items
-  await page.click('.m2-me-pickmenu[data-id="edit-empty"]'); await page.waitForTimeout(200);   // Map, edit mode: Empty map space
+  await page.click('.m2-me-pickmenu[data-id="edit-empty"]'); await settle(page, 200);   // Map, edit mode: Empty map space
   var name = await page.textContent('.m2-me-main .m2-me-name');
   var o = await page.$$eval('.m2-me-main .m2-me-row, .m2-me-main .m2-me-line', function (l) { return l.map(function (r) { return r.dataset.k; }); });
   var to = o.indexOf('Switch to view or edit mode');
   src = await (await page.$('.m2-me-main .m2-me-row:text-is("Download PNG")')).boundingBox(); dst = await (await page.$('.m2-me-main .m2-me-row:text-is("Switch to view or edit mode")')).boundingBox();
   await page.mouse.move(src.x + 40, src.y + src.height / 2); await page.mouse.down();
   for (st = 1; st <= 10; st++) await page.mouse.move(src.x + 40, src.y + src.height / 2 + (dst.y + 3 - src.y - src.height / 2) * st / 10);
-  await page.mouse.up(); await page.waitForTimeout(300);
+  await page.mouse.up(); await settle(page, 300);
   var orders = await page.evaluate(function () { return JSON.parse(localStorage.getItem('atlas-menus') || '{}'); });
   var cmp = orders['edit-compartment'] || [], view = orders['view-empty'] || [], lst = orders['list-map'];
   ok('3. ' + name + ': Download PNG first of the page\'s items', (orders['edit-empty'] || [])[to] === 'Download PNG', (orders['edit-empty'] || []).join(' / '));
   ok('3. inside a compartment too, under the line, not among the map\'s tools', cmp[cmp.indexOf('Download PNG') - 1] === '|' && cmp[cmp.indexOf('Download PNG') + 1] === 'Switch to view or edit mode', cmp.join(' / '));
   ok('3. view mode\'s empty map space: first', view[0] === 'Download PNG', view.join(' / '));
   ok('3. the list\'s menus left alone', !lst, String(lst));
-  await page.click('.m2-me-foot button:text-is("Reset all menus")'); await page.waitForTimeout(300);
+  await page.click('.m2-me-foot button:text-is("Reset all menus")'); await settle(page, 300);
   // keys do not reach the page behind the window
   var mode0 = await page.evaluate(function () { return !!document.querySelector('.m2-editing'); });
-  await page.keyboard.press('e'); await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+e'); await page.waitForTimeout(500);
+  await page.keyboard.press('e'); await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+e'); await settle(page, 500);
   ok('3. E behind the window does nothing', mode0 === await page.evaluate(function () { return !!document.querySelector('.m2-editing'); }) && !!(await page.$('.m2-me')));
   for (var tb = 0; tb < 40; tb++) await page.keyboard.press('Tab');
   ok('3. Tab stays in the window', await page.evaluate(function () { return !!document.activeElement.closest('.m2-me'); }));
-  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  await page.keyboard.press('Escape'); await settle(page, 200);
   ok('3. Esc closes the window', !(await page.$('.m2-me')));
   ok('3. the focus back on Settings\' button', await page.evaluate(function () { return document.activeElement && document.activeElement.id === 'm2-set-menus'; }));
   ok('no script error', !errs.length, errs.slice(0, 3).join(' | '));

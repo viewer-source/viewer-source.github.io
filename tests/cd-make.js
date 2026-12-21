@@ -429,7 +429,7 @@ function gates3(c, t0) {
   if (x !== t0) fault(c + ': gates added and removed again, not the original byte for byte');
 }
 ['inos', 'mevalonate', 'asthmamap-mast-cell'].forEach(function (f) { try { gates3('gates ' + f, fs.readFileSync(mapPath(f + '-celldesigner.xml'), 'utf8')); } catch (e) { fault('gates ' + f + ': ' + e.stack); } });
-var acly = fs.readFileSync(path.join(here, 'maps/test-acly-celldesigner.xml'), 'utf8');
+var acly = fs.readFileSync(path.join(here, 'test-maps/kept-for-tests/test-acly-celldesigner.xml'), 'utf8');
 [['one line', acly.replace(/>\s*\n\s*</g, '><')], ['CRLF', acly.replace(/\n/g, '\r\n')]].forEach(function (v) {
   try {
     var x = v[1], c = 'acly on ' + v[0], s1 = mk.species(x, { cls: 'PROTEIN', name: 'cd_make test', box: [100, 100] });

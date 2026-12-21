@@ -21,6 +21,7 @@
 //   node tests/github-groups.js [base address] [--local]
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
@@ -80,10 +81,10 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
     await page.goto(base, { waitUntil: 'load' });
     await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-space', 'mine'); });
     await page.reload({ waitUntil: 'load' });
-    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(5000);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 5000);
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
     await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
-    await page.click('.m2-space-sw button[data-space="mine"]'); await page.waitForTimeout(2000);   // the list follows the map shown (a site map): the GitHub tab chosen
+    await page.click('.m2-space-sw button[data-space="mine"]'); await settle(page, 2000);   // the list follows the map shown (a site map): the GitHub tab chosen
     return page;
   };
   var tp = await b.newPage();
@@ -101,7 +102,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   var groupOf = function (id) { var g = /^group:\s*(.*)$/m.exec(files['maps/' + id + '.md'] || ''); return g ? g[1].replace(/^"|"$/g, '') : null; };
 
   var page = await mk();
-  var wait = function (t) { return page.waitForTimeout(t || 800); };
+  var wait = function (t) { return settle(page, t || 800); };
   var G = function (p) { return '#m2-list .m2-group[data-group="' + p + '"]'; };
   var heads = function () { return page.$$eval('#m2-list .m2-group[data-group]', function (l) { return l.map(function (x) { return x.getAttribute('data-group'); }); }); };
   var emptyIn = function (g) { return page.$$eval('#m2-list .m2-empty', function (l, g) { return l.some(function (x) { var p = x.previousElementSibling; return p && p.getAttribute('data-group') === g; }); }, g); };
@@ -188,12 +189,12 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
 
   // 10.
   await page.context().close();
-  page = await mk(true); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(6000);
-  if (!(await page.$('.m2-space-sw button[data-space="mine"][aria-pressed="true"]'))) { await page.click('.m2-space-sw button[data-space="mine"]'); await page.waitForTimeout(2000); }
+  page = await mk(true); await page.reload({ waitUntil: 'load' }); await settle(page, 6000);
+  if (!(await page.$('.m2-space-sw button[data-space="mine"][aria-pressed="true"]'))) { await page.click('.m2-space-sw button[data-space="mine"]'); await settle(page, 2000); }
   var items = async function (sel) {
-    await page.click(sel, { button: 'right' }); await page.waitForTimeout(400);
+    await page.click(sel, { button: 'right' }); await settle(page, 400);
     var l = await page.$$eval('.m2-cx[role="menu"] button', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
-    await page.keyboard.press('Escape'); await page.waitForTimeout(200); return l;
+    await page.keyboard.press('Escape'); await settle(page, 200); return l;
   };
   var sw = await page.evaluate(function () { return !!(navigator.serviceWorker && navigator.serviceWorker.controller); });
   var pi = await items(M('priv-three'));

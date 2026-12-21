@@ -15,6 +15,7 @@
 // Nothing is saved to GitHub (no token). No script error.
 //   node tests/icon-props-live.js [base address] [--local]   (--local: the editor and renderers of the working tree routed into the page)
 var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -37,9 +38,9 @@ var ROWS = ['ifont', 'itcol', 'iw', 'ih', 'ifill', 'iline', 'iwidth'];
   var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var enter = async function (hash, btn) {   // the page opened anew, in edit mode
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
-    await page.waitForTimeout(1500);
+    await settle(page, 1500);
     if (!(await page.$('#m2-editwin button[data-make]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin button[data-make]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.waitForSelector('#m2-editwin button[data-make]', { state: 'visible', timeout: 60000 }); await settle(page, 2500);
   };
   var rect = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }).catch(function () { return null; }); };
   var bbox = function (t, id) {   // a glyph's own bbox in the file: [x, y, w, h], null if none
@@ -56,16 +57,16 @@ var ROWS = ['ifont', 'itcol', 'iw', 'ih', 'ifill', 'iline', 'iwidth'];
   var shown = function (sel) { return page.$eval(sel, function (x) { return !x.hidden && !x.closest('[hidden]') && x.getClientRects().length > 0; }).catch(function () { return false; }); };
   var vals = function () { return page.evaluate(function (ks) { var o = {}; ks.forEach(function (k) { var f = document.getElementById('m2-ed-' + k); o[k] = f ? f.value : null; }); return o; }, ROWS); };
   var sel = function () { return page.evaluate(function () { var s = window.m2EditState(); return s.map && s.map.svSel; }); };
-  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(900); };
+  var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await settle(page, 900); };
   var styled = function (t, id) { return (t.match(/<(?:\w+:)?style\b[\s\S]*?<\/(?:\w+:)?style>/g) || []).filter(function (s) { return new RegExp('idList="[^"]*\\b' + id + '\\b').test(s); }); };
   var colour = function (t, v) { var m = new RegExp('<(?:\\w+:)?colorDefinition id="([^"]+)" value="' + v + '(?:FF)?"', 'i').exec(t); return m ? m[1] : null; };
   var hasAttr = function (t, id, a, v) { var c = colour(t, v); return styled(t, id).some(function (s) { return new RegExp('\\b' + a + '="(' + v + '(FF)?' + (c ? '|' + c : '') + ')"', 'i').test(s); }); };
   var pick = async function (id) {   // a click on the icon, Escape first so nothing else is selected
-    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
-    var P = await screen(await now(), id); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(600);
+    await page.keyboard.press('Escape'); await settle(page, 150);
+    var P = await screen(await now(), id); await page.mouse.click(P[0], P[1]); await settle(page, 600);
   };
-  var undo = async function () { await page.mouse.move(700, 450); await page.evaluate(function () { document.activeElement && document.activeElement.blur && document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1000); };
-  var redo = async function () { await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1000); };
+  var undo = async function () { await page.mouse.move(700, 450); await page.evaluate(function () { document.activeElement && document.activeElement.blur && document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await settle(page, 1000); };
+  var redo = async function () { await page.keyboard.press('Control+Shift+z'); await settle(page, 1000); };
 
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
@@ -113,11 +114,11 @@ var ROWS = ['ifont', 'itcol', 'iw', 'ih', 'ifill', 'iline', 'iwidth'];
   var t3 = await now();
   await type('ifill', 'nonsense');
   ok('3. a fill not a colour: the field put back, nothing written', (await vals()).ifill === '#ffeecc' && (await now()) === t3, (await vals()).ifill);
-  await page.fill('#m2-ed-iw', '44'); await page.press('#m2-ed-iw', 'Escape'); await page.waitForTimeout(600);
+  await page.fill('#m2-ed-iw', '44'); await page.press('#m2-ed-iw', 'Escape'); await settle(page, 600);
   var s3 = await sel();
   ok('3. Esc in a field: the value back, nothing written, the icon still selected', (await now()) === t3 && s3 && s3.id === MM && (await shown('.m2-ed-picon')) && (await vals()).iw !== '44', JSON.stringify([s3, (await vals()).iw]));
   // 4. Back to default: the made size, the colours kept
-  await page.click('.m2-ed-pidef'); await page.waitForTimeout(1000);
+  await page.click('.m2-ed-pidef'); await settle(page, 1000);
   var t4 = await now(), q4 = bbox(t4, SVI);
   ok('4. Back to default: a new one\'s size (not the 30 by 20 set)', q4 && !(Math.abs(q4[2] - 30) < 0.01 && Math.abs(q4[3] - 20) < 0.01) && Math.abs(+(await vals()).iw - q4[2]) < 0.02, JSON.stringify(q4));
   ok('4. its colours kept', hasAttr(t4, SVI, 'fill', '#FFEECC') && hasAttr(t4, SVI, 'stroke', '#AA0000'));
@@ -132,7 +133,7 @@ var ROWS = ['ifont', 'itcol', 'iw', 'ih', 'ifill', 'iline', 'iwidth'];
   ok('8. the copy\'s unit of information (the same text) too', hasAttr(await now(), UI2, 'fill', '#CCFFCC'));
   // 6. opened again: as set, from this browser
   var t6 = await now();
-  await page.waitForTimeout(6000);   // the editor's save to this browser
+  await settle(page, 6000);   // the editor's save to this browser
   await enter(MAP);
   var t7 = await now();
   ok('6. opened again: the file as left', t7 === t6, String(t7.length) + ' ' + String(t6.length));
@@ -151,12 +152,12 @@ var ROWS = ['ifont', 'itcol', 'iw', 'ih', 'ifill', 'iline', 'iwidth'];
   ok('7. a protein on the CellDesigner map', !!rp, prot);
   if (rp) {
     await page.keyboard.press('Escape');
-    await page.mouse.click(rp[0] + rp[2] / 2, rp[1] + rp[3] / 2, { button: 'right' }); await page.waitForTimeout(400);
+    await page.mouse.click(rp[0] + rp[2] / 2, rp[1] + rp[3] / 2, { button: 'right' }); await settle(page, 400);
     var add = await page.$('.m2-cx button:text-is("Add state variable")');
-    if (add) { await add.click(); await page.waitForTimeout(900); }
+    if (add) { await add.click(); await settle(page, 900); }
     var s7 = await sel();
     if (!s7) {   // not selected by the adding: a click on it (the bottom middle, its first place)
-      var r7 = await rect(prot); await page.mouse.click(r7[0] + r7[2] / 2, r7[1] + r7[3] - 1); await page.waitForTimeout(600); s7 = await sel();
+      var r7 = await rect(prot); await page.mouse.click(r7[0] + r7[2] / 2, r7[1] + r7[3] - 1); await settle(page, 600); s7 = await sel();
     }
     ok('7. its new residue selected', !!s7, JSON.stringify(s7));
     ok('7. no icon rows on a CellDesigner map', !(await shown('.m2-ed-picon')) && !(await shown('.m2-ed-pidef')));

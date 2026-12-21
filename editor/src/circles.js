@@ -2132,13 +2132,13 @@ import { livePose, poseNodes, unshift } from './live.js';
     }
     // a circle joined to the removed c keeps a member it shared only while that member stays on it: a shared process,
     // set level by unmake, is on it by its ports no more and is let go (as on opening: a member off its rail); a circle
-    // left with fewer than two members goes
+    // left with fewer than two members by it goes
     function letGo(c, L) {
       var ix = idx();
       for (var k = L.length - 1; k >= 0; k--) {
-        var d = L[k], C = circleOf(d), sh = sharedIn(d, L);
+        var d = L[k], C = circleOf(d), sh = sharedIn(d, L), n0 = d.m.length;
         d.m = d.m.filter(function (id) { return c.m.indexOf(id) < 0 || sh[id] || ix[id] == null || onRail(C, ix[id], d); });
-        if (d.m.length < 2) L.splice(k, 1);
+        if (d.m.length < 2 && d.m.length < n0) L.splice(k, 1);   // only a circle that lost members here; an empty or one-member circle of its own stays
       }
     }
     // ---- Distribute nodes evenly (book/distribute-evenly.html): equal room between neighbours, measured along the circle

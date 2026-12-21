@@ -7,6 +7,7 @@
 //   node tests/cd-shift-switch.js --data=<clone of the site's data repository> [address] [viewer folder: its editor served in place of the site's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path'), om = require('./lib/open-map.js');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.filter(function (a) { return !/^--/.test(a); }), url = args[2] || 'https://viewer-source.github.io/', local = args[3], fs = require('fs');
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
@@ -22,10 +23,10 @@ var args = process.argv.filter(function (a) { return !/^--/.test(a); }), url = a
     if (!n) return null;
     return Math.round(n.getBoundingClientRect().left);
   }, X); };
-  var editOn = async function () { await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('#m2-editwin button[data-make="cd:OVAL"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(3000); };
-  var viewOn = async function () { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(4000); };
+  var editOn = async function () { await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('#m2-editwin button[data-make="cd:OVAL"]', { state: 'visible', timeout: 30000 }); await settle(page, 3000); };
+  var viewOn = async function () { await page.click('.m2-ri[data-win="list"]'); await settle(page, 4000); };
   await om.byFile(page, url, path.join(process.argv.filter(function (a) { return /^--data=/.test(a); })[0].slice(7), 'test-maps/kept-for-tests/pdh-shift-celldesigner.xml'));
-  await page.waitForTimeout(3000);
+  await settle(page, 3000);
   X = parseFloat(/compartmentAlias id="ca_n0"[\s\S]*?bounds x="([^"]*)"/.exec(require('fs').readFileSync(path.join(process.argv.filter(function (a) { return /^--data=/.test(a); })[0].slice(7), 'test-maps/kept-for-tests/pdh-shift-celldesigner.xml'), 'utf8'))[1]);
   var v0 = await mito();
   await editOn();
@@ -33,12 +34,12 @@ var args = process.argv.filter(function (a) { return !/^--/.test(a); }), url = a
   ok('edit opens with the map where view had it (' + v0 + ', ' + e0 + ')', Math.abs(v0 - e0) <= 2, v0 + ' ' + e0);
   var M = await page.$eval('#m2-img [data-n="ca_n0"]', function (x) { var r = x.getBoundingClientRect(); return [r.left, r.top]; });
   var sg = await page.$eval('#m2-editwin button[data-make="cd:OVAL"]', function (x) { var q = x.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
-  await page.mouse.move(sg[0], sg[1]); await page.mouse.down(); await page.mouse.move(600, 500, { steps: 6 }); await page.mouse.move(M[0] - 150, M[1] + 150, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(2500);
+  await page.mouse.move(sg[0], sg[1]); await page.mouse.down(); await page.mouse.move(600, 500, { steps: 6 }); await page.mouse.move(M[0] - 150, M[1] + 150, { steps: 8 }); await page.mouse.up(); await settle(page, 2500);
   var shifted = await page.evaluate(function () { return /compartmentAlias id="ca_n0"[\s\S]*?bounds x="([^"]*)"/.exec(window.m2EditNow().text)[1]; });
   X = parseFloat(shifted);
   var e1 = await mito();
   ok('dropped past the left edge: the file shifted right (the mitochondrion at x ' + shifted + '), the map still on screen', Math.abs(e1 - e0) <= 2, e0 + ' ' + e1);
-  await page.waitForTimeout(4000);
+  await settle(page, 4000);
   for (var i = 1; i <= 3; i++) {
     await viewOn(); var v = await mito();
     ok('switch ' + i + ' to view: the map where editing left it (' + e1 + ', ' + v + ')', Math.abs(v - e1) <= 2, e1 + ' ' + v);
