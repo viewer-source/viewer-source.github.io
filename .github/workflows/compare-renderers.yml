@@ -172,9 +172,7 @@ jobs:
         run: node tests/test-files/run.js .forge/test-files --draw --edits --large --json=test-files.json
       - if: env.HAS_TOKEN == 'true' && !cancelled()   # every concept file's and card's picture drawn again, byte for byte
         run: node tests/test-files/pictures.js .forge/test-files
-      - if: env.HAS_TOKEN == 'true' && !cancelled()   # the cards in the Edit window of the live site, frame by frame
-        run: node tests/test-files/browser.js .forge/test-files --cards --json=test-files-cards.json
-      - if: env.HAS_TOKEN == 'true' && !cancelled()   # every concept file and the large maps in the Edit window
+      - if: env.HAS_TOKEN == 'true' && !cancelled()   # every concept file, card and the large maps in the Edit window
         run: node tests/test-files/browser.js .forge/test-files --concepts --large --data=.data --json=test-files-browser.json
       - if: env.HAS_TOKEN == 'true' && !cancelled()   # one real map of each format: dragged, saved, undone, downloaded
         run: for f in sbgn celldesigner graphml; do node tests/test-files/real-map.js .forge/test-files $f || r=1; done; exit ${r:-0}

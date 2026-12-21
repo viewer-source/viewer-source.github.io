@@ -1,20 +1,20 @@
-// The browser part of the test files' runner (phase B, B5): every group file, and every small file a group leaves alone,
+// The browser part of the test files' runner (phase B, B5, then C5 and C6): every concept file and card, and every file beside them,
 // added by Add map from file as a person outside adds one (lib/open-map.js byFile), opened in the Edit window, and its
 // drawing there compared, node by node and line by line (the editor's data-n and data-e groups), with the windowless
 // drawing of the same file (draw.js, the build's renderers), both measured in the same page (getBBox, the map's own
 // units): a part missing in the editor, its texts other, or the box of its shapes (texts apart: their width is the
 // browser's font against the build's estimate) off by more than the row's tolerance (exact: 0.05, else 1), is red.
-// A group file's red frame is opened again alone, its small file against its own windowless drawing: red alone is the
+// A joined file's red frame is opened again alone, its small file against its own windowless drawing: red alone is the
 // row's red; passing alone, the difference is the group's (said, counted apart). Between cases the Edit window is
 // closed and the next file added, with no reload; the page's pending work waited for by settle(page).
 // Results per format: passed, red; the run time printed. A red not in tests/known-red.tsv (as test-files/<name>) fails.
-//   node tests/test-files/browser.js <the test files' folder> [base address] [--local] [--group=<name>] [--cards] [--json=<out>]
+//   node tests/test-files/browser.js <the test files' folder> [base address] [--local] [--group=<name>] [--cards | --concepts] [--json=<out>]
 // --local: the editor and the renderers of the working tree routed into the live page (bundled from editor/src/ by
-// editor-now.js). --cards: the format cards (<format>/card*.frames.json, C3) in place of the group files, each card
+// editor-now.js). --cards: the format cards alone (<format>/card*.frames.json, C3), each card
 // opened once and every frame compared with its concept file's windowless drawing; a red frame is opened again as its
 // concept file, so a fault shows in both (named <card>#<concept>, known as test-files/<card>#<concept>). The quick
 // check's browser part (tests/test-files/quick.js).
-// --concepts (the full run, Compare renderers' job test files; plan.md, C6): every concept file and card of the format
+// --concepts (the default; the full run, Compare renderers' job test files; plan.md, C6): every concept file and card of the format
 // folders, each opened once and every frame compared with its small file's windowless drawing (a red frame opened again
 // as its small file; named <folder>/<concept>#<frame>), and every map file beside them that no frames file holds (a
 // variant copied beside, <concept>-<n>) opened alone and compared whole (named <folder>/<name>). --large: the large
@@ -25,7 +25,7 @@ var { chromium } = require('playwright');
 var D = require('./draw.js'), OM = require('../lib/open-map.js'), settle = require('../lib/settle.js');
 var args = process.argv.slice(2), pos = args.filter(function (a) { return !a.startsWith('--'); });
 function opt(n) { return (args.find(function (a) { return a.startsWith('--' + n + '='); }) || '').slice(n.length + 3); }
-var root = pos[0], base = pos[1] || 'https://viewer-source.github.io/', local = args.indexOf('--local') >= 0, cardsOnly = args.indexOf('--cards') >= 0, conceptsAll = args.indexOf('--concepts') >= 0, largeToo = args.indexOf('--large') >= 0, only = opt('group'), jsonOut = opt('json'), data = opt('data');
+var root = pos[0], base = pos[1] || 'https://viewer-source.github.io/', local = args.indexOf('--local') >= 0, cardsOnly = args.indexOf('--cards') >= 0, largeToo = args.indexOf('--large') >= 0, only = opt('group'), jsonOut = opt('json'), data = opt('data');
 if (!root) { console.log('usage: node tests/test-files/browser.js <the test files\' folder> [base address] [--local] [--group=<name>] [--cards | --concepts] [--large] [--data=<the data repository>] [--json=<out>]'); process.exit(2); }
 root = path.resolve(root);
 var here = path.join(__dirname, '..', '..');
@@ -43,7 +43,6 @@ function smallFile(r) {   // <folder>/<name>.<ext>, as groups.py finds it
 }
 function tolOf(r) { return /^exact/.test((r && r.tolerance) || '') ? 0.05 : 1; }
 
-// the cases: each group file with its frames, then each small file left alone
 function cards(cat) {
   var out = [], EXT = { 'CellDesigner': '.xml', 'SBML': '.xml', 'GraphML': '.graphml' };
   fs.readdirSync(root).filter(function (d) { return fs.existsSync(path.join(root, d)) && fs.statSync(path.join(root, d)).isDirectory(); }).sort().forEach(function (d) {
@@ -92,19 +91,9 @@ function large(skipped) {   // --large: the large maps (catalogue rows of kind l
     return { name: 'large/' + n, file: p, format: r.format, tol: 1, large: true };
   }).filter(Boolean);
 }
-function cases(cat, skipped) {
+function cases(cat, skipped) {   // the cards alone (--cards), else every concept file and card (--concepts, the default)
   if (cardsOnly) return cards(cat);
-  if (conceptsAll) return concepts(cat).concat(largeToo ? large(skipped) : []);
-  var dir = path.join(root, 'ours', 'groups'), out = [];
-  if (!fs.existsSync(dir)) return out;
-  fs.readdirSync(dir).filter(function (f) { return /\.frames\.json$/.test(f); }).sort().forEach(function (f) {
-    var fr = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
-    if (only && fr.group !== only) return;
-    var ext = { 'CellDesigner': '.xml', 'SBML': '.xml', 'GraphML': '.graphml' }[fr.format] || '.sbgn', g = path.join(dir, fr.group + ext);
-    if (fr.frames.length && fs.existsSync(g)) out.push({ name: fr.group, file: g, format: fr.format, frames: fr.frames.map(function (x) { return { name: x.name, prefix: x.prefix, file: path.join(root, x.file), tol: tolOf(cat[x.name]) }; }) });
-    (fr.alone || []).forEach(function (a) { var r = cat[a.name], p = r && smallFile(r); if (p) out.push({ name: a.name, file: p, format: fr.format, tol: tolOf(r), group: fr.group }); });
-  });
-  return out;
+  return concepts(cat).concat(largeToo ? large(skipped) : []);
 }
 
 // every data-n and data-e group's box in an svg element of the page: { 'n:<id>': [x, y, w, h] }
@@ -239,7 +228,7 @@ async function closeEditor(page) {   // the reset between cases: the Edit window
   }
   R.end(); await b.close(); fs.rmSync(tmp, { recursive: true, force: true }); fs.rmSync(uniq, { recursive: true, force: true });
   var secs = (Date.now() - t0) / 1000;
-  console.log('browser part: ' + list.filter(function (c) { return c.frames; }).length + (cardsOnly ? ' cards, ' : conceptsAll ? ' concept files and cards, ' : ' group files, ') + list.filter(function (c) { return !c.frames; }).length + ' small files alone, in ' + secs.toFixed(1) + ' s');
+  console.log('browser part: ' + list.filter(function (c) { return c.frames; }).length + (cardsOnly ? ' cards, ' : ' concept files and cards, ') + list.filter(function (c) { return !c.frames; }).length + ' small files alone, in ' + secs.toFixed(1) + ' s');
   Object.keys(by).sort().forEach(function (f) { console.log('  ' + f + ': passed ' + by[f].passed + ', red ' + by[f].red + (by[f]['not measured'] ? ', not measured ' + by[f]['not measured'] : '')); });
   results.filter(function (r) { return r.result === 'not measured'; }).forEach(function (r) { console.log('  not measured: ' + r.group + '#' + r.name + ': ' + r.why); });
   skipped.forEach(function (x) { console.log('  not opened: ' + x); });

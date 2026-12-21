@@ -1,10 +1,10 @@
-// The editor's test files, read from their catalogue: every row (small, group, outside, large) checked against the
+// The editor's test files, read from their catalogue: every row (small, concept, card, outside, large) checked against the
 // folder that holds the files, and the counts printed by kind, format, state and the part that runs it (windowless or
 // browser). Only names and counts are printed, never a file's content. The two parts that read and draw the files
 // come next; this frame checks the catalogue itself:
 //   - every row has as many fields as the header;
 //   - every tag in behaviour and unsupported is defined in tags.tsv;
-//   - every row's file is found (small: <folder>/<name>.<ext>; group: <name>.<ext> in the groups folder; outside and large: by
+//   - every row's file is found (small, concept and card: <folder>/<name>.<ext>; outside and large: by
 //     its name anywhere under its folder, as the collection's build finds them, so corpus/libsbgn/validation holds
 //     validation/pd/ and validation/af/), counted as present or not yet made; a name found twice under its folder is
 //     an error, and with --complete so is every row whose file is not there yet (the check once a folder is filled), a
@@ -15,8 +15,8 @@
 //   - with --draw, the windowless part (draw.js): every file there opened and drawn by the build's renderers, its
 //     result per format passed, unsupported or red; a red row not in tests/known-red.tsv (as test-files/<name>) fails
 //     the run. --folder=<prefix> keeps the rows of folders starting so; the large maps only with --large;
-//   - with --draw, the group files too (groups.js): every frame of each group file drawn as its small file is, moved;
-//     a frame drawn otherwise is red (known: test-files/<group> in known-red.tsv).
+//   - with --draw, the concept files and cards too (groups.js): every frame of each drawn as its small file is, moved;
+//     a frame drawn otherwise is red (known: test-files/<folder>/<name> in known-red.tsv).
 //   - with --draw --edits, the edit actions too (edits.js): on every SBGN-ML, CellDesigner and GraphML file drawn (not a
 //     refused row; the corpus only with --large, as its large maps take about 3 minutes), a node moved, renamed and deleted with the editor's engines, each saved and read back, and undo saved
 //     byte for byte; a red not in known-red.tsv (as test-files/<name>:edits) fails the run.
@@ -94,7 +94,7 @@ rows.forEach(function (r) {
   count(by.folder, r.folder);
   var has = found(r);
   count(has ? by.present : leftOut(r) ? by.left : by.missing, r.kind);
-  if (has) { if (r.kind !== 'group' && (large || r.kind !== 'large')) toDraw.push(Object.assign({}, r, { file: has }, r.kind === 'concept' || r.kind === 'card' ? { name: r.folder + '/' + r.name } : {})); }
+  if (has) { if (large || r.kind !== 'large') toDraw.push(Object.assign({}, r, { file: has }, r.kind === 'concept' || r.kind === 'card' ? { name: r.folder + '/' + r.name } : {})); }
   if (!has && !leftOut(r) && complete) errors.push('line ' + r._line + ': ' + r.folder + '/' + r.name + ' not there');
   if (/windowless:/.test(r.runs)) count(by.part, 'windowless');
   if (/browser:/.test(r.runs)) count(by.part, 'browser');
@@ -192,7 +192,7 @@ else {
       if (Object.prototype.hasOwnProperty.call(known, x.name)) console.log('  red, known: ' + x.name + ': ' + x.why);
       else { console.log('  red: ' + x.name + ' (' + x.kind + ' ' + x.format + '): ' + x.why); errors.push('red: ' + x.name); }
     });
-    var keep = only ? rows.filter(function (r) { return r.kind === 'group' && present[r.name]; }).map(function (r) { return r.name; }) : null;
+    var keep = only ? rows.filter(function (r) { return (r.kind === 'concept' || r.kind === 'card') && found(r); }).map(function (r) { return r.folder + '/' + r.name; }) : null;
     var t1 = Date.now();
     return require('./groups.js')(root, keep).then(function (gs) {
       var fr = 0, ok = 0, alone = 0;

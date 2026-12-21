@@ -1,5 +1,5 @@
-// The group files' drawing check, without a window (phase B, B5): each group file (<group>.<ext> in the groups folder,
-// made by the test files' groups.py with its <group>.frames.json) drawn by the build's renderers, each node and line in a group
+// The concept files' and cards' drawing check, without a window (phase B, B5, then C2): each joined file
+// (<folder>/<name>.<ext>, made by the test files' groups.py with its <name>.frames.json) drawn by the build's renderers, each node and line in a group
 // of its own (data-n, data-e), and every frame's part compared with its small file's drawing moved by the frame's offset:
 // the same nodes and lines, the same marks, every number within 0.05 (path data, places, sizes; a relative path command
 // keeps its numbers). A frame whose drawing differs is red here, said with its first difference; the small file alone
@@ -10,7 +10,7 @@
 //     file's drawing kept there by its content, so groups.py's trials draw it once)
 var fs = require('fs'), path = require('path'), os = require('os');
 var D = require('./draw.js'), crypto = require('crypto');
-var FOLDERS = ['sbgn-pd', 'sbgn-af', 'sbgn-er', 'celldesigner', 'graphml', 'sbml', path.join('ours', 'groups')];
+var FOLDERS = ['sbgn-pd', 'sbgn-af', 'sbgn-er', 'celldesigner', 'graphml', 'sbml'];
 
 // the top-level groups of a drawing: id -> its markup, with the frame's prefix taken off the ids
 function parts(svg, prefix) {
@@ -106,8 +106,7 @@ async function small(R, file, format, tmp, cache) {
 }
 
 module.exports = async function groups(root, names, cache) {
-  // the concept files and cards (phase B, C2 and C3: <format folder>/<name>.frames.json, the group named <folder>/<name>),
-  // and the group files of B5 (the groups/ folder beside the small files) while they are there
+  // the concept files and cards (phase B, C2 and C3: <format folder>/<name>.frames.json, the group named <folder>/<name>)
   var out = [], files = [];
   FOLDERS.forEach(function (f) {
     var d = path.join(root, f);
