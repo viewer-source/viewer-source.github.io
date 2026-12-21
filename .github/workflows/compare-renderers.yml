@@ -142,7 +142,7 @@ jobs:
           v=$(printf '%s' "$RAW" | tr -d ' \t\r\n`"'"'"'')
           v=${v#https://github.com/}; v=${v#github.com/}; v=${v%.git}; v=${v%/}
           case "$v" in */*) src="FORGE_REPO";; *)
-            v=$(curl -fsS -H "Authorization: Bearer $TOK" "https://api.github.com/user/repos?per_page=2" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const r=JSON.parse(d);console.log(r.length===1?r[0].full_name:"")})')
+            v=$(curl -fsS -H "Authorization: Bearer $TOK" "https://api.github.com/user/repos?per_page=100&visibility=private" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const r=JSON.parse(d).filter(x=>x.private);console.error("the token reaches "+r.length+" private repositories");console.log(r.length===1?r[0].full_name:"")})')
             src="the token's one repository";;
           esac
           echo "::add-mask::$v"
