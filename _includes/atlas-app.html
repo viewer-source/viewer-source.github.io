@@ -5606,7 +5606,9 @@ page, so its styles keep the base they were made on).
   var ticket = 0;
   function show(m, keep) {
     var t = ++ticket;
-    Promise.race([files(m), new Promise(function (r) { setTimeout(r, 1500); })]).then(function () {
+    var late;
+    Promise.race([files(m), new Promise(function (r) { late = setTimeout(r, 1500); })]).then(function () {
+      clearTimeout(late);   // the files came first: no timer left behind
       if (t === ticket) put(m, keep);
     });
   }
