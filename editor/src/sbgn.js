@@ -1,4 +1,4 @@
-import { shared, V } from './state.js';
+import { cdDrawing, shared, V } from './state.js';
 import { boxOf, commit, drag, full, layTool, layout, nodes2, noteSay, overlap, paint, parse, render, scaleView, setText, src, srcEd, under, warn } from './core.js';
 import { liveY, yr } from './drawing.js';
 import { sbJs, sbScript, sbpy } from './engines.js';
@@ -36,7 +36,7 @@ import { sbJoinEnds } from './sbjoin.js';
     // layoutOnly), read by renderers/converter/sbml_read.js (sbOwn: a model with no layout refused with its words); an
     // <sbml> root that names CellDesigner anywhere is CellDesigner's (celldesigner.js isCd), whatever layout it also
     // has (BioModels' Ota 2015). edOf: the converter part for a text, sbml_edit for SBML, sbgn_edit for the rest
-    function isSbml(t) { t = t || ''; return /<sbml[\s>]/.test(t.slice(0, 3000)) && !/<(?:\w+:)?modelDisplay\b/.test(t); }   // CellDesigner only with its drawing (modelDisplay): a namespace or stray tags alone stay SBML (BioModels run, 17 files)
+    function isSbml(t) { t = t || ''; return /<sbml[\s>]/.test(t.slice(0, 3000)) && !cdDrawing(t); }   // CellDesigner only with its drawing whole or the only one (state.js cdDrawing)
     function viaGraphml(t) { return isSb(t) || isSbml(t); }
     function edOf(t) { return isSbml(t) && window.sbml_edit ? window.sbml_edit : sbJs; }
     function sbMap(m) { return !!(m && !m.shownAs && (m.site || m).editBase); }   // shown from another file (Settings' Source): not this one

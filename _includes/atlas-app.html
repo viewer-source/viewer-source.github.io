@@ -6308,9 +6308,19 @@ page, so its styles keep the base they were made on).
     }, true);
     // the format of the file on screen, from its root element: an SBGN-ML map's edited copy may keep a .xml name (by
     // the name alone an SBGN-ML map offers Download CellDesigner XML)
+    // CellDesigner's drawing, whole or the only one: a copy of the editor's state.js cdDrawing (the master), as the
+    // viewer reads before the editor is loaded
+    function cdWhole(t) {
+      if (!/<(?:\w+:)?modelDisplay\b/.test(t)) return false;
+      if (!/<(?:\w+:)?listOfLayouts\b/.test(t)) return true;
+      var ids = new Set(), re = /<(?:\w+:)?species\s[^>]*?\bid="([^"]*)"/g, al = /<(?:\w+:)?(?:complexS|s)peciesAlias\s[^>]*?\bspecies="([^"]*)"/g, m;
+      while ((m = re.exec(t))) ids.add(m[1]);
+      while ((m = al.exec(t))) if (!ids.has(m[1])) return false;
+      return true;
+    }
     function fileKind(sh) {
       var head = sh.text.slice(0, 3000);
-      return /<(\w+:)?graphml[\s>]/.test(head) ? 'GraphML' : /<(\w+:)?sbgn[\s>]/.test(head) ? 'SBGN-ML' : /<sbml[\s>]/.test(head) && !/<(?:\w+:)?modelDisplay\b/.test(sh.text) ? 'SBML' : /\.graphml$/i.test(sh.file) ? 'GraphML' : 'CellDesigner XML';
+      return /<(\w+:)?graphml[\s>]/.test(head) ? 'GraphML' : /<(\w+:)?sbgn[\s>]/.test(head) ? 'SBGN-ML' : /<sbml[\s>]/.test(head) && !cdWhole(sh.text) ? 'SBML' : /\.graphml$/i.test(sh.file) ? 'GraphML' : 'CellDesigner XML';
     }
     keepDl = function (m) {   // the bar's Download: the map's file as on screen
       var sh = shown(m), f = sh && sh.text && (fileName(sh.file) || fileName((m.downloads || [])[0] && m.downloads[0].url));

@@ -1967,6 +1967,15 @@
   function inOrder() {
     return [formats.sb, formats.cd, formats.graphml].filter(Boolean);
   }
+  function cdDrawing(t) {
+    t = t || "";
+    if (!/<sbml[\s>]/.test(t.slice(0, 3e3)) || !/<(?:\w+:)?modelDisplay\b/.test(t)) return false;
+    if (!/<(?:\w+:)?listOfLayouts\b/.test(t)) return true;
+    var ids = /* @__PURE__ */ new Set(), re = /<(?:\w+:)?species\s[^>]*?\bid="([^"]*)"/g, al = /<(?:\w+:)?(?:complexS|s)peciesAlias\s[^>]*?\bspecies="([^"]*)"/g, m;
+    while (m = re.exec(t)) ids.add(m[1]);
+    while (m = al.exec(t)) if (!ids.has(m[1])) return false;
+    return true;
+  }
   function formatOfText(t) {
     return inOrder().find(function(f) {
       return f.reads(t);
@@ -2727,7 +2736,7 @@
   }
   function isSbml(t) {
     t = t || "";
-    return /<sbml[\s>]/.test(t.slice(0, 3e3)) && !/<(?:\w+:)?modelDisplay\b/.test(t);
+    return /<sbml[\s>]/.test(t.slice(0, 3e3)) && !cdDrawing(t);
   }
   function viaGraphml(t) {
     return isSb(t) || isSbml(t);
@@ -5042,7 +5051,7 @@
     return cdHoNow != null ? cdHoNow : true;
   }
   function isCd(t) {
-    return /<sbml[\s>]/.test(t.slice(0, 3e3)) && /<(?:\w+:)?modelDisplay\b/.test(t);
+    return cdDrawing(t);
   }
   function nodePlaces(n) {
     var R = window.cdrender, cl = shared.cd && R && R.anchorAt && cdRole(n) === "epn" ? cdClsOf(nodes2[n].id) : null;

@@ -108,6 +108,20 @@ export function addFormats(o) { Object.keys(o).forEach(function (k) { formats[k]
 // maps, which ask by file and not by the open map (shared.F): each format asked in this order, the first that takes it;
 // null when none does
 function inOrder() { return [formats.sb, formats.cd, formats.graphml].filter(Boolean); }
+// A file is CellDesigner's to draw when it has CellDesigner's drawing (modelDisplay; a namespace or stray tags alone
+// stay SBML) and that drawing is whole, or there is nothing else to draw it from. A tool such as COPASI can change the
+// model after CellDesigner saved it, dropping species the drawing's aliases still name, and write an SBML layout of the
+// model as it is now (BioModels BIOMD0000000596, 830, 546): such a file is read as SBML, from that layout. A stale
+// drawing with no SBML layout stays CellDesigner's, refused with its reason (celldesigner.js cdWhy).
+export function cdDrawing(t) {
+  t = t || '';
+  if (!/<sbml[\s>]/.test(t.slice(0, 3000)) || !/<(?:\w+:)?modelDisplay\b/.test(t)) return false;
+  if (!/<(?:\w+:)?listOfLayouts\b/.test(t)) return true;
+  var ids = new Set(), re = /<(?:\w+:)?species\s[^>]*?\bid="([^"]*)"/g, al = /<(?:\w+:)?(?:complexS|s)peciesAlias\s[^>]*?\bspecies="([^"]*)"/g, m;
+  while ((m = re.exec(t))) ids.add(m[1]);
+  while ((m = al.exec(t))) if (!ids.has(m[1])) return false;
+  return true;
+}
 export function formatOfText(t) { return inOrder().find(function (f) { return f.reads(t); }) || null; }
 export function formatOfMap(m) { return inOrder().find(function (f) { return f.entry(m); }) || null; }
 export function setV(v) { V = v; Object.keys(LIFETIMES).forEach(reset); }   // every field present from the start
