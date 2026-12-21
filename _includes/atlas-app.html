@@ -2441,9 +2441,9 @@ page, so its styles keep the base they were made on).
     { id: 'view-area', head: 'Map, view mode', name: 'Area selected by a drag', items: ['Zoom to area', 'Copy image as PNG'] },
     { id: 'view-empty', head: 'Map, view mode', name: 'Empty map space', items: MENU_PAGE },
     { id: 'edit-bend', head: 'Map, edit mode', name: 'Bend point', items: ['Save changes', '|', 'Remove bend point', 'Make bend curved or sharp', 'Make main reactant or product'] },
-    { id: 'edit-line', head: 'Map, edit mode', name: 'Line', items: ['Save changes', '|', 'Add bend point', 'Make bends rounded or sharp', 'Lay along a circle', '|', 'Delete'] },
-    { id: 'edit-cd-line', cd: true, head: 'Map, edit mode', name: 'Reaction line (CellDesigner)', items: ['Save changes', '|', 'Add bend point', 'Make main reactant or product', 'Make line curved or straight', 'Change identity', 'Make reversible or irreversible', '|', 'Select all of this kind', '|', 'Delete'] },
-    { id: 'edit-modulation', head: 'Map, edit mode', name: 'Modulation', items: ['Save changes', '|', 'Add bend point', 'Make bends rounded or sharp', 'Lay along a circle', 'Change identity', '|', 'Delete'] },
+    { id: 'edit-line', head: 'Map, edit mode', name: 'Line', items: ['Save changes', '|', 'Add bend point', 'Make bends rounded or sharp', 'Lay along a circle', '|', 'Select all of this kind', 'Select all lines', '|', 'Delete'] },
+    { id: 'edit-cd-line', cd: true, head: 'Map, edit mode', name: 'Reaction line (CellDesigner)', items: ['Save changes', '|', 'Add bend point', 'Make main reactant or product', 'Make line curved or straight', 'Change identity', 'Make reversible or irreversible', '|', 'Select all of this kind', 'Select all lines', '|', 'Delete'] },
+    { id: 'edit-modulation', head: 'Map, edit mode', name: 'Modulation', items: ['Save changes', '|', 'Add bend point', 'Make bends rounded or sharp', 'Lay along a circle', 'Change identity', '|', 'Select all of this kind', 'Select all lines', '|', 'Delete'] },
     { id: 'edit-process', head: 'Map, edit mode', name: 'Process or reaction', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Turn process or logic gate', 'Take off line', 'Change identity', 'Make reversible or irreversible', 'Take off the circle', 'Distribute nodes evenly', 'Put on line (experimental)', 'Make a circle (experimental)', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-gate', head: 'Map, edit mode', name: 'Logic gate', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Turn process or logic gate', 'Make <another kind>', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-macromolecule', cd: false, head: 'Map, edit mode', name: 'Macromolecule (SBGN-ML)', items: ['Save changes', '|', 'Edit label', 'Cut', 'Copy', '|', 'Add state variable', 'Add unit of information', 'Change identity', 'Make multimer or monomer', 'Set or replace image', 'Fit box to image', 'Remove image', 'Name by members', 'Repack complex', 'Take off the circle', 'Distribute nodes evenly', 'Make a circle (experimental)', '|', 'Select all of this kind', '|', 'Delete'] },
@@ -6489,7 +6489,7 @@ page, so its styles keep the base they were made on).
       var delItem = function () { item(box, ringQ && ringQ.del === del && ringQ.delName || 'Delete', del, delKey); };   // its key beside it, as Switch to edit's
       // over an item (a molecule in view mode, anything the editor's right click is on) its own items only: the page's
       // and the whole map's items are for empty map space
-      if (n || ed && window.m2EditOnObject && window.m2EditOnObject()) {   // with no item of its own (a reaction's square at the layout level): no menu, never the page's
+      if (n || ed && window.m2EditOnObject && window.m2EditOnObject()) {   // with no item of its own: no menu, never the page's
         if (del) { gap(); delItem(); }   // the line also after a submenu item
         while (box.lastChild && box.lastChild.classList.contains('m2-sep')) box.removeChild(box.lastChild);
         return box;

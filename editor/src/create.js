@@ -1343,6 +1343,12 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     ownMenus.push(function (P) { return svOn() && svAt(P); });   // a state variable or unit of information: its own menu only (edited in Full; in Layout the node's menu)
     window.m2EditNodeItems = function () {
       var it = nodeItems(), h = rclick && on && V.current === map ? hit(rclick) : null, i = h && h.n != null && h.p == null ? h.n : -1;
+      if (h && h.e != null && h.p == null && edges2[h.e] && !ownMenus.some(function (f) { return f(rclick); })) {   // a line (not a circle's own, its menu apart): every line of its kind, then every line of the map; a CellDesigner reaction's square: its kind alone
+        var lk = shared.F.lineKind(edges2[h.e]);
+        it = it || [];
+        it.tail = (lk == null ? [] : [['Select all of this kind', function () { selectLines(lk); }]]).concat(h.glyph ? [] : [['Select all lines', function () { selectLines(null); }]]);
+        return it;
+      }
       if (i < 0 || (svOn() && svAt(rclick)) || kindKey(i) == null || asSpace(i)) return it;   // not over a state variable or unit (its own menu; edited in Full); a compartment with members counts as empty space (core.js asSpace): the map's menu alone
       it = it || [];
       it.tail = [['Select all of this kind', function () { selectKind(i); }]];   // the object's last item before Delete
@@ -1355,6 +1361,14 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (key == null) return;
       shared.selN = nodes2.map(function (n, k) { return kindKey(k) === key && !(shared.afSbgn && inComplex(k)) ? k : -1; }).filter(function (k) { return k >= 0; });   // not the members the SBGN AF view does not draw
       shared.selP = []; shared.selE = []; shared.part = null; shared.svSel = null; ownDo('clear');
+      paint();
+    }
+    // the lines of one kind selected, nothing else (key: the format's F.lineKind; SBGN-ML: the arc's class; CellDesigner: a
+    // reaction's or modifier's type; GraphML: its arrowheads), or every line of the map (null), so Properties and a
+    // line's right-click set them together
+    function selectLines(key) {
+      shared.selE = edges2.map(function (e, k) { return key == null || shared.F.lineKind(e) === key ? k : -1; }).filter(function (k) { return k >= 0; });
+      shared.selN = []; shared.selP = []; shared.part = null; shared.svSel = null; ownDo('clear');
       paint();
     }
     function nodeItems() {
@@ -3015,7 +3029,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         return;
       }
       var ks = propEdges();
-      if (ks.length) { linesShow(ks, all); rxMany(all); return; }
+      if (ks.length) { linesShow(all); rxMany(all); return; }
       Array.prototype.forEach.call(props.querySelectorAll('.m2-mixed'), function (tr) { tr.classList.remove('m2-mixed'); });
       props.querySelector('#m2-ed-multimer').indeterminate = props.querySelector('#m2-ed-bold').indeterminate = false;
       ROWS.forEach(function (r) { if (r[2] !== 'check') field(r[0]).placeholder = r[0] === 'fill' ? 'none' : ''; });
@@ -3495,14 +3509,17 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // have is shown; one that differs leaves its field empty on the grey of a mixed row, and a value typed there goes to
     // every line selected in one undo step, an empty field leaving each as it was. The ports' offsets are each line's own
     // place: shown greyed, not editable. Bends: the lines with bend points among them, as the right-click's Make bends.
+    // A line with no Properties of its own (a CellDesigner gate's input) keeps no row from the others: it is left out, as
+    // a line whose bends cannot be set is from Bends (bentOf).
     var linesMemo;   // [selection and file, the lines' values]: read once per both, as Properties runs with every paint (linesVals)
+    function bentOf(ks) { return bendsOn() ? ks.filter(function (k) { return lineBendable(k) && hasBends(k); }) : []; }   // the lines among ks whose bends can be set
     function hundredths(v) { return String(Math.round(v * 100) / 100); }
-    function linesVals(ks) {   // each row's values over the lines ks (null: a row they do not all have); null when one has no Properties
-      var pl = lineFmt().line, key = ks.map(function (k) { return edges2[k] && edges2[k].id; }).join('\u0000') + '\u0001' + (shared.F.beside() || shared.text) + '\u0001' + bendsOn();
+    function linesVals(sel) {   // each row's values over the lines sel that have Properties (ks among the values; null: a row they do not all have); null when fewer than two have
+      var pl = lineFmt().line, key = sel.map(function (k) { return edges2[k] && edges2[k].id; }).join('\u0000') + '\u0001' + (shared.F.beside() || shared.text) + '\u0001' + bendsOn();
       if (linesMemo && linesMemo[0] === key) return linesMemo[1];
-      var ok = ks.every(function (k) { return edges2[k] && edges2[k].path && (!pl.colour || pl.colour(k) != null); }), vals = null;
-      if (ok) {
-        var bent = bendsOn() && ks.every(lineBendable) ? ks.filter(hasBends) : [], cards = pl.count ? ks.map(function (k) { return pl.count(k); }) : null;
+      var ks = sel.filter(function (k) { return edges2[k] && edges2[k].path && (!pl.colour || pl.colour(k) != null); }), vals = null;
+      if (ks.length > 1) {
+        var bent = bentOf(ks), cards = pl.count ? ks.map(function (k) { return pl.count(k); }) : null;
         var port = function (a) { return pl.ports ? ks.map(function (k) { return hundredths(num(edges2[k].path, a) || 0); }) : null; };
         vals = {
           ecol: pl.colour ? ks.map(function (k) { return (pl.colour(k) || '#000000').slice(0, 7).toLowerCase(); }) : null,
@@ -3511,6 +3528,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
           card: cards && cards.every(function (c) { return c !== undefined; }) ? cards.map(function (c) { return c || ''; }) : null,
           sx: port('sx'), sy: port('sy'), tx: port('tx'), ty: port('ty')
         };
+        vals.ks = ks;
         if (!EROWS.some(function (r) { return vals[r[0]]; })) vals = null;   // nothing to show (straight GraphML lines): no panel
       }
       linesMemo = [key, vals];
@@ -3520,7 +3538,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function propEdges() {   // the lines selected together that Properties shows (linesShow), else []; a whole reaction's are its own (propRx)
       var f = lineFmt();
       if (!f || !f.line || shared.selE.length < 2 || shared.selN.length || shared.selP.length || shared.svSel || propRx()) return [];
-      return linesVals(shared.selE) ? shared.selE.slice() : [];
+      var vals = linesVals(shared.selE);
+      return vals ? vals.ks.slice() : [];
     }
     // Glyphs and lines selected together (Select all, an area, Shift-clicks): one row, Line width, for every border and
     // line selected; a width they all have is shown, else the field is empty on a mixed row. A value typed goes to every
@@ -3569,8 +3588,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (!o) { o = document.createElement('option'); o.value = ''; o.disabled = true; s.insertBefore(o, s.firstChild); }
       return o;
     }
-    function linesShow(ks, all) {
-      var vals = linesVals(ks);
+    function linesShow(all) {
+      var vals = linesVals(shared.selE);
       props.hidden = false;
       ['.m2-ed-pnode', '.m2-ed-pdef', '.m2-ed-pall', '.m2-ed-pstd', '.m2-ed-plall'].forEach(function (c) { props.querySelector(c).hidden = true; });
       props.querySelector('.m2-ed-pedge').hidden = false;
@@ -3605,7 +3624,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (!pf || !pf.line || ks.length < 2) { propsShow(true); return; }
       if (key === 'bend') {
         f.blur();
-        var bent = ks.filter(hasBends).map(function (k) { return edges2[k].id; });
+        var bent = bentOf(ks).map(function (k) { return edges2[k].id; });
         if (!bendsOn() || !kindOf(f.value) || !linesKind(bent, kindOf(f.value))) propsShow(true);
         return;
       }

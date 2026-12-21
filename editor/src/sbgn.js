@@ -310,16 +310,18 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
     // every glyph's class in the SBGN-ML file as written now, read once per change of the editor's text (src() writes the file)
     var sbClsMemo, circMemo;
     function __run7() {   // run at start, in order (__start)
-    sbClsMemo = [null, {}]; circMemo = null;
+    sbClsMemo = [null, {}, {}]; circMemo = null;
     }
-    function sbClasses() {
+    function sbClassesRead() {   // the glyphs' and the arcs' classes by id, read once per text
       if (sbClsMemo[0] !== shared.text) {
-        var m = {}, d = new DOMParser().parseFromString(src(), 'application/xml');
-        Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) { if (g.getAttribute('id')) m[g.getAttribute('id')] = g.getAttribute('class') || ''; });
-        sbClsMemo = [shared.text, m];
+        var d = new DOMParser().parseFromString(src(), 'application/xml');
+        var by = function (tag) { var m = {}; Array.prototype.forEach.call(d.getElementsByTagNameNS('*', tag), function (g) { if (g.getAttribute('id')) m[g.getAttribute('id')] = g.getAttribute('class') || ''; }); return m; };
+        sbClsMemo = [shared.text, by('glyph'), by('arc')];
       }
-      return sbClsMemo[1];
+      return sbClsMemo;
     }
+    function sbClasses() { return sbClassesRead()[1]; }
+    function sbArcClasses() { return sbClassesRead()[2]; }
     // SBGN-ML's way to put a glyph into a complex (state.js F.join), with sbgn_edit; not on an Activity Flow map or view
     function sbJoin() {
       return {
@@ -480,6 +482,7 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
           open: function (t, g0) { var p = opening(t, g0, true); p.catch(function () {}); openMemo = { t: t, g0: g0, p: p }; },   // the opening made in an idle moment (core.js drawAhead), its longest steps in the worker
           keeper: function () { var g0 = shared.sb && shared.sb.g0; return function (t, g) { openMemo = null; sbRemember(t, g, g0); return null; }; } },   // an opening made ahead before the leaving is let go: reopened on the GraphML left with
         kind: function (n) { var c = sbClasses()[n.id]; return c ? c.replace(/ multimer$/, '') : null; },   // a glyph's class, a multimer with its plain kind
+        lineKind: function (e) { return sbArcClasses()[e.id] || null; },   // an arc's class
         nameable: function (id) { var t = src(); return !!sbJs && edOf(t).nameable(t, id); },   // a glyph whose class takes a name
         join: sbJoin(),
         // Make a circle's circles, kept in the file's drawing extension (circles.js; sbgn_edit circlesOf, setCircles): read

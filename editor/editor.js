@@ -3160,18 +3160,28 @@
   var sbClsMemo;
   var circMemo;
   function __run7() {
-    sbClsMemo = [null, {}];
+    sbClsMemo = [null, {}, {}];
     circMemo = null;
   }
-  function sbClasses() {
+  function sbClassesRead() {
     if (sbClsMemo[0] !== shared.text) {
-      var m = {}, d = new DOMParser().parseFromString(src(), "application/xml");
-      Array.prototype.forEach.call(d.getElementsByTagNameNS("*", "glyph"), function(g) {
-        if (g.getAttribute("id")) m[g.getAttribute("id")] = g.getAttribute("class") || "";
-      });
-      sbClsMemo = [shared.text, m];
+      var d = new DOMParser().parseFromString(src(), "application/xml");
+      var by = function(tag) {
+        var m = {};
+        Array.prototype.forEach.call(d.getElementsByTagNameNS("*", tag), function(g) {
+          if (g.getAttribute("id")) m[g.getAttribute("id")] = g.getAttribute("class") || "";
+        });
+        return m;
+      };
+      sbClsMemo = [shared.text, by("glyph"), by("arc")];
     }
-    return sbClsMemo[1];
+    return sbClsMemo;
+  }
+  function sbClasses() {
+    return sbClassesRead()[1];
+  }
+  function sbArcClasses() {
+    return sbClassesRead()[2];
   }
   function sbJoin() {
     return {
@@ -3510,6 +3520,10 @@
         return c ? c.replace(/ multimer$/, "") : null;
       },
       // a glyph's class, a multimer with its plain kind
+      lineKind: function(e) {
+        return sbArcClasses()[e.id] || null;
+      },
+      // an arc's class
       nameable: function(id) {
         var t = src();
         return !!sbJs && edOf(t).nameable(t, id);
@@ -3626,7 +3640,7 @@
   function __run14() {
     TAGS = /^(tag|terminal)$/;
     sbRxSeen = [null, null];
-    sbCountMemo = [null, null, null];
+    sbCountMemo = [null, {}];
     antMemo = [null, {}];
     iconMemo = [null, null, null];
     cardMemo = [null, null];
@@ -4184,17 +4198,16 @@
     return commit(t2, { name: "identifiers changed", ids: [id], sel: [id], selE: [] });
   }
   function sbCount(k) {
-    var id = edges2[k].id;
-    if (sbCountMemo[0] !== id || sbCountMemo[1] !== shared.text) {
+    if (sbCountMemo[0] !== shared.text) {
       var c;
       try {
-        c = sbJs.countOf(shared.text, id);
+        c = sbJs.countsOf(shared.text);
       } catch (e) {
-        c = void 0;
+        c = {};
       }
-      sbCountMemo = [id, shared.text, c];
+      sbCountMemo = [shared.text, c];
     }
-    return sbCountMemo[2];
+    return sbCountMemo[1][edges2[k].id];
   }
   function sbEdgeEl(k) {
     var el = edges2[k].path.parentNode;
@@ -4213,10 +4226,7 @@
   function sbLinesSet(ks, key, v) {
     var ids = ks.map(function(k) {
       return edges2[k].id;
-    }), t2 = key === "ewid" ? sbJs.rewidth(shared.text, ids, v) : shared.text;
-    if (key !== "ewid") ids.forEach(function(id) {
-      t2 = key === "ecol" ? sbJs.recolour(t2, id, v) : sbJs.recount(t2, id, v);
-    });
+    }), t2 = (key === "ewid" ? sbJs.rewidth : key === "ecol" ? sbJs.recolour : sbJs.recount)(shared.text, ids, v);
     return commit(t2, { name: "line look", ids, then: function() {
       shared.selE = [];
       edges2.forEach(function(q, j) {
@@ -5876,6 +5886,7 @@
         var c = cdClsOf(n.id);
         return c ? c[0] : n.comp ? "compartment" : null;
       },
+      lineKind: cdLineKind,
       ownName: cdNameOf,
       rename: cdRename,
       nameable: function() {
@@ -7222,12 +7233,12 @@
   }
   function cdRxItems(rid) {
     var ab = cdMk.about(shared.cd.now, rid), set = cdMk.PROCESS.indexOf(ab.type) >= 0 ? CD_RX : null;
-    if (cdMk.REDUCED.indexOf(ab.type) >= 0) return cdRxTail(cdModIdentity(CD_RED, ab.type, function(k) {
+    if (cdMk.REDUCED.indexOf(ab.type) >= 0) return cdModIdentity(CD_RED, ab.type, function(k) {
       cdApply(function(t) {
         return cdMk.reactionType(t, rid, k);
       }, [], [rid]);
-    }), ab.type);
-    if (ab.reversible === null) return cdRxTail(null, ab.type);
+    });
+    if (ab.reversible === null) return null;
     var out = set ? [["Change identity", subItem(function(r, done) {
       return kindWindow(r, set.map(function(q) {
         return { name: q[1], own: q[0] === ab.type, go: function() {
@@ -7247,27 +7258,17 @@
       else cdReversible(rid, !ab.reversible);
     }]);
     out.late = true;
-    return cdRxTail(out, ab.type);
-  }
-  function cdRxTail(out, type) {
-    out = out || [];
-    out.late = true;
-    out.tail = [["Select all of this kind", function() {
-      var same2 = {}, sel2 = [], re = /<reaction\b[^>]*?\sid="([^"]+)"(?:(?!<\/reaction>)[\s\S])*?<celldesigner:reactionType>([^<]+)</g, m;
-      while (m = re.exec(shared.cd.now)) if (m[2].trim() === type) same2[m[1]] = true;
-      edges2.forEach(function(q, k) {
-        var r = /^(.*)\|(a|b)$/.exec(q.id);
-        if (r && same2[r[1]]) sel2.push(k);
-      });
-      shared.selE = sel2;
-      shared.selN = [];
-      shared.selP = [];
-      shared.part = null;
-      shared.svSel = null;
-      ownDo("clear");
-      paint();
-    }]];
     return out;
+  }
+  function cdLineKind(e) {
+    var m = e.id.match(/^(.*)\|(a|b|[rpmi])(\d*)$/), A = cdMk && m && cdAbout(m[1]), kind = null;
+    if (!A) return null;
+    if (e.t != null && cdRole(e.t) === "gate") return "gate input";
+    if (e.s != null && cdRole(e.s) === "gate") {
+      var g = nodes2[e.s].id.match(/\|g(\d+)$/), G2 = g ? A.gates[+g[1]] : A.gate;
+      kind = G2 ? G2.out : null;
+    } else kind = m[2] === "r" ? "added reactant" : m[2] === "p" ? "added product" : m[2] === "m" ? A.mods[+m[3]] : A.type;
+    return kind === "REDUCED_PHYSICAL_STIMULATION" ? "POSITIVE_INFLUENCE" : kind;
   }
   function cdReversible(rid, on2) {
     return cdApply(function(t) {
@@ -8360,10 +8361,16 @@
   function cdLinesSet(ks, key, v) {
     var ids = ks.map(function(k) {
       return edges2[k].id;
-    }), keep3 = [];
-    ids.forEach(function(id) {
-      var r = /\|[mrp]\d+$/.test(id) ? id : id.replace(/\|[^|]*$/, "");
-      if (keep3.indexOf(r) < 0) keep3.push(r);
+    }), keep3 = shared.selE.map(function(k) {
+      return edges2[k].id;
+    });
+    ids.concat(keep3).forEach(function(id) {
+      var o = id.replace(/\|[ab]$/, function(x) {
+        return x === "|a" ? "|b" : "|a";
+      });
+      [id, o].forEach(function(x) {
+        if (keep3.indexOf(x) < 0) keep3.push(x);
+      });
     });
     return cdApply(function(t) {
       ids.forEach(function(id) {
@@ -10393,6 +10400,10 @@
         return n.shape && n.shape.kind || null;
       },
       // a node's shape
+      lineKind: function(e) {
+        return e.arr.slice().sort().join(" ");
+      },
+      // a line's arrowheads, whichever end the file draws from
       sites: { ok: sitesOk2, on: sitesOn2, set: sitesSet2, full: function() {
         return null;
       }, typed: function() {
@@ -21096,6 +21107,18 @@
     });
     window.m2EditNodeItems = function() {
       var it = nodeItems(), h = rclick && on && V.current === map ? hit(rclick) : null, i = h && h.n != null && h.p == null ? h.n : -1;
+      if (h && h.e != null && h.p == null && edges2[h.e] && !ownMenus.some(function(f) {
+        return f(rclick);
+      })) {
+        var lk = shared.F.lineKind(edges2[h.e]);
+        it = it || [];
+        it.tail = (lk == null ? [] : [["Select all of this kind", function() {
+          selectLines(lk);
+        }]]).concat(h.glyph ? [] : [["Select all lines", function() {
+          selectLines(null);
+        }]]);
+        return it;
+      }
       if (i < 0 || svOn() && svAt(rclick) || kindKey(i) == null || asSpace(i)) return it;
       it = it || [];
       it.tail = [["Select all of this kind", function() {
@@ -21117,6 +21140,19 @@
     });
     shared.selP = [];
     shared.selE = [];
+    shared.part = null;
+    shared.svSel = null;
+    ownDo("clear");
+    paint();
+  }
+  function selectLines(key) {
+    shared.selE = edges2.map(function(e, k) {
+      return key == null || shared.F.lineKind(e) === key ? k : -1;
+    }).filter(function(k) {
+      return k >= 0;
+    });
+    shared.selN = [];
+    shared.selP = [];
     shared.part = null;
     shared.svSel = null;
     ownDo("clear");
@@ -23493,7 +23529,7 @@
     }
     var ks = propEdges();
     if (ks.length) {
-      linesShow(ks, all);
+      linesShow(all);
       rxMany(all);
       return;
     }
@@ -24265,19 +24301,24 @@
     });
   }
   var linesMemo;
+  function bentOf(ks) {
+    return bendsOn() ? ks.filter(function(k) {
+      return lineBendable(k) && hasBends(k);
+    }) : [];
+  }
   function hundredths(v) {
     return String(Math.round(v * 100) / 100);
   }
-  function linesVals(ks) {
-    var pl = lineFmt().line, key = ks.map(function(k) {
+  function linesVals(sel2) {
+    var pl = lineFmt().line, key = sel2.map(function(k) {
       return edges2[k] && edges2[k].id;
     }).join("\0") + "" + (shared.F.beside() || shared.text) + "" + bendsOn();
     if (linesMemo && linesMemo[0] === key) return linesMemo[1];
-    var ok = ks.every(function(k) {
+    var ks = sel2.filter(function(k) {
       return edges2[k] && edges2[k].path && (!pl.colour || pl.colour(k) != null);
     }), vals = null;
-    if (ok) {
-      var bent = bendsOn() && ks.every(lineBendable) ? ks.filter(hasBends) : [], cards = pl.count ? ks.map(function(k) {
+    if (ks.length > 1) {
+      var bent = bentOf(ks), cards = pl.count ? ks.map(function(k) {
         return pl.count(k);
       }) : null;
       var port = function(a) {
@@ -24303,6 +24344,7 @@
         tx: port("tx"),
         ty: port("ty")
       };
+      vals.ks = ks;
       if (!EROWS.some(function(r) {
         return vals[r[0]];
       })) vals = null;
@@ -24318,7 +24360,8 @@
   function propEdges() {
     var f = lineFmt();
     if (!f || !f.line || shared.selE.length < 2 || shared.selN.length || shared.selP.length || shared.svSel || propRx()) return [];
-    return linesVals(shared.selE) ? shared.selE.slice() : [];
+    var vals = linesVals(shared.selE);
+    return vals ? vals.ks.slice() : [];
   }
   var bothMemo;
   function bothNow() {
@@ -24373,8 +24416,8 @@
     }
     return o;
   }
-  function linesShow(ks, all) {
-    var vals = linesVals(ks);
+  function linesShow(all) {
+    var vals = linesVals(shared.selE);
     props.hidden = false;
     [".m2-ed-pnode", ".m2-ed-pdef", ".m2-ed-pall", ".m2-ed-pstd", ".m2-ed-plall"].forEach(function(c) {
       props.querySelector(c).hidden = true;
@@ -24427,7 +24470,7 @@
     }
     if (key === "bend") {
       f.blur();
-      var bent = ks.filter(hasBends).map(function(k) {
+      var bent = bentOf(ks).map(function(k) {
         return edges2[k].id;
       });
       if (!bendsOn() || !kindOf2(f.value) || !linesKind(bent, kindOf2(f.value))) propsShow(true);
@@ -25567,6 +25610,7 @@
         ["Right click on empty space", "Remove all bend points, Snap map to grid, Repack all complexes, Standard sizes (SBGN-ML: proteins 40 high and every kind at its standard size and font, complexes repacked, the view kept); Save changes while the changes are in this browser only", "all"],
         ["Right click on empty space, Replace with SBGN glyphs", "turns the CellDesigner-only shapes (receptor, ion channel, truncated protein, ion, drug) into SBGN glyphs, one undo step", "CellDesigner"],
         ["Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click", "a line\u2019s bends drawn sharp, rounded or curved, offered once it has bend points; the right click acts on the lines selected with it; Apply to all lines gives every line its bends and width (a straight line its width)", "SBGN-ML, GraphML"],
+        ["Right click on a line: Select all of this kind, or Select all lines", "every line of its kind (a stimulation, a consumption), or every line of the map; then Properties, or a right click on one of them, changes them all in one step", "all"],
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
         ["Right click on a node of a selection: Make a circle (experimental)", "the loop among the selected nodes put on a circle (the one with the most of them; none when two tie; lit on the map while the pointer is on the item): molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes. With Process on its line ticked too: every member at its own angle, each process turned with the circle, any number of processes", "SBGN-ML, GraphML"],

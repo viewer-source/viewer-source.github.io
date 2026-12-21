@@ -267,6 +267,7 @@ sbml-files.js	4	-	{data}/test-maps/sbml/R-HSA-70326.sbml {data}/test-maps/sbml/b
 sbml-live.js	8	-	
 sbml-turn-live.js	4	-	{base} '' {data}
 select-kind.js	9	-	
+select-lines.js	8	-	--data={data}
 shift-select.js	10	-	
 side-scroll.js	1	-	{base}
 sign-in-hand.js	2	3	

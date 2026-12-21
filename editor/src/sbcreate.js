@@ -15,7 +15,7 @@ import { liveOff, sizeOff } from './live.js';
     function __run1() {   // run at start, in order (__start)
     TAGS = /^(tag|terminal)$/;   // a tag's rows: Label, Font size, Width, Height, Fill colour, Border colour, Border width, Orientation (a terminal's shown, set by its side)
     sbRxSeen = [null, null];
-    sbCountMemo = [null, null, null];   // [line id, text, its cardinality]: read once per line and text (Properties runs with every paint)
+    sbCountMemo = [null, {}];   // [text, every line's cardinality by id]: read once per text (Properties runs with every paint)
     antMemo = [null, {}];   // a process's or gate's antennas, read once per text (sbAnts)
     iconMemo = [null, null, null];   // an icon's look (sbIconOf)
     cardMemo = [null, null];   // [text, the cardinalities' boxes by line id] (cardAll)
@@ -368,17 +368,15 @@ import { liveOff, sizeOff } from './live.js';
       return commit(t2, { name: 'identifiers changed', ids: [id], sel: [id], selE: [] });
     }
     function sbCount(k) {
-      var id = edges2[k].id;
-      if (sbCountMemo[0] !== id || sbCountMemo[1] !== shared.text) { var c; try { c = sbJs.countOf(shared.text, id); } catch (e) { c = undefined; } sbCountMemo = [id, shared.text, c]; }
-      return sbCountMemo[2];
+      if (sbCountMemo[0] !== shared.text) { var c; try { c = sbJs.countsOf(shared.text); } catch (e) { c = {}; } sbCountMemo = [shared.text, c]; }
+      return sbCountMemo[1][edges2[k].id];
     }
     function sbEdgeEl(k) { var el = edges2[k].path.parentNode; while (el && el.localName !== 'edge') el = el.parentNode; return el; }
     function sbLineColour(k) { return sbJs.lineOf(sbEdgeEl(k)) || '#000000'; }
     function sbLineSet(k, c) { return sbLineTo(k, sbJs.recolour(shared.text, edges2[k].id, c)); }   // c '#rrggbb', null for black (yEd's default, no colour written); false when nothing changed
     function sbLineWidth(k, w) { return sbLineTo(k, sbJs.rewidth(shared.text, edges2[k].id, w)); }   // w 1 the default
     function sbLinesSet(ks, key, v) {   // one undo step, the lines selected again
-      var ids = ks.map(function (k) { return edges2[k].id; }), t2 = key === 'ewid' ? sbJs.rewidth(shared.text, ids, v) : shared.text;
-      if (key !== 'ewid') ids.forEach(function (id) { t2 = key === 'ecol' ? sbJs.recolour(t2, id, v) : sbJs.recount(t2, id, v); });
+      var ids = ks.map(function (k) { return edges2[k].id; }), t2 = (key === 'ewid' ? sbJs.rewidth : key === 'ecol' ? sbJs.recolour : sbJs.recount)(shared.text, ids, v);
       return commit(t2, { name: 'line look', ids: ids, then: function () { shared.selE = []; edges2.forEach(function (q, j) { if (ids.indexOf(q.id) >= 0) shared.selE.push(j); }); } });
     }
     function sbLineTo(k, t2) {   // the line's text changed: one undo step, the line selected again

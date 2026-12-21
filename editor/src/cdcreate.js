@@ -930,8 +930,8 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
     }   // a modifier's types, each its own sign
     function cdRxItems(rid) {   // a reaction's other types: a process's among the three; reduced notation (a modulation) by Change identity
       var ab = cdMk.about(shared.cd.now, rid), set = cdMk.PROCESS.indexOf(ab.type) >= 0 ? CD_RX : null;
-      if (cdMk.REDUCED.indexOf(ab.type) >= 0) return cdRxTail(cdModIdentity(CD_RED, ab.type, function (k) { cdApply(function (t) { return cdMk.reactionType(t, rid, k); }, [], [rid]); }), ab.type);
-      if (ab.reversible === null) return cdRxTail(null, ab.type);   // no other type offered: Select all of this kind alone
+      if (cdMk.REDUCED.indexOf(ab.type) >= 0) return cdModIdentity(CD_RED, ab.type, function (k) { cdApply(function (t) { return cdMk.reactionType(t, rid, k); }, [], [rid]); });
+      if (ab.reversible === null) return null;   // no other type offered
       // its other types by Change identity (core.js kindWindow), as a species' and a modifier's; then reversible or not
       var out = set ? [['Change identity', subItem(function (r, done) {
         return kindWindow(r, set.map(function (q) { return { name: q[1], own: q[0] === ab.type, go: function () { cdApply(function (t) { return cdMk.reactionType(t, rid, q[0]); }, [], [rid]); } }; }), done);
@@ -939,20 +939,19 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
       var all = cdRxAll(), rids = all && all.some(function (q) { return q.rid === rid; }) ? all.map(function (q) { return q.rid; }) : null;   // a reaction among several selected: all of them, one step
       out.push([ab.reversible ? 'Make irreversible' : 'Make reversible', function () { if (rids) PF_CD.rx.setAll(rids, !ab.reversible); else cdReversible(rid, !ab.reversible); }]);
       out.late = true;   // rarely used: after the common items, above Delete
-      return cdRxTail(out, ab.type);
-    }
-    // Select all of this kind over a reaction (its square or a main line), as over a process on SBGN-ML maps: every
-    // reaction of its type selected by its main lines (each lit whole), so Properties sets them together
-    function cdRxTail(out, type) {
-      out = out || []; out.late = true;
-      out.tail = [['Select all of this kind', function () {
-        var same = {}, sel = [], re = /<reaction\b[^>]*?\sid="([^"]+)"(?:(?!<\/reaction>)[\s\S])*?<celldesigner:reactionType>([^<]+)</g, m;   // every reaction's type in one pass over the file
-        while ((m = re.exec(shared.cd.now))) if (m[2].trim() === type) same[m[1]] = true;
-        edges2.forEach(function (q, k) { var r = /^(.*)\|(a|b)$/.exec(q.id); if (r && same[r[1]]) sel.push(k); });
-        shared.selE = sel; shared.selN = []; shared.selP = []; shared.part = null; shared.svSel = null; ownDo('clear');
-        paint();
-      }]];
       return out;
+    }
+    // a line's kind, what Select all of this kind goes by (create.js selectLines): a gate's input; a main line, its
+    // reaction's type (its square goes with its first main line); an added reactant or product; a modifier or a gate's
+    // line out, its modifier type. A reduced stimulation is one kind whichever way the file writes it, as Change identity
+    // shows it
+    function cdLineKind(e) {
+      var m = e.id.match(/^(.*)\|(a|b|[rpmi])(\d*)$/), A = cdMk && m && cdAbout(m[1]), kind = null;
+      if (!A) return null;
+      if (e.t != null && cdRole(e.t) === 'gate') return 'gate input';
+      if (e.s != null && cdRole(e.s) === 'gate') { var g = nodes2[e.s].id.match(/\|g(\d+)$/), G = g ? A.gates[+g[1]] : A.gate; kind = G ? G.out : null; }
+      else kind = m[2] === 'r' ? 'added reactant' : m[2] === 'p' ? 'added product' : m[2] === 'm' ? A.mods[+m[3]] : A.type;
+      return kind === 'REDUCED_PHYSICAL_STIMULATION' ? 'POSITIVE_INFLUENCE' : kind;
     }
     // reversible or not (cd_make.reversible; about() null where a reaction may not be): also the Reversible tick box in
     // Properties, for one reaction selected (its lines or its square, nothing else); true when written
@@ -1653,8 +1652,8 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
     function cdMember(i) { var n = nodes2[i]; return n.up != null && nodes2[n.up].shape.kind === 'Complex'; }   // a complex's member (a complex inside one too)
     function cdProp(i) { return cdSpecies(i) || cdMember(i) || nodes2[i].comp || (cdRole(i) === 'epn' && nodes2[i].shape.kind === 'Complex'); }   // what Properties and resizing are for: a species, a member (its complex growing round it), a complex, a compartment
     function cdLinesSet(ks, key, v) {   // one undo step, as cdLineTo for each line
-      var ids = ks.map(function (k) { return edges2[k].id; }), keep = [];
-      ids.forEach(function (id) { var r = /\|[mrp]\d+$/.test(id) ? id : id.replace(/\|[^|]*$/, ''); if (keep.indexOf(r) < 0) keep.push(r); });
+      var ids = ks.map(function (k) { return edges2[k].id; }), keep = shared.selE.map(function (k) { return edges2[k].id; });   // all that is selected stays so, a line with no Properties (a gate's input) too
+      ids.concat(keep).forEach(function (id) { var o = id.replace(/\|[ab]$/, function (x) { return x === '|a' ? '|b' : '|a'; }); [id, o].forEach(function (x) { if (keep.indexOf(x) < 0) keep.push(x); }); });   // and a reaction's other half
       return cdApply(function (t) {
         ids.forEach(function (id) { t = key === 'ecol' ? cdMk.recolourLine(t, id, v || '#000000') : key === 'ewid' ? cdMk.rewidthLine(t, id, v) : cdMk.restoich(t, id, v); });
         return t;
@@ -2599,4 +2598,4 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run20b(); __run21(); __run22(); __run23(); __run24(); __run25(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); __run63(); __run64(); __run33(); __run65(); }   // the part's statements, in their order
-    export { CD_DEF_KEY, cdBreaks, cdSitesOk, cdSitesOn, cdSitesSet, CD_GATE, cdBgItems, cdCardDown, cdCheck, cdClick, cdClsOf, cdDeleteItem, cdDragGate, cdFeat, cdFill, cdFront, cdGateMarks, cdGateOf, cdGhost, cdHow, cdInfo, cdItems, cdKind, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMake, cdMoveSays, cdNameDown, cdNameOf, cdOnLine, cdOverMarks, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen, PF_CD };
+    export { CD_DEF_KEY, cdBreaks, cdSitesOk, cdSitesOn, cdSitesSet, CD_GATE, cdBgItems, cdCardDown, cdCheck, cdClick, cdClsOf, cdDeleteItem, cdDragGate, cdFeat, cdFill, cdFront, cdGateMarks, cdGateOf, cdGhost, cdHow, cdInfo, cdItems, cdKind, cdLineAt, cdLineKind, cdLink, cdLinkMarks, cdLiveEnds, cdMake, cdMoveSays, cdNameDown, cdNameOf, cdOnLine, cdOverMarks, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen, PF_CD };

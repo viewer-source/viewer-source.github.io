@@ -524,18 +524,25 @@
   }
   //   countOf(g, id) -> the number on the line (its cardinality: '' for none), undefined for a line that takes none
   //   recount(g, id, v) -> g with the line's number v ('' or null: none)
-  function countOf(t, id, opt) {
-    var G = gml(t, opt), e = G.edge[id];
-    if (!e || !fluxE(G, e)) return undefined;
-    var l = edgeLab(e.el);
-    return l ? countText(ownText(l)) : '';
+  //   countsOf(g) -> { line id: countOf's answer } for every line that takes a number, in one parse
+  function countOf(t, id, opt) { return countsOf(t, opt)[id]; }
+  function countsOf(t, opt) {
+    var G = gml(t, opt), o = {};
+    Object.keys(G.edge).forEach(function (id) {
+      var e = G.edge[id], l;
+      if (fluxE(G, e)) { l = edgeLab(e.el); o[id] = l ? countText(ownText(l)) : ''; }
+    });
+    return o;
   }
-  function recount(t, id, v, opt) {
-    var G = gml(t, opt), e = G.edge[id], want = countText(v);
-    if (!e || !fluxE(G, e)) return t;
-    var T = new Tags(t, G.doc), l = edgeLab(e.el);
-    countSet(T, G, e, want === '1' ? null : want, l ? labPos(l) : null);
-    return T.text();
+  function recount(t, id, v, opt) {   // id: one line, or a list of them, one parse
+    var G = gml(t, opt), want = countText(v), T = null;
+    (Array.isArray(id) ? id : [id]).forEach(function (k) {
+      var e = G.edge[k], l;
+      if (!e || !fluxE(G, e)) return;
+      l = edgeLab(e.el);
+      countSet(T = T || new Tags(t, G.doc), G, e, want === '1' ? null : want, l ? labPos(l) : null);
+    });
+    return T ? T.text() : t;
   }
   //   countsAt(g) -> { line id: { line (entity to process), text, pos, box } } of every line with a cardinality
   //   countMove(g, id, pos) -> g with the cardinality at pos (null: the middle)
@@ -2639,12 +2646,10 @@
     return o;
   }
   //   recolour(g, id, c) -> g with the edge's colour set to c (#RRGGBB, null for black)
-  function recolour(t, id, c, opt) {
-    var G = gml(t, opt), e = G.edge[id];
-    if (!e) return t;
-    var T = new Tags(t, G.doc);
-    setLine(T, e.el, c);
-    return T.text();
+  function recolour(t, id, c, opt) {   // id: one line, or a list of them, one parse
+    var G = gml(t, opt), T = null;
+    (Array.isArray(id) ? id : [id]).forEach(function (k) { var e = G.edge[k]; if (e) setLine(T = T || new Tags(t, G.doc), e.el, c); });
+    return T ? T.text() : t;
   }
   //   rewidth(g, id, w) -> g with the edge's width set to w (1 the default)
   function rewidth(t, id, w, opt) {   // id: one edge, or a list of them (Apply to all lines), one parse
@@ -5775,7 +5780,7 @@
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,
-              countOf: countOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesState: sitesState, siteOf: siteOf, sitesOut: sitesOut, graphmlSites: graphmlSites, graphmlSitesState: graphmlSitesState, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
+              countOf: countOf, countsOf: countsOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesState: sitesState, siteOf: siteOf, sitesOut: sitesOut, graphmlSites: graphmlSites, graphmlSitesState: graphmlSitesState, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
   // the changes that add, change or take away state variables, then every state variable at the map's width (svFit):
   // an icon at its file's size (an SBGN-ML map's, opt.file) is not at the map's width, so svFit leaves it. A draft read over an older GraphML ends with its icons as the reader draws the
   // file (iconsBack); the editor takes them so after a change to them (editor/src/sbgn.js iconsSettle)

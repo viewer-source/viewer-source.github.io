@@ -74,6 +74,8 @@ export var shared = {};
 //              for the others
 //   kind(n)    a node's kind, for Select all of this kind: SBGN-ML its class (a multimer as its plain kind), CellDesigner
 //              its species class or compartment, GraphML its shape; null when it has none
+//   lineKind(e)  a line's kind, for the same item on a line: SBGN-ML its arc's class, CellDesigner its reaction's or
+//              modifier's type, GraphML its arrowheads; null when it has none
 //   nameable(id)  the file can take a name for this node (setName; Name by members greyed when not)
 //   ownName(id, shown)  a name the format keeps its own way (CellDesigner: in its file; shown: as drawn); none: the GraphML label
 //   rename(id, v)  a name written the format's own way (CellDesigner); none: create.js's, the label through the engine
