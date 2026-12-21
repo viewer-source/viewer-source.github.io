@@ -154,7 +154,12 @@
     return out;
   }
   function centre(A) { return [A.box[0] + A.box[2] / 2, A.box[1] + A.box[3] / 2]; }
-  function rspan(t, rid) { var s = span(t, '<reaction(?=\\s)[^>]*\\sid="' + q(rid) + '"'); if (!s) fail('No reaction ' + rid + ' on the map.'); return s; }
+  // a reaction by its id, else by the metaid of one with no id (SBML requires an id; read so as cd_edit's rxid reads it)
+  function rspan(t, rid) {
+    var s = span(t, '<reaction(?=\\s)[^>]*\\sid="' + q(rid) + '"') || span(t, '<reaction(?=\\s)(?![^>]*\\sid=")[^>]*\\smetaid="' + q(rid) + '"');
+    if (!s) fail('No reaction ' + rid + ' on the map.');
+    return s;
+  }
   function isReaction(t, id) { return !!span(t, '<reaction(?=\\s)[^>]*\\sid="' + q(id) + '"'); }
   function isGate(m) { return /^BOOLEAN_LOGIC_GATE_/.test(at(m.tag, 'type')); }
   function parts(t, rid) {   // a reaction's participants as its text has them, each { sp, tag }
@@ -884,7 +889,7 @@
     });
     // only the reactions whose text names a removed alias
     var named = new RegExp('["\',>](?:' + Array.from(S).map(q).join('|') + ')["\',<]'), rids = [], i = 0, o;
-    while ((o = t.indexOf('<reaction ', i)) >= 0) { var e = t.indexOf('</reaction>', o); if (named.test(t.slice(o, e))) rids.push(at(head(t, [o]), 'id')); i = e; }
+    while ((o = t.indexOf('<reaction ', i)) >= 0) { var e = t.indexOf('</reaction>', o); if (named.test(t.slice(o, e))) rids.push(at(head(t, [o]), 'id') || at(head(t, [o]), 'metaid')); i = e; }
     rids.forEach(function (rid) {
       var R = parts(t, rid), al = function (p) { return at(p.tag, 'alias'); };
       if (R.type === 'BOOLEAN_LOGIC_GATE' && !R.bp.map(al).some(S.has, S)) {

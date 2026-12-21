@@ -3,7 +3,7 @@
 // unitText): a red macromolecule with a blue name, its state variable and unit drawn red with blue text, their fill
 // white; a white name on a dark fill gives black text in a black-bordered unit (CaMKII); an orange border with a black
 // name keeps black text (nAChR); a white name in a pale yellow border, black text; an orange name and border (2 to 1), orange text;
-// an activity's unit the same.   node tests/sv-colours.js
+// an activity's unit the same; a state variable with a style of its own in the file keeps it.   node tests/sv-colours.js
 var fs = require('fs'), path = require('path'), V = path.join(__dirname, '..') + '/';
 var { DOMParser } = require(V + 'node_modules/@xmldom/xmldom');
 var read = require(V + 'renderers/converter/sbgnml_read.js'), Y = require(V + 'renderers/yrender/yrender.js');
@@ -26,12 +26,12 @@ var pd = map('process description',
 var s = svg(pd);
 var texts = function (word) { return (s.match(new RegExp('<text[^>]*>' + word + '</text>', 'g')) || []); };
 ok('the name drawn blue', texts('RAF').some(function (x) { return /fill="#0000cc"/i.test(x); }), texts('RAF').join(' '));
-ok('state variable text blue', texts('P').some(function (x) { return /fill="#0000cc"/i.test(x); }), texts('P').join(' '));
+ok('state variable text blue', texts('P@S').some(function (x) { return /fill="#0000cc"/i.test(x); }), texts('P@S').join(' '));   // drawn value@variable
 ok('unit text blue', texts('mt:prot').some(function (x) { return /fill="#0000cc"/i.test(x); }), texts('mt:prot').join(' '));
 var red = (s.match(/<path[^>]*stroke="#cc0000"[^>]*>/gi) || []).length;
 ok('glyph, state variable and unit outlines red (at least 3 for RAF, 1 for MEK)', red >= 4, red + ' red outlines');
 ok('the fill of state variables stays white, never the border colour', !/fill="#cc0000"/i.test(s));
-ok('a state variable styled on its own in the file follows its glyph too (the reader keeps no colour of theirs)', !/#00aa00/i.test(s));
+ok('a state variable styled on its own in the file keeps its own outline (an icon\'s own look, iconProps)', /<path[^>]*stroke="#00aa00"/i.test(s));
 var af = map('activity flow',
   '<glyph id="c" class="biological activity"><label text="ERK"/><glyph id="cu" class="unit of information"><label text="mt:prot"/><entity name="macromolecule"/><bbox x="130" y="92" w="34" h="14"/></glyph><bbox x="100" y="100" w="80" h="40"/></glyph>',
   '<render:style id="s1" idList="c"><render:g fill="white" stroke="red" stroke-width="2" font-color="blue"/></render:style>');

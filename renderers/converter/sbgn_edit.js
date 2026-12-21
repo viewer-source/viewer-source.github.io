@@ -333,7 +333,7 @@
       var au = cls === 'biological activity' ? fileUnit(g.el) : null;   // an activity: its unit
       if (!G.node[id]) {
         var bind = /^(association|dissociation)$/.test(cls);   // a binding glyph (pasted from another map): a process, its class kept as the converter keeps it (the node property SBGN class)
-        var base = au != null ? actCls(au) : cls === 'perturbation' ? 'perturbing agent' : cls === 'terminal' ? 'tag' : bind ? 'process' : cls.replace(/ multimer$/, ''), dk = au != null ? cls : base;   // AF's perturbation: yEd's perturbing agent; a terminal: a tag
+        var base = au != null ? actCls(au) : cls === 'perturbation' ? 'perturbing agent' : cls === 'empty set' ? 'source and sink' : cls === 'terminal' ? 'tag' : bind ? 'process' : cls.replace(/ multimer$/, ''), dk = au != null ? cls : base;   // AF's perturbation: yEd's perturbing agent; PD L1 V2's empty set: the source and sink; a terminal: a tag
         if (cls === 'terminal' && g.el.parentNode.getAttribute('class') !== 'submap') return;
         if (!MAKE[base] || (g.el.parentNode.localName !== 'map' && !inCx(g.el) && cls !== 'terminal') || perf[id]) return;   // a member of a complex: made beside it, then nested (nestG)
         St = St || styles(S); D = D || {}; D[dk] = D[dk] || defaults(t, opt, dk);
@@ -1718,6 +1718,7 @@
       return '<node id="' + esc(o.id) + '" yfiles.foldertype="group"><data key="ng">\n        <y:ProxyAutoBoundsNode>\n          <y:Realizers active="0">\n            <y:GroupNode>\n' +
         '              <y:Geometry height="' + repr(h) + '" width="' + repr(w) + '" x="' + repr(o.box[0]) + '" y="' + repr(o.box[1]) + '"/>\n              ' + fill + '\n              ' + border + '\n' +
         '              ' + inner((w - b[0]) / 2, 0, b[0], b[1], fs, ' hasText="' + (o.label ? 'true' : 'false') + '"') + '\n' +
+        (svs || []).map(function (q) { return '              ' + iconLabel(q[0], q[1], w, h, q[2], q[3]) + '\n'; }).join('') +   // its units of information (a compartment pasted or read with one)
         '              <y:Shape type="roundrectangle"/>\n              <y:State autoResize="false" closed="false" closedHeight="80.0" closedWidth="80.0" innerGraphDisplayEnabled="false"/>\n' +
         '              <y:Insets bottom="15" bottomF="15.0" left="15" leftF="15.0" right="15" rightF="15.0" top="15" topF="15.0"/>\n' +
         '              <y:BorderInsets bottom="0" bottomF="0.0" left="0" leftF="0.0" right="0" rightF="0.0" top="0" topF="0.0"/>\n            </y:GroupNode>\n            <y:GroupNode>\n' +
@@ -1812,6 +1813,7 @@
   // the node labels that show it with it, centres kept: what the converter gives the file saved, so the editor draws it
   // as it will read back (a state variable added, changed or taken away can change every one's width)
   function svFit(t, opt) {
+    if (fileOf(opt)) return t;   // an SBGN-ML map's icons: each at the box its file gives it (the reader keeps it), never refitted
     var shared = function (q) { return Math.abs(q.size[1] - 18 * (F(q.font) || 10) / 10) < 1e-6; };   // at the map's width: 18 high at its font
     var G = gml(t, opt), R = G.R = resources(G), texts = [], users = {};
     G.ids.forEach(function (id) {
@@ -2313,7 +2315,7 @@
       list.forEach(function (e, k) { var o = eff(k); if (small == null && o.font != null) small = o.font; if (sw == null && o.width != null && o.width !== 1) sw = o.width; });
       list.forEach(function (e, k) {
         if (set[k] || !gl[k]) return;
-        var o = own[k], fill = o.fill && o.fill.indexOf('>') < 0 ? o.fill : null;
+        var o = own[k], fill = o.fill ? flat(o.fill) : null;   // a gradient: its middle colour, as the reader fills an icon
         var rd = { fill: fill || '#FFFFFF', line: o.line || '#000000', text: o.text || '#000000', font: o.font != null ? o.font : small != null ? small : 10, width: o.width != null ? o.width : sw != null ? sw : 1 };
         if (!sameLook(rd, gl[k])) { set[k] = 1; changed = true; }
       });
@@ -5774,18 +5776,24 @@
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,
               countOf: countOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesState: sitesState, siteOf: siteOf, sitesOut: sitesOut, graphmlSites: graphmlSites, graphmlSitesState: graphmlSitesState, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
-  // the changes that add, change or take away state variables, and a draft read over an older GraphML, then every
-  // state variable at the map's width (svFit): an icon at its file's size (an SBGN-ML map's, opt.file) is not at the
-  // map's width, so svFit leaves it. A draft read over an older GraphML ends with its icons as the reader draws the
+  // the changes that add, change or take away state variables, then every state variable at the map's width (svFit):
+  // an icon at its file's size (an SBGN-ML map's, opt.file) is not at the map's width, so svFit leaves it. A draft read over an older GraphML ends with its icons as the reader draws the
   // file (iconsBack); the editor takes them so after a change to them (editor/src/sbgn.js iconsSettle)
-  ['graphml', 'add', 'state', 'stateValue', 'stateDelete', 'remove', 'kind', 'graphmlSites'].forEach(function (n) {
+  ['add', 'state', 'stateValue', 'stateDelete', 'remove', 'kind', 'graphmlSites'].forEach(function (n) {
     var f = api[n];
     api[n] = function (t) {
-      var out = f.apply(null, arguments), opt = Array.prototype.filter.call(arguments, function (a) { return a && typeof a === 'object' && a.DOMParser; })[0];
+      var out = f.apply(null, arguments), opt = Array.prototype.filter.call(arguments, function (a) { return a && typeof a === 'object' && (a.DOMParser || a.file); })[0];
       return typeof out === 'string' && out !== t ? svFit(out, opt) : out;
     };
   });
+  // graphml: the icons as the reader draws the file whenever it reads it (each at the file's own size, which may be 18
+  // high without being the map's width), else every state variable at the map's width (svFit)
   var graphml1 = api.graphml;
-  api.graphml = function (t, base, opt) { return iconsBack(graphml1(t, base, opt), t, opt); };
+  api.graphml = function (t, base, opt) {
+    var g = graphml1(t, base, opt), R = root.sbgnml_read || (typeof module !== 'undefined' && module.exports && typeof require === 'function' ? require('./sbgnml_read.js') : null), gr = null;
+    if (typeof t === 'string' && R) try { gr = R.graphml(t, opt).text; } catch (e) { gr = null; }
+    if (gr == null) return typeof g === 'string' && g !== t ? svFit(g, opt) : g;
+    return /class\s*=\s*["'](?:state variable|unit of information)["']/.test(t) ? iconsFrom(g, gr, opt) : g;
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.sbgn_edit = api;
 })(typeof self !== 'undefined' ? self : this);
