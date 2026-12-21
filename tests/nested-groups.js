@@ -117,9 +117,9 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   ok('3b. a click on the name: open again, nothing moved', r3b.join('|') === r2b.join('|'), r3b.join(' | '));
   var sign = await page.$eval(G('Outer') + ' .m2-gx', function (a) { var c = getComputedStyle(a); return { tab: a.tabIndex, role: a.getAttribute('role'), cursor: c.cursor, radius: c.borderTopLeftRadius, wide: getComputedStyle(a, '::after').content }; });
   ok('3c. the arrow is a sign, not a button: no tab stop, no round spot, no wider place (the hand is the row\'s)', sign.tab === -1 && !sign.role && sign.radius === '0px' && (sign.wide === 'none' || sign.wide === 'normal'), JSON.stringify(sign));
-  await settle(page, 500); await page.focus(G('Outer')); await page.keyboard.press('ArrowLeft'); await wait();
+  await page.waitForTimeout(500); await page.focus(G('Outer')); await page.keyboard.press('ArrowLeft'); await wait();   // time must pass: a second press on a folder's name within 400 ms of the last counts as the same one (atlas-app.html, foldLast)
   ok('3c. ArrowLeft on the heading: closed, the heading keeps the focus', (await ours()).length === 1 && await page.evaluate(function () { var a = document.activeElement; return !!a && a.getAttribute('data-group') === 'Outer'; }));
-  await settle(page, 500); await page.click(G('Outer'), {}); await wait();
+  await page.waitForTimeout(500); await page.click(G('Outer'), {}); await wait();   // time must pass: a second press on a folder's name within 400 ms of the last counts as the same one (atlas-app.html, foldLast)
   ok('3c. a click on the name: open', (await ours()).length === r2b.length);
   var midOpen = async function () { return (await ours()).some(function (r) { return r.indexOf('G Outer/Mid/Deep') === 0; }); };
   await page.dblclick(G('Outer/Mid'), {}); await wait();

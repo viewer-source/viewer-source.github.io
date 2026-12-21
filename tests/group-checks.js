@@ -112,7 +112,7 @@ var SITE = 'CellDesigner samples';   // a site group of one map
   await page.click(G('Project'), { position: { x: 60, y: 8 } }); await wait(300);
   var s5 = await page.evaluate(function () { var lb = document.getElementById('m2-list'), lk = lb.querySelector('.m2-group.m2-on'); return { linked: lk ? lk.dataset.group : null, hash: location.hash }; });
   ok('5a. a click on the name: no heading lit, the map on screen kept (step 7)', !s5.linked && s5.hash === h5, l5 + ' -> ' + (await lit5()) + ' ' + JSON.stringify(s5));
-  await wait(500); await page.click(G('Project'), { position: { x: 60, y: 8 } }); await wait(500);   // a click opens or closes: back as it was, its maps in sight for 5b and 5c
+  await page.waitForTimeout(500); await page.click(G('Project'), { position: { x: 60, y: 8 } }); await wait(500);   // time must pass: a second press on a folder's name within 400 ms of the last counts as the same one (atlas-app.html, foldLast); a click opens or closes: back as it was, its maps in sight for 5b and 5c
   await menu(G('Project'), ['Delete folder']); await wait(2500);
   ok('5b. Delete folder: Project and Project/Sub emptied into Deleted', n5 === 2 && (await inProject()) === 0, n5 + ' ' + await page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.filter(function (x) { return /^Project/.test(x.getAttribute('data-group')); }).map(function (x) { return x.textContent; }).join(','); }) + ' editing ' + await page.evaluate(function () { return document.querySelector('.m2-editing') ? location.hash : 'no'; }));
   await undo();
@@ -125,7 +125,7 @@ var SITE = 'CellDesigner samples';   // a site group of one map
   await start(p2, {});
   var sh = function () { return p2.$eval('#m2-list .m2-group[data-group="' + SITE + '"]', function (x) { return x.classList.contains('m2-shut'); }); };
   var s0 = await sh();
-  await p2.click('#m2-list .m2-group[data-group="' + SITE + '"]', { position: { x: 80, y: 8 } }); await settle(p2, 500);
+  await p2.click('#m2-list .m2-group[data-group="' + SITE + '"]', { position: { x: 80, y: 8 } }); await p2.waitForTimeout(500);   // time must pass: a second press on a folder's name within 400 ms of the last counts as the same one (atlas-app.html, foldLast)
   var s1 = await sh();
   await p2.click('#m2-list .m2-group[data-group="' + SITE + '"]', { position: { x: 80, y: 8 } }); await settle(p2, 500);
   ok('6. no editor: a click on the name closes and opens the group', s1 !== s0 && (await sh()) === s0, s0 + ' ' + s1);

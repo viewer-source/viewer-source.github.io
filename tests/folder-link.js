@@ -86,7 +86,7 @@ function viewerHunks() {
   var was = s.hash, wasShut = s.shut, wasOn = s.onId;
   var order = function () { return page.$$eval('#m2-list .m2-group[data-group], #m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.group + ':' + (x.dataset.id || ''); }).join('|'); }); };
   var o7 = await order();
-  await page.click(head(P), { position: { x: 20, y: 8 } }); await settle(page, 1500);
+  await page.click(head(P), { position: { x: 20, y: 8 } }); await settle(page, 1500); await page.waitForTimeout(450);   // time must pass: a second press on a folder's name within 400 ms of the last counts as the same one (atlas-app.html, foldLast)
   s = await state();
   ok('7. one click on a folder\'s name: ' + (wasShut[P] ? 'opened' : 'closed') + ', the map and its row kept', s.shut[P] === !wasShut[P] && !s.linked && s.onId === wasOn && s.hash === was && !(await field()), s);
   await page.click(head(P), { position: { x: 20, y: 8 } }); await settle(page, 1500);
@@ -94,7 +94,7 @@ function viewerHunks() {
   await page.click(head(P), { position: { x: 20, y: 8 }, modifiers: ['Meta'] }); await settle(page, 800);
   await page.click(head(P), { position: { x: 20, y: 8 }, modifiers: ['Control'] }); await settle(page, 800);
   ok('7. a click with Cmd or Ctrl: nothing', (await state()).shut[P] === wasShut[P] && !(await state()).linked, await state());
-  await page.keyboard.press('Escape'); await settle(page, 300);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(450);   // time must pass: a second press on a folder's name within 400 ms of the last counts as the same one (atlas-app.html, foldLast)
   var sh0 = (await state()).shut[P];
   await page.dblclick(head(P), { position: { x: 20, y: 8 } }); await settle(page, 800);
   s = await state();

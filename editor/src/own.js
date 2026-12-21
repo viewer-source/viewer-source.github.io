@@ -174,7 +174,7 @@ import Places from '../../places.js';
         else end(true);   // a press elsewhere (a map) gets its click before the list is built again
       });
     }
-    // a group's name: Rename group, a second click on its name a moment after the first, or a new group (Add group, New group inside): made at
+    // a group's name: Rename group in its menu, or a new group (Add group, New group inside): made at
     // once as New group, last of the top level's folders (first inside the group right-clicked for New group inside), its name
     // then typed in place as a rename; a new group left empty or with Esc is not made; a name another group beside it
     // has is refused, and so is a slash (it would put the group inside another)

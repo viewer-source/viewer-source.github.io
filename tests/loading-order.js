@@ -87,7 +87,7 @@ function tier(u) {
     console.log('-- A first visit, nothing done for 15 s' + (slow ? ', slowed' : ', not slowed'));
     A = await open(slow); page = A.page;
     await page.waitForFunction(function () { return window.__shown != null; }, null, { timeout: 30000 }).catch(function () {});
-    await settle(page, 15000);
+    await page.waitForTimeout(15000);   // time must pass: a reader doing nothing for 15 s is what is measured
     s = await page.evaluate(function () { return { shown: window.__shown, edit: window.__editTab, lt: window.__lt, cur: document.getElementById('m2-title').textContent }; });
     reqs = A.reqs.slice().sort(function (x, y) { return x.at - y.at; });
     after = s.lt.filter(function (x) { return x[0] >= s.shown && x[0] < 15000; }); longest = after.reduce(function (a, x) { return Math.max(a, x[1]); }, 0);
@@ -123,7 +123,7 @@ function tier(u) {
   console.log('-- B the next map clicked 3 s after the first view');
   var B = await open(!fast); page = B.page;
   await page.waitForFunction(function () { return window.__shown != null; }, null, { timeout: 30000 }).catch(function () {});
-  await settle(page, 3000);
+  await page.waitForTimeout(3000);   // time must pass: the next map clicked 3 s after the first view
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   var dt = await page.evaluate(function () {
     var rows = Array.from(document.querySelectorAll('#m2-list .m2-map')).filter(function (r) { return r.offsetParent; });
@@ -146,7 +146,7 @@ function tier(u) {
   console.log('-- C Edit pressed 5 s after the first view');
   var C = await open(!fast); page = C.page;
   await page.waitForFunction(function () { return window.__shown != null; }, null, { timeout: 30000 }).catch(function () {});
-  await settle(page, 5000);
+  await page.waitForTimeout(5000);   // time must pass: Edit pressed 5 s after
   var tab = await page.$('#m2-rail .m2-ri[data-win="edit"]');
   var visible = tab && await tab.isVisible();
   ok('5 the Edit tab there at 5 s', !!visible);
