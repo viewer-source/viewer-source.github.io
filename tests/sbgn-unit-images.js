@@ -29,12 +29,20 @@ ok(drawnKeys(sa).join(' ') === La.map(function (q) { return q.id; }).sort().join
 ok(!/stroke-dasharray/.test(sa), 'APP: no fragment part drawn');
 ok(se.write(app, ga, opt) === app, 'APP: written unchanged, the file stable');
 
-var own = La.filter(function (q) {   // each picture file drawn from its own unit: its viewBox is that unit's box, 1.5 wider on every side
-  var f = path.join(here, 'maps', q.href.replace(/\.png$/, '.svg')), v = /viewBox="([^"]+)"/.exec(fs.readFileSync(f, 'utf8'))[1].split(' ').map(Number);
-  var b = new RegExp('<glyph id="' + q.unit + '"[\\s\\S]*?<bbox x="([^"]+)" y="([^"]+)"').exec(app);
-  return Math.abs(v[0] + 1.5 - b[1]) < 0.01 && Math.abs(v[1] + 1.5 - b[2]) < 0.01;
+['sample-lloret-app-breakdown-images', 'proposal-images-app-breakdown'].forEach(function (name) {
+  var text = fs.readFileSync(path.join(here, 'maps', name + '.sbgn'), 'utf8'), L = se.imagesOf(text, opt), widths = {};
+  var own = L.filter(function (q) {   // each picture file drawn from its own unit, at its size: its viewBox is that unit's box, so nothing is stretched
+    var svg = fs.readFileSync(path.join(here, 'maps', q.href.replace(/\.png$/, '.svg')), 'utf8'), v = /viewBox="([^"]+)"/.exec(svg)[1].split(' ').map(Number);
+    var b = new RegExp('<glyph id="' + q.unit + '"[\\s\\S]*?<bbox x="([^"]+)" y="([^"]+)" w="([^"]+)" h="([^"]+)"').exec(text);
+    (svg.match(/stroke-width="[^"]+"/g) || []).forEach(function (w) { widths[Number(w.slice(14, -1)).toFixed(2)] = 1; });
+    return b && v.every(function (x, i) { return Math.abs(x - b[i + 1]) < 0.01; });
+  });
+  ok(own.length === 6, name + ': each picture made from its own unit, at its size (' + own.map(function (q) { return q.unit; }) + ')');
+  // the plain units' border as wide as the pictures'
+  var looks = (RB.graphml(text).match(/>#[0-9A-Fa-f]{6,8} #[0-9A-Fa-f]{6,8} [\d.-]+</g) || []);
+  looks.forEach(function (l) { var w = Number(l.slice(1, -1).split(' ')[2]); widths[isFinite(w) ? w.toFixed(2) : 'the activity\'s'] = 1; });
+  ok(looks.length >= 11 && Object.keys(widths).join() === '1.17', name + ': plain units and pictures with one border width (' + looks.length + ' looks; ' + Object.keys(widths) + ')');
 });
-ok(own.length === 6, 'APP: each picture made from its own unit (' + own.map(function (q) { return q.unit; }) + ')');
 
 // 2. a Process Description map: every state variable and unit
 var pd = fs.readFileSync(path.join(here, 'maps/colour-glycolysis-sbgn.sbgn'), 'utf8'), ids = [], re = /<glyph class="(?:state variable|unit of information)" id="([^"]+)"/g, m;
@@ -61,7 +69,7 @@ ok(se.setImage(se.setImage(pd, [ids[0]], 'glyphs/x.png', opt), [ids[0]], null, o
 var src = es.buildSync({ entryPoints: [path.join(here, 'editor', 'src', 'minerva.js')], bundle: true, format: 'cjs', write: false }).outputFiles[0].text;
 var mod = { exports: {} }; new Function('module', 'exports', src)(mod, mod.exports); var M = mod.exports;
 var plan = M.packPlan([{ path: 'app.xml', text: app, title: 'APP breakdown' }]);
-ok(plan.length === 6 && plan.every(function (p) { return /^glyphs\/app-fragment-/.test(p.name) && p.box && Math.abs(p.box[0] / p.box[1] - 40 / 12) < 0.01; }), 'packs: six images named at their units\' boxes (' + JSON.stringify(plan.map(function (p) { return [p.name, p.box]; })) + ')');
+ok(plan.length === 6 && plan.every(function (p) { return /^glyphs\/app-fragment-/.test(p.name) && p.box && Math.abs(p.box[0] / p.box[1] - 43 / 15) < 0.01; }), 'packs: six images named at their units\' boxes (' + JSON.stringify(plan.map(function (p) { return [p.name, p.box]; })) + ')');
 
 // 6. the build
 var tmpG = path.join(require('os').tmpdir(), 'unit-images-' + process.pid + '.graphml'); fs.writeFileSync(tmpG, ga);
