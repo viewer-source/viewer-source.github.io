@@ -2754,6 +2754,9 @@
   function isSb(t) {
     return /<([\w.-]+:)?sbgn[\s>]/.test(t.slice(0, 3e3));
   }
+  function onSbgnml() {
+    return !!shared.sb && isSb(shared.sb.base || "");
+  }
   function isSbml(t) {
     t = t || "";
     return /<sbml[\s>]/.test(t.slice(0, 3e3)) && !cdDrawing(t);
@@ -3232,7 +3235,7 @@
     return !!(V.notation && V.notation.val.sitesShown);
   }
   function sitesOk() {
-    return !!shared.sb && !!sbJs && !!sbJs.sitesState && isSb(shared.sb.base || "");
+    return onSbgnml() && !!sbJs && !!sbJs.sitesState;
   }
   function sitesOn() {
     if (!sitesOk()) return false;
@@ -3305,7 +3308,7 @@
     return out;
   }
   function stdItems() {
-    return full() && sitesOk() && sbJs.standardSizes ? [["Standard sizes", stdSizes]] : [];
+    return full() && onSbgnml() && sbJs && sbJs.standardSizes ? [["Standard sizes", stdSizes]] : [];
   }
   function stdSizes() {
     var sb = shared.sb, s = srcEd(), m0 = V.current, r;
@@ -3385,16 +3388,12 @@
       // empty map space's items of its own (core.js m2EditMapItems): Standard sizes
       ports: sbNow,
       // the file whose ports give a process's in and out sides (sbgn_edit revSides), for Put on line as for Make reversible
-      beads: function() {
-        return !!shared.sb && isSb(shared.sb.base || "");
-      },
+      beads: onSbgnml,
       turns: function() {
         return !shared.sb || !isSbml(shared.sb.base || "");
       },
       // Turn process: not on an SBML layout, whose reader takes no port where a line meets a reaction, so a turn could not be saved   // a process put on its line (Process on its line, experimental; core.js m2EditTurn), kept in its glyph's extension (sbgn_edit beadsOut); not an SBML layout's
-      bends: function() {
-        return !!shared.sb && isSb(shared.sb.base || "");
-      },
+      bends: onSbgnml,
       // a line's bends, kept in the arc's extension (sbgn_edit bendsOut); not an SBML layout's
       reads: viaGraphml,
       entry: sbMap,
@@ -3614,7 +3613,7 @@
     return e;
   }
   function sbO() {
-    return shared.sb && isSb(shared.sb.base || "") ? { file: true } : void 0;
+    return onSbgnml() ? { file: true } : void 0;
   }
 
   // editor/src/sbcreate.js

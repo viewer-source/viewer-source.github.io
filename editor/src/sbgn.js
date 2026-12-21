@@ -33,6 +33,7 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
     }
     function madeHere(t) { return new RegExp('<map\\s[^>]*id="' + NEW_ID + '"').test(t.slice(0, 3000)); }
     function isSb(t) { return /<([\w.-]+:)?sbgn[\s>]/.test(t.slice(0, 3000)); }
+    function onSbgnml() { return !!shared.sb && isSb(shared.sb.base || ''); }   // the map open is an SBGN-ML file (not an SBML layout)
     // an SBML file, edited the same way, layout only, through renderers/converter/sbml_edit.js (the map's entry has
     // layoutOnly), read by renderers/converter/sbml_read.js (sbOwn: a model with no layout refused with its words); an
     // <sbml> root that names CellDesigner anywhere is CellDesigner's (celldesigner.js isCd), whatever layout it also
@@ -367,7 +368,7 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
     // choice: one undo step. A site typed on a map that hides them is kept hidden
     var sitesMemo;   // [file, its sites, its choices]
     function sitesNew() { return !!(V.notation && V.notation.val.sitesShown); }   // Settings, Notation, New maps: Sites shown
-    function sitesOk() { return !!shared.sb && !!sbJs && !!sbJs.sitesState && isSb(shared.sb.base || ''); }
+    function sitesOk() { return onSbgnml() && !!sbJs && !!sbJs.sitesState; }
     function sitesOn() {
       if (!sitesOk()) return false;
       var s = srcEd();
@@ -406,7 +407,7 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
       L.forEach(function (i, a) { var b = boxOf(i); L.slice(a + 1).forEach(function (j) { if (!under(i, j) && !under(j, i) && overlap(b, boxOf(j))) out[[nodes2[i].id, nodes2[j].id].sort().join(' ')] = 1; }); });
       return out;
     }
-    function stdItems() { return full() && sitesOk() && sbJs.standardSizes ? [['Standard sizes', stdSizes]] : []; }
+    function stdItems() { return full() && onSbgnml() && sbJs && sbJs.standardSizes ? [['Standard sizes', stdSizes]] : []; }
     function stdSizes() {
       var sb = shared.sb, s = srcEd(), m0 = V.current, r;
       try { r = sbJs.standardSizes(s); } catch (err) { warn('Not changed (' + (err && err.message || err) + ').'); return Promise.resolve(false); }
@@ -434,9 +435,9 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
       return { name: 'sb', load: yr, engineCd: false, now: sbFile, nowEd: sbNow, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, sbgnLook: true, stacks: true, insets: true, get fileType() { return shared.sb && isSbml(shared.sb.base) ? { description: 'SBML', accept: { 'application/xml': ['.sbml', '.xml'] } } : { description: 'SBGN-ML', accept: { 'application/xml': ['.sbgn', '.nwt'] } }; }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
         mapItems: stdItems,   // empty map space's items of its own (core.js m2EditMapItems): Standard sizes
         ports: sbNow,   // the file whose ports give a process's in and out sides (sbgn_edit revSides), for Put on line as for Make reversible
-        beads: function () { return !!shared.sb && isSb(shared.sb.base || ''); },
+        beads: onSbgnml,
         turns: function () { return !shared.sb || !isSbml(shared.sb.base || ''); },   // Turn process: not on an SBML layout, whose reader takes no port where a line meets a reaction, so a turn could not be saved   // a process put on its line (Process on its line, experimental; core.js m2EditTurn), kept in its glyph's extension (sbgn_edit beadsOut); not an SBML layout's
-        bends: function () { return !!shared.sb && isSb(shared.sb.base || ''); },   // a line's bends, kept in the arc's extension (sbgn_edit bendsOut); not an SBML layout's
+        bends: onSbgnml,   // a line's bends, kept in the arc's extension (sbgn_edit bendsOut); not an SBML layout's
         reads: viaGraphml, entry: sbMap,   // an SBML file with a layout too, edited the same way
         base: { keep: function () { return shared.sb ? shared.sb.base : null; }, put: function (b) { if (shared.sb) shared.sb.base = b; } },   // the SBGN-ML file the GraphML was read from (sbKind may read it again)
         // an undo step keeps the file too, as a paste changes it (sbcreate.js sbClipIn)
@@ -543,5 +544,5 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
     }
     // what sbgn_edit is given on an SBGN-ML map: its new state variables and units made at the box the file will hold
     // (opt.file), where a GraphML map's take the map's shared size
-    function sbO() { return shared.sb && isSb(shared.sb.base || '') ? { file: true } : undefined; }
+    function sbO() { return onSbgnml() ? { file: true } : undefined; }
     export { sbImages, sbImagesNow, sbUpAuto, GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbFormat, sbClasses, sbOwnKind, sbOwnEntry, sbO };
