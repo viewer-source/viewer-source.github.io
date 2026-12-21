@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1" xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1" level="3" version="1" layout:required="false" qual:required="true">
+  <model id="sbml_sbml_qual_influences_drawn_transitions">
+    <notes>
+      <body xmlns="http://www.w3.org/1999/xhtml">
+        <p>Test file sbml-sbml-qual-influences-drawn-transitions: are SBML-qual influences drawn as the file draws them (positive, negative, unknown, with bends) and transitions with no drawing drawn straight? (written by libSBML: the CaSQ files kept draw no transition)</p>
+      </body>
+    </notes>
+    <listOfCompartments>
+      <compartment id="default" constant="true"/>
+    </listOfCompartments>
+    <layout:listOfLayouts xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1">
+      <layout:layout layout:id="layout">
+        <layout:dimensions layout:width="1000" layout:height="800"/>
+        <layout:listOfTextGlyphs>
+          <layout:textGlyph layout:id="tg_A" layout:originOfText="A" layout:graphicalObject="gg_A">
+            <layout:boundingBox>
+              <layout:position layout:x="40" layout:y="40"/>
+              <layout:dimensions layout:width="100" layout:height="50"/>
+            </layout:boundingBox>
+          </layout:textGlyph>
+          <layout:textGlyph layout:id="tg_B" layout:originOfText="B" layout:graphicalObject="gg_B">
+            <layout:boundingBox>
+              <layout:position layout:x="40" layout:y="200"/>
+              <layout:dimensions layout:width="100" layout:height="50"/>
+            </layout:boundingBox>
+          </layout:textGlyph>
+          <layout:textGlyph layout:id="tg_C" layout:originOfText="C" layout:graphicalObject="gg_C">
+            <layout:boundingBox>
+              <layout:position layout:x="440" layout:y="120"/>
+              <layout:dimensions layout:width="100" layout:height="50"/>
+            </layout:boundingBox>
+          </layout:textGlyph>
+          <layout:textGlyph layout:id="tg_D" layout:originOfText="D" layout:graphicalObject="gg_D">
+            <layout:boundingBox>
+              <layout:position layout:x="440" layout:y="300"/>
+              <layout:dimensions layout:width="100" layout:height="50"/>
+            </layout:boundingBox>
+          </layout:textGlyph>
+          <layout:textGlyph layout:id="tg_E" layout:originOfText="E" layout:graphicalObject="gg_E">
+            <layout:boundingBox>
+              <layout:position layout:x="40" layout:y="360"/>
+              <layout:dimensions layout:width="100" layout:height="50"/>
+            </layout:boundingBox>
+          </layout:textGlyph>
+        </layout:listOfTextGlyphs>
+        <layout:listOfAdditionalGraphicalObjects>
+          <layout:generalGlyph layout:id="gg_A" layout:reference="A">
+            <layout:boundingBox>
+              <layout:position layout:x="40" layout:y="40"/>
+              <layout:dimensions layout:width="100" layout:height="50"/>
+            </layout:boundingBox>
+          </layout:generalGlyph>
+          <layout:generalGlyph layout:id="gg_B" layout:reference="B">
+            <layout:boundingBox>
+              <layout:position layout:x="40" layout:y="200"/>
+              <layout:dimensions layout:width="100" layout:height="50"/>
+            </layout:boundingBox>
+          </layout:generalGlyph>
+          <layout:generalGlyph layout:id="gg_C" layout:reference="C">
+            <layout:boundingBox>
+              <layout:position layout:x="440" layout:y="120"/>
+              <layout:dimensions layout:width="100" layout:height="50"/>
+            </layout:boundingBox>
+          </layout:generalGlyph>
+          <layout:generalGlyph layout:id="gg_D" layout:reference="D">
+            <layout:boundingBox>
+              <layout:position layout:x="440" layout:y="300"/>
+              <layout:dimensions layout:width="100" layout:height="50"/>
+            </layout:boundingBox>
+          </layout:generalGlyph>
+          <layout:generalGlyph layout:id="gg_E" layout:reference="E">
+            <layout:boundingBox>
+              <layout:position layout:x="40" layout:y="360"/>
+              <layout:dimensions layout:width="100" layout:height="50"/>
+            </layout:boundingBox>
+          </layout:generalGlyph>
+          <layout:generalGlyph layout:id="gg_t1" layout:reference="t1">
+            <layout:boundingBox>
+              <layout:position layout:x="0" layout:y="0"/>
+              <layout:dimensions layout:width="0" layout:height="0"/>
+            </layout:boundingBox>
+            <layout:listOfReferenceGlyphs>
+              <layout:referenceGlyph layout:id="ref_t1_0" layout:glyph="gg_A" layout:role="activator">
+                <layout:curve>
+                  <layout:listOfCurveSegments>
+                    <layout:curveSegment xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="LineSegment">
+                      <layout:start layout:x="90" layout:y="65"/>
+                      <layout:end layout:x="440" layout:y="145"/>
+                    </layout:curveSegment>
+                  </layout:listOfCurveSegments>
+                </layout:curve>
+              </layout:referenceGlyph>
+              <layout:referenceGlyph layout:id="ref_t1_1" layout:glyph="gg_B" layout:role="inhibitor">
+                <layout:curve>
+                  <layout:listOfCurveSegments>
+                    <layout:curveSegment xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="LineSegment">
+                      <layout:start layout:x="90" layout:y="225"/>
+                      <layout:end layout:x="440" layout:y="145"/>
+                    </layout:curveSegment>
+                  </layout:listOfCurveSegments>
+                </layout:curve>
+              </layout:referenceGlyph>
+            </layout:listOfReferenceGlyphs>
+          </layout:generalGlyph>
+          <layout:generalGlyph layout:id="gg_t2" layout:reference="t2">
+            <layout:boundingBox>
+              <layout:position layout:x="0" layout:y="0"/>
+              <layout:dimensions layout:width="0" layout:height="0"/>
+            </layout:boundingBox>
+            <layout:listOfReferenceGlyphs>
+              <layout:referenceGlyph layout:id="ref_t2_0" layout:glyph="gg_E" layout:role="modifier">
+                <layout:curve>
+                  <layout:listOfCurveSegments>
+                    <layout:curveSegment xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="LineSegment">
+                      <layout:start layout:x="90" layout:y="385"/>
+                      <layout:end layout:x="440" layout:y="325"/>
+                    </layout:curveSegment>
+                  </layout:listOfCurveSegments>
+                </layout:curve>
+              </layout:referenceGlyph>
+            </layout:listOfReferenceGlyphs>
+          </layout:generalGlyph>
+        </layout:listOfAdditionalGraphicalObjects>
+      </layout:layout>
+    </layout:listOfLayouts>
+    <qual:listOfQualitativeSpecies>
+      <qual:qualitativeSpecies qual:id="A" qual:compartment="default" qual:constant="false" qual:name="A" qual:maxLevel="1"/>
+      <qual:qualitativeSpecies qual:id="B" qual:compartment="default" qual:constant="false" qual:name="B" qual:maxLevel="1"/>
+      <qual:qualitativeSpecies qual:id="C" qual:compartment="default" qual:constant="false" qual:name="C" qual:maxLevel="1"/>
+      <qual:qualitativeSpecies qual:id="D" qual:compartment="default" qual:constant="false" qual:name="D" qual:maxLevel="1"/>
+      <qual:qualitativeSpecies qual:id="E" qual:compartment="default" qual:constant="false" qual:name="E" qual:maxLevel="1"/>
+    </qual:listOfQualitativeSpecies>
+    <qual:listOfTransitions>
+      <qual:transition qual:id="t1">
+        <qual:listOfInputs>
+          <qual:input qual:id="t1_in0" qual:qualitativeSpecies="A" qual:transitionEffect="none" qual:sign="positive"/>
+          <qual:input qual:id="t1_in1" qual:qualitativeSpecies="B" qual:transitionEffect="none" qual:sign="negative"/>
+        </qual:listOfInputs>
+        <qual:listOfOutputs>
+          <qual:output qual:id="t1_out" qual:qualitativeSpecies="C" qual:transitionEffect="assignmentLevel"/>
+        </qual:listOfOutputs>
+        <qual:listOfFunctionTerms>
+          <qual:defaultTerm qual:resultLevel="0"/>
+        </qual:listOfFunctionTerms>
+      </qual:transition>
+      <qual:transition qual:id="t2">
+        <qual:listOfInputs>
+          <qual:input qual:id="t2_in0" qual:qualitativeSpecies="E" qual:transitionEffect="none" qual:sign="unknown"/>
+        </qual:listOfInputs>
+        <qual:listOfOutputs>
+          <qual:output qual:id="t2_out" qual:qualitativeSpecies="D" qual:transitionEffect="assignmentLevel"/>
+        </qual:listOfOutputs>
+        <qual:listOfFunctionTerms>
+          <qual:defaultTerm qual:resultLevel="0"/>
+        </qual:listOfFunctionTerms>
+      </qual:transition>
+    </qual:listOfTransitions>
+  </model>
+</sbml>

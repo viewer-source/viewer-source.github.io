@@ -50,6 +50,7 @@ t 3 node tests/sbgn-overlap-end.js
 t 3 node tests/process-axis.js maps
 t 4 node tests/sbml-edit.js test-maps/sbml
 t 4 node tests/sbml-edit.js tests/sbml-cases
+t 4 node tests/sbml-read-cases.js
 t 4 node tests/sbgn-reconnect.js
 t 2 node tests/sbgn-create.js
 t 3 node tests/sbgn-connect.js

@@ -13,7 +13,7 @@
 // Needs sbgnml_read.js (loaded before it in a page; required under Node).
 (function (root) {
   'use strict';
-  var VERSION = '5627755';   // the converter's commit this reader last took a change from
+  var VERSION = 'aaeeefb';   // the converter's commit this reader last took a change from
   var SR = typeof module === 'object' && module.exports ? require('./sbgnml_read.js') : root.sbgnml_read;
   var P = SR.parts, colour = P.colour, urn = P.urn, keptLinks = P.keptLinks, pyFloat = P.pyFloat;
   var RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#', XMLNS = 'http://www.w3.org/2000/xmlns/';
@@ -384,13 +384,22 @@
         gates.add(attr(g, 'reference'));
       } else if (q !== null && box(g) !== null) activity(g, q, box(g));
     });
+    all(lay, 'textGlyph').forEach(function (t) {   // a free text glyph (a label of no glyph): its text alone, in its box
+      if (attr(t, 'graphicalObject')) return;
+      var i = attr(t, 'id'), b = box(t), o = attr(t, 'originOfText');
+      var e = [sp, comp, rx, qsp].filter(function (d) { return d.has(o); }).map(function (d) { return d.get(o); })[0] || null;
+      var v = attr(t, 'text') || (e ? name(e) : null);
+      if (b === null || !v) { skip(skipped, 'free text glyph without a box or text', i); return; }
+      nodes.set(i, node({ id: i, kind: 'Text', box: b, parent: inside(b), labels: [v] }));
+    });
     if (qsp.size) {
       var gone = []; qsp.forEach(function (e, i) { if (!acts.has(i) && !gates.has(i)) gone.push(i); });
       gone.forEach(function (i) { skip(skipped, 'qualitative species without a box', i); });
       var lined = qualLines(model, lay, nodes, arcs, glyphsOf);
+      all(lay, 'generalGlyph').forEach(function (g) { if (lined.has(attr(g, 'reference'))) placed.add(attr(g, 'id')); });   // drawn by its lines
       if (!(opt && opt.fileLines)) transitions(model, acts, arcs, skipped, lined);
     }
-    var any = false; nodes.forEach(function (n) { if (n.kind !== 'Compartment') any = true; });
+    var any = false; nodes.forEach(function (n) { if (n.kind !== 'Compartment' && n.kind !== 'Text') any = true; });
     if (!any) throw new Error('no species glyph in its layout: nothing to draw');
     var cx = []; nodes.forEach(function (n) { if (n.kind === 'Complex') cx.push(n); });
     nodes.forEach(function (n) {   // a glyph lying within a complex's box is its member (MINERVA draws members as species glyphs)
@@ -455,13 +464,14 @@
     var pick = function () { for (var j = 0; j < arguments.length; j++) if (truthy(arguments[j])) return arguments[j]; return {}; };
     nodes.forEach(function (n) {
       var st = pick(S.byId.get(n.id), S.byType.get(n.kind === 'Compartment' ? 'COMPARTMENTGLYPH' : /Process$/.test(n.kind) ? 'REACTIONGLYPH' : 'SPECIESGLYPH'), S.byType.get('ANY'));
+      if (n.kind === 'Text') return;   // a free text: no box drawn
       if (['Process', 'OmittedProcess', 'UncertainProcess', 'EmptySet'].indexOf(n.kind) < 0) n.fill = colour(has(st, 'fill') ? st.fill : null, defs);
       var c = colour(has(st, 'stroke') ? st.stroke : null, defs);   // the outline's colour, every glyph
       n.line = c !== null && c !== '#000000' ? c : null;
       if (n.kind === 'Compartment') n.weight = num(has(st, 'stroke-width') ? st['stroke-width'] : null);
     });
     all(lay, 'textGlyph').forEach(function (t) {   // a label's font size from its text glyph's style
-      var g = attr(t, 'graphicalObject'), st = pick(S.byId.get(attr(t, 'id')), S.byType.get('TEXTGLYPH'));
+      var g = attr(t, 'graphicalObject') || attr(t, 'id'), st = pick(S.byId.get(attr(t, 'id')), S.byType.get('TEXTGLYPH'));
       var f = num(has(st, 'font-size') ? st['font-size'] : null);
       if (nodes.has(g) && f) nodes.get(g).font = f;
       var tc = colour(has(st, 'text') ? st.text : null, defs);   // the name's colour, black left as the default

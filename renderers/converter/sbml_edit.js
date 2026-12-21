@@ -7,7 +7,7 @@
 //     version of the same file, moves apart): each node at its glyph's centre (a compartment at its box), each line's
 //     bend points the inner points of its curve; the rest of baseGraphml byte for byte. graphml(s, conv(s)) is conv(s).
 //   write(sbmlText, graphmlText, opt) -> sbmlText with the places of graphmlText: only the numbers that change (a
-//     glyph's position, a compartment's size, a text glyph with its glyph, a reaction's curve with its process, a line's
+//     glyph's position, a compartment's size, a text glyph with its glyph (a free one by itself), a reaction's curve with its process, a line's
 //     ends with what they join and its bend points), the rest byte for byte, so other tools open it as before. A reaction
 //     the file gives no place (drawn amid its species) gets one, as a point, once it is drawn elsewhere; where its glyph
 //     has no box at all, a box of 0 by 0 is put in for it.
@@ -156,7 +156,7 @@
     // nodes: each glyph by its centre's move; a compartment by its box
     Object.keys(L.by).forEach(function (id) {
       var g = L.by[id], k = ln(g), nb = G.nodes[id];
-      if (!nb || k === 'textGlyph' || k === 'speciesReferenceGlyph') return;
+      if (!nb || (k === 'textGlyph' && av(g, 'graphicalObject')) || k === 'speciesReferenceGlyph') return;   // a free text glyph moves as a glyph
       var c = placeOf(g, L.by), e = boxEl(g);
       if (k === 'compartmentGlyph') {
         var b = box(g);

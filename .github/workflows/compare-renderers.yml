@@ -148,7 +148,9 @@ jobs:
         uses: actions/setup-node@v4
         with: {node-version: '22'}
       - if: env.HAS_TOKEN == 'true'
-        run: node tests/test-files/run.js .forge/test-files --json=test-files.json
+        run: npm ci
+      - if: env.HAS_TOKEN == 'true'   # the end of a block: every file drawn without a window, the large maps too
+        run: node tests/test-files/run.js .forge/test-files --draw --large --json=test-files.json
       - if: env.HAS_TOKEN == 'true' && always()
         uses: actions/upload-artifact@v4
         with: {name: test-files, path: test-files.json, if-no-files-found: ignore}

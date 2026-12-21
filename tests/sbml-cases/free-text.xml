@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1" level="3" version="1" layout:required="false">
+  <model id="sbml_text_glyph_label">
+    <notes>
+      <body xmlns="http://www.w3.org/1999/xhtml">
+        <p>Test file sbml-text-glyph-label: is a text glyph drawn as a species&apos; name, and a free text glyph (a label of no glyph) drawn, edited and saved back?</p>
+      </body>
+    </notes>
+    <listOfCompartments>
+      <compartment id="default" spatialDimensions="3" size="1" constant="true"/>
+    </listOfCompartments>
+    <listOfSpecies>
+      <species sboTerm="SBO:0000245" id="s1" name="named by its text glyph" compartment="default" initialAmount="0" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+    </listOfSpecies>
+    <layout:listOfLayouts xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1">
+      <layout:layout layout:id="layout">
+        <layout:dimensions layout:width="1000" layout:height="800"/>
+        <layout:listOfSpeciesGlyphs>
+          <layout:speciesGlyph layout:id="sg_s1" layout:species="s1">
+            <layout:boundingBox>
+              <layout:position layout:x="40" layout:y="40"/>
+              <layout:dimensions layout:width="160" layout:height="60"/>
+            </layout:boundingBox>
+          </layout:speciesGlyph>
+        </layout:listOfSpeciesGlyphs>
+        <layout:listOfTextGlyphs>
+          <layout:textGlyph layout:id="tg_s1" layout:text="the text glyph&apos;s text" layout:graphicalObject="sg_s1">
+            <layout:boundingBox>
+              <layout:position layout:x="40" layout:y="40"/>
+              <layout:dimensions layout:width="160" layout:height="60"/>
+            </layout:boundingBox>
+          </layout:textGlyph>
+          <layout:textGlyph layout:id="tg_free" layout:text="a free label">
+            <layout:boundingBox>
+              <layout:position layout:x="300" layout:y="60"/>
+              <layout:dimensions layout:width="160" layout:height="30"/>
+            </layout:boundingBox>
+          </layout:textGlyph>
+        </layout:listOfTextGlyphs>
+      </layout:layout>
+    </layout:listOfLayouts>
+  </model>
+</sbml>
