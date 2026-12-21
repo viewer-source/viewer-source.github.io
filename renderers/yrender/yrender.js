@@ -655,7 +655,7 @@
     var o = { fill: hex.test(p[0] || '') ? p[0] : null, line: hex.test(p[1] || '') ? p[1] : null, width: isFinite(w) && w > 0 ? w : null };
     return o.fill || o.line || o.width ? o : null;
   }
-  function actUnit(unit, cx, cy, txt, b, stroke, aux, boxes, size, look, part, ic, im) {   // im: its image ([address, key]) in place of its outline, a part's too   // ic: its icon's text label, drawn in its own font size, colour and lines
+  function actUnit(unit, cx, cy, txt, b, stroke, aux, boxes, size, look, ic, im) {   // im: its image ([address, key]) in place of its outline   // ic: its icon's text label, drawn in its own font size, colour and lines
     var B = actUnitBox(b, unit, txt);
     if (!B) return '';
     if (size) { B[2] = size[0]; B[3] = size[1]; }
@@ -668,37 +668,10 @@
     var lk = actLook(look), sk = stroke ? [stroke[0], FROM_SBGN ? SV(stroke[1]) : stroke[1]] : ['#000000', 1];   // drawn as its own look gives, else white in the activity's outline
     if (lk && lk.line) sk = [lk.line, sk[1]];
     if (lk && lk.width) sk = [sk[0], lk.width];
-    var pt = unitPart(part), body = im ? iconImg(im, B[0], B[1], B[2], B[3]) : pt ? partSvg(c, B, pt, lk && lk.fill ? lk.fill : '#FFFFFF', sk) : shapeSvg(c, lk && lk.fill ? lk.fill : '#FFFFFF', sk, 'white');
+    var body = im ? iconImg(im, B[0], B[1], B[2], B[3]) : shapeSvg(c, lk && lk.fill ? lk.fill : '#FFFFFF', sk, 'white');
     if (ic) return body + textLines(ic.lab, B[0], B[1], B[2], B[3], ic.where, 'white', 'center', isBlack(get(ic.lab, 'textColor') || '#000000') ? (FROM_SBGN ? PARENT_TEXT : '#000000') : null);
     return body + (t ? '<text x="' + num(B[0] + B[2] / 2) + '" y="' + num(B[1] + (B[3] - F[1] * size) / 2 + F[0] * size) +
       '" text-anchor="middle" font-family="' + F[2] + '" font-size="' + num(size) + '"' + paintText + ' stroke="none" xml:space="preserve">' + esc(t) + '</text>' : '');
-  }
-
-  // a fragment of a molecule (experimental, beyond SBGN): the whole unit light grey with a dashed outline, the stretch
-  // from a to b (fractions of its width) in the unit's fill and outline, cut by lines slanted down to the right; no cut at 0 or 1
-  var PART_REST = '#EEEEEE', PART_DASH = '#9E9E9E';
-  function unitPart(v) {
-    var p = String(v || '').trim().split(/\s+/).map(Number);
-    return p.length === 2 && p.every(isFinite) && p[0] >= 0 && p[1] <= 1 && p[0] < p[1] && (p[0] > 0 || p[1] < 1) ? p : null;
-  }
-  function clipHalf(pts, f) {   // the points of a convex polygon where f >= 0 (Sutherland-Hodgman, one edge)
-    var out = [];
-    pts.forEach(function (p, i) {
-      var q = pts[(i + 1) % pts.length], fp = f(p), fq = f(q);
-      if (fp >= 0) out.push(p);
-      if ((fp >= 0) !== (fq >= 0)) { var t = fp / (fp - fq); out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]); }
-    });
-    return out;
-  }
-  function partSvg(c, B, pt, fill, sk) {
-    var slant = 0.5, my = B[1] + B[3] / 2, pts = polygon(c);
-    var cut = function (t, side) { var X = B[0] + t * B[2]; return function (p) { return side * ((p[0] - X) - (p[1] - my) * slant); }; };
-    if (pt[0] > 0) pts = clipHalf(pts, cut(pt[0], 1));
-    if (pt[1] < 1) pts = clipHalf(pts, cut(pt[1], -1));
-    var s = shapeSvg(c, PART_REST, null, 'white') + '<path d="' + d(c) + '" fill="none"' + ink('stroke', PART_DASH) + ' stroke-width="' + num(Math.max(0.5, sk[1] * 0.5)) + '" stroke-dasharray="' + num(B[3] * 0.25) + ' ' + num(B[3] * 0.15) + '"/>';
-    if (pts.length < 3) return s;
-    var pc = pts.map(function (p, i) { return [i ? 'L' : 'M', p[0], p[1]]; }).concat([['Z']]);
-    return s + shapeSvg(pc, fill, [sk[0], Math.max(0.5, sk[1] * 0.5)], 'white');
   }
 
   function YMap(doc, opt) {
@@ -1047,7 +1020,7 @@
     var fs = checkFillBorder(r, where), fill = fs[0], stroke = fs[1];
     var rl = role(r.localName, k, fill);
     if (!fill && (ROLES || (FROM_SBGN && r.localName === 'GenericNode' && k !== 'Compartment'))) fill = '#FFFFFF';   // a glyph of an SBGN-ML file with no fill white, a compartment transparent; a yEd GraphML node as yEd draws it
-    var sc = this.sbgnClass(node), act = ACTS && sc === 'biological activity' && ACT_KINDS.has(k) ? { unit: this.prop(node, 'SBGN unit'), at: this.prop(node, 'SBGN unit at'), look: this.prop(node, 'SBGN unit look'), part: this.prop(node, 'SBGN unit part') } : null;
+    var sc = this.sbgnClass(node), act = ACTS && sc === 'biological activity' && ACT_KINDS.has(k) ? { unit: this.prop(node, 'SBGN unit'), at: this.prop(node, 'SBGN unit at'), look: this.prop(node, 'SBGN unit look') } : null;
     var ok = act ? 'rectangle' : FROM_SBGN && r.localName === 'GroupNode' && k === 'roundrectangle' ? SBGN_COMPARTMENT : k;   // the outline drawn: an SBGN-ML compartment's rounder corner
     var outlines = [outline(ok, x, y, w, h, props)];
     var im = k !== 'Process' && k !== 'Operator' ? this.img(nid) : null;   // an image in place of its outline (images in rules.md)
@@ -1101,7 +1074,7 @@
         var ils = kids(rg, Y, 'NodeLabel').filter(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false'; });
         var ig = kid(rg, Y, 'Geometry'), iw = pyFloat(get(ig, 'width')), ih = pyFloat(get(ig, 'height')), ifs = checkFillBorder(rg, where);
         var ilk = (ifs[0] && ifs[0].indexOf('>') < 0 ? color(ifs[0])[0] : '-') + ' ' + (ifs[1] && !isBlack(ifs[1][0]) ? color(ifs[1][0])[0] : '-') + ' ' + (ifs[1] && ifs[1][1] > 0 && ifs[1][1] !== 1 ? ifs[1][1] : '-');   // its own look: black and a width of 1 none (the activity's)
-        s += actUnit(act.unit, ax + lw / 2, ay + lh / 2, ils.map(itertext).join(''), [x, y, w, h], stroke, aux, self.boxes, iw > 0 && ih > 0 ? [iw, ih] : null, ilk, act.part, ils[0] ? { lab: ils[0], where: where } : null, icImg(nid + '#u0'));
+        s += actUnit(act.unit, ax + lw / 2, ay + lh / 2, ils.map(itertext).join(''), [x, y, w, h], stroke, aux, self.boxes, iw > 0 && ih > 0 ? [iw, ih] : null, ilk, ils[0] ? { lab: ils[0], where: where } : null, icImg(nid + '#u0'));
         return;
       }
       if (get(lab, 'iconData')) s += iconSvg(has(self.res, get(lab, 'iconData')) ? self.res[get(lab, 'iconData')] : null, lab, ax, ay, lw, lh, where, aux, function () { return icImg(icKey.get(lab)); });
@@ -1115,7 +1088,7 @@
     if (act && !act.done) {   // a unit with no text: where the file had it (SBGN unit at, its centre on the box), else the editor's place
       var at = act.at.split(/\s+/).map(Number), c0 = (at.length === 2 || at.length === 4) && at.every(isFinite) ? [x + w / 2 + at[0] * w, y + h / 2 + at[1] * h] : null;
       if (c0 && at.length === 4 && at[2] > 0 && at[3] > 0) c0.push(at[2] * w, at[3] * h);   // the file's size, where kept
-      s += actUnit(act.unit, c0 ? c0[0] : null, c0 ? c0[1] : null, '', [x, y, w, h], stroke, aux, this.boxes, c0 && c0.length === 4 ? c0.slice(2) : null, act.look, act.part, null, icImg(nid + '#u0'));
+      s += actUnit(act.unit, c0 ? c0[0] : null, c0 ? c0[1] : null, '', [x, y, w, h], stroke, aux, this.boxes, c0 && c0.length === 4 ? c0.slice(2) : null, act.look, null, icImg(nid + '#u0'));
     }
     var url = this.link(node);
     if (url) s = '<a xlink:href="' + esc(url) + '" target="_blank">' + s + '</a>';

@@ -25,7 +25,7 @@ var RB = require('./lib/readback.js'), yr = require(path.join(here, 'renderers/y
 var DP = require('@xmldom/xmldom').DOMParser, opt = { DOMParser: DP, file: true };
 var data = here;   // maps and test-maps: the site data linked beside the viewer for tests
 var args = process.argv.slice(2), files = [];
-(args.length ? args : [path.join(data, 'maps/sample-lloret-app-breakdown.sbgn'), path.join(data, 'test-maps/sbgn-ml/af'), path.join(data, 'maps/sbgn-ml/af')]).forEach(function walk(p) {
+(args.length ? args : [path.join(data, 'maps/sample-lloret-app-breakdown-images.sbgn'), path.join(data, 'test-maps/sbgn-ml/af'), path.join(data, 'maps/sbgn-ml/af')]).forEach(function walk(p) {
   var st; try { st = fs.statSync(p); } catch (e) { return; }
   if (st.isDirectory()) fs.readdirSync(p).sort().forEach(function (f) { walk(path.join(p, f)); });
   else if (/\.(sbgn|nwt)$/.test(p)) files.push(p);

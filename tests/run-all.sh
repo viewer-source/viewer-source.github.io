@@ -90,7 +90,6 @@ t 6 node tests/sbgn-tags.js
 t 6 node tests/sv-icon-number.js
 t 6 node tests/cd-rate-laws.js
 # run by no list until 21 December 2026 (heaps.tsv, C1 of the test files): windowless, green then, each a few seconds but bead-outline (about 2.5 min)
-t 5 node tests/af-unit-part.js
 t 5 node tests/antenna-turned.js .
 t 5 node tests/bead-outline.js .
 t 5 node tests/cd-antisense.js
