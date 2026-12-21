@@ -64,11 +64,15 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
     ok('4. extensions shown: ··· in the extension\'s place, the name unchanged', op === '1' && Math.abs(w1.name - w0.name) < 0.5, JSON.stringify([w0, w1, op]));
   }
   var h6 = await heads(page);
-  ok('6. extensions shown: every folder\'s heading but a group of links has its ···, every arrow at the row\'s end', h6.length > 0 && h6.every(function (h) { return h.dots === !h.link && h.gap === h6[0].gap && h.gap < 8; }), JSON.stringify(h6.filter(function (h) { return h.dots !== !h.link || h.gap !== h6[0].gap || h.gap <= 20; }).slice(0, 3)));
+  ok('6. extensions shown: every folder\'s heading but a group of links has its ···, every arrow just before the ··· column, all in one line', h6.length > 0 && h6.every(function (h) { return h.dots === !h.link && h.gap === h6[0].gap && h.gap >= 24 && h.gap <= 34 && h.pad === 54; }), JSON.stringify(h6.slice(0, 4)));
   var gx = await page.$('#m2-list .m2-group.m2-has-more[data-group] .m2-gx');
   if (gx) { await gx.scrollIntoViewIfNeeded(); var gb = await gx.boundingBox(); await page.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2); await page.waitForTimeout(200); }
+  var hv0 = gx && await page.evaluate(function (a) { var g = a.closest('.m2-group'); return { dots: getComputedStyle(g.querySelector(':scope > .m2-more')).opacity, arrow: getComputedStyle(a).visibility }; }, gx);
+  ok('6. the pointer on a heading\'s arrow: the arrow stays, no ··· yet', !!hv0 && hv0.dots === '0' && hv0.arrow === 'visible', JSON.stringify(hv0));
+  var mo = gx && await page.evaluateHandle(function (a) { return a.closest('.m2-group').querySelector(':scope > .m2-more'); }, gx);
+  if (mo) { var mb = await mo.boundingBox(); await page.mouse.move(mb.x + mb.width / 2, mb.y + mb.height / 2); await page.waitForTimeout(200); }
   var hv = gx && await page.evaluate(function (a) { var g = a.closest('.m2-group'); return { dots: getComputedStyle(g.querySelector(':scope > .m2-more')).opacity, arrow: getComputedStyle(a).visibility }; }, gx);
-  ok('6. the pointer on a heading\'s arrow: its ··· there, the arrow hidden', !!hv && hv.dots === '1' && hv.arrow === 'hidden', JSON.stringify(hv));
+  ok('6. the pointer at the row\'s end: its ··· there, the arrow still in place', !!hv && hv.dots === '1' && hv.arrow === 'visible', JSON.stringify(hv));
   ok('no script error', errs.length === 0, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');

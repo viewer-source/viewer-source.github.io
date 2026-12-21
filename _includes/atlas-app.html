@@ -791,13 +791,11 @@ page, so its styles keep the base they were made on).
   /* open / closed sign at the right end of a group name: chevrons. For filled
      triangles use instead: open url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 12 12%22%3E%3Cpath d=%22M1.5 3.5h9L6 9z%22 fill=%22%23888%22/%3E%3C/svg%3E'),
      closed url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 12 12%22%3E%3Cpath d=%22M3.5 1.5v9L9 6z%22 fill=%22%23888%22/%3E%3C/svg%3E') */
-  .m2-group .m2-gx { position: absolute; right: 4px; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 12px; }
+  .m2-group .m2-gx { position: absolute; right: 4px; top: 50%; width: 20px; height: 20px; margin-top: -10px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 12px; }
   .m2-bin-line { border-top: 1px solid var(--m2-line); margin: 10px 0 0; }
   .m2-binned .m2-when { margin-left: 6px; font-size: 12px; opacity: .7; }   /* a deleted map looks as any other, chosen too: only its date lighter */
   .m2-group.m2-shut .m2-gx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4 2l4 4-4 4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-  /* the arrow: the only place a heading opens or closes (where the Edit tab is, a click on the name selects nothing), a light square under the pointer */
-  .m2-group .m2-gx:hover, .m2-group .m2-gx:focus-visible { background-color: rgba(0, 0, 0, .08); outline: none; }   /* a round spot behind the arrow, as a list's open and close button commonly has */
-  .m2-group .m2-gx::after { content: ''; position: absolute; inset: -4px -5px; }   /* the place a click takes the arrow: about 30 by 28 px around its 20 px circle */
+  /* the arrow is a sign of open or closed, not a button: a click anywhere on the row opens or closes it, so no spot, hand or wider place of its own */
   .m2-drug { width: 16px; height: 16px; margin-left: 5px; vertical-align: -3px; }
 {% include atlas-tags.css %}
   .m2-item.m2-sub { margin-left: calc(18px - var(--m2-row-pad) + var(--m2-lv, 0) * 12px); width: calc(100% - 18px + var(--m2-row-pad) - var(--m2-lv, 0) * 12px); }   /* a map's name stays 19 px in, whatever the padding: the lit row grows outwards */
@@ -813,7 +811,7 @@ page, so its styles keep the base they were made on).
   .m2-hit .m2-fx ~ .m2-n, .m2-hit:has(.m2-fx) .m2-n { margin-left: 0; }   /* the count after the extension, at the right */
   /* the row's ··· button: the row's right-click menu by a click. On a map in the extension's place (the extension kept in
      the row, unseen, so nothing moves); a map with no extension shown has none, its menu by the right-click alone; on a
-     group after the arrow. Shown only with the pointer on that spot (below). The dots alone, no spot and no hover text */
+     group at the row's end, after the arrow. Shown only with the pointer on that spot (below). The dots alone, no spot and no hover text */
   .m2-more { display: inline-block; flex: none; width: 20px; height: 20px; cursor: pointer; visibility: hidden; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='%2380868b'%3E%3Ccircle cx='5' cy='10' r='1.5'/%3E%3Ccircle cx='10' cy='10' r='1.5'/%3E%3Ccircle cx='15' cy='10' r='1.5'/%3E%3C/g%3E%3C/svg%3E") center no-repeat; }
   .m2-on .m2-more { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='5' cy='10' r='1.5'/%3E%3Ccircle cx='10' cy='10' r='1.5'/%3E%3Ccircle cx='15' cy='10' r='1.5'/%3E%3C/g%3E%3C/svg%3E"); }
   .m2-more:focus-visible { outline: none; }   /* the dots alone: no spot under the pointer or while its menu is open */
@@ -822,17 +820,17 @@ page, so its styles keep the base they were made on).
   .m2-map.m2-more-open .m2-more, .m2-map .m2-more:focus-visible { visibility: visible; }
   .m2-map.m2-more-open .m2-fx { color: transparent; }
   .m2-group > .m2-more { position: absolute; right: 4px; top: 50%; margin-top: -10px; }
-  .m2-group.m2-has-more, .m2-group.m2-dots-col { padding-right: 28px; }   /* the arrow at the row's end, the ··· in its place under the pointer: the name cut before them, never moving under the pointer */
-  .m2-group.m2-more-open > .m2-gx, .m2-group:has(> .m2-more:focus-visible) > .m2-gx { visibility: hidden; }   /* the ··· in the arrow's place: one at a time */
+  /* with the ··· column (extensions shown): the arrow fixed just before it and never hidden, the ··· at the row's end only under the pointer, as a map's on its extension; a group of links (no ···) keeps its arrow in the same place. The name cut before both, never moving under the pointer */
+  .m2-group.m2-has-more > .m2-gx, .m2-group.m2-dots-col > .m2-gx { right: 30px; }
+  .m2-group.m2-has-more, .m2-group.m2-dots-col { padding-right: 54px; }
   .m2-group.m2-more-open > .m2-more, .m2-group > .m2-more:focus-visible { visibility: visible; }
   /* with a mouse or trackpad the dots show only under the pointer, not on the whole row: on a map in the extension's
-     place (the extension gives way), on a group after the arrow; hidden again once the pointer leaves the
+     place (the extension gives way), on a group at the row's end after its arrow; hidden again once the pointer leaves the
      spot. A touch screen has no hover, so no dots there (the right-click menu by a long press) */
   @media (hover: hover) {
     .m2-map .m2-more, .m2-group > .m2-more { visibility: visible; opacity: 0; }
     .m2-more:hover, .m2-map .m2-fx:hover > .m2-more, .m2-more-open .m2-more, .m2-more-open > .m2-more, .m2-more:focus-visible { opacity: 1; }
     .m2-map .m2-fx:hover { color: transparent; }
-    .m2-group:has(> .m2-more:hover) > .m2-gx { visibility: hidden; }   /* a folder's ··· in its arrow's place, under the pointer */
   }
   .m2-map .m2-edited { flex: none; white-space: nowrap; margin-left: .35em; color: var(--m2-muted); }   /* a website map changed in this view, after the extension */
   .m2-map.m2-on .m2-edited { color: inherit; }
@@ -4645,7 +4643,7 @@ page, so its styles keep the base they were made on).
     pickSet(pickRows().filter(function (b) { return !b.classList.contains('m2-binned') && (b.getAttribute('data-group') || '') === g && (g || b.classList.contains('m2-mine') === mineToo); }).map(function (b) { return b.dataset.id; }));
   }, true);
   // Return after a press in the list: renames the map shown (its lit row, one map: not with several selected), as Rename
-  // map does; a folder is renamed from its menu or by click, pause, click. Not in a field, a menu or a name being typed; where the name cannot be changed here, nothing
+  // map does; a folder is renamed from its menu. Not in a field, a menu or a name being typed; where the name cannot be changed here, nothing
   window.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
     if (!own || !listLast || typingText() || document.querySelector('.m2-cx') || (own.naming && own.naming())) return;
@@ -5199,12 +5197,10 @@ page, so its styles keep the base they were made on).
   }
   function foldArrow(g, flip, whole) {
     var a = el('span', 'm2-gx'), shut = g.classList.contains('m2-shut');
-    a.setAttribute('role', 'button'); a.tabIndex = 0; a.setAttribute('aria-label', shut ? 'Open' : 'Close'); a.setAttribute('aria-expanded', String(!shut));
-    a.setAttribute('data-tip', '');   // no hover text: the arrow says what it does (listTip)
-    var go = function () { flip(); var f = document.activeElement === a; holdHead(g); buildList(document.getElementById('m2-search').value, true); if (f) { var h = document.querySelectorAll('#m2-list .m2-group')[headAtWas]; if (h && h.querySelector('.m2-gx')) h.querySelector('.m2-gx').focus(); } };
-    a.addEventListener('click', function (e) { e.stopPropagation(); go(); });
-    a.addEventListener('pointerdown', function (e) { e.stopPropagation(); });   // never the start of a drag or a selection box
-    a.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(); } });
+    a.setAttribute('aria-hidden', 'true'); g.setAttribute('aria-expanded', String(!shut));   // the sign only: the row is the button
+    a.setAttribute('data-tip', '');   // no hover text (listTip)
+    var go = function () { flip(); var f = document.activeElement === g; holdHead(g); buildList(document.getElementById('m2-search').value, true); if (f) { var h = document.querySelectorAll('#m2-list .m2-group')[headAtWas]; if (h) h.focus(); } };
+    a.addEventListener('click', function (e) { e.stopPropagation(); go(); });   // as a click on the row (a script's click on the sign too)
     g.addEventListener('keydown', function (e) {
       if ((e.key === 'ArrowRight' && g.classList.contains('m2-shut')) || (e.key === 'ArrowLeft' && !g.classList.contains('m2-shut'))) { e.preventDefault(); e.stopPropagation(); go(); }
     });
@@ -5213,7 +5209,7 @@ page, so its styles keep the base they were made on).
     // Ctrl or Alt does nothing; the release after a drag never comes here (swallow)
     g.addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('.m2-gx, .m2-more')) return;
-      if (!e.detail && !whole) return;   // Enter or Space on the heading where the Edit tab is: not a click (the arrow and the arrow keys open and close)
+      if (!e.detail && !whole) return;   // Enter or Space on the heading where the Edit tab is: not a click (the arrow keys open and close)
       if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
       var key = g.getAttribute('data-group') || (g.hasAttribute('data-bin') ? '\nbin' : g.textContent), t = Date.now(), quick = e.detail && foldLast.key === key && t - foldLast.at < 400;
       foldLast = { key: key, at: t };

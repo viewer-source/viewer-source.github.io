@@ -107,15 +107,17 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   await undo(true);
   ok('2e. redone: in Deep', find(await ours(), 'M nested-a').indexOf('[Outer/Mid/Deep]') > 0);
 
-  // 3. the arrow and a click on the name open and close
+  // 3. a click on the name or the arrow, and the arrow keys, open and close
   await page.$eval(G('Outer') + ' .m2-gx', function (a) { a.click(); }); await wait();
   var r3 = await ours();
   ok('3a. Outer closed by its arrow: nothing inside shown', r3.length === 1 && r3[0].indexOf('G Outer @') === 0, r3.join(' | '));
   await page.click(G('Outer'), {}); await wait();
   var r3b = await ours();
   ok('3b. a click on the name: open again, nothing moved', r3b.join('|') === r2b.join('|'), r3b.join(' | '));
-  await page.waitForTimeout(500); await page.focus(G('Outer') + ' .m2-gx'); await page.keyboard.press('Enter'); await wait();
-  ok('3c. Enter on the arrow: closed', (await ours()).length === 1);
+  var sign = await page.$eval(G('Outer') + ' .m2-gx', function (a) { var c = getComputedStyle(a); return { tab: a.tabIndex, role: a.getAttribute('role'), cursor: c.cursor, radius: c.borderTopLeftRadius, wide: getComputedStyle(a, '::after').content }; });
+  ok('3c. the arrow is a sign, not a button: no tab stop, no round spot, no wider place (the hand is the row\'s)', sign.tab === -1 && !sign.role && sign.radius === '0px' && (sign.wide === 'none' || sign.wide === 'normal'), JSON.stringify(sign));
+  await page.waitForTimeout(500); await page.focus(G('Outer')); await page.keyboard.press('ArrowLeft'); await wait();
+  ok('3c. ArrowLeft on the heading: closed, the heading keeps the focus', (await ours()).length === 1 && await page.evaluate(function () { var a = document.activeElement; return !!a && a.getAttribute('data-group') === 'Outer'; }));
   await page.waitForTimeout(500); await page.click(G('Outer'), {}); await wait();
   ok('3c. a click on the name: open', (await ours()).length === r2b.length);
   var midOpen = async function () { return (await ours()).some(function (r) { return r.indexOf('G Outer/Mid/Deep') === 0; }); };
