@@ -1,8 +1,8 @@
 // Another map opened while editing a website map (an arrow key, a click in the list): the map window keeps the editing
 // look through the switch, frame by frame, until editing is on the next map (book/website-editing.md):
-//   1. every animation frame from the switch on: the blue frame and its mark (m2-site-edit) and the grid shown.
-//   2. at the end: editing on the next map, framed.
-//   3. editing ended by E: no frame, no grid.
+//   1. every animation frame from the switch on: the website tag (m2-site-edit) and the grid shown.
+//   2. at the end: editing on the next map, tagged.
+//   3. editing ended by E: no tag, no grid.
 //   No script error.
 // GitHub played by tests/lib/gh-mock.js (the site's maps are the owner's website maps); the website window off.
 //   node tests/switch-look.js [base address] [viewer folder: its editor served in place of the site's]
@@ -27,7 +27,7 @@ var A = 'casq-hemedan2023-mtor-casq-file-no-lines', B = 'casq-hemedan2023-mtor-c
   await page.waitForTimeout(1500);
   var look = function () { return page.evaluate(function () { var v = document.getElementById('m2-view'), g = document.getElementById('m2-ed-gridcv'); return { frame: v.classList.contains('m2-site-edit'), grid: !!g && g.style.display !== 'none' && g.parentNode === v, editing: !!document.querySelector('.m2-editing') }; }); };
   var l0 = await look();
-  ok('0. editing the website map: framed, the grid shown', l0.frame && l0.grid && l0.editing, JSON.stringify(l0));
+  ok('0. editing the website map: tagged, the grid shown', l0.frame && l0.grid && l0.editing, JSON.stringify(l0));
   // 1. sampled every animation frame for 4 s from the switch
   var sw = async function (id) {
     return page.evaluate(function (id) {
@@ -44,14 +44,14 @@ var A = 'casq-hemedan2023-mtor-casq-file-no-lines', B = 'casq-hemedan2023-mtor-c
   };
   for (var i = 0; i < 2; i++) {
     var to = i ? A : B, s = await sw(to), gaps = s.filter(function (x) { return !x.frame || !x.grid; }), last = s[s.length - 1];
-    ok('1. to ' + to + ': no frame of ' + s.length + ' without the blue frame, its mark and the grid', !gaps.length, gaps.length + ' frames: ' + JSON.stringify(gaps.slice(0, 4)));
-    ok('2. editing on ' + to + ' at the end, framed', last.editing && last.frame && last.grid, JSON.stringify(last));
+    ok('1. to ' + to + ': no frame of ' + s.length + ' without the website tag and the grid', !gaps.length, gaps.length + ' frames: ' + JSON.stringify(gaps.slice(0, 4)));
+    ok('2. editing on ' + to + ' at the end, tagged', last.editing && last.frame && last.grid, JSON.stringify(last));
     await page.waitForTimeout(800);
   }
   // 3. editing ended (E): the look goes with it
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(1500);
   var l3 = await look();
-  ok('3. E again: editing ended, no frame, no grid', !l3.editing && !l3.frame && !l3.grid, JSON.stringify(l3));
+  ok('3. E again: editing ended, no tag, no grid', !l3.editing && !l3.frame && !l3.grid, JSON.stringify(l3));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');
