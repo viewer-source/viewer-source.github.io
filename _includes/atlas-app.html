@@ -16,8 +16,8 @@ page, so its styles keep the base they were made on).
 
 <script>
   // The page's pending work, counted so a browser test can wait for it in place of a fixed time: window.m2Idle(ms)
-  // resolves true once, for two checks in a row, no animation frame, idle callback, fetch, XMLHttpRequest or finite
-  // animation is pending and no timer (nor idle callback with a timeout) is due before ms have passed (one due later is
+  // resolves true once, for two checks in a row, no animation frame, idle callback, fetch, XMLHttpRequest, script,
+  // stylesheet or picture load or finite animation is pending and no timer (nor idle callback with a timeout) is due before ms have passed (one due later is
   // work the fixed wait did not cover either), false when ms pass first. Installed before any other script here so their timers are counted.
   // Nothing changes for the page: each call goes to the browser's own function.
   (function () {
@@ -41,6 +41,14 @@ page, so its styles keep the base they were made on).
     if (fe) W.fetch = function () { var k = 'h' + (++seq), p; pend[k] = 0; try { p = fe.apply(W, arguments); } catch (e) { del(k); throw e; } p.then(function () { del(k); }, function () { del(k); }); return p; };
     var XS = W.XMLHttpRequest && XMLHttpRequest.prototype.send;
     if (XS) XMLHttpRequest.prototype.send = function () { var k = 'x' + (++seq); pend[k] = 0; this.addEventListener('loadend', function () { del(k); }); return XS.apply(this, arguments); };
+    var loading = function () {   // a script, stylesheet or picture still coming (a script element's load is no fetch)
+      var l = document.querySelectorAll('script[src], link[rel="stylesheet"][href], img[src]');
+      for (var i = 0; i < l.length; i++) { var e = l[i]; if (e.m2Done || e.loading === 'lazy') continue; if (e.localName === 'img' ? e.complete : e.localName === 'link' ? e.sheet : false) continue; return true; }
+      return false;
+    };
+    var done = function (ev) { var e = ev.target; if (e && e.localName === 'script') e.m2Done = 1; };
+    Array.prototype.forEach.call(document.querySelectorAll('script[src]'), function (e) { e.m2Done = 1; });   // run before this one
+    document.addEventListener('load', done, true); document.addEventListener('error', function (ev) { var e = ev.target; if (e && e.localName) e.m2Done = 1; }, true);
     var moving = function () {   // a CSS transition or animation still running, one that ends
       if (!document.getAnimations) return false;
       return document.getAnimations().some(function (an) { var e = an.effect && an.effect.getComputedTiming && an.effect.getComputedTiming(); return an.playState === 'running' && e && isFinite(e.endTime); });
@@ -50,7 +58,7 @@ page, so its styles keep the base they were made on).
       var t0 = Date.now(), calm = 0, lim = ms > 0 ? ms : 10000;
       return new Promise(function (res) {
         (function look() {
-          calm = !busy(t0 + lim) && !moving() ? calm + 1 : 0;
+          calm = !busy(t0 + lim) && !moving() && !loading() ? calm + 1 : 0;
           if (calm >= 2) return res(true);
           if (Date.now() - t0 >= lim) return res(false);
           T(look, 16);
