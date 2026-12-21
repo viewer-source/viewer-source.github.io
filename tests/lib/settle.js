@@ -1,5 +1,6 @@
-// Waits until the page has no pending work (window.m2Idle, the first script of _includes/atlas-app.html: short timers,
-// animation frames, idle callbacks, requests and finite animations), at most maxMs, the fixed time the test waited
+// Waits until the page has no pending work (window.m2Idle, the first script of _includes/atlas-app.html: timers due
+// within the wait, animation frames, idle callbacks, requests and their bodies, worker messages, loads, animations,
+// a navigation begun), at most maxMs, the fixed time the test waited
 // before; so a test is never slower than with the fixed wait. A page without m2Idle (an older release, another page)
 // gets the fixed wait as before. A page that navigates away during the wait gets the rest of the time.
 //   var settle = require('./lib/settle.js');
@@ -7,6 +8,7 @@
 // SETTLE=0 in the environment: the fixed waits again, to compare a test before and after. SETTLE_LOG=<file>: one line
 // per wait (its limit, the time taken, whether the page went idle, and what was still pending when it did not).
 module.exports = async function settle(page, maxMs) {
+  if (!(maxMs > 0)) return;
   var t0 = Date.now(), ok = false;
   if (process.env.SETTLE !== '0') {
     try { ok = await page.evaluate(function (ms) { return window.m2Idle ? window.m2Idle(ms) : false; }, maxMs); } catch (e) { ok = false; }

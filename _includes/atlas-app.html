@@ -16,56 +16,85 @@ page, so its styles keep the base they were made on).
 
 <script>
   // The page's pending work, counted so a browser test can wait for it in place of a fixed time: window.m2Idle(ms)
-  // resolves true once, for two checks in a row, no animation frame, idle callback, fetch, XMLHttpRequest, script,
-  // stylesheet or picture load or finite animation is pending and no timer (nor idle callback with a timeout) is due before ms have passed (one due later is
-  // work the fixed wait did not cover either), false when ms pass first. Installed before any other script here so their timers are counted.
-  // Nothing changes for the page: each call goes to the browser's own function.
+  // resolves true once, for two checks in a row, nothing is pending and no timer is due before ms have passed (one due
+  // later is work the fixed wait did not cover either), false when ms pass first. Pending: an animation frame, an idle
+  // callback, a fetch until its body is read, an XMLHttpRequest, a message posted to a worker until it answers, a
+  // script, stylesheet or picture still loading, a finite animation, a navigation begun. Installed before the page's
+  // other scripts so their timers are counted; each call still goes to the browser's own function.
   (function () {
-    var W = window, pend = {}, T = W.setTimeout.bind(W), seq = 0;
-    var del = function (k) { delete pend[k]; };
-    var wrap = function (set, clear, tag, due) {
-      var s = W[set], c = W[clear];
+    var W = window, pend = {}, T = W.setTimeout.bind(W), seq = 0, leaving = 0;
+    var del = function (k) { delete pend[k]; }, key = function (tag, id) { return tag + ((+id) | 0); };
+    var wrap = function (set, clears, tag, due) {
+      var s = W[set];
       if (!s) return;
       W[set] = function (f) {
-        var a = Array.prototype.slice.call(arguments), k;
-        if (typeof f !== 'function') return s.apply(W, a);
+        var a = Array.prototype.slice.call(arguments), id, k;
+        if (typeof f !== 'function') return s.apply(this, a);
         a[0] = function () { del(k); return f.apply(this, arguments); };
-        k = tag + s.apply(W, a); pend[k] = due(a); return +k.slice(1);
+        id = s.apply(this, a); k = key(tag, id); pend[k] = due(a); return id;
       };
-      if (c) W[clear] = function (id) { del(tag + id); return c.apply(W, arguments); };
+      clears.forEach(function (n) { var c = W[n]; if (c) W[n] = function (id) { del(key(tag, id)); return c.apply(this, arguments); }; });
     };
-    wrap('setTimeout', 'clearTimeout', 't', function (a) { return Date.now() + (+a[1] || 0); });
-    wrap('requestAnimationFrame', 'cancelAnimationFrame', 'f', function () { return 0; });
-    wrap('requestIdleCallback', 'cancelIdleCallback', 'i', function (a) { return a[1] && a[1].timeout > 0 ? Date.now() + a[1].timeout : 0; });   // one with a timeout is due by then
-    var fe = W.fetch;
-    if (fe) W.fetch = function () { var k = 'h' + (++seq), p; pend[k] = 0; try { p = fe.apply(W, arguments); } catch (e) { del(k); throw e; } p.then(function () { del(k); }, function () { del(k); }); return p; };
-    var XS = W.XMLHttpRequest && XMLHttpRequest.prototype.send;
-    if (XS) XMLHttpRequest.prototype.send = function () { var k = 'x' + (++seq); pend[k] = 0; this.addEventListener('loadend', function () { del(k); }); return XS.apply(this, arguments); };
+    wrap('setTimeout', ['clearTimeout', 'clearInterval'], 't', function (a) { var d = +a[1] || 0; return Date.now() + (d > 2147483647 ? 0 : Math.max(d, 0)); });   // past 2^31-1 the browser runs it at once
+    wrap('requestAnimationFrame', ['cancelAnimationFrame'], 'f', function () { return 0; });
+    wrap('requestIdleCallback', ['cancelIdleCallback'], 'i', function () { return 0; });   // a timeout is only its latest time: it runs at the first idle moment
+    var hold = function (p) { var k = 'h' + (++seq); pend[k] = 0; p.then(function () { del(k); }, function () { del(k); }); return p; };
+    var fe = W.fetch, R = W.Response && Response.prototype;
+    if (fe) W.fetch = function () { return hold(fe.apply(this, arguments)); };
+    if (R) ['text', 'json', 'arrayBuffer', 'blob', 'formData'].forEach(function (n) { var f = R[n]; if (f) R[n] = function () { return hold(f.apply(this, arguments)); }; });
+    var X = W.XMLHttpRequest && XMLHttpRequest.prototype, XS = X && X.send, XO = X && X.open;
+    if (XS) {
+      X.open = function () { if (this.m2Key) { del(this.m2Key); this.m2Key = null; } return XO.apply(this, arguments); };   // an open again ends the request in flight, with no loadend
+      X.send = function () {
+        var x = this, k = 'x' + (++seq);
+        if (!x.m2Ends) { x.m2Ends = 1; x.addEventListener('loadend', function () { if (x.m2Key) { del(x.m2Key); x.m2Key = null; } }); }
+        try { x.m2Key = k; pend[k] = 0; return XS.apply(x, arguments); } catch (e) { del(k); x.m2Key = null; throw e; }
+      };
+    }
+    var WP = W.Worker && Worker.prototype.postMessage;
+    if (WP) Worker.prototype.postMessage = function () {   // counted until the worker's next message or error
+      var w = this, k = 'w' + (++seq), end = function () { del(k); w.removeEventListener('message', end); w.removeEventListener('error', end); };
+      pend[k] = 0; w.addEventListener('message', end); w.addEventListener('error', end);
+      try { return WP.apply(w, arguments); } catch (e) { end(); throw e; }
+    };
+    var JS = /^(|module|(text|application)\/(x-)?(java|ecma)script)$/i;
     var loading = function () {   // a script, stylesheet or picture still coming (a script element's load is no fetch)
-      var l = document.querySelectorAll('script[src], link[rel="stylesheet"][href], img[src]');
-      for (var i = 0; i < l.length; i++) { var e = l[i]; if (e.m2Done || e.loading === 'lazy') continue; if (e.localName === 'img' ? e.complete : e.localName === 'link' ? e.sheet : false) continue; return true; }
-      return false;
+      var l = document.querySelectorAll('script[src]:not([nomodule]):not([async]), link[rel="stylesheet"][href], img[src], img[srcset]');
+      for (var i = 0; i < l.length; i++) {
+        var e = l[i];
+        if (e.m2Done || e.loading === 'lazy') continue;
+        if (e.localName === 'script' ? !JS.test(e.type || '') : e.localName === 'img' ? e.complete : !!e.sheet) continue;
+        return e.localName + ':' + (e.getAttribute('src') || e.getAttribute('href') || e.getAttribute('srcset'));
+      }
+      return '';
     };
-    var done = function (ev) { var e = ev.target; if (e && e.localName === 'script') e.m2Done = 1; };
+    var done = function (ev) { var e = ev.target; if (e && e.localName) e.m2Done = 1; };
     Array.prototype.forEach.call(document.querySelectorAll('script[src]'), function (e) { e.m2Done = 1; });   // run before this one
-    document.addEventListener('load', done, true); document.addEventListener('error', function (ev) { var e = ev.target; if (e && e.localName) e.m2Done = 1; }, true);
+    document.addEventListener('load', done, true); document.addEventListener('error', done, true);
+    W.addEventListener('beforeunload', function () { leaving = Date.now(); });   // a navigation begun: the page goes on running until the next one answers
+    W.addEventListener('pageshow', function () { leaving = 0; });
     var moving = function () {   // a CSS transition or animation still running, one that ends
       if (!document.getAnimations) return false;
       return document.getAnimations().some(function (an) { var e = an.effect && an.effect.getComputedTiming && an.effect.getComputedTiming(); return an.playState === 'running' && e && isFinite(e.endTime); });
     };
-    var busy = function (until) { for (var k in pend) if (pend[k] <= until) return true; return false; };
+    var why = function (until) {   // what is pending, or ''
+      for (var k in pend) if (pend[k] <= until) return k;
+      if (leaving && Date.now() - leaving < 10000) return 'leaving';   // a navigation that never came (a download) holds 10 s at most
+      if (moving()) return 'animation';
+      return loading();
+    };
     W.m2Idle = function (ms) {
-      var t0 = Date.now(), calm = 0, lim = ms > 0 ? ms : 10000;
+      var t0 = Date.now(), calm = 0, lim = ms > 0 ? ms : 0;
       return new Promise(function (res) {
         (function look() {
-          calm = !busy(t0 + lim) && !moving() && !loading() ? calm + 1 : 0;
+          calm = why(t0 + lim) ? 0 : calm + 1;
           if (calm >= 2) return res(true);
           if (Date.now() - t0 >= lim) return res(false);
           T(look, 16);
         })();
       });
     };
-    W.m2Pending = function (ms) { var u = Date.now() + (ms || 0); return Object.keys(pend).filter(function (k) { return pend[k] <= u; }); };
+    W.m2Pending = function () { var u = Date.now(), out = Object.keys(pend).filter(function (k) { return pend[k] <= u; }), w = why(-Infinity); if (w) out.push(w); return out; };
   })();
 </script>
 
