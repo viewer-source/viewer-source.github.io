@@ -820,7 +820,8 @@
   };
   var HEADS = { CATALYSIS: 'catalysis', UNKNOWN_CATALYSIS: 'catalysis', INHIBITION: 'inhibition', UNKNOWN_INHIBITION: 'inhibition',
     PHYSICAL_STIMULATION: 'stimulation', TRIGGER: 'trigger', MODULATION: 'modulation', TRANSCRIPTIONAL_ACTIVATION: 'stimulation',
-    TRANSCRIPTIONAL_INHIBITION: 'inhibition', TRANSLATIONAL_ACTIVATION: 'stimulation', TRANSLATIONAL_INHIBITION: 'inhibition' };
+    TRANSCRIPTIONAL_INHIBITION: 'inhibition', TRANSLATIONAL_ACTIVATION: 'stimulation', TRANSLATIONAL_INHIBITION: 'inhibition',
+    POSITIVE_INFLUENCE: 'stimulation', UNKNOWN_POSITIVE_INFLUENCE: 'stimulation', NEGATIVE_INFLUENCE: 'inhibition', UNKNOWN_NEGATIVE_INFLUENCE: 'inhibition' };   // influences as modifiers (CellDesigner 4.4's transcriptional and translational ones) in SBGN's signs, as reduced notation
   function target(m, sq, fl) {
     var tli = (get(m, 'targetLineIndex') || '-1,2').split(',')[1], k = I(tli), spot = has(SQUARE, k) ? SQUARE[k] : SQUARE[3];
     return [sq[0] + 5 * (spot[0] * fl[0] - spot[1] * fl[1]), sq[1] + 5 * (spot[0] * fl[1] + spot[1] * fl[0])];
