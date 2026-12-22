@@ -42,6 +42,8 @@
 //  23. dropped near the band's edge: on it, at a line's end (a column or row of the square grid);
 //  24. THF slid on its circle: stops at a line's end on the rail;
 //  25. Snap map to grid: MTHFR on its nearer ring along its own radial line.
+//  16 also: the square grid ends on the outermost ring, none between the last two rings;
+//  26. a circle wider than the band (diameter 400): no square grid inside it, Grown and Rings.
 // Nothing is saved (no token). No script error.
 //   node tests/circle-grid.js [base address] [viewer folder: its editor served in place of the page's] --data=<the site's data, cloned>
 var { chromium } = require('playwright'), cp = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
@@ -203,6 +205,8 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   }, { x: M.x, y: M.y, R: R0 + d, z: M.s }); };
   var b100 = await band(104), b130 = await band(130);
   ok('16. no square grid inside the band: 104 from the rail (between two rings), ink at ' + (b100 == null ? '-' : (100 * b100).toFixed(0)) + ' % of the points between the spokes; 130 from it, the square grid at ' + (b130 == null ? '-' : (100 * b130).toFixed(0)) + ' %', b100 != null && b130 != null && b100 < 0.05 && b130 > 0.3, JSON.stringify([b100, b130]));
+  var b122 = await band(121.5);
+  ok('16. the square grid ends on the outermost ring (128 from the rail): 121.5 out, between the last two rings, ink at ' + (b122 == null ? '-' : (100 * b122).toFixed(0)) + ' % of the points between the spokes', b122 != null && b122 < 0.05, b122);
   ok('1. half a step out, no ring: well under the ring\'s ink, the square grid\'s and the spokes\' edges only (' + (px ? mean(px.mid).toFixed(1) + ' against ' + mean(px.ring).toFixed(1) + ' on the ring' : '-') + ')', px && mean(px.mid) < 0.6 * mean(px.ring));
 
   var sk1 = await spokeInk(R0 + 24), skC = await spokeInk(Math.max(2, R0 / 2 - 24));
@@ -480,7 +484,28 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   await page.click('#m2-ed-tidy-grid'); await settle(page, 3000);
   var d25 = await dist('mthfr'), b25 = await angOf('mthfr');
   ok('25. Grown: Snap map to grid puts MTHFR on the ring at R0 + 64 (' + d25.toFixed(2) + ') at its own angle (' + ((b25 - a25) * 180 / Math.PI).toFixed(3) + ' degrees off)', near(d25, R0 + 64) && Math.abs(b25 - a25) < 0.004, JSON.stringify([d25, a25, b25]));
+  // 26. a circle wider than the band (radius 200, the band 120): no square grid inside it, in both looks
+  var inner = async function (grownSp) {   // the share of points inside the circle, at a tenth and half its radius between rings (and spokes), with any ink; grownSp: Grown's spokes left out (any point within 6 of one)
+    M = await where(); C = [M.x, M.y];
+    var r = M.c.r, P = [], ro = r + 128, sp = [];
+    if (grownSp) {   // Grown's spokes and where each stops (by halves: odd numbers from the axis first, a gap of one ring step)
+      for (var m = 0; RS * m < ro * Math.SQRT1_2; m++) [1, -1].forEach(function (sg) { if (!m && sg < 0) return; var x = sg * RS * m, p = Math.atan2(-Math.sqrt(ro * ro - x * x), x); for (var k = 0; k < 4; k++) sp.push({ a: p + k * Math.PI / 2, n: m }); });
+      var val = function (n) { if (!n) return 99; var v = 0; while (n % 2 === 0) { n /= 2; v++; } return v; };
+      sp.forEach(function (l) { l.v = val(l.n); });
+      sp.forEach(function (l) { if (l.v >= 99) { l.r = 0; return; } var dm = Infinity; sp.forEach(function (w) { if (w !== l && w.v >= l.v) dm = Math.min(dm, Math.abs(Math.atan2(Math.sin(w.a - l.a), Math.cos(w.a - l.a)))); }); l.r = Math.min(r, RS / dm); });
+    }
+    for (var a = 2.5; a < 360; a += 5) [0.48, 0.1].forEach(function (f) { var t = a * Math.PI / 180, d = f * r; if (sp.some(function (l) { return l.r <= d + 6 && Math.abs(Math.atan2(Math.sin(t - l.a), Math.cos(t - l.a))) * d < 6; })) return; P.push([M.c.x + d * Math.cos(t), M.c.y + d * Math.sin(t)]); });
+    var v = await inkAt(P); return v && P.length > 20 ? v.filter(function (x) { return x > 0; }).length / v.filter(function (x) { return x >= 0; }).length : null;
+  };
+  await page.keyboard.press('Escape'); await settle(page, 300);
+  var mid26 = await page.evaluate(function () { var q = document.querySelector('#m2-img [data-e="r0"] path'), p = q.getPointAtLength(q.getTotalLength() / 2), m = q.getScreenCTM(); return [m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f]; });
+  await page.mouse.click(mid26[0], mid26[1]); await settle(page, 800);
+  await page.fill('#m2-ed-cdiam', '400'); await page.press('#m2-ed-cdiam', 'Enter'); await settle(page, 1500);
+  await page.keyboard.press('Escape'); await settle(page, 500);
+  var c26 = await circNow(), in26g = await inner(true);
   if (lk0) await setLook('rings');
+  var in26r = await inner();
+  ok('26. a circle of diameter ' + (c26 ? 2 * c26.r : '-') + ': no square grid inside it, Grown (ink at ' + (in26g == null ? '-' : (100 * in26g).toFixed(0)) + ' % of the points at a tenth and half its radius, between rings and spokes) and Rings (' + (in26r == null ? '-' : (100 * in26r).toFixed(0)) + ' %)', c26 && c26.r === 200 && in26g != null && in26r != null && in26g < 0.05 && in26r < 0.05, JSON.stringify([c26 && c26.r, in26g, in26r]));
   var lk4 = await lk();
   ok('20. Rings picked again: the key gone, Angle step shown', lk4 && lk4[0] === 'rings' && lk4[1] == null && lk4[3], JSON.stringify(lk4));
   ok('no script error', !errs.length, errs.join(' | '));

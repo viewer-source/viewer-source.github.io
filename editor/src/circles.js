@@ -1555,7 +1555,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     }
     // ---- the circle grid (book/circle-grid-looks.html): rings round a circle at its ring
     // step from it, out to REACH on each side (inside only while a ring's radius is a step or more), drawn behind the drawing in
-    // the square grid's greys, which is left out of the band (every second ring stronger, as the grid's lines; the rail itself stronger still) whenever the grid is shown; Grid off hides
+    // the square grid's greys, which is left out of the circle out to its outermost ring (every second ring stronger, as the grid's lines; the rail itself stronger still) whenever the grid is shown; Grid off hides
     // them with it. The step is the circle's own (Ring step in its Properties, kept with the circle in the file), else twice
     // Grid size (the square grid's stronger lines' spacing, so where a ring meets their points it meets them exactly). A node whose every line goes to a member of one circle (an enzyme, a side molecule), not a member
     // itself, follows that circle's rings: dragged with Snap on, its centre at the nearest ring (never the rail itself),
@@ -1624,11 +1624,10 @@ import { livePose, poseNodes, unshift } from './live.js';
         var c = L0 ? { x: L0[0], y: L0[1], r: L0[2], step: c0.step } : c0;
         return { c: c, C: scr(c.x, c.y), Q: ringsOfC(c), s: stepOf(c) };
       });
-      shown.forEach(function (F) {   // the square grid taken out of each circle's band (REACH on each side of the rail), at rest and while a node that follows a circle is dragged, before any ring is drawn
+      shown.forEach(function (F) {   // the square grid taken out of each circle's whole disc out to its outermost ring (cut on the ring, none inside the circle however large), at rest and while a node that follows a circle is dragged, before any ring is drawn
         if (!F.Q.length || sq) return;
-        var r0 = Math.max(0, F.c.r - REACH), r1 = F.c.r + REACH;
         cx.save(); cx.globalCompositeOperation = 'destination-out'; cx.fillStyle = '#000'; cx.beginPath();
-        cx.arc(F.C[0], F.C[1], r1 * z, 0, 2 * Math.PI); if (r0 > 0) cx.arc(F.C[0], F.C[1], r0 * z, 0, 2 * Math.PI, true); cx.fill(); cx.restore();
+        cx.arc(F.C[0], F.C[1], Math.max(F.c.r, F.Q[F.Q.length - 1][0]) * z, 0, 2 * Math.PI); cx.fill(); cx.restore();
       });
       shown.forEach(function (S, k) {
         var c = S.c, s = S.s, m = 1, C = S.C, Q = S.Q, on1 = k === kd;

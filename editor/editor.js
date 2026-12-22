@@ -36371,13 +36371,11 @@
     });
     shown2.forEach(function(F) {
       if (!F.Q.length || sq2) return;
-      var r0 = Math.max(0, F.c.r - REACH), r1 = F.c.r + REACH;
       cx.save();
       cx.globalCompositeOperation = "destination-out";
       cx.fillStyle = "#000";
       cx.beginPath();
-      cx.arc(F.C[0], F.C[1], r1 * z, 0, 2 * Math.PI);
-      if (r0 > 0) cx.arc(F.C[0], F.C[1], r0 * z, 0, 2 * Math.PI, true);
+      cx.arc(F.C[0], F.C[1], Math.max(F.c.r, F.Q[F.Q.length - 1][0]) * z, 0, 2 * Math.PI);
       cx.fill();
       cx.restore();
     });
