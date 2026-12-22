@@ -782,6 +782,12 @@ page, so its styles keep the base they were made on).
   #m2-setwin .m2-set-names > span { flex: none; min-width: 7.4em; }   /* Address, Theme, Map description: one column for the names, as wide as the longest */
   #m2-setwin .m2-set-names select { flex: 1 1 0; width: auto; min-width: 0; max-width: 13em; }   /* so their boxes start at one place and keep one width in every group */
   #m2-setwin .m2-set-pad select:focus { outline: none; }   /* no focus ring: a choice is made and the list closes, nothing stays marked */
+  #m2-setwin .m2-set-cring .m2-ed-gsf { display: flex; align-items: center; width: 64px; height: 24px; box-sizing: border-box; border: 1px solid var(--m2-frame); border-radius: 4px; background: var(--m2-bg); }   /* Circle grid's Ring step: Grid size's field and arrow */
+  #m2-setwin .m2-set-cring .m2-ed-gsf:focus-within { border-color: var(--m2-sign-edge); }
+  #m2-setwin .m2-set-cring input { flex: 1; min-width: 0; height: 100%; box-sizing: border-box; margin: 0; padding: 0 4px; font: inherit; color: var(--m2-ed-value); border: 0; background: none; outline: none; }
+  #m2-setwin .m2-set-cring button { display: flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0 4px 4px 0; background: none; color: var(--m2-sign); cursor: pointer; }
+  #m2-setwin .m2-set-cring button:hover { background: var(--m2-soft); color: var(--m2-sign-hover); }
+  #m2-setwin .m2-set-cring svg { width: 10px; height: 6px; }
   #m2-setwin .m2-set-pad #m2-set-pad-comp, #m2-setwin .m2-set-pad #m2-set-pad-cx { width: 6.8em; }   /* numbers and short words: the two boxes line up on the right */
   #m2-setwin .m2-set-not .m2-set-env #m2-set-within { width: 100%; max-width: none; text-overflow: ellipsis; }   /* Environment: its name on the line above, so the box takes the row and its longest choice shows whole */
   /* Every drop-down's arrow, Grid size's in the Edit window, 10 by 6, grey,
@@ -2319,12 +2325,53 @@ page, so its styles keep the base they were made on).
   function setCgrid(v) {
     setDid(setCgrid, cgridOn(), v);
     try { if (v) localStorage.setItem(CGRID_KEY, 'on'); else localStorage.removeItem(CGRID_KEY); } catch (e) {}
-    cgridRow();
+    cgridRow(); if (typeof cringRow === 'function') cringRow();
     if (window.m2Grid) window.m2Grid();
     window.dispatchEvent(new Event('m2-circle-grid'));
   }
   cgridRow();
   document.getElementById('m2-set-cgrid').addEventListener('change', function () { setCgrid(this.checked); });
+  // Ring step (Editing, under Circle grid): the rings' step for every circle with none of its own, 16 until changed;
+  // typed, or picked from its list as Grid size's. Read by the editor (circles.js stepOf) from the same key
+  var CRING_KEY = 'atlas-circle-ring', CRING0 = 16, cringMenu = null;
+  function cringOk(v) { return v >= 1 && v <= 200 ? Math.round(v) : CRING0; }
+  function cringNow() { try { return cringOk(+localStorage.getItem(CRING_KEY) || CRING0); } catch (e) { return CRING0; } }
+  (function () {
+    var l = document.createElement('label');
+    l.className = 'm2-set-pad m2-set-cring'; l.title = "The rings' step for every circle that has no Ring step of its own (its Properties): 16 until changed";
+    l.innerHTML = '<span>Ring step</span><span class="m2-ed-gsf"><input type="text" inputmode="numeric" id="m2-set-cring" autocomplete="off" spellcheck="false"><button type="button" id="m2-set-crdrop" aria-label="Ring steps" aria-haspopup="menu"><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button></span>';
+    document.getElementById('m2-set-cgrid').closest('label').after(l);
+  })();
+  var cringIn = document.getElementById('m2-set-cring');
+  function cringRow() { cringIn.value = String(cringNow()); cringIn.closest('label').style.display = cgridOn() ? '' : 'none'; }
+  function setCring(v) {
+    v = cringOk(v); setDid(setCring, cringNow(), v);
+    try { if (v === CRING0) localStorage.removeItem(CRING_KEY); else localStorage.setItem(CRING_KEY, String(v)); } catch (e) {}
+    cringRow();
+    if (window.m2Grid) window.m2Grid();
+    window.dispatchEvent(new Event('m2-circle-grid'));
+  }
+  function cringClose() { if (cringMenu) { cringMenu.remove(); cringMenu = null; } }
+  cringIn.addEventListener('change', function () { setCring(parseFloat(cringIn.value)); });
+  cringIn.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') cringIn.value = String(cringNow()); cringIn.blur(); } });
+  document.getElementById('m2-set-crdrop').addEventListener('click', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    if (cringMenu) { cringClose(); return; }
+    var r = cringIn.parentNode.getBoundingClientRect();
+    cringMenu = document.createElement('div'); cringMenu.className = 'm2-cx m2-gs-menu'; cringMenu.setAttribute('role', 'menu');
+    [8, 16, 32, 64].forEach(function (v) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = String(v); b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(v === cringNow()));
+      b.addEventListener('click', function (ev) { ev.stopPropagation(); cringClose(); setCring(v); });
+      cringMenu.appendChild(b);
+    });
+    document.body.appendChild(cringMenu);
+    var k = cringMenu.getBoundingClientRect().width / cringMenu.offsetWidth || 1;
+    cringMenu.style.left = r.left / k + 'px'; cringMenu.style.top = (r.bottom + 2) / k + 'px';
+  });
+  document.addEventListener('pointerdown', function (e) { if (cringMenu && !cringMenu.contains(e.target) && !e.target.closest('#m2-set-crdrop')) cringClose(); }, true);
+  document.addEventListener('keydown', function (e) { if (cringMenu && e.key === 'Escape') { e.preventDefault(); cringClose(); } }, true);
+  window.addEventListener('resize', cringClose);
+  cringRow();
   // Source: the list made again from the site's list, the map on screen drawn from the other source where it is
   function sourceRow() { var sb = document.querySelector('.m2-set-source'); if (sb) sb.style.display = current && current.sbgn ? '' : 'none'; }
   function setSource(v) {

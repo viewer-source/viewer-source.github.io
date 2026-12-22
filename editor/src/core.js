@@ -157,7 +157,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         c.stroke();
       });
       var tone = [dk ? 'rgba(255,255,255,.09)' : 'rgba(0,0,0,.07)', dk ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.13)'];
-      (gridFix || []).forEach(function (f) { f(c, function (x, y) { return [(ox + x * V.z) * k, (oy + y * V.z) * k]; }, V.z * k, tone); });   // a part's own grid in the same tones (circles.js: a circle's rings)
+      (gridFix || []).forEach(function (f) { f(c, function (x, y) { return [(ox + x * V.z) * k, (oy + y * V.z) * k]; }, V.z * k, tone); });   // a part's own grid on the same canvas (circles.js: a circle's rings, in light blue)
     }
     function toGrid(v, st) { return Math.round(v / st) * st - v; }   // the correction that puts v on the grid
     function baseOf(pub, fr) {

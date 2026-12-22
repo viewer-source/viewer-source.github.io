@@ -2,15 +2,17 @@
 // also joined to a process off the circle, opened by Add map from file:
 //   0. the ring step kept with the circle: an SBGN-ML circle's step attribute and a GraphML circle's word step=N read
 //      back as written, a circle without one written as before (no step);
-//   1. with the grid shown, rings round the circle at the ring step (2 steps of Grid size, 16 at 8) in the grid's tones,
+//   1. with the grid shown, rings round the circle at the ring step (Settings' Ring step, 16 until changed) in the grid's tones,
 //      on the grid's canvas: drawn at a ring's radius, not between two rings;
-//   2. Snap on: MTHFR (joined only to a member, its process) dropped between two rings lands on the nearer ring;
+//   2. Snap on: MTHFR (joined only to a member, its process) dropped between two rings lands on the nearer ring; while
+//      dragged, the square grid faded between the rings; Shift held, it keeps to the square grid; the rings and rail light blue;
 //   3. MTR (a line to a process off the circle) dropped there follows the square grid, on no ring;
 //   4. Alt held, and Snap off: MTHFR left where dropped;
 //   5. dropped 3 px beside the radial line through its process: at the crossing of that line and the nearer ring;
 //   (the drops kept clear of the other nodes' gaps from the circle, the equal gap guide, which goes before the grid as every guide)
 //   6. Ring step typed in the circle's Properties: kept with the circle in the file, the rings at that step for a drop,
 //      Cmd+Z takes the drop and then the step back;
+//   6b. Settings' Ring step: 16, 32 picked from its list for a drop, Cmd+Z back;
 //   7. Snap map to grid: MTHFR, left off the rings with Alt, put on its nearer ring along its own radial line; MTR not;
 //      run again, MTHFR stays on its ring;
 //   8. Settings' Circle grid (Editing) unticked: no rings, MTHFR dropped between them keeps to the square grid, the
@@ -129,7 +131,7 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   var dist = async function (id) { var p = await mapC(id); return Math.hypot(p[0] - M.c.x, p[1] - M.c.y); };
   var angOf = async function (id) { var p = await mapC(id); return Math.atan2(p[1] - M.c.y, p[0] - M.c.x); };
   var at = function (a, d, side) { return scr([M.c.x + d * Math.cos(a) - (side || 0) * Math.sin(a), M.c.y + d * Math.sin(a) + (side || 0) * Math.cos(a)]); };
-  var drag = async function (id, toF, alt) {   // toF: the target, worked out after the view is read again; through a point 60 px aside, so a short move is still a drag
+  var drag = async function (id, toF, alt, shift, during) {   // shift: held from the first move; during: read before the release   // toF: the target, worked out after the view is read again; through a point 60 px aside, so a short move is still a drag
     await page.keyboard.press('Escape'); await settle(page, 200);
     var M1 = await where(); if (M1) { M = M1; C = [M.x, M.y]; }
     var f = scr(await mapC(id)), to = toF(), via = [f[0] + 60, f[1] - 60];
@@ -137,9 +139,12 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
     if (alt) await page.keyboard.down('Alt');
     await page.mouse.move(f[0], f[1]); await page.mouse.down();
     var go = async function (A, B, n) { for (var k = 1; k <= n; k++) { await page.mouse.move(A[0] + (B[0] - A[0]) * k / n, A[1] + (B[1] - A[1]) * k / n); await settle(page, 25); } };
-    await go(f, via, 8); await go(via, to, 12);
-    await settle(page, 200); await page.mouse.up();
+    await go(f, via, 1); if (shift) await page.keyboard.down('Shift');
+    await go(via, via, 1); await go(f, via, 7); await go(via, to, 12);
+    await settle(page, 200); if (during) await during();
+    await page.mouse.up();
     if (alt) await page.keyboard.up('Alt');
+    if (shift) await page.keyboard.up('Shift');
     await settle(page, 1200);
   };
   var press = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await settle(page, 1500); };
@@ -153,6 +158,12 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   ok('1. more ink one step out than with Circle grid unticked (' + (px && px0 ? mean(px.ring).toFixed(1) + ' against ' + mean(px0.ring).toFixed(1) : '-') + ')', px && px0 && mean(px.ring) > 1.2 * mean(px0.ring));
   ok('1. half a step out, no more ink than with Circle grid unticked (' + (px && px0 ? mean(px.mid).toFixed(1) + ' against ' + mean(px0.mid).toFixed(1) : '-') + ')', px && px0 && mean(px.mid) < 1.2 * mean(px0.mid));
 
+  var tint = await page.evaluate(function (q) {   // the canvas's colour on the rail and on a ring one step out: blue over red
+    var cv = document.querySelector('#m2-ed-gridcv'), r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d'), o = [];
+    [q.R, q.R + q.s].forEach(function (R) { var b = 0, rd = 0, a = 0; for (var t = 0.1; t < 6.2; t += 0.3) { var x = Math.round((q.x + R * q.z * Math.cos(t) - r.left) * k), y = Math.round((q.y + R * q.z * Math.sin(t) - r.top) * k), d = c.getImageData(x - 1, y - 1, 3, 3).data; for (var j = 0; j < d.length; j += 4) { rd += d[j] * d[j + 3]; b += d[j + 2] * d[j + 3]; a += d[j + 3]; } } o.push([rd, b, a]); });
+    return o;
+  }, { x: M.x, y: M.y, R: R0, s: 16, z: M.s });
+  ok('1. the rings light blue, the rail too, on the grid\'s canvas', tint.every(function (t) { return t[2] > 0 && t[1] > 1.5 * t[0]; }), JSON.stringify(tint));
   await page.click('#m2-ed-snap'); await settle(page, 300);
   ok('Snap switched on', (await page.getAttribute('#m2-ed-snap', 'aria-pressed')) === 'true');
   // 2. MTHFR between ring 3 (R0 + 48) and ring 4 (R0 + 64), nearer 3
@@ -160,6 +171,13 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   await drag('mthfr', function () { return at(a0, R0 + 52); });
   var d2 = await dist('mthfr');
   ok('2. MTHFR on the ring at R0 + 48 (' + d2.toFixed(2) + ')', near(d2, R0 + 48), d2);
+  // 2b. while MTHFR is dragged, the square grid faded between its circle's rings; Shift held: the square grid, on no ring
+  var restMid = await ringPx(), dragMid = null;
+  await drag('mthfr', function () { return at(a0, R0 + 52); }, false, false, async function () { dragMid = await ringPx(); });
+  ok('2b. while dragged, less ink between the rings than at rest (' + (dragMid && restMid ? mean(dragMid.mid).toFixed(1) + ' against ' + mean(restMid.mid).toFixed(1) : '-') + ')', dragMid && restMid && mean(dragMid.mid) < 0.8 * mean(restMid.mid));
+  await drag('mthfr', function () { return at(a0 + 0.1, R0 + 52); }, false, true);
+  var d2s = await dist('mthfr');
+  ok('2b. Shift held: MTHFR on no ring, near where dropped (' + d2s.toFixed(2) + ')', offRing(d2s) && Math.abs(d2s - R0 - 52) < 6, d2s);
   // 3. MTR, joined off the circle: the square grid
   var a3 = await angOf('mtr') + 0.2;
   await drag('mtr', function () { return at(a3, R0 + 60); });
@@ -198,6 +216,20 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   await press('Control+z');
   var c6b = (await page.evaluate(function () { return window.m2EditCircles(); })).filter(function (q) { return q.m.indexOf('p1') >= 0; })[0];
   ok('6. Cmd+Z again: the step back to following Grid size', c6b && !('step' in c6b) && !/<circle id="circle1"[^>]*\sstep=/.test(await edText()), JSON.stringify(c6b));
+  // 6b. Settings' Ring step: 16 shown; 32 picked from its list, the circle's Properties and a drop at 32; Cmd+Z back to 16
+  var cr = function () { return page.evaluate(function () { var f = document.getElementById('m2-set-cring'); return f ? [f.value, localStorage.getItem('atlas-circle-ring'), f.closest('label').style.display !== 'none'] : null; }); };
+  var cr0 = await cr();
+  ok('6b. Settings\' Ring step shown under Circle grid, 16', cr0 && cr0[0] === '16' && cr0[1] == null && cr0[2], JSON.stringify(cr0));
+  await page.evaluate(function () { document.getElementById('m2-set-crdrop').click(); }); await settle(page, 300);
+  await page.evaluate(function () { var b = [].slice.call(document.querySelectorAll('.m2-gs-menu button')).filter(function (x) { return x.textContent === '32'; })[0]; if (b) b.click(); }); await settle(page, 800);
+  var cr1 = await cr();
+  ok('6b. 32 picked from its list, kept in the browser', cr1 && cr1[0] === '32' && cr1[1] === '32', JSON.stringify(cr1));
+  await drag('mthfr', function () { return at(a0, R0 + 52); });
+  var d6c = await dist('mthfr');
+  ok('6b. MTHFR on the ring at R0 + 64, two steps of 32 (' + d6c.toFixed(2) + ')', near(d6c, R0 + 64), d6c);
+  await press('Control+z'); await press('Control+z');
+  var cr2 = await cr();
+  ok('6b. Cmd+Z: the drop, then the Ring step back to 16', cr2 && cr2[0] === '16' && cr2[1] == null, JSON.stringify(cr2));
   // 7. Snap map to grid
   await drag('mthfr', function () { return at(a0, R0 + 58); }, true);
   var a7 = await angOf('mthfr'), mtr7 = await mapC('mtr');
