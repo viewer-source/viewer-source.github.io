@@ -3,7 +3,8 @@
 // model's annotation) and nothing else changed, byte for byte. Read back by sbml_read as any file with a layout.
 //   has(text) -> whether the SBML file has a layout of its own (which kind of file it is: sbgn.js isSbml)
 //   add(text, opt) -> { text: the file with its first layout, placed: the places, messages }   opt.DOMParser under Node;
-//     opt.stage: 1 for the layered drawing of book/first-layout-stages.md (the demo's group of that stage), else today's
+//     opt.stage: 1 for the layered drawing of book/first-layout-stages.md, 2 for it with its main line straight (the demo's
+//     groups of those stages), else today's
 //   model(text, opt) -> the plain model first_layout.place takes
 // Needs first_layout.js and layout.js (loaded before it in a page; required under Node).
 (function (root) {
@@ -176,7 +177,7 @@
 
   var api = { has: has, add: add, model: model };
   if (NODE) module.exports = api; else root.sbml_first = api;
-  if (NODE && require.main === module) {   // node sbml_first.js <in> <out> [--stage=1]: the site's build (sbml_group.py); a file with a layout copied as it is
+  if (NODE && require.main === module) {   // node sbml_first.js <in> <out> [--stage=1|2]: the site's build (sbml_group.py); a file with a layout copied as it is
     var fs = require('fs'), t = fs.readFileSync(process.argv[2], 'utf8'), st = /^--stage=(\d+)$/.exec(process.argv[4] || '');
     fs.writeFileSync(process.argv[3], has(t) || /<(?:\w+:)?modelDisplay\b/.test(t) ? t : add(t, { DOMParser: require('@xmldom/xmldom').DOMParser, stage: st ? +st[1] : 0 }).text);
   }

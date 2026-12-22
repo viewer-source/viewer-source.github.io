@@ -7,6 +7,8 @@
 //     model.influences: [{ id, source, target, sign }]   (Activity Flow: a line from species to species, no process)
 //     model.compartments: [{ id, outside }]
 //     opt.layout, opt.DOMParser: layout.js and a DOMParser, for the aligning pass (left out when not given)
+//     opt.stage: 1 a layered drawing from the arrows, 2 with its main line straight (book/first-layout-stages.md); else today's
+//   stage 1 and 2 also give feedbacks (lines drawn back up), stage 2 mainLine: the main line's species glyphs, top first
 //   glyphs: [{ id, species, x, y, w, h, copy }]  boxes by their top left corner; a common molecule has one copy per use
 //   processes: [{ reaction, x, y, w, h }]
 //   sinks: [{ id, reaction, role, x, y, w, h }]  a source (role 'substrate') or sink ('product') of a reaction with no
@@ -94,7 +96,7 @@
     species.forEach(function (s) {   // every species once, a common one as its first copy
       first[s.id] = add({ id: nid('fl_' + s.id), kind: 'species', species: s.id, w: s.w || 80, h: s.h || 30, compartment: s.compartment, copy: false, used: false, common: !!common[s.id] });
     });
-    var edges = [], arcs = [];   // arcs: [from, to] in the direction the model reads (stage 1)
+    var edges = [], arcs = [], conv = [];   // arcs: [from, to] in the direction the model reads (stage 1); conv: whether a conversion's (stage 2)
     function edge(a, b, len) { edges.push([a.i, b.i, len]); }
     reactions.forEach(function (r) {
       var p = add({ id: 'r:' + r.id, kind: 'process', reaction: r.id, w: PROC, h: PROC, ins: [], outs: [] });
@@ -110,7 +112,7 @@
           comps[s.compartment] = 1;
           lines.push({ reaction: r.id, glyph: g.id, role: q[1], ref: e.ref || null });
           edge(g, p, common[s.id] ? 0.7 : 1);
-          arcs.push(q[1] === 'product' ? [p.i, g.i] : [g.i, p.i]);
+          arcs.push(q[1] === 'product' ? [p.i, g.i] : [g.i, p.i]); conv.push(q[1] !== 'modifier' && !common[s.id]);
           if (q[1] === 'substrate') p.ins.push(g.i); else if (q[1] === 'product') p.outs.push(g.i);
         });
       });
@@ -119,7 +121,7 @@
         if (q[1].length) return;
         var k = add({ id: nid('fl_sink_' + r.id), kind: 'sink', reaction: r.id, role: q[0], w: SINK, h: SINK, compartment: p.compartment });
         edge(k, p, 0.7);
-        arcs.push(q[0] === 'substrate' ? [k.i, p.i] : [p.i, k.i]);
+        arcs.push(q[0] === 'substrate' ? [k.i, p.i] : [p.i, k.i]); conv.push(true);
         (q[0] === 'substrate' ? p.ins : p.outs).push(k.i);
       });
     });
@@ -127,10 +129,10 @@
       var a = first[f.source], b = first[f.target];
       if (!a || !b || a === b) return;
       edge(a, b, 1.5);
-      arcs.push([a.i, b.i]);
+      arcs.push([a.i, b.i]); conv.push(true);
       lines.push({ reaction: f.id, glyph: b.id, from: a.id, role: f.sign || 'influence' });
     });
-    return { nodes: nodes, edges: edges, arcs: arcs, lines: lines };
+    return { nodes: nodes, edges: edges, arcs: arcs, conv: conv, lines: lines };
   }
 
   // ---- stress majorisation, one part of the network at a time ----
@@ -273,12 +275,16 @@
   // to just above what it points to; a line across several layers given a point on each; the order in each layer by
   // barycentres, down and up, the order with the fewest crossings kept; across, each node moved towards the mean of its
   // neighbours with its order and gaps kept (the least squares under order constraints, by merging blocks).
+  // Stage 2 adds the main line: the chain of conversions (a substrate or product line of a species not common, an
+  // influence) through the most species, held in one column; each row ordered again round it while that crosses fewer
+  // drawn lines.
   var LAYER_GAP = 40, ACROSS_GAP = 24, THROUGH = 8;   // between layers; between boxes in a layer; a line's point's width
-  function layered(part, nodes, arcs) {
+  function layered(part, nodes, arcs, chainArcs, straight) {
     var at = new Map(); part.forEach(function (v, i) { at.set(v, i); });
     var n = part.length, out = [], inn = [];
     for (var i = 0; i < n; i++) { out.push([]); inn.push([]); }
-    arcs.forEach(function (a) { var u = at.get(a[0]), w = at.get(a[1]); if (u === undefined || w === undefined || u === w) return; out[u].push(w); inn[w].push(u); });
+    var conv = new Set();   // the lines of a conversion (stage 2): substrate and product of a species not common, an influence
+    arcs.forEach(function (a, ai) { var u = at.get(a[0]), w = at.get(a[1]); if (u === undefined || w === undefined || u === w) return; out[u].push(w); inn[w].push(u); if (chainArcs && chainArcs[ai]) conv.add(u + ',' + w); });
     // where the pathway starts: nothing points to it; consumed or influencing before acting only (a modifier), a common
     // molecule last (a walk from NAD+ would enter glycolysis halfway and take its first steps for a feedback)
     var actsOnly = function (u) { var nd = nodes[part[u]]; return nd.kind === 'species' && out[u].every(function (w) { return nodes[part[w]].kind === 'process' && !nodes[part[w]].ins.some(function (g) { return g === part[u]; }); }); };
@@ -321,12 +327,13 @@
     }
     var L = 0; for (i = 0; i < n; i++) L = Math.max(L, layer[i] + 1);
     // the nodes of the drawing: the part's own and a point per layer crossed by a longer line
-    var V = [], E = [];
+    var V = [], E = [], through = new Map();   // through: a line's points, by 'from,to' in the turned direction
     for (i = 0; i < n; i++) V.push({ v: i, layer: layer[i], w: nodes[part[i]].w, h: nodes[part[i]].h });
     for (i = 0; i < n; i++) dout[i].forEach(function (w) {
-      var prev = i;
-      for (var k = layer[i] + 1; k < layer[w]; k++) { V.push({ v: -1, layer: k, w: THROUGH, h: 0 }); E.push([prev, V.length - 1]); prev = V.length - 1; }
+      var prev = i, pts = [];
+      for (var k = layer[i] + 1; k < layer[w]; k++) { V.push({ v: -1, layer: k, w: THROUGH, h: 0 }); E.push([prev, V.length - 1]); prev = V.length - 1; pts.push(prev); }
       E.push([prev, w]);
+      through.set(i + ',' + w, pts);
     });
     var up = V.map(function () { return []; }), down = V.map(function () { return []; });
     E.forEach(function (e) { down[e[0]].push(e[1]); up[e[1]].push(e[0]); });
@@ -383,13 +390,38 @@
       });
     }
     bestC = crossings();
+    // stage 2, the main line: the chain of conversions through the most species, down the layers (feedbacks left out),
+    // held in one column at 0 with its lines' points; the rest fitted round it, order and gaps kept, so branches go aside
+    var pin = new Float64Array(V.length), mainLine = [];
+    if (straight) {
+      var gain = function (u) { return nodes[part[u]].kind === 'species' ? 1 : 0; };
+      var len = new Float64Array(n), nxt = new Int32Array(n).fill(-1);
+      for (i = topo.length - 1; i >= 0; i--) {
+        u = topo[i]; len[u] = gain(u);
+        out[u].forEach(function (w) {
+          if (back.has(u + ',' + w) || !conv.has(u + ',' + w)) return;
+          if (len[w] + gain(u) > len[u] || (len[w] + gain(u) === len[u] && nxt[u] >= 0 && w < nxt[u])) { len[u] = len[w] + gain(u); nxt[u] = w; }
+        });
+      }
+      var head = -1;
+      topo.forEach(function (v) { if (nxt[v] >= 0 && (head < 0 || len[v] > len[head])) head = v; });
+      if (head >= 0 && len[head] >= 2) {
+        for (u = head; u >= 0; u = nxt[u]) {
+          mainLine.push(u); pin[u] = 1;
+          if (nxt[u] >= 0) through.get(u + ',' + nxt[u]).forEach(function (k) { pin[k] = 1; });
+        }
+      }
+    }
+    // down: each layer as high as its tallest box
+    var Y = [], y = 0;
+    for (i = 0; i < L; i++) { var hh = 0; rows[i].forEach(function (k) { hh = Math.max(hh, V[k].h); }); Y.push(y + hh / 2); y += hh + LAYER_GAP; }
     // across: packed in order, then each node towards the mean of its neighbours, order and gaps kept
-    var X = new Float64Array(V.length);
+    var X = new Float64Array(V.length), HOLD = 1e4;
     rows.forEach(function (r) { var x = 0; r.forEach(function (k, j) { if (j) x += (V[r[j - 1]].w + V[k].w) / 2 + ACROSS_GAP; X[k] = x; }); var mid = x / 2; r.forEach(function (k) { X[k] -= mid; }); });
     function fit(r, want) {   // least squares of X to want, in r's order with each gap kept: blocks merged while they overlap
       var blocks = [];
       r.forEach(function (k, j) {
-        var off = 0, b = { ks: [k], offs: [0], sum: want[j], cnt: 1 };
+        var wt = pin[k] ? HOLD : 1, off = 0, b = { ks: [k], offs: [0], sum: (pin[k] ? 0 : want[j]) * wt, cnt: wt };
         b.x = b.sum / b.cnt;
         blocks.push(b);
         while (blocks.length > 1) {
@@ -404,23 +436,49 @@
       });
       blocks.forEach(function (b) { b.ks.forEach(function (kk, t) { X[kk] = b.x + b.offs[t]; }); });
     }
-    for (var it = 0; it < 12; it++) {
-      var dir = it % 3 === 2 ? 'both' : it % 3 === 0 ? 'down' : 'up';
-      for (var s3 = 0; s3 < L; s3++) {
-        var l3 = dir === 'up' ? L - 1 - s3 : s3, r3 = rows[l3];
-        var want = r3.map(function (k) {
-          var a = dir === 'down' ? up[k] : dir === 'up' ? down[k] : up[k].concat(down[k]);
-          return a.length ? a.reduce(function (x, w) { return x + X[w]; }, 0) / a.length : X[k];
-        });
-        fit(r3, want);
+    function across() {   // each node towards the mean of its neighbours, down, up and both, the column held
+      for (var it = 0; it < 12; it++) {
+        var dir = it % 3 === 2 ? 'both' : it % 3 === 0 ? 'down' : 'up';
+        for (var s3 = 0; s3 < L; s3++) {
+          var l3 = dir === 'up' ? L - 1 - s3 : s3, r3 = rows[l3];
+          var want = r3.map(function (k) {
+            var a = dir === 'down' ? up[k] : dir === 'up' ? down[k] : up[k].concat(down[k]);
+            return a.length ? a.reduce(function (x, w) { return x + X[w]; }, 0) / a.length : X[k];
+          });
+          fit(r3, want);
+        }
       }
+      for (var k = 0; k < V.length; k++) if (pin[k]) X[k] = 0;   // the column exact, off by no fraction the grid would round apart
     }
-    // down: each layer as high as its tallest box
-    var Y = [], y = 0;
-    for (i = 0; i < L; i++) { var hh = 0; rows[i].forEach(function (k) { hh = Math.max(hh, V[k].h); }); Y.push(y + hh / 2); y += hh + LAYER_GAP; }
+    across();
+    // the drawn lines' crossings, each line straight from centre to centre (as stage 1 draws them)
+    function drawnCrossings() {
+      var segs = [];
+      for (var a = 0; a < n; a++) dout[a].forEach(function (b) { segs.push([a, b, X[a], Y[layer[a]], X[b], Y[layer[b]]]); });
+      var c = 0, side = function (ax, ay, bx, by, px, py) { var d = (bx - ax) * (py - ay) - (by - ay) * (px - ax); return d > 1e-9 ? 1 : d < -1e-9 ? -1 : 0; };
+      for (var p1 = 0; p1 < segs.length; p1++) for (var p2 = p1 + 1; p2 < segs.length; p2++) {
+        var s1 = segs[p1], t = segs[p2];
+        if (s1[0] === t[0] || s1[0] === t[1] || s1[1] === t[0] || s1[1] === t[1]) continue;
+        if (Math.max(s1[3], s1[5]) <= Math.min(t[3], t[5]) || Math.max(t[3], t[5]) <= Math.min(s1[3], s1[5])) continue;
+        if (side(s1[2], s1[3], s1[4], s1[5], t[2], t[3]) * side(s1[2], s1[3], s1[4], s1[5], t[4], t[5]) < 0 &&
+            side(t[2], t[3], t[4], t[5], s1[2], s1[3]) * side(t[2], t[3], t[4], t[5], s1[4], s1[5]) < 0) c++;
+      }
+      return c;
+    }
+    var arcsN = 0; dout.forEach(function (l) { arcsN += l.length; });
+    var redo = mainLine.length && arcsN <= 1500, keptC = redo ? drawnCrossings() : 0, keptX = X.slice();   // a part with more lines: one fit, as counting them all would be slow
+    for (var rr = 0; redo && rr < 3; rr++) {   // the order again round the column: each row by the mean place of its neighbours
+      rows.forEach(function (r) {
+        var m = new Map(); r.forEach(function (k) { var a = up[k].concat(down[k]); m.set(k, pin[k] ? 0 : a.length ? a.reduce(function (x, w) { return x + X[w]; }, 0) / a.length : X[k]); });
+        r.sort(function (a, b) { return m.get(a) - m.get(b) || X[a] - X[b]; });
+      });
+      number(); across();
+      var cc = drawnCrossings(); if (cc < keptC) { keptC = cc; keptX = X.slice(); }
+    }
+    X = keptX;
     var xs = new Float64Array(n), ys = new Float64Array(n);
     V.forEach(function (x, k) { if (x.v >= 0) { xs[x.v] = X[k]; ys[x.v] = Y[x.layer]; } });
-    return { x: xs, y: ys, feedbacks: back.size, crossings: bestC, layers: L };
+    return { x: xs, y: ys, feedbacks: back.size, crossings: bestC, layers: L, mainLine: mainLine.filter(function (u) { return nodes[part[u]].kind === 'species'; }).map(function (u) { return nodes[part[u]].id; }) };
   }
 
   function place(model, opt) {
@@ -435,12 +493,12 @@
       for (var h = 0; h < q.length; h++) adj[q[h]].forEach(function (e) { if (seen[e[0]] < 0) { seen[e[0]] = parts.length; q.push(e[0]); } });
       parts.push(q.sort(function (a, b) { return a - b; }));
     }
-    var stage = opt.stage === 1 ? 1 : 0, feedbacks = 0;
+    var stage = opt.stage === 1 || opt.stage === 2 ? opt.stage : 0, feedbacks = 0, mainLine = [];
     var laid = parts.map(function (P) {
       var part = P.map(function (v) { return nodes[v]; });
-      if (stage === 1) {   // a layered drawing: already apart, in rows
-        var Ld = layered(P, nodes, net.arcs);
-        feedbacks += Ld.feedbacks;
+      if (stage) {   // a layered drawing: already apart, in rows; from stage 2 its main line straight
+        var Ld = layered(P, nodes, net.arcs, net.conv, stage >= 2);
+        feedbacks += Ld.feedbacks; if (Ld.mainLine.length > mainLine.length) mainLine = Ld.mainLine;
         P.forEach(function (v, i) { nodes[v].x = Ld.x[i]; nodes[v].y = Ld.y[i]; });
       } else {
         var xy = stress(P, adj, function (v) { return nodes[v].compartment || null; }), x = xy[0], y = xy[1];
@@ -463,7 +521,7 @@
       c.nodes.forEach(function (m) { m.x += cx - c.x0; m.y += cy - c.y0; });
       cx += c.w + GAP; rowH = Math.max(rowH, c.h);
     });
-    if (stage === 1 && opt.layout) {   // centres on the grid, as Snap puts them; the gaps are wider than a grid step
+    if (stage && opt.layout) {   // centres on the grid, as Snap puts them; the gaps are wider than a grid step
       nodes.forEach(function (m) { m.x = Math.round(m.x / 8) * 8; m.y = Math.round(m.y / 8) * 8; });
     } else if (opt.layout && opt.DOMParser) {
       align(net, opt, 10, 24);
@@ -485,7 +543,8 @@
     var r2 = function (v) { return Math.round(v * 100) / 100; };
     var box = function (m) { return { x: r2(m.x - m.w / 2), y: r2(m.y - m.h / 2), w: m.w, h: m.h }; };
     var out = { glyphs: [], processes: [], sinks: [], lines: net.lines, compartments: [], stage: stage };
-    if (stage === 1) out.feedbacks = feedbacks;
+    if (stage) out.feedbacks = feedbacks;
+    if (stage >= 2) out.mainLine = mainLine;
     nodes.forEach(function (m) {
       var b = box(m);
       if (m.kind === 'species') out.glyphs.push(Object.assign({ id: m.id, species: m.species, copy: m.copy }, b));

@@ -3,8 +3,9 @@
 // (species glyphs, processes, sources and sinks), the same file giving the same text twice, every byte of the file kept
 // in order, and the result read by sbml_read as a file with a layout. Crossings of the straight lines and the time are
 // printed, not judged.
-//   node tests/first-layout.js [--stage=1] <folder or files ...>    (the data repository's test-maps/sbml-no-layout)
+//   node tests/first-layout.js [--stage=1|2] <folder or files ...>    (the data repository's test-maps/sbml-no-layout)
 // With --stage=1 the layered drawing (book/first-layout-stages.md); the share of lines pointing down is printed too.
+// With --stage=2 also its main line, checked to stand in one column, its species printed.
 var fs = require('fs'), path = require('path');
 var DP = require('@xmldom/xmldom').DOMParser, opt = { DOMParser: DP };
 var argv = process.argv.slice(2).filter(function (a) { var m = /^--stage=(\d+)$/.exec(a); if (m) opt.stage = +m[1]; return !m; });
@@ -59,9 +60,18 @@ files.forEach(function (f) {
     ok(tag + ': no two boxes overlapping', !over, over + ' pairs'),
     ok(tag + ': the same text twice', SF.add(t, opt).text === r.text),
     ok(tag + ': every byte of the file kept', within(t, r.text)),
-    ok(tag + ': read back as a file with a layout, nothing left out', !!g && !left.length, readErr || left.join('; '))].every(Boolean);
+    ok(tag + ': read back as a file with a layout, nothing left out', !!g && !left.length, readErr || left.join('; '))];
+  var main = '';
+  if (P.mainLine) {   // stage 2: the main line's species in one column, each below the one before
+    var at = {}; P.glyphs.forEach(function (x) { at[x.id] = x; });
+    var col = P.mainLine.map(function (id) { return at[id]; }), cx = function (x) { return x.x + x.w / 2; };
+    all.push(ok(tag + ': the main line in one column, downwards', col.every(function (x, k) { return x && Math.abs(cx(x) - cx(col[0])) < 1 && (!k || x.y > col[k - 1].y); }), P.mainLine.join(' ')));
+    var nm = {}; M.species.forEach(function (s) { nm[s.id] = s.name || s.id; });
+    main = '; main line ' + col.length + ' species (' + col.map(function (x) { return nm[x.species]; }).join(' > ') + ')';
+  }
+  all = all.every(Boolean);
   console.log((all ? 'ok    ' : '      ') + tag + ': ' + M.species.length + ' species, ' + P.glyphs.length + ' glyphs (' + P.glyphs.filter(function (x) { return x.copy; }).length + ' copies), ' +
-    P.processes.length + ' processes, ' + P.sinks.length + ' sources and sinks, ' + P.compartments.length + ' compartments; ' + crossings(P) + ' crossings; ' + downwards(P) + '% of lines down' + (P.feedbacks !== undefined ? ', ' + P.feedbacks + ' feedbacks' : '') + '; ' + P.width + ' x ' + P.height + '; ' + ms + ' ms');
+    P.processes.length + ' processes, ' + P.sinks.length + ' sources and sinks, ' + P.compartments.length + ' compartments; ' + crossings(P) + ' crossings; ' + downwards(P) + '% of lines down' + (P.feedbacks !== undefined ? ', ' + P.feedbacks + ' feedbacks' : '') + '; ' + P.width + ' x ' + P.height + main + '; ' + ms + ' ms');
 });
 console.log(bad ? bad + ' wrong' : 'all right');
 process.exit(bad ? 1 : 0);
