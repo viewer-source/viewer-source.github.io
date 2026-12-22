@@ -1145,7 +1145,14 @@
     Object.keys(S.arc).forEach(function (id) {   // a line's colour and width: the rest of its style (a fill some tools give) kept
       if (!G.edge[id]) return;
       var want = lineOf(G.edge[id].el), ww = widthOf(G.edge[id].el), have = fileLook(St, id), w = St.some(function (st) { return st.plain && st.has.width && st.ids.indexOf(id) >= 0; });
-      if (want !== have.line || ww !== have.width) looks.set(id, { fill: have.fill, line: want, width: ww !== 1 || w ? ww : null, font: have.font, text: have.text, bold: have.bold, cls: 'arc' });   // black and 1 with nothing else: only out of its styles; 1 written where its style gave a width (Newt's own default is 1.25)
+      if (want === have.line && ww === have.width) return;
+      var a = S.arc[id], wid = id;
+      if (!a.getAttribute('id') && (want || ww !== 1)) {   // an arc with no id (libSBGN's schema asks for one): given one, so a style can name it
+        var taken = {}; Array.prototype.forEach.call(S.doc.getElementsByTagName('*'), function (e) { var i = av(e, 'id'); if (i) taken[i] = 1; });
+        var k = 1; while (taken['arc_e' + k]) k++;
+        wid = 'arc_e' + k; T.set(a, 'id', wid); S.arc[wid] = a;
+      }
+      looks.set(wid, { fill: have.fill, line: want, width: ww !== 1 || w ? ww : null, font: have.font, text: have.text, bold: have.bold, cls: 'arc' });   // black and 1 with nothing else: only out of its styles; 1 written where its style gave a width (Newt's own default is 1.25)
     });
     Object.keys(S.glyph).forEach(function (id) {   // a tag or terminal turned in the editor: its orientation
       var el = S.glyph[id].el;
@@ -2742,7 +2749,7 @@
       at = at.replace(/\s+$/, '');
       return raw.length ? '<' + pre + 'Path' + at + '>' + raw.map(function (q) { return '\n' + pin + '<' + pre + 'Point x="' + (q[2] != null ? q[2] : f3(q[0])) + '" y="' + (q[3] != null ? q[3] : f3(q[1])) + '"/>'; }).join('') + '\n' + ind + '  </' + pre + 'Path>' : '<' + pre + 'Path' + at + '/>';
     });
-    var bsRe = new RegExp('\\n?[ \\t]*<' + pre + 'BendStyle\\b[^>]*/>');
+    var bsRe = new RegExp('\\n?[ \\t]*<' + pre + 'BendStyle\\b[^>]*?(?:/>|>[\\s\\S]*?</' + pre + 'BendStyle>)');   // self-closed or with an end tag
     if (quad) x = x.replace(bsRe, '');
     else {
       var on = L.kinds.length > 0 && L.kinds.every(function (k) { return k === 'R'; }) ? 'true' : 'false';
