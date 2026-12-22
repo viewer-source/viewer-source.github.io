@@ -35864,7 +35864,7 @@
     best = (x02 + x1) / 2;
     return [m[0] + best * n[0], m[1] + best * n[1], Math.hypot(h, best)];
   }
-  function refitAt(c, X, id, M, a, k) {
+  function refitAt(c, X, id, M, a, k, fl) {
     if (X.length !== 2 || !X.some(function(x) {
       return x.id === id;
     })) return null;
@@ -35876,18 +35876,22 @@
     if (X.some(function(x) {
       return !P[x.key] || !N[x.key];
     })) return null;
-    return refit2(c, P, N, floorOf(c));
+    return refit2(c, P, N, fl != null ? fl : floorOf(c));
   }
-  function floorHold(k, i, a0, a1, turn2) {
+  function floorHold(k, i, a0, a1, turn2, fls) {
     var L = list2(), C = circleOf(L[k]), id = nodes2[i].id, Js = depsAt(id, k, L).map(function(j) {
-      return { c: L[j], X: crossOf(j, L) };
+      return { j, c: L[j], X: crossOf(j, L) };
     }).filter(function(q) {
       return q.X.length === 2;
     });
     if (!Js.length) return a1;
+    Js.forEach(function(q) {
+      q.fl = fls && fls[q.j] != null ? fls[q.j] : floorOf(q.c);
+      if (fls) fls[q.j] = q.fl;
+    });
     var ok = function(a) {
       return Js.every(function(q) {
-        var F = refitAt(q.c, q.X, id, C, a, k);
+        var F = refitAt(q.c, q.X, id, C, a, k, q.fl);
         return !F || !F.held || F.sc >= 1 - 1e-9;
       });
     };
@@ -35999,7 +36003,7 @@
       var a0 = angleOf(C, centre(i)), u = d.ring.turn && d.ring.turn.k === best ? d.ring.turn : d.ring.turn = { k: best, t: 0, at: a0 };
       u.t += wrapPi(phi - u.at);
       u.at = phi;
-      phi = floorHold(best, i, a0, phi, u.t);
+      phi = floorHold(best, i, a0, phi, u.t, d.ring.fl || (d.ring.fl = {}));
     }
     var q = spot2(C, i, phi);
     d.dx = Math.round((q[0] - b[0] - b[2] / 2) * 100) / 100;
@@ -36885,7 +36889,7 @@
     if (!depMemo || depMemo.id !== jslide.id) {
       depMemo = { id: jslide.id, ds: ks.map(function(k) {
         var all = memberIdx(L[k]), sh = sharedIn(L[k], L);
-        return { k, X: crossOf(k, L), ms: all.filter(function(j) {
+        return { k, X: crossOf(k, L), fl: floorOf(L[k]), ms: all.filter(function(j) {
           return j !== R.i && !sh[nodes2[j].id];
         }), rd: riderList(all, circleOf(L[k])) };
       }) };
@@ -36893,7 +36897,7 @@
     var p0 = centre(R.i), p1 = [p0[0] + s[0], p0[1] + s[1]];
     shared.ringAs = {};
     depMemo.ds.forEach(function(D) {
-      var c = L[D.k], M = circleOf(L[jslide.k]), F = refitAt(c, D.X, jslide.id, M, angleOf(M, p1), jslide.k), nb = {}, ix = idx();
+      var c = L[D.k], M = circleOf(L[jslide.k]), F = refitAt(c, D.X, jslide.id, M, angleOf(M, p1), jslide.k, D.fl), nb = {}, ix = idx();
       if (F) {
         D.ms.forEach(function(j) {
           var b = boxOf(j), q = spot2(F.C, j, F.At[nodes2[j].id]);

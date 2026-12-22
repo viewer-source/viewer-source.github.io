@@ -1291,23 +1291,25 @@ import { livePose, poseNodes, unshift } from './live.js';
       return [m[0] + best * n[0], m[1] + best * n[1], Math.hypot(h, best)];
     }
     // circle c's refit (its crossing points X) with member id at angle a on its main k's circle M, the other crossing
-    // points where they are; null when c has not two
-    function refitAt(c, X, id, M, a, k) {
+    // points where they are; null when c has not two. fl: c's floor when known (floorOf, fixed while a drag runs)
+    function refitAt(c, X, id, M, a, k, fl) {
       if (X.length !== 2 || !X.some(function (x) { return x.id === id; })) return null;
       var P = {}, N = {};
       X.forEach(function (x) { P[x.key] = crossAt(x); N[x.key] = x.id === id ? crossAt(x, M, a, k) : P[x.key]; });
       if (X.some(function (x) { return !P[x.key] || !N[x.key]; })) return null;
-      return refit(c, P, N, floorOf(c));
+      return refit(c, P, N, fl != null ? fl : floorOf(c));
     }
     // member i, a joint of main k, slid on it from angle a0 towards a1: held where a dependent with two crossing points would
     // go under its floor (main-circle.md N3: the end stops, as a member before a neighbour); one under it already (a file) may only grow.
     // turn: the signed turn from a0 the slide took (a drag's path unwrapped move by move, so a slide of more than half a
     // turn within the member's stretch is followed the way it went); without it the short way. The first place on that
-    // path under the floor is found by steps of at most 3 degrees, then halved
-    function floorHold(k, i, a0, a1, turn) {
-      var L = list(), C = circleOf(L[k]), id = nodes2[i].id, Js = depsAt(id, k, L).map(function (j) { return { c: L[j], X: crossOf(j, L) }; }).filter(function (q) { return q.X.length === 2; });
+    // path under the floor is found by steps of at most 3 degrees, then halved. fls: the dependents' floors by list index,
+    // kept for the drag (they do not change while it runs); each found once a call without it
+    function floorHold(k, i, a0, a1, turn, fls) {
+      var L = list(), C = circleOf(L[k]), id = nodes2[i].id, Js = depsAt(id, k, L).map(function (j) { return { j: j, c: L[j], X: crossOf(j, L) }; }).filter(function (q) { return q.X.length === 2; });
       if (!Js.length) return a1;
-      var ok = function (a) { return Js.every(function (q) { var F = refitAt(q.c, q.X, id, C, a, k); return !F || !F.held || F.sc >= 1 - 1e-9; }); };
+      Js.forEach(function (q) { q.fl = fls && fls[q.j] != null ? fls[q.j] : floorOf(q.c); if (fls) fls[q.j] = q.fl; });
+      var ok = function (a) { return Js.every(function (q) { var F = refitAt(q.c, q.X, id, C, a, k, q.fl); return !F || !F.held || F.sc >= 1 - 1e-9; }); };
       var d = turn == null ? wrapPi(a1 - a0) : turn, n = Math.max(1, Math.ceil(Math.abs(d) / (Math.PI / 60))), lo = 0, hi = 1;
       for (var s = 1; s <= n; s++) if (!ok(a0 + d * s / n)) { lo = (s - 1) / n; hi = s / n; break; }
       if (hi === 1 && lo === 0 && ok(a1)) return a1;
@@ -1369,7 +1371,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (jslide && mem) {   // a joint of a circle joined at two: held at that circle's floor (N3), along the path the drag took
         var a0 = angleOf(C, centre(i)), u = d.ring.turn && d.ring.turn.k === best ? d.ring.turn : (d.ring.turn = { k: best, t: 0, at: a0 });
         u.t += wrapPi(phi - u.at); u.at = phi;
-        phi = floorHold(best, i, a0, phi, u.t);
+        phi = floorHold(best, i, a0, phi, u.t, d.ring.fl || (d.ring.fl = {}));
       }
       var q = spot(C, i, phi);
       d.dx = Math.round((q[0] - b[0] - b[2] / 2) * 100) / 100; d.dy = Math.round((q[1] - b[1] - b[3] / 2) * 100) / 100;
@@ -1946,13 +1948,13 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (!depMemo || depMemo.id !== jslide.id) {
         depMemo = { id: jslide.id, ds: ks.map(function (k) {
           var all = memberIdx(L[k]), sh = sharedIn(L[k], L);
-          return { k: k, X: crossOf(k, L), ms: all.filter(function (j) { return j !== R.i && !sh[nodes2[j].id]; }), rd: riderList(all, circleOf(L[k])) };
+          return { k: k, X: crossOf(k, L), fl: floorOf(L[k]), ms: all.filter(function (j) { return j !== R.i && !sh[nodes2[j].id]; }), rd: riderList(all, circleOf(L[k])) };
         }) };
       }
       var p0 = centre(R.i), p1 = [p0[0] + s[0], p0[1] + s[1]];
       shared.ringAs = {};
       depMemo.ds.forEach(function (D) {
-        var c = L[D.k], M = circleOf(L[jslide.k]), F = refitAt(c, D.X, jslide.id, M, angleOf(M, p1), jslide.k), nb = {}, ix = idx();
+        var c = L[D.k], M = circleOf(L[jslide.k]), F = refitAt(c, D.X, jslide.id, M, angleOf(M, p1), jslide.k, D.fl), nb = {}, ix = idx();
         if (F) {
           D.ms.forEach(function (j) { var b = boxOf(j), q = spot(F.C, j, F.At[nodes2[j].id]); nb[j] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]]; });
           riders(D.ms, nb, circleOf(c), D.rd, true, null, F.C);

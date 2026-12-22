@@ -613,7 +613,7 @@
 
   // ---------- back into the SBGN-ML text ----------
   function write(t, gtext, opt) { return binding(t, backgroundOut(choicesOut(writeAll(t, gtext, opt), gtext, opt), gtext, opt), opt); }
-  function writeAll(t, gtext, opt) { return beadsOut(shapesOut(bendsOut(idsOut(refsOut(countsOut(nest(write0(t, gtext, opt), gtext, opt, t), gtext, opt, t), gtext, opt), gtext, opt), gtext, opt), gtext, opt), gtext, opt); }
+  function writeAll(t, gtext, opt) { return beadsOut(shapesOut(bendsOut(idsOut(refsOut(countsOut(nest(write0(t, gtext, opt), gtext, opt, t), gtext, opt, t), gtext, opt), gtext, opt), gtext, opt, t), gtext, opt), gtext, opt); }
 
   // ---------- association and dissociation in a file's style ----------
   // A process made in the editor (its id not in the file it was opened from) is written as an association or a
@@ -1261,7 +1261,11 @@
       // nothing about the arc changed (its glyphs, bends and ends as the converter reads them from the file): its ends kept
       var fileOff = at(S, E[0], a.getAttribute('source'), E[2], (E[4].length ? E[4] : [E[3]])[0])
         .concat(at(S, E[1], a.getAttribute('target'), E[3], (E[4].length ? E[4][E[4].length - 1] : E[2]), flux(a)));
-      var still = !moved[0] && !moved[1] && !map[E[0]] && !map[E[1]] && np.length === e.pts.length && fileOff.every(function (v, j) { return close(v, e.off[j]); }) &&
+      // a modifier's end within 0.0005 of the file's is the file's: turned with its process and back (roundForm, flatForm),
+      // each form written to 4 decimals, it comes back up to 0.0001 off, and kept so it would move by that at every save.
+      // A consumption's or production's is held exactly (a circle's line is drawn from its ends)
+      var mod = !/^(consumption|production)$/.test(cls), endNear = function (v, w) { return mod ? Math.abs(v - w) < 5e-4 : close(v, w); };
+      var still = !moved[0] && !moved[1] && !map[E[0]] && !map[E[1]] && np.length === e.pts.length && fileOff.every(function (v, j) { return endNear(v, e.off[j]); }) &&
         e.pts.every(function (p, j) { var q = np[j]; return near(p[0], q[0]) && near(p[1], q[1]); });
       if (still) return;
       var keep = function (s, aim) { return !!s.old && onLine(s.c, s.old, aim); };   // the file's own end carried with its glyph while on the line
@@ -2827,16 +2831,17 @@
   // points, as the converter reads and writes Arc.curve
   function curveOfEdge(e) { var q = e.getElementsByTagNameNS(YNS, 'QuadCurveEdge')[0]; return q ? (q.getAttribute('straightness') === null ? 0.1 : F(q.getAttribute('straightness'))) : null; }
   function fileCurve(a) { var d = drawingsOf(a).filter(function (x) { return x.getAttribute('curve') !== null; })[0]; return d ? F(d.getAttribute('curve')) : null; }
-  function bendsOut(t, gtext, opt) {
+  // t0: the file before this save, so a curve kept whose end moved gets that end's piece again
+  function bendsOut(t, gtext, opt, t0) {
     if (gtext.indexOf('smoothed="true"') < 0 && gtext.indexOf('QuadCurveEdge') < 0 && t.indexOf(DRAWING) < 0 && !POINT_RE.test(t)) return t;   // no rounded or curved line on either side: no parse
-    var S = sbgn(t, opt), G = gml(gtext, opt), T = null;
+    var S = sbgn(t, opt), G = gml(gtext, opt), T = null, S0 = null;
     Object.keys(S.arc).forEach(function (id) {
       var a = S.arc[id], e = G.edge[id];
       if (!e) return;
       var cv = curveOfEdge(e.el), rd = cv === null && roundedOf(e.el), own = hasPoints(a);
       if (own || cv === 0) {   // SBGN-ML's own curve (control points): the file's kept while it is the line drawn; a line along a circle written so
         var L = cv === 0 && lineAt(G, id), allC = L && L.pts.length && L.kinds.every(function (k) { return k === 'C'; });
-        if (allC && beziersOf(a) && samePts(filePts(a), e.pts)) { T = T || new Tags(t, S.doc); dropMarks(T, a); return; }
+        if (allC && beziersOf(a) && samePts(filePts(a), e.pts)) { T = T || new Tags(t, S.doc); endPieces(T, a, e, t0 && (S0 = S0 || sbgn(t0, opt)).arc[id]); dropMarks(T, a); return; }
         var Q = allC && onCircle(xy(kid(a, 'start')), e.pts, xy(kid(a, 'end')));
         if (Q) { T = T || new Tags(t, S.doc); pathOut(T, a, Q); dropMarks(T, a); return; }
         if (own) { T = T || new Tags(t, S.doc); pathOut(T, a, null, e); }   // no longer SBGN-ML's curve: plain bend points, the curve's mark below
@@ -2898,6 +2903,21 @@
       p0 = p1;
       return out;
     });
+  }
+  // the file's curve kept (bendsOut) while an end moved with its glyph: the piece at that end given its control points
+  // again as pathOut writes them (two thirds of the way to the GraphML's bend point q), so its tangents still cross at q;
+  // kept as they were, they cross up to the tolerance of samePts away from it. a0: the arc in the file before the save
+  function endPieces(T, a, e, a0) {
+    if (!a0) return;
+    var moved = function (n) { var p = xy(kid(a, n)), q = xy(kid(a0, n)); return !!p && !!q && (Math.abs(p[0] - q[0]) > 1e-9 || Math.abs(p[1] - q[1]) > 1e-9); };
+    var steps = kids(a, 'next').concat(kids(a, 'end')), on = [xy(kid(a, 'start'))].concat(steps.map(xy)), last = steps.length - 1;
+    var redo = function (k) {
+      var q = e.pts[k], P = on[k], P2 = on[k + 1], c = kids(steps[k], 'point');
+      if (!q || c.length !== 2) return;
+      [[P, c[0]], [P2, c[1]]].forEach(function (x) { var v = [x[0][0] + 2 / 3 * (q[0] - x[0][0]), x[0][1] + 2 / 3 * (q[1] - x[0][1])]; T.set(x[1], 'x', num(v[0])); T.set(x[1], 'y', num(v[1])); });
+    };
+    if (moved('start')) redo(0);
+    if (moved('end') && (last > 0 || !moved('start'))) redo(last);
   }
   function samePts(P, Q) { return P.length === Q.length && P.every(function (p, j) { return Math.abs(p[0] - Q[j][0]) <= 0.05 && Math.abs(p[1] - Q[j][1]) <= 0.05; }); }   // two decimals read back through a crossing
   function onCircle(A, Q, B) {   // the points on the curve [A, the middles of the crossings, B] when it runs along a circle, else null
@@ -3011,11 +3031,13 @@
   // side middles, the tip on the circle: the arc from the side middle), else straight on its turned axis (a process on a
   // circle or on its line at any angle); null for no tip (the centre, the outline, a side's middle). exact: the tip where
   // that way puts it (on C, a member's centre on its rail and a straight tip on the tangent there); false in the middle
-  // of a move (the box moved, its ends not yet), where its length is only near
+  // of a move (the box moved, its ends not yet), where its length is only near. An end exactly level or upright (the
+  // file form, flatForm) is read on its axis, never bent, even where its tip lies within 0.05 of the circle: read bent
+  // there, its antenna came out longer and grew at each save
   function tipOf(b, o, C) {
     var c = [b[0] + b[2] / 2, b[1] + b[3] / 2], d = Math.hypot(o[0], o[1]), hz = Math.abs(o[0]) >= Math.abs(o[1]);
     if (d < 0.5) return null;
-    if (C) {   // a member placed by its side middles: bent where its tip is on the circle, nearer it than the tangent through its centre
+    if (C && Math.min(Math.abs(o[0]), Math.abs(o[1])) > 1e-6) {   // a member placed by its side middles: bent where its tip is on the circle, nearer it than the tangent through its centre
       var p = [c[0] + o[0], c[1] + o[1]], ac = Math.atan2(c[1] - C[1], c[0] - C[0]), hs = alongOf(b, ac) / 2, sm = Math.asin(Math.min(1, hs / C[2]));
       var onC = Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]), offT = Math.abs(o[0] * Math.cos(ac) + o[1] * Math.sin(ac));
       var onRail = Math.abs(Math.hypot(c[0] - C[0], c[1] - C[1]) - Math.sqrt(Math.max(0, C[2] * C[2] - hs * hs))) <= 0.5;

@@ -50,8 +50,9 @@ maps.forEach(function (f) {
     Object.keys(P.E).forEach(function (eid) { var e = P.E[eid]; if (c.m.indexOf(e.s) >= 0 && c.m.indexOf(e.t) >= 0) lines.push(eid); });
   });
   turned = turned.concat(beads);
+  var flux = isSbgn(w) ? (w.match(/<arc [^>]*>/g) || []).filter(function (a) { return / class="(consumption|production)"/.test(a); }).map(function (a) { return (a.match(/ id="([^"]*)"/) || [])[1]; }) : null;   // the axis is the consumption's and production's: a modulation's end stays where its author put it
   var bad = turned.filter(function (id) {
-    return Object.keys(P.E).some(function (eid) { var e = P.E[eid], o = e.s === id ? [e.off[0], e.off[1]] : e.t === id ? [e.off[2], e.off[3]] : null; return o && Math.hypot(o[0], o[1]) > P.N[id][2] / 2 + 0.5 && !level(o); });
+    return Object.keys(P.E).some(function (eid) { if (flux && flux.indexOf(eid) < 0) return false; var e = P.E[eid], o = e.s === id ? [e.off[0], e.off[1]] : e.t === id ? [e.off[2], e.off[3]] : null; return o && Math.hypot(o[0], o[1]) > P.N[id][2] / 2 + 0.5 && !level(o); });
   });
   ok(!bad.length, '1. ' + name + ': ' + turned.length + ' processes saved level or upright', bad.join(' '));
   var curved = lines.filter(function (eid) { var e = P.E[eid]; return e.quad || (e.pts && C.some(function (c) { return c.m.indexOf(P.E[eid].s) >= 0 && c.m.indexOf(P.E[eid].t) >= 0; }) && false); });
