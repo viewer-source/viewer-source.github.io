@@ -34,5 +34,5 @@ jobs:
           path: .data
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: npm ci && npm i --no-save playwright@1.65.2 && npx playwright install --with-deps chromium
       - run: node tests/run-browser-list.js smoke-${{ matrix.part }} --data=.data

@@ -25,7 +25,7 @@ jobs:
           path: .data
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install ${{ inputs.browser }}
+      - run: npm ci && npm i --no-save playwright@1.65.2 && npx playwright install ${{ inputs.browser }}
       - run: if [ -n "$ONLY" ]; then BROWSER=${{ inputs.browser }} node "tests/$ONLY"; else BROWSER=${{ inputs.browser }} sh tests/run-browser.sh .data; fi
         env:
           ONLY: ${{ inputs.only }}
