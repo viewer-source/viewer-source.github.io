@@ -1,9 +1,9 @@
-// The concept files' pictures checked (pathwayforge notes/test-files-book/plan.md, C5; the quick check, quick.js): every
+// The concept files' pictures checked (the test files' notes/test-files-book/plan.md, C5; the quick check, quick.js): every
 // file a concept or card holds (its frames file: the file itself and the variants beside it) drawn again by the build's
-// renderers (draw.js, as pathwayforge scripts/test_files/pictures.js drew <name>.svg beside it) and compared with that
+// renderers (draw.js, as the test files' scripts/test_files/pictures.js drew <name>.svg beside it) and compared with that
 // picture, byte for byte; a file with <name>.message.txt must still be refused or opened in the browser only. A drawing
 // that differs is red, named <folder>/<name> (known as test-files/<folder>/<name>:picture in tests/known-red.tsv), with
-// the first place it differs. A change that redraws a kind on purpose writes the pictures again (pathwayforge
+// the first place it differs. A change that redraws a kind on purpose writes the pictures again (the test files'
 // scripts/test_files/pictures.js) in the same round, so the new drawing is seen in the pictures' commit.
 //   node tests/test-files/pictures.js <the test files' folder>
 var fs = require('fs'), path = require('path'), os = require('os');

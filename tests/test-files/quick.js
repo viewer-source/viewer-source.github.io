@@ -1,4 +1,4 @@
-// The quick check (pathwayforge notes/test-files-book/strategy.md, stage 1; plan.md, C5): one command a session runs
+// The quick check (the test files' notes/test-files-book/strategy.md, stage 1; plan.md, C5): one command a session runs
 // before each push, up to 10 minutes on one machine, about 5 aimed at. It runs at once, in lanes side by side:
 //   - the windowless heap on every concept file and card: each drawn again as its picture beside it (pictures.js), the
 //     runner (run.js --draw --edits: read, drawn, saved, read back, the edit actions and undo) and the eleven slow Node

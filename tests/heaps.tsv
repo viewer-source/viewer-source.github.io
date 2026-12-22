@@ -1,4 +1,4 @@
-# Every test of the viewer in one heap (tests/test-files/heaps.py writes it; pathwayforge notes/test-files-book/plan.md, C1).
+# Every test of the viewer in one heap (tests/test-files/heaps.py writes it; the test files' notes/test-files-book/plan.md, C1).
 # heap: windowless, browser regular or extended; seconds: in the last full run on GitHub (tests/test-files/seconds.tsv);
 # runs: where it runs today (browser part, run-all part, by hand, or no list); areas: a browser regular test's areas
 # (tests/test-files/areas.tsv), for the quick check to run those a change touches.

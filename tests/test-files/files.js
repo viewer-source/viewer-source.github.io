@@ -1,5 +1,5 @@
 // The concept files and cards of one format, for the quick check: the slow windowless tests take them in place of the
-// whole demo (pathwayforge notes/test-files-book/plan.md, C1b). Prints one path a line; a file with a <name>.message.txt
+// whole demo (the test files' notes/test-files-book/plan.md, C1b). Prints one path a line; a file with a <name>.message.txt
 // beside it (a refusal, or a file drawn only in the browser) and a file no reader opens as its format are left out.
 //   node tests/test-files/files.js <the test files' folder> sbgn|celldesigner|graphml|sbml
 var fs = require('fs'), path = require('path');

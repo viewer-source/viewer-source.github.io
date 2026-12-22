@@ -18,7 +18,7 @@ var OWN = {
   'outside-files.js': 'run by the test sets (tools/test-set/run_set.sh)',
   'offline-firefox.js': 'Firefox only: Other browsers, browser firefox',
   'combine-live.js': 'needs python-libcombine',
-  'test-files/browser.js': 'its own job in Compare renderers (test files: the Forge\'s test files, FORGE_TOKEN)'
+  'test-files/browser.js': 'its own job in Compare renderers (test files: the editor\'s test files, TEST_FILES_TOKEN)'
 };
 function browserTests() {
   return fs.readdirSync(DIR).filter(function (f) {

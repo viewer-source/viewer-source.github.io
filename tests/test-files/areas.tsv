@@ -1,4 +1,4 @@
-# The areas of the viewer a change can touch, for the quick check (pathwayforge notes/test-files-book/plan.md, C1b and
+# The areas of the viewer a change can touch, for the quick check (the test files' notes/test-files-book/plan.md, C1b and
 # C5): a changed path under viewer/ that matches an area's sources names that area; a test belongs to an area when its
 # name or its header (the comment that opens it) matches the area's words (tests/test-files/heaps.py writes them into the column areas of heaps.tsv).
 # The quick check runs the browser regular tests of the areas a change touches. A path no area holds: every area.

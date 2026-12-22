@@ -162,7 +162,7 @@ def table():
 
 
 def write(rows):
-    head = ('# Every test of the viewer in one heap (tests/test-files/heaps.py writes it; pathwayforge notes/test-files-book/plan.md, C1).\n'
+    head = ('# Every test of the viewer in one heap (tests/test-files/heaps.py writes it; the test files\' notes/test-files-book/plan.md, C1).\n'
             '# heap: windowless, browser regular or extended; seconds: in the last full run on GitHub (tests/test-files/seconds.tsv);\n'
             '# runs: where it runs today (browser part, run-all part, by hand, or no list); areas: a browser regular test\'s areas\n'
             '# (tests/test-files/areas.tsv), for the quick check to run those a change touches.\n'

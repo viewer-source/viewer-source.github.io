@@ -1,5 +1,5 @@
 #!/bin/sh
-# The quick check's slow windowless tests (pathwayforge notes/test-files-book/plan.md, C1b): the eleven Node tests that
+# The quick check's slow windowless tests (the test files' notes/test-files-book/plan.md, C1b): the eleven Node tests that
 # take over 60 s on the whole demo (tests/heaps.tsv), run on the concept files and cards of the test files in place of
 # it (tests/test-files/files.js lists them; a refused file left out). The whole demo stays in the full run (run-all.sh).
 # Run from the viewer's root; every test runs, each one's seconds printed, the exit 1 when any failed. A red listed in

@@ -1,4 +1,4 @@
-// The quick check's real map (pathwayforge notes/test-files-book/plan.md, C5; tests/test-files/quick.js): one medium map
+// The quick check's real map (the test files' notes/test-files-book/plan.md, C5; tests/test-files/quick.js): one medium map
 // another tool wrote, added by Add map from file as a person outside adds one, opened in the Edit window, a node dragged
 // by the mouse, and the map as the editor then holds it checked:
 //   1. the drag changed the file the editor keeps, and the dragged node's place in the file moved;
