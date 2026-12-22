@@ -2325,7 +2325,7 @@ page, so its styles keep the base they were made on).
   function setCgrid(v) {
     setDid(setCgrid, cgridOn(), v);
     try { if (v) localStorage.setItem(CGRID_KEY, 'on'); else localStorage.removeItem(CGRID_KEY); } catch (e) {}
-    cgridRow(); if (typeof cringRow === 'function') cringRow();
+    cgridRow(); cringRow();
     if (window.m2Grid) window.m2Grid();
     window.dispatchEvent(new Event('m2-circle-grid'));
   }
@@ -2334,8 +2334,8 @@ page, so its styles keep the base they were made on).
   // Ring step (Editing, under Circle grid): the rings' step for every circle with none of its own, 16 until changed;
   // typed, or picked from its list as Grid size's. Read by the editor (circles.js stepOf) from the same key
   var CRING_KEY = 'atlas-circle-ring', CRING0 = 16, cringMenu = null;
-  function cringOk(v) { return v >= 1 && v <= 200 ? Math.round(v) : CRING0; }
-  function cringNow() { try { return cringOk(+localStorage.getItem(CRING_KEY) || CRING0); } catch (e) { return CRING0; } }
+  function cringOk(v) { return isFinite(v) ? Math.min(200, Math.max(1, Math.round(v))) : cringNow(); }   // typed past the range: its nearest end
+  function cringNow() { var v; try { v = +localStorage.getItem(CRING_KEY); } catch (e) {} return v >= 1 && v <= 200 ? Math.round(v) : CRING0; }
   (function () {
     var l = document.createElement('label');
     l.className = 'm2-set-pad m2-set-cring'; l.title = "The rings' step for every circle that has no Ring step of its own (its Properties): 16 until changed";

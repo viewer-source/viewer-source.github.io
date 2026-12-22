@@ -2,7 +2,7 @@
 // also joined to a process off the circle, opened by Add map from file:
 //   0. the ring step kept with the circle: an SBGN-ML circle's step attribute and a GraphML circle's word step=N read
 //      back as written, a circle without one written as before (no step);
-//   1. with the grid shown, rings round the circle at the ring step (Settings' Ring step, 16 until changed) in the grid's tones,
+//   1. with the grid shown, rings round the circle at the ring step (Settings' Ring step, 16 until changed) in light blue,
 //      on the grid's canvas: drawn at a ring's radius, not between two rings;
 //   2. Snap on: MTHFR (joined only to a member, its process) dropped between two rings lands on the nearer ring; while
 //      dragged, the square grid faded between the rings; Shift held, it keeps to the square grid; the rings and rail light blue;
@@ -215,7 +215,7 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   ok('6. Cmd+Z: the drop undone', Math.abs((await dist('mthfr')) - d5) < 0.6);
   await press('Control+z');
   var c6b = (await page.evaluate(function () { return window.m2EditCircles(); })).filter(function (q) { return q.m.indexOf('p1') >= 0; })[0];
-  ok('6. Cmd+Z again: the step back to following Grid size', c6b && !('step' in c6b) && !/<circle id="circle1"[^>]*\sstep=/.test(await edText()), JSON.stringify(c6b));
+  ok('6. Cmd+Z again: the step back to following Settings\' Ring step', c6b && !('step' in c6b) && !/<circle id="circle1"[^>]*\sstep=/.test(await edText()), JSON.stringify(c6b));
   // 6b. Settings' Ring step: 16 shown; 32 picked from its list, the circle's Properties and a drop at 32; Cmd+Z back to 16
   var cr = function () { return page.evaluate(function () { var f = document.getElementById('m2-set-cring'); return f ? [f.value, localStorage.getItem('atlas-circle-ring'), f.closest('label').style.display !== 'none'] : null; }); };
   var cr0 = await cr();

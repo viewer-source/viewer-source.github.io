@@ -1074,7 +1074,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       blk.innerHTML = '<p>Properties</p><table class="m2-ed-ptab"><tbody>' +
         '<tr data-k="cdiam"><th><label for="m2-ed-cdiam">Diameter</label></th><td><input type="number" id="m2-ed-cdiam" step="1" min="1" max="20000"></td></tr>' +
         '<tr class="m2-ed-cheld" hidden><td colspan="2"></td></tr>' +   // held at the smallest: said under the field
-        '<tr data-k="cstep"><th><label for="m2-ed-cstep">Ring step</label></th><td><input type="number" id="m2-ed-cstep" step="1" min="1" max="2000"></td></tr>' +   // the circle grid's step: its own once typed, emptied it follows Grid size again
+        '<tr data-k="cstep"><th><label for="m2-ed-cstep">Ring step</label></th><td><input type="number" id="m2-ed-cstep" step="1" min="1" max="2000"></td></tr>' +   // the circle grid's step: its own once typed, emptied it follows Settings' Ring step again
         '<tr data-k="cmin"><th><label for="m2-ed-cmin">Smallest</label></th><td><input type="number" id="m2-ed-cmin" disabled></td></tr></tbody></table>';
       p.insertAdjacentElement('afterend', blk);
       var f = blk.querySelector('#m2-ed-cdiam');
@@ -1116,12 +1116,12 @@ import { livePose, poseNodes, unshift } from './live.js';
       resizeTo(sel, [c.x, c.y, Math.max(fl, d / 2)], 'circle resized');
       propsMark(list(), true);
     }
-    function stepTyped() {   // Ring step typed: kept with the circle, one undo step; emptied, it follows Grid size again
+    function stepTyped() {   // Ring step typed: kept with the circle, one undo step; emptied, it follows Settings' Ring step again
       var L = list(), c = sel >= 0 && L[sel], g = blk && blk.querySelector('#m2-ed-cstep');
       if (!c || !g) return;
       var v = g.value.trim() === '' ? 0 : Math.round(parseFloat(g.value) * 100) / 100;
       if (!isFinite(v) || v < 0) { propsMark(L, true); return; }
-      v = Math.min(2000, v);
+      v = v > 0 ? Math.min(2000, Math.max(1, v)) : 0;   // a step under 1 taken as 1: rings no denser than a map unit
       if (v === (c.step || 0)) { propsMark(L, true); return; }   // the same step: nothing (a typed step, even the one followed, is the circle's own from then on)
       if (v > 0) c.step = v; else delete c.step;
       change(L, 'ring step'); paint(); propsMark(list(), true);
@@ -1554,7 +1554,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     }
     // ---- the circle grid (book/circle-grid-looks.html): rings round a circle at its ring
     // step from it, out to REACH on each side (inside only while a ring's radius is a step or more), drawn behind the drawing in
-    // the square grid's tones (every second ring stronger, as the grid's lines) whenever the grid is shown; Grid off hides
+    // light blue (every second ring stronger, as the grid's lines; the rail itself stronger still) whenever the grid is shown; Grid off hides
     // them with it. The step is the circle's own (Ring step in its Properties, kept with the circle in the file), else Settings'
     // Ring step (16 until changed: a whole number of the 8 and 16 grids' steps, so where a ring meets their points it meets them exactly). A node whose every line goes to a member of one circle (an enzyme, a side molecule), not a member
     // itself, follows that circle's rings: dragged with Snap on, its centre at the nearest ring (never the rail itself),
@@ -1562,23 +1562,28 @@ import { livePose, poseNodes, unshift } from './live.js';
     // on the nearest ring along its own radial line. A node with any line off the circle, or past the outermost ring, follows
     // the square grid. Decided by the lines at each drag; nothing is stored but the place and the step.
     var REACH;   // set in __run1: how far the rings go on each side, in map units
-    function stepOf(c) { if (c.step > 0) return c.step; var v; try { v = +localStorage.getItem('atlas-circle-ring'); } catch (e) {} return v >= 1 && v <= 200 ? Math.round(v) : 16; }   // Settings' Ring step, 16 until changed
-    function ringsN(s) { return Math.max(1, Math.round(REACH / s)); }   // rings on each side: as many as reach REACH
+    var ringDef;   // Settings' Ring step (atlas-app.html, key atlas-circle-ring: 1 to 200, 16 until changed), read again on its event
+    function stepOf(c) { if (c.step > 0) return Math.max(1, c.step); if (ringDef == null) { var v; try { v = +localStorage.getItem('atlas-circle-ring'); } catch (e) {} ringDef = v >= 1 && v <= 200 ? Math.round(v) : 16; } return ringDef; }
+    function ringsN(s) { return Math.min(200, Math.max(1, Math.round(REACH / s))); }   // rings on each side: as many as reach REACH
     function ringsOn() { try { return localStorage.getItem('atlas-circle-grid') === 'on'; } catch (e) { return false; } }   // Settings, Editing, Circle grid: off by default
     function ringsOfC(c) { var s = stepOf(c), n = ringsN(s), o = []; for (var k = -n; k <= n; k++) if (k && c.r + k * s >= s) o.push([c.r + k * s, k]); return o; }
     function ringPaint(cx, scr, z) {   // light blue, apart from the square grid's grey; the rail itself stronger, behind the drawing
       if (!active() || !ringsOn()) return;
       var dk = document.documentElement.getAttribute('data-theme') === 'dark', rgb = dk ? '120,175,255' : '30,110,220';
-      var L = list(), nd = nDrag && nDrag.n != null && mv && mv.n && mv.n.size === 1 && gridSet.snap ? nDrag : null, kd = nd ? ringOwner(nd.n, L) : -1;   // a node that follows a circle's rings, being dragged
-      L.forEach(function (c0, k) {
+      var L = list(), nd = nDrag && nDrag.n != null && !nDrag.ringFree && mv && mv.n && mv.n.size === 1 && gridSet.snap && snapAt < 0 ? nDrag : null, kd = nd ? ringOwner(nd.n, L) : -1;   // a node that follows a circle's rings, being dragged (not with Shift, Alt or Ctrl, nor coming onto a circle)
+      var shown = L.map(function (c0, k) {
         var sh = (drag && drag.as && drag.as[c0.id]) || (nDrag && mv && shared.ringAs && shared.ringAs[c0.id]), L0 = drag && drag.k === k ? drag.C : sh;   // a circle dragged or carried: its rings where it is shown (as marks)
-        var c = L0 ? { r: L0[2], step: c0.step } : c0, s = stepOf(c), m = 1, C = L0 ? scr(L0[0], L0[1]) : scr(c0.x, c0.y), Q = ringsOfC(c), on1 = k === kd;
+        var c = L0 ? { x: L0[0], y: L0[1], r: L0[2], step: c0.step } : c0;
+        return { c: c, C: scr(c.x, c.y), Q: ringsOfC(c), s: stepOf(c) };
+      });
+      if (kd >= 0 && shown[kd].Q.length) {   // its node dragged: the square grid faded within the rings' band, before any ring is drawn
+        var F = shown[kd], r0 = Math.max(0, F.Q[0][0] - F.s / 2), r1 = F.Q[F.Q.length - 1][0] + F.s / 2;
+        cx.save(); cx.globalCompositeOperation = 'destination-out'; cx.fillStyle = 'rgba(0,0,0,.75)'; cx.beginPath();
+        cx.arc(F.C[0], F.C[1], r1 * z, 0, 2 * Math.PI); cx.arc(F.C[0], F.C[1], r0 * z, 0, 2 * Math.PI, true); cx.fill(); cx.restore();
+      }
+      shown.forEach(function (S, k) {
+        var c = S.c, s = S.s, m = 1, C = S.C, Q = S.Q, on1 = k === kd;
         while (s * m * V.z < 6) m *= 2;   // never denser than the square grid (6 px on screen)
-        if (on1 && Q.length) {   // its node dragged: the square grid faded within the rings' band, the rings stronger, the ring it lands on marked
-          var r0 = Math.max(0, Q[0][0] - s / 2), r1 = Q[Q.length - 1][0] + s / 2;
-          cx.save(); cx.globalCompositeOperation = 'destination-out'; cx.fillStyle = 'rgba(0,0,0,.75)'; cx.beginPath();
-          cx.arc(C[0], C[1], r1 * z, 0, 2 * Math.PI); cx.arc(C[0], C[1], r0 * z, 0, 2 * Math.PI, true); cx.fill(); cx.restore();
-        }
         [0, 1].forEach(function (strong) {
           cx.strokeStyle = 'rgba(' + rgb + ',' + ((strong ? 0.3 : 0.16) * (on1 ? 1.6 : 1)) + ')'; cx.beginPath();
           Q.forEach(function (q) { if (q[1] % m || (((q[1] / m) % 2) + 2) % 2 !== (strong ? 0 : 1)) return; cx.moveTo(C[0] + q[0] * z, C[1]); cx.arc(C[0], C[1], q[0] * z, 0, 2 * Math.PI); });
@@ -1586,7 +1591,7 @@ import { livePose, poseNodes, unshift } from './live.js';
         });
         cx.save(); cx.lineWidth = 1.5; cx.strokeStyle = 'rgba(' + rgb + ',.55)'; cx.beginPath(); cx.arc(C[0], C[1], c.r * z, 0, 2 * Math.PI); cx.stroke();   // the rail
         if (on1) {
-          var b = boxOf(nd.n), q = onRing(c0, [b[0] + b[2] / 2 + (nd.dx || 0), b[1] + b[3] / 2 + (nd.dy || 0)]);
+          var b = boxOf(nd.n), q = onRing(c, [b[0] + b[2] / 2 + (nd.dx || 0), b[1] + b[3] / 2 + (nd.dy || 0)]);
           if (q) { cx.lineWidth = 2; cx.strokeStyle = 'rgba(' + rgb + ',.6)'; cx.beginPath(); cx.arc(C[0], C[1], q.R * z, 0, 2 * Math.PI); cx.stroke(); }
         }
         cx.restore();
@@ -1613,13 +1618,14 @@ import { livePose, poseNodes, unshift } from './live.js';
     function ringPre(d) { d.ringHold = null; d.ringC = null; }
     function clearGuides(d) { d.gx = d.gy = false; d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = []; }
     function ringSnap(d, e) {
-      if (!active() || !ringsOn() || !gridSet.snap || e.altKey || e.ctrlKey || e.shiftKey || d.n == null || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || snapAt >= 0) return;   // Shift: off the rings, the square grid, as a member off its rail
+      d.ringFree = e.altKey || e.ctrlKey || e.shiftKey;   // read by ringPaint: no ring to mark
+      if (!active() || !ringsOn() || !gridSet.snap || d.ringFree || d.n == null || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || snapAt >= 0) return;   // Shift: off the rings, the square grid, as a member off its rail
       var L = list(), k = ringOwner(d.n, L);
       if (k < 0) return;
       var c = L[k], b = boxOf(d.n), base = [b[0] + b[2] / 2, b[1] + b[3] / 2], P = at(e), rad = d.ringHold === 'radial';
       if (d.ringHold === 'mirror' || d.ringHold === 'gap') {   // a mirror or an equal gap holding: kept only where it falls on a ring, else the ring
         var ph = [base[0] + d.dx, base[1] + d.dy], qh = onRing(c, ph);
-        if (qh && Math.abs(Math.hypot(ph[0] - c.x, ph[1] - c.y) - qh.R) <= 0.5) return;
+        if (!qh || Math.abs(Math.hypot(ph[0] - c.x, ph[1] - c.y) - qh.R) <= 0.5) return;
         clearGuides(d);
       }
       if (rad && d.ringC && (Math.abs(d.ringC[0] - c.x) > 0.01 || Math.abs(d.ringC[1] - c.y) > 0.01)) return;   // held on another circle's radial line (a shared member's other circle): that guide keeps it
@@ -2433,7 +2439,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     ownSels.push(function () { return sel >= 0 && active(); });   // the map's own block hidden while a circle is selected (create.js palShow)
     ownMenus.push(ownAt); ownCursors.push(cursor);
     ownClips.push({ out: clipOwn, del: remove, put: pasteOwn, why: function () { return noteSays('ring').refuse ? 'Not pasted (this map takes no circle).' : null; } });
-    window.addEventListener('m2-circle-grid', function () { if (active()) { propsMark(list(), true); paint(); } });   // Settings' Circle grid ticked or unticked: the Ring step row and the marks again
+    window.addEventListener('m2-circle-grid', function () { ringDef = null; if (active()) { propsMark(list(), true); paint(); } });   // Settings' Circle grid ticked or unticked: the Ring step row and the marks again
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('pointerup', up, true);
     window.addEventListener('keydown', function (e) {   // Delete or Backspace removes the selected circle, Esc lets it go
