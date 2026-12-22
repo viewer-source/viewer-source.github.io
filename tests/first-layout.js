@@ -3,13 +3,15 @@
 // (species glyphs, processes, sources and sinks), the same file giving the same text twice, every byte of the file kept
 // in order, and the result read by sbml_read as a file with a layout. Crossings of the straight lines and the time are
 // printed, not judged.
-//   node tests/first-layout.js <folder or files ...>    (the data repository's test-maps/sbml-no-layout)
+//   node tests/first-layout.js [--stage=1] <folder or files ...>    (the data repository's test-maps/sbml-no-layout)
+// With --stage=1 the layered drawing (book/first-layout-stages.md); the share of lines pointing down is printed too.
 var fs = require('fs'), path = require('path');
 var DP = require('@xmldom/xmldom').DOMParser, opt = { DOMParser: DP };
+var argv = process.argv.slice(2).filter(function (a) { var m = /^--stage=(\d+)$/.exec(a); if (m) opt.stage = +m[1]; return !m; });
 var here = path.join(__dirname, '..');
 var SF = require(path.join(here, 'renderers/converter/sbml_first.js')), SR = require(path.join(here, 'renderers/converter/sbml_read.js'));
 var files = [];
-process.argv.slice(2).forEach(function (a) {
+argv.forEach(function (a) {
   if (fs.statSync(a).isDirectory()) fs.readdirSync(a).sort().forEach(function (f) { if (/\.(xml|sbml)$/.test(f)) files.push(path.join(a, f)); });
   else files.push(a);
 });
@@ -29,6 +31,18 @@ function crossings(P) {
   }
   return n;
 }
+function downwards(P) {   // the share of lines from what goes in to what comes out that point down the page
+  var at = {}; P.glyphs.concat(P.sinks).forEach(function (g) { at[g.id] = g; });
+  var pr = {}; P.processes.forEach(function (p) { pr[p.reaction] = p; });
+  var cy = function (b) { return b.y + b.h / 2; }, all = 0, dn = 0;
+  P.lines.forEach(function (l) {
+    var g = at[l.glyph], o = l.from ? at[l.from] : pr[l.reaction]; if (!g || !o) return;
+    var a = l.from || l.role !== 'product' ? (l.from ? o : g) : o, b = a === g ? o : g;   // from the substrate, the modifier or the source
+    all++; if (cy(b) > cy(a) + 1) dn++;
+  });
+  P.sinks.forEach(function (k) { var p = pr[k.reaction]; if (!p) return; all++; if (k.role === 'substrate' ? cy(p) > cy(k) + 1 : cy(k) > cy(p) + 1) dn++; });
+  return all ? Math.round(100 * dn / all) : 0;
+}
 files.forEach(function (f) {
   var name = path.basename(f), t = fs.readFileSync(f, 'utf8').replace(/^﻿/, ''), t0 = Date.now(), r;
   if (SF.has(t)) { console.log('-- ' + name + ': has a layout (or is not SBML), left out'); return; }
@@ -47,7 +61,7 @@ files.forEach(function (f) {
     ok(tag + ': every byte of the file kept', within(t, r.text)),
     ok(tag + ': read back as a file with a layout, nothing left out', !!g && !left.length, readErr || left.join('; '))].every(Boolean);
   console.log((all ? 'ok    ' : '      ') + tag + ': ' + M.species.length + ' species, ' + P.glyphs.length + ' glyphs (' + P.glyphs.filter(function (x) { return x.copy; }).length + ' copies), ' +
-    P.processes.length + ' processes, ' + P.sinks.length + ' sources and sinks, ' + P.compartments.length + ' compartments; ' + crossings(P) + ' crossings; ' + ms + ' ms');
+    P.processes.length + ' processes, ' + P.sinks.length + ' sources and sinks, ' + P.compartments.length + ' compartments; ' + crossings(P) + ' crossings; ' + downwards(P) + '% of lines down' + (P.feedbacks !== undefined ? ', ' + P.feedbacks + ' feedbacks' : '') + '; ' + P.width + ' x ' + P.height + '; ' + ms + ' ms');
 });
 console.log(bad ? bad + ' wrong' : 'all right');
 process.exit(bad ? 1 : 0);

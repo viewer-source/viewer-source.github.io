@@ -24,7 +24,7 @@ def examples(build):
     # the group SBML with a layout: models of examples/sbml/ with a layout of their own (sources.tsv: file, title, about, source, url,
     # licence, tool, map-id), drawn from it; edited copies in maps/sbml-examples/
     said = lambda r: '%s. From %s (%s), %s. Drawn in %s.' % (r['about'], r['source'], r['url'], r['licence'], r['tool'])
-    return group(build, 'sbml', 'sbml-examples', 'SBML with a layout', 'sbml-', said, ' Unchanged, drawn from its own layout.') + no_layout(build) + casq(build)
+    return group(build, 'sbml', 'sbml-examples', 'SBML with a layout', 'sbml-', said, ' Unchanged, drawn from its own layout.') + no_layout(build) + no_layout(build, 1) + casq(build)
 
 
 def casq(build):
@@ -38,23 +38,28 @@ def casq(build):
                  reader_of=lambda r: 'sbml-boxes' if r.get('lines') == 'file' else 'sbml', originals=True)
 
 
-def no_layout(build):
+def no_layout(build, stage=0):
     # the group SBML without a layout: models of examples/sbml-no-layout/ (sources.tsv: file, title, about, source, url,
     # licence, map-id) with no drawing of their own, each given the editor's first layout (renderers/converter/sbml_first.js, run
-    # by node) and drawn from it; what is downloaded and edited is the file with that layout, as the editor saves it
+    # by node) and drawn from it; what is downloaded and edited is the file with that layout, as the editor saves it.
+    # With a stage (book/first-layout-stages.md), the same models drawn by that stage of the first layout as a group of
+    # its own, to compare by eye; no short IDs there (each model's ID stays with its map in SBML without a layout)
     import subprocess
     def laid(src, out):
         try:
-            subprocess.run(['node', os.path.join(build.ROOT, 'renderers', 'converter', 'sbml_first.js'), src, out], check=True, timeout=300)
+            subprocess.run(['node', os.path.join(build.ROOT, 'renderers', 'converter', 'sbml_first.js'), src, out] + (['--stage=%d' % stage] if stage else []), check=True, timeout=300)
             return out
         except (subprocess.SubprocessError, OSError) as e:
             print('warning: %s: no first layout (%s)' % (os.path.basename(src), e))
             return None
     said = lambda r: "%s. From %s (%s), %s. No layout of its own: laid out by the editor's first layout, as on opening the file, with nothing done by hand." % (r['about'], r['source'], r['url'], r['licence'])
+    if stage:
+        said_s = lambda r: "%s. From %s (%s), %s. No layout of its own: laid out by stage %d of the first layout (direction: where the pathway starts at the top, layers downwards, feedbacks as lines back up), with nothing done by hand." % (r['about'], r['source'], r['url'], r['licence'], stage)
+        return group(build, 'sbml-no-layout', 'sbml-no-layout-stage%d' % stage, 'First layout, stage %d' % stage, 'sbml-stage%d-' % stage, said_s, '', laid, ids=False)
     return group(build, 'sbml-no-layout', 'sbml-no-layout', 'SBML without a layout', 'sbml-first-', said, '', laid)
 
 
-def group(build, folder, edits, name_, prefix, said_of, unchanged, prepare=None, reader_of=lambda r: 'sbml', originals=False):
+def group(build, folder, edits, name_, prefix, said_of, unchanged, prepare=None, reader_of=lambda r: 'sbml', originals=False, ids=True):
     # a group of examples/<folder>/ drawn as SBML, layout only: each file (or its edited copy in maps/<edits>/, the file
     # itself when that copy cannot be drawn) given to prepare (the file drawn: written to downloads/), else copied there,
     # read by reader_of(its row) (render.js); with originals, a CellDesigner file among them drawn as CellDesigner draws it,
@@ -89,7 +94,7 @@ def group(build, folder, edits, name_, prefix, said_of, unchanged, prepare=None,
         body = said_of(r) + (' Edited in the viewer.' if src == mine else unchanged)
         d['file'], d['src'] = '/downloads/' + sid + ext, build.blob_sha(down)
         d['edit_path'], d['edit_base'] = 'maps/%s/%s' % (edits, r['file']), '/atlas-data/%s.graphml' % sid
-        e = build.entry_of(r['title'], name_, k, d, layout_only=True, **build.ids_of(r))   # its short ID: sources.tsv's column map-id, the row its page
+        e = build.entry_of(r['title'], name_, k, d, layout_only=True, **(build.ids_of(r) if ids else {}))   # its short ID: sources.tsv's column map-id, the row its page
         e['downloads'] = [dict(e['downloads'][0], label='SBML'), e['downloads'][1]]   # no Newt row: Newt opens SBGN-ML
         out.append((sid, e, build.search_entries(sid, nodes), body))
     return out
