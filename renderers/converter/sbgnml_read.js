@@ -367,6 +367,19 @@
     });
     return out;
   }
+  // arcs with no id (libSBGN's schema asks for one; some files have none): each given its own, arc_e1, arc_e2, ... the
+  // first ids no element of the file has, in the order of the map's arcs, so each is a line of its own; sbgn_edit's
+  // sbgn() gives the same (its copy, tests/sbgn-arcs-no-id.js), and a save that changes the file writes them into it
+  function arcIds(doc, m) {
+    var taken = new Set(), out = new Map(), k = 0;
+    below(doc, function () { return true; }).forEach(function (e) { var i = get(e, 'id'); if (i) taken.add(i); });
+    sKids(m, 'arc').forEach(function (a) {
+      if (get(a, 'id') !== null) return;
+      do k++; while (taken.has('arc_e' + k));
+      taken.add('arc_e' + k); out.set(a, 'arc_e' + k);
+    });
+    return out;
+  }
   function round3(x) { return Math.round(x * 1000) / 1000; }
   function nearest(boxes, p, hub) {
     function far(b) {
@@ -519,7 +532,7 @@
       sKids(g, 'glyph').forEach(function (c) { if (get(c, 'class') !== 'state variable' && get(c, 'class') !== 'unit of information') glyph(c, kind === 'Complex' ? i : parent); });
     }
     sKids(m, 'glyph').forEach(function (g) { glyph(g, get(g, 'compartmentRef')); });
-    var arcs = [], performers = new Map(), head = Object.assign({}, HEAD, { 'equivalence arc': null });
+    var arcs = [], performers = new Map(), head = Object.assign({}, HEAD, { 'equivalence arc': null }), ownId = arcIds(doc, m);
     sKids(m, 'arc').forEach(function (a) {
       var cls = get(a, 'class'), e0 = sKid(a, 'start'), e1 = sKid(a, 'end');
       if (cls === null) throw new TypeError('unsupported operand type(s) for +: \'NoneType\' and \'str\'');
@@ -542,7 +555,7 @@
       var isFlux = cls === 'consumption' || cls === 'logic arc';
       var ends = [e0, e1].map(function (e) { return e ? [num(get(e, 'x')), num(get(e, 'y'))] : null; });
       var cg = sKids(a, 'glyph').filter(function (g) { return has(COUNT, get(g, 'class')); })[0];
-      var card = cg ? sKid(cg, 'label') : null, cb = cg ? sKid(cg, 'bbox') : null, aid = get(a, 'id');
+      var card = cg ? sKid(cg, 'label') : null, cb = cg ? sKid(cg, 'bbox') : null, aid = get(a, 'id') !== null ? get(a, 'id') : ownId.get(a);
       var wv = weight.has(aid) ? weight.get(aid) : 1;
       var arc = { id: aid, source: s, target: t, head: head[cls], tail: false, dashed: textOf(a).indexOf(UNKNOWN) >= 0, points: pts,
         count: card && (cls === 'consumption' || cls === 'production') ? countText(get(card, 'text')) : null,

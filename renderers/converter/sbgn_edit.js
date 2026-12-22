@@ -119,7 +119,13 @@
       kids(g, 'glyph').forEach(walk);
     };
     kids(map, 'glyph').forEach(walk);
-    kids(map, 'arc').forEach(function (a) { S.arc[a.getAttribute('id')] = a; });
+    var taken = {}, k = 0;   // an arc with no id: the id the reader gives it (sbgnml_read arcIds, the master), on the element read here, not in the text
+    Array.prototype.forEach.call(doc.getElementsByTagName('*'), function (e) { if (e.hasAttribute('id')) taken[e.getAttribute('id')] = 1; });
+    S.ownId = {};
+    kids(map, 'arc').forEach(function (a) {
+      if (!a.hasAttribute('id')) { do k++; while (taken['arc_e' + k]); taken['arc_e' + k] = 1; a.setAttribute('id', 'arc_e' + k); S.ownId['arc_e' + k] = 1; }
+      S.arc[a.getAttribute('id')] = a;
+    });
     return S;
   }
   function xy(el) { return el ? [F(el.getAttribute('x')), F(el.getAttribute('y'))] : null; }
@@ -620,7 +626,19 @@
   }
 
   // ---------- back into the SBGN-ML text ----------
-  function write(t, gtext, opt) { return binding(t, backgroundOut(choicesOut(writeAll(t, gtext, opt), gtext, opt), gtext, opt), opt); }
+  // arcs with no id in the file: a save that changes the file writes the id each was read with (sbgn(), libSBGN's
+  // schema asks for one) on each, first, so every step after it finds each line by its id however lines come and go;
+  // a save that changes nothing gives the file back as it was
+  function write(t, gtext, opt) { var t1 = arcIdsIn(t, opt), out = write1(t1, gtext, opt); return t1 !== t && out === t1 ? t : out; }
+  function write1(t, gtext, opt) { return binding(t, backgroundOut(choicesOut(writeAll(t, gtext, opt), gtext, opt), gtext, opt), opt); }
+  function arcIdsIn(t, opt) {
+    if (!/<(?:[\w.-]+:)?arc\b(?![^>]*\sid\s*=)[^>]*>/.test(t)) return t;
+    var S = sbgn(t, opt), own = Object.keys(S.ownId);
+    if (!own.length) return t;
+    var T = new Tags(t, S.doc);
+    own.forEach(function (id) { T.set(S.arc[id], 'id', id); });
+    return T.text();
+  }
   function writeAll(t, gtext, opt) { return beadsOut(shapesOut(bendsOut(idsOut(refsOut(countsOut(nest(write0(t, gtext, opt), gtext, opt, t), gtext, opt, t), gtext, opt), gtext, opt), gtext, opt, t), gtext, opt), gtext, opt); }
 
   // ---------- association and dissociation in a file's style ----------
@@ -1154,13 +1172,7 @@
       if (!G.edge[id]) return;
       var want = lineOf(G.edge[id].el), ww = widthOf(G.edge[id].el), have = fileLook(St, id), w = St.some(function (st) { return st.plain && st.has.width && st.ids.indexOf(id) >= 0; });
       if (want === have.line && ww === have.width) return;
-      var a = S.arc[id], wid = id;
-      if (!a.getAttribute('id') && (want || ww !== 1)) {   // an arc with no id (libSBGN's schema asks for one): given one, so a style can name it
-        var taken = {}; Array.prototype.forEach.call(S.doc.getElementsByTagName('*'), function (e) { var i = av(e, 'id'); if (i) taken[i] = 1; });
-        var k = 1; while (taken['arc_e' + k]) k++;
-        wid = 'arc_e' + k; T.set(a, 'id', wid); S.arc[wid] = a;
-      }
-      looks.set(wid, { fill: have.fill, line: want, width: ww !== 1 || w ? ww : null, font: have.font, text: have.text, bold: have.bold, cls: 'arc' });   // black and 1 with nothing else: only out of its styles; 1 written where its style gave a width (Newt's own default is 1.25)
+      looks.set(id, { fill: have.fill, line: want, width: ww !== 1 || w ? ww : null, font: have.font, text: have.text, bold: have.bold, cls: 'arc' });   // black and 1 with nothing else: only out of its styles; 1 written where its style gave a width (Newt's own default is 1.25)
     });
     Object.keys(S.glyph).forEach(function (id) {   // a tag or terminal turned in the editor: its orientation
       var el = S.glyph[id].el;
