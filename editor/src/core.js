@@ -119,7 +119,9 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       clearTimeout(betweenT); betweenT = null;
       if (!b && !V.grid.classList.contains('m2-ed-between')) return;
       V.grid.classList.toggle('m2-ed-between', !!b);
-      if (b) betweenT = setTimeout(function () { between(false); }, 5000); else gridPaint();
+      if (b) betweenT = setTimeout(function () { between(false); }, 5000);
+      else if (on) gridPaint();
+      else { paint(); buttons(); }   // the next map has nothing to edit (or 5 s passed): the Edit window's panel, held through the switch, hidden now
     }
     function __run4() {   // run at start, in order (__start)
     gridCv = null;
@@ -1894,6 +1896,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       return true;
     }
     function buttons() {
+      if (!on && V.grid.classList.contains('m2-ed-between')) return;   // another map being opened for editing: the buttons stay as they are until editing is on it (between)
       ['#m2-ed-save', '#m2-ed-undo', '#m2-ed-redo', '#m2-ed-grid', '#m2-ed-snap', '#m2-ed-tidy-grid', '#m2-ed-tidy-pack', '#m2-ed-help'].forEach(function (k) { box.querySelector(k).disabled = !on; });   // Grid and Snap too (else they would be on while the rest waits, two states in one row)   // the layout skill's tools on both formats (a CellDesigner map through cd_edit's GraphML, its ports kept)
       box.querySelector('#m2-ed-save').hidden = !!site;   // a map of the site saves by itself
       // a visitor editing a map of the site with no token: where maps are saved is asked at the first change, the first time

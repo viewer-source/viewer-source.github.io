@@ -20792,6 +20792,7 @@
     box2.querySelector(".m2-ed-tools").insertAdjacentElement("afterend", pal);
   }
   function palShow() {
+    if (!on && V.grid.classList.contains("m2-ed-between")) return;
     var cdp_ = cdPal(), show = palOn() || cdp_, only = !show && sitesOnly();
     if (cdp_) cdFill();
     else if (show) {
@@ -26988,7 +26989,11 @@
     if (b) betweenT = setTimeout(function() {
       between(false);
     }, 5e3);
-    else gridPaint();
+    else if (on) gridPaint();
+    else {
+      paint();
+      buttons();
+    }
   }
   function __run46() {
     gridCv = null;
@@ -29777,6 +29782,7 @@
     return true;
   }
   function buttons() {
+    if (!on && V.grid.classList.contains("m2-ed-between")) return;
     ["#m2-ed-save", "#m2-ed-undo", "#m2-ed-redo", "#m2-ed-grid", "#m2-ed-snap", "#m2-ed-tidy-grid", "#m2-ed-tidy-pack", "#m2-ed-help"].forEach(function(k) {
       box2.querySelector(k).disabled = !on;
     });

@@ -885,6 +885,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     box.querySelector('.m2-ed-tools').insertAdjacentElement('afterend', pal);
     }
     function palShow() {
+      if (!on && V.grid.classList.contains('m2-ed-between')) return;   // another map being opened for editing: the palette and the map's rows stay as they are until editing is on it (core.js between), so the same setup does not blink
       var cdp_ = cdPal(), show = palOn() || cdp_, only = !show && sitesOnly();   // a CellDesigner map: its own set (cdcreate.js)
       if (cdp_) cdFill();
       else if (show) { palSync(); palFill(); }   // palFill: a process added or removed turns the SBGN view off or on

@@ -3,6 +3,9 @@
 //   1. every animation frame from the switch on: the website tag (m2-site-edit) and the grid shown.
 //   2. at the end: editing on the next map, tagged.
 //   3. editing ended by E: no tag, no grid.
+//   4. the Edit window's panel through a switch (book/panel-steady.md): between two SBGN-ML maps of the same setup, every
+//      frame shows the palette, the map's rows and undo and redo as they were; to a CellDesigner map, its own set at the
+//      end; editing ended by E, the palette hidden.
 //   No script error.
 // GitHub played by tests/lib/gh-mock.js (the site's maps are the owner's website maps); the website window off.
 //   node tests/switch-look.js [base address] [viewer folder: its editor served in place of the site's]
@@ -49,10 +52,39 @@ var A = 'casq-hemedan2023-mtor-casq-file-no-lines', B = 'casq-hemedan2023-mtor-c
     ok('2. editing on ' + to + ' at the end, tagged', last.editing && last.frame && last.grid, JSON.stringify(last));
     await settle(page, 800);
   }
+  // 4. the panel held through a switch: two SBGN-ML maps, the same setup (PD)
+  var P1 = 'test-glycolysis-sbgn', P2 = 'test-aspirin-sbgn', CD = 'test-aspirin-celldesigner';
+  var panel = async function (id, ms) {
+    return page.evaluate(function (a) {
+      return new Promise(function (res) {
+        var out = [], t0 = performance.now();
+        (function f() {
+          var w = document.getElementById('m2-editwin'), pal = w.querySelector('.m2-ed-palette'), pm = w.querySelector('.m2-ed-pmap'), u = document.getElementById('m2-ed-undo'), r = document.getElementById('m2-ed-redo');
+          out.push({ t: Math.round(performance.now() - t0), pal: !!pal && !pal.hidden && pal.offsetHeight > 0, pmap: !!pm && !pm.hidden, undo: !u.disabled && !r.disabled, editing: !!document.querySelector('.m2-editing'), signs: pal ? pal.querySelectorAll('button[data-make]').length : 0 });
+          if (performance.now() - t0 < a[1]) requestAnimationFrame(f); else res(out);
+        })();
+        location.hash = a[0];
+      });
+    }, [await mapAddr.hash(page, id), ms]);
+  };
+  await panel(P1, 4000); await settle(page, 800);
+  var p0 = await panel(P1, 300), at0 = p0[p0.length - 1];
+  ok('4. editing ' + P1 + ': the palette, the map rows, undo and redo shown', at0.editing && at0.pal && at0.pmap && at0.undo, JSON.stringify(at0));
+  for (var j = 0; j < 2; j++) {
+    var tp = j ? P1 : P2, q = await panel(tp, 4000), qgap = q.filter(function (x) { return !x.pal || !x.pmap || !x.undo; }), ql = q[q.length - 1];
+    ok('4. to ' + tp + ': no frame of ' + q.length + ' without the palette, the map rows, undo and redo', !qgap.length, qgap.length + ' frames: ' + JSON.stringify(qgap.slice(0, 4)));
+    ok('4. editing on ' + tp + ' at the end, the panel shown', ql.editing && ql.pal && ql.pmap, JSON.stringify(ql));
+    await settle(page, 800);
+  }
+  var c = await panel(CD, 6000), cl = c[c.length - 1];
+  ok('4. to ' + CD + ': editing on, its palette shown', cl.editing && cl.pal && cl.signs > 0, JSON.stringify(cl));
+  await panel(P1, 5000); await settle(page, 800);
   // 3. editing ended (E): the look goes with it
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await settle(page, 1500);
   var l3 = await look();
   ok('3. E again: editing ended, no tag, no grid', !l3.editing && !l3.frame && !l3.grid, JSON.stringify(l3));
+  var p3 = await page.evaluate(function () { var pal = document.querySelector('#m2-editwin .m2-ed-palette'); return !pal || pal.hidden; });
+  ok('3. E again: the palette hidden', p3);
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');
