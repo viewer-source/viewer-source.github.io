@@ -473,21 +473,21 @@
   function split(t, id, nm, own, keep) {
     var A = alias(t, id), S = A.s, sid = own ? S.id : next(t, 's'), seg = t.slice(S.sp[0], S.sp[1]), states = true, mt = null;
     seg = seg.replace(/^<species(?=\s)[^>]*>/, function (tag) {
-      tag = tag.replace(/\sid="[^"]*"/, ' id="' + sid + '"').replace(/\sname="[^"]*"/, ' name="' + nm + '"');
+      tag = tag.replace(/\sid="[^"]*"/, ' id="' + sid + '"').replace(/\sname="[^"]*"/, function () { return ' name="' + nm + '"'; });   // a function: a typed "$&" or "$'" stays as typed
       mt = at(tag, 'metaid');
       return own ? tag : tag.replace(/\smetaid="[^"]*"/, ' metaid="' + sid + '"');   // renamed in place: its metaid as it was
     });
     if (!own && mt != null && mt !== sid) seg = seg.split('rdf:about="#' + mt + '"').join('rdf:about="#' + sid + '"');   // the kept identifiers follow the new metaid, as SBML reads them
     if (!keep) seg = seg.replace(/\r?\n?<notes>[\s\S]*?<\/notes>/, '').replace(/\r?\n?<rdf:RDF[\s\S]*?<\/rdf:RDF>/g, '');
     if (!own) seg = seg.replace(/\r?\n?<celldesigner:listOfCatalyzedReactions>[\s\S]*?<\/celldesigner:listOfCatalyzedReactions>/, '');
-    seg = seg.replace(/(<celldesigner:name>)[^<]*(<\/celldesigner:name>)/, '$1' + nm + '$2');
+    seg = seg.replace(/(<celldesigner:name>)[^<]*(<\/celldesigner:name>)/, function (all_, a, b) { return a + nm + b; });
     if (S.ref) {
       var key = refKind(t, S), r = REF[key], to = referenceOf(t, key, nm);
       if (to) states = false;
       else {   // a copy of the old reference under the new name, its type and residues with it
         var R0 = reference(t, S.ref), rt = t.slice(R0[0], R0[1]);
         to = next(t, r[3]);
-        rt = rt.replace(/^<[^>]*>/, function (tag) { return tag.replace(/\sid="[^"]*"/, ' id="' + to + '"').replace(/\sname="[^"]*"/, ' name="' + nm + '"'); });
+        rt = rt.replace(/^<[^>]*>/, function (tag) { return tag.replace(/\sid="[^"]*"/, ' id="' + to + '"').replace(/\sname="[^"]*"/, function () { return ' name="' + nm + '"'; }); });
         t = add(t, CD + r[2], rt, 0, t.length, extEnd(t));
       }
       seg = seg.replace(new RegExp('(<celldesigner:' + r[1] + '>)[^<]*(<)'), '$1' + to + '$2');
@@ -1129,7 +1129,7 @@
   // a residue's site name, on the protein's reference (every species of the protein shows it); empty: no name
   function residueName(t, id, n, name) {
     var r = residueAt(t, id, n), tag = r[2].tag;
-    if (name && at(tag, 'name') == null && / side="/.test(tag)) return put(t, r[2].sp[0], r[2].sp[0] + tag.length, tag.replace(' side="', ' name="' + esc(name) + '" side="'));   // before side, where CellDesigner writes it
+    if (name && at(tag, 'name') == null && / side="/.test(tag)) return put(t, r[2].sp[0], r[2].sp[0] + tag.length, tag.replace(' side="', function () { return ' name="' + esc(name) + '" side="'; }));   // before side, where CellDesigner writes it
     return attrs(t, r[2].sp[0], [['name', name ? esc(name) : null]]);
   }
   // ---- sites shown or hidden (notes/sites-per-map.md) ----
@@ -1269,7 +1269,7 @@
     Object.keys(P).forEach(function (k) { P[k].rs.forEach(function (r) {
       var nm = named[k + '|' + r.id];
       if (nm == null) return;
-      var tag = r.tag.replace(/(\sid="[^"]*")/, '$1 name="' + esc(nm) + '"');   // after the id, where CellDesigner and MINERVA write it
+      var tag = r.tag.replace(/(\sid="[^"]*")/, function (all_, a) { return a + ' name="' + esc(nm) + '"'; });   // after the id, where CellDesigner and MINERVA write it
       E.push([r.sp[0], r.sp[0] + r.tag.length, tag]);
     }); });
     return editsDone(t, E);
@@ -2073,10 +2073,44 @@
     // a receptor's lines end on its outline, a protein's on its box: the bend points, kept in the frame of a line's two
     // ends, are written again in the new frame, so none moves (keptBends)
     var bent = /<celldesigner:protein(?=\s)[^>]*\stype="RECEPTOR"/.test(t) && /<celldesigner:editPoints[\s>]|\seditPoints="/.test(t);
-    var before = bent ? ed.graphml(t, null, { DOMParser: DP }) : null;
+    var before = bent ? ed.graphml(t, null, { DOMParser: DP }) : null, t0 = t;
     t = t.replace(ONLY_CLASS, '<celldesigner:class>SIMPLE_MOLECULE</celldesigner:class>').replace(ONLY_TYPE, '$1GENERIC$3');
-    if (before) t = keptBends(t, before);
+    if (before) t = keptArms(keptBends(t, before), t0);
     return { text: t, changed: n };
+  }
+  // the bend points of a branched reaction's arms (an association, a dissociation, a truncation: lines cd_edit's GraphML
+  // does not carry, so keptBends leaves them) where cdrender draws them in t0: each arm's points, kept in the frame of the
+  // point the arms meet and the arm's end, written again in the frame of its new end, so none moves
+  var BRANCHED = ['HETERODIMER_ASSOCIATION', 'DISSOCIATION', 'TRUNCATION'];
+  function keptArms(t, t0) {
+    var o = { DOMParser: DP }, D0 = new cdr.Drawing(t0, o), D1 = new cdr.Drawing(t, o), E = [];
+    var rxs = function (D) { var m = {}; X.findall(D.model, 's:listOfReactions/s:reaction').forEach(function (rx) { m[X.get(rx, 'id') || X.get(rx, 'metaid')] = rx; }); return m; };
+    var R0 = rxs(D0), R1 = rxs(D1), near = function (a, b) { return Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9; };
+    var ends = function (x) { return X.findall(x, 'cd:baseReactants/cd:baseReactant').concat(X.findall(x, 'cd:baseProducts/cd:baseProduct')); };
+    Object.keys(R1).forEach(function (rid) {
+      var x1 = X.find(R1[rid], 's:annotation/cd:extension'), x0 = R0[rid] && X.find(R0[rid], 's:annotation/cd:extension');
+      if (!x1 || !x0 || BRANCHED.indexOf(X.text(X.find(x1, 'cd:reactionType'))) < 0) return;
+      var e1 = ends(x1), e0 = ends(x0), ep = X.find(x1, 'cd:editPoints');
+      if (e1.length !== 3 || e0.length !== 3 || !ep || X.get(ep, 'num0') == null) return;
+      var pts = cdr.editPoints(X.text(ep) || ''), ab = pts.length ? pts[pts.length - 1] : [0.5, 0.5];
+      var J = function (D, es) { var C = es.map(function (e) { return D.centre(X.get(e, 'alias')); }); return [C[0][0] + ab[0] * (C[1][0] - C[0][0]) + ab[1] * (C[2][0] - C[0][0]), C[0][1] + ab[0] * (C[1][1] - C[0][1]) + ab[1] * (C[2][1] - C[0][1])]; };
+      var J0 = J(D0, e0), J1 = J(D1, e1), n = [0, 1, 2].map(function (k) { return py.I(X.get(ep, 'num' + k) || 0); }), toks = (X.text(ep) || '').split(/\s+/).filter(function (v) { return v; }), at = 0, moved = false;
+      if (toks.length !== pts.length) return;
+      e1.forEach(function (e, k) {
+        var A0 = D0.end(e0[k], X.get(e0[k], 'alias'))[0], A1 = D1.end(e, X.get(e, 'alias'))[0];
+        if (!(near(A0, A1) && near(J0, J1))) for (var i = at; i < at + n[k] && i < toks.length - 1; i++) {
+          var p = cdr.toFrame(J1, A1, cdr.fromFrame(J0, A0, pts[i]));
+          toks[i] = repr(py.round(p[0], 12)) + ',' + repr(py.round(p[1], 12)); moved = true;
+        }
+        at += n[k];
+      });
+      if (!moved) return;
+      var r = span(t, '<reaction(?=\\s)[^>]*\\sid="' + q(rid) + '"');
+      var s1 = r && span(t, '<celldesigner:editPoints\\s[^>]*num0=', r[0], r[1]);
+      if (s1) { var c = t.indexOf('>', s1[0]) + 1, d = t.indexOf('<', c); E.push([c, d, toks.join(' ')]); }
+    });
+    E.sort(function (a, b) { return b[0] - a[0]; }).forEach(function (e) { t = t.slice(0, e[0]) + e[2] + t.slice(e[1]); });
+    return t;
   }
   // the text t with every line's bend points where the GraphML g (cd_edit's, of the text before) has them: t's own GraphML
   // (its ports, so every linkAnchor stays as it is) given g's absolute bend points, edge by edge, then written back by

@@ -117,6 +117,20 @@ ok(cdr.render(t5, opt).length > 0 && ed.graphml(t5, null, opt).length > 0, 'the 
 var t4 = t.replace(/<(speciesReference|modifierSpeciesReference)(\s[^>]*?)>[\s\S]*?<\/\1>/g, '<$1$2/>'), t7 = txt(mk.rename(t4, P2, 'PKA copy')), s7 = speciesOf(t7, P2);
 ok(/<modifierSpeciesReference [^>]*\/>/.test(t4) && t4.indexOf('<celldesigner:alias>') < 0, 'the references written without aliases');
 ok(new RegExp('<modifierSpeciesReference [^>]*species="' + s7 + '"\\s*/>').test(t7) && !new RegExp('<modifierSpeciesReference [^>]*species="' + s0 + '"').test(t7), 'a reference naming no alias follows the split');
+// a copy renamed to a name holding a replacement pattern ("$&", "$'"): the name written as typed, the file still read
+['A$&B', "a$'b", 'a$`b', '$$'].forEach(function (nm) {
+  var tr = txt(mk.rename(t, P2, nm)), sr = speciesOf(tr, P2), Dr = null;
+  try { Dr = new cdr.Drawing(tr, opt); } catch (e) { /* the check below says it */ }
+  var nm1 = nm.replace(/&/g, '&amp;');
+  ok(Dr && cdr.plainName(Dr.alias.get(P2)[3]) === nm && new RegExp('<species [^>]*name="' + nm1.replace(/[$`']/g, '\\$&') + '"').test(spec(tr, sr)) && (spec(tr, sr).indexOf('<celldesigner:name>') < 0 || spec(tr, sr).indexOf('<celldesigner:name>' + nm1 + '</celldesigner:name>') >= 0)
+    && new RegExp('<celldesigner:protein [^>]*name="' + nm1.replace(/[$`']/g, '\\$&') + '"').test(tr), 'a copy renamed "' + nm + '": written as typed');
+});
+// a residue's site name holding a replacement pattern: written as typed
+['S$&1', "T$'2"].forEach(function (nm) {
+  var tu = txt(mk.residue(t, Q1, { state: 'phosphorylated' })), tr = txt(mk.residueName(tu, Q1, 0, nm)), f = null;   // a residue with no name yet
+  try { f = mk.features(tr, Q1).residues[0]; new cdr.Drawing(tr, opt); } catch (e) { f = null; }
+  ok(f && f.name === nm, 'a residue named "' + nm + '": written as typed');
+});
 // a sole alias: renamed in place; its identifiers and notes dropped, unless the file gives the new name as its own
 var sT = speciesOf(t, T1), ti = t.search(new RegExp('<species [^>]*id="' + sT + '"')), tj = t.indexOf('</celldesigner:extension>', ti) + '</celldesigner:extension>'.length;
 t = t.slice(0, tj) + '\n' + rdfOf(sT, 'urn:miriam:hgnc.symbol:TGT1') + t.slice(tj);
@@ -141,6 +155,21 @@ ok(s8 !== s0 && /PRKACA/.test(sp8), 'a copy renamed to its HGNC symbol: split of
 ok(!!mt8 && new RegExp('rdf:about="#' + mt8 + '"').test(sp8) && !new RegExp('rdf:about="#' + s0 + '"').test(sp8), 'its rdf:about names its own metaid (' + mt8 + ')');
 var mT0 = (/<species [^>]*metaid="([^"]*)"/.exec(spec(t, sT)) || [])[1], t9 = txt(mk.rename(t, T1, 'TGT1'));
 ok((/<species [^>]*metaid="([^"]*)"/.exec(spec(t9, sT)) || [])[1] === mT0, 'a sole alias renamed in place keeps its metaid');
+
+// Replace with SBGN glyphs on maps whose receptor ends an arm of an association (lines the editor's GraphML does not
+// carry): every bend point drawn where it was, the line's ends on the new outline (the data repository's
+// test-maps/celldesigner-pdf, CellDesigner's own files and PDFs)
+['covid-interferon-1-v01', 'covid-renin-angiotensin-v01'].forEach(function (m) {
+  var f = path.join(here, 'test-maps/celldesigner-pdf', m + '.xml');
+  if (!fs.existsSync(f)) { console.log('not found, skipped: ' + f); return; }
+  var t0 = fs.readFileSync(f, 'utf8'), t1 = mk.sbgnKinds(t0).text, H = [t0, t1].map(function (x) { var D = new cdr.Drawing(x, opt); D.svg(); return D.hitReactions; });
+  var moved = [];
+  H[0].forEach(function (v, rid) {
+    var w = H[1].get(rid);
+    v.lines.forEach(function (pl, i) { for (var j = 1; j < pl.length - 1; j++) { var q = w && w.lines[i] && w.lines[i][j]; if (!q || Math.hypot(pl[j][0] - q[0], pl[j][1] - q[1]) > 0.15) moved.push(rid); } });
+  });
+  ok(!moved.length, m + ': every bend drawn where it was after Replace with SBGN glyphs' + (moved.length ? ' (moved: ' + moved.join(' ') + ')' : ''));
+});
 
 console.log(n + ' checks: ' + (bad ? bad + ' wrong' : 'all right'));
 process.exit(bad ? 1 : 0);
