@@ -917,7 +917,7 @@ import { livePose, poseNodes, unshift } from './live.js';
         if (ms.every(function (id) { return onC(circleOf(c), id, c); })) return;
         var own = {}; ms.forEach(function (id) { if (!sh[id]) own[ix[id]] = 1; });
         var P = [], Px = []; ms.forEach(function (id) {   // Px: the points a member sits on exactly, a molecule's centre and a shared process's crossing ports (the ports its own members' lines meet); P: those and the other processes' side middles, the form written
-          var i = ix[id], q = sh[id] && isProc(i) ? portsNow(i, own) : null, rs = q ? rolesTo(i, own) : null, o = q ? Object.keys(q).filter(function (r) { return rs[r]; }).map(function (r) { return q[r]; }) : onPts(circleOf(c), i, 0, true);
+          var i = ix[id], q = sh[id] && isProc(i) ? portsNow(i, own) : null, rs = q ? crossRoles(ms, id, ms.filter(function (o) { return sh[o]; }), own) : null, o = q ? Object.keys(q).filter(function (r) { return rs[r]; }).map(function (r) { return q[r]; }) : onPts(circleOf(c), i, 0, true);
           P = P.concat(o); if (q || !isProc(i)) Px = Px.concat(o);
         });
         var okF = function (F) { return F && ms.every(function (id) { return onAs(c, F, ix[id], false, sh); }); }, F = Px.length >= 3 ? fit(Px) : null;
@@ -1167,16 +1167,23 @@ import { livePose, poseNodes, unshift } from './live.js';
         var i = ix[id];
         if (i == null) return;
         if (!isProc(i)) { out.push({ key: id, id: id, role: null }); return; }
-        var rs = rolesTo(i, own);
-        if (J.ids.length > 1) {   // a process at one end of the run: the one port joinOf took, its line to its neighbour along the circle (a line in first)
-          var ms = L[k].m, t = ms.indexOf(id), nb = {};
-          [ms[(t + ms.length - 1) % ms.length], ms[(t + 1) % ms.length]].forEach(function (o) { if (J.ids.indexOf(o) < 0 && ix[o] != null) nb[ix[o]] = 1; });
-          var rn = rolesTo(i, nb);
-          if (rn['in'] || rn.out) rs = rn['in'] ? { 'in': 1 } : { out: 1 };
-        }
+        var rs = crossRoles(L[k].m, id, J.ids, own);
         ['in', 'out'].forEach(function (r) { if (rs[r]) out.push({ key: id + ':' + r, id: id, role: r }); });
       });
       return out;
+    }
+    // the roles of shared process id's crossing ports on the circle with members ms (held: its members held by its main,
+    // own: its own members, index -> 1): its lines to its own members; a process at one end of a run of shared members, the
+    // one port joinOf took, its line to its neighbour along the circle (a line in first)
+    function crossRoles(ms, id, held, own) {
+      var ix = idx(), i = ix[id], rs = rolesTo(i, own);
+      if (held.length > 1) {
+        var t = ms.indexOf(id), nb = {};
+        [ms[(t + ms.length - 1) % ms.length], ms[(t + 1) % ms.length]].forEach(function (o) { if (held.indexOf(o) < 0 && ix[o] != null) nb[ix[o]] = 1; });
+        var rn = rolesTo(i, nb);
+        if (rn['in'] || rn.out) rs = rn['in'] ? { 'in': 1 } : { out: 1 };
+      }
+      return rs;
     }
     function rolesTo(i, to) {   // the roles ('in', 'out') of process i's lines to the nodes in to (index -> 1)
       var rs = {};
@@ -1202,7 +1209,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       var own = {}, P;
       memberIdx(c).forEach(function (j) { if (!sh[nodes2[j].id]) own[j] = 1; });
       P = portsNow(i, own);
-      var rs = rolesTo(i, own);
+      var rs = crossRoles(c.m, nodes2[i].id, c.m.filter(function (id) { return sh[id]; }), own);
       return ['in', 'out'].every(function (r) { return !rs[r] || (P[r] && off(C, P[r]) <= Math.max(TOL, 1)); });
     }
     // process i's ports were it placed at angle a on circle M (its main, whose own lines are ids): { in, out }
@@ -1364,6 +1371,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       var c = L[best], C = circleOf(c), phi = angleOf(C, p), mem = c.m.indexOf(id) >= 0, st = null;
       if (!mem && lineOn(c, best, i, phi)) return;   // a stretch holding a line of the circle's own: no node joins there
       phi = held(c, i, phi, mem, mem ? d : null); if (phi == null) return;   // within its own stretch: held before each neighbour (room); a node joining where it does not fit is not caught
+      var pre = phi;   // where the pointer has it on its rail, before any stop (ringRadial measures from here)
       if (mem && !nostop) {   // a member sliding on its rail: pulled onto its nearest stop within 8 px on screen
         var rr = railR(C, i, phi);
         (d.ring.st[best] || (d.ring.st[best] = stops(c, i))).forEach(function (q) { var g = Math.abs(wrapPi(q.a - phi)) * rr; if (g <= 8 / V.z && (!st || g < st.g)) st = { a: q.a, j: q.j, g: g }; });
@@ -1379,7 +1387,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = [];
       if (st && st.j != null) { var q0 = centre(st.j); d.lines.push([q0, q]); d.crosses.push(q0, q); }   // lined up with the node joined to it: a grey line from that node, as the editor's guides
       snapAt = best; d.easy = true;   // held on a circle: its jumps eased (core.js easeMv)
-      if (mem) railed1 = { i: i, k: best };   // a member sliding on its rail: posed turned round the circle's centre with it (slidePose)
+      if (mem) railed1 = { i: i, k: best, pre: pre, stG: st ? st.g : null };   // a member sliding on its rail: posed turned round the circle's centre with it (slidePose)
     }
     // ---- radial guides (book/radial-guides.html): a node, or a bend point next to a line's end, joined to a member of a
     // circle snaps onto the radial line (through the circle's centre) through that line's end on the member, so the line
@@ -1437,7 +1445,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     function ringRadial(d) {
       if (d.n == null || !railed1 || railed1.i !== d.n || railed1.k !== snapAt) return;
       var L = list(), i = d.n, c = L[snapAt], C = circleOf(c), T = 6 / V.z, b = boxOf(i);
-      var cur = [b[0] + b[2] / 2 + d.dx, b[1] + b[3] / 2 + d.dy], a0 = angleOf(C, cur), best = null;
+      var a0 = railed1.pre, best = null;   // from where the pointer has it, not from a stop snap pulled it onto
       var diff = function (p, q) { return Math.abs(wrapPi(p - q)); };
       edges2.forEach(function (q, k) {
         if (q.s === q.t || q.pts.length) return;   // a line with bend points takes its radial line at the bend point
@@ -1463,7 +1471,7 @@ import { livePose, poseNodes, unshift } from './live.js';
           });
         });
       });
-      if (!best) return;
+      if (!best || (railed1.stG != null && railed1.stG < best.g)) return;   // a nearer stop keeps it
       var h = held(c, i, best.a, true, null);
       if (h == null || diff(h, best.a) > 1e-6) return;   // no room there: the slide as it was
       var to = spot(C, i, best.a);

@@ -2,9 +2,11 @@
 // the other tab, nor switches the tab. GitHub played by this script from the site's data repository cloned beside this one
 // (its maps, pages and places.tsv; or --data=<its clone>), the owner signed in.
 // Case: the Website tab's empty folder CellDesigner, clicked; GitHub's folder CellDesigner holds maps, and its first
-// (Glycolysis, #67bx73) was shown, the list switched to the GitHub tab.
-//   1. Website tab, the Website map Glycolysis (#hw4gvp) shown; a click on the empty folder CellDesigner's name: the tab
-//      stays Website, the address stays #hw4gvp, no heading lit, Glycolysis's row still lit.
+// (Glycolysis, #67bx73) was shown, the list switched to the GitHub tab. The data has no such folder since (no Website
+// folder is empty, none is named CellDesigner): the folder clicked is the first top Website folder whose name a GitHub
+// folder holding maps also has, Glycolysis not in it (places.tsv, read below).
+//   1. Website tab, the Website map Glycolysis (#hw4gvp) shown; a click on that folder's name: the tab stays Website,
+//      the address stays #hw4gvp, no heading lit, Glycolysis's row still lit.
 //   No script error.
 //   node tests/folder-click-tab.js [base address] [--local]
 // --local: the viewer of the working tree routed into the live page
@@ -72,17 +74,19 @@ function viewerHunks() {
   await settle(page, 8000);
   await page.click('.m2-space-sw [data-space="mine"]'); await settle(page, 1500);   // the GitHub tab drawn once: its maps read
   var pl = fs.readFileSync(path.join(DATA, 'places.tsv'), 'utf8').split('\n').map(function (l) { return l.split('\t'); });
-  var ghF = pl.filter(function (r) { return r[0] === 'folder' && r[2] === 'github' && r[3] === '' && r[5] === 'CellDesigner'; })[0];
-  var ghHas = ghF ? pl.filter(function (r) { return r[0] === 'map' && r[2] === 'github' && r[3] === ghF[1] && !r[6]; }).length : 0;
-  ok('the GitHub tab\'s folder CellDesigner holds maps (the case)', ghHas > 0, ghHas);
+  var holds = function (f, sp) { return pl.filter(function (r) { return r[0] === 'map' && r[2] === sp && r[3] === f[1] && !r[6]; }); };
+  var shownIn = pl.filter(function (r) { return r[0] === 'map' && r[2] === 'website' && fs.existsSync(path.join(DATA, 'maps', r[1] + '.md')) && /map-id: "hw4gvp"/.test(fs.readFileSync(path.join(DATA, 'maps', r[1] + '.md'), 'utf8')); }).map(function (r) { return r[3]; })[0];
+  var webF = pl.filter(function (r) { return r[0] === 'folder' && r[2] === 'website' && r[3] === '' && r[1] !== shownIn && pl.some(function (g) { return g[0] === 'folder' && g[2] === 'github' && g[5] === r[5] && holds(g, 'github').length; }); })[0];
+  var NAME = webF ? webF[5] : '';
+  ok('a top Website folder whose name a GitHub folder holding maps has, Glycolysis not in it (the case)', !!webF, NAME);
   await page.goto(base + '#hw4gvp'); await settle(page, 3000);
   if ((await state()).tab !== 'site') { await page.click('.m2-space-sw [data-space="site"]'); await settle(page, 1500); }
-  await page.waitForFunction(function () { return [].slice.call(document.querySelectorAll('#m2-list .m2-group')).some(function (g) { return g.getAttribute('data-group') === 'CellDesigner' && g.getBoundingClientRect().height > 0; }); }, null, { timeout: 30000 });
+  await page.waitForFunction(function (n) { return [].slice.call(document.querySelectorAll('#m2-list .m2-group')).some(function (g) { return g.getAttribute('data-group') === n && g.getBoundingClientRect().height > 0; }); }, NAME, { timeout: 30000 });
   var s0 = await state();
   ok('1. Website tab, #hw4gvp shown before the click', s0.tab === 'site' && s0.hash === '#hw4gvp', JSON.stringify(s0));
-  var empty = await page.evaluate(function () { return document.querySelectorAll('#m2-list .m2-map[data-group="CellDesigner"]').length === 0; });
-  ok('1. the Website folder CellDesigner is empty', empty);
-  var hd = await page.evaluateHandle(function () { return [].slice.call(document.querySelectorAll('#m2-list .m2-group')).filter(function (g) { return g.getAttribute('data-group') === 'CellDesigner'; })[0]; });
+  var notIn = await page.evaluate(function (n) { var r = document.querySelector('#m2-list .m2-map.m2-on'); return !!r && r.getAttribute('data-group') !== n; }, NAME);
+  ok('1. the map shown is not in the Website folder ' + NAME, notIn);
+  var hd = await page.evaluateHandle(function (n) { return [].slice.call(document.querySelectorAll('#m2-list .m2-group')).filter(function (g) { return g.getAttribute('data-group') === n; })[0]; }, NAME);
   await hd.scrollIntoViewIfNeeded(); var bx = await hd.boundingBox();
   await page.mouse.click(bx.x + 25, bx.y + bx.height / 2);
   await settle(page, 3000);

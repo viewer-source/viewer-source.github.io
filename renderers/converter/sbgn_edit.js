@@ -601,24 +601,24 @@
       var dragged = !!(want && bb && !moved && !samePos(pos, countPlace(line, bboxOf(g))));   // its place changed here
       if (want === have && !dragged && (!g || !want || !moved)) return;
       if (!want) { T.cut(g); return; }
-      var b = countOn(line, want, pos);
+      var b = countOn(line, want, pos), pre = a.prefix ? a.prefix + ':' : '';   // the file's prefix, if its elements have one
       if (g) {
-        var sg = T.at.get(g), lab = kid(g, 'label'), bx = '<bbox x="' + num(b[0]) + '" y="' + num(b[1]) + '" w="' + num(b[2]) + '" h="' + num(b[3]) + '"/>';
+        var sg = T.at.get(g), lab = kid(g, 'label'), bx = '<' + pre + 'bbox x="' + num(b[0]) + '" y="' + num(b[1]) + '" w="' + num(b[2]) + '" h="' + num(b[3]) + '"/>';
         if (sg[2]) {   // a self-closed glyph (no label, no bbox): opened, given both, and closed by its end tag
           var e0 = sg[1] - 2; while (/\s/.test(T.t[e0 - 1])) e0--;
-          T.ed.push([e0, sg[1], '><label text="' + esc(want) + '"/>' + bx + '</' + T.t.slice(sg[0] + 1).match(/^[^\s/>]+/)[0] + '>']);
+          T.ed.push([e0, sg[1], '><' + pre + 'label text="' + esc(want) + '"/>' + bx + '</' + T.t.slice(sg[0] + 1).match(/^[^\s/>]+/)[0] + '>']);
           return;
         }
         var close = T.t.lastIndexOf('</', T.end(g));   // its end tag, a prefix or none
         if (lab) { if (have !== want) T.set(lab, 'text', want); }
-        else { var at0 = bb ? T.at.get(bb)[0] : close; T.ed.push([at0, at0, '<label text="' + esc(want) + '"/>' + (bb ? '' : bx)]); }
+        else { var at0 = bb ? T.at.get(bb)[0] : close; T.ed.push([at0, at0, '<' + pre + 'label text="' + esc(want) + '"/>' + (bb ? '' : bx)]); }
         if (!bb && lab) { var at1 = T.end(lab); T.ed.push([at1, at1, bx]); }   // a label and no bbox: the box after the label
         if (bb && (moved || dragged)) ['x', 'y', 'w', 'h'].forEach(function (k, j) { T.set(bb, k, num(b[j])); });
         return;
       }
       var at = kids(a).filter(function (c) { return /^(glyph|port|start)$/.test(c.localName); })[0], gid = id + '_card', k = 2;   // (b above)
       while (ids[gid]) gid = id + '_card' + k++;
-      var x = '<glyph class="cardinality" id="' + esc(gid) + '"><label text="' + esc(want) + '"/><bbox x="' + num(b[0]) + '" y="' + num(b[1]) + '" w="' + num(b[2]) + '" h="' + num(b[3]) + '"/></glyph>';
+      var x = '<' + pre + 'glyph class="cardinality" id="' + esc(gid) + '"><' + pre + 'label text="' + esc(want) + '"/><' + pre + 'bbox x="' + num(b[0]) + '" y="' + num(b[1]) + '" w="' + num(b[2]) + '" h="' + num(b[3]) + '"/></' + pre + 'glyph>';
       if (at) { var p = T.at.get(at)[0]; T.ed.push([p, p, x + '\n' + T.indent(at)]); }
       else { var e1 = T.end(a), c1 = T.t.lastIndexOf('</', e1); T.ed.push([c1, c1, x]); }
     });
@@ -2503,12 +2503,15 @@
       var e = t.lastIndexOf('</', T.end(el) - 1), ls = t.lastIndexOf('\n', e - 1);
       T.ed.push(/^\s*$/.test(t.slice(ls + 1, e)) ? [ls, ls, xml] : [e, e, xml + '\n' + T.indent(el)]);
     };
+    var rp = '', ap = '';   // a render information with a prefix (libsbgn's Java writer: ns1:style, ns1:idList): its new elements and attributes with it
     var style = function (bi) {
-      return '\n' + bi + '<style id="image_' + k + '" idList="' + ids.map(esc).join(' ') + '">\n' + bi + '  <g>\n' + bi + '    <image x="0" y="0" width="100%" height="100%" href="' + esc(href) + '"/>\n' + bi + '  </g>\n' + bi + '</style>';
+      var A = function (n, v) { return ap + n + '="' + v + '"'; };
+      return '\n' + bi + '<' + rp + 'style ' + A('id', 'image_' + k) + ' ' + A('idList', ids.map(esc).join(' ')) + '>\n' + bi + '  <' + rp + 'g>\n' + bi + '    <' + rp + 'image ' + A('x', '0') + ' ' + A('y', '0') + ' ' + A('width', '100%') + ' ' + A('height', '100%') + ' ' + A('href', esc(href)) + '/>\n' + bi + '  </' + rp + 'g>\n' + bi + '</' + rp + 'style>';
     };
     if (ri) {
       var ls = kids(ri, 'listOfStyles')[0];
-      if (ls) put(ls, style(T.indent(ls) + '  ')); else put(ri, '\n' + T.indent(ri) + '  <listOfStyles>' + style(T.indent(ri) + '    ') + '\n' + T.indent(ri) + '  </listOfStyles>');
+      rp = ri.prefix ? ri.prefix + ':' : ''; ap = rp && anode(ri, 'id') && /:/.test(anode(ri, 'id').name) ? rp : '';
+      if (ls) put(ls, style(T.indent(ls) + '  ')); else put(ri, '\n' + T.indent(ri) + '  <' + rp + 'listOfStyles>' + style(T.indent(ri) + '    ') + '\n' + T.indent(ri) + '  </' + rp + 'listOfStyles>');
       return T.text();
     }
     var mapEl = kids(S.doc.documentElement, 'map')[0], pre = mapEl.prefix ? mapEl.prefix + ':' : '', ext = kids(mapEl, 'extension')[0];

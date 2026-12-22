@@ -85,8 +85,7 @@ function argvOf(t, out) {
   var parts = (given.match(/'[^']*'|\S+/g) || []).map(function (p) { return p.replace(/^'(.*)'$/, '$1'); });
   while (parts.length && /^[A-Z_]+=/.test(parts[0])) { var kv = parts.shift().split('='); env[kv[0]] = kv.slice(1).join('='); }
   if (/['"]--local['"]/.test(u.txt)) return { argv: parts.concat(['--local']), env: env };
-  var toks = (u.line.match(/\[[^\]]*\]|<[^>]*>|\S+/g) || []).filter(function (x) { return !/^\[?--/.test(x) && !/^<?--/.test(x); });
-  var k = toks.findIndex(function (x) { return /viewer folder/.test(x); });
+  var k = require('./usage.js').slot(u.line);   // the viewer folder's place in the usage line
   if (k < 0) return null;
   var posArgs = parts.filter(function (p) { return !/^--/.test(p); }), opts = parts.filter(function (p) { return /^--/.test(p); });
   for (var i = posArgs.length; i < k; i++) posArgs.push('');   // an empty slot: the test's own default (its address is often a map's)

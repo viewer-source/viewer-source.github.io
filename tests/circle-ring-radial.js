@@ -15,6 +15,11 @@ var dataArg = process.argv.find(function (a) { return /^--data=/.test(a); }), da
 if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.exit(2); }
 (async function () {
   var src = fs.readFileSync(path.join(data, 'maps/proposal-citric-acid-cycle.sbgn'), 'utf8');
+  // CO2 of the same step sits on NAD+'s ring 24 units past the crossing, leaving NAD+ no room there (the slide rightly
+  // held at CO2): in this copy it is moved 130 units back along the ring, so the crossing is free
+  var co2 = /(<glyph id="co2a"[^>]*>[\s\S]*?<bbox )x="1149.5518" y="530.9266"/;
+  if (!co2.test(src)) throw new Error('CO2 (co2a) not where this test expects it in proposal-citric-acid-cycle.sbgn');
+  src = src.replace(co2, '$1x="1065.22" y="403.56"');
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ring-radial-')), file = path.join(dir, 'ring-radial-test.sbgn');
   fs.writeFileSync(file, src);
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errs = [], bad = 0;

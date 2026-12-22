@@ -1,7 +1,8 @@
 // The palette's one size (atlas-app.html; no Normal size): tools and palette 32 px tiles, six in a row,
-// the tools' drawings 21 px, the palette's 24; no lines between the tools; the palette and the window's blocks as wide
-// as the icon row above at the usual 240 px panel, the palette's outlines 1.2 px on screen, the tools' 1.4 as the top
-// icons, the small arrows 1.2; no Sign size left in Settings; a panel narrower than the usual one wraps the signs and
+// the tools' drawings 21 px, the palette's 24; no lines between the tools; at the usual 240 px panel the palette's six
+// tiles start at the window's left edge, 2.3 px apart, and the window's blocks run its whole width up to the scrollbar
+// (the icon row, once the same width, holds fewer icons now and is no measure),
+// the palette's outlines 1.2 px on screen, the tools' 1.4 as the top icons, the small arrows 1.2; no Sign size left in Settings; a panel narrower than the usual one wraps the signs and
 // nothing passes its edge. Testing Glycolysis SBGN-ML, full editing. No script error.
 //   node tests/palette-size.js --data=<clone of the data repository> [address]
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=webkit or firefox: the same test in another engine
@@ -28,8 +29,9 @@ var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn',
       var span = function (els) { var r = els.map(function (e) { return e.getBoundingClientRect(); }); return [Math.min.apply(0, r.map(function (x) { return x.left; })), Math.max.apply(0, r.map(function (x) { return x.right; }))].map(Math.round); };
       var pal = vis('#m2-editwin .m2-ed-palette button[data-make]'), tools = vis('#m2-editwin .m2-ed-tools > button'), rows = {};
       pal.forEach(function (e) { var k = Math.round(e.getBoundingClientRect().top); rows[k] = (rows[k] || 0) + 1; });
-      var panel = document.getElementById('m2-editwin').parentElement.getBoundingClientRect();
-      return { pal: span(pal), rail: span(vis('.m2-ri')), line: span([document.querySelector('#m2-editwin > .m2-ed-palette')]), box: Math.round(pal[0].getBoundingClientRect().width), draw: Math.round(pal[0].querySelector('svg').getBoundingClientRect().width), tool: Math.round(tools[0].getBoundingClientRect().width), tdraw: Math.round(tools[0].querySelector('svg').getBoundingClientRect().width), seps: document.querySelectorAll('#m2-editwin .m2-ed-tools .m2-ed-sep').length,
+      var win = document.getElementById('m2-editwin'), panel = win.parentElement.getBoundingClientRect(), wr = win.getBoundingClientRect(), ws = getComputedStyle(win);
+      var inner = [wr.left + parseFloat(ws.paddingLeft), wr.right - parseFloat(ws.paddingRight)].map(Math.round);   // the window's content: where its blocks are to run
+      return { pal: span(pal), inner: inner, line: span([document.querySelector('#m2-editwin > .m2-ed-palette')]), box: Math.round(pal[0].getBoundingClientRect().width), draw: Math.round(pal[0].querySelector('svg').getBoundingClientRect().width), tool: Math.round(tools[0].getBoundingClientRect().width), tdraw: Math.round(tools[0].querySelector('svg').getBoundingClientRect().width), seps: document.querySelectorAll('#m2-editwin .m2-ed-tools .m2-ed-sep').length,
         weights: [].concat(pal.slice(0, 1), tools.slice(0, 1)).map(function (b) { var v = b.querySelector('svg'), k = v.getBoundingClientRect().width / v.viewBox.baseVal.width; return parseFloat(getComputedStyle(v.querySelector('rect, path')).strokeWidth) * k; }).concat(vis('#m2-editwin .m2-ed-gsf svg path').map(function (e) { return parseFloat(getComputedStyle(e).strokeWidth); })),
         rows: Object.keys(rows).sort(function (a, b) { return a - b; }).map(function (k) { return rows[k]; }), panelR: Math.round(panel.right), z: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zoom')) || 1 };
     });
@@ -41,10 +43,10 @@ var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn',
   ok('tiles 32 px, tools and palette', px(L.box) === 32 && px(L.tool) === 32, JSON.stringify(L));
   ok('palette drawings 24 px, tools 21', px(L.draw) === 24 && px(L.tdraw) === 21, JSON.stringify(L));
   ok('no lines between the tools', L.seps === 0, JSON.stringify(L));
-  ok('the palette as wide as the icon row', Math.abs(L.pal[0] - L.rail[0]) <= 1 && Math.abs(L.pal[1] - L.rail[1]) <= 1, JSON.stringify(L));
+  ok('the palette from the window\'s left edge, six tiles 2.3 px apart', Math.abs(L.pal[0] - L.inner[0]) <= 1 && Math.abs(px(L.pal[1] - L.pal[0]) - (6 * 32 + 5 * 2.3)) <= 1.5, JSON.stringify(L));
   ok('six in a row', L.rows[0] === 6, JSON.stringify(L.rows));
   ok('palette 1.2 px, tools 1.4, the arrow 1.2', L.weights.every(function (w, i) { return Math.abs(w / z - (i === 1 ? 1.4 : 1.2)) < .03; }), JSON.stringify(L.weights));
-  ok('the lines as wide as the icon row', Math.abs(L.line[0] - L.rail[0]) <= 1 && Math.abs(L.line[1] - L.rail[1]) <= 1, JSON.stringify(L));
+  ok('the lines run the window\'s width, up to the scrollbar', Math.abs(L.line[0] - L.inner[0]) <= 1 && Math.abs(L.line[1] - L.inner[1]) <= 1 && L.line[1] <= L.panelR, JSON.stringify(L));
   await page.click('.m2-ri[data-win="set"]'); await settle(page, 400);
   ok('no Sign size in Settings', !(await page.$('#m2-set-signs')) && !(await page.evaluate(function () { return /Sign size/.test(document.getElementById('m2-setwin').textContent); })));
   await page.evaluate(function () { localStorage.removeItem('atlas-sign-size'); });

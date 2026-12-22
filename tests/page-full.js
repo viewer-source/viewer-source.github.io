@@ -18,7 +18,7 @@ var LOCAL = [
   page.on('pageerror', function (e) { errs.push(e.message); });
   if (local) await page.route(function (u) { return u.pathname === '/' || u.pathname.endsWith('/index.html'); }, async function (route) {
     var r = await route.fetch(), t = await r.text();
-    LOCAL.forEach(function (x) { if (t.indexOf(x[0]) < 0) errs.push('local: not found ' + x[0].slice(0, 50)); t = t.replace(x[0], x[1]); });
+    LOCAL.forEach(function (x) { t = t.replace(x[0], x[1]); });   // a text no longer on the live page: the change released
     route.fulfill({ response: r, body: t });
   });
   await page.goto(await mapAddr.url(URL0), { waitUntil: 'load' });

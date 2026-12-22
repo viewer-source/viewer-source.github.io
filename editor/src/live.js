@@ -134,86 +134,74 @@ import { svList, svParts } from './create.js';
     // a point of the old drawing of an arc taken to the new one: it goes with the segment it lies nearest to, at the
     // same side distance; along it, within 15 units of a segment's end it keeps its distance from that end (arrowheads,
     // rounded bends, a line's cut end), else its share of the segment (a mark midway, a line drawn in two pieces)
-    // a curved line (a QuadCurveEdge, drawn by yrender quadLine): a point of the drawing is found on the curve at rest,
-    // by its piece and its place u along it, and put at the same piece and u of the curve as it is now; the control
-    // points' polygon (follow) would bend the drawn curve at the old bend points. Null for a line that is not curved
+    // a curved line (a QuadCurveEdge, drawn by yrender quadLine): a point of the drawing is found on the curve at rest
+    // and put on the curve as it is now by its distance along it between the two tips (where the curve first meets
+    // each end's shape, as yrender cuts it): within 15 units of a tip at the same distance from it (an arrowhead, the
+    // line cut 12 units along for it, an end's mark), between the two stretched evenly, as followRing on a circle; the
+    // control points' polygon (follow) would bend the drawn curve at the old bend points, and the place u on a piece
+    // alone moves a cut end under its head or short of it where the drag stretches the curve near its end. Null for a
+    // line that is not curved
     function followCurve(k, pp) {
       var pl = edges2[k].path && edges2[k].path.parentNode, Y = window.yrender;
       if (!pl || pl.localName !== 'QuadCurveEdge' || !edges2[k].pts.length || !Y || !Y.quads || !Y.quadLine) return null;
       var s0 = pl.getAttribute('straightness'), s = s0 === null ? 0.1 : parseFloat(s0) || 0;
       var ro = line(k, restBox, restPt, null, true), rn = line(k, null, null, pp, true);
       if (!ro || !rn || ro.length !== rn.length) return null;
-      var qo = Y.quads(ro, s), qn = Y.quads(rn, s), N = 32;
-      if (!qo.length || qo.length !== qn.length) return null;
-      var at = function (q, u) { var v = 1 - u; return [v * v * q[0][0] + 2 * u * v * q[1][0] + u * u * q[2][0], v * v * q[0][1] + 2 * u * v * q[1][1] + u * u * q[2][1]]; };
-      // the straight first and last pieces (port to the first piece's start, the last's end to the port; none when
-      // straightness is 0), followed as straight segments
-      var ends = follow([ro[0], qo[0][0], qo[qo.length - 1][2], ro[ro.length - 1]], [rn[0], qn[0][0], qn[qn.length - 1][2], rn[rn.length - 1]]);
-      // where the curve leaves its end's shape, at rest and now (u on the first piece, on the last): the drawing is cut
-      // there, so the curve's part between the two cuts is what is taken along, else an end moved on its node (its port
-      // dragged, the node moved) leaves the drawn line short of the shape, or through it
-      var e = edges2[k], mine = pp && pp.to && pp.k === k, last = qo.length - 1;
+      var e = edges2[k], mine = pp && pp.to && pp.k === k;
       var sN = mine && !pp.end && pp.n2 != null ? pp.n2 : e.s, tN = mine && pp.end && pp.n2 != null ? pp.n2 : e.t;
-      var leave = function (q, n, b, still, end) {   // end: the last piece, its end in the shape; null: no cut on this piece
-        var R; try { R = rimOf(n, b, still); } catch (x) { return null; }
-        var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, inn = function (u) { var c = at(q, u); return inRim(R, [c[0] - cx, c[1] - cy]); };
-        var a = end ? 1 : 0, z = 1 - a;
-        if (!inn(a)) return a;
-        if (inn(z)) return null;
-        for (var r = 0; r < 24; r++) { var m = (a + z) / 2; if (inn(m)) a = m; else z = m; }
+      var Po = Y.quadLine(ro, s), Pn = Y.quadLine(rn, s);
+      if (Po.length < 2 || Pn.length < 2) return null;
+      var cum = function (P) { var c = [0]; for (var i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return c; };
+      var Co = cum(Po), Cn = cum(Pn);
+      var proj = function (P, C, p) {   // the curve's point nearest p: its distance along the curve, the point
+        var best = { d: Infinity };
+        for (var i = 1; i < P.length; i++) {
+          var a = P[i - 1], b = P[i], v = [b[0] - a[0], b[1] - a[1]], L = v[0] * v[0] + v[1] * v[1];
+          var t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]) / L)) : 0, c = [a[0] + t * v[0], a[1] + t * v[1]], d = Math.hypot(c[0] - p[0], c[1] - p[1]);
+          if (d < best.d) best = { d: d, s: C[i - 1] + t * (C[i] - C[i - 1]), c: c };
+        }
+        return best;
+      };
+      var pointAt = function (P, C, x) {   // the point x units along the curve (before its start or past its end: along the end piece)
+        var i = 1;
+        while (i < P.length - 1 && C[i] < x) i++;
+        var a = P[i - 1], b = P[i], L = C[i] - C[i - 1], t = L ? (x - C[i - 1]) / L : 0;
+        return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      };
+      // each end's tip, its distance along the curve: the end itself when it lies outside its shape and so do the pieces
+      // next to it, else where the curve, coming from the other end, first meets the shape (yrender drops the pieces
+      // inside the end's node next to the end before its cut: a port inside the shape, or on its outline with a straight
+      // end piece run through the node)
+      var tipAt = function (P, C, n, b, still, end) {
+        var R = null, N = P.length;
+        try { R = rimOf(n, b, still); } catch (x) {}
+        var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, inn = function (q) { return !!R && inRim(R, [q[0] - cx, q[1] - cy]); };
+        var I = function (j) { return end ? N - 1 - j : j; }, from = inn(P[I(0)]) ? 1 : N > 2 && inn(P[I(1)]) ? 2 : 0;
+        if (!from) return end ? C[N - 1] : 0;
+        for (var j = from; j < N && inn(P[I(j)]); j++);
+        if (j === N) return null;
+        var a = C[I(j - 1)], z = C[I(j)];
+        for (var r = 0; r < 24; r++) { var m = (a + z) / 2; if (inn(pointAt(P, C, m))) a = m; else z = m; }
         return (a + z) / 2;
       };
-      var cut = function (qs, bs, bt, still) {
-        var s1 = leave(qs[0], still ? e.s : sN, bs, still, false), t1 = leave(qs[last], still ? e.t : tN, bt, still, true);
-        return [s1 === null ? 0 : s1, t1 === null ? 1 : t1];
-      };
-      var co = cut(qo, restBox(e.s), restBox(e.t), true), cn = cut(qn, bx(sN), bx(tN), false);
-      var span = function (i, c) { return [i === 0 ? c[0] : 0, i === last ? c[1] : 1]; };
-      var re = function (i, u) {   // u at rest to u now, the part between the cuts stretched to the cuts now
-        var o = span(i, co), m = span(i, cn);
-        return o[1] - o[0] > 1e-6 ? m[0] + (u - o[0]) * (m[1] - m[0]) / (o[1] - o[0]) : u;
-      };
-      // each end's tip, where the curve leaves its shape, and the point 12 units along from it (the head's chord, as
-      // yrender points a head on a curve): what endShape carries a head with, so it sits on the curve's end as the drop
-      // draws it, not on the control polygon's last segment
-      var tipOf = function (P, n, b, still, end) {
-        var Q = end ? P.slice().reverse() : P, R = null, j = 0, tip = Q[0];
-        try { R = rimOf(n, b, still); } catch (x) {}
-        var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, inn = function (c) { return !!R && inRim(R, [c[0] - cx, c[1] - cy]); };
-        if (inn(Q[0])) {
-          for (j = 1; j < Q.length && inn(Q[j]); j++);
-          if (j === Q.length) return null;
-          var a = Q[j - 1], z = Q[j];
-          for (var r = 0; r < 24; r++) { var m = [(a[0] + z[0]) / 2, (a[1] + z[1]) / 2]; if (inn(m)) a = m; else z = m; }
-          tip = [(a[0] + z[0]) / 2, (a[1] + z[1]) / 2];
-        }
-        var left = 12, prev = tip;
-        for (var i = j; i < Q.length; i++) {
-          var L = Math.hypot(Q[i][0] - prev[0], Q[i][1] - prev[1]);
-          if (L >= left && L > 0) return [tip, [prev[0] + (Q[i][0] - prev[0]) * left / L, prev[1] + (Q[i][1] - prev[1]) * left / L]];
-          left -= L; prev = Q[i];
-        }
-        return [tip, Q[Q.length - 1]];
-      };
-      var heads = function (P, bs, bt, still) {
-        var a = tipOf(P, still ? e.s : sN, bs, still, false), z = tipOf(P, still ? e.t : tN, bt, still, true);
-        return a && z ? [a[0], a[1], z[1], z[0]] : null;
-      };
-      var ho = heads(Y.quadLine(ro, s), restBox(e.s), restBox(e.t), true), hn = heads(Y.quadLine(rn, s), bx(sN), bx(tN), false);
+      var ao = tipAt(Po, Co, e.s, restBox(e.s), true, false), zo = tipAt(Po, Co, e.t, restBox(e.t), true, true);
+      var an = tipAt(Pn, Cn, sN, bx(sN), false, false), zn = tipAt(Pn, Cn, tN, bx(tN), false, true);
+      if (ao === null || zo === null || an === null || zn === null) return null;
+      var Lo = zo - ao, Ln = zn - an;
+      if (Lo <= 1e-6 || Ln <= 1e-6) return null;
+      var E = Math.min(15, 0.49 * Math.min(Lo, Ln));
+      var to = function (x) { var t = x - ao; return an + (t <= E ? t : t >= Lo - E ? Ln - (Lo - t) : E + (t - E) * (Ln - 2 * E) / (Lo - 2 * E)); };
+      var ends = follow([ro[0], ro[ro.length - 1]], [rn[0], rn[rn.length - 1]]);
       var F = function (p) {
-        var best = null, bd = Infinity;
-        qo.forEach(function (q, i) { for (var j = 0; j <= N; j++) { var c = at(q, j / N), d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < bd) { bd = d; best = [i, j / N]; } } });
-        var i = best[0], lo = Math.max(0, best[1] - 1 / N), hi = Math.min(1, best[1] + 1 / N);
-        for (var r = 0; r < 20; r++) {   // closer, by thirds
-          var a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3, pa = at(qo[i], a), pb = at(qo[i], b);
-          if (Math.hypot(pa[0] - p[0], pa[1] - p[1]) < Math.hypot(pb[0] - p[0], pb[1] - p[1])) hi = b; else lo = a;
-        }
-        var u = (lo + hi) / 2, c = at(qo[i], u);
-        if ((i === 0 && u < 1e-3) || (i === qo.length - 1 && u > 1 - 1e-3)) return ends(p);   // on a straight end piece
-        var d1 = Math.hypot(c[0] - p[0], c[1] - p[1]), c1 = at(qn[i], re(i, u));
-        return d1 > 1 ? ends(p) : [c1[0] + p[0] - c[0], c1[1] + p[1] - c[1]];
+        var q = proj(Po, Co, p);
+        if (q.d > 1) return ends(p);   // off the curve (a mark beside it): with the line's ends
+        var c1 = pointAt(Pn, Cn, to(q.s));
+        return [c1[0] + p[0] - q.c[0], c1[1] + p[1] - q.c[1]];
       };
-      if (ho && hn) { F.o = ho; F.n = hn; }
+      // what endShape carries a head with: each tip and the point 12 units along from it (the head's chord, as yrender
+      // points a head on a curve), so it sits on the curve's end as the drop draws it
+      var hd = function (P, C, a, z) { return [pointAt(P, C, a), pointAt(P, C, a + 12), pointAt(P, C, z - 12), pointAt(P, C, z)]; };
+      F.o = hd(Po, Co, ao, zo); F.n = hd(Pn, Cn, an, zn);
       return F;
     }
     // a circle's own line (yrender rings: drawn along its circle between two members) during a drag: its circle c, the way

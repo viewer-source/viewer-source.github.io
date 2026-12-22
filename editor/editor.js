@@ -25525,108 +25525,76 @@
     var s0 = pl.getAttribute("straightness"), s = s0 === null ? 0.1 : parseFloat(s0) || 0;
     var ro = line(k, restBox, restPt, null, true), rn = line(k, null, null, pp, true);
     if (!ro || !rn || ro.length !== rn.length) return null;
-    var qo = Y2.quads(ro, s), qn = Y2.quads(rn, s), N = 32;
-    if (!qo.length || qo.length !== qn.length) return null;
-    var at2 = function(q, u) {
-      var v = 1 - u;
-      return [v * v * q[0][0] + 2 * u * v * q[1][0] + u * u * q[2][0], v * v * q[0][1] + 2 * u * v * q[1][1] + u * u * q[2][1]];
-    };
-    var ends = follow([ro[0], qo[0][0], qo[qo.length - 1][2], ro[ro.length - 1]], [rn[0], qn[0][0], qn[qn.length - 1][2], rn[rn.length - 1]]);
-    var e = edges2[k], mine2 = pp && pp.to && pp.k === k, last = qo.length - 1;
+    var e = edges2[k], mine2 = pp && pp.to && pp.k === k;
     var sN = mine2 && !pp.end && pp.n2 != null ? pp.n2 : e.s, tN = mine2 && pp.end && pp.n2 != null ? pp.n2 : e.t;
-    var leave = function(q, n, b, still, end) {
-      var R;
+    var Po = Y2.quadLine(ro, s), Pn = Y2.quadLine(rn, s);
+    if (Po.length < 2 || Pn.length < 2) return null;
+    var cum = function(P) {
+      var c = [0];
+      for (var i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+      return c;
+    };
+    var Co = cum(Po), Cn = cum(Pn);
+    var proj = function(P, C, p) {
+      var best = { d: Infinity };
+      for (var i = 1; i < P.length; i++) {
+        var a = P[i - 1], b = P[i], v = [b[0] - a[0], b[1] - a[1]], L = v[0] * v[0] + v[1] * v[1];
+        var t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]) / L)) : 0, c = [a[0] + t * v[0], a[1] + t * v[1]], d = Math.hypot(c[0] - p[0], c[1] - p[1]);
+        if (d < best.d) best = { d, s: C[i - 1] + t * (C[i] - C[i - 1]), c };
+      }
+      return best;
+    };
+    var pointAt = function(P, C, x) {
+      var i = 1;
+      while (i < P.length - 1 && C[i] < x) i++;
+      var a = P[i - 1], b = P[i], L = C[i] - C[i - 1], t = L ? (x - C[i - 1]) / L : 0;
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    };
+    var tipAt = function(P, C, n, b, still, end) {
+      var R = null, N = P.length;
       try {
         R = rimOf(n, b, still);
       } catch (x) {
-        return null;
       }
-      var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, inn = function(u) {
-        var c = at2(q, u);
-        return inRim(R, [c[0] - cx, c[1] - cy]);
+      var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, inn = function(q) {
+        return !!R && inRim(R, [q[0] - cx, q[1] - cy]);
       };
-      var a = end ? 1 : 0, z = 1 - a;
-      if (!inn(a)) return a;
-      if (inn(z)) return null;
+      var I = function(j2) {
+        return end ? N - 1 - j2 : j2;
+      }, from = inn(P[I(0)]) ? 1 : N > 2 && inn(P[I(1)]) ? 2 : 0;
+      if (!from) return end ? C[N - 1] : 0;
+      for (var j = from; j < N && inn(P[I(j)]); j++) ;
+      if (j === N) return null;
+      var a = C[I(j - 1)], z = C[I(j)];
       for (var r = 0; r < 24; r++) {
         var m = (a + z) / 2;
-        if (inn(m)) a = m;
+        if (inn(pointAt(P, C, m))) a = m;
         else z = m;
       }
       return (a + z) / 2;
     };
-    var cut3 = function(qs, bs, bt, still) {
-      var s1 = leave(qs[0], still ? e.s : sN, bs, still, false), t1 = leave(qs[last], still ? e.t : tN, bt, still, true);
-      return [s1 === null ? 0 : s1, t1 === null ? 1 : t1];
+    var ao = tipAt(Po, Co, e.s, restBox(e.s), true, false), zo = tipAt(Po, Co, e.t, restBox(e.t), true, true);
+    var an = tipAt(Pn, Cn, sN, bx(sN), false, false), zn = tipAt(Pn, Cn, tN, bx(tN), false, true);
+    if (ao === null || zo === null || an === null || zn === null) return null;
+    var Lo = zo - ao, Ln = zn - an;
+    if (Lo <= 1e-6 || Ln <= 1e-6) return null;
+    var E = Math.min(15, 0.49 * Math.min(Lo, Ln));
+    var to = function(x) {
+      var t = x - ao;
+      return an + (t <= E ? t : t >= Lo - E ? Ln - (Lo - t) : E + (t - E) * (Ln - 2 * E) / (Lo - 2 * E));
     };
-    var co = cut3(qo, restBox(e.s), restBox(e.t), true), cn = cut3(qn, bx(sN), bx(tN), false);
-    var span = function(i, c) {
-      return [i === 0 ? c[0] : 0, i === last ? c[1] : 1];
-    };
-    var re = function(i, u) {
-      var o = span(i, co), m = span(i, cn);
-      return o[1] - o[0] > 1e-6 ? m[0] + (u - o[0]) * (m[1] - m[0]) / (o[1] - o[0]) : u;
-    };
-    var tipOf = function(P, n, b, still, end) {
-      var Q = end ? P.slice().reverse() : P, R = null, j = 0, tip = Q[0];
-      try {
-        R = rimOf(n, b, still);
-      } catch (x) {
-      }
-      var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, inn = function(c) {
-        return !!R && inRim(R, [c[0] - cx, c[1] - cy]);
-      };
-      if (inn(Q[0])) {
-        for (j = 1; j < Q.length && inn(Q[j]); j++) ;
-        if (j === Q.length) return null;
-        var a = Q[j - 1], z = Q[j];
-        for (var r = 0; r < 24; r++) {
-          var m = [(a[0] + z[0]) / 2, (a[1] + z[1]) / 2];
-          if (inn(m)) a = m;
-          else z = m;
-        }
-        tip = [(a[0] + z[0]) / 2, (a[1] + z[1]) / 2];
-      }
-      var left = 12, prev = tip;
-      for (var i = j; i < Q.length; i++) {
-        var L = Math.hypot(Q[i][0] - prev[0], Q[i][1] - prev[1]);
-        if (L >= left && L > 0) return [tip, [prev[0] + (Q[i][0] - prev[0]) * left / L, prev[1] + (Q[i][1] - prev[1]) * left / L]];
-        left -= L;
-        prev = Q[i];
-      }
-      return [tip, Q[Q.length - 1]];
-    };
-    var heads = function(P, bs, bt, still) {
-      var a = tipOf(P, still ? e.s : sN, bs, still, false), z = tipOf(P, still ? e.t : tN, bt, still, true);
-      return a && z ? [a[0], a[1], z[1], z[0]] : null;
-    };
-    var ho = heads(Y2.quadLine(ro, s), restBox(e.s), restBox(e.t), true), hn = heads(Y2.quadLine(rn, s), bx(sN), bx(tN), false);
+    var ends = follow([ro[0], ro[ro.length - 1]], [rn[0], rn[rn.length - 1]]);
     var F = function(p) {
-      var best = null, bd = Infinity;
-      qo.forEach(function(q, i2) {
-        for (var j = 0; j <= N; j++) {
-          var c2 = at2(q, j / N), d = Math.hypot(c2[0] - p[0], c2[1] - p[1]);
-          if (d < bd) {
-            bd = d;
-            best = [i2, j / N];
-          }
-        }
-      });
-      var i = best[0], lo = Math.max(0, best[1] - 1 / N), hi = Math.min(1, best[1] + 1 / N);
-      for (var r = 0; r < 20; r++) {
-        var a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3, pa = at2(qo[i], a), pb = at2(qo[i], b);
-        if (Math.hypot(pa[0] - p[0], pa[1] - p[1]) < Math.hypot(pb[0] - p[0], pb[1] - p[1])) hi = b;
-        else lo = a;
-      }
-      var u = (lo + hi) / 2, c = at2(qo[i], u);
-      if (i === 0 && u < 1e-3 || i === qo.length - 1 && u > 1 - 1e-3) return ends(p);
-      var d1 = Math.hypot(c[0] - p[0], c[1] - p[1]), c1 = at2(qn[i], re(i, u));
-      return d1 > 1 ? ends(p) : [c1[0] + p[0] - c[0], c1[1] + p[1] - c[1]];
+      var q = proj(Po, Co, p);
+      if (q.d > 1) return ends(p);
+      var c1 = pointAt(Pn, Cn, to(q.s));
+      return [c1[0] + p[0] - q.c[0], c1[1] + p[1] - q.c[1]];
     };
-    if (ho && hn) {
-      F.o = ho;
-      F.n = hn;
-    }
+    var hd = function(P, C, a, z) {
+      return [pointAt(P, C, a), pointAt(P, C, a + 12), pointAt(P, C, z - 12), pointAt(P, C, z)];
+    };
+    F.o = hd(Po, Co, ao, zo);
+    F.n = hd(Pn, Cn, an, zn);
     return F;
   }
   function ringWay(k, pp) {
@@ -35316,7 +35284,9 @@
       });
       var P = [], Px = [];
       ms.forEach(function(id) {
-        var i = ix[id], q = sh[id] && isProc(i) ? portsNow(i, own2) : null, rs = q ? rolesTo(i, own2) : null, o = q ? Object.keys(q).filter(function(r) {
+        var i = ix[id], q = sh[id] && isProc(i) ? portsNow(i, own2) : null, rs = q ? crossRoles(ms, id, ms.filter(function(o2) {
+          return sh[o2];
+        }), own2) : null, o = q ? Object.keys(q).filter(function(r) {
           return rs[r];
         }).map(function(r) {
           return q[r];
@@ -35705,20 +35675,24 @@
         out.push({ key: id, id, role: null });
         return;
       }
-      var rs = rolesTo(i, own2);
-      if (J.ids.length > 1) {
-        var ms = L[k].m, t = ms.indexOf(id), nb = {};
-        [ms[(t + ms.length - 1) % ms.length], ms[(t + 1) % ms.length]].forEach(function(o) {
-          if (J.ids.indexOf(o) < 0 && ix[o] != null) nb[ix[o]] = 1;
-        });
-        var rn = rolesTo(i, nb);
-        if (rn["in"] || rn.out) rs = rn["in"] ? { "in": 1 } : { out: 1 };
-      }
+      var rs = crossRoles(L[k].m, id, J.ids, own2);
       ["in", "out"].forEach(function(r) {
         if (rs[r]) out.push({ key: id + ":" + r, id, role: r });
       });
     });
     return out;
+  }
+  function crossRoles(ms, id, held3, own2) {
+    var ix = idx(), i = ix[id], rs = rolesTo(i, own2);
+    if (held3.length > 1) {
+      var t = ms.indexOf(id), nb = {};
+      [ms[(t + ms.length - 1) % ms.length], ms[(t + 1) % ms.length]].forEach(function(o) {
+        if (held3.indexOf(o) < 0 && ix[o] != null) nb[ix[o]] = 1;
+      });
+      var rn = rolesTo(i, nb);
+      if (rn["in"] || rn.out) rs = rn["in"] ? { "in": 1 } : { out: 1 };
+    }
+    return rs;
   }
   function rolesTo(i, to) {
     var rs = {};
@@ -35752,7 +35726,9 @@
       if (!sh[nodes2[j].id]) own2[j] = 1;
     });
     P = portsNow(i, own2);
-    var rs = rolesTo(i, own2);
+    var rs = crossRoles(c.m, nodes2[i].id, c.m.filter(function(id) {
+      return sh[id];
+    }), own2);
     return ["in", "out"].every(function(r) {
       return !rs[r] || P[r] && off(C, P[r]) <= Math.max(TOL, 1);
     });
@@ -35996,6 +35972,7 @@
     if (!mem && lineOn(c, best, i, phi)) return;
     phi = held2(c, i, phi, mem, mem ? d : null);
     if (phi == null) return;
+    var pre = phi;
     if (mem && !nostop) {
       var rr2 = railR(C, i, phi);
       (d.ring.st[best] || (d.ring.st[best] = stops(c, i))).forEach(function(q2) {
@@ -36025,7 +36002,7 @@
     }
     snapAt = best;
     d.easy = true;
-    if (mem) railed1 = { i, k: best };
+    if (mem) railed1 = { i, k: best, pre, stG: st ? st.g : null };
   }
   function memberC(j, L) {
     var id = nodes2[j].id;
@@ -36076,7 +36053,7 @@
   function ringRadial(d) {
     if (d.n == null || !railed1 || railed1.i !== d.n || railed1.k !== snapAt) return;
     var L = list2(), i = d.n, c = L[snapAt], C = circleOf(c), T = 6 / V.z, b = boxOf(i);
-    var cur = [b[0] + b[2] / 2 + d.dx, b[1] + b[3] / 2 + d.dy], a0 = angleOf(C, cur), best = null;
+    var a0 = railed1.pre, best = null;
     var diff = function(p, q) {
       return Math.abs(wrapPi(p - q));
     };
@@ -36108,7 +36085,7 @@
         });
       });
     });
-    if (!best) return;
+    if (!best || railed1.stG != null && railed1.stG < best.g) return;
     var h = held2(c, i, best.a, true, null);
     if (h == null || diff(h, best.a) > 1e-6) return;
     var to = spot2(C, i, best.a);

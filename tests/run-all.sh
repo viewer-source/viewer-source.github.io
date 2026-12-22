@@ -38,6 +38,7 @@ t() {
 t 1 node tests/yrender-compare.js
 t 1 node tests/notation.js
 t 1 node tests/py-copies.js
+t 1 node tests/quick-usage.js
 t 1 node tests/dir-whole.js
 t 1 node tests/tools.js
 t 2 node tests/layout-compare.js
@@ -64,6 +65,8 @@ t 2 node tests/sbgn-create.js
 t 3 node tests/sbgn-connect.js
 t 2 node tests/sbgn-af.js
 t 2 node tests/cardinality-selfclosed.js
+t 2 node tests/cardinality-prefixed.js
+t 2 node tests/sbgn-images-prefixed.js
 t 4 node tests/sbgn-icon-props.js test-maps/sbgn-ml maps/sbgn-ml maps/extra   # split in two (792 s whole, 21 December): these folders here, the top of maps/ and downloads/ in part 5
 t 5 node tests/sbgn-icon-props.js maps/*.sbgn maps/*.nwt downloads
 t 4 node tests/binding.js
