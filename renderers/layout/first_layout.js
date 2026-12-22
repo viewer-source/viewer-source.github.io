@@ -327,13 +327,13 @@
     }
     var L = 0; for (i = 0; i < n; i++) L = Math.max(L, layer[i] + 1);
     // the nodes of the drawing: the part's own and a point per layer crossed by a longer line
-    var V = [], E = [], through = new Map();   // through: a line's points, by 'from,to' in the turned direction
+    var V = [], E = [], through = new Map();   // through: the points of the lines between two nodes, by 'from,to' in the turned direction
     for (i = 0; i < n; i++) V.push({ v: i, layer: layer[i], w: nodes[part[i]].w, h: nodes[part[i]].h });
     for (i = 0; i < n; i++) dout[i].forEach(function (w) {
       var prev = i, pts = [];
       for (var k = layer[i] + 1; k < layer[w]; k++) { V.push({ v: -1, layer: k, w: THROUGH, h: 0 }); E.push([prev, V.length - 1]); prev = V.length - 1; pts.push(prev); }
       E.push([prev, w]);
-      through.set(i + ',' + w, pts);
+      var key = i + ',' + w; if (pts.length) through.set(key, (through.get(key) || []).concat(pts));
     });
     var up = V.map(function () { return []; }), down = V.map(function () { return []; });
     E.forEach(function (e) { down[e[0]].push(e[1]); up[e[1]].push(e[0]); });
@@ -408,7 +408,7 @@
       if (head >= 0 && len[head] >= 2) {
         for (u = head; u >= 0; u = nxt[u]) {
           mainLine.push(u); pin[u] = 1;
-          if (nxt[u] >= 0) through.get(u + ',' + nxt[u]).forEach(function (k) { pin[k] = 1; });
+          if (nxt[u] >= 0) (through.get(u + ',' + nxt[u]) || []).forEach(function (k) { pin[k] = 1; });
         }
       }
     }
@@ -448,7 +448,10 @@
           fit(r3, want);
         }
       }
-      for (var k = 0; k < V.length; k++) if (pin[k]) X[k] = 0;   // the column exact, off by no fraction the grid would round apart
+      rows.forEach(function (r) {   // the column exact, off by no fraction the grid would round apart: its row moved whole, gaps kept
+        var d = 0; r.forEach(function (k) { if (pin[k]) d = X[k]; });
+        if (d) r.forEach(function (k) { X[k] -= d; });
+      });
     }
     across();
     // the drawn lines' crossings, each line straight from centre to centre (as stage 1 draws them)
