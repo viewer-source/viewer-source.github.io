@@ -36059,8 +36059,7 @@
   }
   function spoke(C, u, E, at2) {
     var e = (E[0] - C[0]) * u[0] + (E[1] - C[1]) * u[1], s = (at2[0] - C[0]) * u[0] + (at2[1] - C[1]) * u[1];
-    var lo = Math.max(Math.min(e, s) - 40 / (V.z * V.pz()), 0), hi = Math.max(e, s) + 20;
-    if (hi - lo < 60) hi = lo + 60;
+    var px2 = 60 / (V.z * V.pz()), lo = Math.max(Math.min(e, s) - px2, 0), hi = Math.max(e, s) + px2;
     var A = [C[0] + u[0] * lo, C[1] + u[1] * lo], B = [C[0] + u[0] * hi, C[1] + u[1] * hi];
     return s >= e ? [A, B] : [B, A];
   }

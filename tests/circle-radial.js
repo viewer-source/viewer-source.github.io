@@ -1,14 +1,14 @@
 // Radial guides on a circle (book/radial-guides.html), on a copy of the folate cycle with ATP into MTHFR's process and
 // ADP out of it, opened by Add map from file:
 //   1. MTHFR (catalysis of a process on the circle) dropped 3 px beside the radial line through the process's centre:
-//      on that line after the drop, a grey line shown during the drag, running from 40 px on screen past the process
-//      toward the circle's centre (never past it) to about 20 past the node;
+//      on that line after the drop, a grey line shown during the drag, running from 60 px on screen past the process
+//      toward the circle's centre (never past it) to 60 px on screen past the node;
 //   2. the same with Alt held: no snap, left 3 px off;
 //   3. ATP (consumption into the process's antenna tip) dropped 3 px beside the radial line through that tip: on it;
 //   4. ADP dropped 3 px from ATP's mirror across the process's radial line: on the mirror, the same distance from the
 //      process's centre as ATP;
 //   5. a bend point made on SHMT1's catalysis line and dropped 3 px beside the radial line through SHMT1's process: on it;
-//   6. zoomed in, MTHFR dragged onto its radial line again: the guide's inner end 40 px on screen past the process,
+//   6. zoomed in, MTHFR dragged onto its radial line again: the guide's inner end 60 px on screen past the process,
 //      short of the centre.
 // Nothing is saved (no token). No script error.
 //   node tests/circle-radial.js [base address] [viewer folder: its editor served in place of the page's] --data=<the site's data, cloned>
@@ -89,13 +89,13 @@ if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.
   var shown = await drag(m0, t1);
   var m1 = await box('mthfr');
   ok('1. MTHFR on the radial line through its process (' + off(m1, u2).toFixed(2) + ' px off), a guide shown (' + shown.length + ')', off(m1, u2) < 1 && shown.length > 0);
-  // the radial guide: the line along u2; its inner end 40 px on screen past the process's centre toward the circle's
-  // centre (never past it), its outer end about 20 units past the node
+  // the radial guide: the line along u2; its inner end 60 px on screen past the process's centre toward the circle's
+  // centre (never past it), its outer end 60 px on screen past the node
   var sp = seen.filter(function (g) { return off(g[0], u2) < 1.5 && off(g[1], u2) < 1.5; })[0];
   var dist = function (p) { return (p[0] - C[0]) * u2[0] + (p[1] - C[1]) * u2[1]; };
   var lo = sp ? Math.min(dist(sp[0]), dist(sp[1])) : 0, hi = sp ? Math.max(dist(sp[0]), dist(sp[1])) : 0, mf = dist(m1), pf = dist(p2);
-  ok('1b. the radial guide reaches 40 px past the process toward the centre (' + (pf - lo).toFixed(1) + ' px, the process ' + pf.toFixed(1) + ' px from the centre), runs ' + ((hi - mf) / M.s).toFixed(1) + ' past MTHFR',
-    sp && Math.abs(lo - Math.max(0, pf - 40)) < 2 && Math.abs((hi - mf) / M.s - 20) < 2);
+  ok('1b. the radial guide reaches 60 px past the process toward the centre (' + (pf - lo).toFixed(1) + ' px, the process ' + pf.toFixed(1) + ' px from the centre), runs ' + (hi - mf).toFixed(1) + ' px past MTHFR',
+    sp && Math.abs(lo - Math.max(0, pf - 60)) < 2 && Math.abs(hi - mf - 60) < 2);
   // 2. Alt: no snap
   var t2 = on(u2, R + 120, 3);
   await drag(await cen('mthfr'), t2, true);
@@ -125,7 +125,7 @@ if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.
   var t = await edText(), mk = /<arc id="k0"[\s\S]*?<\/arc>/.exec(t)[0], nx = /<next x="([-\d.]+)" y="([-\d.]+)"/.exec(mk);
   var bp = nx ? scr([+nx[1], +nx[2]]) : null;
   ok('5. a bend point on the radial line through SHMT1\'s process' + (bp ? ' (' + off(bp, u1).toFixed(2) + ' px off)' : ' (no bend point made)'), bp && off(bp, u1) < 1);
-  // 6. zoomed in, the process more than 40 px on screen from the centre: the guide's inner end 40 px past it, short of the centre
+  // 6. zoomed in, the process more than 60 px on screen from the centre: the guide's inner end 60 px past it, short of the centre
   await page.keyboard.press('Escape'); await settle(page, 300);
   for (var zw = 0; zw < 3; zw++) { await page.mouse.move(C[0], C[1]); await page.keyboard.down('Control'); await page.mouse.wheel(0, -200); await page.keyboard.up('Control'); await settle(page, 300); }
   M = await where(); C = [M.x, M.y]; R = M.r;
@@ -135,8 +135,8 @@ if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.
   await drag(m6, on(u2, Math.hypot(m6[0] - C[0], m6[1] - C[1]) + 15, 3));
   var m6b = await box('mthfr'), sp6 = seen.filter(function (g) { return off(g[0], u2) < 1.5 && off(g[1], u2) < 1.5; })[0];
   var lo6 = sp6 ? Math.min(dist(sp6[0]), dist(sp6[1])) : 0, pf6 = dist(p2);
-  ok('6. zoomed in (the process ' + pf6.toFixed(0) + ' px from the centre): MTHFR on the line, the guide 40 px past the process (' + (pf6 - lo6).toFixed(1) + ' px)',
-    pf6 > 130 && off(m6b, u2) < 1 && sp6 && Math.abs(pf6 - lo6 - 40) < 2, JSON.stringify([pf6, lo6, off(m6b, u2)]));
+  ok('6. zoomed in (the process ' + pf6.toFixed(0) + ' px from the centre): MTHFR on the line, the guide 60 px past the process (' + (pf6 - lo6).toFixed(1) + ' px)',
+    pf6 > 130 && off(m6b, u2) < 1 && sp6 && Math.abs(pf6 - lo6 - 60) < 2, JSON.stringify([pf6, lo6, off(m6b, u2)]));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   process.exit(bad ? 1 : 0);
