@@ -3392,6 +3392,7 @@ import Places from '../../places.js';
       };
       if (ms.length) nextOrStay(ms.map(function (m) { return m.id; }), ks);   // the map shown among them stays, in Deleted opened (its group has no map left)
       var pl = placesGone(name, ms.map(function (m) { return m.mine ? (mine[m.id] && mine[m.id].site) || m.id : m.id; })), plBack = pl && placesDo(pl, 'Folder deleted in the viewer: ' + name);
+      if (!pl && !ms.length && placesOn() && placesFid(name, plWeb() ? 'website' : 'github')) { warn('Folder not deleted: it holds maps the list does not show.'); return Promise.resolve(); }
       var fwd = Promise.resolve(ms.length ? binMany(ms) : null).then(function () { empty(ms.length); ghGo(); if (plBack) V.refreshMine(); });   // a folder of places.tsv dropped: drawn no more
       listDid(function () {
         return fwd.then(function () {

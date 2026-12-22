@@ -13,6 +13,8 @@
 //      index giving folderIds): a map of Folder A shown.
 //   8. Delete folder on the empty Second: its row dropped; Cmd+Z: back.
 //  10. A cut and pasted into Other in the GitHub tab: its github row there, its website row and the Website tab unchanged.
+//  11. The folder Tests (hide= on the include), its map live in both tabs: drawn in neither tab, not as an empty folder either.
+//  12. Ghost, a folder whose only row is a map the list does not have: Delete folder leaves the file as it is and says why.
 //   9. No page of a map written in 2 to 5, 8; every write a file places.js reads with no problem.
 //   No script error.
 //   node tests/places-website.js [base address] [--local]
@@ -53,7 +55,14 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
       { kind: 'folder', id: FW, space: 'website', folder: '', position: 1, name: 'Folder A' },
       { kind: 'folder', id: FS, space: 'website', folder: '', position: 2, name: 'Second' },
       { kind: 'map', id: W[1], space: 'website', folder: FW, position: 1, name: N[1] },   // the website's order: B before A (the pages say A, B)
-      { kind: 'map', id: W[0], space: 'website', folder: FW, position: 2, name: N[0] }]);
+      { kind: 'map', id: W[0], space: 'website', folder: FW, position: 2, name: N[0] },
+      { kind: 'folder', id: 'gt2d00', space: 'github', folder: '', position: 3, name: 'Tests' },
+      { kind: 'map', id: 'test-srebp-sbgn', space: 'github', folder: 'gt2d00', position: 1, name: 'Hidden' },
+      { kind: 'folder', id: 'wt2d00', space: 'website', folder: '', position: 3, name: 'Tests' },
+      { kind: 'map', id: 'test-srebp-sbgn', space: 'website', folder: 'wt2d00', position: 1, name: 'Hidden' },
+      { kind: 'map', id: 'pw-ghost', space: 'github', folder: '', position: 1, name: 'Ghost map' },
+      { kind: 'folder', id: 'wg2d00', space: 'website', folder: '', position: 4, name: 'Ghost' },
+      { kind: 'map', id: 'pw-ghost', space: 'website', folder: 'wg2d00', position: 1, name: 'Ghost map' }]);
     return commit('publish');
   };
   var c1 = start(), head = function () { return D.commits[D.commits.length - 1]; };
@@ -144,9 +153,11 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
   var d = await drawn('Folder A');
   ok('1. Website: B before A in Folder A (the file\'s order)', d.join(',') === [P[1], P[0]].join(','), d.join(','));
   ok('1. Website: Second drawn, No maps yet', !!(await page.$(H('Second'))) && !!(await page.$('#m2-list .m2-empty[data-group="Second"]')), (await heads()).join(' / '));
+  ok('11. Website: no Tests', !(await page.$(H('Tests'))), (await heads()).join(' / '));
   await toTab('mine');
   d = await drawn('Folder A');
   ok('1. GitHub: A, B, C', d.join(',') === W.join(','), d.join(','));
+  ok('11. GitHub: no Tests', !(await page.$(H('Tests'))), (await heads()).join(' / '));
   ok('1. GitHub: no Second', !(await page.$(H('Second'))), (await heads()).join(' / '));
   await toTab('site');
 
@@ -231,6 +242,12 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
   await undo();
   ok('8. Cmd+Z: back with its ID', !!wrow('folder', FS) && !!(await page.$(H('Second'))), D.files['places.tsv']);
   ok('8. no page of a map written', mds() === md1);
+
+  // 12. a folder that cannot go says so
+  var t12 = D.files['places.tsv'];
+  ok('12. Delete folder on Ghost', await choose(H('Ghost'), 'Delete folder')); await settle(page, 2000);
+  var said = await require('./lib/messages.js').status(page);
+  ok('12. the file as it was, the reason said', D.files['places.tsv'] === t12 && /not deleted: it holds maps/.test(said), said);
 
   ok('9. every write of places.tsv sound (' + writes + ' seen)', sound === 0 && writes > 2, sound + ' with problems');
   ok('no script error', !errs.length, errs.join(' | '));

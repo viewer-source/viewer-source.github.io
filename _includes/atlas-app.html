@@ -4381,6 +4381,7 @@ page, so its styles keep the base they were made on).
   var HIDE = ({{ include.hide | jsonify }} || '').split(',').map(function (n) { return n.trim(); }).filter(Boolean);
   var showHidden = (function () { try { return localStorage.getItem('atlas-show-hidden') === '1'; } catch (e) { return false; } })();   // set by the browser tests (tests/lib/show-hidden.js)
   function hiddenHere(m) { return !showHidden && !m.mine && HIDE.indexOf(m.group || '') >= 0; }
+  function groupShown(g) { return showHidden || !HIDE.some(function (n) { return gIn(g, n); }); }   // a hidden group is not drawn as an empty one: its maps are left out, not missing
   function firstMap() {   // the map shown when none is asked for: the first listed (development mode: of an open group), never a hidden group's
     var c = maps.filter(function (x) { return !hiddenHere(x); });
     return (DEV && c.filter(function (x) { return !closed[x.group]; })[0]) || c[0] || maps[0];
@@ -5197,7 +5198,7 @@ page, so its styles keep the base they were made on).
   document.getElementById('m2-list').addEventListener('scroll', function () {
     var box = this, pad = box.querySelector(':scope > .m2-list-pad');
     if (!pad || !listPad) return;
-    var seen = box.scrollTop + box.clientHeight - pad.offsetTop;   // how much of the blank is in sight
+    var seen = box.clientHeight - listY(box, pad);   // how much of the blank is in sight, measured from the list itself (offsetTop is from the page's frame)
     if (seen < listPad) { listPad = Math.max(0, Math.ceil(seen)); pad.style.height = listPad + 'px'; if (!listPad) pad.remove(); }
   }, { passive: true });
   // The page's own hover, in place of the browser's tooltip on every element with a title (moved to data-t while the
@@ -5423,7 +5424,7 @@ page, so its styles keep the base they were made on).
     });
     // the GitHub tab's groups kept when empty (own.js, maps/groups.json), each after the group before it there, else at the
     // top of the GitHub tab's groups (not while searching, not on the Website tab)
-    var kg = own && own.kept && !q && !inSite ? own.kept() : [];
+    var kg = own && own.kept && !q && !inSite ? own.kept().filter(groupShown) : [];
     kg.forEach(function (name, i) {
       if (hasMap[name] || fl.some(function (x) { return gIn(x, name); })) return;   // holding maps, or a group that does
       var at = -1;
@@ -5435,7 +5436,7 @@ page, so its styles keep the base they were made on).
     // places.tsv every website folder in the file's order, so an empty one is drawn where its row is (after the folder
     // before it there, else before the folder after it); else (maps/groups.json's web) at the top level's bottom, or first
     // inside the folder holding it
-    var wk = own && own.webKept && !q && inSite ? own.webKept() : [], wkRows = !!(own && own.webOn && own.webOn());
+    var wk = own && own.webKept && !q && inSite ? own.webKept().filter(groupShown) : [], wkRows = !!(own && own.webOn && own.webOn());
     wk.forEach(function (name, i) {
       if (hasMap[name] || fl.some(function (x) { return gIn(x, name); })) return;
       if (wkRows) {
@@ -5550,11 +5551,16 @@ page, so its styles keep the base they were made on).
     var hold = headAt; headAt = null;
     var hh = hold && hold.at >= 0 && box.querySelectorAll('.m2-group')[hold.at];
     if (hh) {
-      var want = box.scrollTop + listY(box, hh) - hold.y, most = box.scrollHeight - box.clientHeight;
-      if (want > most + 0.5) {
-        listPad += Math.ceil(want - most);
-        var pd = box.querySelector(':scope > .m2-list-pad') || box.appendChild(el('div', 'm2-list-pad'));
-        pd.style.height = listPad + 'px';
+      var pd = box.querySelector(':scope > .m2-list-pad');
+      if (pd) pd.remove();
+      listPad = 0;   // the blank worked out anew at each heading opened or closed: none is left under a group opened again
+      var want = box.scrollTop + listY(box, hh) - hold.y, lack = want - (box.scrollHeight - box.clientHeight);
+      if (lack > 0.5) {
+        pd = box.appendChild(el('div', 'm2-list-pad'));
+        for (var n = 0; lack > 0.5 && n < 3; n++) {   // a list too short to fill its height grows back to it first, which takes part of the blank: the rest added
+          listPad += Math.ceil(lack); pd.style.height = listPad + 'px';
+          lack = want - (box.scrollHeight - box.clientHeight);
+        }
       }
       box.scrollTop = Math.max(0, want);
       listTop = null;

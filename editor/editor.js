@@ -17345,6 +17345,10 @@
     var pl = placesGone(name2, ms.map(function(m) {
       return m.mine ? mine[m.id] && mine[m.id].site || m.id : m.id;
     })), plBack = pl && placesDo(pl, "Folder deleted in the viewer: " + name2);
+    if (!pl && !ms.length && placesOn() && placesFid(name2, plWeb() ? "website" : "github")) {
+      warn("Folder not deleted: it holds maps the list does not show.");
+      return Promise.resolve();
+    }
     var fwd = Promise.resolve(ms.length ? binMany(ms) : null).then(function() {
       empty(ms.length);
       ghGo();

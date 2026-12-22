@@ -19,7 +19,7 @@ var { chromium } = require('playwright'), fs = require('fs'), path = require('pa
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var MAP = fs.readFileSync(path.join(require('./lib/check-files.js')(), 'not-gate-one-input-v01.xml'));
-var SITE = 'CellDesigner samples';   // a site group of one map
+var SITE = 'CellDesigner samples';   // a site group
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
   page.on('pageerror', function (e) { errs.push(e.message); });
@@ -97,9 +97,10 @@ var SITE = 'CellDesigner samples';   // a site group of one map
   await undo();
   ok('4e. undone: the site group back at the top, checks-b in it', (await groupOf('checks-b')) === SITE, await groupOf('checks-b'));
   await move(G(SITE), 'Mine');
+  var count4 = function () { return page.$$eval('#m2-list .m2-map[data-group="Mine/' + SITE + '"]', function (l) { return l.length; }); }, was4 = await count4();   // counted, as the site's maps in the group change
   await menu(G('Mine/' + SITE), ['New SBGN-ML map']); await wait(2000);
-  var n4 = await page.$$eval('#m2-list .m2-map[data-group="Mine/' + SITE + '"]', function (l) { return l.length; });
-  ok('4d. moved again, New SBGN-ML map on its heading: made there', n4 === 3, n4);
+  var n4 = await count4();
+  ok('4d. moved again, New SBGN-ML map on its heading: made there', was4 > 0 && n4 === was4 + 1, was4 + ' then ' + n4);
 
   // 5. a click on a group's name, then Delete folder
   await addTo('Project/Sub', ['checks-c']);
