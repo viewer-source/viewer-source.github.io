@@ -23379,11 +23379,6 @@
   function linkKind0(a, b, P, want) {
     if (b < 0) return null;
     var ra = roleOf(a), rb = roleOf(b), eqA = !!nodes2[a].eq;
-    var has = function(s, t, head) {
-      return edges2.some(function(q) {
-        return q.s === s && q.t === t && q.arr[1] === head;
-      });
-    };
     var ok = function(cls2) {
       return { cls: cls2 };
     };
@@ -23392,10 +23387,10 @@
       if ((ra === "tag" ? rb : ra) !== "epn" || want && want !== "consumption" && want !== "logic arc") return { no: why };
       var room2 = tagRoom(ra === "tag" ? a : b, ra === "tag" ? b : a, -1);
       if (room2) return { no: room2 };
-      return has(a, b, "none") || has(b, a, "none") ? { no: "This equivalence arc is there already." } : { cls: "equivalence arc" };
+      return { cls: "equivalence arc" };
     }
     if (ra === "pheno" && rb === "proc" && !sbgnStrict()) ra = "epn";
-    if (ra === "proc" && rb === "pheno" && !sbgnStrict() && (!want || want === "production")) return has(a, b, "delta") ? { no: "This production is there already." } : { cls: "production" };
+    if (ra === "proc" && rb === "pheno" && !sbgnStrict() && (!want || want === "production")) return { cls: "production" };
     var loose2 = hybOn(), subA = loose2 && nodes2[a].shape.kind === "Submap", subB = loose2 && nodes2[b].shape.kind === "Submap";
     if (subB) rb = "pheno";
     if (!loose2 && (nodes2[a].shape.kind === "Submap" || nodes2[b].shape.kind === "Submap")) return { no: "A submap is joined to the map by its tags or terminals (" + redWhy() + ")." };
@@ -23444,7 +23439,6 @@
       });
       return ok(usual(b, sub && (/^(Macromolecule|Complex)$/.test(n.shape.kind) || n.kids.length > 0) ? "catalysis" : "stimulation"));
     }
-    if (has(a, b, cls === "production" ? "delta" : "none")) return { no: "This " + cls + " is there already." };
     return { cls };
   }
   function askAll(o) {
@@ -23461,27 +23455,44 @@
         [0, 1].forEach(function(end) {
           nodes2.forEach(function(n, i) {
             if (i === e.s || i === e.t) return;
-            var s = end ? e.s : i, t = end ? i : e.t, ks = kindOf3(s), kt = kindOf3(t);
-            if (!ks || !kt) return;
-            var c = moveCls(k, s, t);
-            var was = a !== "none" ? c : import_notation2.default.arcKind("graphml", "none", kindOf3(e.t) ? kindOf3(e.t).kind : "") || "logic arc";
-            var key = [was, end, name2(ks), name2(kt), name2(kindOf3(e.s) || { kind: "?" }), name2(kindOf3(e.t) || { kind: "?" })].join("|");
-            if (rows[key]) return;
-            var want = c === "equivalence arc" && (ks.kind === "tag" || kt.kind === "tag") ? "consumption" : c, h = linkKind(s, t, null, want);
-            rows[key] = {
+            var s = end ? e.s : i, t = end ? i : e.t, ks2 = kindOf3(s), kt2 = kindOf3(t);
+            if (!ks2 || !kt2) return;
+            var c2 = moveCls(k, s, t);
+            var was = a !== "none" ? c2 : import_notation2.default.arcKind("graphml", "none", kindOf3(e.t) ? kindOf3(e.t).kind : "") || "logic arc";
+            var key2 = [was, end, name2(ks2), name2(kt2), name2(kindOf3(e.s) || { kind: "?" }), name2(kindOf3(e.t) || { kind: "?" })].join("|");
+            if (rows[key2]) return;
+            var want2 = c2 === "equivalence arc" && (ks2.kind === "tag" || kt2.kind === "tag") ? "consumption" : c2, h2 = linkKind(s, t, null, want2);
+            rows[key2] = {
               arc: was,
-              now: c,
+              now: c2,
               end: end ? "target" : "source",
-              from: name2(ks),
-              to: name2(kt),
+              from: name2(ks2),
+              to: name2(kt2),
               line: name2(kindOf3(e.s) || { kind: "?" }) + " > " + name2(kindOf3(e.t) || { kind: "?" }),
               drag: !!takes(k, end, i),
-              draw: !h ? "nothing" : h.no ? h.no : h.pair ? "pair" : h.cls,
-              tableDrag: import_notation2.default.allowed(c, ks, kt, { sets, check: ntCheck(c, s, t, k), held: ntHeld(k, s) }),
-              tableDraw: import_notation2.default.allowed(c, ks, kt, { sets, check: ntCheck(c, s, t, -1) })
+              draw: !h2 ? "nothing" : h2.no ? h2.no : h2.pair ? "pair" : h2.cls,
+              tableDrag: import_notation2.default.allowed(c2, ks2, kt2, { sets, check: ntCheck(c2, s, t, k), held: ntHeld(k, s) }),
+              tableDraw: import_notation2.default.allowed(c2, ks2, kt2, { sets, check: ntCheck(c2, s, t, -1) })
             };
           });
         });
+        var ks = kindOf3(e.s), kt = kindOf3(e.t);
+        if (!ks || !kt) return;
+        var c = moveCls(k, e.s, e.t), key = ["again", c, name2(ks), name2(kt)].join("|");
+        if (rows[key]) return;
+        var want = c === "equivalence arc" ? "consumption" : c, h = linkKind(e.s, e.t, null, want);
+        rows[key] = {
+          arc: c,
+          now: c,
+          end: "again",
+          from: name2(ks),
+          to: name2(kt),
+          line: name2(ks) + " > " + name2(kt),
+          drag: false,
+          draw: !h ? "nothing" : h.no ? h.no : h.pair ? "pair" : h.cls,
+          tableDrag: "not a drag",
+          tableDraw: import_notation2.default.allowed(c, ks, kt, { sets, check: ntCheck(c, e.s, e.t, -1) })
+        };
       });
     } finally {
       palSet = keep3;
@@ -25900,8 +25911,8 @@
         ["Right click on a line: Select all of this kind, or Select all lines", "every line of its kind (a stimulation, a consumption), or every line of the map; then Properties, or a right click on one of them, changes them all in one step", "all"],
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
-        ["Right click on a node of a selection: Make a circle (experimental)", "the loop among the selected nodes put on a circle (the one with the most of them; none when two tie; lit on the map while the pointer is on the item): molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes. With Process on its line ticked too: every member at its own angle, each process turned with the circle, any number of processes", "SBGN-ML, GraphML"],
-        ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), while the grid is shown grey rings round it every Ring step (in Properties; five steps of Grid size until typed), and with Snap a node joined only to its members drops onto the nearest ring (where the radial line holds, at their crossing), Snap map to grid too; Grid off hides the rings, a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; the circle selected alone, Cmd+C (its right-click: Copy) copies the circle itself, no members, Cmd+X (Cut) copies it and removes it as Remove circle does, Cmd+V pastes an empty circle one grid step right and down; Distribute nodes evenly on its right-click spreads its members with equal room between them (processes at the four places and members lined up with a node off the circle stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (Cmd+A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
+        ["Right click on a node of a selection: Make a circle (experimental)", "the loop among the selected nodes put on a circle (the one with the most of them; none when two tie; lit on the map while the pointer is on the item): every member at its own angle, each process turned with the circle, the lines between them along it, any number of processes", "SBGN-ML, GraphML"],
+        ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), while the grid is shown grey rings round it every Ring step (in Properties; five steps of Grid size until typed), and with Snap a node joined only to its members drops onto the nearest ring (where the radial line holds, at their crossing), Snap map to grid too; Grid off hides the rings, a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; the circle selected alone, Cmd+C (its right-click: Copy) copies the circle itself, no members, Cmd+X (Cut) copies it and removes it as Remove circle does, Cmd+V pastes an empty circle one grid step right and down; Distribute nodes evenly on its right-click spreads its members with equal room between them (members lined up with a node off the circle joined to them, and members shared with another circle, stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (Cmd+A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on a process: Put on line (Process on its line, experimental)", "the process on the straight line between its two neighbours, turned with it; dragged or moved by the arrow keys, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
@@ -33830,11 +33841,10 @@
   function angleOf(C, p) {
     return Math.atan2(p[1] - C[1], p[0] - C[0]);
   }
-  function nearPlace(phi, taken2) {
+  function nearPlace(phi) {
     var best = -1, bd = Infinity;
     PLACES3.forEach(function(q, k) {
-      if (taken2 && taken2[k]) return;
-      var d = Math.abs(Math.atan2(Math.sin(phi - q), Math.cos(phi - q)));
+      var d = Math.abs(wrapPi(phi - q));
       if (d < bd) {
         bd = d;
         best = k;
@@ -35629,7 +35639,7 @@
     return o;
   }
   function onAs(c, C, i, rail, sh) {
-    if (!sh[nodes2[i].id] || !isProc(i)) return rail ? onRail(C, i, c) : onIt(C, i);
+    if (!sh[nodes2[i].id] || !isProc(i)) return rail ? onRail(C, i) : onIt(C, i);
     var own2 = {}, P;
     memberIdx(c).forEach(function(j) {
       if (!sh[nodes2[j].id]) own2[j] = 1;
@@ -35853,7 +35863,7 @@
     if (d.ring.shift0 == null) d.ring.shift0 = e.shiftKey;
     if (d.ring.home == null) {
       d.ring.home = L.findIndex(function(c2) {
-        return c2.m.indexOf(id) >= 0 && onRail(circleOf(c2), i, c2);
+        return c2.m.indexOf(id) >= 0 && onRail(circleOf(c2), i);
       });
       jslide = null;
       depMemo = null;
@@ -35878,7 +35888,7 @@
     if (mem && !nostop) {
       var rr2 = railR(C, i, phi);
       (d.ring.st[best] || (d.ring.st[best] = stops(c, i))).forEach(function(q2) {
-        var g = Math.abs(Math.atan2(Math.sin(q2.a - phi), Math.cos(q2.a - phi))) * rr2;
+        var g = Math.abs(wrapPi(q2.a - phi)) * rr2;
         if (g <= 8 / V.z && (!st || g < st.g)) st = { a: q2.a, j: q2.j, g };
       });
       if (st) phi = st.a;
@@ -35908,7 +35918,7 @@
   }
   function memberC(j, L) {
     var id = nodes2[j].id;
-    for (var k = 0; k < L.length; k++) if (L[k].m.indexOf(id) >= 0 && onRail(circleOf(L[k]), j, L[k])) return circleOf(L[k]);
+    for (var k = 0; k < L.length; k++) if (L[k].m.indexOf(id) >= 0 && onRail(circleOf(L[k]), j)) return circleOf(L[k]);
     return null;
   }
   function endOn(k, end, L) {
@@ -35957,7 +35967,7 @@
     var L = list2(), i = d.n, c = L[snapAt], C = circleOf(c), T = 6 / V.z, b = boxOf(i);
     var cur = [b[0] + b[2] / 2 + d.dx, b[1] + b[3] / 2 + d.dy], a0 = angleOf(C, cur), best = null;
     var diff = function(p, q) {
-      return Math.abs(Math.atan2(Math.sin(p - q), Math.cos(p - q)));
+      return Math.abs(wrapPi(p - q));
     };
     edges2.forEach(function(q, k) {
       if (q.s === q.t || q.pts.length) return;
@@ -36413,7 +36423,7 @@
     });
     return out.filter(function(q) {
       var h = held2(c, i, q.a, true, null);
-      return h != null && Math.abs(Math.atan2(Math.sin(h - q.a), Math.cos(h - q.a))) < 1e-6;
+      return h != null && Math.abs(wrapPi(h - q.a)) < 1e-6;
     });
   }
   function lineOn(c, k, i, phi) {
@@ -36452,7 +36462,7 @@
     var nx = o[0], pv = o[o.length - 1];
     var rm = room(C, i, ref, pv, rel(pv.a) - TAU, nx, rel(nx.a)), lo = rm.lo, hi = rm.hi;
     if (lo > hi) return member ? ref : null;
-    var x = Math.atan2(Math.sin(phi - ref), Math.cos(phi - ref)), w = [x, x - TAU, x + TAU].filter(function(v) {
+    var x = wrapPi(phi - ref), w = [x, x - TAU, x + TAU].filter(function(v) {
       return v >= lo && v <= hi;
     })[0];
     if (w == null) {
@@ -36484,14 +36494,14 @@
     })) return false;
     var L = list2(), k = -1;
     L.forEach(function(c2, j) {
-      if (k < 0 && c2.m.indexOf(n.id) >= 0 && onRail(circleOf(c2), i, c2)) k = j;
+      if (k < 0 && c2.m.indexOf(n.id) >= 0 && onRail(circleOf(c2), i)) k = j;
     });
     if (k < 0) return false;
     var c = L[k], C = circleOf(c), a = angleOf(C, centre(i)), step2 = Math.max(Math.abs(d[0]), Math.abs(d[1]));
     if (!kKey || kKey.id !== n.id || kKey.key !== e.key || !e.repeat) kKey = { id: n.id, key: e.key, dir: ringDir(a, [Math.sign(d[0]), Math.sign(d[1])]) };
     var dir = kKey.dir, to = held2(c, i, a + dir * step2 / c.r, true, null);
     if (to != null && depsAt(n.id, k, L).length) to = floorHold(k, i, a, to);
-    if (to == null || dir * Math.atan2(Math.sin(to - a), Math.cos(to - a)) < 1e-9) return true;
+    if (to == null || dir * wrapPi(to - a) < 1e-9) return true;
     var b = boxOf(i), p = spot2(C, i, to), nb = {}, id = n.id, eids = shared.selE.map(function(k2) {
       return edges2[k2].id;
     });
@@ -36577,7 +36587,7 @@
     loose = null;
     shared.loose = null;
     L.forEach(function(c, k) {
-      var was = c.m.indexOf(id) >= 0, on2 = k === heldOn || onRail(circleOf(c), i, c) && (was || !lineOn(c, k, i, angleOf(circleOf(c), centre(i))));
+      var was = c.m.indexOf(id) >= 0, on2 = k === heldOn || onRail(circleOf(c), i) && (was || !lineOn(c, k, i, angleOf(circleOf(c), centre(i))));
       if (was && JS && k > JS.k) return;
       if (on2 && placeable(i)) {
         if (!was) c.m.push(id);
@@ -36739,7 +36749,7 @@
         r.id[i] = nodes2[i].id;
         var p = spot2(C, i, phi);
         r.box[i] = [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]];
-        r.turn[i] = Math.atan2(Math.sin(turn2), Math.cos(turn2)) * 180 / Math.PI;
+        r.turn[i] = wrapPi(turn2) * 180 / Math.PI;
       });
       H2.forEach(function(i) {
         r.ms.push(i);
@@ -36841,7 +36851,7 @@
     if (!c || !active() || c.m.indexOf(nodes2[i].id) < 0) return;
     var C = circleOf(c), b = boxOf(i), p0 = centre(i), p1 = [p0[0] + (sets.dx || 0), p0[1] + (sets.dy || 0)];
     var t = angleOf(C, p1) - angleOf(C, p0);
-    t = Math.atan2(Math.sin(t), Math.cos(t));
+    t = wrapPi(t);
     if (Math.abs(t) < 1e-9) return;
     var o = { box: [b[0] + (sets.dx || 0), b[1] + (sets.dy || 0), b[2], b[3]], turn: 0 };
     if (isProc(i)) o.turn = t * 180 / Math.PI;
@@ -37190,7 +37200,7 @@
     for (var k = L.length - 1; k >= 0; k--) {
       var d = L[k], C = circleOf(d), sh = sharedIn(d, L), n0 = d.m.length;
       d.m = d.m.filter(function(id) {
-        return c.m.indexOf(id) < 0 || sh[id] || ix[id] == null || onRail(C, ix[id], d);
+        return c.m.indexOf(id) < 0 || sh[id] || ix[id] == null || onRail(C, ix[id]);
       });
       if (d.m.length < 2 && d.m.length < n0) L.splice(k, 1);
     }
@@ -37224,7 +37234,7 @@
     })) {
       var top = o.reduce(function(b, p) {
         var d = function(x) {
-          return Math.abs(Math.atan2(Math.sin(x.a + Math.PI / 2), Math.cos(x.a + Math.PI / 2)));
+          return Math.abs(wrapPi(x.a + Math.PI / 2));
         };
         return d(p) < d(b) ? p : b;
       });
@@ -37266,7 +37276,7 @@
       if ((!p.fix || !q.fix) && !roomy2(C, p.i, p.w, q.i, q.w, 1, g)) tight = true;
       if (!p.fix) {
         out[nodes2[p.i].id] = p.w;
-        if (Math.abs(Math.atan2(Math.sin(p.w - p.a), Math.cos(p.w - p.a))) * R > 0.5) moved = true;
+        if (Math.abs(wrapPi(p.w - p.a)) * R > 0.5) moved = true;
       }
     });
     return { at: out, moved, tight };

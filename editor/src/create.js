@@ -2696,14 +2696,13 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function linkKind0(a, b, P, want) {
       if (b < 0) return null;
       var ra = roleOf(a), rb = roleOf(b), eqA = !!nodes2[a].eq;
-      var has = function (s, t, head) { return edges2.some(function (q) { return q.s === s && q.t === t && q.arr[1] === head; }); };
-      var ok = function (cls) { return { cls: cls }; };   // the table refuses one there already (RULES already)
+      var ok = function (cls) { return { cls: cls }; };   // a line there already: refused by the table for every kind given here (linkKind, RULES already)
       if (ra === 'tag' || rb === 'tag') {   // a tag (or terminal) and the entity it stands for: an equivalence arc, a plain line (sbgn_edit.connect writes it from the entity)
         var why = 'A tag is joined to an entity by an equivalence arc.';
         if ((ra === 'tag' ? rb : ra) !== 'epn' || (want && want !== 'consumption' && want !== 'logic arc')) return { no: why };
         var room = tagRoom(ra === 'tag' ? a : b, ra === 'tag' ? b : a, -1);
         if (room) return { no: room };
-        return has(a, b, 'none') || has(b, a, 'none') ? { no: 'This equivalence arc is there already.' } : { cls: 'equivalence arc' };
+        return { cls: 'equivalence arc' };
       }
       // Reduced notation ticked: a phenotype or a submap starts a modulation as an entity does, and a submap takes one as a
       // phenotype does (CellDesigner has one glyph for phenotype, submap and perturbing agent, with lines both ways);
@@ -2711,7 +2710,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       // a phenotype, Strict SBGN unticked: a reaction's reactant, modifier or product, as CellDesigner's phenotype is a
       // species (notation.js phenotype-species, phenotype-product); then the entity's rules: on an antenna a consumption
       if (ra === 'pheno' && rb === 'proc' && !sbgnStrict()) ra = 'epn';
-      if (ra === 'proc' && rb === 'pheno' && !sbgnStrict() && (!want || want === 'production')) return has(a, b, 'delta') ? { no: 'This production is there already.' } : { cls: 'production' };
+      if (ra === 'proc' && rb === 'pheno' && !sbgnStrict() && (!want || want === 'production')) return { cls: 'production' };
       var loose = hybOn(), subA = loose && nodes2[a].shape.kind === 'Submap', subB = loose && nodes2[b].shape.kind === 'Submap';
       if (subB) rb = 'pheno';
       if (!loose && (nodes2[a].shape.kind === 'Submap' || nodes2[b].shape.kind === 'Submap')) return { no: 'A submap is joined to the map by its tags or terminals (' + redWhy() + ').' };   // a submap has no role here: no line kind fits it
@@ -2759,7 +2758,6 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         var n = nodes2[a], sub = edges2.some(function (q) { return q.t === b && q.arr[1] === 'none' && nodes2[q.s].shape.kind === 'SimpleChemical'; });
         return ok(usual(b, sub && (/^(Macromolecule|Complex)$/.test(n.shape.kind) || n.kids.length > 0) ? 'catalysis' : 'stimulation'));
       }
-      if (has(a, b, cls === 'production' ? 'delta' : 'none')) return { no: 'This ' + cls + ' is there already.' };
       return { cls: cls };
     }
     // Drawing and dragging asked the same question (tests/rules-agree.js): for every line of the map, each of its ends put
@@ -2793,6 +2791,14 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
                             tableDraw: NT.allowed(c, ks, kt, { sets: sets, check: ntCheck(c, s, t, -1) }) };
             });
           });
+          var ks = kindOf(e.s), kt = kindOf(e.t);   // the same line drawn again between its own two ends: refused, by the table
+          if (!ks || !kt) return;
+          var c = moveCls(k, e.s, e.t), key = ['again', c, name(ks), name(kt)].join('|');
+          if (rows[key]) return;
+          var want = c === 'equivalence arc' ? 'consumption' : c, h = linkKind(e.s, e.t, null, want);
+          rows[key] = { arc: c, now: c, end: 'again', from: name(ks), to: name(kt), line: name(ks) + ' > ' + name(kt),
+                        drag: false, draw: !h ? 'nothing' : h.no ? h.no : h.pair ? 'pair' : h.cls,
+                        tableDrag: 'not a drag', tableDraw: NT.allowed(c, ks, kt, { sets: sets, check: ntCheck(c, e.s, e.t, -1) }) };
         });
       } finally { palSet = keep; }
       return Object.keys(rows).map(function (k) { return rows[k]; });

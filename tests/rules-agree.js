@@ -2,7 +2,8 @@
 // one node of every kind the palette makes and one line of every kind are made; then the editor's m2EditAsk puts each
 // end of each line on every other node and asks dragging (core.js takes), drawing the same kind between the same two
 // nodes (create.js linkKind) and the rules table (notation.js allowed) for each (the drag's counts without the moved line,
-// drawing's with every line), with Reduced notation ticked, unticked, Strict SBGN ticked and on the AF tab. Where dragging or drawing differs
+// drawing's with every line), and each line drawn again between its own two ends (refused by the table's row already,
+// drawing giving no refusal of its own), with Reduced notation ticked, unticked, Strict SBGN ticked and on the AF tab. Where dragging or drawing differs
 // from the table, the question is listed. Nothing is saved (no token).
 //   node tests/rules-agree.js [address] [viewer folder: its editor and renderers served in place of the page's] [out.json]
 // It lists and exits 0; with --check it exits 1 on any question answered differently: since drawing and dragging ask the
@@ -54,12 +55,15 @@ var url = args[0] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', lo
     var diff = rows.filter(function (r) {
       r.drawOk = r.draw === r.now || !!(plain[r.draw] && plain[r.now]);
       r.dragTable = r.tableDrag === null; r.drawTable = r.tableDraw === null;
-      return r.drag !== r.dragTable || r.drawOk !== r.drawTable;
+      return r.drag !== r.dragTable || r.drawOk !== r.drawTable || (r.end === 'again' && (r.drawTable || r.draw !== r.tableDraw && r.from !== 'tag:tag' && r.to !== 'tag:tag'));
     });
     n += rows.length; bad += diff.length;
     all[name] = { asked: rows.length, differ: diff };
-    console.log(name + ': ' + rows.length + ' questions, ' + diff.length + ' answered differently');
+    var again = rows.filter(function (r) { return r.end === 'again'; });
+    if (!again.length) { bad++; console.log(name + ': no line drawn again'); }
+    console.log(name + ': ' + rows.length + ' questions (' + again.length + ' a line drawn again), ' + diff.length + ' answered differently');
     diff.forEach(function (r) {
+      if (r.end === 'again') return console.log('  ' + r.arc + ' (' + r.line + ') drawn again: draw ' + r.draw + ' / table ' + r.tableDraw);
       console.log('  ' + r.arc + ' (' + r.line + '), its ' + r.end + ' end onto ' + (r.end === 'target' ? r.to : r.from) + (r.now !== r.arc ? ' (then a ' + r.now + ')' : '') + ': ' +
         'drag ' + (r.drag ? 'yes' : 'no') + ' / table ' + (r.dragTable ? 'yes' : 'no (' + r.tableDrag + ')') + '; draw ' + (r.drawOk ? 'yes' : 'no (' + r.draw + ')') + ' / table ' + (r.drawTable ? 'yes' : 'no (' + r.tableDraw + ')'));
     });

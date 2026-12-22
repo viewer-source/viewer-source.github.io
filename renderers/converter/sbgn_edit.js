@@ -1487,7 +1487,7 @@
   // what the palette makes: SBGN class -> yEd's configuration (a compartment is yEd's GroupNode, which has none: cfgOf);
   // the perturbing agent, phenotype, nucleic acid feature, empty set, complex, submap, compartment (2 px border) and
   // unspecified entity as graphml.write writes
-  // each from its template in mapconv/yed.graphml (the master; the realizers below copy it): a complex made empty is the
+  // each from its template in the converter's mapconv/yed.graphml (the master; the realizers below copy it): a complex made empty is the
   // plain Complex (a group only once it has members), a compartment the template's GroupNode with its 2 px border
   var MAKE = { macromolecule: 'Macromolecule', 'simple chemical': 'SimpleChemical', 'nucleic acid feature': 'NucleicAcidFeature',
                'unspecified entity': 'UnspecifiedEntity', complex: 'Complex', 'perturbing agent': 'PerturbingAgent', 'source and sink': 'EmptySet',

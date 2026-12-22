@@ -5381,7 +5381,6 @@ page, so its styles keep the base they were made on).
     if (listTip) listTip.hide();   // its row is about to go
     if (own && own.naming()) return;   // a name being typed in the list (own.js inPlace): built again when it is kept or left
     if (listHold) { document.getElementById('m2-list').innerHTML = ''; return; }   // the owner's private maps on their way (setPrivate)
-    var ghNow = !!editor && editor.hasToken();   // with a token the site's maps are renamed too (own.canRename)
     var owner = (function () { try { return !!localStorage.getItem('atlas-edit-token'); } catch (e) { return false; } })();   // the public tag is the owner's only: a visitor sees published maps alone
     var box = document.getElementById('m2-list');
     var keep = box.scrollTop;
@@ -5498,7 +5497,7 @@ page, so its styles keep the base they were made on).
       for (var j = i + 1, at = -1; j < gs.length && at < 0; j++) { var k = fl.indexOf(gs[j]); if (k >= 0 && k <= cut) at = k; }
       fl.splice(at < 0 ? cut : at, 0, name); cut++; empty[name] = 'mine';
     });
-    // the GitHub tab's groups kept when empty (own.js, maps/groups.json), each after the group before it there, else at the
+    // the GitHub tab's groups kept when empty (own.js ghKept: places.tsv's folders; maps/groups.json where the data repository has no places.tsv), each after the group before it there, else at the
     // top of the GitHub tab's groups (not while searching, not on the Website tab)
     var kg = own && own.kept && !q && !inSite ? own.kept().filter(groupShown) : [];
     kg.forEach(function (name, i) {
@@ -5510,7 +5509,7 @@ page, so its styles keep the base they were made on).
     });
     // the Website tab's folders made there and waiting for a map (not while searching, not on the GitHub tab): with
     // places.tsv every website folder in the file's order, so an empty one is drawn where its row is (after the folder
-    // before it there, else before the folder after it); else (maps/groups.json's web) at the top level's bottom, or first
+    // before it there, else before the folder after it); with no places.tsv (maps/groups.json's web) at the top level's bottom, or first
     // inside the folder holding it
     var wk = own && own.webKept && !q && inSite ? own.webKept().filter(groupShown) : [], wkRows = !!(own && own.webOn && own.webOn());
     wk.forEach(function (name, i) {

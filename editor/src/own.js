@@ -333,8 +333,8 @@ import Places from '../../places.js';
     function renameGroup(was, inside) {   // was: the group renamed; none: a new group, at the bottom of the top level or first inside the group `inside`
       if (naming) naming(true);   // the open field ends first: it rebuilds the list, so the heading is looked up after it
       var box = document.getElementById('m2-list'), at = null, fresh = null;
-      var webNew = !was && privOn() && webTab(), webWas = webNew ? ghWebList().slice() : null;   // made in the Website tab: kept in maps/groups.json's web until a map goes in
-      var ghNew = !was && !webNew && privOn() && !(inside && ownGroup(inside)), ghWas = null;   // made on GitHub (the data repository's groups, maps/groups.json): a site of private maps with a token, not inside a group of this browser's
+      var webNew = !was && privOn() && webTab(), webWas = webNew ? ghWebList().slice() : null;   // made in the Website tab: kept in places.tsv (maps/groups.json's web where there is none) until a map goes in
+      var ghNew = !was && !webNew && privOn() && !(inside && ownGroup(inside)), ghWas = null;   // made on GitHub (the data repository's folders, places.tsv; maps/groups.json where there is none): a site of private maps with a token, not inside a group of this browser's
       if (!was) {
         if (inside && V.closed[inside]) { delete V.closed[inside]; V.saveClosed(); }
         fresh = was = gJoin(inside || '', 'New folder');
@@ -442,7 +442,7 @@ import Places from '../../places.js';
     addTo = '';
     }
     // New folder, on every right-click of the list but Deleted: a folder at the bottom of the top level, named in place
-    function newFolderItem() { return webTab() && !privOn() ? null : ['New folder', function () { renameGroup(null); }]; }   // the Website tab keeps it in groups.json's web (privOn), drawing none of this browser's folders
+    function newFolderItem() { return webTab() && !privOn() ? null : ['New folder', function () { renameGroup(null); }]; }   // the Website tab keeps it in places.tsv (groups.json's web where there is none; privOn), drawing none of this browser's folders
     function listItems(e) {
       var t = e.target.closest('.m2-map, .m2-group, .m2-empty'), m = t && t.classList.contains('m2-map') ? V.byId[t.dataset.id] : null;
       var gh = !!(repo() && token()), tg = t && !t.classList.contains('m2-link-group') && t.dataset.group;
@@ -511,7 +511,7 @@ import Places from '../../places.js';
       if (packG) items = [packItem('Download as MINERVA zip', function () { packZip(packMs, whole, packG); }), packItem('Download as COMBINE archive', function () { packZip(packMs, whole, packG, true); }), null].concat(items);
       if (onGroup || siteG) {   // a group's own items: Rename group, New group inside, Cut, Paste into it, Move out of this group (one level up)
         var hg = siteG || g, gi = [['Rename folder', function () { renameGroup(hg); }]];
-        if (!webTab() || privOn()) gi.push(['New folder inside', function () { renameGroup(null, hg); }]);   // as New folder; in the Website tab kept in groups.json's web
+        if (!webTab() || privOn()) gi.push(['New folder inside', function () { renameGroup(null, hg); }]);   // as New folder; in the Website tab kept in places.tsv (groups.json's web where there is none)
         gi.push(['Cut', function () { clipSet({ cut: true, group: hg, rows: [], web: webTab(), held: tabFolderRows(hg).map(function (m) { return m.id; }) }); }]);   // no key shown: no folder is ever selected, so Cmd+X cuts the map shown
         if (clip) gi.push(pasteItem(hg));
         if (folderCopyCan(hg)) gi.push(['Make a copy', function () { folderCopy(hg); }]);   // as a map's Make a copy: "<name> copy" right after it
@@ -1334,7 +1334,7 @@ import Places from '../../places.js';
         .then(function () { making = false; });
     }
     // a map's name typed in place (any map):
-    // a click on it shown or Rename map in the list's menu; the reader's maps in their record (title), the site's with a
+    // Rename map in the list's menu, or Return on the map shown; the reader's maps in their record (title), the site's with a
     // token in their maps/<id>.md (topic, the name the list shows; the title too where it was the same), shown at once
     // while the site's list still has the old name. Maps whose name the build takes from elsewhere (the SBGN-ML groups,
     // their edited copies under maps/sbgn-ml/) are not renamed; an SBGN-ML map with a page of its own (maps/<id>.sbgn) is
@@ -3172,7 +3172,8 @@ import Places from '../../places.js';
         if (!r.ok) throw ghErr(r.status);
       });
     }
-    // The GitHub tab's groups (a site of private maps, with a token): a group exists through its maps' group: lines and
+    // The GitHub tab's groups where the data repository has no places.tsv (with one, its rows hold every folder and
+    // this file is neither read nor written: ghGsList): a group exists through its maps' group: lines and
     // through maps/groups.json ({ "groups": [paths in the list's order] }), so a group emptied by Move to, a drag or
     // Delete map stays, with No maps yet, until Delete group; a group made there (Add group, New group inside) is one of
     // them, so the maps moved into it are written to their pages. The file is written whole (the GitHub tab's groups as
