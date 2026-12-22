@@ -2,8 +2,9 @@
 // pasted complex, compartment or group holds included, as an area selects them. On a CellDesigner, a GraphML and an
 // SBGN-ML map, in Full editing, as a person does it: a complex (a group) clicked alone, Cmd+C, Cmd+V; then
 //   1. the paste selects more than the complex: its members too;
-//   2. the paste's selection is what it pasted: Cmd+Z then Cmd+Shift+Z (redo selects what the step changed) gives the
-//      same selection, so a drag or an undo after the paste finds the selection the paste showed.
+//   2. the paste's selection is what it pasted: every node it selects is new in the map's text;
+//   3. Cmd+Z then Cmd+Shift+Z: redo selects nothing of its own, the selection as the undo left it (undo and redo keep the
+//      selection).
 // Before the fix the paste selected the complex alone, and the next undo step selected its members as well.
 // Nothing is saved (no token). No script error.
 //   node tests/clip-select.js [base address] [--local] --data=<clone of the data repository>   (--local: the working tree's
@@ -68,14 +69,18 @@ var MAPS = ['asthmamap-mast-cell-celldesigner', 'asthmamap-mast-cell-graphml', '
     if (!at) continue;
     var s0 = await sel();
     ok('the click selects the complex alone', s0.length === 1, JSON.stringify(s0));
+    var idsNow = function () { return page.evaluate(function () { var t = window.m2EditNow().ed, o = {}, re = /\sid="([^"]+)"/g, m; while ((m = re.exec(t))) o[m[1]] = 1; return o; }); };
+    var ids0 = await idsNow();
     await key('Control+c');
     await key('Control+v');
     var s1 = await sel();
+    ok('the paste selects only what it pasted: every node new in the map', s1.length > 0 && s1.every(function (id) { return !ids0[id]; }), JSON.stringify(s1.filter(function (id) { return ids0[id]; })));
     ok('Cmd+V: the paste selects the complex and its members (' + s1.length + ' nodes)', s1.length > 1 && s1.length >= at[2] + 1, JSON.stringify(s1));
     await key('Control+z');
+    var sU = await sel();
     await key('Control+Shift+z');
     var s2 = await sel();
-    ok('the paste selected what it pasted: as redo selects it', JSON.stringify(s1) === JSON.stringify(s2), JSON.stringify([s1, s2]));
+    ok('redo selects nothing of its own: the selection as the undo left it', JSON.stringify(sU) === JSON.stringify(s2), JSON.stringify([sU, s2]));
     await key('Control+z');
   }
   ok('no script error', !errs.length, errs.join(' | '));

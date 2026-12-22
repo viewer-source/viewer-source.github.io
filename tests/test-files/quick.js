@@ -121,7 +121,9 @@ function report(r, knownName) {
   console.log('Changed under viewer/: ' + (changed.length ? changed.length + ' paths' : 'nothing') + '; areas: ' + (touched.length ? touched.join(', ') : 'none') + (code.length ? '' : ' (no code changed: the fixed parts only, and any changed browser test)'));
   var node = process.execPath, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'quick-'));
   // two windowless lanes: the pictures and the runner, then the slow Node tests split in two by their seconds on the
-  // concept files (about 2 to 2.5 minutes each); they share no state
+  // concept files (about 2 to 2.5 minutes each); they share no state. Measured 22 December on 4 cores: the first lane
+  // 184 s and the second 268 s with sbgn-names (55 s alone) in the second, which reached 377 to 450 s on a loaded
+  // machine against the 600 s limit; sbgn-names is in the first
   var slow = async function (names) {
     var r = await run('slow windowless tests: ' + names, ['sh', 'tests/test-files/quick-windowless.sh', root], { ONLY: names });
     report(r);
@@ -131,10 +133,10 @@ function report(r, knownName) {
     (async function () {
       report(await run('pictures (pictures.js)', [node, 'tests/test-files/pictures.js', root]));
       report(await run('runner (run.js --draw --edits)', [node, 'tests/test-files/run.js', root, '--draw', '--edits']));
-      await slow('sbgn-create sbgn-icon-props cd-make-main cd-live');
+      await slow('sbgn-create sbgn-icon-props cd-make-main cd-live sbgn-names');
     })(),
     (async function () {
-      await slow('sbgn-connect membership clip sbgn-names cd-modifier-spot sbgn-edit clip-graphml');
+      await slow('sbgn-connect membership clip cd-modifier-spot sbgn-edit clip-graphml');
       // the outside quick set without a window and its MINERVA check (book/outside-maps.md, Two sets); its browser run
       // is the block's end, with the extended set
       report(await run('outside quick set, windowless (run_set.sh quick --windowless)', ['sh', path.join(REPO, 'tools', 'test-set', 'run_set.sh'), 'quick', path.dirname(data), '--windowless']));
