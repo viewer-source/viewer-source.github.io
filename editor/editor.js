@@ -35267,6 +35267,14 @@
         return;
       }
       var rs = rolesTo(i, own2);
+      if (J.ids.length > 1) {
+        var ms = L[k].m, t = ms.indexOf(id), nb = {};
+        [ms[(t + ms.length - 1) % ms.length], ms[(t + 1) % ms.length]].forEach(function(o) {
+          if (J.ids.indexOf(o) < 0 && ix[o] != null) nb[ix[o]] = 1;
+        });
+        var rn = rolesTo(i, nb);
+        if (rn["in"] || rn.out) rs = rn["in"] ? { "in": 1 } : { out: 1 };
+      }
       ["in", "out"].forEach(function(r) {
         if (rs[r]) out.push({ key: id + ":" + r, id, role: r });
       });
@@ -35436,7 +35444,7 @@
     })) return null;
     return refit2(c, P, N, floorOf(c));
   }
-  function floorHold(k, i, a0, a1) {
+  function floorHold(k, i, a0, a1, turn2) {
     var L = list2(), C = circleOf(L[k]), id = nodes2[i].id, Js = depsAt(id, k, L).map(function(j) {
       return { c: L[j], X: crossOf(j, L) };
     }).filter(function(q) {
@@ -35449,8 +35457,13 @@
         return !F || !F.held || F.sc >= 1 - 1e-9;
       });
     };
-    if (ok(a1)) return a1;
-    var d = wrapPi(a1 - a0), lo = 0, hi = 1;
+    var d = turn2 == null ? wrapPi(a1 - a0) : turn2, n = Math.max(1, Math.ceil(Math.abs(d) / (Math.PI / 60))), lo = 0, hi = 1;
+    for (var s = 1; s <= n; s++) if (!ok(a0 + d * s / n)) {
+      lo = (s - 1) / n;
+      hi = s / n;
+      break;
+    }
+    if (hi === 1 && lo === 0 && ok(a1)) return a1;
     for (var g = 0; g < 30; g++) {
       var md = (lo + hi) / 2;
       if (ok(a0 + md * d)) lo = md;
@@ -35548,7 +35561,12 @@
       });
       if (st) phi = st.a;
     }
-    if (jslide && mem) phi = floorHold(best, i, angleOf(C, centre(i)), phi);
+    if (jslide && mem) {
+      var a0 = angleOf(C, centre(i)), u = d.ring.turn && d.ring.turn.k === best ? d.ring.turn : d.ring.turn = { k: best, t: 0, at: a0 };
+      u.t += wrapPi(phi - u.at);
+      u.at = phi;
+      phi = floorHold(best, i, a0, phi, u.t);
+    }
     var q = spot2(C, i, phi);
     d.dx = Math.round((q[0] - b[0] - b[2] / 2) * 100) / 100;
     d.dy = Math.round((q[1] - b[1] - b[3] / 2) * 100) / 100;

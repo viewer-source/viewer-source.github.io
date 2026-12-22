@@ -1147,6 +1147,12 @@ import { livePose, poseNodes, unshift } from './live.js';
         if (i == null) return;
         if (!isProc(i)) { out.push({ key: id, id: id, role: null }); return; }
         var rs = rolesTo(i, own);
+        if (J.ids.length > 1) {   // a process at one end of the run: the one port joinOf took, its line to its neighbour along the circle (a line in first)
+          var ms = L[k].m, t = ms.indexOf(id), nb = {};
+          [ms[(t + ms.length - 1) % ms.length], ms[(t + 1) % ms.length]].forEach(function (o) { if (J.ids.indexOf(o) < 0 && ix[o] != null) nb[ix[o]] = 1; });
+          var rn = rolesTo(i, nb);
+          if (rn['in'] || rn.out) rs = rn['in'] ? { 'in': 1 } : { out: 1 };
+        }
         ['in', 'out'].forEach(function (r) { if (rs[r]) out.push({ key: id + ':' + r, id: id, role: r }); });
       });
       return out;
@@ -1274,13 +1280,17 @@ import { livePose, poseNodes, unshift } from './live.js';
       return refit(c, P, N, floorOf(c));
     }
     // member i, a joint of main k, slid on it from angle a0 towards a1: held where a dependent with two crossing points would
-    // go under its floor (main-circle.md N3: the end stops, as a member before a neighbour); one under it already (a file) may only grow
-    function floorHold(k, i, a0, a1) {
+    // go under its floor (main-circle.md N3: the end stops, as a member before a neighbour); one under it already (a file) may only grow.
+    // turn: the signed turn from a0 the slide took (a drag's path unwrapped move by move, so a slide of more than half a
+    // turn within the member's stretch is followed the way it went); without it the short way. The first place on that
+    // path under the floor is found by steps of at most 3 degrees, then halved
+    function floorHold(k, i, a0, a1, turn) {
       var L = list(), C = circleOf(L[k]), id = nodes2[i].id, Js = depsAt(id, k, L).map(function (j) { return { c: L[j], X: crossOf(j, L) }; }).filter(function (q) { return q.X.length === 2; });
       if (!Js.length) return a1;
       var ok = function (a) { return Js.every(function (q) { var F = refitAt(q.c, q.X, id, C, a, k); return !F || !F.held || F.sc >= 1 - 1e-9; }); };
-      if (ok(a1)) return a1;
-      var d = wrapPi(a1 - a0), lo = 0, hi = 1;
+      var d = turn == null ? wrapPi(a1 - a0) : turn, n = Math.max(1, Math.ceil(Math.abs(d) / (Math.PI / 60))), lo = 0, hi = 1;
+      for (var s = 1; s <= n; s++) if (!ok(a0 + d * s / n)) { lo = (s - 1) / n; hi = s / n; break; }
+      if (hi === 1 && lo === 0 && ok(a1)) return a1;
       for (var g = 0; g < 30; g++) { var md = (lo + hi) / 2; if (ok(a0 + md * d)) lo = md; else hi = md; }
       return a0 + lo * d;
     }
@@ -1336,7 +1346,11 @@ import { livePose, poseNodes, unshift } from './live.js';
         (d.ring.st[best] || (d.ring.st[best] = stops(c, i))).forEach(function (q) { var g = Math.abs(Math.atan2(Math.sin(q.a - phi), Math.cos(q.a - phi))) * rr; if (g <= 8 / V.z && (!st || g < st.g)) st = { a: q.a, j: q.j, g: g }; });
         if (st) phi = st.a;
       }
-      if (jslide && mem) phi = floorHold(best, i, angleOf(C, centre(i)), phi);   // a joint of a circle joined at two: held at that circle's floor (N3)
+      if (jslide && mem) {   // a joint of a circle joined at two: held at that circle's floor (N3), along the path the drag took
+        var a0 = angleOf(C, centre(i)), u = d.ring.turn && d.ring.turn.k === best ? d.ring.turn : (d.ring.turn = { k: best, t: 0, at: a0 });
+        u.t += wrapPi(phi - u.at); u.at = phi;
+        phi = floorHold(best, i, a0, phi, u.t);
+      }
       var q = spot(C, i, phi);
       d.dx = Math.round((q[0] - b[0] - b[2] / 2) * 100) / 100; d.dy = Math.round((q[1] - b[1] - b[3] / 2) * 100) / 100;
       d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = [];

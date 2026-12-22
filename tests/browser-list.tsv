@@ -54,6 +54,7 @@ circle-even.js	10	-
 circle-inner.js	1	-	--data={data}
 circle-inplace.js	2	-	--data={data}
 circle-join.js	3	-	--data={data}
+circle-joints.js	9	-	--data={data}
 circle-keys.js	4	-	
 circle-loops.js	5	-	--data={data}
 circle-main.js	6	-	--data={data}
