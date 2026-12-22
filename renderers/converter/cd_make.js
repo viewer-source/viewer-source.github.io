@@ -416,7 +416,7 @@
     if (A.cls === 'DEGRADED') refuse('A degraded species keeps its id as its name.');
     var S = A.s, old = S.name;
     if (nm === old) return t;   // the name as it was: nothing renamed, its identity kept
-    var same = function (v) { return String(v).replace(/\s+/g, '').toLowerCase(); };
+    var same = function (v) { return cdr.plainName(String(v)).replace(/\s+/g, '').toLowerCase(); };   // the names as shown, CellDesigner's codes (_minus_, _space_, _gamma_) read back first
     var keep = same(nm) === same(old) || ownName(t, S.id, name);   // the same name but for case or spaces ("Tnf" to "TNF"), or a name the file gives the element as its own: its identity kept
     if (A.kind !== 'complexSpeciesAlias' && !S.inc && aliasesOf(t, S.id).length > 1) return split(t, id, nm, false, keep);   // a copy renamed: a species of its own
     if (!keep) t = noIdentity(t, S.id);

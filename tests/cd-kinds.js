@@ -129,6 +129,9 @@ ok(/TGT1/.test(spec(txt(mk.rename(t, T1, 'tgt1')), sT)), 'its HGNC symbol: ident
 ok(!/TGT1/.test(spec(txt(mk.rename(t, T1, 'target two')), sT)), 'a name only mentioned in the notes\' text: dropped');
 ok(txt(mk.rename(t, T1, 'target')) === t, 'the same name: nothing changed');
 ok(/Synonyms: target one/.test(spec(txt(mk.rename(t, T1, 'TARGET')), sT)) && /TGT1/.test(spec(txt(mk.rename(t, T1, 'TARGET')), sT)), 'the same name but for case ("target" to "TARGET"): identity kept');
+// a name in CellDesigner's codes (IFN_minus__gamma_), changed only in case or spaces as typed: identity kept
+var tG = t.replace(new RegExp('(<(?:species|celldesigner:species) [^>]*id="' + sT + '"[^>]*name=")target"', 'g'), '$1IFN_minus__gamma_"').replace(/<celldesigner:name>target<\/celldesigner:name>/g, '<celldesigner:name>IFN_minus__gamma_</celldesigner:name>');
+ok(/TGT1/.test(spec(tG, sT)) && /TGT1/.test(spec(txt(mk.rename(tG, T1, 'IFN-\u0393')), sT)) && /TGT1/.test(spec(txt(mk.rename(tG, T1, 'ifn-\u03b3 ')), sT)), 'a coded name changed only in case or spaces ("IFN-\u03b3" to "IFN-\u0393", "ifn-\u03b3 "): identity kept');
 // a copy renamed to a name the file gives as its own: split off with its identifiers, which name its new metaid (SBML's
 // rdf:about follows the metaid, else no tool reads them); a sole alias renamed in place keeps its metaid
 var tk = t.slice(0, t.indexOf('</celldesigner:extension>', t.search(new RegExp('<species [^>]*id="' + s0 + '"'))) + '</celldesigner:extension>'.length);
