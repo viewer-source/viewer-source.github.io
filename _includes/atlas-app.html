@@ -1222,6 +1222,17 @@ page, so its styles keep the base they were made on).
   #m2-signin button:hover { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }
   .m2.m2-closed-out { display: none !important; }
 </style>{% endif %}
+<style>
+  /* the owner's sign-in on an empty list (listSignIn): the closed pages' form, in the list's width */
+  .m2-list-signin { margin: 4px 4px 12px; font-size: 14px; color: var(--m2-text); }
+  .m2-list-signin p { color: var(--m2-muted); margin: 0 0 14px; }
+  .m2-list-signin label { display: block; }
+  .m2-list-signin input { display: block; box-sizing: border-box; width: 100%; margin: 4px 0 12px; padding: 6px 8px; border: 1px solid var(--m2-line); border-radius: 4px; font: inherit; color: inherit; background: var(--m2-bg); }
+  .m2-list-signin input:focus { outline: none; border-color: #999; }
+  .m2-list-signin .m2-si-msg { color: var(--m2-error); min-height: 1.4em; }
+  .m2-list-signin button { font: inherit; padding: 4px 10px; cursor: pointer; background: var(--m2-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius-button); color: var(--m2-button); }
+  .m2-list-signin button:hover { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }
+</style>
 <div class="m2">
 <div id="m2-rail">
 <button type="button" class="m2-ri" data-win="list" title="Maps" aria-label="Maps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".6" fill="currentColor"/><circle cx="4.5" cy="12" r=".6" fill="currentColor"/><circle cx="4.5" cy="18" r=".6" fill="currentColor"/></svg></button>
@@ -5454,6 +5465,38 @@ page, so its styles keep the base they were made on).
     g.insertBefore(a, g.firstChild);
   }
   var foldLast = { key: null, at: 0 };
+  // The owner's sign-in on an empty list (notes/empty-site-sign-in.md): a site with a data repository (setup 2 or 3, not
+  // a closed page, not a site of one repository) shows its visitors only the published maps, so before the first one
+  // the list is empty and the owner had no way in but a new map's Switch where maps are saved. The form is the closed
+  // pages' (Repository, Token; username and password to a password manager, the Repository its username); the token is
+  // checked as the editor's Work on GitHub checks it (the data repository, write access) and kept under the editor's
+  // key, atlas-edit-token, so one token serves both; then the page loads again, connected. Made once and kept, so a
+  // token typed survives the list being drawn again
+  var lsiForm = null;
+  function signInHere() { return !CLOSED && !ONE_REPO && !!siteList && /\.github\.io$/.test(location.hostname); }
+  function listSignIn() {
+    if (lsiForm) return lsiForm;
+    var f = lsiForm = document.createElement('form'), data = OWNER + '/' + OWNER + '-data';
+    f.className = 'm2-signin m2-list-signin'; f.setAttribute('autocomplete', 'on');
+    f.innerHTML = '<p>No maps published yet. The site\'s owner signs in with the site\'s token.</p><label for="m2-lsi-user">Repository</label><input id="m2-lsi-user" name="username" autocomplete="username" spellcheck="false"><label for="m2-lsi-token">Token</label><input id="m2-lsi-token" name="password" type="password" autocomplete="current-password" required><p class="m2-si-msg" id="m2-lsi-msg"></p><button type="submit">Sign in</button>';
+    var user = f.querySelector('#m2-lsi-user'), tok = f.querySelector('#m2-lsi-token'), msg = f.querySelector('#m2-lsi-msg');
+    user.value = data;
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var t = tok.value.trim();
+      msg.textContent = '';
+      if (!t) return;
+      netFetch('https://api.github.com/repos/' + data, { headers: { Authorization: 'Bearer ' + t, Accept: 'application/vnd.github+json' }, cache: 'no-store' }).then(function (r) {
+        if (!r.ok) { msg.textContent = closedWhy(r); return; }
+        return r.json().then(function (d) {
+          if (!d.permissions || !d.permissions.push) { msg.textContent = 'The token cannot write to ' + data + '.'; return; }
+          try { localStorage.setItem('atlas-edit-token', t); } catch (x) { msg.textContent = 'This browser cannot store the token.'; return; }
+          location.reload();
+        });
+      }, function (x) { msg.textContent = 'GitHub not reached (' + x.message + ').'; });
+    });
+    return f;
+  }
   function buildList(filter, still) {   // still: a heading opened or closed, the list kept where it is (no scroll to the chosen map)
     if (listTip) listTip.hide();   // its row is about to go
     if (own && own.naming()) return;   // a name being typed in the list (own.js inPlace): built again when it is kept or left
@@ -5694,7 +5737,8 @@ page, so its styles keep the base they were made on).
         box.appendChild(b);
       });
     });
-    if (!shown.length && !mols.length && !hitLinks.length) box.appendChild(el('div', 'm2-none', index && index.length || !q ? 'No match' : 'Searching…'));
+    if (!q && !shown.length && !hitLinks.length && !owner && signInHere()) box.appendChild(listSignIn());   // an empty site with a data repository: the owner's way in
+    else if (!shown.length && !mols.length && !hitLinks.length) box.appendChild(el('div', 'm2-none', index && index.length || !q ? 'No match' : 'Searching…'));
     // keep the chosen map visible when the list scrolls, with about one and a half items in sight above and below it,
     // so moving up or down the list shows where it goes next
     if (q) listPad = 0;
@@ -5949,7 +5993,7 @@ page, so its styles keep the base they were made on).
         return buildList(document.getElementById('m2-search').value);
       }
       var to = fm || firstMap();
-      if (!to) { blank(); editorIn(); return m2Shown(); }
+      if (!to) { blank(); editorIn(); if (signInHere() && !connected()) buildList(''); return m2Shown(); }   // an empty site: the owner's sign-in in the list
       folderMiss = fm ? null : { name: fq, at: to.id };   // its first map lit as any map shown, no heading marked
       if (fm) { listGroups().forEach(function (n) { if (gIn(fq, n)) closed[n] = false; else if (!gIn(n, fq)) closed[n] = true; }); saveClosed(); }
       history.replaceState(history.state, '', '#' + addr(to.id));
@@ -5963,7 +6007,7 @@ page, so its styles keep the base they were made on).
     var nm0 = gm || named(h0), ia = idAddr(h0), byIdA = ia && !nm0 && !ia.ver ? byId[idTo(ia.id)] : null;   // an address with a short ID
     var m = nm0 || byIdA || firstMap();
     if (m && m.binned && !clicked && !firstMap()) m = null;   // a deleted map named by the address (a reload) while the tab has no map: the view stays empty; clicked in Deleted it opens
-    if (!m) { blank(); editorIn(); return m2Shown(); }   // no map to wait for
+    if (!m) { blank(); editorIn(); if (signInHere() && !connected()) buildList(''); return m2Shown(); }   // no map to wait for; an empty site: the owner's sign-in in the list
     // a reader's own map named in the address after a reload (own.js's ids start mine-): their maps are read first, never
     // the first map shown for a moment meanwhile; the editor may start only once the style is in, after
     // the list, so the address decides; at most 3 s (no editor on this page, or it failed), then the first map
@@ -6479,7 +6523,7 @@ page, so its styles keep the base they were made on).
     // click on the map's own file, its SVG or its PNG gives them as on screen; the tables stay the site's, made by its build
     document.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('#m2-downloads a[download], #m2-dlwin a[download]');
-      var m = grid.classList.contains('m2-editing') && chosen ? chosen : current, sh = a && m && shown(m);
+      var m = (grid.classList.contains('m2-editing') || grid.classList.contains('m2-ed-between')) && chosen ? chosen : current, sh = a && m && shown(m);
       if (!a || !m) return;
       var url = {}, f = fileName(a.getAttribute('href'));
       (m.downloads || []).forEach(function (d) { url[d.label] = d.url; });
@@ -6552,14 +6596,14 @@ page, so its styles keep the base they were made on).
     };
     // the row's and the Downloads window's MINERVA zip and COMBINE archive: the editor packs the map shown
     document.addEventListener('click', function (e) {
-      var a = e.target.closest && e.target.closest('a[data-zip]'), m = grid.classList.contains('m2-editing') && chosen ? chosen : current, z = a && m && zipOne && zipOne(m, a.getAttribute('data-zip') === 'omex');
+      var a = e.target.closest && e.target.closest('a[data-zip]'), m = (grid.classList.contains('m2-editing') || grid.classList.contains('m2-ed-between')) && chosen ? chosen : current, z = a && m && zipOne && zipOne(m, a.getAttribute('data-zip') === 'omex');
       if (!a) return;
       e.preventDefault();
       if (z) z[1]();
     });
     // the row's and the Downloads window's PNG or SVG with no file of the site's: made here, as the menus make them
     document.addEventListener('click', function (e) {
-      var a = e.target.closest && e.target.closest('a[data-make]'), m = grid.classList.contains('m2-editing') && chosen ? chosen : current, url = {};
+      var a = e.target.closest && e.target.closest('a[data-make]'), m = (grid.classList.contains('m2-editing') || grid.classList.contains('m2-ed-between')) && chosen ? chosen : current, url = {};
       if (!a || !m) return;
       e.preventDefault();
       (m.downloads || []).forEach(function (d) { url[d.label] = d.url; });
@@ -6919,7 +6963,7 @@ page, so its styles keep the base they were made on).
     // visit (this tab). The one way this is said: no window at the first change, no line under the title. The owner
     // editing a map visitors see gets no notice
     var keepDl;   // keepDl(m): the map's file saved as on screen (set by the map's menu part, beside shown, which runs before this line: no initial value)
-    function keepMap() { var m = grid.classList.contains('m2-editing') && chosen ? chosen : current; return m && byId[m.id] || m; }   // while editing, current is the editor's own
+    function keepMap() { var m = (grid.classList.contains('m2-editing') || grid.classList.contains('m2-ed-between')) && chosen ? chosen : current; return m && byId[m.id] || m; }   // while editing, and between view and editing (m2-ed-between, the editor's map already current), current is the editor's own
     function keepsHere() { return !hasToken() && !folderName(); }
     function atRisk(m) { return !!m && !m.binned && !m.shownAs && (m.mine ? !!(own && own.rec(m.id)) : !!(editorAsked && drafts && drafts[m.id])); }   // a website map's draft counts only where it is drawn (keep, shown: where the Edit tab is); a style without one shows the website's version
     // the bar comes after about ten minutes of editing, never at the first change (book/keeping.md, A quiet start): only

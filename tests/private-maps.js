@@ -87,6 +87,10 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       return route.fulfill({ response: r, body: t.replace(re, function (x, a, v, c) { return a + (setup2 ? 'null' : '"all"') + c; }) });
     });
     if (edNow) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: edNow }); });   // after the page's route, which lets other files through
+    await page.addInitScript(function () {   // 5: the website note (keepBar siteAsk) counted whenever it comes, however briefly
+      window.__siteNote = 0;
+      new MutationObserver(function (l) { l.forEach(function (r) { r.addedNodes.forEach(function (n) { if (n.nodeType === 1 && (n.matches('.m2-sitewarn') || n.querySelector('.m2-sitewarn'))) window.__siteNote++; }); }); }).observe(document, { childList: true, subtree: true });
+    });
     await page.goto(base, { waitUntil: 'load' });
     if (tok) await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-space', 'mine'); });   // the owner's maps are in the GitHub tab
     return page;
@@ -204,6 +208,13 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('5. after the save: its entry of the saved file', kept5 === gitSha(D()['maps/priv-one.graphml']), kept5);
   var ck5 = await page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { var m = q.result && q.result.maps; res(m ? [!!m['priv-one'].click, !!m['priv-two'].click] : null); }; }; }); });
   ok('10. after the save the click data of the file before let go, the other map\'s kept', ck5 && !ck5[0] && ck5[1], JSON.stringify(ck5));
+  if (sbx) {   // an SBGN-ML map of the owner's: its editing starts after a moment between view and editing, the editor's map already current
+    await page.click('.m2-ri[data-win="list"]'); await settle(page, 1500);
+    await page.click('#m2-list .m2-map[data-id="priv-three"] .m2-name'); await settle(page, 2500);
+    if (!(await page.$('.m2-editing'))) await page.click('.m2-ri[data-win="edit"]');
+    await settle(page, 5000);
+  }
+  ok('5. no website note on the owner\'s private maps while editing them', (await page.evaluate(function () { return window.__siteNote; })) === 0, 'shown ' + (await page.evaluate(function () { return window.__siteNote; })) + ' times');
   await page.click('.m2-ri[data-win="list"]'); await settle(page, 1500);
   // 6. Move to website
   await pick(page, 'priv-two', 'Move to website'); await settle(page, 2500);

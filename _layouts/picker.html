@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <title>{{ site.name }} – {{ site.description }}</title>
+    <title>{{ site.name }}{% if site.description != "" and site.description %} – {{ site.description }}{% endif %}</title>
     {% include meta.html %}
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@300&display=swap" />
     <link rel="stylesheet" href="/style.css?v={{ site.time | date: '%s' }}" />
