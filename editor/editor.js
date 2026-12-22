@@ -25977,7 +25977,7 @@
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
         ["Right click on a node of a selection: Make a circle (experimental)", "the loop among the selected nodes put on a circle (the one with the most of them; none when two tie; lit on the map while the pointer is on the item): every member at its own angle, each process turned with the circle, the lines between them along it, any number of processes", "SBGN-ML, GraphML"],
         ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), with Circle grid ticked in Settings and the grid shown, light blue rings round it every Ring step (its own in Properties, else Settings' Ring step), and with Snap a node joined only to its members drops onto the nearest ring (where the radial line holds, at their crossing), Snap map to grid too; Grid off hides the rings, a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; the circle selected alone, Cmd+C (its right-click: Copy) copies the circle itself, no members, Cmd+X (Cut) copies it and removes it as Remove circle does, Cmd+V pastes an empty circle one grid step right and down; Distribute nodes evenly on its right-click spreads its members with equal room between them (members lined up with a node off the circle joined to them, and members shared with another circle, stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (Cmd+A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
-        ["Settings, Editing: Circle grid", "light blue rings round each circle at Settings' Ring step (16 until changed), or the circle's own (its Properties); with Snap on, a node joined only to one circle's members ends on a ring, guides kept only where they meet one; Shift pressed once the drag has begun: the square grid", "SBGN-ML, GraphML"],
+        ["Settings, Editing: Circle grid", "light blue rings round each circle at Settings' Ring step (16 until changed), or the circle's own (its Properties), and spokes across the rings every Angle step (5 degrees until changed, 0 at the top, every 15 degrees stronger); with Snap on, a node joined only to one circle's members ends where a ring crosses a spoke (a guide holding goes first: on the ring along it), a member sliding on its circle also stops at the spokes (its other stops first), and Snap map to grid puts those nodes on their nearest crossing, the members left as they are; Shift pressed once the drag has begun: the square grid", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on a process: Put on line (Process on its line, experimental)", "the process on the straight line between its two neighbours, turned with it; dragged or moved by the arrow keys, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
@@ -35992,7 +35992,7 @@
       var rr2 = railR(C, i, phi);
       (d.ring.st[best] || (d.ring.st[best] = stops(c, i))).forEach(function(q2) {
         var g = Math.abs(wrapPi(q2.a - phi)) * rr2;
-        if (g <= 8 / V.z && (!st || g < st.g)) st = { a: q2.a, j: q2.j, g };
+        if (g <= 8 / V.z && (!st || st.sp && !q2.sp || !!st.sp === !!q2.sp && g < st.g)) st = { a: q2.a, j: q2.j, g, sp: q2.sp };
       });
       if (st) phi = st.a;
     }
@@ -36243,6 +36243,33 @@
     }
     return ringDef;
   }
+  var angDef;
+  function angStep() {
+    if (angDef == null) {
+      var v;
+      try {
+        v = +localStorage.getItem("atlas-circle-angle");
+      } catch (e) {
+      }
+      angDef = v >= 1 && v <= 90 ? Math.round(v) : 5;
+    }
+    return angDef;
+  }
+  function spokeA(a) {
+    var s = angStep() * Math.PI / 180;
+    return -Math.PI / 2 + Math.round(wrapUp(a + Math.PI / 2) / s) * s;
+  }
+  function spokeIn(c) {
+    var R = c.r;
+    ringsOfC(c).forEach(function(q) {
+      if (q[0] >= c.r / 2 && q[0] < R) R = q[0];
+    });
+    return R;
+  }
+  function spokeX(c, R, a) {
+    var b = spokeA(a);
+    return [c.x + R * Math.cos(b), c.y + R * Math.sin(b)];
+  }
   function ringsN(s) {
     return Math.min(200, Math.max(1, Math.round(REACH / s)));
   }
@@ -36291,6 +36318,25 @@
         });
         cx.stroke();
       });
+      if (Q.length) {
+        var st = angStep(), N = 360 / st, b0 = spokeIn(c) * z, b1 = Math.max(c.r, Q[Q.length - 1][0]) * z, n = 1, K = Math.ceil(N - 1e-9);
+        var tight = function(m2) {
+          return b0 * st * m2 * Math.PI / 180 < 6;
+        };
+        if (N % 1 === 0) while (n < N && (N % n || tight(n))) n++;
+        else while (n < K && tight(n)) n++;
+        [0, 1].forEach(function(strong) {
+          cx.strokeStyle = "rgba(" + rgb + "," + (strong ? 0.3 : 0.16) * (on1 ? 1.6 : 1) + ")";
+          cx.beginPath();
+          for (var j = 0; j < K; j += n) {
+            if (j * st % 15 === 0 !== !!strong) continue;
+            var a = (j * st - 90) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+            cx.moveTo(C[0] + b0 * ca, C[1] + b0 * sa);
+            cx.lineTo(C[0] + b1 * ca, C[1] + b1 * sa);
+          }
+          cx.stroke();
+        });
+      }
       cx.save();
       cx.lineWidth = 1.5;
       cx.strokeStyle = "rgba(" + rgb + ",.55)";
@@ -36414,8 +36460,14 @@
       if (h2 >= 0) {
         var o2 = Math.sqrt(h2), m = ax ? c.x : c.y, u = p[1 - ax] >= m ? o2 : -o2;
         to = ax ? [m + u, v] : [v, m + u];
-      } else clearGuides(d);
-    } else clearGuides(d);
+      } else {
+        clearGuides(d);
+        if (q.R >= spokeIn(c)) to = spokeX(c, q.R, angleOf([c.x, c.y], to));
+      }
+    } else {
+      clearGuides(d);
+      if (q.R >= spokeIn(c)) to = spokeX(c, q.R, angleOf([c.x, c.y], to));
+    }
     d.dx = Math.round((to[0] - base[0]) * 100) / 100;
     d.dy = Math.round((to[1] - base[1]) * 100) / 100;
   }
@@ -36426,10 +36478,11 @@
     nodes2.forEach(function(n, i) {
       var k = ringOwner(i, L, nb);
       if (k < 0) return;
-      var b = boxOf(i), q = onRing(L[k], [b[0] + b[2] / 2, b[1] + b[3] / 2]);
+      var b = boxOf(i), c = L[k], q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]);
       if (!q) return;
       got.push({ id: n.id, k });
-      if (Math.hypot(q.at[0] - b[0] - b[2] / 2, q.at[1] - b[1] - b[3] / 2) > 0.01) off2++;
+      var to = q.R >= spokeIn(c) ? spokeX(c, q.R, angleOf([c.x, c.y], q.at)) : q.at;
+      if (Math.hypot(to[0] - b[0] - b[2] / 2, to[1] - b[1] - b[3] / 2) > 0.01) off2++;
     });
     return { ids: got.map(function(g) {
       return g.id;
@@ -36441,7 +36494,9 @@
         var i = ix[g.id], c = L2[g.k];
         if (i == null || !c) return;
         var b = boxOf(i), q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]);
-        if (q) nb2[i] = [q.at[0] - b[2] / 2, q.at[1] - b[3] / 2, b[2], b[3]].map(function(v) {
+        if (!q) return;
+        var to = q.R >= spokeIn(c) ? spokeX(c, q.R, angleOf([c.x, c.y], q.at)) : q.at;
+        nb2[i] = [to[0] - b[2] / 2, to[1] - b[3] / 2, b[2], b[3]].map(function(v) {
           return +fmt(v);
         });
       });
@@ -36568,9 +36623,9 @@
   function stops(c, i) {
     var C = circleOf(c), ix = idx(), TAU = 2 * Math.PI, a = angleOf(C, centre(i)), o = [], out = [], mem = {};
     c.m.forEach(function(id) {
-      var j = ix[id];
-      if (j != null) mem[j] = 1;
-      if (j != null && j !== i) o.push({ j, a: angleOf(C, centre(j)) });
+      var j2 = ix[id];
+      if (j2 != null) mem[j2] = 1;
+      if (j2 != null && j2 !== i) o.push({ j: j2, a: angleOf(C, centre(j2)) });
     });
     if (o.length) {
       var rel = function(x) {
@@ -36585,10 +36640,10 @@
     }
     var seen2 = {};
     edges2.forEach(function(e) {
-      var j = e.s === i ? e.t : e.t === i ? e.s : null;
-      if (j == null || j === i || mem[j] || seen2[j] || nodes2[j].comp) return;
-      seen2[j] = 1;
-      var q = centre(j);
+      var j2 = e.s === i ? e.t : e.t === i ? e.s : null;
+      if (j2 == null || j2 === i || mem[j2] || seen2[j2] || nodes2[j2].comp) return;
+      seen2[j2] = 1;
+      var q = centre(j2);
       [[q[1] - C[1], 1], [q[0] - C[0], 0]].forEach(function(w) {
         [1, -1].forEach(function(sg) {
           var a2 = null, rr2 = railR(C, i, a);
@@ -36601,10 +36656,11 @@
             a2 = w[1] ? Math.atan2(w[0], u) : Math.atan2(u, w[0]);
             rr2 = railR(C, i, a2);
           }
-          if (a2 != null) out.push({ a: a2, j });
+          if (a2 != null) out.push({ a: a2, j: j2 });
         });
       });
     });
+    if (ringsOn() && gridSet.snap) for (var s = angStep(), j = 0; j * s < 360 - 1e-9; j++) out.push({ a: (j * s - 90) * Math.PI / 180, sp: true });
     return out.filter(function(q) {
       var h = held2(c, i, q.a, true, null);
       return h != null && Math.abs(wrapPi(h - q.a)) < 1e-6;
@@ -37654,6 +37710,7 @@
     } });
     window.addEventListener("m2-circle-grid", function() {
       ringDef = null;
+      angDef = null;
       if (active()) {
         propsMark(list2(), true);
         paint();

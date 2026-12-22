@@ -2336,7 +2336,7 @@ page, so its styles keep the base they were made on).
   function setCgrid(v) {
     setDid(setCgrid, cgridOn(), v);
     try { if (v) localStorage.setItem(CGRID_KEY, 'on'); else localStorage.removeItem(CGRID_KEY); } catch (e) {}
-    cgridRow(); cringRow();
+    cgridRow(); cringRow(); cangRow();
     if (window.m2Grid) window.m2Grid();
     window.dispatchEvent(new Event('m2-circle-grid'));
   }
@@ -2383,6 +2383,47 @@ page, so its styles keep the base they were made on).
   document.addEventListener('keydown', function (e) { if (cringMenu && e.key === 'Escape') { e.preventDefault(); cringClose(); } }, true);
   window.addEventListener('resize', cringClose);
   cringRow();
+  // Angle step (Editing, under Ring step): the spokes' step in degrees, 0 at the top of every circle, 5 until changed;
+  // typed, or picked from its list. Read by the editor (circles.js angStep) from the same key
+  var CANG_KEY = 'atlas-circle-angle', CANG0 = 5, cangMenu = null;
+  function cangNow() { var v; try { v = +localStorage.getItem(CANG_KEY); } catch (e) {} return v >= 1 && v <= 90 ? Math.round(v) : CANG0; }
+  function cangOk(v) { return isFinite(v) ? Math.min(90, Math.max(1, Math.round(v))) : cangNow(); }   // typed past the range: its nearest end
+  (function () {
+    var l = document.createElement('label');
+    l.className = 'm2-set-pad m2-set-cring'; l.title = "The spokes' step in degrees round every circle, counted from its top: 5 until changed";
+    l.innerHTML = '<span>Angle step</span><span class="m2-ed-gsf"><input type="text" inputmode="numeric" id="m2-set-cang" autocomplete="off" spellcheck="false"><button type="button" id="m2-set-cadrop" aria-label="Angle steps" aria-haspopup="menu"><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button></span>';
+    cringIn.closest('label').after(l);
+  })();
+  var cangIn = document.getElementById('m2-set-cang');
+  function cangRow() { cangIn.value = String(cangNow()); cangIn.closest('label').style.display = cgridOn() ? '' : 'none'; }
+  function setCang(v) {
+    v = cangOk(v); setDid(setCang, cangNow(), v);
+    try { if (v === CANG0) localStorage.removeItem(CANG_KEY); else localStorage.setItem(CANG_KEY, String(v)); } catch (e) {}
+    cangRow();
+    if (window.m2Grid) window.m2Grid();
+    window.dispatchEvent(new Event('m2-circle-grid'));
+  }
+  function cangClose() { if (cangMenu) { cangMenu.remove(); cangMenu = null; } }
+  cangIn.addEventListener('change', function () { setCang(parseFloat(cangIn.value)); });
+  cangIn.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') cangIn.value = String(cangNow()); cangIn.blur(); } });
+  document.getElementById('m2-set-cadrop').addEventListener('click', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    if (cangMenu) { cangClose(); return; }
+    var r = cangIn.parentNode.getBoundingClientRect();
+    cangMenu = document.createElement('div'); cangMenu.className = 'm2-cx m2-gs-menu'; cangMenu.setAttribute('role', 'menu');
+    [5, 10, 15].forEach(function (v) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = String(v); b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(v === cangNow()));
+      b.addEventListener('click', function (ev) { ev.stopPropagation(); cangClose(); setCang(v); });
+      cangMenu.appendChild(b);
+    });
+    document.body.appendChild(cangMenu);
+    var k = cangMenu.getBoundingClientRect().width / cangMenu.offsetWidth || 1;
+    cangMenu.style.left = r.left / k + 'px'; cangMenu.style.top = (r.bottom + 2) / k + 'px';
+  });
+  document.addEventListener('pointerdown', function (e) { if (cangMenu && !cangMenu.contains(e.target) && !e.target.closest('#m2-set-cadrop')) cangClose(); }, true);
+  document.addEventListener('keydown', function (e) { if (cangMenu && e.key === 'Escape') { e.preventDefault(); cangClose(); } }, true);
+  window.addEventListener('resize', cangClose);
+  cangRow();
   // Source: the list made again from the site's list, the map on screen drawn from the other source where it is
   function sourceRow() { var sb = document.querySelector('.m2-set-source'); if (sb) sb.style.display = current && current.sbgn ? '' : 'none'; }
   function setSource(v) {
