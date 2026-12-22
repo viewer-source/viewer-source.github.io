@@ -4,7 +4,8 @@
 //   has(text) -> whether the SBML file has a layout of its own (which kind of file it is: sbgn.js isSbml)
 //   add(text, opt) -> { text: the file with its first layout, placed: the places, messages }   opt.DOMParser under Node;
 //     opt.stage: 1 for the layered drawing of book/first-layout-stages.md, 2 for it with its main line straight, 3 with the
-//     small things beside their process (the demo's groups of those stages), else today's
+//     small things beside their process, 4 by kind (the demo's groups of those stages), else today's; opt.settings, stage
+//     4's one setting for the tests
 //   model(text, opt) -> the plain model first_layout.place takes
 // Needs first_layout.js and layout.js (loaded before it in a page; required under Node).
 (function (root) {
@@ -146,7 +147,7 @@
     if (!M.species.length) throw new Error('no species in this SBML file: nothing to draw');
     var size0 = M.species.length + M.reactions.length;
     if (size0 > MAX) throw new Error('no layout in this SBML file, and too large for a first layout (' + M.species.length + ' species, ' + M.reactions.length + ' reactions; up to ' + MAX + ' in all)');
-    var P = FL.place(M, { layout: LAY, DOMParser: (opt && opt.DOMParser) || root.DOMParser, stage: opt && opt.stage });
+    var P = FL.place(M, { layout: LAY, DOMParser: (opt && opt.DOMParser) || root.DOMParser, stage: opt && opt.stage, settings: opt && opt.settings });
     var root0 = /<([\w.-]+:)?sbml\b(?:"[^"]*"|'[^']*'|[^'">])*>/.exec(text), declared = root0 ? new RegExp('xmlns:([\\w.-]+)\\s*=\\s*["\']' + L3.replace(/[.\/]/g, '\\$&') + '["\']').exec(root0[0]) : null;
     var xml = layoutXml(M, P, l3, declared ? declared[1] : 'layout'), parts = modelParts(text), out;
     if (parts.open < 0 || parts.close < 0) throw new Error('no model in this SBML file');
@@ -177,7 +178,7 @@
 
   var api = { has: has, add: add, model: model };
   if (NODE) module.exports = api; else root.sbml_first = api;
-  if (NODE && require.main === module) {   // node sbml_first.js <in> <out> [--stage=1|2|3]: the site's build (sbml_group.py); a file with a layout copied as it is
+  if (NODE && require.main === module) {   // node sbml_first.js <in> <out> [--stage=1|2|3|4]: the site's build (sbml_group.py); a file with a layout copied as it is
     var fs = require('fs'), t = fs.readFileSync(process.argv[2], 'utf8'), st = /^--stage=(\d+)$/.exec(process.argv[4] || '');
     fs.writeFileSync(process.argv[3], has(t) || /<(?:\w+:)?modelDisplay\b/.test(t) ? t : add(t, { DOMParser: require('@xmldom/xmldom').DOMParser, stage: st ? +st[1] : 0 }).text);
   }

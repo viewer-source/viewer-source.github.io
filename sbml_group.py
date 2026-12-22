@@ -24,7 +24,7 @@ def examples(build):
     # the group SBML with a layout: models of examples/sbml/ with a layout of their own (sources.tsv: file, title, about, source, url,
     # licence, tool, map-id), drawn from it; edited copies in maps/sbml-examples/
     said = lambda r: '%s. From %s (%s), %s. Drawn in %s.' % (r['about'], r['source'], r['url'], r['licence'], r['tool'])
-    return group(build, 'sbml', 'sbml-examples', 'SBML with a layout', 'sbml-', said, ' Unchanged, drawn from its own layout.') + no_layout(build) + no_layout(build, 1) + no_layout(build, 2) + no_layout(build, 3) + casq(build)
+    return group(build, 'sbml', 'sbml-examples', 'SBML with a layout', 'sbml-', said, ' Unchanged, drawn from its own layout.') + no_layout(build) + no_layout(build, 1) + no_layout(build, 2) + no_layout(build, 3) + no_layout(build, 4) + casq(build)
 
 
 def casq(build):
@@ -56,7 +56,8 @@ def no_layout(build, stage=0):
     if stage:
         what = {1: 'direction: where the pathway starts at the top, layers downwards, feedbacks as lines back up',
                 2: 'the direction of stage 1, and the longest chain of conversions as one straight column, branches to the side',
-                3: 'the straight main line of stage 2, with common molecules and modifiers beside their process, off the layers'}[stage]
+                3: 'the straight main line of stage 2, with common molecules and modifiers beside their process, off the layers',
+                4: 'by kind: metabolic, signalling or logical, told from the model, each with its own settings; an enzyme acting on several reactions drawn beside each, sources and sinks beside where that crosses fewer lines'}[stage]
         said_s = lambda r: "%s. From %s (%s), %s. No layout of its own: laid out by stage %d of the first layout (%s), with nothing done by hand." % (r['about'], r['source'], r['url'], r['licence'], stage, what)
         return group(build, 'sbml-no-layout', 'sbml-no-layout-stage%d' % stage, 'First layout, stage %d' % stage, 'sbml-stage%d-' % stage, said_s, '', laid, ids=False)
     return group(build, 'sbml-no-layout', 'sbml-no-layout', 'SBML without a layout', 'sbml-first-', said, '', laid)
