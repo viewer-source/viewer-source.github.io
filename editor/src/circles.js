@@ -851,16 +851,21 @@ import { livePose, poseNodes, unshift } from './live.js';
     }
     // a joined circle through its two crossing points on its main (circles-spaces.md, rules 6 and 7): one shared process's
     // two ports, or the points of two crossing items neighbours in the loop (a molecule's centre, a process's port). Its
-    // centre on the main's radius through the points' middle, outside it; the crossing items where they are, the other
+    // centre on the points' bisector (the main's radius through their middle when both are on it), outside the main; the crossing items where they are, the other
     // members round the rest of the circle in the loop's order at their even angles; the radius about the other members' spread, grown (up to twice) for room.
     // inner: the members drawn inside the main, the centre on that radius inside it
     function placeCross(J, inner) {
       var order = J.ms, n = order.length, f1 = order.indexOf(J.fix[0]), f2 = order.indexOf(J.fix[J.fix.length - 1]), two = f1 !== f2, P1 = J.pts[0], P2 = J.pts[1];
       if (J.pts.length !== 2 || f1 < 0 || f2 < 0 || (two && f2 !== (f1 + 1) % n)) return null;
       var O = circleOf(list()[J.on[0]]), mid = [(P1[0] + P2[0]) / 2, (P1[1] + P2[1]) / 2], h = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) / 2;
-      var u = [mid[0] - O[0], mid[1] - O[1]], lu = Math.hypot(u[0], u[1]);
-      if (lu < 1e-6 || h < 1e-6) return null;
-      u = inner ? [-u[0] / lu, -u[1] / lu] : [u[0] / lu, u[1] / lu];
+      if (h < 1e-6) return null;
+      // the centre on the points' bisector, away from O's centre (inner: towards it): the main's radius through their
+      // middle when both lie on the main, the bisector still when a crossing port is off it (a shared process held on
+      // its main by its other port)
+      var u = [-(P2[1] - P1[1]) / (2 * h), (P2[0] - P1[0]) / (2 * h)], lu = (mid[0] - O[0]) * u[0] + (mid[1] - O[1]) * u[1];
+      if (lu < 0) { u = [-u[0], -u[1]]; lu = -lu; }
+      if (lu < 1e-6) return null;
+      if (inner) u = [-u[0], -u[1]];
       var isF = function (j) { return j === f1 || j === f2; }, m = two ? n - 1 : n;   // m: the gaps round the rest of the circle
       var rest = order.filter(function (i, j) { return !isF(j); }), r0 = Math.max(spreadOf(rest.map(centre)).mean, 2 * h, 40), res = null;
       var tryAt = function (r) {

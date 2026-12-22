@@ -35185,9 +35185,14 @@
     var order = J.ms, n = order.length, f12 = order.indexOf(J.fix[0]), f2 = order.indexOf(J.fix[J.fix.length - 1]), two2 = f12 !== f2, P1 = J.pts[0], P2 = J.pts[1];
     if (J.pts.length !== 2 || f12 < 0 || f2 < 0 || two2 && f2 !== (f12 + 1) % n) return null;
     var O = circleOf(list2()[J.on[0]]), mid = [(P1[0] + P2[0]) / 2, (P1[1] + P2[1]) / 2], h = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) / 2;
-    var u = [mid[0] - O[0], mid[1] - O[1]], lu = Math.hypot(u[0], u[1]);
-    if (lu < 1e-6 || h < 1e-6) return null;
-    u = inner ? [-u[0] / lu, -u[1] / lu] : [u[0] / lu, u[1] / lu];
+    if (h < 1e-6) return null;
+    var u = [-(P2[1] - P1[1]) / (2 * h), (P2[0] - P1[0]) / (2 * h)], lu = (mid[0] - O[0]) * u[0] + (mid[1] - O[1]) * u[1];
+    if (lu < 0) {
+      u = [-u[0], -u[1]];
+      lu = -lu;
+    }
+    if (lu < 1e-6) return null;
+    if (inner) u = [-u[0], -u[1]];
     var isF = function(j) {
       return j === f12 || j === f2;
     }, m = two2 ? n - 1 : n;

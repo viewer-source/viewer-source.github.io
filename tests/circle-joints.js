@@ -9,8 +9,13 @@
 // Part 2 (C8, joint-two-own): a second circle joined at m1 and the process p1, p1 with a line out to its own member y
 //   and a line in from its own member z. The main moved: the second circle carried with it, its size kept, every
 //   member on its circles, one undo step.
+// Part 3 (joint-port-off-main, the map circle-random.js stood on before its try 377 on the glucose metabolism copy,
+//   nine circles made): Make a circle on a loop sharing two neighbours with circle9, the molecule 576 and the process
+//   2623, which circle9 holds by its other port (both its neighbours there feed it), so 2623's port towards the loop's
+//   own member 578 is 7 units off circle9: the new circle through both crossing points (576's centre, that port), every
+//   other member on it, one undo step.
 // Nothing is saved (no token). No script error.
-//   node tests/circle-joints.js [base address] [viewer folder] --data=<clone of the site's data repository> [--only=1|2]
+//   node tests/circle-joints.js [base address] [viewer folder] --data=<clone of the site's data repository> [--only=1|2|3]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
@@ -206,6 +211,39 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     await key('Control+z'); var U2 = await now();
     if (U2 !== U0.t) { var a = U0.t.split('\n'), z = U2.split('\n'); console.log('      undo differs:', JSON.stringify(a.filter(function (l, j) { return l !== z[j]; }).slice(0, 3)), JSON.stringify(z.filter(function (l, j) { return l !== a[j]; }).slice(0, 3))); }
     ok(t2 + ', the main moved: one undo step, back byte for byte', U2 === U0.t);
+  }
+  if (!only || only === '3') {
+    var t3 = 'part 3 (a joined circle whose crossing port is off its main)';
+    await openFile(path.join(DIR, 'joint-port-off-main.sbgn'));
+    var V0 = await state(), isP3 = await procs();
+    ok(t3 + ': nine circles read', V0.L.length === 9, JSON.stringify(V0.L.length));
+    var SEL = ['entityVertex_170804_589', 'entityVertex_170827_578', 'entityVertex_450094_576', 'entityVertex_450102_592', 'reactionVertex_170796_2625', 'reactionVertex_170810_2626', 'reactionVertex_170824_2623', 'reactionVertex_170825_2627'], RC = 'reactionVertex_170825_2627';
+    await clear();
+    await page.evaluate(function (ids) {   // planted as the editor's selection, as circle-random.js does
+      var o = {}; for (var k = 0; k < 5000; k++) { window.m2EditPlant({ selN: [k] }); var s = window.m2EditSel(); if (!s.length || s[0] == null) break; o[s[0]] = k; }
+      window.m2EditPlant({ selN: ids.map(function (id) { return o[id]; }) });
+    }, SEL);
+    for (var z = 0; z < 14; z++) {   // the view zoomed onto the node right-clicked until it is large enough to click
+      var rr = await page.evaluate(function (id) { var q = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom]; }, RC);
+      var zx = (rr[0] + rr[2]) / 2, zy = (rr[1] + rr[3]) / 2;
+      if (zx < 320 || zx > 1320 || zy < 100 || zy > 840) { await page.mouse.move(820, 470); await page.mouse.wheel(zx - 820, zy - 470); await settle(page, 200); continue; }
+      if (Math.min(rr[2] - rr[0], rr[3] - rr[1]) >= 14) break;
+      await page.mouse.move(zx, zy); await page.keyboard.down('Control'); await page.mouse.wheel(0, -150); await page.keyboard.up('Control'); await settle(page, 200);
+    }
+    var offered3 = await menu(RC);
+    if (offered3) { await page.click('.m2-cx >> text="Make a circle (experimental)"'); await settle(page, 1800); }
+    ok(t3 + ': Make a circle offered', offered3);
+    await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await settle(page, 300);
+    var V1 = await state(), nc = V1.L[V1.L.length - 1];
+    ok(t3 + ': one circle more, joined to circle9 at 576 and 2623', V1.L.length === 10 && ['entityVertex_450094_576', 'reactionVertex_170824_2623'].every(function (id) { return nc.m.indexOf(id) >= 0 && V1.L[8].m.indexOf(id) >= 0; }), JSON.stringify(nc));
+    var portOf = function (t, pid) { var m = new RegExp('<port id="' + pid.replace(/\./g, '\\.') + '" x="([-\\d.]+)" y="([-\\d.]+)"').exec(t); return m ? [+m[1], +m[2]] : null; };
+    var offC = function (p) { return Math.abs(Math.hypot(p[0] - nc.x, p[1] - nc.y) - nc.r); };
+    var X1 = cen(V1.B.entityVertex_450094_576), X2 = portOf(V1.t, 'reactionVertex_170824.2');
+    ok(t3 + ': the new circle through 576\'s centre and 2623\'s port towards 578', X2 && offC(X1) <= TOL && offC(X2) <= TOL, JSON.stringify({ c576: X1, port: X2, C: [nc.x, nc.y, nc.r], off: [offC(X1), X2 && offC(X2)] }));
+    var offs3 = nc.m.filter(function (id) { return id !== 'entityVertex_450094_576' && id !== 'reactionVertex_170824_2623' && !onIt(nc, V1.B[id], isP3[id]); });
+    ok(t3 + ': every other member on the new circle', !offs3.length, JSON.stringify(offs3));
+    ok(t3 + ': circle9 as it was', same(V0.L[8], V1.L[8]) && V0.L[8].m.join() === V1.L[8].m.join(), JSON.stringify([V0.L[8], V1.L[8]]));
+    await undo(t3, V0);
   }
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-grid'); });
   ok('no script error', errs.length === 0, errs.join(' | '));
