@@ -1072,6 +1072,12 @@
           },
           erMap: function(t) {
             return /<([\w.-]+:)?map\s[^>]*language\s*=\s*["']entity relationship/.test(t.slice(0, 5e3)) ? "an Entity Relationship map, not read yet" : null;
+          },
+          sbgnml: function(m) {
+            m = String(m);
+            if (/^could not convert string to float: /.test(m)) return "a position or size is not a number";
+            if (/NoneType|^(TypeError|AttributeError|KeyError|IndexError|ValueError)\b/.test(m)) return "a glyph or arc lacks its class, id or box (SBGN-ML requires them)";
+            return m;
           }
         };
         if (typeof module !== "undefined" && module.exports) module.exports = api2;
@@ -3231,11 +3237,9 @@
     __run7();
   }
   function sbWhy(e) {
-    var m = String(e && e.message || e), q = /^could not convert string to float: (.*)$/.exec(m);
+    var m = String(e && e.message || e);
     if (typeof console !== "undefined") console.warn("SBGN-ML reading: " + m);
-    if (q) return "a position or size is not a number";
-    if (/NoneType|^(TypeError|AttributeError|KeyError|IndexError|ValueError)\b/.test(m)) return "a glyph or arc lacks its class, id or box (SBGN-ML requires them)";
-    return m;
+    return import_refusals.default.sbgnml(m);
   }
   var sitesMemo;
   function sitesNew() {

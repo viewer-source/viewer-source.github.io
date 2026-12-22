@@ -355,14 +355,11 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
     }
     export function __start() { __run1(); __run2(); __run3(); __run5(); __run6(); __run7(); }   // the part's statements, in their order
     // SBGN-ML's format object (state.js formats): the file written from the one opened with the moves of the GraphML
-    // why an SBGN-ML file cannot be drawn, in a reader's words: the reader's own errors keep the converter's Python
-    // wording, which says nothing to a person; the error itself goes to the console
+    // why an SBGN-ML file cannot be drawn, in words (refusals.js sbgnml); the reader's own error goes to the console
     function sbWhy(e) {
-      var m = String(e && e.message || e), q = /^could not convert string to float: (.*)$/.exec(m);
+      var m = String(e && e.message || e);
       if (typeof console !== 'undefined') console.warn('SBGN-ML reading: ' + m);
-      if (q) return 'a position or size is not a number';
-      if (/NoneType|^(TypeError|AttributeError|KeyError|IndexError|ValueError)\b/.test(m)) return 'a glyph or arc lacks its class, id or box (SBGN-ML requires them)';
-      return m;
+      return RF.sbgnml(m);
     }
     // Show sites (notes/sites-per-map.md): drawn as the file has them, a state variable's site or a site kept on its glyph
     // (sbgn_edit sitesOut, sitesIn); the row ticked while any is drawn, on a map with none the file's own choice

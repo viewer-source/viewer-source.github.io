@@ -39,7 +39,7 @@ function labelOf(g, id) {   // the node's own label texts in a GraphML, joined
 function kindOf(file, text) {
   if (/\.graphml$/i.test(file)) return 'graphml';
   if (/\.(sbgn|nwt)$/i.test(file)) return 'sbgnml';
-  if (/\.xml$/i.test(file) && /<sbml[\s>]/.test(text.slice(0, 4000)) && text.indexOf('celldesigner') >= 0 && /<celldesigner:speciesAlias /.test(text)) return 'celldesigner';
+  if (/\.(xml|sbml)$/i.test(file) && /<sbml[\s>]/.test(text.slice(0, 4000)) && text.indexOf('celldesigner') >= 0 && /<celldesigner:speciesAlias /.test(text)) return 'celldesigner';
   return null;
 }
 

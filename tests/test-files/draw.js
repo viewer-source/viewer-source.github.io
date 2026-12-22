@@ -50,6 +50,17 @@ function kindOf(file, format) {
   if (ext === '.xml') return /^CellDesigner/.test(f) ? 'cd' : /^SBML/.test(f) ? 'sbml' : /^SBGN/.test(f) ? 'sbgnml' : null;
   return null;
 }
+// a file is CellDesigner's to draw when it has CellDesigner's drawing, whatever its extension (a CellDesigner file named
+// .sbml): the rule of editor/src/state.js cdDrawing, its master, copied here as the runner is CommonJS and the editor's
+// modules are not
+function cdDrawing(t) {
+  if (!/<sbml[\s>]/.test(t.slice(0, 3000)) || !/<(?:\w+:)?modelDisplay\b/.test(t)) return false;
+  if (!/<(?:\w+:)?listOfLayouts\b/.test(t)) return true;
+  var ids = new Set(), re = /<(?:\w+:)?species\s[^>]*?\bid="([^"]*)"/g, al = /<(?:\w+:)?(?:complexS|s)peciesAlias\s[^>]*?\bspecies="([^"]*)"/g, m;
+  while ((m = re.exec(t))) ids.add(m[1]);
+  while ((m = al.exec(t))) if (!ids.has(m[1])) return false;
+  return true;
+}
 function tags(s) { return (s || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean); }
 
 // one file drawn, as the editor opens it: { svg, problems } or { error, refusal } (refusal: the editor's or a reader's
@@ -58,12 +69,14 @@ async function drawing(R, file, format, tmp, groups, editorLook) {
   var k = kindOf(file, format);
   if (!k) return { error: 'not opened without a window (' + (path.extname(file) || 'no extension') + ')', unsupported: true };
   var text = textOf(file), base = path.join(tmp, String(drawing.n = (drawing.n || 0) + 1));
+  if (k === 'sbml' && cdDrawing(text)) k = 'cd';   // as the editor opens it (state.js formatOfText, the SBML format leaving it to CellDesigner)
   if (/\.gz$/i.test(file)) { file = base + '-' + path.basename(file).replace(/\.gz$/i, ''); fs.writeFileSync(file, text); }
   if (k === 'yed' && RF.noLayout(text)) return { error: RF.noLayout(text), refusal: true, text: text };
   var src = file;
   if (k === 'sbgnml' || k === 'sbml') {
     var g = await R.ask({ kind: k, src: file });
-    if (g.error) return { error: g.error, refusal: g.error !== STOPPED, text: text };   // the reader's own refusal, in its words
+    // the reader's own refusal, in the editor's words for an SBGN-ML file (refusals.js sbgnml, as sbgn.js says it)
+    if (g.error) return { error: k === 'sbgnml' && g.error !== STOPPED ? RF.sbgnml(g.error) : g.error, refusal: g.error !== STOPPED, text: text };
     // the editor refuses an Entity Relationship map when the reader left out every glyph it has (editor/src/sbgn.js
     // sbOwn); an empty one is opened
     if (k === 'sbgnml' && g.graphml.indexOf('<node ') < 0 && /<([\w.-]+:)?glyph[\s>]/.test(text) && RF.erMap(text)) return { error: RF.erMap(text), refusal: true, text: text };
