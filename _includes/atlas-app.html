@@ -2336,7 +2336,7 @@ page, so its styles keep the base they were made on).
   function setCgrid(v) {
     setDid(setCgrid, cgridOn(), v);
     try { if (v) localStorage.setItem(CGRID_KEY, 'on'); else localStorage.removeItem(CGRID_KEY); } catch (e) {}
-    cgridRow(); cangRow();
+    cgridRow(); cangRow(); clookRow();
     if (window.m2Grid) window.m2Grid();
     window.dispatchEvent(new Event('m2-circle-grid'));
   }
@@ -2354,7 +2354,7 @@ page, so its styles keep the base they were made on).
     document.getElementById('m2-set-cgrid').closest('label').after(l);
   })();
   var cangIn = document.getElementById('m2-set-cang');
-  function cangRow() { cangIn.value = String(cangNow()); cangIn.closest('label').style.display = cgridOn() ? '' : 'none'; }
+  function cangRow() { cangIn.value = String(cangNow()); cangIn.closest('label').style.display = cgridOn() && clookNow() === 'rings' ? '' : 'none'; }   // Grown from the square grid has no spokes of its own
   function setCang(v) {
     v = cangOk(v); setDid(setCang, cangNow(), v);
     try { if (v === CANG0) localStorage.removeItem(CANG_KEY); else localStorage.setItem(CANG_KEY, String(v)); } catch (e) {}
@@ -2382,7 +2382,26 @@ page, so its styles keep the base they were made on).
   document.addEventListener('pointerdown', function (e) { if (cangMenu && !cangMenu.contains(e.target) && !e.target.closest('#m2-set-cadrop')) cangClose(); }, true);
   document.addEventListener('keydown', function (e) { if (cangMenu && e.key === 'Escape') { e.preventDefault(); cangClose(); } }, true);
   window.addEventListener('resize', cangClose);
-  cangRow();
+  // Look (Editing, under Circle grid): Rings, or Grown from the square grid (its lines bent into each circle's band);
+  // Rings until changed. Read by the editor (circles.js grown) from the same key
+  function clookNow() { try { return localStorage.getItem('atlas-circle-look') === 'grown' ? 'grown' : 'rings'; } catch (e) { return 'rings'; } }
+  (function () {
+    var l = document.createElement('label');
+    l.className = 'm2-set-pad'; l.title = "How the circle grid is drawn: rings and spokes every Angle step, or the square grid's lines bent into each circle's band";
+    l.innerHTML = '<span>Look</span><select id="m2-set-clook"><option value="rings">Rings</option><option value="grown">Grown from the square grid</option></select>';
+    document.getElementById('m2-set-cgrid').closest('label').after(l);
+  })();
+  var clookIn = document.getElementById('m2-set-clook');
+  function clookRow() { clookIn.value = clookNow(); clookIn.closest('label').style.display = cgridOn() ? '' : 'none'; }
+  function setClook(v) {
+    v = v === 'grown' ? 'grown' : 'rings'; setDid(setClook, clookNow(), v);
+    try { if (v === 'grown') localStorage.setItem('atlas-circle-look', v); else localStorage.removeItem('atlas-circle-look'); } catch (e) {}
+    clookRow(); cangRow();
+    if (window.m2Grid) window.m2Grid();
+    window.dispatchEvent(new Event('m2-circle-grid'));
+  }
+  clookIn.addEventListener('change', function () { setClook(clookIn.value); });
+  clookRow(); cangRow();
   // Source: the list made again from the site's list, the map on screen drawn from the other source where it is
   function sourceRow() { var sb = document.querySelector('.m2-set-source'); if (sb) sb.style.display = current && current.sbgn ? '' : 'none'; }
   function setSource(v) {

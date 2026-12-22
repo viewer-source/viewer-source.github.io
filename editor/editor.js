@@ -845,7 +845,7 @@
             if (p === "repack") p = 12;
             return [p, p + n.lab.t, p, p + n.lab.b];
           }
-          function grown2(ks, B, B0, moving2, away2) {
+          function grown3(ks, B, B0, moving2, away2) {
             var nb = {}, box3 = function(k) {
               return nb[k] || B(k);
             }, PAD = M.pad;
@@ -983,7 +983,7 @@
             holder: holder2,
             tops: tops2,
             regroup: regroup2,
-            grown: grown2,
+            grown: grown3,
             drawnOut,
             cxRoom,
             roomy: roomy3
@@ -36261,6 +36261,89 @@
     var b = spokeA(a);
     return [c.x + R * Math.cos(b), c.y + R * Math.sin(b)];
   }
+  function grown2() {
+    try {
+      return localStorage.getItem("atlas-circle-look") === "grown";
+    } catch (e) {
+      return false;
+    }
+  }
+  var flowMemo;
+  var flowN;
+  function inflow(c, m) {
+    var s = stepOf(c), Ro = c.r + ringsN(s) * s, R = c.r, key = [c.x, c.y, R, s, Ro, m].join();
+    if (flowMemo && flowMemo[key]) return flowMemo[key];
+    if (!flowMemo || ++flowN > 60) {
+      flowMemo = {};
+      flowN = 1;
+    }
+    var lim = Ro * Math.SQRT1_2, q = [], o = [], TAU = 2 * Math.PI;
+    for (var j = 0; s * j < lim; j += m) (j ? [1, -1] : [1]).forEach(function(sg) {
+      var x = sg * s * j, y = -Math.sqrt(Ro * Ro - x * x);
+      q.push([x, y, Math.atan2(y, x), j / m]);
+    });
+    for (var k = 0; k < 4; k++) {
+      var ca = Math.cos(k * Math.PI / 2), sa = Math.sin(k * Math.PI / 2);
+      q.forEach(function(l) {
+        o.push({ e: [c.x + l[0] * ca - l[1] * sa, c.y + l[0] * sa + l[1] * ca], d: [-sa, ca], a: l[2] + k * Math.PI / 2, n: l[3] });
+      });
+    }
+    var val = function(n) {
+      if (!n) return 99;
+      var v = 0;
+      while (n % 2 === 0) {
+        n /= 2;
+        v++;
+      }
+      return v;
+    };
+    o.forEach(function(l) {
+      l.v = val(l.n);
+    });
+    o.forEach(function(l) {
+      if (l.v >= 99) {
+        l.r = 0;
+        return;
+      }
+      var dm = Infinity;
+      o.forEach(function(w) {
+        if (w !== l && w.v >= l.v) {
+          var g = Math.abs(((w.a - l.a) % TAU + TAU + Math.PI) % TAU - Math.PI);
+          if (g < dm) dm = g;
+        }
+      });
+      l.r = Math.min(R, s * m / dm);
+    });
+    flowMemo[key] = o;
+    return o;
+  }
+  function gridAt(c, q) {
+    var a = angleOf([c.x, c.y], q.at);
+    if (!grown2()) return q.R >= spokeIn(c) ? spokeX(c, q.R, a) : q.at;
+    var F = inflow(c, 1), s = stepOf(c), Ro = c.r + ringsN(s) * s, best = null, bd = Infinity;
+    if (Math.abs(q.R - Ro) < 1e-6) {
+      F.forEach(function(l) {
+        var g = Math.hypot(l.e[0] - q.at[0], l.e[1] - q.at[1]);
+        if (g < bd) {
+          bd = g;
+          best = l.e;
+        }
+      });
+      return best ? best.slice() : q.at;
+    }
+    if (q.R < c.r) {
+      F.forEach(function(l) {
+        if (l.r > q.R + 1e-6) return;
+        var g = Math.abs(wrapPi(l.a - a));
+        if (g < bd) {
+          bd = g;
+          best = l.a;
+        }
+      });
+      return best == null ? q.at : [c.x + q.R * Math.cos(best), c.y + q.R * Math.sin(best)];
+    }
+    return q.at;
+  }
   function ringsN(s) {
     return Math.min(200, Math.max(1, Math.round(REACH / s)));
   }
@@ -36311,7 +36394,23 @@
         });
         cx.stroke();
       });
-      if (Q.length) {
+      if (Q.length && grown2()) {
+        var mm = 1;
+        while (s * mm * V.z < 6) mm *= 2;
+        var Fl = inflow(c, mm), Ro2 = Q[Q.length - 1][0], h = Math.max(0, Ro2 - c.r) * 0.55, seen2 = {};
+        cx.strokeStyle = "rgba(" + rgb + "," + A[1] * fa + ")";
+        cx.beginPath();
+        Fl.forEach(function(l) {
+          var ex = (l.e[0] - c.x) * z, ey = (l.e[1] - c.y) * z, u0 = Math.cos(l.a) * z, u1 = Math.sin(l.a) * z, kk = Math.round(wrapUp(l.a) * 1e4);
+          cx.moveTo(C[0] + ex, C[1] + ey);
+          cx.bezierCurveTo(C[0] + ex + l.d[0] * h * z, C[1] + ey + l.d[1] * h * z, C[0] + (c.r + h) * u0, C[1] + (c.r + h) * u1, C[0] + c.r * u0, C[1] + c.r * u1);
+          if (l.r < c.r && !(seen2[kk] <= l.r)) {
+            seen2[kk] = l.r;
+            cx.lineTo(C[0] + l.r * u0, C[1] + l.r * u1);
+          }
+        });
+        cx.stroke();
+      } else if (Q.length) {
         var st = angStep(), N = 360 / st, b0 = spokeIn(c) * z, b1 = Math.max(c.r, Q[Q.length - 1][0]) * z, n = 1, K = Math.ceil(N - 1e-9);
         var tight = function(m2) {
           return b0 * st * m2 * Math.PI / 180 < 6;
@@ -36475,11 +36574,11 @@
         to = ax ? [m + u, v] : [v, m + u];
       } else {
         clearGuides(d);
-        if (q.R >= spokeIn(c)) to = spokeX(c, q.R, angleOf([c.x, c.y], to));
+        to = gridAt(c, q);
       }
     } else {
       clearGuides(d);
-      if (q.R >= spokeIn(c)) to = spokeX(c, q.R, angleOf([c.x, c.y], to));
+      to = gridAt(c, q);
     }
     d.dx = Math.round((to[0] - base[0]) * 100) / 100;
     d.dy = Math.round((to[1] - base[1]) * 100) / 100;
@@ -36494,7 +36593,7 @@
       var b = boxOf(i), c = L[k], q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]);
       if (!q) return;
       got.push({ id: n.id, k });
-      var to = q.R >= spokeIn(c) ? spokeX(c, q.R, angleOf([c.x, c.y], q.at)) : q.at;
+      var to = gridAt(c, q);
       if (Math.hypot(to[0] - b[0] - b[2] / 2, to[1] - b[1] - b[3] / 2) > 0.01) off2++;
     });
     return { ids: got.map(function(g) {
@@ -36508,7 +36607,7 @@
         if (i == null || !c) return;
         var b = boxOf(i), q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]);
         if (!q) return;
-        var to = q.R >= spokeIn(c) ? spokeX(c, q.R, angleOf([c.x, c.y], q.at)) : q.at;
+        var to = gridAt(c, q);
         nb2[i] = [to[0] - b[2] / 2, to[1] - b[3] / 2, b[2], b[3]].map(function(v) {
           return +fmt(v);
         });
@@ -36673,7 +36772,12 @@
         });
       });
     });
-    if (ringsOn() && gridSet.snap) for (var s = angStep(), j = 0; j * s < 360 - 1e-9; j++) out.push({ a: (j * s - 90) * Math.PI / 180, sp: true });
+    if (ringsOn() && gridSet.snap) {
+      if (grown2()) inflow(c, 1).forEach(function(l) {
+        out.push({ a: l.a, sp: true });
+      });
+      else for (var s = angStep(), j = 0; j * s < 360 - 1e-9; j++) out.push({ a: (j * s - 90) * Math.PI / 180, sp: true });
+    }
     return out.filter(function(q) {
       var h = held2(c, i, q.a, true, null);
       return h != null && Math.abs(wrapPi(h - q.a)) < 1e-6;
