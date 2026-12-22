@@ -65,6 +65,7 @@
   var DOWN = '-1.5707963267948966', LINE = '<celldesigner:line width="1.0" color="ff000000"/>';
   // a name as the converter writes it (cd_name, cdrender's NAME), a line break as CellDesigner's _br_
   function unesc(s) { return s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); }   // an attribute's text as the XML parser reads it
+  function shownName(s) { return cdr.plainName(unesc(s || ''), true).replace(/_br_/g, ' '); }   // a name as Properties' Name row shows it (a line break a space)
   function cdName(s) {
     var back = function (k, a, b) { var m = Array.from(k.marks); return function (r) { return a + Array.from(r).map(function (c) { return k.chars[m.indexOf(c)]; }).join('') + b; }; };
     s = String(s).replace(/\r?\n/g, '_br_').replace(new RegExp('[' + cdr.SUB.marks + ']+', 'g'), back(cdr.SUB, '_sub_', '_endsub_'))
@@ -1658,7 +1659,7 @@
   function participants(t, rid) {   // a reaction's reactants then products, each { line, name, value } (stoichiometry's line ids), [] where it has none
     var R; try { R = parts(t, rid); } catch (e) { return []; }
     if (FULL.indexOf(R.type) < 0 || R.br.length !== 1 || R.bp.length !== 1) return [];
-    var one = function (line, P) { var al = at(P.tag, 'alias'), A; try { A = aliasInfo(t, al); } catch (e) { A = null; } return { line: line, name: A && A.name ? cdr.plainName(A.name) : al, value: stoichiometry(t, line) }; };
+    var one = function (line, P) { var al = at(P.tag, 'alias'), A; try { A = aliasInfo(t, al); } catch (e) { A = null; } return { line: line, name: A && A.name ? shownName(A.name) : al, value: stoichiometry(t, line) }; };
     return [one(rid + '|a', R.br[0])].concat(R.rl.map(function (P, n) { return one(rid + '|r' + n, P); }), [one(rid + '|b', R.bp[0])], R.pl.map(function (P, n) { return one(rid + '|p' + n, P); }))
       .filter(function (p) { return p.value !== undefined; });
   }
@@ -2412,7 +2413,7 @@
   }
   function lawsOf(t) {
     var sp = {}, rx = {}, m, re = /<species(?=\s)[^>]*>/g;
-    var nm = function (s) { return cdr.plainName(unesc(s || ''), true).replace(/_br_/g, ' '); };
+    var nm = shownName;
     while ((m = re.exec(t))) { var id = at(m[0], 'id'); if (id) sp[id] = nm(at(m[0], 'name') || id); }
     var i = 0, o;
     while ((o = t.indexOf('<reaction ', i)) >= 0) {

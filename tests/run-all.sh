@@ -86,6 +86,7 @@ t 6 node tests/merge.js .
 t 6 node tests/merge-line-ends.js
 t 6 node tests/corner-ports.js --data=.
 t 6 node tests/cd-name-markup.js
+t 6 node tests/cd-participant-names.js
 t 6 node tests/cd-name-places.js
 t 6 node tests/cd-sbgn-look.js
 t 6 node tests/port-grid.js
