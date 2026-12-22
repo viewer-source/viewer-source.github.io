@@ -4,18 +4,18 @@
 //   1. Move to website writes map-id (six characters of Crockford's base32, small letters) into the map's page beside
 //      public: and published: (a page's map-id-trial line dropped), no version lines.
 //   2. The owner opens it: its address is #<ID> alone (book Map identity, The address is the ID alone), the line under its title: ID <ID>, with Copy.
-//   3. A map an earlier viewer published at a commit keeps its ID and version lines through a move to GitHub and back,
-//      and through undo and redo.
+//   3. A map an earlier viewer published at a commit, its page with version lines: the ID alone under the title and in
+//      its address, kept through a move to GitHub and back, and through undo and redo.
 //   5. Another map's first move: an ID of its own; undone, the ID stays (an address given is never given up).
 //   6. A visitor (the build's public version in the index with its ID): #<ID> and #<ID> in capitals open it, the
 //      address rewritten to #<ID>; the older forms are not read (book Map identity, The address is the ID alone):
-//      #<ID>/any words and the public name open another map, the line under the title naming the address; #<ID>.1 says version 1 is
-//      not kept and which is shown; #<ID>.9 that there is none; an ID no map has said so.
+//      #<ID>/any words and the public name open another map, the line under the title naming the address; #<ID>.1, as an
+//      earlier viewer's Copy gave it, opens the map, the address the ID alone; an ID no map has said so.
 //   7. Settings has no Address choice: one form.
 //   8. The same addresses in the site's Default style (Website and GitHub), the one a visitor opens; the public name not read.
 //   9. A map shown without Publish (book Map identity, Decided: every map shown has an ID, given by
 //      tools/map-ids/give.py): its page's map-id alone shows as ID <ID>, no version; its move to the website and its
-//      undo keep that ID; a visitor's #<ID> opens it, the line the ID alone, #<ID>.2 says there is no version 2.
+//      undo keep that ID; a visitor's #<ID> opens it, the line the ID alone.
 //   No script error.
 //   [PAGE=<a built page with the working tree's atlas-app.html>] node tests/map-ids.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -141,7 +141,8 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   D.files['maps/' + ID + '.md'] = D.files['maps/' + ID + '.md'].replace(/^published: .*$/m, 'published: "' + P2 + '"\nmap-id-version: 3\nmap-id-versions: "' + VS + '"'); commit('Published at a commit');
   await load(page);
   await (await row(page, ID)).click(); await idle(page, 1500);
-  ok('3. its version under the title', (await under(page)) === 'ID ' + MID + '.3Copy', await under(page));
+  ok('3. no version under the title', (await under(page)) === 'ID ' + MID + 'Copy', await under(page));
+  ok('3. nor in its address', (await hash(page)) === '#' + MID, await hash(page));
   dialogs = [];
   await pick(page, ID, 'Move to website'); await settle(page);
   ok('3. following its file, the ID and version lines as they were, the question naming its address', bare('published') === 'live' && vers() && dialogs.length === 1 && dialogs[0] === 'Anyone can see and download this map on your website, at ' + base + '#' + MID + ', in a minute or two.', D.files['maps/' + ID + '.md'] + dialogs.join(' | '));
@@ -172,12 +173,12 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   // 6. a visitor
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
   var pn = bare('public');
-  extra = [Object.assign({}, tpl, { id: pn, title: 'Publish test map', topic: 'Publish test map', group: 'Publish test', tag: 'public', published: true, publicAt: bare('published'), editPath: '', mapId: MID, mapVersion: 3, mapVersions: bare('map-id-versions') })];
+  extra = [Object.assign({}, tpl, { id: pn, title: 'Publish test map', topic: 'Publish test map', group: 'Publish test', tag: 'public', published: true, publicAt: bare('published'), editPath: '', mapId: MID })];
   page = await mk(false);
   await load(page, MID);
   ok('6. #<ID> opens it', (await on(page)) === pn, await on(page));
   ok('6. the address rewritten to the ID alone', (await hash(page)) === '#' + MID, await hash(page));
-  ok('6. the line under the title', (await under(page)) === 'ID ' + MID + '.3Copy', await under(page));
+  ok('6. the line under the title', (await under(page)) === 'ID ' + MID + 'Copy', await under(page));
   await load(page, MID.toUpperCase());
   ok('6. capitals open it too', (await on(page)) === pn && (await hash(page)) === '#' + MID, (await on(page)) + ' ' + (await hash(page)));
   await load(page, MID + '/any-words');
@@ -185,9 +186,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   await load(page, pn);
   ok('6. the public name: not read, said', (await on(page)) !== pn && (await under(page)) === 'No map named ' + pn + '.', (await on(page)) + ' ' + (await under(page)));
   await load(page, MID + '.1');
-  ok('6. an older version: said not kept, the one shown named', (await on(page)) === pn && (await under(page)).indexOf('Version 1 is not kept. Showing version 3.') >= 0, await under(page));
-  await load(page, MID + '.9');
-  ok('6. a version that does not exist: said', (await under(page)).indexOf('No version 9. Showing version 3.') >= 0, await under(page));
+  ok('6. #<ID>.1, an earlier viewer\'s copied ID: opens it, the address the ID alone, nothing more said', (await on(page)) === pn && (await hash(page)) === '#' + MID && (await under(page)) === 'ID ' + MID + 'Copy', (await on(page)) + ' ' + (await hash(page)) + ' ' + (await under(page)));
   var none = MID === 'zzzzzz' ? 'yyyyyy' : 'zzzzzz';
   await load(page, none);
   ok('6. an ID no map has: said', (await under(page)) === 'No map with ID ' + none + '.', await under(page));
@@ -201,13 +200,11 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   await load(page, pn);
   ok('8. Default style: the public name not read', (await on(page)) !== pn && (await under(page)) === 'No map named ' + pn + '.', (await on(page)) + ' ' + (await under(page)));
   Q = Q0;
-  // 9. a visitor: a map shown without Publish (no version)
-  extra = [Object.assign({}, tpl, { id: 'shown-test', title: 'Shown map', topic: 'Shown map', group: 'Publish test', tag: 'public', editPath: '', mapId: SID, mapVersion: 0, mapVersions: '' })];
+  // 9. a visitor: a map shown without Publish
+  extra = [Object.assign({}, tpl, { id: 'shown-test', title: 'Shown map', topic: 'Shown map', group: 'Publish test', tag: 'public', editPath: '', mapId: SID })];
   await load(page, SID);
   ok('9. a visitor: #<ID> opens it, the address the ID alone', (await on(page)) === 'shown-test' && (await hash(page)) === '#' + SID, (await on(page)) + ' ' + (await hash(page)));
   ok('9. a visitor: the ID alone under the title', (await under(page)) === 'ID ' + SID + 'Copy', await under(page));
-  await load(page, SID + '.2');
-  ok('9. a visitor: a version asked for: there is none', (await on(page)) === 'shown-test' && (await under(page)) === 'ID ' + SID + 'CopyNo version 2.', await under(page));
   extra = [];
 
   ok('no script error', !errs.length, errs.join(' | '));

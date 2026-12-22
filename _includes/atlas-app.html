@@ -957,7 +957,6 @@ page, so its styles keep the base they were made on).
   #m2-mapid b { font-weight: 500; color: var(--m2-text-soft); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
   #m2-mapid button { margin: 0 0 0 6px; padding: 0 6px; height: 20px; font: inherit; font-size: 12px; color: var(--m2-text-soft); background: none; border: 1px solid var(--m2-frame); border-radius: 4px; cursor: pointer; }
   #m2-mapid button:hover { background: var(--m2-soft); }   /* the panels' light grey square, edge and text unchanged */
-  #m2-mapid .m2-mapid-v { display: block; margin-top: 2px; }
   /* the view spans the middle column. Its height reaches down to the download row, which stays in sight
      (set in the script), and its lower edge
      can be dragged down to the whole window without the header, by the separator under it where a style turns it on */
@@ -2376,13 +2375,14 @@ page, so its styles keep the base they were made on).
   }
   document.getElementById('m2-set-formats').addEventListener('change', function () { setFormats(!this.checked); });
   try { localStorage.removeItem('atlas-addr'); } catch (e) {}   // Settings' Address, gone: one form, the ID alone (book Map identity, The address is the ID alone)
-  // an address that names a short ID: six characters of Crockford's base32 and a version .N, nothing after them; read
+  // an address that names a short ID: six characters of Crockford's base32, nothing after them but the .N
+  // an address copied from an earlier viewer may end in, left out; read
   // as Crockford's (capitals as small letters, i and l as 1, o as 0); null where it is not one
   function idAddr(h) {
-    var x = /^([0-9A-Za-z]{6})(?:\.([1-9][0-9]*))?$/.exec(h || '');
+    var x = /^([0-9A-Za-z]{6})(?:\.[1-9][0-9]*)?$/.exec(h || '');
     if (!x || !MAP_IDS) return null;
     var b = x[1].toLowerCase().replace(/[il]/g, '1').replace(/o/g, '0');
-    return /u/.test(b) ? null : { id: b, v: x[2] ? +x[2] : 0, typed: x[1] };
+    return /u/.test(b) ? null : { id: b, typed: x[1] };
   }
   function setFormats(off) {   // File extensions ticked or not, kept in the browser
     setDid(setFormats, FORMATS_OFF, off);
@@ -5763,8 +5763,8 @@ page, so its styles keep the base they were made on).
     fillMenu(dl, document.getElementById('m2-extwin'), 'ext');
     railFill();
   }
-  // a map's short ID under its title (map_ids: yes; every map shown has one), with a button copying it with its version; a version
-  // asked for that the site does not keep, or an ID no map of the site has, said there
+  // a map's short ID under its title (map_ids: yes; every map shown has one), with a button copying it;
+  // an ID no map of the site has said there
   function idLine(m) {
     var p = document.getElementById('m2-mapid'), a = idAsked && idAsked.at === m.id ? idAsked : null;
     p.innerHTML = ''; p.hidden = true;
@@ -5775,17 +5775,13 @@ page, so its styles keep the base they were made on).
     if (nm) { var nmd = nm; try { nmd = decodeURIComponent(nm); } catch (er) {} p.textContent = 'No map named ' + nmd + '.'; p.hidden = false; return; }
     if (a && !a.found) { p.textContent = 'No map with ID ' + a.id + '.'; p.hidden = false; return; }
     if (!m.mapId) return;
-    var v = m.mapVersion || 0, full = m.mapId + (v ? '.' + v : '');   // a map never published at a version: its ID alone
-    p.appendChild(document.createTextNode('ID ')); p.appendChild(el('b', null, full));
+    p.appendChild(document.createTextNode('ID ')); p.appendChild(el('b', null, m.mapId));
     var b = p.appendChild(el('button', null, 'Copy'));
-    b.type = 'button'; b.title = 'Copy ' + full + (v ? ', this version\'s ID' : '');
+    b.type = 'button'; b.title = 'Copy ' + m.mapId;
     b.addEventListener('click', function () {
       var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(full).then(done, function () {}); 
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(m.mapId).then(done, function () {}); 
     });
-    if (a && a.v && a.v !== v) {
-      p.appendChild(el('span', 'm2-mapid-v', !v ? 'No version ' + a.v + '.' : (a.v > v ? 'No version ' + a.v + '. ' : 'Version ' + a.v + ' is not kept. ') + 'Showing version ' + v + '.'));
-    }
     p.hidden = false;
   }
   function put(m, keep) {
@@ -5902,9 +5898,9 @@ page, so its styles keep the base they were made on).
       if (!privWait) privWait = setTimeout(function () { privIn = true; if (!chosen) route(); }, 10000);
       return buildList(document.getElementById('m2-search').value);
     }
-    idAsked = ia && (byIdA === m || !byIdA && /^[0-9A-Za-z]{6}$/.test(ia.typed) && !nm0) ? Object.assign({ found: byIdA === m, at: m.id }, ia) : null;   // said under the title: a version not kept, an ID no map has
+    idAsked = ia && (byIdA === m || !byIdA && /^[0-9A-Za-z]{6}$/.test(ia.typed) && !nm0) ? Object.assign({ found: byIdA === m, at: m.id }, ia) : null;   // said under the title: an ID no map has
     nameMiss = h0 && !idAsked && !byIdA && !nm0 ? { name: h0, at: m.id } : null;   // an address no map has (on a site of short IDs, also a name of a map with an ID): the map shown instead, said under its title
-    if (byIdA === m && addr(m.id) !== h0 && !ia.v) location.replace('#' + addr(m.id));   // the ID as the site writes it (small letters; a version asked for stays as typed)
+    if (byIdA === m && addr(m.id) !== h0) location.replace('#' + addr(m.id));   // the ID as the site writes it (small letters, no .N)
     else if (m === nm0 && MAP_IDS && m.mapId && addr(m.id) !== h0) location.replace('#' + addr(m.id));   // a map of this browser the site now lists (arrived): its ID
     if (e && e.type === 'hashchange' && m === chosen) { if (current === m) idLine(m); return; } // already routed by go() or an arrow key (the line under the title for the address now)
     if (!pending) lastHit = null; // chosen from the map list, not a search result
@@ -7001,7 +6997,7 @@ page, so its styles keep the base they were made on).
       var h = location.hash.slice(1);
       if (editing) return buildList(document.getElementById('m2-search').value);
       if (!chosen) return route();   // nothing shown yet (route waited for the reader's maps): the map asked for, else the first
-      var hi = idAddr(h), ha = byId[h] ? h : byId[arrived[h]] ? arrived[h] : hi && !hi.v && was && !byId[was] && byId[idTo(hi.id)] ? idTo(hi.id) : null;   // an own map's address after a reload, once the reader's maps are in (or the site's map it became); the map shown gone, its ID in the address: the map that has it now (a copy sent to GitHub, its row read back from there)
+      var hi = idAddr(h), ha = byId[h] ? h : byId[arrived[h]] ? arrived[h] : hi && was && !byId[was] && byId[idTo(hi.id)] ? idTo(hi.id) : null;   // an own map's address after a reload, once the reader's maps are in (or the site's map it became); the map shown gone, its ID in the address: the map that has it now (a copy sent to GitHub, its row read back from there)
       if (ha && (!was || was !== ha)) return route();
       if (held && was === held.site && byId[held.own]) return route();   // a map edited in Website, reloaded: shown as edited once its file is read
       if (was && !byId[was] && wasOwn && byId[wasOwn.id] && byId[wasOwn.id].binned) return go(wasOwn.id);   // a Website row deleted while shown: its map in Deleted, the tab kept (route)

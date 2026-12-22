@@ -64,7 +64,7 @@ var LIVE = ['tm-w1', 'tm-w2'], GA = 'ga2d00', GI = 'gb2d00', GE = 'gc2d00', GZ =
   };
   start();
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
-  var extra = LIVE.map(function (id) { return Object.assign({}, tpl, { id: id + '-pub', title: NAME(id), topic: NAME(id), group: 'Alpha', tag: 'public', published: true, publicAt: 'live', editPath: '', mapId: IDS[id], mapVersion: 0, mapVersions: '' }); });
+  var extra = LIVE.map(function (id) { return Object.assign({}, tpl, { id: id + '-pub', title: NAME(id), topic: NAME(id), group: 'Alpha', tag: 'public', published: true, publicAt: 'live', editPath: '', mapId: IDS[id] }); });
   var ctx = await b.newContext({ viewport: { width: 1500, height: 900 } }), page = await ctx.newPage();
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { asked.push(d.message()); (answer ? d.accept() : d.dismiss()).catch(function () {}); });

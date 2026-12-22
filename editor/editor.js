@@ -13802,7 +13802,7 @@
   var idGiven;
   function idNow(m) {
     idGiven = idGiven || {};
-    return idGiven[m.id] || (m.mapId ? { id: m.mapId, v: m.mapVersion || 0, vs: m.mapVersions || "" } : null);
+    return idGiven[m.id] || (m.mapId ? { id: m.mapId } : null);
   }
   function mapIdNew(taken2) {
     taken2 = Object.assign(placesTaken(), taken2 || {});
@@ -14027,7 +14027,7 @@
       if (V.mapIds && !idNow(m)) {
         var id = gave = mapIdNew(given);
         given[id] = 1;
-        idGiven[m.id] = { id, v: 0, vs: "" };
+        idGiven[m.id] = { id };
         set["map-id"] = JSON.stringify(id);
       }
       return more(it, { id: m.id, spec: { set, drop: ["map-id-trial"] }, pub: name2, at: "live", gave });
@@ -15959,7 +15959,7 @@
             binClear(id);
             if (part[i].mapId) {
               idGiven = idGiven || {};
-              idGiven[id] = { id: part[i].mapId, v: 0, vs: "" };
+              idGiven[id] = { id: part[i].mapId };
             }
             return { id, path: "maps/" + id + part[i].ext, sha: shas[i], text: part[i].text, mapId: part[i].mapId };
           });
@@ -16814,7 +16814,7 @@
           V.pageSent(p.id, "");
           if (p.gave) {
             idGiven = idGiven || {};
-            if (!idGiven[p.id]) idGiven[p.id] = { id: p.gave, v: 0, vs: "" };
+            if (!idGiven[p.id]) idGiven[p.id] = { id: p.gave };
           }
         });
         any = moves = true;
@@ -19076,11 +19076,7 @@
       e.publishedAt = meta.published;
       e.tag = "public";
     }
-    if (/^[0-9a-hjkmnp-tv-z]{6}$/.test(meta["map-id"] || "")) {
-      e.mapId = meta["map-id"];
-      e.mapVersion = parseInt(meta["map-id-version"], 10) || 0;
-      e.mapVersions = meta["map-id-versions"] || "";
-    }
+    if (/^[0-9a-hjkmnp-tv-z]{6}$/.test(meta["map-id"] || "")) e.mapId = meta["map-id"];
     if (sbOwnKind(c.text)) sbOwnEntry(e, function() {
       return c.text;
     }, "maps/" + id + ext2);

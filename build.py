@@ -781,12 +781,10 @@ def stage_public(data):
         title = then.get('title', mid)   # the name it had at the commit, never a later one
         q = lambda v: json.dumps(str(v).replace('"', '').replace('\\', ''), ensure_ascii=False)
         # its short ID (map_ids: yes; book File names and map IDs), read from the page as it is
-        # now; its version lines where an earlier viewer published it at a commit
+        # now
         ids = ''
         if re.match(ID_FORM, meta.get('map-id', '')):
             ids = 'map-id: %s\n' % q(meta['map-id'])
-        if ids and re.match(r'^[1-9][0-9]*$', meta.get('map-id-version', '')):
-            ids += 'map-id-version: %s\nmap-id-versions: %s\n' % (meta['map-id-version'], q(re.sub(r'[^0-9A-Za-z ,.:-]', '', meta.get('map-id-versions', ''))))
         open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)
         # the pictures a CellDesigner map names in its notes ('Glyph: glyphs/x.png', render.js glyphs()), each with the SVG
         # kept beside it, from the same commit, so the public version is drawn with them
@@ -827,12 +825,12 @@ ID_FORM = r'^[0-9a-hjkmnp-tv-z]{6}$'   # six characters of Crockford's base32, s
 
 
 def ids_of(meta):
-    # a map's short ID from its page (map-id, and map-id-version and map-id-versions once published), as entry fields;
+    # a map's short ID from its page (map-id), as an entry field;
     # nothing where it has none. Every map shown on a site with map_ids: yes has one, given when it is first shown there
-    # (own.js tabGo, or tools/map-ids/give.py); the version only on a map an earlier viewer published at a commit
+    # (own.js tabGo, or tools/map-ids/give.py)
     if not re.match(ID_FORM, meta.get('map-id') or ''):   # a table row's empty cell reads as None
         return {}
-    return {'map_id': meta['map-id'], 'map_version': number(meta.get('map-id-version')), 'map_versions': meta.get('map-id-versions', '')}
+    return {'map_id': meta['map-id']}
 
 
 def shown_ids(meta, data):

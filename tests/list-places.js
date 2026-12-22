@@ -83,7 +83,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   var idx = await (await fetch(base + 'index.json')).json();
   var tplOf = function (id) { return idx.filter(function (x) { return x.id === id; })[0]; };
   var tCd = tplOf('test-glycolysis-celldesigner'), tSb = tplOf('test-glycolysis-sbgn') || tCd, tCq = idx.filter(function (x) { return /^casq-/.test(x.id) && x.editPath; })[0] || tSb;
-  var bare = { mapId: undefined, mapVersion: undefined, mapVersions: undefined, folderIds: undefined };
+  var bare = { mapId: undefined, folderIds: undefined };
   var extra = [
     Object.assign({}, tCd, bare, { id: PUB, title: 'List CD', topic: 'List CD', group: 'Folder A', tag: 'public', published: true, publicAt: c1, editPath: '', order: 1 }),
     Object.assign({}, tCq, bare, { id: CASQ, title: 'List CaSQ', topic: 'List CaSQ', group: 'CaSQ models', pageless: true, tag: undefined, order: 2 }),

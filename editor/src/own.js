@@ -1380,8 +1380,8 @@ import Places from '../../places.js';
     // first moves to the website, six characters of Crockford's base32 (digits and small letters without i, l, o, u), free
     // among every ID this site's list knows. Written into the map's page (map-id), never into its file or its name; kept
     // through every move, so an ID is never given to another map
-    var idGiven;   // idGiven: map ID -> { id, v, vs } written from this page, before the list reads them back
-    function idNow(m) { idGiven = idGiven || {}; return idGiven[m.id] || (m.mapId ? { id: m.mapId, v: m.mapVersion || 0, vs: m.mapVersions || '' } : null); }
+    var idGiven;   // idGiven: map ID -> { id } written from this page, before the list reads them back
+    function idNow(m) { idGiven = idGiven || {}; return idGiven[m.id] || (m.mapId ? { id: m.mapId } : null); }
     // a new map ID, free among every map's and every folder's (places.tsv) this page knows and those in taken ({id: 1})
     function mapIdNew(taken) {
       taken = Object.assign(placesTaken(), taken || {});
@@ -1534,7 +1534,7 @@ import Places from '../../places.js';
         names[m.id] = name;
         if (!web) return more(it, { id: m.id, spec: { drop: ['public', 'published'] }, pub: null, at: '', was: name });
         pubGiven[m.id] = name;   // taken for the maps after it
-        if (V.mapIds && !idNow(m)) { var id = gave = mapIdNew(given); given[id] = 1; idGiven[m.id] = { id: id, v: 0, vs: '' }; set['map-id'] = JSON.stringify(id); }
+        if (V.mapIds && !idNow(m)) { var id = gave = mapIdNew(given); given[id] = 1; idGiven[m.id] = { id: id }; set['map-id'] = JSON.stringify(id); }
         return more(it, { id: m.id, spec: { set: set, drop: ['map-id-trial'] }, pub: name, at: 'live', gave: gave });
       });
       var back = its.map(function (it) {
@@ -2576,7 +2576,7 @@ import Places from '../../places.js';
           return go().then(function (ids) {
             shared.ghDir = null;
             placesMade(part, ids);
-            return ids.map(function (id, i) { used[id] = 1; delete hiddenGone[id]; binClear(id); if (part[i].mapId) { idGiven = idGiven || {}; idGiven[id] = { id: part[i].mapId, v: 0, vs: '' }; } return { id: id, path: 'maps/' + id + part[i].ext, sha: shas[i], text: part[i].text, mapId: part[i].mapId }; });   // the listing read again next time; an id deleted forever before, taken again: a map of its own
+            return ids.map(function (id, i) { used[id] = 1; delete hiddenGone[id]; binClear(id); if (part[i].mapId) { idGiven = idGiven || {}; idGiven[id] = { id: part[i].mapId }; } return { id: id, path: 'maps/' + id + part[i].ext, sha: shas[i], text: part[i].text, mapId: part[i].mapId }; });   // the listing read again next time; an id deleted forever before, taken again: a map of its own
           }, function (e) { return e.split ? halves(part) : part.map(function () { return { err: e }; }); });
         });
       };
@@ -3072,7 +3072,7 @@ import Places from '../../places.js';
       var pend = binPending(), n = 0, any = false, moves = false;
       opsWait.forEach(function (op) {
         if (op.kind === 'move') {
-          op.args.pages.forEach(function (p) { tabHold(p, op.args.n); V.pageSent(p.id, ''); if (p.gave) { idGiven = idGiven || {}; if (!idGiven[p.id]) idGiven[p.id] = { id: p.gave, v: 0, vs: '' }; } });
+          op.args.pages.forEach(function (p) { tabHold(p, op.args.n); V.pageSent(p.id, ''); if (p.gave) { idGiven = idGiven || {}; if (!idGiven[p.id]) idGiven[p.id] = { id: p.gave }; } });
           any = moves = true; return;
         }
         var b = op.kind === 'bin' ? [op.args.on ? op.args.date : ''] : binOf(op);
@@ -4321,7 +4321,7 @@ import Places from '../../places.js';
       if (meta.example === 'true') e.example = true;
       e.drawnText = function () { return c.text; };   // the text drawn, sha c.sha
       if (meta.public && (meta.published === 'live' || /^[0-9a-f]{40}$/.test(meta.published || ''))) { e.publicName = meta.public; e.publishedAt = meta.published; e.tag = 'public'; }   // on the website (tabGo): its public name, and live or the commit drawn for visitors
-      if (/^[0-9a-hjkmnp-tv-z]{6}$/.test(meta['map-id'] || '')) { e.mapId = meta['map-id']; e.mapVersion = parseInt(meta['map-id-version'], 10) || 0; e.mapVersions = meta['map-id-versions'] || ''; }   // its short ID, kept through every move
+      if (/^[0-9a-hjkmnp-tv-z]{6}$/.test(meta['map-id'] || '')) e.mapId = meta['map-id'];   // its short ID, kept through every move
       if (sbOwnKind(c.text)) sbOwnEntry(e, function () { return c.text; }, 'maps/' + id + ext);   // edited from the GraphML of its own text, saved into its file (sbgn.js)
       return e;
     }

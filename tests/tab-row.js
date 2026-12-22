@@ -108,7 +108,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   }
   extra = [Object.assign({}, tpl, { id: PN, title: 'Space test map', topic: 'Space test map', group: 'Space test', tag: 'public', published: true, publicAt: c0, editPath: '', order: 1, mapId: '' }),
     Object.assign({}, tpl, { id: ID3, title: 'Space test same', topic: 'Space test same', group: 'Space test', tag: 'public', published: true, publicAt: c0, editPath: '', order: 2, mapId: '' })];   // no ID of the template's: opened by their own names
-  if (sbTpl) extra.push(Object.assign({}, sbTpl, { id: PN4, title: 'Space test SBGN', topic: 'Space test SBGN', group: 'Space test', tag: 'public', published: true, publicAt: head(), editPath: '', order: 3, mapId: '', mapVersion: 0, mapVersions: '' }));   // no short ID of its own: the copied one would open the map it was copied from
+  if (sbTpl) extra.push(Object.assign({}, sbTpl, { id: PN4, title: 'Space test SBGN', topic: 'Space test SBGN', group: 'Space test', tag: 'public', published: true, publicAt: head(), editPath: '', order: 3, mapId: '' }));   // no short ID of its own: the copied one would open the map it was copied from
 
   for (var i = 0; i < 80; i++) { D.files['maps/fill-' + i + '.xml'] = text; D.files['maps/fill-' + i + '.md'] = '---\ntitle: "Filler ' + i + '"\ntopic: "Filler ' + i + '"\ngroup: "Fill"\norder: ' + i + '\n---\nText.\n'; }
   D.files['maps/' + ID + '.md'] = D.files['maps/' + ID + '.md'].replace('group: "Space test"', 'group: "Zz test"'); commit('fill');
