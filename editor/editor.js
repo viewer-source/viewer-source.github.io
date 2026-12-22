@@ -25999,7 +25999,7 @@
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
         ["Right click on a node of a selection: Make a circle (experimental)", "the loop among the selected nodes put on a circle (the one with the most of them; none when two tie; lit on the map while the pointer is on the item): every member at its own angle, each process turned with the circle, the lines between them along it, any number of processes", "SBGN-ML, GraphML"],
-        ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), while the grid is shown grey rings round it every Ring step (in Properties; five steps of Grid size until typed), and with Snap a node joined only to its members drops onto the nearest ring (where the radial line holds, at their crossing), Snap map to grid too; Grid off hides the rings, a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; the circle selected alone, Cmd+C (its right-click: Copy) copies the circle itself, no members, Cmd+X (Cut) copies it and removes it as Remove circle does, Cmd+V pastes an empty circle one grid step right and down; Distribute nodes evenly on its right-click spreads its members with equal room between them (members lined up with a node off the circle joined to them, and members shared with another circle, stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (Cmd+A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
+        ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), with Circle grid ticked in Settings and the grid shown, grey rings round it every Ring step (in Properties; five steps of Grid size until typed), and with Snap a node joined only to its members drops onto the nearest ring (where the radial line holds, at their crossing), Snap map to grid too; Grid off hides the rings, a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; the circle selected alone, Cmd+C (its right-click: Copy) copies the circle itself, no members, Cmd+X (Cut) copies it and removes it as Remove circle does, Cmd+V pastes an empty circle one grid step right and down; Distribute nodes evenly on its right-click spreads its members with equal room between them (members lined up with a node off the circle joined to them, and members shared with another circle, stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (Cmd+A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on a process: Put on line (Process on its line, experimental)", "the process on the straight line between its two neighbours, turned with it; dragged or moved by the arrow keys, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
@@ -35602,6 +35602,7 @@
     if ((all || document.activeElement !== f) && f.value !== d) f.value = d;
     B.querySelector("#m2-ed-cmin").value = String(Math.round(2 * floorOf(c) * 100) / 100);
     var g = B.querySelector("#m2-ed-cstep"), sv = String(+stepOf(c).toFixed(2));
+    g.closest("tr").hidden = !ringsOn();
     if ((all || document.activeElement !== g) && g.value !== sv) g.value = sv;
     m.firstChild.textContent = note3;
     m.hidden = !note3;
@@ -36236,13 +36237,20 @@
   function stepOf(c) {
     return c.step > 0 ? c.step : 5 * gridSet.step;
   }
+  function ringsOn() {
+    try {
+      return localStorage.getItem("atlas-circle-grid") === "on";
+    } catch (e) {
+      return false;
+    }
+  }
   function ringsOfC(c) {
     var s = stepOf(c), o = [];
     for (var k = -RINGS; k <= RINGS; k++) if (k && c.r + k * s >= s) o.push([c.r + k * s, k]);
     return o;
   }
   function ringPaint(cx, scr, z, tone) {
-    if (!active()) return;
+    if (!active() || !ringsOn()) return;
     list2().forEach(function(c0, k) {
       var sh = drag2 && drag2.as && drag2.as[c0.id] || drag && mv && shared.ringAs && shared.ringAs[c0.id], L0 = drag2 && drag2.k === k ? drag2.C : sh;
       var c = L0 ? { r: L0[2], step: c0.step } : c0, s = stepOf(c), m = 1, C = L0 ? scr(L0[0], L0[1]) : scr(c0.x, c0.y);
@@ -36311,7 +36319,7 @@
     d.crosses = [];
   }
   function ringSnap(d, e) {
-    if (!active() || !gridSet.snap || e.altKey || e.ctrlKey || d.n == null || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || snapAt >= 0) return;
+    if (!active() || !ringsOn() || !gridSet.snap || e.altKey || e.ctrlKey || d.n == null || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || snapAt >= 0) return;
     if (d.ringHold === "mirror" || d.ringHold === "gap") return;
     var L = list2(), k = ringOwner(d.n, L);
     if (k < 0) return;
@@ -36342,7 +36350,7 @@
     d.dy = Math.round((to[1] - base[1]) * 100) / 100;
   }
   function ringTidy() {
-    if (!active()) return null;
+    if (!active() || !ringsOn()) return null;
     var L = list2(), got = [], nb = ringNbs(), off2 = 0;
     if (!L.length) return null;
     nodes2.forEach(function(n, i) {
@@ -37574,6 +37582,12 @@
     ownClips.push({ out: clipOwn, del: remove, put: pasteOwn, why: function() {
       return noteSays("ring").refuse ? "Not pasted (this map takes no circle)." : null;
     } });
+    window.addEventListener("m2-circle-grid", function() {
+      if (active()) {
+        propsMark(list2(), true);
+        paint();
+      }
+    });
     window.addEventListener("pointerdown", down, true);
     window.addEventListener("pointerup", up, true);
     window.addEventListener("keydown", function(e) {

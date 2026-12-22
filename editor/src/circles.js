@@ -1097,6 +1097,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       if ((all || document.activeElement !== f) && f.value !== d) f.value = d;
       B.querySelector('#m2-ed-cmin').value = String(Math.round(2 * floorOf(c) * 100) / 100);
       var g = B.querySelector('#m2-ed-cstep'), sv = String(+stepOf(c).toFixed(2));
+      g.closest('tr').hidden = !ringsOn();   // the Ring step row only with the circle grid ticked
       if ((all || document.activeElement !== g) && g.value !== sv) g.value = sv;
       m.firstChild.textContent = note; m.hidden = !note;
     }
@@ -1549,9 +1550,10 @@ import { livePose, poseNodes, unshift } from './live.js';
     // the square grid. Decided by the lines at each drag; nothing is stored but the place and the step.
     var RINGS;   // set in __run1: how many rings on each side
     function stepOf(c) { return c.step > 0 ? c.step : 5 * gridSet.step; }
+    function ringsOn() { try { return localStorage.getItem('atlas-circle-grid') === 'on'; } catch (e) { return false; } }   // Settings, Editing, Circle grid: off by default
     function ringsOfC(c) { var s = stepOf(c), o = []; for (var k = -RINGS; k <= RINGS; k++) if (k && c.r + k * s >= s) o.push([c.r + k * s, k]); return o; }
     function ringPaint(cx, scr, z, tone) {
-      if (!active()) return;
+      if (!active() || !ringsOn()) return;
       list().forEach(function (c0, k) {
         var sh = (drag && drag.as && drag.as[c0.id]) || (nDrag && mv && shared.ringAs && shared.ringAs[c0.id]), L0 = drag && drag.k === k ? drag.C : sh;   // a circle dragged or carried: its rings where it is shown (as marks)
         var c = L0 ? { r: L0[2], step: c0.step } : c0, s = stepOf(c), m = 1, C = L0 ? scr(L0[0], L0[1]) : scr(c0.x, c0.y);
@@ -1584,7 +1586,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     function ringPre(d) { d.ringHold = null; d.ringC = null; }
     function clearGuides(d) { d.gx = d.gy = false; d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = []; }
     function ringSnap(d, e) {
-      if (!active() || !gridSet.snap || e.altKey || e.ctrlKey || d.n == null || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || snapAt >= 0) return;
+      if (!active() || !ringsOn() || !gridSet.snap || e.altKey || e.ctrlKey || d.n == null || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || snapAt >= 0) return;
       if (d.ringHold === 'mirror' || d.ringHold === 'gap') return;   // a mirror or an equal gap holding: that guide keeps it
       var L = list(), k = ringOwner(d.n, L);
       if (k < 0) return;
@@ -1605,7 +1607,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       d.dx = Math.round((to[0] - base[0]) * 100) / 100; d.dy = Math.round((to[1] - base[1]) * 100) / 100;
     }
     function ringTidy() {   // Snap map to grid: every partner of a circle kept off the square grid and put on its nearest ring
-      if (!active()) return null;
+      if (!active() || !ringsOn()) return null;
       var L = list(), got = [], nb = ringNbs(), off = 0;
       if (!L.length) return null;
       nodes2.forEach(function (n, i) { var k = ringOwner(i, L, nb); if (k < 0) return; var b = boxOf(i), q = onRing(L[k], [b[0] + b[2] / 2, b[1] + b[3] / 2]); if (!q) return; got.push({ id: n.id, k: k }); if (Math.hypot(q.at[0] - b[0] - b[2] / 2, q.at[1] - b[1] - b[3] / 2) > 0.01) off++; });   // every partner within the rings held off the square grid, those already on a ring too
@@ -2400,6 +2402,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     ownSels.push(function () { return sel >= 0 && active(); });   // the map's own block hidden while a circle is selected (create.js palShow)
     ownMenus.push(ownAt); ownCursors.push(cursor);
     ownClips.push({ out: clipOwn, del: remove, put: pasteOwn, why: function () { return noteSays('ring').refuse ? 'Not pasted (this map takes no circle).' : null; } });
+    window.addEventListener('m2-circle-grid', function () { if (active()) { propsMark(list(), true); paint(); } });   // Settings' Circle grid ticked or unticked: the Ring step row and the marks again
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('pointerup', up, true);
     window.addEventListener('keydown', function (e) {   // Delete or Backspace removes the selected circle, Esc lets it go

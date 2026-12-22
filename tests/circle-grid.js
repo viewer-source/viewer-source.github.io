@@ -13,10 +13,12 @@
 //      Cmd+Z takes the drop and then the step back;
 //   7. Snap map to grid: MTHFR, left off the rings with Alt, put on its nearer ring along its own radial line; MTR not;
 //      run again, MTHFR stays on its ring;
-//   8. Grid off: the grid's canvas, rings with it, hidden.
+//   8. Settings' Circle grid (Editing) unticked: no rings, MTHFR dropped between them keeps to the square grid, the
+//      circle's Properties without Ring step; ticked by hand at the start (unticked by default, Cmd+Z and Cmd+Shift+Z);
+//   9. Grid off: the grid's canvas, rings with it, hidden.
 // Nothing is saved (no token). No script error.
 //   node tests/circle-grid.js [base address] [viewer folder: its editor served in place of the page's] --data=<the site's data, cloned>
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os');
+var { chromium } = require('playwright'), cp = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
@@ -24,6 +26,20 @@ var dataArg = process.argv.find(function (a) { return /^--data=/.test(a); }), da
 if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.exit(2); }
 var bad = 0, ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
 var src = fs.readFileSync(path.join(data, 'maps/circle-folate-cycle.sbgn'), 'utf8');
+
+function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed since HEAD, each cut to its changed part and 80 characters round it (a long line holds Liquid the live page no longer has)
+  var d = cp.execFileSync('git', ['diff', '-U1', 'HEAD', '--', '_includes/atlas-app.html'], { cwd: dir, maxBuffer: 1 << 26 }).toString(), out = [];
+  d.split(/\n(?=@@ )/).slice(1).forEach(function (h) {
+    var o = [], n = [];
+    h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
+    var A = o.join('\n'), B = n.join('\n'), i = 0, j = 0;
+    while (i < A.length && A[i] === B[i]) i++;
+    while (j < A.length - i && A[A.length - 1 - j] === B[B.length - 1 - j]) j++;
+    var a = Math.max(0, i - 80), e = Math.min(j, 80);
+    out.push([A.slice(a, A.length - j + e), B.slice(a, B.length - j + e)]);
+  });
+  return out;
+}
 
 // 0. the record, without a window
 (function () {
@@ -54,8 +70,14 @@ var src = fs.readFileSync(path.join(data, 'maps/circle-folate-cycle.sbgn'), 'utf
   await ctx.addInitScript(function () { try { localStorage.setItem('atlas-drag-moves', 'off'); localStorage.setItem('atlas-edit-grid', JSON.stringify({ shown: true, snap: false, step: 8 })); } catch (e) {} });
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { d.dismiss(); });
-  if (local) {
-    var ed = require('./editor-now.js')(local);
+  if (local) {   // the editor bundled from the folder's sources, and the page's own changes since HEAD put into the live page
+    var ed = require('./editor-now.js')(local), hunks = pageHunks(local);
+    await page.route(function (u) { return u.href.split('#')[0].split('?')[0] === base.split('#')[0]; }, async function (r) {
+      var res = await r.fetch(), t = await res.text(), miss = 0;
+      hunks.forEach(function (h) { if (t.indexOf(h[0]) < 0) miss++; else t = t.replace(h[0], function () { return h[1]; }); });
+      if (miss) console.log('WRONG the page\'s changes did not apply to the live page (' + miss + ' of ' + hunks.length + ')');
+      r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
+    });
     await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); });
     await page.route('**/renderers/converter/*.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'renderers/converter', new URL(r.request().url()).pathname.split('/').pop()), 'utf8') }); });
   }
@@ -76,6 +98,31 @@ var src = fs.readFileSync(path.join(data, 'maps/circle-folate-cycle.sbgn'), 'utf
   var M = await where();
   if (!M) { console.log('WRONG no circle drawn', errs); await b.close(); process.exit(1); }
   var C = [M.x, M.y], R0 = M.c.r;
+  var ringPx = function () { return page.evaluate(function (q) {   // the grid canvas's ink on a ring one step (40) out and half a step out
+    var cv = document.querySelector('#m2-ed-gridcv'); if (!cv || cv.style.display === 'none') return null;
+    var r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d'), out = { ring: [], mid: [] };
+    for (var a = 0; a < 360; a += 5) {
+      [['ring', q.R + q.s], ['mid', q.R + q.s / 2]].forEach(function (w) {
+        var t = a * Math.PI / 180, x = Math.round((q.x + w[1] * q.z * Math.cos(t) - r.left) * k), y = Math.round((q.y + w[1] * q.z * Math.sin(t) - r.top) * k);
+        var d = c.getImageData(x - 1, y - 1, 3, 3).data, m = 0; for (var j = 3; j < d.length; j += 4) m = Math.max(m, d[j]);
+        out[w[0]].push(m);
+      });
+    }
+    return out;
+  }, { x: M.x, y: M.y, R: R0, s: 40, z: M.s }); };
+  var cgrid = async function () { await page.evaluate(function () { document.getElementById('m2-set-cgrid').click(); }); await settle(page, 600); };   // Settings, Editing, Circle grid
+  var cgridOn = function () { return page.evaluate(function () { return document.getElementById('m2-set-cgrid').checked && localStorage.getItem('atlas-circle-grid') === 'on'; }); };
+  // 0. Settings' Circle grid: unticked by default, no rings; ticked, Cmd+Z unticks it and Cmd+Shift+Z ticks it again
+  var mn = function (A) { return A.reduce(function (s, v) { return s + v; }, 0) / A.length; }, px0 = await ringPx();
+  ok('0. Circle grid unticked in Settings by default', !(await cgridOn()) && !(await page.evaluate(function () { return document.getElementById('m2-set-cgrid').checked; })));
+  var hit0 = px0 ? px0.ring.filter(function (v) { return v > 0; }).length / px0.ring.length : 1;
+  ok('0. unticked: no ring drawn, ink one step out only where the square grid crosses (' + (100 * hit0).toFixed(0) + ' % of the points)', px0 && hit0 < 0.9, JSON.stringify(px0));
+  await cgrid();
+  ok('0. Circle grid ticked: kept in the browser', await cgridOn());
+  await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await settle(page, 600);
+  ok('0. Cmd+Z: Circle grid unticked again', !(await cgridOn()));
+  await page.keyboard.press('Control+Shift+z'); await settle(page, 600);
+  ok('0. Cmd+Shift+Z: ticked again', await cgridOn());
   var scr = function (p) { return [M.x + (p[0] - M.c.x) * M.s, M.y + (p[1] - M.c.y) * M.s]; };
   var edText = function () { return page.evaluate(function () { return window.m2EditNow().ed; }); };
   var mapC = async function (id) { var t = await edText(), m = new RegExp('<glyph id="' + id + '"[^>]*>(?:(?!</glyph>)[\\s\\S])*?<bbox x="([-\\d.]+)" y="([-\\d.]+)" w="([-\\d.]+)" h="([-\\d.]+)"').exec(t); return [+m[1] + m[3] / 2, +m[2] + m[4] / 2]; };   // a node's box centre in map units
@@ -99,20 +146,10 @@ var src = fs.readFileSync(path.join(data, 'maps/circle-folate-cycle.sbgn'), 'utf
   var near = function (v, w, tol) { return Math.abs(v - w) <= (tol || 0.6); };
 
   // 1. the rings on the grid's canvas
-  var px = await page.evaluate(function (q) {
-    var cv = document.querySelector('#m2-ed-gridcv'); if (!cv || cv.style.display === 'none') return null;
-    var r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d'), out = { ring: [], mid: [] };
-    for (var a = 0; a < 360; a += 5) {
-      [['ring', q.R + q.s], ['mid', q.R + q.s / 2]].forEach(function (w) {
-        var t = a * Math.PI / 180, x = Math.round((q.x + w[1] * q.z * Math.cos(t) - r.left) * k), y = Math.round((q.y + w[1] * q.z * Math.sin(t) - r.top) * k);
-        var d = c.getImageData(x - 1, y - 1, 3, 3).data, m = 0; for (var j = 3; j < d.length; j += 4) m = Math.max(m, d[j]);
-        out[w[0]].push(m);
-      });
-    }
-    return out;
-  }, { x: M.x, y: M.y, R: R0, s: 40, z: M.s });
+  var px = await ringPx();
   var hit = function (A) { return A.filter(function (v) { return v > 0; }).length / A.length; }, mean = function (A) { return A.reduce(function (s, v) { return s + v; }, 0) / A.length; };
   ok('1. a ring drawn one step (40) from the circle, all round (' + (px ? (100 * hit(px.ring)).toFixed(0) : '-') + ' % of the points)', px && hit(px.ring) >= 0.95, JSON.stringify(px));
+  ok('1. more ink one step out than with Circle grid unticked (' + (px && px0 ? mean(px.ring).toFixed(1) + ' against ' + mean(px0.ring).toFixed(1) : '-') + ')', px && px0 && mean(px.ring) > 1.2 * mean(px0.ring));
   ok('1. half a step out, only where the square grid crosses (' + (px ? mean(px.mid).toFixed(1) + ' against ' + mean(px.ring).toFixed(1) : '-') + ')', px && mean(px.mid) < 0.75 * mean(px.ring));
 
   await page.click('#m2-ed-snap'); await settle(page, 300);
@@ -170,10 +207,23 @@ var src = fs.readFileSync(path.join(data, 'maps/circle-folate-cycle.sbgn'), 'utf
   await page.click('#m2-ed-tidy-grid'); await settle(page, 3000);
   var d7c = await dist('mthfr');
   ok('7. Snap map to grid again: MTHFR stays on its ring (' + d7c.toFixed(2) + ')', near(d7c, R0 + 40), d7c);
-  // 8. Grid off
+  // 8. Circle grid unticked: MTHFR dropped between the rings keeps to the square grid, the Ring step row hidden
+  await cgrid();
+  ok('8. Circle grid unticked', !(await cgridOn()));
+  await drag('mthfr', function () { return at(a0, R0 + 52); });
+  var d8 = await dist('mthfr');
+  ok('8. unticked: MTHFR on no ring, near where dropped (' + d8.toFixed(2) + ')', !near(d8, R0 + 40, 1) && Math.abs(d8 - R0 - 52) < 6, d8);
+  await page.keyboard.press('Escape'); await settle(page, 300);
+  var mid8 = await page.evaluate(function () { var q = document.querySelector('#m2-img [data-e="r0"] path'), p = q.getPointAtLength(q.getTotalLength() / 2), m = q.getScreenCTM(); return [m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f]; });
+  await page.mouse.click(mid8[0], mid8[1]); await settle(page, 800);
+  var row8 = await page.evaluate(function () { var f = document.querySelector('#m2-ed-cdiam'), g = document.querySelector('#m2-ed-cstep'); return [!!f && f.getBoundingClientRect().height > 0, !!g && g.getBoundingClientRect().height > 0]; });
+  ok('8. unticked: the circle\'s Properties without Ring step', row8[0] && !row8[1], JSON.stringify(row8));
+  await page.keyboard.press('Escape'); await settle(page, 300);
+  await cgrid();
+  // 9. Grid off
   await page.click('#m2-ed-grid'); await settle(page, 500);
   var hid = await page.evaluate(function () { var cv = document.querySelector('#m2-ed-gridcv'); return !cv || cv.style.display === 'none'; });
-  ok('8. Grid off: the grid and its rings hidden', hid);
+  ok('9. Grid off: the grid and its rings hidden', hid);
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');

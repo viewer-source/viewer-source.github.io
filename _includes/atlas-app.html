@@ -2304,6 +2304,28 @@ page, so its styles keep the base they were made on).
     gestRow();
   }
   document.getElementById('m2-set-grab').addEventListener('change', function () { setGrab(!this.checked); });
+  // Circle grid (Editing): rings round each circle, off by default while new; read by the editor (circles.js ringsOn)
+  // from the same key. The grid painted again and the circle's Properties shown again (the Ring step row with it)
+  var CGRID_KEY = 'atlas-circle-grid';
+  function cgridOn() { try { return localStorage.getItem(CGRID_KEY) === 'on'; } catch (e) { return false; } }
+  (function () {   // its row after Complexes' padding, under its own heading
+    var at = document.getElementById('m2-set-pad-cx').closest('label'), h = document.createElement('p'), l = document.createElement('label');
+    h.className = 'm2-set-padk'; h.textContent = 'Circles';
+    l.className = 'm2-set-tick';
+    l.title = "Ticked, rings are drawn round each circle with the grid, at the circle's Ring step, and with Snap on a node joined only to a circle's members goes to the nearest ring. Unticked, the default while it is new: no rings, the square grid only";
+    l.innerHTML = '<input type="checkbox" id="m2-set-cgrid"><span>Circle grid</span>';
+    at.after(h, l);
+  })();
+  function cgridRow() { document.getElementById('m2-set-cgrid').checked = cgridOn(); }
+  function setCgrid(v) {
+    setDid(setCgrid, cgridOn(), v);
+    try { if (v) localStorage.setItem(CGRID_KEY, 'on'); else localStorage.removeItem(CGRID_KEY); } catch (e) {}
+    cgridRow();
+    if (window.m2Grid) window.m2Grid();
+    window.dispatchEvent(new Event('m2-circle-grid'));
+  }
+  cgridRow();
+  document.getElementById('m2-set-cgrid').addEventListener('change', function () { setCgrid(this.checked); });
   // Source: the list made again from the site's list, the map on screen drawn from the other source where it is
   function sourceRow() { var sb = document.querySelector('.m2-set-source'); if (sb) sb.style.display = current && current.sbgn ? '' : 'none'; }
   function setSource(v) {
