@@ -1553,18 +1553,19 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (gp) { d.marks = (d.marks || []).concat(gp.marks); d.ext = (d.ext || []).concat(gp.ext); }
     }
     // ---- the circle grid (book/circle-grid-looks.html): rings round a circle at its ring
-    // step from it, RINGS on each side (inside only while a ring's radius is a step or more), drawn behind the drawing in
+    // step from it, out to REACH on each side (inside only while a ring's radius is a step or more), drawn behind the drawing in
     // the square grid's tones (every second ring stronger, as the grid's lines) whenever the grid is shown; Grid off hides
-    // them with it. The step is the circle's own (Ring step in its Properties, kept with the circle in the file), else five
-    // steps of Grid size. A node whose every line goes to a member of one circle (an enzyme, a side molecule), not a member
+    // them with it. The step is the circle's own (Ring step in its Properties, kept with the circle in the file), else two steps
+    // of Grid size (a whole number of its steps, so where a ring meets the grid's points it meets them exactly). A node whose every line goes to a member of one circle (an enzyme, a side molecule), not a member
     // itself, follows that circle's rings: dragged with Snap on, its centre at the nearest ring (never the rail itself),
     // where the radial guide holds at their crossing, where a level or upright guide holds at theirs; Snap map to grid puts it
     // on the nearest ring along its own radial line. A node with any line off the circle, or past the outermost ring, follows
     // the square grid. Decided by the lines at each drag; nothing is stored but the place and the step.
-    var RINGS;   // set in __run1: how many rings on each side
-    function stepOf(c) { return c.step > 0 ? c.step : 5 * gridSet.step; }
+    var REACH;   // set in __run1: how far the rings go on each side, in steps of Grid size
+    function stepOf(c) { return c.step > 0 ? c.step : 2 * gridSet.step; }
+    function ringsN(s) { return Math.max(1, Math.round(REACH * gridSet.step / s)); }   // rings on each side: as many as reach REACH
     function ringsOn() { try { return localStorage.getItem('atlas-circle-grid') === 'on'; } catch (e) { return false; } }   // Settings, Editing, Circle grid: off by default
-    function ringsOfC(c) { var s = stepOf(c), o = []; for (var k = -RINGS; k <= RINGS; k++) if (k && c.r + k * s >= s) o.push([c.r + k * s, k]); return o; }
+    function ringsOfC(c) { var s = stepOf(c), n = ringsN(s), o = []; for (var k = -n; k <= n; k++) if (k && c.r + k * s >= s) o.push([c.r + k * s, k]); return o; }
     function ringPaint(cx, scr, z, tone) {
       if (!active() || !ringsOn()) return;
       list().forEach(function (c0, k) {
@@ -1592,7 +1593,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       var s = stepOf(c), l = Math.hypot(p[0] - c.x, p[1] - c.y), k = Math.round((l - c.r) / s);
       if (l < 1e-6) return null;
       if (!k) k = l >= c.r ? 1 : -1;
-      if (Math.abs(k) > RINGS || c.r + k * s < s) return null;
+      if (Math.abs(k) > ringsN(s) || c.r + k * s < s) return null;
       var R = c.r + k * s;
       return { R: R, at: [c.x + (p[0] - c.x) / l * R, c.y + (p[1] - c.y) / l * R] };
     }
@@ -2406,7 +2407,7 @@ import { livePose, poseNodes, unshift } from './live.js';
 
     function __run1() {
     THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; ARROW = 11; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
-    RINGS = 5; PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
+    REACH = 25; PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
     escFor = false; lit = null; fgMemo = null; sel = -1; hov = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; carry = []; jslide = null; depMemo = null; cpose = null; kKey = null; kRun = null; antMemo = [null, null]; antKeep = new Map(); antKeepOf = null; ownKey = null; ownSet = new Map(); blk = null; note = '';
     paintFix.push(marks); snapFix.push(snap); snapFix.push(ringPre); snapFix.push(radial); snapFix.push(ringSnap); gridFix.push(ringPaint); tidyFix.push(ringTidy); bendGuideFix.push(radialKeys); moveFix.push(dropped); livePose.push(slidePose); livePose.push(circPose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep); madeFix.push(taken);
     bendLocks.push(function (id) { return owned().has(id); });

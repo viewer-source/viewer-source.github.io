@@ -36215,9 +36215,12 @@
       d.ext = (d.ext || []).concat(gp.ext);
     }
   }
-  var RINGS;
+  var REACH;
   function stepOf(c) {
-    return c.step > 0 ? c.step : 5 * gridSet.step;
+    return c.step > 0 ? c.step : 2 * gridSet.step;
+  }
+  function ringsN(s) {
+    return Math.max(1, Math.round(REACH * gridSet.step / s));
   }
   function ringsOn() {
     try {
@@ -36227,8 +36230,8 @@
     }
   }
   function ringsOfC(c) {
-    var s = stepOf(c), o = [];
-    for (var k = -RINGS; k <= RINGS; k++) if (k && c.r + k * s >= s) o.push([c.r + k * s, k]);
+    var s = stepOf(c), n = ringsN(s), o = [];
+    for (var k = -n; k <= n; k++) if (k && c.r + k * s >= s) o.push([c.r + k * s, k]);
     return o;
   }
   function ringPaint(cx, scr, z, tone) {
@@ -36284,7 +36287,7 @@
     var s = stepOf(c), l = Math.hypot(p[0] - c.x, p[1] - c.y), k = Math.round((l - c.r) / s);
     if (l < 1e-6) return null;
     if (!k) k = l >= c.r ? 1 : -1;
-    if (Math.abs(k) > RINGS || c.r + k * s < s) return null;
+    if (Math.abs(k) > ringsN(s) || c.r + k * s < s) return null;
     var R = c.r + k * s;
     return { R, at: [c.x + (p[0] - c.x) / l * R, c.y + (p[1] - c.y) / l * R] };
   }
@@ -37502,7 +37505,7 @@
     ANT = 10;
     ARROW = 11;
     RING_FOLLOW = Math.PI / 12;
-    RINGS = 5;
+    REACH = 25;
     PLACES3 = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
     OFF = Math.PI / 720;
     escFor = false;
