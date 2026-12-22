@@ -22,9 +22,9 @@ ok('page, a closed page: IDs off', page('true', 'tests') === false);
 var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mapids-'));
 var build = function (cfg) {
   fs.writeFileSync(path.join(dir, '_config.yml'), 'name: Test\n' + cfg);
-  var py = 'import sys, importlib.util; s = importlib.util.spec_from_file_location("b", sys.argv[1]); b = importlib.util.module_from_spec(s); s.loader.exec_module(b); b.ROOT = sys.argv[2]; ' +
+  var py = 'import sys, importlib.util; sys.path.insert(0, sys.argv[3]); s = importlib.util.spec_from_file_location("b", sys.argv[1]); b = importlib.util.module_from_spec(s); s.loader.exec_module(b); b.ROOT = sys.argv[2]; ' +
     'print("on" if not (b.config_is("map_ids", "no") or b.config_is("map_ids", "false")) else "off")';
-  return cp.execFileSync('python3', ['-c', py, path.join(V, 'build.py'), dir], { encoding: 'utf8' }).trim().split('\n').pop();
+  return cp.execFileSync('python3', ['-c', py, path.join(V, 'build.py'), dir, V], { encoding: 'utf8', cwd: V }).trim().split('\n').pop();
 };
 var src = fs.readFileSync(path.join(V, 'build.py'), 'utf8');
 ok('the build counts maps with no ID unless map_ids: no', /if not \(config_is\('map_ids', 'no'\) or config_is\('map_ids', 'false'\)\):/.test(src));
