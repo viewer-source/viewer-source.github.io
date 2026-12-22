@@ -18,7 +18,10 @@
 //   with its members.
 // A break is printed with the map, the seed's run number and the selection, to be kept as a scenario file.
 // Nothing is saved (no token). No script error.
-//   node tests/circle-random.js [base address] [viewer folder] --data=<clone of the site's data repository> [--runs=200] [--seed=6] [--only=<map>]
+// The list's run (browser-list.tsv) is a short one, within the runner's 10 minutes: --runs=20 --per=5, five on each map (3 minutes here); the
+// whole pass (200, about 3 to 4 hours) by hand at a block's end. The break the whole pass found at its try 377 is kept as a
+// fixed case, circle-joints.js part 3.
+//   node tests/circle-random.js [base address] [viewer folder] --data=<clone of the site's data repository> [--runs=200] [--per=12] [--seed=6] [--only=<map>]
 var { chromium } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
@@ -28,7 +31,7 @@ var data = opt('data', ''), DIR = path.join(data, 'test-maps', 'circles-forgivin
 if (!data) throw new Error('give --data=<clone of the site\'s data repository> (its scenario maps)');
 var RUNS = +opt('runs', 200), SEED = +opt('seed', 6), only = opt('only', '');
 var MAPS = ['random-proposal-citric-acid-cycle', 'random-proposal-urea-cycle', 'random-circle-folate-cycle', 'random-circle-glucose-metabolism'];
-var PER = 12, TOL = 2;   // 12 Make a circle runs on one copy before the next map is opened
+var PER = +opt('per', 12), TOL = 2;   // 12 Make a circle runs on one copy before the next map is opened (--per: fewer, so a short run reaches every map)
 var rnd = (function (a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })(SEED);
 var pick = function (a) { return a[Math.floor(rnd() * a.length)]; };
 (async function () {
