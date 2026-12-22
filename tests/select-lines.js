@@ -1,7 +1,7 @@
 // Select all of this kind and Select all lines on a line's right-click (editor/src/create.js m2EditNodeItems,
 // selectLines; F.lineKind of each format), then the lines selected changed together. SBGN-ML (HIF targets, an Activity
 // Flow map): the two items above Delete; every arc of the class clicked; every arc; a second right click on one of them,
-// Make bends rounded: every arc with bend points rounded in one undo step; Properties' Bends set to Curved the same way.
+// Make bends rounded (or sharp, when they are rounded): every arc with bend points rounded (sharp) in one undo step; Properties' Bends set to Curved the same way.
 // A map with a circle, whose own lines keep their bends: Properties still offers Bends for the others. CellDesigner: a
 // modifier's type; every line, a gate's inputs among them, with Line width still offered. GraphML: the arrowheads.
 // Nothing is saved (no token). No script error.
@@ -76,11 +76,13 @@ if (!data) { console.log('give --data=<clone of the site\'s data repository>'); 
   ok('SBGN-ML: Select all lines selects all ' + ids.length, same(await sel(), ids));
   ok('SBGN-ML: selecting changes nothing in the file', (await now()) === t0);
   var rounded = function (t) { return (t.match(/<(?:\w+:)?arc\b[\s\S]*?<\/(?:\w+:)?arc>/g) || []).filter(function (a) { return /rounded="true"/.test(a); }).map(function (a) { return /\bid="([^"]+)"/.exec(a)[1]; }); };
+  // the map is in the site's maps, edited on the site: its bends taken as they are (rounded: Make bends sharp offered)
+  var r0 = rounded(t0), was = bent.every(function (i) { return r0.indexOf(i) >= 0; }), item = was ? 'Make bends sharp' : 'Make bends rounded';
   m = await menuOn(i0);
-  ok('SBGN-ML: a right click on one of them keeps them selected, Make bends rounded offered', !!m && m.indexOf('Make bends rounded') >= 0 && same(await sel(), ids), JSON.stringify(m));
-  await choose('Make bends rounded');
+  ok('SBGN-ML: a right click on one of them keeps them selected, ' + item + ' offered', !!m && m.indexOf(item) >= 0 && same(await sel(), ids), JSON.stringify(m));
+  await choose(item);
   var r = rounded(await now());
-  ok('SBGN-ML: every line with bend points rounded', bent.every(function (i) { return r.indexOf(i) >= 0; }), r.length + ' of ' + bent.length);
+  ok('SBGN-ML: every line with bend points ' + (was ? 'sharp' : 'rounded'), bent.every(function (i) { return (r.indexOf(i) >= 0) !== was; }), r.length + ' of ' + bent.length + ' rounded');
   ok('SBGN-ML: all lines still selected', same(await sel(), ids));
   await undo(); ok('SBGN-ML: one undo, the file as it was', (await now()) === t0);
   await clear(); await menuOn(i0); await choose('Select all lines');
