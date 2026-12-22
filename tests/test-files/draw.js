@@ -61,6 +61,19 @@ function cdDrawing(t) {
   while ((m = al.exec(t))) if (!ids.has(m[1])) return false;
   return true;
 }
+// a GraphML map as the Edit window opens it (editor/src/graphml.js open, its master): a line at a complex's member
+// joined to the complex (sbgn_edit membersOut, said to the person), a circle of Make a circle checked against the file
+// (graphmlCirclesCheck: its members found again when another tool renumbered them, one that no longer fits dropped),
+// its turned processes turned back (roundForm)
+var SE;
+function opening(t) {
+  SE = SE || require(path.join(VIEWER, 'renderers', 'converter', 'sbgn_edit.js'));
+  var o = { DOMParser: DP }, t1 = t;
+  try { var mo = SE.membersOut(t, o); if (mo && mo.said.length) t1 = mo.text; } catch (e) {}
+  try { t1 = SE.graphmlCirclesCheck(t1, null, o); } catch (e) {}
+  try { t1 = SE.roundForm(t1, { beadEnds: 'outline', DOMParser: DP }); } catch (e) {}
+  return t1;
+}
 function tags(s) { return (s || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean); }
 
 // one file drawn, as the editor opens it: { svg, problems } or { error, refusal } (refusal: the editor's or a reader's
@@ -73,6 +86,10 @@ async function drawing(R, file, format, tmp, groups, editorLook) {
   if (/\.gz$/i.test(file)) { file = base + '-' + path.basename(file).replace(/\.gz$/i, ''); fs.writeFileSync(file, text); }
   if (k === 'yed' && RF.noLayout(text)) return { error: RF.noLayout(text), refusal: true, text: text };
   var src = file;
+  if (editorLook && k === 'yed') {   // what the Edit window's opening does to a GraphML map first (editor/src/graphml.js open)
+    var t1 = opening(text);
+    if (t1 !== text) { src = base + '-opened.graphml'; fs.writeFileSync(src, t1); }
+  }
   if (k === 'sbgnml' || k === 'sbml') {
     var g = await R.ask({ kind: k, src: file });
     // the reader's own refusal, in the editor's words for an SBGN-ML file (refusals.js sbgnml, as sbgn.js says it)

@@ -44,13 +44,23 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
       var m = new URL(r.request().url()).pathname.match(/\/renderers\/(.+)$/), fp = path.join(here, 'renderers', m[1]);
       if (fs.existsSync(fp)) r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(fp, 'utf8') }); else r.continue();
     });
-    await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
-      var res = await r.fetch(), t = await res.text(), miss = 0;
+  }
+  // the page itself: the viewer's changes when local; Layout editing (part 7) as an include with edit="layout" renders
+  // it, the editor's ceiling, as the root page writes its level key 'full' at load and the key alone cannot set it
+  var layoutCap = false;
+  await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
+    var res = await r.fetch(), t = await res.text(), miss = 0;
+    if (local) {
       hunks.forEach(function (h) { if (t.indexOf(h[0]) < 0) miss++; else t = t.replace(h[0], function () { return h[1]; }); });
       if (miss) console.log('WRONG the viewer\'s changes did not apply to the page (' + miss + ' of ' + hunks.length + ')');
-      r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
-    });
-  }
+    }
+    if (layoutCap) {
+      var cap = t.replace("var EDIT_CAP = 'full';", "var EDIT_CAP = 'layout';");
+      if (cap === t) console.log('WRONG no EDIT_CAP in the page: Layout editing cannot be set');
+      t = cap;
+    }
+    r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
+  });
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   var edit = async function () {
@@ -209,7 +219,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
   }
   // 7. Layout editing
   if (pid) {
-    await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'layout'); });
+    layoutCap = true;
     await page.reload({ waitUntil: 'load' }); await edit();
     var tl = await text(), pl = await centre(pid);
     var mlay = await menu(pl);

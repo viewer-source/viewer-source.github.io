@@ -31,8 +31,9 @@ var CAMKII_AF = forge(data, 'test-maps/test-set/test-maps/sbgn-ml/af/sbgn-websit
   var ids = function (sel) { return page.$$eval('#m2-img [' + sel + ']', function (l, sel) { return Array.from(new Set(l.map(function (x) { return x.getAttribute(sel); }))); }, sel); };
   var centre = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); };
   // a point on a line's path at a fraction of its length, in the window
-  var onLine = function (id, f) { return page.$eval('#m2-img [data-e="' + id + '"]', function (g, f) {
-    var p = /^(path|polyline|line)$/.test(g.tagName) ? g : g.querySelector('path, polyline, line'); if (!p) return null;
+  // (a CellDesigner line has two groups of its id, its halo's first, empty when it has none: the one holding its path)
+  var onLine = function (id, f) { return page.$$eval('#m2-img [data-e="' + id + '"]', function (gs, f) {
+    var p = null; gs.some(function (g) { p = /^(path|polyline|line)$/.test(g.tagName) ? g : g.querySelector('path, polyline, line'); return !!p; }); if (!p) return null;
     var L = p.getTotalLength(), q = p.getPointAtLength(L * f), m = p.getScreenCTM(); return [m.a * q.x + m.c * q.y + m.e, m.b * q.x + m.d * q.y + m.f]; }, f); };
   var count = function (tag) { return page.evaluate(function (tag) { var n = window.m2EditNow(); return n ? new DOMParser().parseFromString(n.text, 'application/xml').getElementsByTagName(tag).length : -1; }, tag); };
   var propsHidden = function () { return page.evaluate(function () { var m = document.querySelector('#m2-editwin .m2-ed-pmap'); return !m || !m.offsetParent; }); };

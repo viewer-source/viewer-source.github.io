@@ -79,7 +79,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var row = function (id, binned) { return page.$('#m2-list .m2-map' + (binned ? '.m2-binned' : ':not(.m2-binned)') + '[data-id="' + id + '"]').then(function (x) { return !!x; }); };
   var said = function () { return page.evaluate(function () { return (window.m2Messages ? window.m2Messages.list() : []).map(function (e) { return e.text; }).join(' / '); }); };   // every message, wherever shown (msgs.js)
 
-  // 1.
+  // 1. (the list's rows come in as GitHub's listing answers: waited for, not read at once)
+  await page.waitForSelector('#m2-list .m2-map[data-id="bare-one"]', { state: 'attached', timeout: 20000 }).catch(function () {});
   ok('1. the file with no page in the list', await row('bare-one'));
   // 2.
   var x = await page.$('#m2-list .m2-map[data-id="bare-one"]'); await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300);

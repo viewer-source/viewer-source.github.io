@@ -27,7 +27,9 @@ async function open(b, map, id, zoom) {
   await settle(p, 1500);
   return p;
 }
-function box(p, id) { return p.evaluate(function (id) { var q = document.querySelector('[data-n="' + id + '"]').getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom].map(Math.round); }, id); }
+// a box on screen to a hundredth of a pixel: at a small zoom one unit of the map is under a pixel, so a whole-pixel box
+// reads a member kept crossing by one unit as touching
+function box(p, id) { return p.evaluate(function (id) { var q = document.querySelector('[data-n="' + id + '"]').getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom].map(function (v) { return Math.round(v * 100) / 100; }); }, id); }
 // press: where on the box, as fractions of its width and height (a complex's empty corner, not a member); the first drag
 // of a page clicks first to select (a second click on what is selected would deselect it)
 async function drag(p, id, dy, o) {
@@ -79,7 +81,9 @@ var OUT = [   // name, map, member, compartment, zoom, where to press, put on th
   for (var c of OUT) {   // dragged outward by its height and a half: the border follows its centre, or its edge
     var N = c[2], C = c[3], up = c[7] === 'up';
     var p = await open(b, c[1], N, c[4]);
-    if (c[6]) { var n = await box(p, N), k = await box(p, C); await drag(p, N, (c[6] === 'bottom' ? k[3] : k[1]) - n[1] - (n[3] - n[1]) / 2, { at: c[5], shift: true }); }
+    // put on the border with its centre 2 px inside, so the drag starts with the centre in (the rule then keeps it one unit
+    // inside), never a fraction of a unit out by the drag's own rounding (an edge member started further out stays as far out)
+    if (c[6]) { var n = await box(p, N), k = await box(p, C); await drag(p, N, (c[6] === 'bottom' ? k[3] - 2 : k[1] + 2) - n[1] - (n[3] - n[1]) / 2, { at: c[5], shift: true }); }
     var n0 = await box(p, N), c0 = await box(p, C), h = n0[3] - n0[1];
     t(c, 'starts crossing', cross(n0, c0), [n0, c0]);
     await drag(p, N, (up ? -1 : 1) * h * 1.5, { at: c[5] });
