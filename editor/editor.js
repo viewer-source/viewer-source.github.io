@@ -17388,6 +17388,7 @@
       if (e.key !== "Delete" && e.key !== "Backspace" || e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) && !(bare2 && listLast)) return;
       if (naming || document.querySelector(".m2-cx")) return;
       if (V.grid.classList.contains("m2-editing") && (shared.selN.length || shared.selP.length || shared.selE.length || shared.svSel || shared.cdBgOn && shared.cdBgOn())) return;
+      if (!V.grid.classList.contains("m2-editing") && V.mapSelected && V.mapSelected()) return;
       if (e.target.closest && e.target.closest("input, select, textarea, [contenteditable]")) return;
       var list3 = document.getElementById("m2-list"), m = V.chosen && V.byId[V.chosen.id], sel2 = V.picked();
       var bs = (sel2.length > 1 || sel2.length === 1 && (!m || sel2[0] !== m.id) ? sel2.map(function(id) {

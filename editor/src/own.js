@@ -3425,6 +3425,7 @@ import Places from '../../places.js';
       if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.defaultPrevented || e.altKey || e.shiftKey || (!(e.ctrlKey || e.metaKey) && !(bare && listLast))) return;
       if (naming || document.querySelector('.m2-cx')) return;
       if (V.grid.classList.contains('m2-editing') && (shared.selN.length || shared.selP.length || shared.selE.length || shared.svSel || (shared.cdBgOn && shared.cdBgOn()))) return;   // something selected on the map: the key is not for the whole map (Esc first)
+      if (!V.grid.classList.contains('m2-editing') && V.mapSelected && V.mapSelected()) return;   // view mode, an area, an item or a line selected on the map: the key is not for the whole map
       if (e.target.closest && e.target.closest('input, select, textarea, [contenteditable]')) return;
       var list = document.getElementById('m2-list'), m = V.chosen && V.byId[V.chosen.id], sel = V.picked();
       var bs = (sel.length > 1 || (sel.length === 1 && (!m || sel[0] !== m.id)) ? sel.map(function (id) { return V.byId[id]; }) : [m]).filter(Boolean);
