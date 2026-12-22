@@ -113,5 +113,30 @@ if (zips) {
   var hid = fs.readFileSync(Z + 'HIDmap_v14/overview.xml', 'utf8');
   ok('HIDmap overview: its background read', mk.backgrounds(hid).length === 1);
 }
+// overlapping backgrounds: the one the editor takes as topmost (bgStack: a click, the Background rows' first) is the
+// one the drawing paints last: the highest Z-Index on top, of one Z-Index the first in the file
+(function () {
+  var t = own, add = function (name, z) {
+    var r = mk.background(t, name, [0, 0, 200, 200]); t = r.text;
+    if (z !== -1) { var xs = t.split('Glyph: ' + name + '\nZ-Index: -1'); t = xs.join('Glyph: ' + name + (z == null ? '' : '\nZ-Index: ' + z)); }
+  };
+  [[['glyphs/a.png', -1], ['glyphs/b.png', -1], ['glyphs/c.png', -3]], [['glyphs/a.png', null], ['glyphs/b.png', 2], ['glyphs/c.png', -1]], [['glyphs/a.png', 0], ['glyphs/b.png', 0]]].forEach(function (set, k) {
+    t = own; set.forEach(function (q) { add(q[0], q[1]); });
+    var drawn = (draw(t).match(/<(?:image|use) href="(?:data:|#)[^"]*"/g) || []).map(function (h) { return /glyphs\/\w+\.png/.exec(h) || [h]; }).map(function (m) { return m[0]; });
+    var top = mk.bgStack(mk.backgrounds(t))[0];
+    ok('overlapping backgrounds ' + (k + 1) + ': the topmost the editor takes is the one drawn last', top && top.name === drawn[drawn.length - 1], (top && top.name) + ' against drawn ' + drawn.join(' '));
+  });
+})();
+// a picture put on notes whose image line runs into other words through a tag (<p>Glyph: ...</p><p>words</p>, a
+// <br/>): written so the drawing finds it, the person's words kept
+(function () {
+  var u = mk.species(mk.empty({ W: 400, H: 300 }), { cls: 'PROTEIN', name: 'PKA', box: [60, 60] }), id = u.alias, t0 = u.text;
+  var sid = /\sspecies="([^"]*)"/.exec(new RegExp('<celldesigner:speciesAlias [^>]*id="' + id + '"[^>]*>').exec(t0)[0])[1];
+  [['<p>Glyph: glyphs/a.png</p><p>words</p>', 'another picture before'], ['<p>Glyph: glyphs/x.png</p><p>words</p>', 'the same picture'], ['Glyph: glyphs/a.png<br/>words', 'a line break tag']].forEach(function (c) {
+    var t = t0.replace(new RegExp('(<species [^>]*id="' + sid + '"[^>]*>)'), '$1\n<notes><html xmlns="http://www.w3.org/1999/xhtml"><body>' + c[0] + '</body></html></notes>');
+    var r = mk.picture(t, id, 'glyphs/x.png'), w = typeof r === 'string' ? r : r.text;
+    ok('a picture on notes with words after its line (' + c[1] + '): drawn, the words kept', draw(w).indexOf('glyphs/x.png') >= 0 && w.indexOf('words') >= 0);
+  });
+})();
 console.log(bad ? bad + ' of ' + n + ' WRONG' : 'all ' + n + ' ok');
 process.exit(bad ? 1 : 0);

@@ -1719,8 +1719,12 @@
     }
     var seg = t.slice(n[0], n[1]), g = GLYPH.exec(seg);
     if (g && name) {   // replaced: the name alone, its other lines kept
-      var a = n[0] + g.index + g[0].indexOf(g[1]);
-      return unesc(g[1]) === name ? t : put(t, a, a + g[1].length, py.escape(name));
+      var a = n[0] + g.index + g[0].indexOf(g[1]), e = a + g[1].length;
+      // the line ends at a tag with words after it and no line break between (<p>Glyph: x.png</p><p>words</p>): the
+      // drawing reads the notes' text, where the name runs into the words and names no picture; a line end after the name
+      var joined = /^[ \t]*(?:<[^>]*>)+[^\s<]/.test(t.slice(e, n[1]));
+      if (unesc(g[1]) === name && !joined) return t;
+      return put(t, a, e, py.escape(name) + (joined ? '\n' : ''));
     }
     var b = /(<(?:\w+:)?body\b[^>]*?)(\/?)>/.exec(seg);
     if (!name) {
@@ -1735,16 +1739,21 @@
     if (b) { var at0 = n[0] + b.index + b[0].length, own = /^(?:[ \t]*(?:Z-Index|SemanticZoomLevelTransparency):[^\r\n<]*\r?\n)*/.exec(t.slice(at0))[0]; at0 += own.length; return put(t, at0, at0, line); }   // after MINERVA lines the element has of its own, so taking the picture off leaves them
     return put(t, n[1] - 8, n[1] - 8, NOTES0.slice(8) + line + NOTES1.slice(0, -8));   // notes with no body: a body of its own after what is there
   }
-  // backgrounds: the layer texts whose notes name a picture, in the file's order: [{ n, name, box }]; n counts every
-  // layer text of the file, so a background keeps its number while others are added after it
+  // backgrounds: the layer texts whose notes name a picture, in the file's order: [{ n, name, box, z }]; n counts every
+  // layer text of the file, so a background keeps its number while others are added after it; z its 'Z-Index:' (none:
+  // -Infinity), by which cdrender stacks them (bgStack)
   function layerTexts(t) { return all(t, '<celldesigner:layerSpeciesAlias(?=[\\s>])', [0, t.length]); }
   function backgrounds(t) {
     return layerTexts(t).map(function (x, k) {
       var seg = t.slice(x.sp[0], x.sp[1]), ln = /<celldesigner:layerNotes>([\s\S]*?)<\/celldesigner:layerNotes>/.exec(seg), m = ln && GLYPH.exec(ln[1]);
       var b = /<celldesigner:bounds [^>]*>/.exec(seg);
-      return m ? { n: k, name: unesc(m[1]), box: b ? ['x', 'y', 'w', 'h'].map(function (v) { return F(at(b[0], v)); }) : null } : null;
+      var zi = m && /Z-Index:[ \t]*(-?\d+)/i.exec(ln[1]);
+      return m ? { n: k, name: unesc(m[1]), box: b ? ['x', 'y', 'w', 'h'].map(function (v) { return F(at(b[0], v)); }) : null, z: zi ? +zi[1] : -Infinity } : null;
     }).filter(Boolean);
   }
+  // backgrounds topmost first, as cdrender draws them (D.texts): the highest Z-Index on top (none lowest), of one Z-Index
+  // the first in the file
+  function bgStack(bs) { return bs.slice().sort(function (a, b) { return b.z - a.z || a.n - b.n; }); }
   function bgText(t, n) { var x = layerTexts(t)[n]; if (!x || !backgrounds(t).some(function (g) { return g.n === n; })) fail('No background image ' + n + ' on the map.'); return x; }
   // a background added: a text of the layer Background images (made visible when the map has none, as MINERVA hides a
   // layer marked not visible and every picture on it; CellDesigner then shows the note's words in the text's box; a name of its own, so a reader's own layer, Background or any, is never written into or
@@ -2451,7 +2460,7 @@
       : 'The rate laws of ' + gaps.length + ' reactions still use ' + and + '; they were not changed.';
   }
 
-  var api = { sbgnKinds: sbgnKinds, cdOnlyKinds: cdOnlyKinds, clipOut: clipOut, clipIn: clipIn, refs: refs, setRefs: setRefs, idsOf: idsOf, setIds: setIds, picture: picture, pictureOf: pictureOf, backgrounds: backgrounds, background: background, backgroundSet: backgroundSet, backgroundRemove: backgroundRemove, freeTexts: freeTexts, freeText: freeText, freeTextSet: freeTextSet, freeTextRemove: freeTextRemove, freeTextFit: freeTextFit, LOOK: LOOK, COMP: COMP, lineColour: lineColour, recolourLine: recolourLine, lineWidth: lineWidth, rewidthLine: rewidthLine, stoichiometry: stoichiometry, restoich: restoich, participants: participants, PROCESS: PROCESS, REDUCED: REDUCED, stimStyle: stimStyle, MODS: MODS, NEED: NEED, about: about, aliasInfo: aliasInfo, classColour: classColour, compartmentColour: compartmentColour, classColours: classColours, classSize: classSize, empty: empty, species: newSpecies, compartment: compartment, rename: rename, namePlace: namePlace, nameAt: nameAt, nameInfo: nameInfo, retype: retype, remove: remove, reaction: reaction, reduced: reduced,
+  var api = { sbgnKinds: sbgnKinds, cdOnlyKinds: cdOnlyKinds, clipOut: clipOut, clipIn: clipIn, refs: refs, setRefs: setRefs, idsOf: idsOf, setIds: setIds, picture: picture, pictureOf: pictureOf, backgrounds: backgrounds, bgStack: bgStack, background: background, backgroundSet: backgroundSet, backgroundRemove: backgroundRemove, freeTexts: freeTexts, freeText: freeText, freeTextSet: freeTextSet, freeTextRemove: freeTextRemove, freeTextFit: freeTextFit, LOOK: LOOK, COMP: COMP, lineColour: lineColour, recolourLine: recolourLine, lineWidth: lineWidth, rewidthLine: rewidthLine, stoichiometry: stoichiometry, restoich: restoich, participants: participants, PROCESS: PROCESS, REDUCED: REDUCED, stimStyle: stimStyle, MODS: MODS, NEED: NEED, about: about, aliasInfo: aliasInfo, classColour: classColour, compartmentColour: compartmentColour, classColours: classColours, classSize: classSize, empty: empty, species: newSpecies, compartment: compartment, rename: rename, namePlace: namePlace, nameAt: nameAt, nameInfo: nameInfo, retype: retype, remove: remove, reaction: reaction, reduced: reduced,
     reactant: reactant, product: product, modifier: modifier, reactionType: reactionType, reversible: reversible, linkInfo: linkInfo, linkLine: linkLine, modifierType: modifierType, removeLine: removeLine,
     gate: gate, gateInput: gateInput, gateInputRemove: gateInputRemove, gateType: gateType, residue: residue, residueState: residueState,
     residueRemove: residueRemove, residueName: residueName, sitesOut: sitesOut, sitesIn: sitesIn, sitesState: sitesState, residueMove: residueMove, structuralMove: structuralMove, features: features, STATES: STATES, placesFor: placesFor, ratioAngle: ratioAngle, bounds: bounds, proteinAliases: proteinAliases, joinKin: joinKin, structural: structural, info: info, infoUnit: infoUnit, INFO: INFO, homodimer: homodimer, look: look, restyle: restyle, recolourAll: recolourAll, colours: colours, cdName: cdName, joinable: joinable, join: join, leave: leave };

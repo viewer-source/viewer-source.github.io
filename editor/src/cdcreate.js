@@ -1881,8 +1881,8 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
     function cdBgP(P) { var sh = cdBgSh(); return P && [P[0] + sh[0], P[1] + sh[1]]; }
     function cdBgIn(b, P) { return !!b && P[0] >= b[0] && P[0] <= b[0] + b[2] && P[1] >= b[1] && P[1] <= b[1] + b[3]; }
     function cdBgFree(P) { return !hit(P) && !edgeAt(P, true) && !svAt(P) && !cdFtAt(P); }   // nothing of the network there, nor a free text
-    function cdBgAt(P) {   // the topmost background under P (drawn in the file's order, the last on top), as a ref, or null
-      var F = cdBgP(P), bs = cdBgs().filter(function (g) { return cdBgIn(g.box, F); }), g = bs[bs.length - 1];
+    function cdBgAt(P) {   // the topmost background under P (as the drawing stacks them, cd_make bgStack), as a ref, or null
+      var F = cdBgP(P), g = cdMk.bgStack(cdBgs()).filter(function (x) { return cdBgIn(x.box, F); })[0];
       return g ? { name: g.name, box: g.box.slice(), n: g.n } : null;
     }
     function cdBgSelect(ref) {   // that background selected, anything else let go
@@ -2033,7 +2033,7 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
     // or a preview changes (cdFill runs with every paint)
     var cdBgRowsAt;
     function cdBgRows() {
-      var tb = pmap.querySelector(':scope > table:not(.m2-ed-pft)'), bs = cdBgs().slice().reverse(), sel = cdBg && cdBgFind(cdBg.ref);   // the map's own table (a free text's, cdFtRows, is put first)
+      var tb = pmap.querySelector(':scope > table:not(.m2-ed-pft)'), bs = cdMk.bgStack(cdBgs()), sel = cdBg && cdBgFind(cdBg.ref);   // the map's own table (a free text's, cdFtRows, is put first)
       var key = [shared.cd && shared.cd.now, sel ? sel.n : -1].concat(bs.map(function (g) { return g.n + ':' + g.name + ':' + !!cdPicUrl(g.name); })).join('|');
       if (cdBgRowsAt && cdBgRowsAt.key === key && cdBgRowsAt.tb === tb && tb.querySelector('tr.m2-ed-pbg')) return;
       cdBgRowsAt = { key: key, tb: tb };

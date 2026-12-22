@@ -8804,9 +8804,9 @@
     return !hit(P) && !edgeAt(P, true) && !svAt(P) && !cdFtAt(P);
   }
   function cdBgAt(P) {
-    var F = cdBgP(P), bs = cdBgs().filter(function(g2) {
-      return cdBgIn(g2.box, F);
-    }), g = bs[bs.length - 1];
+    var F = cdBgP(P), g = cdMk.bgStack(cdBgs()).filter(function(x) {
+      return cdBgIn(x.box, F);
+    })[0];
     return g ? { name: g.name, box: g.box.slice(), n: g.n } : null;
   }
   function cdBgSelect(ref) {
@@ -9049,7 +9049,7 @@
   }
   var cdBgRowsAt;
   function cdBgRows() {
-    var tb = pmap.querySelector(":scope > table:not(.m2-ed-pft)"), bs = cdBgs().slice().reverse(), sel2 = cdBg && cdBgFind(cdBg.ref);
+    var tb = pmap.querySelector(":scope > table:not(.m2-ed-pft)"), bs = cdMk.bgStack(cdBgs()), sel2 = cdBg && cdBgFind(cdBg.ref);
     var key = [shared.cd && shared.cd.now, sel2 ? sel2.n : -1].concat(bs.map(function(g) {
       return g.n + ":" + g.name + ":" + !!cdPicUrl(g.name);
     })).join("|");
