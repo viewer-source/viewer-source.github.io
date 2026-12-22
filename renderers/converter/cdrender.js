@@ -37,7 +37,7 @@
     var r = Number(fixed(v, nd || 0));
     return r === 0 && (v < 0 || Object.is(v, -0)) ? -0 : r;
   }
-  function repr(v) {   // repr(float) of Python: the shortest digits, fixed between 1e-4 and 1e16, else with an exponent
+  function repr(v) {   // repr(float) of Python: the shortest digits, fixed between 1e-4 and 1e16, else with an exponent; written its own way, held to sbgnml_read's (the master) by tests/py-copies.js, as cdrender loads alone on the sites
     if (v === Infinity) return 'inf';
     if (v === -Infinity) return '-inf';
     if (v !== v) return 'nan';

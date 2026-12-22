@@ -823,6 +823,6 @@
 
   // what sbml_read.js takes from here, as the converter's sbml.py takes it from sbgnml.py, annotation.py and graphml.py
   var parts = { write: write, colour: colour, urn: urn, keptLinks: keptLinks, pyFloat: pyFloat, repr: repr };
-  var api = { graphml: graphml, read: read, maps: maps, VERSION: VERSION, parts: parts };
+  var api = { graphml: graphml, read: read, maps: maps, VERSION: VERSION, parts: parts, py: { repr: repr, stateWidth: stateWidth, textWidth: textWidth, HELV: HELV } };   // py: the masters of sbgn_edit's, cdrender's and yrender's copies (tests/py-copies.js)
   if (typeof module === 'object' && module.exports) module.exports = api; else root.sbgnml_read = api;
 })(typeof self !== 'undefined' ? self : this);

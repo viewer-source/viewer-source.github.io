@@ -527,7 +527,7 @@
     722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278,
     278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
     556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
-  var CAP = 0.716, NAME_PAD = 0.5;
+  var CAP = 0.716, NAME_PAD = 0.5;   // NAME_W: sbgnml_read's HELV (the master), copied as yrender loads alone (tests/py-copies.js)
   function textWidth(s, size) {
     var t = 0;
     for (var ch of s) { var c = ch.codePointAt(0); t += c >= 32 && c < 127 ? NAME_W[c - 32] : 556; }
@@ -1491,7 +1491,7 @@
   }
   function stamp(svg) { return svg.indexOf('<svg data-drawn="') >= 0 ? svg : svg.replace('<svg ', '<svg data-drawn="' + version() + '" '); }
   function drawnBy(svg) { var m = / data-drawn="([^"]*)"/.exec(String(svg || '').slice(0, 400)); return m ? m[1] : null; }
-  var api = { COMPARTMENT_R: COMPARTMENT_R, quads: quads, quadLine: quadLine, ringLine: ringLine, version: version, stamp: stamp, drawnBy: drawnBy, render: render, live: live, elements: elements, one: one, num: num, dist: dist, actUnitBox: actUnitBox,
+  var api = { NAME_W: NAME_W, textWidth: textWidth, COMPARTMENT_R: COMPARTMENT_R, quads: quads, quadLine: quadLine, ringLine: ringLine, version: version, stamp: stamp, drawnBy: drawnBy, render: render, live: live, elements: elements, one: one, num: num, dist: dist, actUnitBox: actUnitBox,
     actUnit: function (unit, b, txt) { return actUnit(unit, null, null, txt || '', b, null, [], []); } };   // the editor's SBGN view of an AF map
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.yrender = api;
 

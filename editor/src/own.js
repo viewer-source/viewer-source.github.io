@@ -1,5 +1,5 @@
 import { formatOfMap, shared, V } from './state.js';
-import { answer, dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
+import { dirWhole, answer, dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, sbOwnEntry, sbOwnKind, sbUpAuto } from './sbgn.js';
@@ -2052,7 +2052,7 @@ import Places from '../../places.js';
     }
     function bytes64(d) { var s = ''; for (var i = 0; i < d.length; i += 0x8000) s += String.fromCharCode.apply(null, d.subarray(i, i + 0x8000)); return btoa(s); }
     function siteGlyphs() {   // the pictures in maps/glyphs/ on GitHub: name -> blob sha (none yet: none)
-      var got = api('/contents/maps/glyphs?ref=main').then(function (r) { return r.status === 404 ? [] : ghJson(r); }).then(function (d) {
+      var got = api('/contents/maps/glyphs?ref=main').then(function (r) { return r.status === 404 ? [] : ghJson(r); }).then(function (d) { return dirWhole('maps/glyphs', d).then(function (y) { return y || d; }); }).then(function (d) {
         var o = {}; (Array.isArray(d) ? d : []).forEach(function (x) { o['glyphs/' + x.name] = x.sha; }); return o;
       });
       return function (n) { return got.then(function (o) { return o[n] || null; }); };
@@ -2543,7 +2543,7 @@ import Places from '../../places.js';
         texts.catch(function () {});
         var go = function () {
           var ids;
-          return api('/contents/maps?ref=main').then(j).then(function (d) {
+          return api('/contents/maps?ref=main').then(j).then(function (d) { return dirWhole('maps', d).then(function (y) { return y || d; }); }).then(function (d) {
             var taken = Object.assign({}, used); d.forEach(function (f) { taken[f.name.replace(/\.[^.]+$/, '')] = 1; });
             (V.maps || []).forEach(function (m) { if (m.publicName) taken[m.publicName] = 1; });   // a published map's public name is its address: a new map never takes it as its ID
             ids = part.map(function (it) { var s = slugOf(it.title), id = s; for (var k = 2; taken[id]; k++) id = s + '-' + k; taken[id] = 1; return id; });
@@ -2723,7 +2723,7 @@ import Places from '../../places.js';
       }).then(function (same) {
         return same || !dir ? null : folderSet(dir);   // the same folder again: its record of the files kept (a copy stopped before)
       }).then(function () {
-        return api('/contents/maps/colours?ref=main').then(function (r) { return r.status === 404 ? [] : ghJson(r); })
+        return api('/contents/maps/colours?ref=main').then(function (r) { return r.status === 404 ? [] : ghJson(r); }).then(function (d) { return dirWhole('maps/colours', d).then(function (y) { return y || d; }); })
           .then(function (l) { (Array.isArray(l) ? l : []).forEach(function (x) { cols[x.name] = x.sha; }); });
       }).then(function () {
         return maps.reduce(function (q, m, i) {
@@ -2758,7 +2758,7 @@ import Places from '../../places.js';
           });
         }, Promise.resolve());
       }).then(function () {   // every picture of maps/glyphs/ (the ones the maps' notes name among them)
-        return api('/contents/maps/glyphs?ref=main').then(function (r) { return r.status === 404 ? [] : ghJson(r); }).then(function (list) {
+        return api('/contents/maps/glyphs?ref=main').then(function (r) { return r.status === 404 ? [] : ghJson(r); }).then(function (d) { return dirWhole('maps/glyphs', d).then(function (y) { return y || d; }); }).then(function (list) {
           return (Array.isArray(list) ? list : []).filter(function (x) { return x.type === 'file'; }).reduce(function (q, x) {
             return q.then(function () {
               say('Copying images: ' + x.name);
@@ -3676,13 +3676,14 @@ import Places from '../../places.js';
       // gone: those with no page of their own ({ id, path: its edit_path }), their edited copies out and maps/deleted.json saying forever
       var tries = 0, post = ghPost; gone = gone || [];
       var go = function () {
-        return api('/contents/maps?ref=main').then(ghJson).then(function (d) {
+        var whole = function (p, x) { return dirWhole(p, x).then(function (y) { return y || x; }); };   // past 1,000 entries the git tree, else the listing as it came
+        return api('/contents/maps?ref=main').then(ghJson).then(function (d) { return whole('maps', d); }).then(function (d) {
           var paths = d.filter(function (f) { return f.type === 'file' && ids.indexOf(f.name.replace(/\.[^.]+$/, '')) >= 0; }).map(function (f) { return f.path; });
-          var twins = d.some(function (f) { return f.type === 'dir' && f.name === 'sbgn-ml'; }) ? api('/contents/maps/sbgn-ml?ref=main').then(ghJson).then(function (x) {   // a GraphML map's SBGN-ML twin, edited (build.py sbgn_map)
+          var twins = d.some(function (f) { return f.type === 'dir' && f.name === 'sbgn-ml'; }) ? api('/contents/maps/sbgn-ml?ref=main').then(ghJson).then(function (x) { return whole('maps/sbgn-ml', x); }).then(function (x) {   // a GraphML map's SBGN-ML twin, edited (build.py sbgn_map)
             x.forEach(function (f) { if (f.type === 'file' && ids.some(function (id) { return f.name === id.replace(/-graphml$/, '') + '-sbgn.sbgn'; })) paths.push(f.path); });
           }) : Promise.resolve();
-          var extras = d.some(function (f) { return f.type === 'dir' && f.name === 'extra'; }) ? api('/contents/maps/extra?ref=main').then(ghJson) : Promise.resolve([]);
-          var kept = d.some(function (f) { return f.type === 'dir' && f.name === 'colours'; }) ? api('/contents/maps/colours?ref=main').then(ghJson).then(function (x) {   // a map's own colours kept (create.js origPut)
+          var extras = d.some(function (f) { return f.type === 'dir' && f.name === 'extra'; }) ? api('/contents/maps/extra?ref=main').then(ghJson).then(function (x) { return whole('maps/extra', x); }) : Promise.resolve([]);
+          var kept = d.some(function (f) { return f.type === 'dir' && f.name === 'colours'; }) ? api('/contents/maps/colours?ref=main').then(ghJson).then(function (x) { return whole('maps/colours', x); }).then(function (x) {   // a map's own colours kept (create.js origPut)
             x.forEach(function (f) { if (f.type === 'file' && ids.indexOf(f.name.replace(/\.json$/, '')) >= 0) paths.push(f.path); });
           }) : Promise.resolve();
           return twins.then(function () { return kept; }).then(function () { return extras; }).then(function (x) {
@@ -4304,7 +4305,7 @@ import Places from '../../places.js';
       var list = api('/contents/maps?ref=main').then(function (r) {
         if (r.status === 401 || r.status === 403) { refused = true; privOff(true); throw new Error('refused'); }   // a token GitHub no longer takes: nothing private kept here
         return ghJson(r);
-      });
+      }).then(function (d) { return dirWhole('maps', d).then(function (y) { return y || d; }); });   // past 1,000 entries the git tree
       var clicks = api('/contents/atlas-data?ref=click-data').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });   // none before the first build that wrote it
       // the maps kept in this browser shown at once, before GitHub's listing answers (it replaces them if anything changed),
       // so a reload has the owner's list in its place without waiting for GitHub; only drawings checked against their sha

@@ -37,6 +37,8 @@ t() {
 }
 t 1 node tests/yrender-compare.js
 t 1 node tests/notation.js
+t 1 node tests/py-copies.js
+t 1 node tests/dir-whole.js
 t 1 node tests/tools.js
 t 2 node tests/layout-compare.js
 t 2 node tests/no-page.js

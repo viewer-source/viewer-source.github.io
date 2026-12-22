@@ -14931,6 +14931,10 @@
     var got = api("/contents/maps/glyphs?ref=main").then(function(r) {
       return r.status === 404 ? [] : ghJson(r);
     }).then(function(d) {
+      return dirWhole("maps/glyphs", d).then(function(y) {
+        return y || d;
+      });
+    }).then(function(d) {
       var o = {};
       (Array.isArray(d) ? d : []).forEach(function(x) {
         o["glyphs/" + x.name] = x.sha;
@@ -15885,6 +15889,10 @@
       var go = function() {
         var ids;
         return api("/contents/maps?ref=main").then(j).then(function(d) {
+          return dirWhole("maps", d).then(function(y) {
+            return y || d;
+          });
+        }).then(function(d) {
           var taken2 = Object.assign({}, used);
           d.forEach(function(f) {
             taken2[f.name.replace(/\.[^.]+$/, "")] = 1;
@@ -16180,6 +16188,10 @@
     }).then(function() {
       return api("/contents/maps/colours?ref=main").then(function(r) {
         return r.status === 404 ? [] : ghJson(r);
+      }).then(function(d) {
+        return dirWhole("maps/colours", d).then(function(y) {
+          return y || d;
+        });
       }).then(function(l) {
         (Array.isArray(l) ? l : []).forEach(function(x) {
           cols[x.name] = x.sha;
@@ -16252,6 +16264,10 @@
     }).then(function() {
       return api("/contents/maps/glyphs?ref=main").then(function(r) {
         return r.status === 404 ? [] : ghJson(r);
+      }).then(function(d) {
+        return dirWhole("maps/glyphs", d).then(function(y) {
+          return y || d;
+        });
       }).then(function(list3) {
         return (Array.isArray(list3) ? list3 : []).filter(function(x) {
           return x.type === "file";
@@ -17858,7 +17874,14 @@
     var tries = 0, post = ghPost;
     gone = gone || [];
     var go = function() {
+      var whole = function(p, x) {
+        return dirWhole(p, x).then(function(y) {
+          return y || x;
+        });
+      };
       return api("/contents/maps?ref=main").then(ghJson).then(function(d) {
+        return whole("maps", d);
+      }).then(function(d) {
         var paths = d.filter(function(f) {
           return f.type === "file" && ids.indexOf(f.name.replace(/\.[^.]+$/, "")) >= 0;
         }).map(function(f) {
@@ -17867,6 +17890,8 @@
         var twins = d.some(function(f) {
           return f.type === "dir" && f.name === "sbgn-ml";
         }) ? api("/contents/maps/sbgn-ml?ref=main").then(ghJson).then(function(x) {
+          return whole("maps/sbgn-ml", x);
+        }).then(function(x) {
           x.forEach(function(f) {
             if (f.type === "file" && ids.some(function(id) {
               return f.name === id.replace(/-graphml$/, "") + "-sbgn.sbgn";
@@ -17875,10 +17900,14 @@
         }) : Promise.resolve();
         var extras = d.some(function(f) {
           return f.type === "dir" && f.name === "extra";
-        }) ? api("/contents/maps/extra?ref=main").then(ghJson) : Promise.resolve([]);
+        }) ? api("/contents/maps/extra?ref=main").then(ghJson).then(function(x) {
+          return whole("maps/extra", x);
+        }) : Promise.resolve([]);
         var kept = d.some(function(f) {
           return f.type === "dir" && f.name === "colours";
         }) ? api("/contents/maps/colours?ref=main").then(ghJson).then(function(x) {
+          return whole("maps/colours", x);
+        }).then(function(x) {
           x.forEach(function(f) {
             if (f.type === "file" && ids.indexOf(f.name.replace(/\.json$/, "")) >= 0) paths.push(f.path);
           });
@@ -19014,6 +19043,10 @@
         throw new Error("refused");
       }
       return ghJson(r);
+    }).then(function(d) {
+      return dirWhole("maps", d).then(function(y) {
+        return y || d;
+      });
     });
     var clicks = api("/contents/atlas-data?ref=click-data").then(function(r) {
       return r.ok ? r.json() : [];
@@ -29828,13 +29861,28 @@
   function __run225() {
     known = {};
   }
+  function dirWhole(path, d) {
+    if (!Array.isArray(d) || d.length < 1e3) return Promise.resolve(d);
+    return api("/git/trees/main:" + path).then(function(r) {
+      return r.ok ? r.json() : null;
+    }).then(function(t) {
+      if (!t || !Array.isArray(t.tree) || t.truncated) return null;
+      return t.tree.map(function(e) {
+        return { name: e.path, path: path + "/" + e.path, sha: e.sha, size: e.size, type: e.type === "tree" ? "dir" : e.type === "blob" ? "file" : e.type };
+      });
+    }).catch(function() {
+      return null;
+    });
+  }
   function ghList() {
     if (shared.ghDir && Date.now() - shared.ghDir.at < 3e5) return shared.ghDir;
     shared.ghDir = { at: Date.now() };
     shared.ghDir.p = api("/contents/maps?ref=main").then(function(r) {
       return r.ok ? r.json() : null;
     }).then(function(d) {
-      if (!Array.isArray(d) || d.length >= 1e3) return null;
+      return dirWhole("maps", d);
+    }).then(function(d) {
+      if (!Array.isArray(d)) return null;
       var o = {};
       d.forEach(function(f) {
         o[f.path] = f.sha;
