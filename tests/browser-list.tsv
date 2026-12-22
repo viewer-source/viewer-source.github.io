@@ -51,6 +51,7 @@ circle-drag.js	7	-	--data={data}
 circle-drop.js	8	-	--data={data}
 circle-element.js	9	-	
 circle-even.js	10	-	
+circle-grid.js	2	-	--data={data}
 circle-inner.js	1	-	--data={data}
 circle-inplace.js	2	-	--data={data}
 circle-join.js	3	-	--data={data}

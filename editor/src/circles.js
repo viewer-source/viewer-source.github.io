@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { ownClips, mirrorLines, mirrorPick, mirrorShow, madeFix, bendGuideFix, ports, GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, drag as nDrag, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
+import { gridFix, tidyFix, ownClips, mirrorLines, mirrorPick, mirrorShow, madeFix, bendGuideFix, ports, GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, drag as nDrag, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
 import { sbJs } from './engines.js';
 import { link, noteSays, tool } from './create.js';
 import { livePose, poseNodes, unshift } from './live.js';
@@ -1069,6 +1069,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       blk.innerHTML = '<p>Properties</p><table class="m2-ed-ptab"><tbody>' +
         '<tr data-k="cdiam"><th><label for="m2-ed-cdiam">Diameter</label></th><td><input type="number" id="m2-ed-cdiam" step="1" min="1" max="20000"></td></tr>' +
         '<tr class="m2-ed-cheld" hidden><td colspan="2"></td></tr>' +   // held at the smallest: said under the field
+        '<tr data-k="cstep"><th><label for="m2-ed-cstep">Ring step</label></th><td><input type="number" id="m2-ed-cstep" step="1" min="1" max="2000"></td></tr>' +   // the circle grid's step: its own once typed, emptied it follows Grid size again
         '<tr data-k="cmin"><th><label for="m2-ed-cmin">Smallest</label></th><td><input type="number" id="m2-ed-cmin" disabled></td></tr></tbody></table>';
       p.insertAdjacentElement('afterend', blk);
       var f = blk.querySelector('#m2-ed-cdiam');
@@ -1077,6 +1078,13 @@ import { livePose, poseNodes, unshift } from './live.js';
         else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); note = ''; propsMark(list(), true); f.blur(); }
       });
       f.addEventListener('change', typed);   // the field left
+      var g = blk.querySelector('#m2-ed-cstep');
+      g.addEventListener('keydown', function (e) {
+        e.stopPropagation();
+        if (e.key === 'Enter') { e.preventDefault(); stepTyped(); }
+        else if (e.key === 'Escape') { e.preventDefault(); propsMark(list(), true); g.blur(); }
+      });
+      g.addEventListener('change', stepTyped);
       return blk;
     }
     function propsMark(L, all) {
@@ -1088,6 +1096,8 @@ import { livePose, poseNodes, unshift } from './live.js';
       var f = B.querySelector('#m2-ed-cdiam'), d = String(Math.round(2 * c.r)), m = B.querySelector('.m2-ed-cheld');
       if ((all || document.activeElement !== f) && f.value !== d) f.value = d;
       B.querySelector('#m2-ed-cmin').value = String(Math.round(2 * floorOf(c) * 100) / 100);
+      var g = B.querySelector('#m2-ed-cstep'), sv = String(+stepOf(c).toFixed(2));
+      if ((all || document.activeElement !== g) && g.value !== sv) g.value = sv;
       m.firstChild.textContent = note; m.hidden = !note;
     }
     function typed() {
@@ -1099,6 +1109,16 @@ import { livePose, poseNodes, unshift } from './live.js';
       note = d / 2 < fl ? 'Held at the smallest.' : '';
       resizeTo(sel, [c.x, c.y, Math.max(fl, d / 2)], 'circle resized');
       propsMark(list(), true);
+    }
+    function stepTyped() {   // Ring step typed: kept with the circle, one undo step; emptied, it follows Grid size again
+      var L = list(), c = sel >= 0 && L[sel], g = blk && blk.querySelector('#m2-ed-cstep');
+      if (!c || !g) return;
+      var v = g.value.trim() === '' ? 0 : Math.round(parseFloat(g.value) * 100) / 100;
+      if (!isFinite(v) || v < 0) { propsMark(L, true); return; }
+      v = Math.min(2000, v);
+      if (v === (c.step || 0)) { propsMark(L, true); return; }   // the same step: nothing (a typed step, even the one followed, is the circle's own from then on)
+      if (v > 0) c.step = v; else delete c.step;
+      change(L, 'ring step'); paint(); propsMark(list(), true);
     }
     // circle k to C ([x, y, r]): its members put on it, the nodes riding with them, one undo step
     function resizeTo(k, C, what, merge) {   // merge: a key's steps in a row one undo step
@@ -1509,10 +1529,89 @@ import { livePose, poseNodes, unshift } from './live.js';
         if (bst) { lines.push(spoke(bst.o.C, bst.u, bst.o.E, to)); guides.push([bst.o.E, to]); }
       }
       d.dx = Math.round((to[0] - base[0]) * 100) / 100; d.dy = Math.round((to[1] - base[1]) * 100) / 100;
+      d.ringHold = mp ? 'mirror' : gp ? 'gap' : 'radial';   // what held it, for the circle grid (ringSnap): the radial line's circle centre and member end with it
+      if (!mp && !gp && bst) { d.ringC = bst.o.C; d.ringE = bst.o.E; }
       if (!keepAx) { d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = []; d.gx = d.gy = false; }
       d.lines = (d.lines || []).concat(lines); d.guides = (d.guides || []).concat(guides);
       if (mp) { d.crosses = d.crosses || []; mirrorShow(d, mp.used, to); }
       if (gp) { d.marks = (d.marks || []).concat(gp.marks); d.ext = (d.ext || []).concat(gp.ext); }
+    }
+    // ---- the circle grid (book/circle-grid-looks.html): rings round a circle at its ring
+    // step from it, RINGS on each side (inside only while a ring's radius is a step or more), drawn behind the drawing in
+    // the square grid's tones (every second ring stronger, as the grid's lines) whenever the grid is shown; Grid off hides
+    // them with it. The step is the circle's own (Ring step in its Properties, kept with the circle in the file), else five
+    // steps of Grid size. A node whose every line goes to a member of one circle (an enzyme, a side molecule), not a member
+    // itself, follows that circle's rings: dragged with Snap on, its centre at the nearest ring (never the rail itself),
+    // where the radial guide holds at their crossing, where a level or upright guide holds at theirs; Snap map to grid puts it
+    // on the nearest ring along its own radial line. A node with any line off the circle, or past the outermost ring, follows
+    // the square grid. Decided by the lines at each drag; nothing is stored but the place and the step.
+    var RINGS;   // set in __run1: how many rings on each side
+    function stepOf(c) { return c.step > 0 ? c.step : 5 * gridSet.step; }
+    function ringsOfC(c) { var s = stepOf(c), o = []; for (var k = -RINGS; k <= RINGS; k++) if (k && c.r + k * s >= s) o.push([c.r + k * s, k]); return o; }
+    function ringPaint(cx, scr, z, tone) {
+      if (!active()) return;
+      list().forEach(function (c0, k) {
+        var sh = (drag && drag.as && drag.as[c0.id]) || (nDrag && mv && shared.ringAs && shared.ringAs[c0.id]), L0 = drag && drag.k === k ? drag.C : sh;   // a circle dragged or carried: its rings where it is shown (as marks)
+        var c = L0 ? { r: L0[2], step: c0.step } : c0, s = stepOf(c), m = 1, C = L0 ? scr(L0[0], L0[1]) : scr(c0.x, c0.y);
+        while (s * m * V.z < 6) m *= 2;   // never denser than the square grid (6 px on screen)
+        [0, 1].forEach(function (strong) {
+          cx.strokeStyle = tone[strong]; cx.beginPath();
+          ringsOfC(c).forEach(function (q) { if (q[1] % m || (((q[1] / m) % 2) + 2) % 2 !== (strong ? 0 : 1)) return; cx.moveTo(C[0] + q[0] * z, C[1]); cx.arc(C[0], C[1], q[0] * z, 0, 2 * Math.PI); });
+          cx.stroke();
+        });
+      });
+    }
+    function ringOwner(i, L, nb) {   // the circle (its index in L) whose rings node i follows, or -1; nb: the lines' other ends by node (ringNbs), else read here
+      var n = nodes2[i], o = [], open = false;
+      if (!n || n.hub || n.comp || n.kids.length || !placeable(i) || L.some(function (c) { return c.m.indexOf(n.id) >= 0; })) return -1;
+      if (nb) { o = nb[i] || []; open = o.indexOf(null) >= 0; }
+      else edges2.forEach(function (e) { if (e.s === i || e.t === i) { var j = e.s === i ? e.t : e.s; if (j == null) open = true; else if (j !== i) o.push(nodes2[j].id); } });
+      if (open || !o.length) return -1;
+      for (var k = 0; k < L.length; k++) if (o.every(function (id) { return L[k].m.indexOf(id) >= 0; })) return k;   // a member shared by two circles: the main's, earlier in the list
+      return -1;
+    }
+    function ringNbs() { var nb = {}; edges2.forEach(function (e) { [[e.s, e.t], [e.t, e.s]].forEach(function (q) { if (q[0] == null || q[1] === q[0]) return; (nb[q[0]] = nb[q[0]] || []).push(q[1] == null ? null : nodes2[q[1]].id); }); }); return nb; }
+    function onRing(c, p) {   // p at the nearest ring of circle c, along the line from its centre; null past the outermost ring or at the centre
+      var s = stepOf(c), l = Math.hypot(p[0] - c.x, p[1] - c.y), k = Math.round((l - c.r) / s);
+      if (l < 1e-6) return null;
+      if (!k) k = l >= c.r ? 1 : -1;
+      if (Math.abs(k) > RINGS || c.r + k * s < s) return null;
+      var R = c.r + k * s;
+      return { R: R, at: [c.x + (p[0] - c.x) / l * R, c.y + (p[1] - c.y) / l * R] };
+    }
+    function ringPre(d) { d.ringHold = null; d.ringC = null; }
+    function clearGuides(d) { d.gx = d.gy = false; d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = []; }
+    function ringSnap(d, e) {
+      if (!active() || !gridSet.snap || e.altKey || e.ctrlKey || d.n == null || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || snapAt >= 0) return;
+      if (d.ringHold === 'mirror' || d.ringHold === 'gap') return;   // a mirror or an equal gap holding: that guide keeps it
+      var L = list(), k = ringOwner(d.n, L);
+      if (k < 0) return;
+      var c = L[k], b = boxOf(d.n), base = [b[0] + b[2] / 2, b[1] + b[3] / 2], P = at(e), rad = d.ringHold === 'radial';
+      if (rad && d.ringC && (Math.abs(d.ringC[0] - c.x) > 0.01 || Math.abs(d.ringC[1] - c.y) > 0.01)) return;   // held on another circle's radial line (a shared member's other circle): that guide keeps it
+      var p = rad ? [base[0] + d.dx, base[1] + d.dy] : [base[0] + P[0] - d.x, base[1] + P[1] - d.y], q = onRing(c, p);
+      if (!q) return;   // past the rings: the square grid, as the drag had it
+      var to = q.at;
+      if (rad) {   // along the radial line to the ring: an axis guide it crossed let go, the radial guide drawn to the new place
+        var u = [to[0] - c.x, to[1] - c.y], lu = Math.hypot(u[0], u[1]), E = d.ringE;
+        d.gx = d.gy = false; d.marks = []; d.ext = []; d.crosses = [];
+        if (E && lu > 1e-6) { u = [u[0] / lu, u[1] / lu]; d.guides = [[E, to]]; d.lines = [spoke([c.x, c.y], u, E, to)]; }
+      } else if ((d.gx || d.gy) && !(d.gx && d.gy)) {   // a level or upright guide holding: the ring's crossing with it, the nearer one, else the guide let go
+        var ax = d.gx ? 0 : 1, v = base[ax] + (ax ? d.dy : d.dx), w = v - (ax ? c.y : c.x), h2 = q.R * q.R - w * w;
+        if (h2 >= 0) { var o2 = Math.sqrt(h2), m = ax ? c.x : c.y, u = p[1 - ax] >= m ? o2 : -o2; to = ax ? [m + u, v] : [v, m + u]; }
+        else clearGuides(d);
+      } else clearGuides(d);
+      d.dx = Math.round((to[0] - base[0]) * 100) / 100; d.dy = Math.round((to[1] - base[1]) * 100) / 100;
+    }
+    function ringTidy() {   // Snap map to grid: every partner of a circle kept off the square grid and put on its nearest ring
+      if (!active()) return null;
+      var L = list(), got = [], nb = ringNbs(), off = 0;
+      if (!L.length) return null;
+      nodes2.forEach(function (n, i) { var k = ringOwner(i, L, nb); if (k < 0) return; var b = boxOf(i), q = onRing(L[k], [b[0] + b[2] / 2, b[1] + b[3] / 2]); if (!q) return; got.push({ id: n.id, k: k }); if (Math.hypot(q.at[0] - b[0] - b[2] / 2, q.at[1] - b[1] - b[3] / 2) > 0.01) off++; });   // every partner within the rings held off the square grid, those already on a ring too
+      return { ids: got.map(function (g) { return g.id; }), moves: function () { return off > 0; }, place: function () {
+        var ix = idx(), L2 = list(), nb = {};
+        got.forEach(function (g) { var i = ix[g.id], c = L2[g.k]; if (i == null || !c) return; var b = boxOf(i), q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]); if (q) nb[i] = [q.at[0] - b[2] / 2, q.at[1] - b[3] / 2, b[2], b[3]].map(function (v) { return +fmt(v); }); });
+        setBoxes(nb);
+      } };
     }
     // ---- equal distance from a circle (book/circle-distance.html): a node joined to a member of a circle, dragged within
     // 6 px on screen of the gap another node joined to that circle keeps to the rail, moves along the line from the
@@ -2283,16 +2382,16 @@ import { livePose, poseNodes, unshift } from './live.js';
     }
     function pasteOwn(c, dx, dy) {
       var L = list();
-      L.push({ id: '', x: +(c.x + dx).toFixed(2), y: +(c.y + dy).toFixed(2), r: c.r, m: [] }); change(L, 'pasted');
+      var pc = { id: '', x: +(c.x + dx).toFixed(2), y: +(c.y + dy).toFixed(2), r: c.r, m: [] }; if (c.step > 0) pc.step = c.step; L.push(pc); change(L, 'pasted');
       shared.selN = []; shared.selE = []; shared.selP = []; sel = L.length - 1; selKey = mapKey(); note = ''; paint();
       return true;
     }
 
     function __run1() {
     THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; ARROW = 11; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
-    PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
+    RINGS = 5; PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
     escFor = false; lit = null; fgMemo = null; sel = -1; hov = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; carry = []; jslide = null; depMemo = null; cpose = null; kKey = null; kRun = null; antMemo = [null, null]; antKeep = new Map(); antKeepOf = null; ownKey = null; ownSet = new Map(); blk = null; note = '';
-    paintFix.push(marks); snapFix.push(snap); snapFix.push(radial); bendGuideFix.push(radialKeys); moveFix.push(dropped); livePose.push(slidePose); livePose.push(circPose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep); madeFix.push(taken);
+    paintFix.push(marks); snapFix.push(snap); snapFix.push(ringPre); snapFix.push(radial); snapFix.push(ringSnap); gridFix.push(ringPaint); tidyFix.push(ringTidy); bendGuideFix.push(radialKeys); moveFix.push(dropped); livePose.push(slidePose); livePose.push(circPose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep); madeFix.push(taken);
     bendLocks.push(function (id) { return owned().has(id); });
     keyTake.push(ringKey); keyTake.push(keyed);
     railed.push(function (id) { return active() && list().some(function (c) { return c.m.indexOf(id) >= 0; }); });   // a circle's member: no Put on line or Take off line

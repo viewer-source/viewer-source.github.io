@@ -57,7 +57,7 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
           return JSON.parse(circMemo[1]);
         }, write: function (L, setText) {   // setText: the editor's writer of the map's text (core.js); a file the engine cannot write into kept as it is
           if (!shared.text || !sbJs || !sbJs.setGraphmlCircles) return;
-          try { var t = sbJs.setGraphmlCircles(shared.text, L.map(function (c) { return { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m }; })); } catch (e) { return; }
+          try { var t = sbJs.setGraphmlCircles(shared.text, L.map(function (c) { var o = { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m }; if (c.step > 0) o.step = c.step; return o; })); } catch (e) { return; }
           setText(t);
         }, clip: function (t, covered) { return sbJs && sbJs.clipCircles ? sbJs.clipCircles(sbJs.graphmlCircles(t), covered) : []; },   // the circles a copy takes (sbgn_edit clipCircles)
         paste: function (t, CL, ids, dx, dy) { return CL && CL.length && sbJs ? sbJs.setGraphmlCircles(t, sbJs.pasteCircles(sbJs.graphmlCircles(t), CL, ids, dx, dy)) : t; } },   // and written on the pasted ids

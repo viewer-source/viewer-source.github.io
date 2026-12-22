@@ -1,0 +1,181 @@
+// The circle grid (book/circle-grid-looks.html), on a copy of the folate cycle with MTR
+// also joined to a process off the circle, opened by Add map from file:
+//   0. the ring step kept with the circle: an SBGN-ML circle's step attribute and a GraphML circle's word step=N read
+//      back as written, a circle without one written as before (no step);
+//   1. with the grid shown, rings round the circle at the ring step (5 steps of Grid size, 40 at 8) in the grid's tones,
+//      on the grid's canvas: drawn at a ring's radius, not between two rings;
+//   2. Snap on: MTHFR (joined only to a member, its process) dropped between two rings lands on the nearer ring;
+//   3. MTR (a line to a process off the circle) dropped there follows the square grid, on no ring;
+//   4. Alt held, and Snap off: MTHFR left where dropped;
+//   5. dropped 3 px beside the radial line through its process: at the crossing of that line and the nearer ring;
+//   (the drops kept clear of the other nodes' gaps from the circle, the equal gap guide, which goes before the grid as every guide)
+//   6. Ring step typed in the circle's Properties: kept with the circle in the file, the rings at that step for a drop,
+//      Cmd+Z takes the drop and then the step back;
+//   7. Snap map to grid: MTHFR, left off the rings with Alt, put on its nearer ring along its own radial line; MTR not;
+//      run again, MTHFR stays on its ring;
+//   8. Grid off: the grid's canvas, rings with it, hidden.
+// Nothing is saved (no token). No script error.
+//   node tests/circle-grid.js [base address] [viewer folder: its editor served in place of the page's] --data=<the site's data, cloned>
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os');
+var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
+var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
+var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
+var dataArg = process.argv.find(function (a) { return /^--data=/.test(a); }), data = dataArg ? dataArg.slice(7) : null;
+if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.exit(2); }
+var bad = 0, ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
+var src = fs.readFileSync(path.join(data, 'maps/circle-folate-cycle.sbgn'), 'utf8');
+
+// 0. the record, without a window
+(function () {
+  var here = path.join(__dirname, '..'), DP = require('@xmldom/xmldom').DOMParser, se = require(path.join(here, 'renderers/converter/sbgn_edit.js')), o = { DOMParser: DP };
+  var L = se.circlesOf(src, o);
+  ok('0. the folate cycle\'s circles read with no step', L.length === 2 && L.every(function (c) { return !('step' in c); }), JSON.stringify(L));
+  var t0 = se.setCircles(src, L, o);
+  ok('0. written back without a step', !/<([\w.-]+:)?circle\s[^>]*step=/.test(t0));
+  L[1].step = 30;
+  var t1 = se.setCircles(src, L, o), L1 = se.circlesOf(t1, o);
+  ok('0. an SBGN-ML circle\'s step written and read back', /<circle id="circle1"[^>]*\sstep="30"/.test(t1) && L1[1].step === 30 && !('step' in L1[0]), JSON.stringify(L1));
+  var g = '<?xml version="1.0" encoding="UTF-8"?>\n<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:y="http://www.yworks.com/xml/graphml"><key for="node" id="d6" yfiles.type="nodegraphics"/><graph edgedefault="directed" id="G">' +
+    '<node id="n0"><data key="d6"><y:ShapeNode><y:Geometry height="30" width="30" x="0" y="0"/></y:ShapeNode></data></node><node id="n1"><data key="d6"><y:ShapeNode><y:Geometry height="30" width="30" x="100" y="0"/></y:ShapeNode></data></node></graph></graphml>';
+  var g1 = se.setGraphmlCircles(g, [{ id: 'circle1', x: 65, y: 15, r: 50, m: ['n0', 'n1'], step: 24 }, { id: 'circle2', x: 0, y: 0, r: 10, m: [] }], o), G1 = se.graphmlCircles(g1, o);
+  ok('0. a GraphML circle\'s step kept as the word step=24 after its members, read back, its members as they were', /n0 n1 step=24/.test(g1) && G1[0].step === 24 && G1[0].m.join() === 'n0,n1' && !('step' in G1[1]), JSON.stringify(G1));
+  var cp = se.pasteCircles([], se.clipCircles([L1[1]], { thf: 1, p1: 1, mthf: 1, p2: 1, mthf5: 1, p3: 1 }), { thf: 'a', p1: 'b', mthf: 'c', p2: 'd', mthf5: 'e', p3: 'f' }, 10, 10);
+  ok('0. a copied circle keeps its step', cp.length === 1 && cp[0].step === 30, JSON.stringify(cp));
+})();
+
+(async function () {
+  var add = '<glyph id="o9" class="macromolecule"><label text="O9"/><bbox x="40" y="560" w="60" h="30"/></glyph>\n'
+    + '<glyph id="p9" class="process" orientation="horizontal"><bbox x="160" y="565" w="20" h="20"/><port id="p9.1" x="150" y="575"/><port id="p9.2" x="190" y="575"/></glyph>\n'
+    + '<arc id="c9" class="consumption" source="mtr" target="p9.1"><start x="300" y="560"/><end x="150" y="575"/></arc>\n'
+    + '<arc id="r9" class="production" source="p9.2" target="o9"><start x="190" y="575"/><end x="100" y="575"/></arc>\n';
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circle-grid-')), file = path.join(dir, 'circle-grid-test.sbgn');
+  fs.writeFileSync(file, src.replace('</map>', add + '</map>'));
+  var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errs = [];
+  await ctx.addInitScript(function () { try { localStorage.setItem('atlas-drag-moves', 'off'); localStorage.setItem('atlas-edit-grid', JSON.stringify({ shown: true, snap: false, step: 8 })); } catch (e) {} });
+  page.on('pageerror', function (e) { errs.push(e.message); });
+  page.on('dialog', function (d) { d.dismiss(); });
+  if (local) {
+    var ed = require('./editor-now.js')(local);
+    await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); });
+    await page.route('**/renderers/converter/*.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'renderers/converter', new URL(r.request().url()).pathname.split('/').pop()), 'utf8') }); });
+  }
+  await OM.byFile(page, base, file);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
+  if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('O9') >= 0; }, null, { timeout: 60000 });
+  await settle(page, 2500);
+  var where = function () { return page.evaluate(function () {   // map units to the screen, from the circle's ring
+    var c = window.m2EditCircles().filter(function (q) { return q.m.indexOf('p1') >= 0; })[0], r0 = document.querySelector('#m2-img [data-n="p1"]').getBoundingClientRect(), P = [r0.left + r0.width / 2, r0.top + r0.height / 2], best = null;
+    document.querySelectorAll('#m2-edit-layer .m2-ed-ring').forEach(function (e) {
+      var m = e.getScreenCTM(), r = m.a * +e.getAttribute('r'), x = m.a * +e.getAttribute('cx') + m.e, y = m.d * +e.getAttribute('cy') + m.f;
+      var g = Math.abs(Math.hypot(P[0] - x, P[1] - y) - r);
+      if (!best || g < best.g) best = { x: x, y: y, r: r, s: r / c.r, c: c, g: g };
+    });
+    return best;
+  }); };
+  var M = await where();
+  if (!M) { console.log('WRONG no circle drawn', errs); await b.close(); process.exit(1); }
+  var C = [M.x, M.y], R0 = M.c.r;
+  var scr = function (p) { return [M.x + (p[0] - M.c.x) * M.s, M.y + (p[1] - M.c.y) * M.s]; };
+  var edText = function () { return page.evaluate(function () { return window.m2EditNow().ed; }); };
+  var mapC = async function (id) { var t = await edText(), m = new RegExp('<glyph id="' + id + '"[^>]*>(?:(?!</glyph>)[\\s\\S])*?<bbox x="([-\\d.]+)" y="([-\\d.]+)" w="([-\\d.]+)" h="([-\\d.]+)"').exec(t); return [+m[1] + m[3] / 2, +m[2] + m[4] / 2]; };   // a node's box centre in map units
+  var dist = async function (id) { var p = await mapC(id); return Math.hypot(p[0] - M.c.x, p[1] - M.c.y); };
+  var angOf = async function (id) { var p = await mapC(id); return Math.atan2(p[1] - M.c.y, p[0] - M.c.x); };
+  var at = function (a, d, side) { return scr([M.c.x + d * Math.cos(a) - (side || 0) * Math.sin(a), M.c.y + d * Math.sin(a) + (side || 0) * Math.cos(a)]); };
+  var drag = async function (id, toF, alt) {   // toF: the target, worked out after the view is read again; through a point 60 px aside, so a short move is still a drag
+    await page.keyboard.press('Escape'); await settle(page, 200);
+    var M1 = await where(); if (M1) { M = M1; C = [M.x, M.y]; }
+    var f = scr(await mapC(id)), to = toF(), via = [f[0] + 60, f[1] - 60];
+    await page.mouse.click(f[0], f[1]); await settle(page, 300);
+    if (alt) await page.keyboard.down('Alt');
+    await page.mouse.move(f[0], f[1]); await page.mouse.down();
+    var go = async function (A, B, n) { for (var k = 1; k <= n; k++) { await page.mouse.move(A[0] + (B[0] - A[0]) * k / n, A[1] + (B[1] - A[1]) * k / n); await settle(page, 25); } };
+    await go(f, via, 8); await go(via, to, 12);
+    await settle(page, 200); await page.mouse.up();
+    if (alt) await page.keyboard.up('Alt');
+    await settle(page, 1200);
+  };
+  var press = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await settle(page, 1500); };
+  var near = function (v, w, tol) { return Math.abs(v - w) <= (tol || 0.6); };
+
+  // 1. the rings on the grid's canvas
+  var px = await page.evaluate(function (q) {
+    var cv = document.querySelector('#m2-ed-gridcv'); if (!cv || cv.style.display === 'none') return null;
+    var r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d'), out = { ring: [], mid: [] };
+    for (var a = 0; a < 360; a += 5) {
+      [['ring', q.R + q.s], ['mid', q.R + q.s / 2]].forEach(function (w) {
+        var t = a * Math.PI / 180, x = Math.round((q.x + w[1] * q.z * Math.cos(t) - r.left) * k), y = Math.round((q.y + w[1] * q.z * Math.sin(t) - r.top) * k);
+        var d = c.getImageData(x - 1, y - 1, 3, 3).data, m = 0; for (var j = 3; j < d.length; j += 4) m = Math.max(m, d[j]);
+        out[w[0]].push(m);
+      });
+    }
+    return out;
+  }, { x: M.x, y: M.y, R: R0, s: 40, z: M.s });
+  var hit = function (A) { return A.filter(function (v) { return v > 0; }).length / A.length; }, mean = function (A) { return A.reduce(function (s, v) { return s + v; }, 0) / A.length; };
+  ok('1. a ring drawn one step (40) from the circle, all round (' + (px ? (100 * hit(px.ring)).toFixed(0) : '-') + ' % of the points)', px && hit(px.ring) >= 0.95, JSON.stringify(px));
+  ok('1. half a step out, only where the square grid crosses (' + (px ? mean(px.mid).toFixed(1) + ' against ' + mean(px.ring).toFixed(1) : '-') + ')', px && mean(px.mid) < 0.75 * mean(px.ring));
+
+  await page.click('#m2-ed-snap'); await settle(page, 300);
+  ok('Snap switched on', (await page.getAttribute('#m2-ed-snap', 'aria-pressed')) === 'true');
+  // 2. MTHFR between ring 1 (144) and ring 2 (184), nearer 1
+  var a0 = await angOf('mthfr') + 0.35;
+  await drag('mthfr', function () { return at(a0, R0 + 52); });
+  var d2 = await dist('mthfr');
+  ok('2. MTHFR on the ring at 144 (' + d2.toFixed(2) + ')', near(d2, R0 + 40), d2);
+  // 3. MTR, joined off the circle: the square grid
+  var a3 = await angOf('mtr') + 0.2;
+  await drag('mtr', function () { return at(a3, R0 + 60); });
+  var d3 = await dist('mtr'), p3 = await mapC('mtr');
+  ok('3. MTR on no ring (' + d3.toFixed(2) + ' from the centre) and near where dropped', !near(d3, R0 + 40, 2) && !near(d3, R0 + 80, 2) && Math.abs(d3 - R0 - 60) < 6, JSON.stringify([d3, p3]));
+  // 4. Alt, then Snap off
+  await drag('mthfr', function () { return at(a0, R0 + 60); }, true);
+  var d4 = await dist('mthfr');
+  ok('4. Alt held: MTHFR left where dropped (' + d4.toFixed(2) + ')', Math.abs(d4 - R0 - 60) < 1.5, d4);
+  await page.click('#m2-ed-snap'); await settle(page, 300);
+  await drag('mthfr', function () { return at(a0, R0 + 125); });
+  var d4b = await dist('mthfr');
+  ok('4. Snap off: left where dropped (' + d4b.toFixed(2) + ')', Math.abs(d4b - R0 - 125) < 1.5, d4b);
+  await page.click('#m2-ed-snap'); await settle(page, 300);
+  // 5. beside the radial line through its process
+  var ap = await angOf('p2');
+  await drag('mthfr', function () { return at(ap, R0 + 75, 3 / M.s); });
+  var d5 = await dist('mthfr'), a5 = await angOf('mthfr'), off5 = Math.abs(Math.sin(a5 - ap)) * d5;
+  ok('5. at the radial line\'s crossing with the ring at 184 (' + d5.toFixed(2) + ', ' + off5.toFixed(2) + ' off the line)', near(d5, R0 + 80) && off5 < 0.8, JSON.stringify([d5, off5]));
+  // 6. Ring step typed
+  await page.keyboard.press('Escape'); await settle(page, 300);
+  var t0 = await edText(), rr = /<arc id="r0"[^>]*>[\s\S]*?<\/arc>/.exec(t0);
+  var mid = await page.evaluate(function () { var q = document.querySelector('#m2-img [data-e="r0"] path'), p = q.getPointAtLength(q.getTotalLength() / 2), m = q.getScreenCTM(); return [m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f]; });
+  await page.mouse.click(mid[0], mid[1]); await settle(page, 800);
+  var shown = await page.evaluate(function () { var f = document.querySelector('#m2-ed-cstep'); return f && f.getBoundingClientRect().height > 0 ? f.value : null; });
+  ok('6. Ring step shown in the circle\'s Properties, following Grid size (40)', shown === '40', shown + (rr ? '' : ' (no r0)'));
+  await page.fill('#m2-ed-cstep', '30'); await page.press('#m2-ed-cstep', 'Enter'); await settle(page, 1200);
+  var c6 = (await page.evaluate(function () { return window.m2EditCircles(); })).filter(function (q) { return q.m.indexOf('p1') >= 0; })[0];
+  ok('6. the step kept with the circle, in the file', c6 && c6.step === 30 && /<circle id="circle1"[^>]*\sstep="30"/.test(await edText()), JSON.stringify(c6));
+  await page.keyboard.press('Escape'); await settle(page, 300);
+  await drag('mthfr', function () { return at(a0, R0 + 118); });
+  var d6 = await dist('mthfr');
+  ok('6. MTHFR on the ring at 4 steps of 30 (' + d6.toFixed(2) + ')', near(d6, R0 + 120), d6);
+  await press('Control+z');
+  ok('6. Cmd+Z: the drop undone', Math.abs((await dist('mthfr')) - d5) < 0.6);
+  await press('Control+z');
+  var c6b = (await page.evaluate(function () { return window.m2EditCircles(); })).filter(function (q) { return q.m.indexOf('p1') >= 0; })[0];
+  ok('6. Cmd+Z again: the step back to following Grid size', c6b && !('step' in c6b) && !/<circle id="circle1"[^>]*\sstep=/.test(await edText()), JSON.stringify(c6b));
+  // 7. Snap map to grid
+  await drag('mthfr', function () { return at(a0, R0 + 58); }, true);
+  var a7 = await angOf('mthfr'), mtr7 = await mapC('mtr');
+  await page.click('#m2-ed-tidy-grid'); await settle(page, 3000);
+  var d7 = await dist('mthfr'), a7b = await angOf('mthfr'), d7m = await dist('mtr');
+  ok('7. Snap map to grid: MTHFR on the ring at 144 (' + d7.toFixed(2) + '), along its own radial line', near(d7, R0 + 40) && Math.abs(Math.sin(a7b - a7)) * d7 < 1, JSON.stringify([d7, a7, a7b]));
+  ok('7. MTR on no ring (' + d7m.toFixed(2) + ')', !near(d7m, R0 + 40, 2) && !near(d7m, R0 + 80, 2), JSON.stringify([d7m, mtr7]));
+  await page.click('#m2-ed-tidy-grid'); await settle(page, 3000);
+  var d7c = await dist('mthfr');
+  ok('7. Snap map to grid again: MTHFR stays on its ring (' + d7c.toFixed(2) + ')', near(d7c, R0 + 40), d7c);
+  // 8. Grid off
+  await page.click('#m2-ed-grid'); await settle(page, 500);
+  var hid = await page.evaluate(function () { var cv = document.querySelector('#m2-ed-gridcv'); return !cv || cv.style.display === 'none'; });
+  ok('8. Grid off: the grid and its rings hidden', hid);
+  ok('no script error', !errs.length, errs.join(' | '));
+  await b.close();
+  console.log(bad ? bad + ' wrong' : 'all ok');
+  process.exit(bad ? 1 : 0);
+})().catch(function (e) { console.error(e); process.exit(1); });

@@ -2950,10 +2950,12 @@
     if (!CIRCLE_RE.test(t)) return [];
     var d = drawingOf(sbgn(t, opt).doc);
     return d ? kids(d, 'circle').filter(function (c) { return c.namespaceURI === DRW; }).map(function (c) {
-      return { id: c.getAttribute('id') || '', x: F(c.getAttribute('cx')), y: F(c.getAttribute('cy')), r: F(c.getAttribute('r')), m: (c.getAttribute('members') || '').split(/\s+/).filter(Boolean) };
+      return stepped({ id: c.getAttribute('id') || '', x: F(c.getAttribute('cx')), y: F(c.getAttribute('cy')), r: F(c.getAttribute('r')), m: (c.getAttribute('members') || '').split(/\s+/).filter(Boolean) }, c.getAttribute('step'));
     }).filter(function (c) { return isFinite(c.x) && isFinite(c.y) && c.r > 0; }) : [];
   }
-  function circleXml(c, pre) { return '<' + pre + 'circle id="' + esc(c.id) + '" cx="' + num(c.x) + '" cy="' + num(c.y) + '" r="' + num(c.r) + '" members="' + esc(c.m.join(' ')) + '"/>'; }
+  // a circle's ring step (the circle grid, editor circles.js rings), kept only when set: a number above 0, else none
+  function stepped(c, s) { var v = F(s); if (v > 0 && isFinite(v)) c.step = v; return c; }
+  function circleXml(c, pre) { return '<' + pre + 'circle id="' + esc(c.id) + '" cx="' + num(c.x) + '" cy="' + num(c.y) + '" r="' + num(c.r) + '"' + (c.step > 0 ? ' step="' + num(c.step) + '"' : '') + ' members="' + esc(c.m.join(' ')) + '"/>'; }
   function setCircles(t, L, opt) {
     var S = sbgn(t, opt), d = drawingOf(S.doc);
     if (!d && !L.length) return t;
@@ -3117,8 +3119,8 @@
     if (t.indexOf('"' + GCIRCLES + '"') < 0) return [];
     var G = gml(t, opt), d = gCircleData(G, gCircleKey(G));
     return d ? ownText(d).split(';').map(function (s) {
-      var w = s.trim().split(/\s+/);
-      return w.length >= 4 ? { id: w[0], x: F(w[1]), y: F(w[2]), r: F(w[3]), m: w.slice(4) } : null;
+      var w = s.trim().split(/\s+/), st = w.filter(function (x) { return /^step=/.test(x); })[0];   // the ring step as a word step=N after the members (no member id has =)
+      return w.length >= 4 ? stepped({ id: w[0], x: F(w[1]), y: F(w[2]), r: F(w[3]), m: w.slice(4).filter(function (x) { return !/^step=/.test(x); }) }, st && st.slice(5)) : null;
     }).filter(function (c) { return c && c.id && isFinite(c.x) && isFinite(c.y) && c.r > 0; }) : [];
   }
   // the GraphML's circles as the SBGN-ML file t keeps them (circlesOf), so the renderer draws a circle's lines and its
@@ -3128,7 +3130,7 @@
     var L = circlesOf(t, opt);
     return JSON.stringify(L) === JSON.stringify(graphmlCircles(g, opt)) ? g : setGraphmlCircles(g, L, opt);
   }
-  function setGraphmlCircles(t, L, opt) { return setGraphProp(t, GCIRCLES, L.map(function (c) { return [c.id, num(c.x), num(c.y), num(c.r)].concat(c.m).join(' '); }).join('; '), opt); }
+  function setGraphmlCircles(t, L, opt) { return setGraphProp(t, GCIRCLES, L.map(function (c) { return [c.id, num(c.x), num(c.y), num(c.r)].concat(c.m, c.step > 0 ? ['step=' + num(c.step)] : []).join(' '); }).join('; '), opt); }
   // a property of the graph as yEd keeps one (key attr.name name, for graph) set to the text v; '' takes it out
   function setGraphProp(t, name, v, opt) {
     var G = gml(t, opt), T = new Tags(t, G.doc), k = gPropKey(G, name), d = gCircleData(G, k), g = kids(G.doc.documentElement, 'graph')[0];
@@ -5513,7 +5515,7 @@
   // the circles of Make a circle a copy takes (clipOut, and the GraphML's copy in the editor): those whose every member is
   // in it (covered: id -> 1), so the paste is a circle again; a circle copied in part is not taken (its members pasted free)
   function clipCircles(L, covered) {
-    return L.filter(function (c) { return c.m.length && c.m.every(function (id) { return covered[id]; }); }).map(function (c) { return { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m.slice() }; });
+    return L.filter(function (c) { return c.m.length && c.m.every(function (id) { return covered[id]; }); }).map(function (c) { return stepped({ id: c.id, x: c.x, y: c.y, r: c.r, m: c.m.slice() }, c.step); });
   }
   // the map's circles L with the copy's circles CL added, on the pasted ids (ids: old -> new) and moved by dx, dy, each
   // under a circle id not taken; a main before its joined circles, as the copy had them
@@ -5523,7 +5525,7 @@
       if (!c.m.every(function (id) { return ids[id] != null; })) return;
       var n = 1; while (taken['circle' + n]) n++;
       taken['circle' + n] = 1;
-      out.push({ id: 'circle' + n, x: +(c.x + dx).toFixed(2), y: +(c.y + dy).toFixed(2), r: c.r, m: c.m.map(function (id) { return ids[id]; }) });
+      out.push(stepped({ id: 'circle' + n, x: +(c.x + dx).toFixed(2), y: +(c.y + dy).toFixed(2), r: c.r, m: c.m.map(function (id) { return ids[id]; }) }, c.step));
     });
     return out;
   }

@@ -3545,7 +3545,9 @@
       }, write: function(L) {
         if (!shared.sb || !sbJs || !sbJs.setCircles) return;
         var b = sbJs.setCircles(shared.sb.base, L.map(function(c) {
-          return { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m };
+          var o = { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m };
+          if (c.step > 0) o.step = c.step;
+          return o;
         }));
         if (b !== shared.sb.base) {
           shared.sb.base = b;
@@ -10330,7 +10332,9 @@
           if (!shared.text || !sbJs || !sbJs.setGraphmlCircles) return;
           try {
             var t = sbJs.setGraphmlCircles(shared.text, L.map(function(c) {
-              return { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m };
+              var o = { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m };
+              if (c.step > 0) o.step = c.step;
+              return o;
             }));
           } catch (e) {
             return;
@@ -25897,7 +25901,7 @@
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
         ["Right click on a node of a selection: Make a circle (experimental)", "the loop among the selected nodes put on a circle (the one with the most of them; none when two tie; lit on the map while the pointer is on the item): molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes. With Process on its line ticked too: every member at its own angle, each process turned with the circle, any number of processes", "SBGN-ML, GraphML"],
-        ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; the circle selected alone, Cmd+C (its right-click: Copy) copies the circle itself, no members, Cmd+X (Cut) copies it and removes it as Remove circle does, Cmd+V pastes an empty circle one grid step right and down; Distribute nodes evenly on its right-click spreads its members with equal room between them (processes at the four places and members lined up with a node off the circle stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (Cmd+A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
+        ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), while the grid is shown grey rings round it every Ring step (in Properties; five steps of Grid size until typed), and with Snap a node joined only to its members drops onto the nearest ring (where the radial line holds, at their crossing), Snap map to grid too; Grid off hides the rings, a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; the circle selected alone, Cmd+C (its right-click: Copy) copies the circle itself, no members, Cmd+X (Cut) copies it and removes it as Remove circle does, Cmd+V pastes an empty circle one grid step right and down; Distribute nodes evenly on its right-click spreads its members with equal room between them (processes at the four places and members lined up with a node off the circle stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (Cmd+A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on a process: Put on line (Process on its line, experimental)", "the process on the straight line between its two neighbours, turned with it; dragged or moved by the arrow keys, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
@@ -26971,6 +26975,12 @@
         }
       });
       c.stroke();
+    });
+    var tone = [dk ? "rgba(255,255,255,.09)" : "rgba(0,0,0,.07)", dk ? "rgba(255,255,255,.16)" : "rgba(0,0,0,.13)"];
+    (gridFix || []).forEach(function(f) {
+      f(c, function(x, y) {
+        return [(ox + x * V.z) * k, (oy + y * V.z) * k];
+      }, V.z * k, tone);
     });
   }
   function toGrid(v, st) {
@@ -28368,20 +28378,28 @@
       R.forEach(function(c) {
         if (c && c.m) hold.nodes = hold.nodes.concat(c.m);
       });
+      var own2 = what === "grid" ? (tidyFix || []).map(function(f) {
+        return f();
+      }).filter(Boolean) : [];
+      own2.forEach(function(o) {
+        hold.nodes = hold.nodes.concat(o.ids);
+      });
       if (hold.nodes.length) hold.lines = edges2.filter(function(e) {
         return bendLocked(e.id);
       }).map(function(e) {
         return e.id;
       });
       var r = L.tidy(t1, what, ids || [], shared.F.engineCd, { grid: gridSet.step, route: lineStep(), hold });
-      var own2 = what === "grid" && shared.F.snapOwn ? shared.F.snapOwn(gridSet.step) : null;
-      if (r[1] <= 0 && !own2) return;
+      var own3 = what === "grid" && shared.F.snapOwn ? shared.F.snapOwn(gridSet.step) : null;
+      if (r[1] <= 0 && !own3 && !own2.some(function(o) {
+        return o.moves();
+      })) return;
       var t2 = r[1] > 0 ? r[0] : t1;
       out.slice().reverse().forEach(function(m) {
         t2 = N.moveInto(t2, [m]);
       });
       if (!same2) remember(false);
-      if (own2) own2();
+      if (own3) own3();
       var keepSel2 = same2 ? shared.selN.map(function(i) {
         return nodes2[i].id;
       }) : [];
@@ -28391,6 +28409,9 @@
       shared.selP = [];
       shared.selE = [];
       shared.dirty = true;
+      own2.forEach(function(o) {
+        o.place();
+      });
       if (keepSel2.length) nodes2.forEach(function(n, k) {
         if (keepSel2.indexOf(n.id) >= 0) shared.selN.push(k);
       });
@@ -28470,6 +28491,8 @@
   var keyTake;
   var paintFix;
   var snapFix;
+  var gridFix;
+  var tidyFix;
   var bendGuideFix;
   var commitFix;
   var madeFix;
@@ -28479,7 +28502,7 @@
   var ownGroup;
   var ownClips;
   function __run155() {
-    moveFix = [], parseFix = [], paintFix = [], snapFix = [], bendGuideFix = [], commitFix = [], madeFix = [], bendLocks = [];
+    moveFix = [], parseFix = [], paintFix = [], snapFix = [], gridFix = [], tidyFix = [], bendGuideFix = [], commitFix = [], madeFix = [], bendLocks = [];
     ownSels = [];
     railed = [];
     ownGroup = [];
@@ -35422,7 +35445,7 @@
     blk = document.createElement("div");
     blk.className = "m2-ed-props m2-ed-pcircle";
     blk.hidden = true;
-    blk.innerHTML = '<p>Properties</p><table class="m2-ed-ptab"><tbody><tr data-k="cdiam"><th><label for="m2-ed-cdiam">Diameter</label></th><td><input type="number" id="m2-ed-cdiam" step="1" min="1" max="20000"></td></tr><tr class="m2-ed-cheld" hidden><td colspan="2"></td></tr><tr data-k="cmin"><th><label for="m2-ed-cmin">Smallest</label></th><td><input type="number" id="m2-ed-cmin" disabled></td></tr></tbody></table>';
+    blk.innerHTML = '<p>Properties</p><table class="m2-ed-ptab"><tbody><tr data-k="cdiam"><th><label for="m2-ed-cdiam">Diameter</label></th><td><input type="number" id="m2-ed-cdiam" step="1" min="1" max="20000"></td></tr><tr class="m2-ed-cheld" hidden><td colspan="2"></td></tr><tr data-k="cstep"><th><label for="m2-ed-cstep">Ring step</label></th><td><input type="number" id="m2-ed-cstep" step="1" min="1" max="2000"></td></tr><tr data-k="cmin"><th><label for="m2-ed-cmin">Smallest</label></th><td><input type="number" id="m2-ed-cmin" disabled></td></tr></tbody></table>';
     p.insertAdjacentElement("afterend", blk);
     var f = blk.querySelector("#m2-ed-cdiam");
     f.addEventListener("keydown", function(e) {
@@ -35438,6 +35461,19 @@
       }
     });
     f.addEventListener("change", typed);
+    var g = blk.querySelector("#m2-ed-cstep");
+    g.addEventListener("keydown", function(e) {
+      e.stopPropagation();
+      if (e.key === "Enter") {
+        e.preventDefault();
+        stepTyped();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        propsMark(list2(), true);
+        g.blur();
+      }
+    });
+    g.addEventListener("change", stepTyped);
     return blk;
   }
   function propsMark(L, all) {
@@ -35453,6 +35489,8 @@
     var f = B.querySelector("#m2-ed-cdiam"), d = String(Math.round(2 * c.r)), m = B.querySelector(".m2-ed-cheld");
     if ((all || document.activeElement !== f) && f.value !== d) f.value = d;
     B.querySelector("#m2-ed-cmin").value = String(Math.round(2 * floorOf(c) * 100) / 100);
+    var g = B.querySelector("#m2-ed-cstep"), sv = String(+stepOf(c).toFixed(2));
+    if ((all || document.activeElement !== g) && g.value !== sv) g.value = sv;
     m.firstChild.textContent = note3;
     m.hidden = !note3;
   }
@@ -35467,6 +35505,25 @@
     if (d === Math.round(2 * c.r)) return;
     note3 = d / 2 < fl ? "Held at the smallest." : "";
     resizeTo(sel, [c.x, c.y, Math.max(fl, d / 2)], "circle resized");
+    propsMark(list2(), true);
+  }
+  function stepTyped() {
+    var L = list2(), c = sel >= 0 && L[sel], g = blk && blk.querySelector("#m2-ed-cstep");
+    if (!c || !g) return;
+    var v = g.value.trim() === "" ? 0 : Math.round(parseFloat(g.value) * 100) / 100;
+    if (!isFinite(v) || v < 0) {
+      propsMark(L, true);
+      return;
+    }
+    v = Math.min(2e3, v);
+    if (v === (c.step || 0)) {
+      propsMark(L, true);
+      return;
+    }
+    if (v > 0) c.step = v;
+    else delete c.step;
+    change(L, "ring step");
+    paint();
     propsMark(list2(), true);
   }
   function resizeTo(k, C, what, merge) {
@@ -36035,6 +36092,11 @@
     }
     d.dx = Math.round((to[0] - base[0]) * 100) / 100;
     d.dy = Math.round((to[1] - base[1]) * 100) / 100;
+    d.ringHold = mp ? "mirror" : gp ? "gap" : "radial";
+    if (!mp && !gp && bst) {
+      d.ringC = bst.o.C;
+      d.ringE = bst.o.E;
+    }
     if (!keepAx) {
       d.guides = [];
       d.lines = [];
@@ -36053,6 +36115,144 @@
       d.marks = (d.marks || []).concat(gp.marks);
       d.ext = (d.ext || []).concat(gp.ext);
     }
+  }
+  var RINGS;
+  function stepOf(c) {
+    return c.step > 0 ? c.step : 5 * gridSet.step;
+  }
+  function ringsOfC(c) {
+    var s = stepOf(c), o = [];
+    for (var k = -RINGS; k <= RINGS; k++) if (k && c.r + k * s >= s) o.push([c.r + k * s, k]);
+    return o;
+  }
+  function ringPaint(cx, scr, z, tone) {
+    if (!active()) return;
+    list2().forEach(function(c0, k) {
+      var sh = drag2 && drag2.as && drag2.as[c0.id] || drag && mv && shared.ringAs && shared.ringAs[c0.id], L0 = drag2 && drag2.k === k ? drag2.C : sh;
+      var c = L0 ? { r: L0[2], step: c0.step } : c0, s = stepOf(c), m = 1, C = L0 ? scr(L0[0], L0[1]) : scr(c0.x, c0.y);
+      while (s * m * V.z < 6) m *= 2;
+      [0, 1].forEach(function(strong) {
+        cx.strokeStyle = tone[strong];
+        cx.beginPath();
+        ringsOfC(c).forEach(function(q) {
+          if (q[1] % m || (q[1] / m % 2 + 2) % 2 !== (strong ? 0 : 1)) return;
+          cx.moveTo(C[0] + q[0] * z, C[1]);
+          cx.arc(C[0], C[1], q[0] * z, 0, 2 * Math.PI);
+        });
+        cx.stroke();
+      });
+    });
+  }
+  function ringOwner(i, L, nb) {
+    var n = nodes2[i], o = [], open = false;
+    if (!n || n.hub || n.comp || n.kids.length || !placeable(i) || L.some(function(c) {
+      return c.m.indexOf(n.id) >= 0;
+    })) return -1;
+    if (nb) {
+      o = nb[i] || [];
+      open = o.indexOf(null) >= 0;
+    } else edges2.forEach(function(e) {
+      if (e.s === i || e.t === i) {
+        var j = e.s === i ? e.t : e.s;
+        if (j == null) open = true;
+        else if (j !== i) o.push(nodes2[j].id);
+      }
+    });
+    if (open || !o.length) return -1;
+    for (var k = 0; k < L.length; k++) if (o.every(function(id) {
+      return L[k].m.indexOf(id) >= 0;
+    })) return k;
+    return -1;
+  }
+  function ringNbs() {
+    var nb = {};
+    edges2.forEach(function(e) {
+      [[e.s, e.t], [e.t, e.s]].forEach(function(q) {
+        if (q[0] == null || q[1] === q[0]) return;
+        (nb[q[0]] = nb[q[0]] || []).push(q[1] == null ? null : nodes2[q[1]].id);
+      });
+    });
+    return nb;
+  }
+  function onRing(c, p) {
+    var s = stepOf(c), l = Math.hypot(p[0] - c.x, p[1] - c.y), k = Math.round((l - c.r) / s);
+    if (l < 1e-6) return null;
+    if (!k) k = l >= c.r ? 1 : -1;
+    if (Math.abs(k) > RINGS || c.r + k * s < s) return null;
+    var R = c.r + k * s;
+    return { R, at: [c.x + (p[0] - c.x) / l * R, c.y + (p[1] - c.y) / l * R] };
+  }
+  function ringPre(d) {
+    d.ringHold = null;
+    d.ringC = null;
+  }
+  function clearGuides(d) {
+    d.gx = d.gy = false;
+    d.guides = [];
+    d.lines = [];
+    d.marks = [];
+    d.ext = [];
+    d.crosses = [];
+  }
+  function ringSnap(d, e) {
+    if (!active() || !gridSet.snap || e.altKey || e.ctrlKey || d.n == null || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || snapAt >= 0) return;
+    if (d.ringHold === "mirror" || d.ringHold === "gap") return;
+    var L = list2(), k = ringOwner(d.n, L);
+    if (k < 0) return;
+    var c = L[k], b = boxOf(d.n), base = [b[0] + b[2] / 2, b[1] + b[3] / 2], P = at(e), rad = d.ringHold === "radial";
+    if (rad && d.ringC && (Math.abs(d.ringC[0] - c.x) > 0.01 || Math.abs(d.ringC[1] - c.y) > 0.01)) return;
+    var p = rad ? [base[0] + d.dx, base[1] + d.dy] : [base[0] + P[0] - d.x, base[1] + P[1] - d.y], q = onRing(c, p);
+    if (!q) return;
+    var to = q.at;
+    if (rad) {
+      var u = [to[0] - c.x, to[1] - c.y], lu = Math.hypot(u[0], u[1]), E = d.ringE;
+      d.gx = d.gy = false;
+      d.marks = [];
+      d.ext = [];
+      d.crosses = [];
+      if (E && lu > 1e-6) {
+        u = [u[0] / lu, u[1] / lu];
+        d.guides = [[E, to]];
+        d.lines = [spoke([c.x, c.y], u, E, to)];
+      }
+    } else if ((d.gx || d.gy) && !(d.gx && d.gy)) {
+      var ax = d.gx ? 0 : 1, v = base[ax] + (ax ? d.dy : d.dx), w = v - (ax ? c.y : c.x), h2 = q.R * q.R - w * w;
+      if (h2 >= 0) {
+        var o2 = Math.sqrt(h2), m = ax ? c.x : c.y, u = p[1 - ax] >= m ? o2 : -o2;
+        to = ax ? [m + u, v] : [v, m + u];
+      } else clearGuides(d);
+    } else clearGuides(d);
+    d.dx = Math.round((to[0] - base[0]) * 100) / 100;
+    d.dy = Math.round((to[1] - base[1]) * 100) / 100;
+  }
+  function ringTidy() {
+    if (!active()) return null;
+    var L = list2(), got = [], nb = ringNbs(), off2 = 0;
+    if (!L.length) return null;
+    nodes2.forEach(function(n, i) {
+      var k = ringOwner(i, L, nb);
+      if (k < 0) return;
+      var b = boxOf(i), q = onRing(L[k], [b[0] + b[2] / 2, b[1] + b[3] / 2]);
+      if (!q) return;
+      got.push({ id: n.id, k });
+      if (Math.hypot(q.at[0] - b[0] - b[2] / 2, q.at[1] - b[1] - b[3] / 2) > 0.01) off2++;
+    });
+    return { ids: got.map(function(g) {
+      return g.id;
+    }), moves: function() {
+      return off2 > 0;
+    }, place: function() {
+      var ix = idx(), L2 = list2(), nb2 = {};
+      got.forEach(function(g) {
+        var i = ix[g.id], c = L2[g.k];
+        if (i == null || !c) return;
+        var b = boxOf(i), q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]);
+        if (q) nb2[i] = [q.at[0] - b[2] / 2, q.at[1] - b[3] / 2, b[2], b[3]].map(function(v) {
+          return +fmt(v);
+        });
+      });
+      setBoxes(nb2);
+    } };
   }
   function reach(j, P, C) {
     var b = boxOf(j), w = b[2], h = b[3], sh = nodes2[j].shape, k = sh.kind, pr = sh.props || {}, m = Math.min(w, h) / 2;
@@ -37176,7 +37376,9 @@
   }
   function pasteOwn(c, dx, dy) {
     var L = list2();
-    L.push({ id: "", x: +(c.x + dx).toFixed(2), y: +(c.y + dy).toFixed(2), r: c.r, m: [] });
+    var pc = { id: "", x: +(c.x + dx).toFixed(2), y: +(c.y + dy).toFixed(2), r: c.r, m: [] };
+    if (c.step > 0) pc.step = c.step;
+    L.push(pc);
     change(L, "pasted");
     shared.selN = [];
     shared.selE = [];
@@ -37194,6 +37396,7 @@
     ANT = 10;
     ARROW = 11;
     RING_FOLLOW = Math.PI / 12;
+    RINGS = 5;
     PLACES3 = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
     OFF = Math.PI / 720;
     escFor = false;
@@ -37223,7 +37426,11 @@
     note3 = "";
     paintFix.push(marks);
     snapFix.push(snap2);
+    snapFix.push(ringPre);
     snapFix.push(radial);
+    snapFix.push(ringSnap);
+    gridFix.push(ringPaint);
+    tidyFix.push(ringTidy);
     bendGuideFix.push(radialKeys);
     moveFix.push(dropped);
     livePose.push(slidePose);

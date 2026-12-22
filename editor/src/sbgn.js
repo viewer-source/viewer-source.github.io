@@ -494,7 +494,7 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
           return JSON.parse(circMemo[1]);
         }, write: function (L) {
           if (!shared.sb || !sbJs || !sbJs.setCircles) return;
-          var b = sbJs.setCircles(shared.sb.base, L.map(function (c) { return { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m }; }));
+          var b = sbJs.setCircles(shared.sb.base, L.map(function (c) { var o = { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m }; if (c.step > 0) o.step = c.step; return o; }));
           if (b !== shared.sb.base) { shared.sb.base = b; shared.sbLast = null; }
         } },
         // images in place of glyphs' outlines, kept in the file's render styles (sbgn_edit imagesOf, setImage; drawing.js images):

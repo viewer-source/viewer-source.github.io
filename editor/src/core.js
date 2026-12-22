@@ -156,6 +156,8 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         });
         c.stroke();
       });
+      var tone = [dk ? 'rgba(255,255,255,.09)' : 'rgba(0,0,0,.07)', dk ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.13)'];
+      (gridFix || []).forEach(function (f) { f(c, function (x, y) { return [(ox + x * V.z) * k, (oy + y * V.z) * k]; }, V.z * k, tone); });   // a part's own grid in the same tones (circles.js: a circle's rings)
     }
     function toGrid(v, st) { return Math.round(v / st) * st - v; }   // the correction that puts v on the grid
     function baseOf(pub, fr) {
@@ -1042,16 +1044,19 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         out.forEach(function (m) { t1 = N.moveInto(t1, [[m[0], null]]); });
         var R = what === 'grid' && railed.length && rings() || [], hold = { nodes: [], lines: [] };   // a circle's members and its own lines stay on it
         R.forEach(function (c) { if (c && c.m) hold.nodes = hold.nodes.concat(c.m); });
+        var own2 = what === 'grid' ? (tidyFix || []).map(function (f) { return f(); }).filter(Boolean) : [];   // a part's own grid (circles.js: a circle's partners on its rings): kept out of the square grid, placed after
+        own2.forEach(function (o) { hold.nodes = hold.nodes.concat(o.ids); });
         if (hold.nodes.length) hold.lines = edges2.filter(function (e) { return bendLocked(e.id); }).map(function (e) { return e.id; });
         var r = L.tidy(t1, what, ids || [], shared.F.engineCd, { grid: gridSet.step, route: lineStep(), hold: hold });   // Snap map to grid on Grid size, bend points on the line step
         var own = what === 'grid' && shared.F.snapOwn ? shared.F.snapOwn(gridSet.step) : null;   // the format's objects outside the network (CellDesigner: free texts, background images) put on the grid in the same step
-        if (r[1] <= 0 && !own) return;   // nothing it applies to, or nothing to change: nothing said
+        if (r[1] <= 0 && !own && !own2.some(function (o) { return o.moves(); })) return;   // nothing it applies to, or nothing to change: nothing said
         var t2 = r[1] > 0 ? r[0] : t1;
         out.slice().reverse().forEach(function (m) { t2 = N.moveInto(t2, [m]); });
         if (!same) remember(false);
         if (own) own();
         var keepSel = same ? shared.selN.map(function (i) { return nodes2[i].id; }) : [];
         setText(t2); parse(); shared.selN = []; shared.selP = []; shared.selE = []; shared.dirty = true;
+        own2.forEach(function (o) { o.place(); });
         if (keepSel.length) nodes2.forEach(function (n, k) { if (keepSel.indexOf(n.id) >= 0) shared.selN.push(k); });
         if (out.length) {
           var at = {}; nodes2.forEach(function (n, k) { at[n.id] = k; });
@@ -1090,9 +1095,9 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     function realizerOf(el) { return GE.realizerOf(el); }   // the node's own yEd realizer (of a group: the one shown)
     // after a move of nodes (a drag, the keys): each function given the nodes moved (their indices) puts what it keeps in
     // place (a terminal back onto its submap's border, create.js), in the same undo step
-    var moveFix, parseFix, keyTake, paintFix, snapFix, bendGuideFix, commitFix, madeFix, bendLocks, ownSels, railed, ownGroup, ownClips;
+    var moveFix, parseFix, keyTake, paintFix, snapFix, gridFix, tidyFix, bendGuideFix, commitFix, madeFix, bendLocks, ownSels, railed, ownGroup, ownClips;
     function __run15() {   // run at start, in order (__start)
-    moveFix = [], parseFix = [], paintFix = [], snapFix = [], bendGuideFix = [], commitFix = [], madeFix = [], bendLocks = []; ownSels = []; railed = []; ownGroup = []; ownClips = [];   // railed: a node a part keeps on its own line (a circle's member, circles.js), offered neither Put on line nor Take off line
+    moveFix = [], parseFix = [], paintFix = [], snapFix = [], gridFix = [], tidyFix = [], bendGuideFix = [], commitFix = [], madeFix = [], bendLocks = []; ownSels = []; railed = []; ownGroup = []; ownClips = [];   // railed: a node a part keeps on its own line (a circle's member, circles.js), offered neither Put on line nor Take off line
       // ownSels: a part's own element selected (a circle, circles.js), the map's block in the Edit window hidden (create.js palShow)
       // ownClips: a part's own element copied as itself while selected alone (a circle, circles.js), each { out(P), del(), put(c, dx, dy), why(c) }:
       // the copy (null when none; P a right click, over it), Cut's removal, the paste moved by dx, dy (one undo step), why it cannot go in
@@ -4617,4 +4622,4 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { between, mirrorLines, mirrorPick, mirrorShow, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, answer, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { between, mirrorLines, mirrorPick, mirrorShow, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, gridFix, tidyFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, answer, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
