@@ -26,6 +26,7 @@ binding.js	26
 both-widths.js	14
 build-lag.js	48
 cardinality-drag.js	33
+cardinality-selfclosed.js	1
 cardinality.js	28
 cd-add.js	9
 cd-colours-default.js	18

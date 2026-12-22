@@ -597,8 +597,16 @@
       if (!want) { T.cut(g); return; }
       var b = countOn(line, want, pos);
       if (g) {
-        if (kid(g, 'label')) { if (have !== want) T.set(kid(g, 'label'), 'text', want); }
-        else { var at0 = kid(g, 'bbox') ? T.at.get(kid(g, 'bbox'))[0] : T.end(g) - '</glyph>'.length; T.ed.push([at0, at0, '<label text="' + esc(want) + '"/>']); }
+        var sg = T.at.get(g), lab = kid(g, 'label'), bx = '<bbox x="' + num(b[0]) + '" y="' + num(b[1]) + '" w="' + num(b[2]) + '" h="' + num(b[3]) + '"/>';
+        if (sg[2]) {   // a self-closed glyph (no label, no bbox): opened, given both, and closed by its end tag
+          var e0 = sg[1] - 2; while (/\s/.test(T.t[e0 - 1])) e0--;
+          T.ed.push([e0, sg[1], '><label text="' + esc(want) + '"/>' + bx + '</' + T.t.slice(sg[0] + 1).match(/^[^\s/>]+/)[0] + '>']);
+          return;
+        }
+        var close = T.t.lastIndexOf('</', T.end(g));   // its end tag, a prefix or none
+        if (lab) { if (have !== want) T.set(lab, 'text', want); }
+        else { var at0 = bb ? T.at.get(bb)[0] : close; T.ed.push([at0, at0, '<label text="' + esc(want) + '"/>' + (bb ? '' : bx)]); }
+        if (!bb && lab) { var at1 = T.end(lab); T.ed.push([at1, at1, bx]); }   // a label and no bbox: the box after the label
         if (bb && (moved || dragged)) ['x', 'y', 'w', 'h'].forEach(function (k, j) { T.set(bb, k, num(b[j])); });
         return;
       }
