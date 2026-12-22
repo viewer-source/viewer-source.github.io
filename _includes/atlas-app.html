@@ -6110,10 +6110,10 @@ page, so its styles keep the base they were made on).
   // ONE_REPO: repositories: one in _config.yml, a site of one repository (setup 1): its maps in its own maps/, all
   // public (not site.maps: that is the collection of the maps' pages)
   var ONE_REPO = !CLOSED && {{ site.repositories | jsonify }} === 'one';
-  // map_ids: yes in _config.yml (the demo; book Map identity): every map shown has a short ID, given when it is first
-  // shown (Publish, or the working repository's tools/map-ids/give.py), which alone opens it (#cxnegq,
-  // #cxnegq.3; no other form of address is read for it) and shows under its title
-  var MAP_IDS = !CLOSED && {{ site.map_ids | jsonify }} === true;   // YAML reads yes as true
+  // Map IDs, on by default (book Map identity): every map has a short ID from the moment it enters GitHub (own.js
+  // toSiteMany; the working repository's tools/map-ids/give.py for the maps without one), which alone opens it (#cxnegq)
+  // and shows under its title; map_ids: no in _config.yml goes without
+  var MAP_IDS = !CLOSED && [false, 'no', 'false'].indexOf({{ site.map_ids | jsonify }}) < 0;   // YAML reads no as false; no line: on
   var PUBLISH_ALL = !!CLOSED || ONE_REPO || {{ site.publish | jsonify }} === 'all', privList = [], privIn = PUBLISH_ALL || !(function () { try { return localStorage.getItem('atlas-edit-token'); } catch (e) { return null; } })();
   // the owner's list waits for their private maps (setPrivate), at most 3 s, so a reload never shows the list without them
   // first (the site's maps alone, their own groups empty, no Website | GitHub) and then jumps to the right one; the map is shown meanwhile
@@ -7251,7 +7251,7 @@ page, so its styles keep the base they were made on).
     siteList: { get: function () { return siteList; } },
     publishAll: { get: function () { return PUBLISH_ALL; } },
     oneRepo: { get: function () { return ONE_REPO; } },
-    mapIds: { get: function () { return MAP_IDS; } },   // map_ids: yes: a map moved to the website has a short ID (own.js tabGo)
+    mapIds: { get: function () { return MAP_IDS; } },   // on unless map_ids: no: every map entering GitHub has a short ID (own.js toSiteMany, tabGo)
     setPrivate: { get: function () { return setPrivate; } },
     liveOnSave: { get: function () { return liveOnSave; } },
     publicVersions: { get: function () { return publicVersions; } },   // the build's public versions of the owner's published maps, left out of the list

@@ -1069,7 +1069,7 @@ def main():
         write_entry(sid, e, body)
         print('%s: %s' % (sid, e['group']))
     taken = {os.path.basename(f)[:-3] for f in glob.glob(os.path.join(ROOT, '_maps', '*.md'))}
-    if config_is('map_ids', 'yes'):   # every map shown has an ID: one without is said by count (the run's log is public); before the published maps, whose IDs are in their pages
+    if not (config_is('map_ids', 'no') or config_is('map_ids', 'false')):   # IDs on unless map_ids: no; every map shown has an ID: one without is said by count (the run's log is public); before the published maps, whose IDs are in their pages
         bare = [f for f in glob.glob(os.path.join(ROOT, '_maps', '*.md')) if '\nmap_id: ' not in open(f, encoding='utf-8').read().split('\n---\n')[0]]
         if bare:
             print('warning: %d map(s) shown with no ID; tools/map-ids/give.py in the working repository gives them one' % len(bare))
