@@ -15,18 +15,26 @@
 # concept file and the large maps in the Edit window of the live site (browser.js --cards, --concepts --large); one
 # real map of each format dragged, saved, undone and downloaded (real-map.js); every step to its end, each red said.
 # Only names and counts are printed.
+# Input only (one test file of tests/browser-list.tsv, e.g. folder-groups.js): that test alone, with its arguments from
+# the list, in the job one test; every other job is skipped, and the run is named so the next full run's base skips it.
 name: Compare renderers
+run-name: ${{ inputs.only && format('Compare renderers, {0} alone', inputs.only) || 'Compare renderers' }}
 on:
   workflow_dispatch:
     inputs:
       base:
         description: 'Release commit to compare with (default: the one the previous run tested)'
         required: false
+      only:
+        description: one browser test alone (e.g. folder-groups.js), empty for the whole run
+        required: false
+        default: ''
 permissions:
   contents: read
   actions: read
 jobs:
   compare:
+    if: inputs.only == ''
     strategy:
       fail-fast: false
       matrix:
@@ -56,11 +64,12 @@ jobs:
           BASE_IN: ${{ inputs.base }}
         run: |
           base="$BASE_IN"
-          [ -n "$base" ] || base=$(gh api "repos/${{ github.repository }}/actions/workflows/compare-renderers.yml/runs?per_page=5" --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }})][0].head_sha')
+          [ -n "$base" ] || base=$(gh api "repos/${{ github.repository }}/actions/workflows/compare-renderers.yml/runs?per_page=5" --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }} and .display_title == "Compare renderers")][0].head_sha')
           git fetch -q --depth=1 origin "$base" && mkdir .base && git archive "$base" renderers | tar -x -C .base
           echo "BASE=$PWD/.base" >> "$GITHUB_ENV"; echo "compared with $base"
       - run: sh tests/run-all.sh ${{ matrix.part }}   # one part of every test without a browser, the list kept there
   routes:
+    if: inputs.only == ''
     name: routes
     concurrency:
       group: routes
@@ -74,6 +83,7 @@ jobs:
       - run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: node tests/routes.js https://viewer-source.github.io/
   loading:
+    if: inputs.only == ''
     name: loading order
     concurrency:
       group: loading
@@ -87,6 +97,7 @@ jobs:
       - run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: node tests/loading-order.js https://viewer-source.github.io/
   pairs:
+    if: inputs.only == ''
     name: table of pairs
     concurrency:
       group: pairs
@@ -105,6 +116,7 @@ jobs:
       - run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: node tests/pairs.js https://viewer-source.github.io/ --data=.data
   browser:
+    if: inputs.only == ''
     strategy:
       fail-fast: false
       matrix:
@@ -127,6 +139,7 @@ jobs:
       - run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: node tests/run-browser-list.js ${{ matrix.part }} --data=.data
   test-files:
+    if: inputs.only == ''
     name: test files
     concurrency:
       group: test-files
@@ -179,3 +192,21 @@ jobs:
       - if: env.HAS_TOKEN == 'true' && always()
         uses: actions/upload-artifact@v4
         with: {name: test-files, path: 'test-files*.json', if-no-files-found: ignore}
+  one:
+    if: inputs.only != ''
+    name: one test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4   # the test set's maps, as the browser parts
+        with:
+          repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
+          token: ${{ secrets.DATA_TOKEN }}
+          path: .data
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: node tests/run-browser-list.js --only="$ONLY" --data=.data
+        env:
+          ONLY: ${{ inputs.only }}

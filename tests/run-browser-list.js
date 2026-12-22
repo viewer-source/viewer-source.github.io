@@ -1,5 +1,7 @@
 // Runs the browser tests of tests/browser-list.tsv on a live site, one after another, each to its end.
 //   node tests/run-browser-list.js <part 1 to 10 | smoke-1 to smoke-3 | smoke | all> --data=<clone of the site's data repository> [--base=<address>] [--timeout=<minutes per test, default 10>]
+//   node tests/run-browser-list.js --only=<test file, e.g. folder-groups.js> --data=<clone> [--base=...]: that test alone, with its
+//   arguments from the list, whatever its part (Compare renderers' input only).
 // A test that fails and is listed in tests/known-red.tsv is said as known red and does not fail the run; a test listed
 // there that passes is said too, so its line is taken off. The exit is 1 when any test not listed there failed. Each
 // test's time is printed, for placing tests into parts of even length. On GitHub the result is also written as a table
@@ -13,13 +15,19 @@ var fs = require('fs'), path = require('path'), os = require('os'), cp = require
 var DIR = __dirname, ROOT = path.join(DIR, '..');
 var argv = process.argv.slice(2), which = argv.filter(function (a) { return !/^--/.test(a); })[0];
 function opt(n, d) { var a = argv.filter(function (x) { return x.indexOf('--' + n + '=') === 0; })[0]; return a ? a.slice(n.length + 3) : d; }
-var data = opt('data', ''), base = opt('base', 'https://viewer-source.github.io/'), limit = +opt('timeout', '10') * 60000, budget = +opt('budget', '70') * 60000, start = Date.now();
-if (!which || !data) { console.log('usage: node tests/run-browser-list.js <part | smoke-N | smoke | all> --data=<clone of the data repository> [--base=<address>]'); process.exit(2); }
+var only = opt('only', '').replace(/^(viewer\/)?tests\//, ''), data = opt('data', ''), base = opt('base', 'https://viewer-source.github.io/'), limit = +opt('timeout', '10') * 60000, budget = +opt('budget', '70') * 60000, start = Date.now();
+if ((!which && !only) || !data) { console.log('usage: node tests/run-browser-list.js <part | smoke-N | smoke | all> | --only=<test file> --data=<clone of the data repository> [--base=<address>]'); process.exit(2); }
+if (only) which = only;
 data = path.resolve(data);
 function rows(file) {
   return fs.readFileSync(path.join(DIR, file), 'utf8').split('\n').filter(function (l) { return l && !/^#/.test(l); }).map(function (l) { return l.split('\t'); }).filter(function (c) { return c[0] !== 'test'; });
 }
 var list = rows('browser-list.tsv').filter(function (c) {
+  if (only) {
+    if (c[0] !== only) return false;
+    if (c[1] === 'manual') { console.log(only + ' is manual in tests/browser-list.tsv: ' + (c[3] || '')); process.exit(2); }
+    return true;
+  }
   if (c[1] === 'manual') return false;
   if (which === 'all') return true;
   if (which === 'smoke') return c[2] !== '-';
