@@ -21,7 +21,7 @@ function index(origin) {
 }
 async function turn(origin, h) {
   if (!h || !/^https?:/.test(origin)) return h;
-  var x = /^([0-9a-z]{6}(?:\.[1-9][0-9]*)?)\/.+$/.exec(h);   // an ID with words after it: the ID alone
+  var x = /^([0-9a-z]{6,}(?:\.[1-9][0-9]*)?)\/.+$/.exec(h);   // an ID with words after it: the ID alone
   if (x) return x[1];
   var o = await index(origin), f = /^folder=(.+)$/.exec(h);
   if (f) { var p = f[1]; try { p = decodeURIComponent(p); } catch (e) {} return o.folder[p] || h; }

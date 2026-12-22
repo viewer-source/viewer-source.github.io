@@ -135,7 +135,7 @@ function viewerHunks() {
   var clip = await page.evaluate(function () { return navigator.clipboard.readText(); });
   ok('5. it copies the folder\'s link', clip === base.split('#')[0].split('?')[0] + '#folder=' + enc(P), clip);
   s = await open('#folder=Tests');
-  ok('6. a hidden folder by its link: one of its maps shown, nothing of it listed, no row lit', /#test-|#[0-9a-z]{6}/.test(s.hash) && !s.onId && !s.tests, s);
+  ok('6. a hidden folder by its link: one of its maps shown, nothing of it listed, no row lit', /#test-|#[0-9a-z]{6,}/.test(s.hash) && !s.onId && !s.tests, s);
   ok('no script error', !errs.length, errs);
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');

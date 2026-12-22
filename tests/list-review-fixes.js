@@ -367,7 +367,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   await vp.reload({ waitUntil: 'load' }); await vUp();
   ok('10. the visitor\'s arrangement kept after a reload', (await vHeads()).indexOf(vin + '/Visitor renamed') >= 0);
   var fresh = await mk(true); await fresh.goto('about:blank'); await fresh.goto(await mapAddr.url(l10c), { waitUntil: 'load' }); await settle(fresh, 6000);
-  var shown = await fresh.evaluate(function () { return (location.hash.match(/^#([a-z0-9]{6})/) || [])[1] || ''; });
+  var shown = await fresh.evaluate(function () { return (location.hash.match(/^#([a-z0-9]{6,})/) || [])[1] || ''; });
   ok('10. the link opened in a fresh browser: a map of ' + vg, idx.some(function (x) { return x.mapId === shown && x.group === vg; }) || idx.some(function (x) { return x.group === vg && (x.mapId || '').indexOf(shown) === 0 && shown; }), shown + ' ' + (await fresh.evaluate(function () { return location.hash; })));
 
   ok('no script error', !errs.length, errs.join(' / '));

@@ -182,7 +182,7 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
   ok('3. New folder on the empty space', await choose('', 'New folder'));
   await page.keyboard.type('Web new'); await page.keyboard.press('Enter'); await settle(page, 3000);
   var wn = rows().rows.filter(function (r) { return r.kind === 'folder' && r.name === 'Web new'; });
-  ok('3. a website folder row Web new', wn.length === 1 && wn[0].space === 'website' && /^[0-9a-z]{6}$/.test(wn[0].id), JSON.stringify(wn));
+  ok('3. a website folder row Web new', wn.length === 1 && wn[0].space === 'website' && /^[a-z][0-9a-z]{9}$/.test(wn[0].id), JSON.stringify(wn));
   ok('3. drawn, groups.json not written', !!(await page.$(H('Web new'))) && (D.files['maps/groups.json'] || '') === gj0);
   await undo();
   ok('3. Cmd+Z: Web new gone', !rows().rows.some(function (r) { return r.name === 'Web new'; }) && !(await page.$(H('Web new'))));

@@ -1722,7 +1722,7 @@
         "use strict";
         var COLUMNS = ["kind", "id", "space", "folder", "position", "name", "deleted"];
         var SPACES = ["github", "website"];
-        var FOLDER_ID = /^[0-9a-hjkmnp-tv-z]{6}$/;
+        var FOLDER_ID = /^[0-9a-hjkmnp-tv-z]{6,}$/;
         function clean(v) {
           return String(v == null ? "" : v).replace(/[\t\r\n]+/g, " ").trim();
         }
@@ -1764,7 +1764,7 @@
           var out = [], folders = {}, maps = {}, at2 = {};
           rows2.forEach(function(r) {
             if (r.kind !== "folder") return;
-            if (!FOLDER_ID.test(r.id)) out.push("folder " + r.id + ": not a six-character ID");
+            if (!FOLDER_ID.test(r.id)) out.push("folder " + r.id + ": not an ID of six or more characters");
             if (folders[r.id]) out.push("folder " + r.id + ": twice");
             folders[r.id] = r;
           });
@@ -1841,8 +1841,8 @@
           var abc = "0123456789abcdefghjkmnpqrstvwxyz", id;
           rnd = rnd || Math.random;
           do {
-            id = "";
-            for (var i = 0; i < 6; i++) id += abc[Math.floor(rnd() * 32)];
+            id = abc[10 + Math.floor(rnd() * 22)];
+            for (var i = 1; i < 10; i++) id += abc[Math.floor(rnd() * 32)];
           } while (taken2 && taken2[id]);
           return id;
         }
@@ -13814,9 +13814,9 @@
       taken2[idGiven[k].id] = 1;
     });
     for (var CROCK = "0123456789abcdefghjkmnpqrstvwxyz"; ; ) {
-      var b = new Uint8Array(6), t = "";
+      var b = new Uint8Array(10), t = "";
       crypto.getRandomValues(b);
-      for (var i = 0; i < 6; i++) t += CROCK[b[i] & 31];
+      for (var i = 0; i < 10; i++) t += CROCK[i ? b[i] & 31 : 10 + b[i] % 22];
       if (!taken2[t]) return t;
     }
   }
@@ -19076,7 +19076,7 @@
       e.publishedAt = meta.published;
       e.tag = "public";
     }
-    if (/^[0-9a-hjkmnp-tv-z]{6}$/.test(meta["map-id"] || "")) e.mapId = meta["map-id"];
+    if (/^[0-9a-hjkmnp-tv-z]{6,}$/.test(meta["map-id"] || "")) e.mapId = meta["map-id"];
     if (sbOwnKind(c.text)) sbOwnEntry(e, function() {
       return c.text;
     }, "maps/" + id + ext2);

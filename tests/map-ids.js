@@ -9,8 +9,8 @@
 //   5. Another map's first move: an ID of its own; undone, the ID stays (an address given is never given up).
 //   6. A visitor (the build's public version in the index with its ID): #<ID> and #<ID> in capitals open it, the
 //      address rewritten to #<ID>; the older forms are not read (book Map identity, The address is the ID alone):
-//      #<ID>/any words and the public name open another map, the line under the title naming the address; #<ID>.1, as an
-//      earlier viewer's Copy gave it, opens the map, the address the ID alone; an ID no map has said so.
+//      #<ID>/any words and the public name open another map, the line under the title naming the address; #<ID>.1 opens no
+//      map, the line saying an ID has no versions (book Map identity, No version in the ID); an ID no map has said so.
 //   7. Settings has no Address choice: one form.
 //   8. The same addresses in the site's Default style (Website and GitHub), the one a visitor opens; the public name not read.
 //   9. A map shown without Publish (book Map identity, Decided: every map shown has an ID, given by
@@ -127,7 +127,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   dialogs = []; puts = [];
   await pick(page, ID, 'Move to website'); await settle(page);
   var MID = bare('map-id');
-  ok('1. an ID of six Crockford characters in small letters', /^[0-9a-hjkmnp-tv-z]{6}$/.test(MID || ''), D.files['maps/' + ID + '.md']);
+  ok('1. an ID of ten Crockford characters in small letters, a letter first', /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{9}$/.test(MID || ''), D.files['maps/' + ID + '.md']);
   ok('1. public and live, no version, the trial line gone', bare('map-id-version') === null && bare('map-id-versions') === null && bare('map-id-trial') === null && bare('public') === 'publish-test-map' && bare('published') === 'live', D.files['maps/' + ID + '.md']);
   ok('1. one commit of the page alone, nothing in the map\'s file', D.trees.length === 1 && D.trees[0].paths.join() === 'maps/' + ID + '.md' && D.files['maps/' + ID + '.xml'] === text, JSON.stringify(D.trees));
   ok('1. asked once', dialogs.length === 1 && dialogs[0] === 'Anyone can see and download this map on your website in a minute or two.', dialogs.join(' | '));
@@ -154,7 +154,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   // 5. another map's first move undone
   await pick(page, ID2, 'Move to website'); await settle(page);
   var MID2 = bare('map-id', ID2);
-  ok('5. another map: an ID of its own', /^[0-9a-hjkmnp-tv-z]{6}$/.test(MID2 || '') && MID2 !== MID, MID2);
+  ok('5. another map: an ID of its own', /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{9}$/.test(MID2 || '') && MID2 !== MID, MID2);
   await (await row(page, ID2)).click(); await idle(page, 500);
   await page.keyboard.press('Control+z'); await settle(page);
   ok('5. undone: in GitHub, its ID kept', bare('public', ID2) === null && bare('published', ID2) === null && bare('map-id', ID2) === MID2, D.files['maps/' + ID2 + '.md']);
@@ -186,8 +186,8 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   await load(page, pn);
   ok('6. the public name: not read, said', (await on(page)) !== pn && (await under(page)) === 'No map named ' + pn + '.', (await on(page)) + ' ' + (await under(page)));
   await load(page, MID + '.1');
-  ok('6. #<ID>.1, an earlier viewer\'s copied ID: opens it, the address the ID alone, nothing more said', (await on(page)) === pn && (await hash(page)) === '#' + MID && (await under(page)) === 'ID ' + MID + 'Copy', (await on(page)) + ' ' + (await hash(page)) + ' ' + (await under(page)));
-  var none = MID === 'zzzzzz' ? 'yyyyyy' : 'zzzzzz';
+  ok('6. #<ID>.1: an ID has no versions, so the map is not opened by it and that is said', (await on(page)) !== pn && (await under(page)) === 'No version 1 of ID ' + MID + ': an ID has no versions.', (await on(page)) + ' ' + (await hash(page)) + ' ' + (await under(page)));
+  var none = MID === 'zzzzzzzzzz' ? 'yyyyyyyyyy' : 'zzzzzzzzzz';
   await load(page, none);
   ok('6. an ID no map has: said', (await under(page)) === 'No map with ID ' + none + '.', await under(page));
   // 7. one form: no Settings choice

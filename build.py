@@ -821,7 +821,7 @@ def number(v):
         return 0
 
 
-ID_FORM = r'^[0-9a-hjkmnp-tv-z]{6}$'   # six characters of Crockford's base32, small letters (own.js mapIdNew)
+ID_FORM = r'^[0-9a-hjkmnp-tv-z]{6,}$'   # six or more characters of Crockford's base32, small letters (ten given, own.js mapIdNew)
 
 
 def ids_of(meta):

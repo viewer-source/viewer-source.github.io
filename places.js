@@ -3,7 +3,7 @@
 // earlier viewer may still hold a github row beside a map's website one: the map is in Website, that row is not drawn,
 // and it goes with the map's next move between the tabs):
 //   kind      folder or map
-//   id        a folder's ID (six characters, given when it is made); a map's file name (its id)
+//   id        a folder's ID (ten characters, a letter first, given when it is made; six in older files); a map's file name (its id)
 //   space     github or website
 //   folder    the folder it is in (that folder's ID; empty at the top)
 //   position  its order in that folder (a number; a decimal between two neighbours when dropped between them)
@@ -18,7 +18,7 @@
   'use strict';
   var COLUMNS = ['kind', 'id', 'space', 'folder', 'position', 'name', 'deleted'];
   var SPACES = ['github', 'website'];
-  var FOLDER_ID = /^[0-9a-hjkmnp-tv-z]{6}$/;   // six characters of Crockford's base32, small letters (as a map's short ID)
+  var FOLDER_ID = /^[0-9a-hjkmnp-tv-z]{6,}$/;   // six or more characters of Crockford's base32, small letters (as a map's short ID; ten given)
 
   function clean(v) { return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim(); }
 
@@ -64,7 +64,7 @@
     var out = [], folders = {}, maps = {}, at = {};
     rows.forEach(function (r) {
       if (r.kind !== 'folder') return;
-      if (!FOLDER_ID.test(r.id)) out.push('folder ' + r.id + ': not a six-character ID');
+      if (!FOLDER_ID.test(r.id)) out.push('folder ' + r.id + ': not an ID of six or more characters');
       if (folders[r.id]) out.push('folder ' + r.id + ': twice');
       folders[r.id] = r;
     });
@@ -119,11 +119,12 @@
     return out;
   }
 
-  // A new folder's ID: six characters of Crockford's base32, not one of taken ({id: 1}); rnd() in [0, 1)
+  // A new folder's ID: ten characters of Crockford's base32, a letter first (as a map's), not one of taken ({id: 1});
+  // rnd() in [0, 1)
   function folderId(taken, rnd) {
     var abc = '0123456789abcdefghjkmnpqrstvwxyz', id;
     rnd = rnd || Math.random;
-    do { id = ''; for (var i = 0; i < 6; i++) id += abc[Math.floor(rnd() * 32)]; } while (taken && taken[id]);
+    do { id = abc[10 + Math.floor(rnd() * 22)]; for (var i = 1; i < 10; i++) id += abc[Math.floor(rnd() * 32)]; } while (taken && taken[id]);
     return id;
   }
 

@@ -226,7 +226,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('7. its new name shown', r7.some(function (x) { return x.id === changedOne && x.name === 'Private three renamed'; }), JSON.stringify(r7.filter(function (x) { return /^priv-/.test(x.id); })));
   // 7b. an address naming a private map, after a reload
   // published at 6, so it has its short ID, the only address the page reads for it (book/map-identity.md, The address is the ID alone)
-  var id7 = (/^map-id: "([0-9a-z]{6})"$/m.exec(R('data').files['maps/priv-two.md'] || '') || [])[1], a7 = '#' + (id7 || 'priv-two');
+  var id7 = (/^map-id: "([0-9a-z]{6,})"$/m.exec(R('data').files['maps/priv-two.md'] || '') || [])[1], a7 = '#' + (id7 || 'priv-two');
   await page.goto(base + a7, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await settle(page, 8000);
   var h7 = await page.evaluate(function () { return location.hash; });
   var pic7 = await page.evaluate(function () { return Array.prototype.some.call(document.querySelectorAll('img'), function (x) { return x.src.indexOf('blob:') === 0 && /priv-two\.svg/.test(x.src) && x.getBoundingClientRect().width > 200; }); });

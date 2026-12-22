@@ -173,7 +173,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('6. Make a copy', await menu(M('priv-one'), ['Make a copy']));
   await wait(5000);
   var nw = mapsIds().filter(function (x) { return had.indexOf(x) < 0; })[0], cid = nw && pageId(nw), fids = rows().rows.filter(function (r) { return r.kind === 'folder'; }).map(function (r) { return r.id; });
-  ok('6. its page has a map-id of its own', !!cid && /^[0-9a-hjkmnp-tv-z]{6}$/.test(cid) && cid !== MID && fids.indexOf(cid) < 0, nw + ': ' + files['maps/' + nw + '.md']);
+  ok('6. its page has a map-id of its own', !!cid && /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{9}$/.test(cid) && cid !== MID && fids.indexOf(cid) < 0, nw + ': ' + files['maps/' + nw + '.md']);
   ok('6. the copy shown at #<its ID>', (await cur()) === cid, (await cur()) + ' / ' + cid);
   ok('6. ID <its ID> under its title', (await idLine()).indexOf('ID ' + cid) === 0, await idLine());
   // 7.

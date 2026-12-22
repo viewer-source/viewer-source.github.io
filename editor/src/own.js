@@ -1388,10 +1388,12 @@ import Places from '../../places.js';
       idGiven = idGiven || {};
       (V.siteList || []).concat(V.maps || [], V.publicVersions || []).forEach(function (x) { if (x.mapId) taken[x.mapId] = 1; });
       Object.keys(idGiven).forEach(function (k) { taken[idGiven[k].id] = 1; });
+      // ten characters of Crockford's base32 in small letters, a letter first (an ID inside SBGN-ML, SBML or
+      // CellDesigner may not begin with a digit), no dot, dash or colon: book/map-identity.md, The form of an ID
       for (var CROCK = '0123456789abcdefghjkmnpqrstvwxyz'; ;) {
-        var b = new Uint8Array(6), t = '';
+        var b = new Uint8Array(10), t = '';
         crypto.getRandomValues(b);
-        for (var i = 0; i < 6; i++) t += CROCK[b[i] & 31];
+        for (var i = 0; i < 10; i++) t += CROCK[i ? b[i] & 31 : 10 + b[i] % 22];
         if (!taken[t]) return t;
       }
     }
@@ -4321,7 +4323,7 @@ import Places from '../../places.js';
       if (meta.example === 'true') e.example = true;
       e.drawnText = function () { return c.text; };   // the text drawn, sha c.sha
       if (meta.public && (meta.published === 'live' || /^[0-9a-f]{40}$/.test(meta.published || ''))) { e.publicName = meta.public; e.publishedAt = meta.published; e.tag = 'public'; }   // on the website (tabGo): its public name, and live or the commit drawn for visitors
-      if (/^[0-9a-hjkmnp-tv-z]{6}$/.test(meta['map-id'] || '')) e.mapId = meta['map-id'];   // its short ID, kept through every move
+      if (/^[0-9a-hjkmnp-tv-z]{6,}$/.test(meta['map-id'] || '')) e.mapId = meta['map-id'];   // its short ID, kept through every move
       if (sbOwnKind(c.text)) sbOwnEntry(e, function () { return c.text; }, 'maps/' + id + ext);   // edited from the GraphML of its own text, saved into its file (sbgn.js)
       return e;
     }

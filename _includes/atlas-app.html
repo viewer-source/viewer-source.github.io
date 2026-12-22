@@ -2422,14 +2422,16 @@ page, so its styles keep the base they were made on).
   }
   document.getElementById('m2-set-formats').addEventListener('change', function () { setFormats(!this.checked); });
   try { localStorage.removeItem('atlas-addr'); } catch (e) {}   // Settings' Address, gone: one form, the ID alone (book Map identity, The address is the ID alone)
-  // an address that names a short ID: six characters of Crockford's base32, nothing after them but the .N
-  // an address copied from an earlier viewer may end in, left out; read
-  // as Crockford's (capitals as small letters, i and l as 1, o as 0); null where it is not one
+  // an address that names a short ID: six or more characters of Crockford's base32 (ten given now, a letter
+  // first; never a fixed length, so longer ones can come beside them), read as Crockford's (capitals as small letters,
+  // i and l as 1, o as 0); a .N after it is kept as ver: an ID has no versions, so no map is opened by it and the line
+  // under the title says so (a link with .N accepted now could name another state once versions exist); null where it
+  // is not one
   function idAddr(h) {
-    var x = /^([0-9A-Za-z]{6})(?:\.[1-9][0-9]*)?$/.exec(h || '');
+    var x = /^([0-9A-Za-z]{6,})(?:\.([0-9]+))?$/.exec(h || '');
     if (!x || !MAP_IDS) return null;
     var b = x[1].toLowerCase().replace(/[il]/g, '1').replace(/o/g, '0');
-    return /u/.test(b) ? null : { id: b, typed: x[1] };
+    return /u/.test(b) ? null : { id: b, typed: x[1], ver: x[2] || null };
   }
   function setFormats(off) {   // File extensions ticked or not, kept in the browser
     setDid(setFormats, FORMATS_OFF, off);
@@ -4469,7 +4471,7 @@ page, so its styles keep the base they were made on).
   // (no places.tsv) #folder=A/B, each part of the path encoded; found by the ID alone, so it survives a rename and a move;
   // opened, the folder open, the others closed, its first map shown at that map's own address
   var folderMiss = null, folderJust = null;   // no folder is ever selected or marked: the one lit row is the map on screen; folderMiss: a folder no map is in, said under the title; folderJust: the folder a link opened, the list brought to its heading
-  var FOLDER_ID = /^([0-9a-hjkmnp-tv-z]{6})(?:\/.*)?$/;
+  var FOLDER_ID = /^([0-9a-hjkmnp-tv-z]{6,})(?:\/.*)?$/;
   function folderIdOf(f) {   // a folder's ID, null for a folder with none (kept in this browser, a site without places.tsv)
     var web = !own || !own.folderId || !(own.placesOn && own.placesOn()) || (twoSpaces() && space === 'site');   // the Website tab and visitors: the website's folder IDs
     return !web ? own.folderId(f) : (own && own.webFolderId ? own.webFolderId(f) : null) || idxFolders().id[f] || idxFolders().id[siteFolderOf(f)] || null;
@@ -4479,7 +4481,7 @@ page, so its styles keep the base they were made on).
     return location.origin + location.pathname + '#' + (id ? (MAP_IDS ? '' : 'folder=') + id : 'folder=' + f.split('/').map(encodeURIComponent).join('/'));
   }
   function folderOf(h) {
-    var x = /^folder=(.+)$/.exec(h || ''), bare = !x && MAP_IDS && /^[0-9A-Za-z]{6}$/.test(h || '') ? [h, h.toLowerCase()] : null;   // #<ID>: a folder's when a folder has it, else a map's (route)
+    var x = /^folder=(.+)$/.exec(h || ''), bare = !x && MAP_IDS && /^[0-9A-Za-z]{6,}$/.test(h || '') ? [h, h.toLowerCase()] : null;   // #<ID>: a folder's when a folder has it, else a map's (route)
     if (!x && !bare) return null;
     if (x && MAP_IDS) {   // a site of short IDs: a folder with an ID is opened by its ID alone (#<ID>), a path only names a folder with none
       var fp; try { fp = gNorm(decodeURIComponent(x[1])); } catch (e) { fp = gNorm(x[1]); }
@@ -5820,7 +5822,7 @@ page, so its styles keep the base they were made on).
     var tc = getComputedStyle(document.getElementById('m2-title')); p.style.paddingLeft = tc.paddingLeft; p.style.paddingRight = tc.paddingRight;   // under the title's first letter, whatever padding the style gives it
     if (fmiss !== null) { p.textContent = fmiss ? 'No folder named ' + fmiss + '.' : 'No folder named.'; p.hidden = false; return; }
     if (nm) { var nmd = nm; try { nmd = decodeURIComponent(nm); } catch (er) {} p.textContent = 'No map named ' + nmd + '.'; p.hidden = false; return; }
-    if (a && !a.found) { p.textContent = 'No map with ID ' + a.id + '.'; p.hidden = false; return; }
+    if (a && !a.found) { p.textContent = a.ver ? 'No version ' + a.ver + ' of ID ' + a.id + ': an ID has no versions.' : 'No map with ID ' + a.id + '.'; p.hidden = false; return; }
     if (!m.mapId) return;
     p.appendChild(document.createTextNode('ID ')); p.appendChild(el('b', null, m.mapId));
     var b = p.appendChild(el('button', null, 'Copy'));
@@ -5930,7 +5932,7 @@ page, so its styles keep the base they were made on).
       folderJust = null;
       return;
     }
-    var h0 = location.hash.slice(1), nm0 = named(h0), ia = idAddr(h0), byIdA = ia && !nm0 ? byId[idTo(ia.id)] : null;   // an address with a short ID
+    var h0 = location.hash.slice(1), nm0 = named(h0), ia = idAddr(h0), byIdA = ia && !nm0 && !ia.ver ? byId[idTo(ia.id)] : null;   // an address with a short ID
     var m = nm0 || byIdA || firstMap();
     if (!m) { editorIn(); return m2Shown(); }   // no map to wait for
     // a reader's own map named in the address after a reload (own.js's ids start mine-): their maps are read first, never
@@ -5945,7 +5947,7 @@ page, so its styles keep the base they were made on).
       if (!privWait) privWait = setTimeout(function () { privIn = true; if (!chosen) route(); }, 10000);
       return buildList(document.getElementById('m2-search').value);
     }
-    idAsked = ia && (byIdA === m || !byIdA && /^[0-9A-Za-z]{6}$/.test(ia.typed) && !nm0) ? Object.assign({ found: byIdA === m, at: m.id }, ia) : null;   // said under the title: an ID no map has
+    idAsked = ia && (byIdA === m || !byIdA && /^[0-9A-Za-z]{6,}$/.test(ia.typed) && !nm0) ? Object.assign({ found: byIdA === m, at: m.id }, ia) : null;   // said under the title: an ID no map has
     nameMiss = h0 && !idAsked && !byIdA && !nm0 ? { name: h0, at: m.id } : null;   // an address no map has (on a site of short IDs, also a name of a map with an ID): the map shown instead, said under its title
     if (byIdA === m && addr(m.id) !== h0) location.replace('#' + addr(m.id));   // the ID as the site writes it (small letters, no .N)
     else if (m === nm0 && MAP_IDS && m.mapId && addr(m.id) !== h0) location.replace('#' + addr(m.id));   // a map of this browser the site now lists (arrived): its ID
