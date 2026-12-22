@@ -192,7 +192,7 @@ async function closeEditor(page) {   // the reset between cases: the Edit window
   var by = {}, reds = [], groupOnly = [], results = [];
   function count(fmt, res) { by[fmt] = by[fmt] || { passed: 0, red: 0 }; by[fmt][res] = (by[fmt][res] || 0) + 1; }
   async function one(file, format) {   // [why] for the whole file opened alone, or an error
-    var d = await D.drawing(R, file, format, tmp, true);
+    var d = await D.drawing(R, file, format, tmp, true, true);   // the Edit window's look: a GraphML map's activities as their entities
     if (d.error) return { error: 'windowless: ' + d.error };
     await openInEditor(page, file);
     var got = await page.evaluate(boxesIn, '#m2-img'), want = await windowless(page, d.svg);

@@ -3,6 +3,7 @@
 //   {"kind":"yed","src":path,"sbgn":true}  -> {"svg":...,"errors":[...]}   (yrender.js, classes on; sbgn: a GraphML made from SBGN-ML;
 //                                 "images": the SBGN-ML file it was made from, its glyphs' images drawn: images())
 //   {"kind":"cd","src":path}   -> {"svg":...,"hits":{...}}     (cdrender.js, classes on, with the click data)
+//   "activities":false on a yed job: biological activities drawn as their entities, the editor's plain look of a GraphML map
 //   either with "groups":true  -> the same, each node and line in a group of its own (data-n, data-e): the published
 //                                 picture is this drawing, which the editor takes as its own on entering edit (no redraw),
 //                                 and the build reads the lines a click lights from it; stamped with the renderer's
@@ -63,7 +64,7 @@ readline.createInterface({ input: process.stdin }).on('line', function (line) {
       out = { graphml: m.text }; }
     else if (job.kind === 'yed') {
       if (/"Circles"|style\.bead/.test(text)) text = se.roundForm(text, job.sbgn ? { DOMParser: DP } : { DOMParser: DP, beadEnds: 'outline' });   // a process on a circle or on its line turned back, as the editor shows it (the file holds it level: sbgn_edit flatForm)
-      var r = yr.render(text, { classes: true, groups: g, sbgn: !!job.sbgn, DOMParser: DP, images: job.images ? images(job.images) : undefined }); out = { svg: g ? yr.stamp(r.svg) : r.svg, errors: r.errors }; }
+      var r = yr.render(text, { classes: true, groups: g, sbgn: !!job.sbgn, activities: job.activities, DOMParser: DP, images: job.images ? images(job.images) : undefined }); out = { svg: g ? yr.stamp(r.svg) : r.svg, errors: r.errors }; }
     else { var h = cd.renderHits(text, { classes: true, groups: g, DOMParser: DP, log: log, glyph: glyphs(job.src) }); out = { svg: g ? cd.stamp(h[0]) : h[0], hits: h[1] }; }
   } catch (e) { out = { error: String(e && e.message || e) }; }
   process.stdout.write(JSON.stringify(out) + '\n');

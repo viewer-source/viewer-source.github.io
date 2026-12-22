@@ -2,7 +2,8 @@
 // complex_pack-rules.md): on the root page, every named complex of Testing Glycolysis (SBGN-ML) ends 24 under what its
 // members draw (the name, 18.1 high there, 6 under them; a multimer's copy and a unit of information count as drawn) and
 // every complex of Glycolysis CellDesigner 20 under; on the SBGN-ML map a complex inside another is followed by the next
-// member 8 under it in the file, to that member's unit of information (its name not counted 10 below its new bottom); a named complex's label box lies inside it. Which complexes and members:
+// member 10 under it in the file, to that member's unit of information (complex_pack-rules.md: 10 between a member and an
+// inner complex one above the other, units of information counted, as the thin outline reads as glued at 8); a named complex's label box lies inside it. Which complexes and members:
 // the file the editor would save (m2EditNow); where they are drawn: each one's drawing on the map (getBBox, map units, its
 // scale checked against the file). Undo puts the file back. Nothing is saved (no token). No script error.
 //   node tests/repack-bottom.js [base address] --data=<clone of the data repository>   (Testing Glycolysis from its test set, added as a person adds a file)
@@ -79,7 +80,7 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
       ok('testing-glycolysis-sbgn ' + c[0] + ': its label box inside it in the file', !!c[4] && c[4][1] >= c[5][1] - 0.5 && c[4][1] + c[4][3] <= c[5][1] + c[5][3] + 0.5, JSON.stringify([c[5], c[4]]));
     } else console.log('      testing-glycolysis-sbgn ' + c[0] + ' (no name): ' + g + ' under its lowest member');
   });
-  cf.forEach(function (c) { under(c).forEach(function (q) { ok('testing-glycolysis-sbgn ' + c[0] + ': the member under the complex ' + q[0] + ' 8 under it in the file (its unit of information\'s top)', Math.abs(q[1] - 8) <= 0.6, q[1]); }); });
+  cf.forEach(function (c) { under(c).forEach(function (q) { ok('testing-glycolysis-sbgn ' + c[0] + ': the member under the complex ' + q[0] + ' 10 under it in the file (its unit of information\'s top)', Math.abs(q[1] - 10) <= 0.6, q[1]); }); });
   await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await settle(page, 2000);
   ok('testing-glycolysis-sbgn: one undo, the file as it was', (await now()) === t0);
 

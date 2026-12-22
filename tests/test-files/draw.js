@@ -11,8 +11,9 @@
 //   - every tag a row lists as unsupported is counted apart, never as red.
 // Names, counts and the renderers' messages only, never a file's content.
 //   require('./draw.js')(rows, root) -> Promise of { rows: [{ name, kind, format, result, why }], by }
-//   require('./draw.js').drawing(R, file, format, tmp, groups) -> Promise of { svg } or { error, refusal }: one file's
-//     drawing (groups: each node and line in a group of its own, data-n and data-e, as the editor takes it), R from
+//   require('./draw.js').drawing(R, file, format, tmp, groups, editorLook) -> Promise of { svg } or { error, refusal }: one file's
+//     drawing (groups: each node and line in a group of its own, data-n and data-e, as the editor takes it; editorLook: a
+//     GraphML file's activities as the Edit window draws them, as their entities), R from
 //     .renderer(), tmp a folder for the GraphML the readers make
 var zlib = require('zlib'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), readline = require('readline');
 var VIEWER = path.join(__dirname, '..', '..');
@@ -53,7 +54,7 @@ function tags(s) { return (s || '').split(',').map(function (t) { return t.trim(
 
 // one file drawn, as the editor opens it: { svg, problems } or { error, refusal } (refusal: the editor's or a reader's
 // own, never the renderer stopping)
-async function drawing(R, file, format, tmp, groups) {
+async function drawing(R, file, format, tmp, groups, editorLook) {
   var k = kindOf(file, format);
   if (!k) return { error: 'not opened without a window (' + (path.extname(file) || 'no extension') + ')', unsupported: true };
   var text = textOf(file), base = path.join(tmp, String(drawing.n = (drawing.n || 0) + 1));
@@ -70,6 +71,7 @@ async function drawing(R, file, format, tmp, groups) {
   }
   var job = k === 'cd' ? { kind: 'cd', src: src } : { kind: 'yed', src: src, sbgn: k !== 'yed', images: k === 'sbgnml' ? file : undefined };
   if (groups) job.groups = true;
+  if (editorLook && k === 'yed') job.activities = false;   // a GraphML map's activities drawn as their entities, as the Edit window draws them (drawing.js drawGraphml: yEd's plain look)
   var d = await R.ask(job);
   if (d.error) return { error: d.error, refusal: d.error !== STOPPED && k === 'cd', text: text };
   if (!d.svg || d.svg.indexOf('<svg') < 0) return { error: 'no drawing', text: text };

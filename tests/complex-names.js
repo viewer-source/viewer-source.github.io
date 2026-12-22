@@ -1,5 +1,5 @@
 // Complex and compartment names in place, and Name by members (create.js membersName, m2EditNameHere, the double click
-// and nameAt; cdcreate.js's double click; the page's right-click menu), on the root page, Full and Layout editing:
+// and nameAt; cdcreate.js's double click; the page's right-click menu), on the root page, Full and Layout editing (Layout: the page as an include with edit="layout" renders it):
 //   - a double click on a complex's empty space (SBGN-ML, CellDesigner, GraphML) or on a compartment off its contents
 //     (Estrogen GraphML) opens the name field in a band at the drawn name (a CellDesigner complex's at its bottom, an
 //     unnamed SBGN-ML complex's bottom band), not over the whole group; a name typed there is written, undo takes it back;
@@ -26,7 +26,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
   var b = await chromium.launch(), page, errs = [], bad = 0;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
-  var newPage = async function (level) {   // Full or Layout editing, as the edit window's switch keeps it
+  var newPage = async function (level) {   // Full or Layout editing
     if (page) await page.close();
     page = await b.newPage({ viewport: { width: 1400, height: 900 } });
     page.on('pageerror', function (e) { errs.push(e.message); });
@@ -38,7 +38,13 @@ var base = args[0] || 'https://viewer-source.github.io/';
         if (fs.existsSync(fp)) r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(fp, 'utf8') }); else r.continue();
       });
     }
-    await page.addInitScript(function (l) { try { localStorage.setItem('atlas-edit-level', l); } catch (e) {} }, level);
+    // Layout editing: the page as an include with edit="layout" renders it (the editor's ceiling), the one way a page has
+    // it besides an SBML map's own limit; the root page writes its level key 'full' at load, so the key alone cannot
+    if (level === 'layout') await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
+      var res = await r.fetch(), body = await res.text(), cap = body.replace("var EDIT_CAP = 'full';", "var EDIT_CAP = 'layout';");
+      if (cap === body) throw new Error('no EDIT_CAP in the page: Layout editing cannot be set');
+      r.fulfill({ response: res, body: cap });
+    });
   };
   var open = async function (ref) {   // a site map by its address, or a file of the test set added by Add map from file
     await page.goto('about:blank');
@@ -195,6 +201,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
     await page.keyboard.press('Escape');
   }
   await open('test-glycolysis-sbgn');
+  ok('test-glycolysis-sbgn (Layout): no palette', !(await page.$('#m2-editwin button[data-make]:visible')));
   var Ps = await empty('n3');
   if (Ps) await byMembersCase('test-glycolysis-sbgn n3 (Layout)', 'n3', Ps, sbLabel('n3'));
   else ok('test-glycolysis-sbgn (Layout): a point on the complex n3 off its members', false);
