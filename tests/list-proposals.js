@@ -14,7 +14,7 @@
 //   P3. Make a copy on a folder's heading: GitHub, Folder A gives Folder A copy right after it (before Other), Folder A
 //       copy/Inner, a copy of each of its three maps under its own name in the same place; Cmd+Z: the copies dated and the
 //       folders gone; Cmd+Shift+Z: both back. Other (empty) twice: Other copy, Other copy 2; undone. Website, Second gives
-//       Second copy holding a public copy of the outside file, its GitHub row right under the original's; undone. A
+//       Second copy holding a public copy of the outside file, no GitHub row of it; undone. A
 //       visitor's copy of a site folder: a folder of their own with as many maps, undone.
 //   Every write sound. No script error.
 //   node tests/list-proposals.js [base address] [--local]
@@ -86,7 +86,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
     var ctx = await b.newContext({ viewport: { width: 1500, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
     page.on('dialog', function (d) { d.accept().catch(function () {}); });
-    await page.addInitScript(function () {   // the viewer's own window answered yes (Publish's confirm when it asks there)
+    await page.addInitScript(function () {   // the viewer's own window answered yes (Move to website's question when it asks there)
       new MutationObserver(function () { document.querySelectorAll('.m2-say:not([data-seen])').forEach(function (w) { w.setAttribute('data-seen', '1'); setTimeout(function () { var y = w.querySelector('.m2-say-yes'); if (y) y.click(); }, 100); }); })
         .observe(document, { childList: true, subtree: true });
     });
@@ -284,10 +284,10 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   var w3 = titled('Copy of List outside').filter(function (x) { return wasOut.indexOf(x) < 0; });
   var pg3 = w3.length === 1 ? D.files['maps/' + w3[0] + '.md'] : '';
   ok('P3. Website: Second copy holds a public copy of the outside file', w3.length === 1 && pathOf('website', w3[0]) === 'Second copy' && /\npublished: "live"/.test(pg3), JSON.stringify(w3) + ' ' + pathOf('website', w3[0] || ''));
-  ok('P3. Website: its GitHub row right under the original\'s', w3.length === 1 && pathOf('github', w3[0]) === pathOf('github', OUT), pathOf('github', w3[0] || ''));
+  ok('P3. Website: no GitHub row of it', w3.length === 1 && !G(w3[0]).id, JSON.stringify(G(w3[0] || '')));
   ok('P3. Website: no GitHub folder Second copy', !folderRow('github', 'Second copy').length);
   await undo(); await settle(page, 2000);
-  ok('P3. Website: Cmd+Z, the copy in Deleted and Second copy gone', w3.length === 1 && /\d/.test(G(w3[0]).deleted || '') && (await heads()).indexOf('Second copy') < 0, JSON.stringify(await heads()));
+  ok('P3. Website: Cmd+Z, the copy in Deleted and Second copy gone', w3.length === 1 && /\d/.test(W(w3[0]).deleted || '') && (await heads()).indexOf('Second copy') < 0, JSON.stringify(await heads()));
   ok('every write sound', !sound, sound + ' of ' + writes);
   await toTab('mine');
 

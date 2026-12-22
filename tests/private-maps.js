@@ -7,10 +7,10 @@
 //      their pages give, untagged, each drawn (its picture shown when chosen).
 //      The text of its page (under its front matter) shown with it, as a built map's.
 //   3. Its download is its file, under its own name.
-//   4. Its menu: Rename map, Delete map and Publish, as a map of the site.
+//   4. Its menu: Rename map, Delete map and Move to website, as a map of the site.
 //   5. Opened and moved in the editor: saved into its file in the data repository; its row and kept drawing follow from
 //      the save itself (own.js privSaved): the maps/ listing not read again, the drawing kept the editor's of the saved text.
-//   6. Publish: public: and published: in the map's own page, nothing in the site repository, one row (tests/publish.js in full).
+//   6. Move to website: public: and published: in the map's own page, nothing in the site repository, one row (tests/publish.js in full).
 //   7. Reload: the drawings kept in this browser, no file read again; a page changed on GitHub read again (new name).
 //   8. Disconnect: the private maps out of the list, their drawings out of this browser.
 //   9. A site with publish: all (the page as it is): the data repository's maps not added by the page.
@@ -181,7 +181,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   }
   // 4. menu
   var M = await menuOf(page, 'priv-one');
-  ok('4. Rename map, Delete map, Publish on a private map', ['Rename map', 'Delete map', 'Publish'].every(function (x) { return M.indexOf(x) >= 0; }), M.join(' / '));
+  ok('4. Rename map, Delete map, Move to website on a private map', ['Rename map', 'Delete map', 'Move to website'].every(function (x) { return M.indexOf(x) >= 0; }), M.join(' / '));
   // 5. edited: saved into maps/priv-one.graphml
   await page.click('#m2-list .m2-map[data-id="priv-one"] .m2-name'); await settle(page, 2000);
   await page.click('.m2-ri[data-win="edit"]'); await settle(page, 5000);
@@ -205,11 +205,11 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var ck5 = await page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { var m = q.result && q.result.maps; res(m ? [!!m['priv-one'].click, !!m['priv-two'].click] : null); }; }; }); });
   ok('10. after the save the click data of the file before let go, the other map\'s kept', ck5 && !ck5[0] && ck5[1], JSON.stringify(ck5));
   await page.click('.m2-ri[data-win="list"]'); await settle(page, 1500);
-  // 6. Publish
-  await pick(page, 'priv-two', 'Publish'); await settle(page, 2500);
+  // 6. Move to website
+  await pick(page, 'priv-two', 'Move to website'); await settle(page, 2500);
   // one public version per map (tests/publish.js in full): two lines in the map's own page, nothing in the site repository
   var pf = Object.keys(R('site').files).filter(function (p) { return p.indexOf('published/') === 0; }).sort();
-  ok('6. Publish: nothing written to the site repository', !pf.length, pf.join());
+  ok('6. Move to website: nothing written to the site repository', !pf.length, pf.join());
   ok('6. its page says public: and published:', /^public: "private-two"$/m.test(R('data').files['maps/priv-two.md'] || '') && /^published: "/m.test(R('data').files['maps/priv-two.md'] || ''), R('data').files['maps/priv-two.md']);
   ok('6. still one row', (await rows(page)).filter(function (x) { return x.id === 'priv-two'; }).length === 1);
   // 7. reload: kept drawings; a changed page read again

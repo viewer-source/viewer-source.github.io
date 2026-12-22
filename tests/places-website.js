@@ -8,7 +8,7 @@
 //   3. New folder on the empty space, named Web new: a website folder row; groups.json not written; Cmd+Z: gone.
 //   4. Rename folder Second to Renamed: the same ID, its name; Cmd+Z: Second again.
 //   5. Delete map on A in Website: A's rows in both tabs dated, Folder A kept (B in it); Cmd+Z: cleared.
-//   6. Unpublish B (GitHub tab): its website row out; Cmd+Z: back.
+//   6. B (Website) moved to GitHub: its website row out; Cmd+Z: back.
 //   7. Copy link on Folder A in Website: #<its website ID> alone (book Map identity, The address is the ID alone); opened in a fresh page with no token (a visitor, the
 //      index giving folderIds): a map of Folder A shown.
 //   8. Delete folder on the empty Second: its row dropped; Cmd+Z: back.
@@ -40,7 +40,7 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var text = await (await fetch(base + 'downloads/test-glycolysis-celldesigner.xml')).text();
   if (!/<sbml/.test(text)) { console.log('WRONG the test map was not read from the site'); process.exit(1); }
-  var D = { files: {}, commits: [], at: {} };
+  var D = { files: {}, commits: [], at: {} }, git = require('./lib/git-data.js')(D);
   var commit = function (msg) { var sha = crypto.createHash('sha1').update('c' + D.commits.length + msg).digest('hex'); D.commits.push(sha); D.at[sha] = Object.assign({}, D.files); return sha; };
   var start = function () {
     D.files = {}; W.forEach(function (id) { D.files['maps/' + id + '.xml'] = text; });
@@ -92,6 +92,7 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
       if (rest === '') return json(200, { permissions: { push: true } });
       if (site) return json(404, { message: 'Not Found' });
       if (rest === '/git/ref/heads/main') return json(200, { object: { sha: head() } });
+      var g0 = git(rest, meth, r.postData()); if (g0) return json(g0[0], g0[1]);   // a move between the tabs: one commit (own.js tabWrite)
       var F = ref === 'main' ? D.files : D.at[ref];
       if (!F) return json(404, { message: 'No commit found for the ref ' + ref });
       if (rest === '/contents/maps') return json(200, Object.keys(F).filter(function (p) { return /^maps\/[^/]+$/.test(p); }).map(function (p) { return { name: p.split('/')[1], path: p, type: 'file', sha: gitSha(F[p]) }; }));
@@ -212,9 +213,9 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
   await toTab('site'); d = await drawn('Folder A');
   ok('10. Website still B, A in Folder A', d.join(',') === [P[1], P[0]].join(','), d.join(','));
 
-  // 6. Unpublish B in GitHub
-  await toTab('mine');
-  ok('6. Unpublish on B', await choose(R(W[1]), 'Unpublish')); await settle(page, 4000);
+  // 6. B moved to GitHub
+  await toTab('site');
+  ok('6. Move to GitHub on B', await choose(R(P[1]), 'Move to GitHub')); await settle(page, 4000);
   ok('6. B\'s website row out', !wrow('map', W[1]) && !!grow('map', W[1]), D.files['places.tsv']);
   await undo(); await settle(page, 2000);
   ok('6. Cmd+Z: back', !!wrow('map', W[1]), D.files['places.tsv']);

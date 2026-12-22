@@ -282,6 +282,7 @@ strict-sbgn.js	9	-
 sv-shared.js	10	-	--data={data}
 switch-look.js	1	-	
 tab-drag.js	2	-	
+tab-moves.js	9	-	
 tab-row.js	3	-	
 tag-colours.js	4	-	--data={data}
 tag-line-move.js	5	-	

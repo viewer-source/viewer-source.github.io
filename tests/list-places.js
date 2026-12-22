@@ -15,7 +15,7 @@
 //   5. GitHub tab: lp-cd (CellDesigner) and lp-gm (GraphML) into Other; lp-cd's website row unchanged; after a reload
 //      both there; lp-cd moved back and the move undone; both moved back.
 //   6. Delete map on the SBGN-ML copy (Website) and on lp-c2 (GitHub): rows dated; Cmd+Z: cleared.
-//   7. Publish lp-gm (GitHub): its website row at the end of the website's Folder A; Cmd+Z: gone.
+//   7. lp-gm moved to the website: its row at the end of the website's Folder A; Cmd+Z: back in GitHub.
 //   8. Second dragged above Folder A in the Website tab: its row's position; after a reload drawn in that order.
 //   9. Two browsers at once: lp-gm into Other in one, lp-c2 into Other in the other: both in the file.
 //  10. A move made offline (lp-cd into Other): the list shows it, the file has it once the connection is back.
@@ -50,7 +50,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   var cdText = await (await fetch(base + 'downloads/test-glycolysis-celldesigner.xml')).text();
   var gmText = await (await fetch(base + 'downloads/test-glycolysis-graphml.graphml')).text();
   if (!/<sbml/.test(cdText) || !/<graphml/.test(gmText)) { console.log('WRONG the test maps were not read from the site'); process.exit(1); }
-  var D = { files: {}, commits: [], at: {}, down: false, puts: [] };
+  var D = { files: {}, commits: [], at: {}, down: false, puts: [] }, git = require('./lib/git-data.js')(D);
   var commit = function (msg) { var sha = crypto.createHash('sha1').update('c' + D.commits.length + msg).digest('hex'); D.commits.push(sha); D.at[sha] = Object.assign({}, D.files); return sha; };
   var head = function () { return D.commits[D.commits.length - 1]; };
   var start = function () {
@@ -93,7 +93,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
     var ctx = await b.newContext({ viewport: { width: 1500, height: 900 } }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
     page.on('dialog', function (d) { d.accept().catch(function () {}); });
-    await page.addInitScript(function () {   // the viewer's own window answered yes (Publish's confirm when it asks there)
+    await page.addInitScript(function () {   // the viewer's own window answered yes (Move to website's question when it asks there)
       new MutationObserver(function () { document.querySelectorAll('.m2-say:not([data-seen])').forEach(function (w) { w.setAttribute('data-seen', '1'); setTimeout(function () { var y = w.querySelector('.m2-say-yes'); if (y) y.click(); }, 100); }); })
         .observe(document, { childList: true, subtree: true });
     });
@@ -118,6 +118,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
       if (rest === '') return json(200, { permissions: { push: true } });
       if (site) return json(404, { message: 'Not Found' });
       if (rest === '/git/ref/heads/main') return json(200, { object: { sha: head() } });
+      var g0 = git(rest, meth, r.postData()); if (g0) return json(g0[0], g0[1]);   // a move between the tabs: one commit (own.js tabWrite)
       var F = ref === 'main' ? D.files : D.at[ref];
       if (!F) return json(404, { message: 'No commit found for the ref ' + ref });
       if (rest === '/contents/maps') return json(200, Object.keys(F).filter(function (p) { return /^maps\/[^/]+$/.test(p); }).map(function (p) { return { name: p.split('/')[1], path: p, type: 'file', sha: gitSha(F[p]) }; }));
@@ -228,13 +229,13 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   await undo();
   ok('6. Cmd+Z: cleared', !G(C2).deleted, at(G(C2)));
 
-  // 7. Publish lp-gm: its website row at the end of the website's Folder A
+  // 7. lp-gm moved to the website: its row at the end of the website's Folder A
   await toTab('mine');
-  ok('7. Publish on lp-gm', await choose(R(GM), 'Publish')); await settle(page, 5000);
+  ok('7. Move to website on lp-gm', await choose(R(GM), 'Move to website')); await settle(page, 5000);
   var wg = W(GM), last = rows().rows.filter(function (r) { return r.space === 'website' && r.kind === 'map' && r.folder === WA && !r.deleted; }).sort(function (x, y) { return y.position - x.position; })[0];
-  ok('7. its website row last in Folder A', wg.folder === WA && last && last.id === GM, D.files['places.tsv']);
+  ok('7. its website row last in Folder A, its github row gone', wg.folder === WA && last && last.id === GM && !row('github', 'map', GM), D.files['places.tsv']);
   await undo(); await settle(page, 2000);
-  ok('7. Cmd+Z: its website row gone', !row('website', 'map', GM), D.files['places.tsv']);
+  ok('7. Cmd+Z: its website row gone, its github row back', !row('website', 'map', GM) && !!row('github', 'map', GM), D.files['places.tsv']);
 
   // 8. Second dragged above Folder A in the Website tab
   await toTab('site');

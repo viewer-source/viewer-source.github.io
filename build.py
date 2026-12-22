@@ -1,6 +1,6 @@
 # Builds the atlas from maps/: every map file drawn as its own editor draws it, with the data a click shows.
 #   python3 build.py
-# What is drawn (the book's Own sites): the public versions of the data repository's maps (the viewer's Publish, staged
+# What is drawn (the book's Own sites): the public versions of the data repository's maps (the viewer's Move to website, staged
 #   by --stage-public) and the maps in published/ of the site repository (a new site's examples) always (published()
 #   below); the maps of the data repository (maps/, test-maps/) only where
 #   _config.yml says publish: all (setup 3, how the sites made before Publish work), else they stay unseen, but for
@@ -538,25 +538,30 @@ def places():
     return PLACES
 
 
+def by_tab(rows):
+    # the map rows, the website's first, so a map with a row in both tabs reads as its github one in a dict made of them
+    return sorted((r for r in rows if r['kind'] == 'map'), key=lambda r: r['space'] == 'github')
+
+
 def deleted_of(mid, meta=None):
-    # a map's Deleted state: places.tsv's deleted column of its github row ('' not deleted, a date, or forever), where the
-    # file has the row; else its page's deleted: (meta given), else None
+    # a map's Deleted state: places.tsv's deleted column of its row ('' not deleted, a date, or forever; the github row's
+    # where it has one in both tabs), where the file has the row; else its page's deleted: (meta given), else None
     got = places()
     if got:
         if 'deleted' not in got:
-            got['deleted'] = {r['id']: r.get('deleted') or '' for r in got['rows'] if r['kind'] == 'map' and r['space'] == 'github'}
+            got['deleted'] = {r['id']: r.get('deleted') or '' for r in by_tab(got['rows'])}
         if mid in got['deleted']:
             return got['deleted'][mid]
     return meta.get('deleted', '') if meta is not None else None
 
 
 def group_of(mid, meta):
-    # a map's folder path: its github row's in places.tsv where the file has one (the pages hold no group: there), else
-    # its page's group:; what the build decides by folder (Tests, the group GraphML's twins) reads it here
+    # a map's folder path: its row's in places.tsv where the file has one, the github one where it has both (the pages
+    # hold no group: there), else its page's group:; what the build decides by folder (Tests, the group GraphML's twins) reads it here
     got = places()
     if got:
         if 'gpath' not in got:   # from the rows themselves, so a map in a folder that is in Deleted keeps its folder (the tree leaves those out)
-            fold = {r['id']: r for r in got['rows'] if r['kind'] == 'folder' and r['space'] == 'github'}
+            fold = {r['id']: r for r in got['rows'] if r['kind'] == 'folder'}
 
             def path(fid, n=0):
                 f = fold.get(fid)
@@ -564,7 +569,7 @@ def group_of(mid, meta):
                     return ''
                 up = path(f.get('folder') or '', n + 1)
                 return (up + '/' if up else '') + f['name'].replace('/', '-')
-            got['gpath'] = {r['id']: path(r.get('folder') or '') for r in got['rows'] if r['kind'] == 'map' and r['space'] == 'github'}
+            got['gpath'] = {r['id']: path(r.get('folder') or '') for r in by_tab(got['rows'])}
         if mid in got['gpath']:
             return got['gpath'][mid]
     return meta.get('group', '')
@@ -776,10 +781,12 @@ def stage_public(data):
         title = then.get('title', mid)   # the name it had at the commit, never a later one
         q = lambda v: json.dumps(str(v).replace('"', '').replace('\\', ''), ensure_ascii=False)
         # its short ID (map_ids: yes; book File names and map IDs), read from the page as it is
-        # now: Publish writes it with published:, so the newest page names the version drawn
+        # now; its version lines where an earlier viewer published it at a commit
         ids = ''
-        if re.match(ID_FORM, meta.get('map-id', '')) and re.match(r'^[1-9][0-9]*$', meta.get('map-id-version', '')):
-            ids = 'map-id: %s\nmap-id-version: %s\nmap-id-versions: %s\n' % (q(meta['map-id']), meta['map-id-version'], q(re.sub(r'[^0-9A-Za-z ,.:-]', '', meta.get('map-id-versions', ''))))
+        if re.match(ID_FORM, meta.get('map-id', '')):
+            ids = 'map-id: %s\n' % q(meta['map-id'])
+        if ids and re.match(r'^[1-9][0-9]*$', meta.get('map-id-version', '')):
+            ids += 'map-id-version: %s\nmap-id-versions: %s\n' % (meta['map-id-version'], q(re.sub(r'[^0-9A-Za-z ,.:-]', '', meta.get('map-id-versions', ''))))
         open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)
         # the pictures a CellDesigner map names in its notes ('Glyph: glyphs/x.png', render.js glyphs()), each with the SVG
         # kept beside it, from the same commit, so the public version is drawn with them
@@ -816,13 +823,13 @@ def number(v):
         return 0
 
 
-ID_FORM = r'^[0-9a-hjkmnp-tv-z]{6}$'   # six characters of Crockford's base32, small letters (own.js mapIdFor)
+ID_FORM = r'^[0-9a-hjkmnp-tv-z]{6}$'   # six characters of Crockford's base32, small letters (own.js mapIdNew)
 
 
 def ids_of(meta):
     # a map's short ID from its page (map-id, and map-id-version and map-id-versions once published), as entry fields;
     # nothing where it has none. Every map shown on a site with map_ids: yes has one, given when it is first shown there
-    # (Publish, or tools/map-ids/give.py for a map shown without Publish); the version only from a Publish
+    # (own.js tabGo, or tools/map-ids/give.py); the version only on a map an earlier viewer published at a commit
     if not re.match(ID_FORM, meta.get('map-id') or ''):   # a table row's empty cell reads as None
         return {}
     return {'map_id': meta['map-id'], 'map_version': number(meta.get('map-id-version')), 'map_versions': meta.get('map-id-versions', '')}
@@ -1064,7 +1071,7 @@ def main():
         write_entry(sid, e, body)
         print('%s: %s' % (sid, e['group']))
     taken = {os.path.basename(f)[:-3] for f in glob.glob(os.path.join(ROOT, '_maps', '*.md'))}
-    if config_is('map_ids', 'yes'):   # every map shown has an ID: one without is said by count (the run's log is public); before the published maps, whose IDs come with Publish
+    if config_is('map_ids', 'yes'):   # every map shown has an ID: one without is said by count (the run's log is public); before the published maps, whose IDs are in their pages
         bare = [f for f in glob.glob(os.path.join(ROOT, '_maps', '*.md')) if '\nmap_id: ' not in open(f, encoding='utf-8').read().split('\n---\n')[0]]
         if bare:
             print('warning: %d map(s) shown with no ID; tools/map-ids/give.py in the working repository gives them one' % len(bare))

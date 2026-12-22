@@ -1,12 +1,12 @@
 // Short IDs for published maps (map_ids: yes in _config.yml, the demo; book File names and map IDs, Build: an
-// experiment; own.js idNext, atlas-app.html idAddr, addr, idLine; build.py stage_public). GitHub played by this script, as
+// experiment; own.js mapIdNew, atlas-app.html idAddr, addr, idLine; build.py stage_public). GitHub played by this script, as
 // tests/publish.js plays it.
-//   1. Publish writes map-id (six characters of Crockford's base32, small letters), map-id-version 1, map-id-versions "1 <today> <commit>"
-//      into the map's page beside public: and published: (a page's map-id-trial line dropped); its confirm names the ID's address.
-//   2. The owner opens it: its address is #<ID> alone (book Map identity, The address is the ID alone), the line under its title: ID <ID>.1, with Copy.
-//   3. Publish this version: the same ID, version 2, versions "1 <today> <commit>, 2 <today> <commit>"; undo puts 1 back, redo 2.
-//   4. Unpublish keeps the ID lines; Publish again: the same ID, version 3.
-//   5. The first Publish of another map undone: its ID lines gone with public: and published:; a new ID, not the first's.
+//   1. Move to website writes map-id (six characters of Crockford's base32, small letters) into the map's page beside
+//      public: and published: (a page's map-id-trial line dropped), no version lines.
+//   2. The owner opens it: its address is #<ID> alone (book Map identity, The address is the ID alone), the line under its title: ID <ID>, with Copy.
+//   3. A map an earlier viewer published at a commit keeps its ID and version lines through a move to GitHub and back,
+//      and through undo and redo.
+//   5. Another map's first move: an ID of its own; undone, the ID stays (an address given is never given up).
 //   6. A visitor (the build's public version in the index with its ID): #<ID> and #<ID> in capitals open it, the
 //      address rewritten to #<ID>; the older forms are not read (book Map identity, The address is the ID alone):
 //      #<ID>/any words and the public name open another map, the line under the title naming the address; #<ID>.1 says version 1 is
@@ -14,8 +14,8 @@
 //   7. Settings has no Address choice: one form.
 //   8. The same addresses in the site's Default style (Website and GitHub), the one a visitor opens; the public name not read.
 //   9. A map shown without Publish (book Map identity, Decided: every map shown has an ID, given by
-//      tools/map-ids/give.py): its page's map-id alone shows as ID <ID>, no version; its first Publish keeps that ID,
-//      version 1, and its undo leaves the ID alone; a visitor's #<ID> opens it, the line the ID alone, #<ID>.2 says there is no version 2.
+//      tools/map-ids/give.py): its page's map-id alone shows as ID <ID>, no version; its move to the website and its
+//      undo keep that ID; a visitor's #<ID> opens it, the line the ID alone, #<ID>.2 says there is no version 2.
 //   No script error.
 //   [PAGE=<a built page with the working tree's atlas-app.html>] node tests/map-ids.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -31,9 +31,9 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   var text = await (await fetch(base + 'downloads/test-glycolysis-celldesigner.xml')).text();
   if (!/<sbml/.test(text)) { console.log('WRONG the test map was not read from the site'); process.exit(1); }
   // the data repository: files now, and each commit's files
-  var D = { files: {}, commits: [], at: {} }, S = { writes: 0 }, puts = [], refuse = false, extra = [];   // extra: entries added to the site's index.json
+  var D = { files: {}, commits: [], at: {} }, S = { writes: 0 }, puts = [], refuse = false, extra = [], git = require('./lib/git-data.js')(D);   // extra: entries added to the site's index.json
   var commit = function (msg) { var sha = crypto.createHash('sha1').update('c' + D.commits.length + msg).digest('hex'); D.commits.push(sha); D.at[sha] = Object.assign({}, D.files); return sha; };
-  D.files['maps/' + ID + '.xml'] = text; D.files['maps/' + ID + '.md'] = page0('Publish test map', 'map-id-trial: yes\n');   // a line of the trial's pages, dropped at the first Publish
+  D.files['maps/' + ID + '.xml'] = text; D.files['maps/' + ID + '.md'] = page0('Publish test map', 'map-id-trial: yes\n');   // a line of the trial's pages, dropped at the first move to the website
   D.files['maps/' + ID2 + '.xml'] = text; D.files['maps/' + ID2 + '.md'] = page0('Test glycolysis');   // a second map, for the names (10)
   D.files['maps/' + ID3 + '.xml'] = text; D.files['maps/' + ID3 + '.md'] = page0('Shown map', 'map-id: "' + SID + '"\n');   // a map shown without Publish (9)
   commit('start');
@@ -73,6 +73,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
       if (site) { if (meth !== 'GET') S.writes++; return json(404, { message: 'Not Found' }); }
       if (refuse && meth !== 'GET') return json(403, { message: 'Resource not accessible by personal access token' });
       if (rest === '/git/ref/heads/main') return json(200, { object: { sha: head() } });
+      var g0 = git(rest, meth, r.postData()); if (g0) return json(g0[0], g0[1]);   // a move between the tabs: one commit (own.js tabWrite)
       var F = ref === 'main' ? D.files : D.at[ref];
       if (!F) return json(404, { message: 'No commit found for the ref ' + ref });
       if (rest === '/contents/maps') return json(200, Object.keys(F).filter(function (p) { return /^maps\/[^/]+$/.test(p); }).map(function (p) { return { name: p.split('/')[1], path: p, type: 'file', sha: gitSha(F[p]) }; }));
@@ -115,7 +116,6 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   var line = function (k, id) { var x = (D.files['maps/' + (id || ID) + '.md'] || '').match(new RegExp('^' + k + ': "([^"]*)"', 'm')); return x ? x[1] : null; };
   var settle = async function (page) { await idle(page, 5000); };
 
-  var today = (function () { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); })();
   var bare = function (k, id) { var x = (D.files['maps/' + (id || ID) + '.md'] || '').match(new RegExp('^' + k + ': "?([^"\\r\\n]*)"?$', 'm')); return x ? x[1] : null; };
   var hash = function (page) { return page.evaluate(function () { return location.hash; }); };
   var under = function (page) { return page.evaluate(function () { var p = document.getElementById('m2-mapid'); return p && !p.hidden ? p.textContent : ''; }); };
@@ -123,55 +123,50 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
 
   var page = await mk(true);
   await load(page);
-  // 1. Publish
+  // 1. Move to website
   dialogs = []; puts = [];
-  await pick(page, ID, 'Publish'); await settle(page);
+  await pick(page, ID, 'Move to website'); await settle(page);
   var MID = bare('map-id');
   ok('1. an ID of six Crockford characters in small letters', /^[0-9a-hjkmnp-tv-z]{6}$/.test(MID || ''), D.files['maps/' + ID + '.md']);
-  var P1 = (bare('published') || '').slice(0, 7);
-  ok('1. version 1, its date and commit, beside public: and published:', bare('map-id-version') === '1' && bare('map-id-versions') === '1 ' + today + ' ' + P1 && bare('map-id-trial') === null && bare('public') === 'publish-test-map' && /^[0-9a-f]{40}$/.test(bare('published') || ''), D.files['maps/' + ID + '.md']);
-  ok('1. one write, nothing in the map\'s file', puts.length === 1 && puts[0] === 'data:PUT:/contents/maps/' + ID + '.md' && D.files['maps/' + ID + '.xml'] === text, puts.join());
-  ok('1. the confirm names the ID\'s address', dialogs.length === 1 && dialogs[0] === 'This map goes on your website at ' + base + '#' + MID + '/publish-test-map in a minute or two. Anyone can see and download it.', dialogs.join(' | '));
+  ok('1. public and live, no version, the trial line gone', bare('map-id-version') === null && bare('map-id-versions') === null && bare('map-id-trial') === null && bare('public') === 'publish-test-map' && bare('published') === 'live', D.files['maps/' + ID + '.md']);
+  ok('1. one commit of the page alone, nothing in the map\'s file', D.trees.length === 1 && D.trees[0].paths.join() === 'maps/' + ID + '.md' && D.files['maps/' + ID + '.xml'] === text, JSON.stringify(D.trees));
+  ok('1. asked once', dialogs.length === 1 && dialogs[0] === 'Anyone can see and download this map on your website in a minute or two.', dialogs.join(' | '));
   // 2. the owner's view
   await load(page);
   await (await row(page, ID)).click(); await idle(page, 1500);
   ok('2. the address is the ID alone', (await hash(page)) === '#' + MID, await hash(page));
-  ok('2. the line under the title', /^ID [0-9a-z]{6}\.1Copy$/.test(await under(page)) && (await under(page)).indexOf(MID + '.1') === 3, await under(page));
-  // 3. Publish this version, undo, redo
-  D.files['maps/' + ID + '.xml'] = text.replace('</sbml>', '</sbml>\n<!-- edited -->'); commit('Moved in the viewer');
-  await load(page); dialogs = [];
-  await pick(page, ID, 'Publish this version'); await settle(page);
-  var P2 = (bare('published') || '').slice(0, 7);
-  ok('3. the same ID, version 2, both dates and commits', bare('map-id') === MID && bare('map-id-version') === '2' && P2 !== P1 && bare('map-id-versions') === '1 ' + today + ' ' + P1 + ', 2 ' + today + ' ' + P2, D.files['maps/' + ID + '.md']);
-  ok('3. its confirm names the new version', dialogs.length === 1 && dialogs[0] === 'The version on your website is replaced by this one, ' + MID + '.2, in a minute or two.', dialogs.join(' | '));
+  ok('2. the line under the title', (await under(page)) === 'ID ' + MID + 'Copy', await under(page));
+  // 3. a map an earlier viewer published at a commit, with version lines
+  var P2 = head(), VS = '1 2026-11-20 aaaaaaa, 2 2026-11-21 bbbbbbb, 3 2026-11-22 ' + P2.slice(0, 7), vers = function () { return bare('map-id') === MID && bare('map-id-version') === '3' && bare('map-id-versions') === VS; };
+  D.files['maps/' + ID + '.md'] = D.files['maps/' + ID + '.md'].replace(/^published: .*$/m, 'published: "' + P2 + '"\nmap-id-version: 3\nmap-id-versions: "' + VS + '"'); commit('Published at a commit');
+  await load(page);
+  await (await row(page, ID)).click(); await idle(page, 1500);
+  ok('3. its version under the title', (await under(page)) === 'ID ' + MID + '.3Copy', await under(page));
+  dialogs = [];
+  await pick(page, ID, 'Move to website'); await settle(page);
+  ok('3. following its file, the ID and version lines as they were, the question naming its address', bare('published') === 'live' && vers() && dialogs.length === 1 && dialogs[0] === 'Anyone can see and download this map on your website, at ' + base + '#' + MID + ', in a minute or two.', D.files['maps/' + ID + '.md'] + dialogs.join(' | '));
+  await pick(page, ID, 'Move to GitHub'); await settle(page);
+  ok('3. Move to GitHub: public: and published: out, the ID lines kept', bare('public') === null && bare('published') === null && vers(), D.files['maps/' + ID + '.md']);
   await (await row(page, ID)).click(); await idle(page, 500);
   await page.keyboard.press('Control+z'); await settle(page);
-  ok('3. undo: version 1 back', bare('map-id') === MID && bare('map-id-version') === '1' && bare('map-id-versions') === '1 ' + today + ' ' + P1, D.files['maps/' + ID + '.md']);
-  await page.keyboard.press('Control+Shift+z'); await settle(page);
-  ok('3. redo: version 2 again', bare('map-id-version') === '2', D.files['maps/' + ID + '.md']);
-  // 4. Unpublish keeps the ID; Publish again
-  await pick(page, ID, 'Unpublish'); await settle(page);
-  ok('4. Unpublish: public: and published: out, the ID kept', bare('public') === null && bare('published') === null && bare('map-id') === MID && bare('map-id-version') === '2', D.files['maps/' + ID + '.md']);
-  await load(page);
-  await pick(page, ID, 'Publish'); await settle(page);
-  ok('4. published again: the same ID, version 3', bare('map-id') === MID && bare('map-id-version') === '3' && bare('public') === 'publish-test-map', D.files['maps/' + ID + '.md']);
-  // 5. another map's first Publish undone
-  await pick(page, ID2, 'Publish'); await settle(page);
+  ok('3. undo: on the website again, the same lines', bare('public') === 'publish-test-map' && bare('published') === 'live' && vers(), D.files['maps/' + ID + '.md']);
+  // 5. another map's first move undone
+  await pick(page, ID2, 'Move to website'); await settle(page);
   var MID2 = bare('map-id', ID2);
   ok('5. another map: an ID of its own', /^[0-9a-hjkmnp-tv-z]{6}$/.test(MID2 || '') && MID2 !== MID, MID2);
   await (await row(page, ID2)).click(); await idle(page, 500);
   await page.keyboard.press('Control+z'); await settle(page);
-  ok('5. its first Publish undone: no ID lines left', bare('public', ID2) === null && bare('map-id', ID2) === null && bare('map-id-version', ID2) === null && bare('map-id-versions', ID2) === null && bare('map-id-trial', ID2) === null, D.files['maps/' + ID2 + '.md']);
-  // 9. a map shown without Publish: its ID alone, then version 1 at its first Publish
+  ok('5. undone: in GitHub, its ID kept', bare('public', ID2) === null && bare('published', ID2) === null && bare('map-id', ID2) === MID2, D.files['maps/' + ID2 + '.md']);
+  // 9. a map shown without Publish: its ID alone, kept by its first move to the website
   await load(page);
   await (await row(page, ID3)).click(); await idle(page, 1500);
   ok('9. the owner\'s view: the ID alone under the title', (await under(page)) === 'ID ' + SID + 'Copy', await under(page));
   ok('9. its address the ID alone', (await hash(page)) === '#' + SID, await hash(page));
-  await pick(page, ID3, 'Publish'); await settle(page);
-  ok('9. its first Publish keeps the ID, version 1', bare('map-id', ID3) === SID && bare('map-id-version', ID3) === '1' && /^1 /.test(bare('map-id-versions', ID3) || ''), D.files['maps/' + ID3 + '.md']);
+  await pick(page, ID3, 'Move to website'); await settle(page);
+  ok('9. its first move to the website keeps the ID, no version', bare('map-id', ID3) === SID && bare('published', ID3) === 'live' && bare('map-id-version', ID3) === null, D.files['maps/' + ID3 + '.md']);
   await (await row(page, ID3)).click(); await idle(page, 500);
   await page.keyboard.press('Control+z'); await settle(page);
-  ok('9. that Publish undone: the ID alone again, no version lines', bare('map-id', ID3) === SID && bare('map-id-version', ID3) === null && bare('map-id-versions', ID3) === null && bare('public', ID3) === null, D.files['maps/' + ID3 + '.md']);
+  ok('9. undone: the ID alone again', bare('map-id', ID3) === SID && bare('map-id-version', ID3) === null && bare('map-id-versions', ID3) === null && bare('public', ID3) === null, D.files['maps/' + ID3 + '.md']);
   await page.context().close();
 
   // 6. a visitor

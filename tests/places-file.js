@@ -2,7 +2,7 @@
 //   1. Round trip: rows written and read back are the same rows; the text written again is the same text; a name with a
 //      tab or a line end kept on one line; decimals (2.5) and negative numbers kept, no float noise.
 //   2. The checks: a map with two homes, a row in a folder not in the file or of the other tab, a folder inside itself,
-//      a folder ID not of six characters, a position twice in one folder, a website row with no github row; a sound
+//      a folder ID not of six characters, a position twice in one folder; a map in Website alone is sound; a sound
 //      file has none; a deleted row may share the place it had.
 //   3. The tree: a level's folders by position, each folder's maps before the folders inside it, paths as the list
 //      names them; Deleted's maps left out, or kept in place with withDeleted, never a map deleted forever.
@@ -42,7 +42,7 @@ says('a row in a folder of the other tab', rows.concat([{ kind: 'map', id: 'cros
 says('a folder inside itself', [{ kind: 'folder', id: 'aaaaaa', space: 'github', folder: 'bbbbbb', position: 1, name: 'A', deleted: '' }, { kind: 'folder', id: 'bbbbbb', space: 'github', folder: 'aaaaaa', position: 1, name: 'B', deleted: '' }], 'inside itself');
 says('a folder ID not of six characters', [{ kind: 'folder', id: 'Folder1', space: 'github', folder: '', position: 1, name: 'A', deleted: '' }], 'six-character');
 says('a position twice in one folder', rows.concat([{ kind: 'map', id: 'twin', space: 'github', folder: 'k3v9qa', position: 1, name: '', deleted: '' }]), 'taken by');
-says('a website row with no github row', rows.concat([{ kind: 'map', id: 'nohome', space: 'website', folder: 'p8w1zd', position: 2, name: '', deleted: '' }]), 'no home');
+ok('2 a map in Website alone, no github row, is sound', P.check(rows.concat([{ kind: 'map', id: 'nohome', space: 'website', folder: 'p8w1zd', position: 2, name: '', deleted: '' }])).length === 0);
 ok('2 a deleted row sharing the place it had is no problem', P.check(rows).length === 0);
 
 var t = P.tree(rows, 'github');

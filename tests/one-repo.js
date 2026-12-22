@@ -2,7 +2,7 @@
 // kept in the site repository's own maps/ and public as it is saved. GitHub played by this script (one repository in
 // memory, the site's); the page served as such a site (ONE_REPO on).
 //   1. With a token: no request ever goes to a data repository (<owner>-data).
-//   2. A map's menu: Rename map and Delete map, no Publish (every map is public already).
+//   2. A map's menu: Rename map and Delete map, no Move to website or to GitHub (every map is public already).
 //   3. Moved in the editor: saved into maps/<file> of the site repository.
 //   3b. No build started by the editor: each write is a push, which starts the site's build by itself.
 //   4. Switch where maps are saved: GitHub offered, a data repository never named.
@@ -87,7 +87,7 @@ var FLAG = 'var ONE_REPO = !CLOSED && null === \'one\'';
   await list(page);
   var M = await menuOf(page, 'test-acly-graphml');
   ok('2. Rename map and Delete map on a map', ['Rename map', 'Delete map'].every(function (x) { return M.indexOf(x) >= 0; }), M.join(' / '));
-  ok('2. no Publish', M.indexOf('Publish') < 0 && M.indexOf('Unpublish') < 0, M.join(' / '));
+  ok('2. no Move to website or to GitHub', !M.some(function (x) { return /^Move |publish/i.test(x); }), M.join(' / '));
   // 3. edited: saved into maps/test-acly-graphml.graphml of the site repository
   await page.click('#m2-list .m2-map[data-id="test-acly-graphml"] .m2-name'); await settle(page, 2000);
   await page.click('.m2-ri[data-win="edit"]'); await settle(page, 5000);

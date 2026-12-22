@@ -7,7 +7,7 @@
 //   4. The address: the working version's ID opens it in GitHub, the public name the site's state in Website.
 //   5. The working version changed since published: no mark on either row (no comparison kept between the two).
 //   6. Right-click on the public version in Website: Rename map, Cut, Copy (pasted as the website's copy, list-review
-//      R4), Make a copy, Open in GitHub, Delete map; no Publish.
+//      R4), Make a copy, Open in GitHub, Move to GitHub, Delete map; no Publish.
 //   7. E on the public version in Website: editing in Website, never another space, the map's row chosen, the address its
 //      public name.
 //   8. A reload keeps the space (the map's address kept), the map as edited; the list is never drawn without the switch first.
@@ -195,7 +195,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   // 6. right-click in Site
   await load(page, PN);
   var M = await menuOf(page, PN);
-  ok('6. Rename map, Cut, Copy, Make a copy, Open in GitHub, Delete map last; no Publish', M.slice(0, 5).join() === 'Rename map,Cut,Copy,Make a copy,Open in GitHub' && M[M.length - 1] === 'Delete map' && !M.some(function (x) { return /^(Publish|Publish this version|Unpublish)$/.test(x); }), M.join(' / '));
+  ok('6. Rename map, Cut, Copy, Make a copy, Move to GitHub, Delete map last; no Publish', M.slice(0, 5).join() === 'Rename map,Cut,Copy,Make a copy,Move to GitHub' && M[M.length - 1] === 'Delete map' && !M.some(function (x) { return /^(Publish|Publish this version|Unpublish)$/.test(x); }), M.join(' / '));
 
   // 7. E on the public version
   await load(page, PN);
@@ -228,7 +228,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await load(page, ID3 + '@site');
   ok('10. the site\'s state at <ID>@site, in Site', (await on(page)) === ID3 + '@site' && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await sw(page)));
   M = await menuOf(page, ID3 + '@site');
-  ok('10. its menu: the Website row\'s items', M.slice(0, 5).join() === 'Rename map,Cut,Copy,Make a copy,Open in GitHub' && M[M.length - 1] === 'Delete map', M.join(' / '));
+  ok('10. its menu: the Website row\'s items', M.slice(0, 5).join() === 'Rename map,Cut,Copy,Make a copy,Move to GitHub' && M[M.length - 1] === 'Delete map', M.join(' / '));
 
   // 11. leaving edit after E on the public version: back in Site on it
   await load(page, PN);
@@ -358,7 +358,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var r17 = await row(page, PN); await r17.click({ button: 'right' }); await settle(page, 300);
   var m17 = await page.$$eval('.m2-cx[role="menu"] button', function (l) { return l.map(function (x) { return x.textContent; }); });
   await page.keyboard.press('Escape');
-  ok('17. its Website row offers Publish this version and Unpublish, no Open in GitHub', m17.indexOf('Publish this version') >= 0 && m17.indexOf('Unpublish') >= 0 && m17.indexOf('Open in GitHub') < 0, JSON.stringify(m17));
+  ok('17. its Website row offers Move to GitHub, no Publish of any kind, no Open in GitHub', m17.indexOf('Move to GitHub') >= 0 && !m17.some(function (x) { return /publish/i.test(x); }) && m17.indexOf('Open in GitHub') < 0, JSON.stringify(m17));
   // 18. the Website row's folder actions (book/website-editing.md), on PN: each on its working map, its row at once
   var pick = async function (page, id, item) {
     var x = await row(page, id); if (!x) return false; await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300);

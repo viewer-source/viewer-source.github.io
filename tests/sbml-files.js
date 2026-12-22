@@ -6,7 +6,7 @@
 //    and opens with the move;
 // B. with a token (GitHub played by tests/lib/gh-mock.js): the file sent as maps/<id>.sbml, its text unchanged; a move
 //    saved into that same file, only in numbers; after a reload read back from GitHub (own.js privRead) and opened as
-//    saved, layout only; Publish on its right-click (the build draws a published SBML map: build.py published);
+//    saved, layout only; Move to website on its right-click (the build draws a published SBML map: build.py published);
 // C. a model with no layout (a file given with none, and the first model given with its layout taken out) added and
 //    opened with a first layout (book/sbml-first-layout.html): the file's text whole inside what is edited, a layout
 //    added; A and B run on it as on any file, saved with its layout.
@@ -119,7 +119,7 @@ var fmtTag = function (p) { return p.evaluate(function () { var r = document.que
       var row = await B.p.$('#m2-list .m2-map:has-text("' + name.replace(/\.[^.]+$/, '') + '")');
       if (row) { await row.click({ button: 'right' }); await settle(B.p, 600); }
       var items = await B.p.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent.trim(); }); }).catch(function () { return []; });
-      ok('B. Publish on its right-click, its file downloaded as SBML', row && items.length && items.indexOf('Publish') >= 0 && items.indexOf('Download SBML') >= 0, items.join('|'));
+      ok('B. Move to website on its right-click, its file downloaded as SBML', row && items.length && items.indexOf('Move to website') >= 0 && items.indexOf('Download SBML') >= 0, items.join('|'));
     }
     await B.ctx.close();
   }

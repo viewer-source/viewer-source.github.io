@@ -1393,7 +1393,7 @@ page, so its styles keep the base they were made on).
   var DRUG_ICON = '<svg class="m2-drug" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><path d="M7 7.5h5v9H7a4.5 4.5 0 0 1 0-9z" fill="#d6d6d6" stroke="#777" stroke-width="1.6"/><path d="M12 7.5h5a4.5 4.5 0 0 1 0 9h-5z" fill="#fff" stroke="#777" stroke-width="1.6"/></g></svg>';
   // the tag after a map name: draft on a small grey tag for a draft map (page in draftpages/),
   // or set by hand in TAGS (a site's build): new in blue, draft in white for the same biology as the official map;
-  // public on a published map (the editor's Publish, build.py published), in the draft tag's look, shown to the
+  // public on a map of the website (the editor's Move to website, build.py published), in the draft tag's look, shown to the
   // connected owner only
   var TAG_ICONS = {
     'draft': ['<span class="m2-draft"><span>draft</span></span>', 'Draft map'],
@@ -1401,7 +1401,7 @@ page, so its styles keep the base they were made on).
     'new': ['<span class="m2-draft m2-new"><span>new</span></span>', 'New map, not on the official site'],
     'draft-ext': ['<span class="m2-draft m2-ext"><span>draft</span></span>', 'Draft map of the Atlas extension'],
     'copy': ['<span class="m2-draft m2-copy"><span>copy</span></span>', 'Copy of the official map, for comparison'],
-    'public': ['<span class="m2-draft m2-pub"><span>public</span></span>', 'Published: anyone can see it on the website']
+    'public': ['<span class="m2-draft m2-pub"><span>public</span></span>', 'Anyone can see it on the website']
   };
   // the map's format as its file's extension after its name, as Finder shows it, by its first download; not part of the
   // name (renaming never touches it). Two maps of one group may share a name only in different formats (own.js)
@@ -2422,6 +2422,8 @@ page, so its styles keep the base they were made on).
     [/^Cut( \d+ maps)?$/, 'Cut'],
     [/^Copy( \d+ maps)?$/, 'Copy'],
     [/^Paste( map| group| \d+ maps)?$/, 'Paste'],
+    [/^Move (\d+ (of \d+ )?maps? )?to website$/, 'Move to website'],
+    [/^Move (\d+ (of \d+ )?maps? )?to GitHub$/, 'Move to GitHub'],
     [/^Delete (\d+ maps|map)$/, 'Delete map'],
     [/^(Show|Hide) file extensions$/, 'Show or hide file extensions'],
     [/^(Keep for offline|Stop keeping for offline)/, 'Keep or stop keeping for offline'],
@@ -2458,9 +2460,9 @@ page, so its styles keep the base they were made on).
     { id: 'edit-cd-unit', cd: true, head: 'Map, edit mode', name: 'Unit of information or structural state (CellDesigner)', items: ['Save changes', '|', 'Edit', 'Change unit', '|', 'Delete'] },
     { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Save changes', '|', 'Edit label', 'Cut', 'Copy', 'Paste', '|', 'Place name', 'Bring forward', 'Send backward', 'Add unit of information', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|'].concat(MENU_EDITPAGE, 'Delete') },
     { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', '|'].concat(MENU_EDITPAGE) },
-    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Cut', 'Copy', 'Paste', 'Make a copy', 'Set as top level', "Back to the website's version", '|', 'New folder', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download as COMBINE archive', 'Download annotation table (CSV)', 'Download references (CSV)', 'Copy link', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
-    { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Cut', 'Copy', 'Paste', '|', 'New folder', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|', 'Delete map'] },
-    { id: 'list-group', head: 'Map list', name: 'A folder\'s heading', items: ['Rename folder', 'New folder inside', 'Cut', 'Paste', 'Make a copy', 'Move out of this folder', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|'].concat(MENU_LISTNEW, '|', 'Copy link', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete folder') },
+    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Cut', 'Copy', 'Paste', 'Make a copy', 'Set as top level', "Back to the website's version", 'Move to website', 'Move to GitHub', '|', 'New folder', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download as COMBINE archive', 'Download annotation table (CSV)', 'Download references (CSV)', 'Copy link', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
+    { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Cut', 'Copy', 'Paste', 'Move to website', 'Move to GitHub', '|', 'New folder', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|', 'Delete map'] },
+    { id: 'list-group', head: 'Map list', name: 'A folder\'s heading', items: ['Rename folder', 'New folder inside', 'Cut', 'Paste', 'Make a copy', 'Move out of this folder', 'Move to website', 'Move to GitHub', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|'].concat(MENU_LISTNEW, '|', 'Copy link', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete folder') },
     { id: 'list-empty', head: 'Map list', name: 'Empty list space', items: ['Paste', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW) },
     { id: 'list-deleted-map', head: 'Map list', name: 'A map in Deleted', items: ['Restore', '|', 'Delete forever'] },
     { id: 'list-deleted-head', head: 'Map list', name: 'Deleted\'s heading', items: ['Delete all forever'] }
@@ -2819,7 +2821,7 @@ page, so its styles keep the base they were made on).
     // on one map (not several selected, not in Deleted) its downloads, as the map's own menu has them: a group of their
     // own under the map's own items (Rename map, Cut, Copy, Make a copy), as Finder keeps Copy and Share apart
     var row = e.target.closest('.m2-map'), dm = row && !inBin && byId[row.dataset.id];
-    if (isSite(dm)) {   // Website and GitHub: a published map in Website is acted on in GitHub, its name too here
+    if (isSite(dm) && !(picked.length > 1 && picked.indexOf(dm.id) >= 0)) {   // Website and GitHub: a public version's own items; several selected have the selection's (own.js listItems)
       var ow = ownerOf(dm);
       var wi = ow && own && own.webItems ? own.webItems(dm, e.clientX, e.clientY) : { top: [], last: [] };   // Rename map, Cut, Paste, Make a copy and Delete map, as edits made in Website (own.js webItems)
       items = wi.top.concat(ow && !siteRowOf(ow) ? [['Open in GitHub', function () { setHeld(null); setSpace('mine'); go(ow.id); }]] : []);
@@ -5127,6 +5129,18 @@ page, so its styles keep the base they were made on).
     };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
   }
+  // a move between the tabs (own.js tabRun): the list stays in the tab it is in and the map shown stays shown, its row in
+  // the other tab now; to: the Website rows going to GitHub -> their maps, which take their place on screen (refreshMine)
+  var tabTo = null;
+  function tabKeep(to) { var c = chosen || current; if (c && twoSpaces()) { tabTo = to; tabKept = to[c.id] || c.id; } }
+  function tabKeptOn() {   // after the list has the move: true where the Website row shown is now its map
+    if (!tabTo) return false;
+    var to = tabTo, was = chosen && chosen.id; tabTo = null;
+    var gone = !!was && !siteVers[was] && !!to[was] && !!byId[to[was]];
+    if (held && (gone || !siteRowOf(byId[held.own]))) setHeld(null);
+    if (gone) { chosen = byId[to[was]]; if (location.hash.slice(1) !== addr(chosen.id)) history.replaceState(history.state, '', '#' + addr(chosen.id)); }
+    return gone;
+  }
   function setSpace(s) { space = s; try { localStorage.setItem('atlas-space', s); } catch (e) {} }
   var tabKept = null;   // the map shown when a tab was chosen that had no map to open: the list stays on that tab until another map is shown
   // the map last shown in each space, so a tab opens on it again (the first map of the space only when there is none,
@@ -5155,8 +5169,7 @@ page, so its styles keep the base they were made on).
   // E on a published map in Website: editing stays in Website, never another space or another map. The map's one file is
   // edited where it is shown, the list kept in Website with the map's row chosen and the address its public name; after
   // editing the edited map stays shown there. held: { site: the public version's
-  // list id, own: the working map's }, kept for this tab (a reload in Website opens the map as edited). How the site's state
-  // follows an edit (Publish, a confirm, a warning) is designed apart.
+  // list id, own: the working map's }, kept for this tab (a reload in Website opens the map as edited).
   var held = null;
   try { held = JSON.parse(sessionStorage.getItem('atlas-site-held') || 'null'); } catch (e) {}
   function setHeld(h) { held = h; try { if (h) sessionStorage.setItem('atlas-site-held', JSON.stringify(h)); else sessionStorage.removeItem('atlas-site-held'); } catch (e) {} }
@@ -5321,6 +5334,7 @@ page, so its styles keep the base they were made on).
     if (cm && tabKept !== cm.id) tabKept = null;   // another map shown: the list follows it again
     if (two && cm && !cm.binned) toSiteRow(cm);
     if (two && cm && !cm.binned && tabKept === null) { setSpace(inMine(cm) && !isHeld(cm) ? 'mine' : 'site'); if (!hiddenHere(cm)) keepLast(space, isHeld(cm) ? held.site : cm.id); }   // the list follows the map shown (also once the private maps arrive after it), kept as its space's last
+    if (two && cm && !cm.binned && tabKept !== null) keepLast(inMine(cm) && !isHeld(cm) ? 'mine' : 'site', isHeld(cm) ? held.site : cm.id);   // the other tab opens on it
     var inSite = two && space === 'site';
     if (two) {
       live = live.filter(function (m) { return inSite ? !inMine(m) : inGitHub(m); });
@@ -5398,7 +5412,7 @@ page, so its styles keep the base they were made on).
       if (offKept && !m.mine && !m.priv && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js); the reader's maps and the data repository's are kept in this browser (own.js), not by the worker
       b.setAttribute('data-tip', tips.join(', '));
       b.addEventListener('click', function (e) {
-        if (own && (e.metaKey || e.ctrlKey || e.shiftKey) && !isSite(m)) return pickClick(m.id, e);   // several maps selected, as in Finder (a public version in Website: not, it is acted on in GitHub)
+        if (own && (e.metaKey || e.ctrlKey || e.shiftKey)) return pickClick(m.id, e);   // several maps selected, as in Finder
         // a second click on the map shown does no more than show it: a map is renamed by its menu (Rename map) or Return
         go(m.id);
       });
@@ -5678,7 +5692,7 @@ page, so its styles keep the base they were made on).
     if (nm) { var nmd = nm; try { nmd = decodeURIComponent(nm); } catch (er) {} p.textContent = 'No map named ' + nmd + '.'; p.hidden = false; return; }
     if (a && !a.found) { p.textContent = 'No map with ID ' + a.id + '.'; p.hidden = false; return; }
     if (!m.mapId) return;
-    var v = m.mapVersion || 0, full = m.mapId + (v ? '.' + v : '');   // a map shown without Publish: its ID alone, no version
+    var v = m.mapVersion || 0, full = m.mapId + (v ? '.' + v : '');   // a map never published at a version: its ID alone
     p.appendChild(document.createTextNode('ID ')); p.appendChild(el('b', null, full));
     var b = p.appendChild(el('button', null, 'Copy'));
     b.type = 'button'; b.title = 'Copy ' + full + (v ? ', this version\'s ID' : '');
@@ -5881,7 +5895,11 @@ page, so its styles keep the base they were made on).
     // a published map's public version (build.py stage_public: its id the public name, publicAt set) is that map's to
     // its owner: one row, the owner's map, which opens at the public name (akaOf); left out first, so a public name that
     // is the map's own ID does not take the map's place below
-    var privPub = {}; privList.forEach(function (m) { if (m.publicName) privPub[m.publicName] = 1; });
+    // One whose map has moved to GitHub is listed by the build until the next one: out of the list at once, known by the
+    // map's short ID, or by its public name in the page that moved it
+    var privPub = {}, offId = {}, offName = own && own.tabOffs ? own.tabOffs() : {};
+    privList.forEach(function (m) { if (m.publicName) privPub[m.publicName] = 1; else if (m.mapId) offId[m.mapId] = 1; });
+    list = list.filter(function (m) { return m.priv || !m.publicAt || privPub[m.id] || !(offId[m.mapId] || offName[m.id]); });
     var pv = list.filter(function (m) { return !m.priv && m.publicAt && privPub[m.id]; }).map(gClean);   // kept apart: Open the site's version (own.js)
     var inPv = {}, inList = {};
     pv.forEach(function (m) { inPv[m.id] = 1; });
@@ -5940,7 +5958,7 @@ page, so its styles keep the base they were made on).
       Object.keys(ownerByPn).forEach(function (pn) {
         var ow = ownerByPn[pn];
         if (built[pn] || !follows(ow)) return;
-        put(webRowAt(Object.assign({}, ow, ow.placed ? { group: ow.pageGroup || '', order: ow.pageOrder || 0, placed: false } : {}, { id: byId[pn] ? pn + '@site' : pn, priv: false, mine: false, publicName: undefined, publishedAt: undefined, tag: 'public', mapId: undefined }), ow.id), pn);
+        put(webRowAt(Object.assign({}, ow, ow.placed ? { group: ow.pageGroup || '', order: ow.pageOrder || 0, placed: false } : {}, { id: byId[pn] ? pn + '@site' : pn, priv: false, mine: false, publicName: undefined, publishedAt: undefined, tag: 'public' }), ow.id), pn);
       });
     }
     listRow();
@@ -6893,6 +6911,8 @@ page, so its styles keep the base they were made on).
       var wasBin = !!chosen && !!chosen.binned && twoSpaces() && space === 'site';   // a map in Deleted shown in Website: once restored (Restore, Cmd+Z), its Website row again
       setMaps(siteList);
       forgetOld(before);
+      var tabbed = tabKeptOn();
+      if (tabbed) { if (!editing) show(chosen, true); return buildList(document.getElementById('m2-search').value); }
       if (was && byId[was]) chosen = byId[was];
       if (wasBin && !editing && chosen && !chosen.binned) { var back = siteVerList.filter(function (s) { return ownerOf(s) === chosen; })[0]; if (back) return go(back.id); }
       var h = location.hash.slice(1);
@@ -6972,7 +6992,7 @@ page, so its styles keep the base they were made on).
     orderPut: { get: function () { return orderPut; } },
     setMoved: { get: function () { return setMoved; } },
     movedOf: { get: function () { return movedOf; } },
-    pageSent: { get: function () { return pageSent; } },
+    pageSent: { get: function () { return pageSent; } }, tabKeep: { get: function () { return tabKeep; } },
     webPlace: { get: function () { return webPlace; } },
     webOrderOf: { get: function () { return webOrderOf; } },
     pageBehind: { get: function () { return pageBehind; } },
@@ -6987,7 +7007,7 @@ page, so its styles keep the base they were made on).
     siteList: { get: function () { return siteList; } },
     publishAll: { get: function () { return PUBLISH_ALL; } },
     oneRepo: { get: function () { return ONE_REPO; } },
-    mapIds: { get: function () { return MAP_IDS; } },   // map_ids: yes: Publish gives short IDs (own.js mapIdFor)
+    mapIds: { get: function () { return MAP_IDS; } },   // map_ids: yes: a map moved to the website has a short ID (own.js tabGo)
     setPrivate: { get: function () { return setPrivate; } },
     liveOnSave: { get: function () { return liveOnSave; } },
     publicVersions: { get: function () { return publicVersions; } },   // the build's public versions of the owner's published maps, left out of the list

@@ -9,7 +9,7 @@
 //   6. Make a copy: the new page in GitHub has a map-id of its own (six characters, not Private one's, no folder's);
 //      the copy opened: #<the copy's ID>, ID <the copy's ID> under its title.
 //   7. Copy link on the folder Other: #<its folder ID> alone; opened, Other's first map shown.
-//   8. Publish: the page keeps the same map-id with version 1; the address still #<its ID>.
+//   8. Move to website: the page keeps the same map-id, no version; the address still #<its ID>.
 //   9. Settings has no Address choice.
 //   No script error.
 //   node tests/map-address.js [base address] [--local]
@@ -188,8 +188,8 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('7. opened: a map of Other shown at its address', on7 === MID || on7 === cid, on7);
   // 8.
   await page.click(M('priv-one')).catch(function () {}); await wait(1500);
-  ok('8. Publish', await menu(M('priv-one'), ['Publish'])); await wait(5000);
-  ok('8. the same map-id, version 1', pageId('priv-one') === MID && /map-id-version: "?1"?/.test(files['maps/priv-one.md'] || ''), files['maps/priv-one.md']);
+  ok('8. Move to website', await menu(M('priv-one'), ['Move to website'])); await wait(5000);
+  ok('8. on the website, the same map-id, no version', pageId('priv-one') === MID && /^published: "live"$/m.test(files['maps/priv-one.md'] || '') && !/map-id-version/.test(files['maps/priv-one.md'] || ''), files['maps/priv-one.md']);
   ok('8. the address still #<its ID>', (await cur()) === MID, await cur());
   // 9.
   if (!local) ok('9. no Address in Settings', !(await page.$('#m2-set-addr')));   // its line is drawn by the site's build (Liquid): checked live only

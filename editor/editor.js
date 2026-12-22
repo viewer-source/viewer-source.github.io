@@ -1778,9 +1778,6 @@
             if (at2[p]) out.push(r.kind + " " + r.id + ": position " + num2(r.position) + " taken by " + at2[p]);
             at2[p] = r.id;
           });
-          rows2.forEach(function(r) {
-            if (r.kind === "map" && r.space === "website" && !maps["map " + r.id + " github"]) out.push("map " + r.id + ": on the website with no home in github");
-          });
           Object.keys(folders).forEach(function(id) {
             var seen2 = {}, f = folders[id];
             while (f && f.folder) {
@@ -12349,6 +12346,7 @@
       });
       mapItems = mapItems.concat(clipItems(ms, ms.length));
       if (clip) mapItems.push(pasteItem(m.group || ""));
+      mapItems = mapItems.concat(tabItem(ms, ""));
       if (nf) mapItems.push(null, nf);
       var cds = ms.filter(function(q) {
         return !q.binned;
@@ -12389,19 +12387,8 @@
     if (m && backable().indexOf(m) >= 0) mapItems.push(["Back to the website's version", function() {
       backToSite([m]);
     }]);
-    if (m && canPublish(m) && !pubName0(m)) mapItems.push(["Publish", function() {
-      markU(m, "publish");
-    }]);
-    if (m && canPublish(m) && pubName0(m)) mapItems.push(["Publish this version", function() {
-      markU(m, "changes");
-    }]);
-    if (m && pubName0(m) && siteVersion(m)) mapItems.push(["Open the website's version", function() {
-      window.open(new URL(siteVersion(m).image, location.href).href, "_blank", "noopener");
-    }]);
-    if (m && canPublish(m) && pubName0(m)) mapItems.push(["Unpublish", function() {
-      markU(m, "unpublish");
-    }]);
-    if (m && isPub(m) && !m.publicAt && gh2 && !editing2) mapItems.push(["Unpublish", function() {
+    if (m) mapItems = mapItems.concat(tabItem([m], ""));
+    if (m && isPub(m) && !m.publicAt && gh2 && !editing2) mapItems.push(["Remove from website", function() {
       unpublishU(m);
     }]);
     if (m) items2 = nf ? mapItems.concat(mapItems.length ? [null] : [], [nf]) : mapItems;
@@ -12434,6 +12421,7 @@
       if (gUp(hg)) gi.push(["Move out of this folder", function() {
         groupMove(hg, gUp(gUp(hg)), besideAfter(gUp(hg)));
       }, !groupCan(hg, gUp(gUp(hg)))]);
+      gi = gi.concat(tabItem(tabFolderRows(hg), hg));
       items2 = gi.concat([null], items2);
     }
     if (!m && clip && !onGroup && !siteG && !(t && t.dataset.bin)) items2 = [pasteItem(into)].concat([null], items2);
@@ -12988,7 +12976,7 @@
       warn("No copy made (" + (e && e.message ? e.message : e) + ").");
     });
   }
-  function copyOf(m, t, name2, go, made2, into) {
+  function copyOf(m, t, name2, go, made2, into, web) {
     var id = m.id, r0 = m.mine ? mine[id] : null, other = into != null && into !== (m.group || ""), group = other ? into : m.group || "", fmt2 = fmtOf(m), title = freeTitle(name2, group, fmt2), next = other ? null : after(id);
     var slug2 = function(v) {
       return v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "map";
@@ -13015,7 +13003,7 @@
           toFolder(r.id, r.file, r.text);
           return r;
         });
-        return toSite(title, ext2, t2, group, siteOrder(group), other ? null : m.mine ? r0 && r0.site || null : id).then(function(s) {
+        return toSite(title, ext2, t2, group, siteOrder(group), other ? null : m.mine ? r0 && r0.site || null : id, web).then(function(s) {
           return minePut(onSite(r, s, title)).then(function() {
             return r;
           });
@@ -13681,6 +13669,8 @@
   function __run143() {
     renamed = {};
     liveNow = {};
+    tabNow = {};
+    tabN = 0;
     NAMED_KEY = "atlas-named:" + location.pathname;
     try {
       nk = JSON.parse(localStorage.getItem(NAMED_KEY) || "{}");
@@ -13704,16 +13694,11 @@
   function isPub(m) {
     return !!m && (!!m.published || !!m.mine && !!mine[m.id] && !!mine[m.id].pub);
   }
-  function canPublish(m) {
+  function canTab(m) {
     return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo;
   }
   function pubName0(m) {
     return m && m.publicName || "";
-  }
-  function siteVersion(m) {
-    return (V.publicVersions || []).filter(function(s) {
-      return s.id === m.publicName;
-    })[0] || null;
   }
   function slug(t) {
     return String(t || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "map";
@@ -13737,32 +13722,10 @@
     for (var k = 2; taken2[id]; k++) id = base + "-" + k;
     return id;
   }
-  function siteHead() {
-    return api("/git/ref/heads/main").then(ghJson).then(function(r) {
-      return r.object.sha;
-    });
-  }
-  function markOnGh(m, at2) {
-    var name2 = m.id + ((((m.downloads || [])[0] || {}).url || "").match(/\.[a-z]+$/) || [""])[0];
-    return Promise.all([api("/contents/maps?ref=" + at2).then(ghJson), textNow(m)]).then(function(x) {
-      var f = (Array.isArray(x[0]) ? x[0] : []).filter(function(q) {
-        return q.name === name2;
-      })[0];
-      if (f && m.drawnText && x[1] === m.drawnText() && f.sha === m.src) return;
-      return Promise.resolve(f ? blobSha(x[1]) : "").then(function(h) {
-        if (!f || f.sha !== h) throw new Error("its latest changes are not on GitHub yet. Try again in a moment");
-      });
-    });
-  }
   var idGiven;
   function idNow(m) {
     idGiven = idGiven || {};
     return idGiven[m.id] || (m.mapId ? { id: m.mapId, v: m.mapVersion || 0, vs: m.mapVersions || "" } : null);
-  }
-  function mapIdFor(m) {
-    var have = idNow(m);
-    if (have) return have.id;
-    return mapIdNew();
   }
   function mapIdNew(taken2) {
     taken2 = Object.assign(placesTaken(), taken2 || {});
@@ -13780,31 +13743,293 @@
       if (!taken2[t]) return t;
     }
   }
-  function today() {
-    var d = /* @__PURE__ */ new Date();
-    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  var tabNow;
+  var tabN;
+  function tabMeta(id, meta) {
+    var t = tabNow[id];
+    if (t && t.w && (meta.written || "") >= t.w) {
+      delete tabNow[id];
+      t = null;
+    }
+    return t ? Object.assign({}, meta, { public: t.pub || "", published: t.at || "" }) : meta;
   }
-  function idNext(m) {
-    if (!V.mapIds) return null;
-    var h = idNow(m), id = mapIdFor(m), v = (h ? h.v : 0) + 1, vs = (h && h.vs ? h.vs + ", " : "") + v + " " + today();
-    return { id, v, vs, set: { "map-id": JSON.stringify(id), "map-id-version": String(v), "map-id-versions": JSON.stringify(vs) }, drop: ["map-id-trial"] };
+  function tabLetGo(a) {
+    a.pages.forEach(function(p) {
+      if (tabNow[p.id] && tabNow[p.id].n === a.n) delete tabNow[p.id];
+      delete pubGiven[p.id];
+      V.pageSent(p.id, null);
+    });
   }
-  function idBack(m) {
-    var h = idNow(m);
-    if (h && !h.v) return { set: { "map-id": JSON.stringify(h.id) }, drop: ["map-id-version", "map-id-versions"], h };
-    return h ? { set: { "map-id": JSON.stringify(h.id), "map-id-version": String(h.v), "map-id-versions": JSON.stringify(h.vs) }, h } : { drop: ["map-id", "map-id-version", "map-id-versions"], h: null };
+  function tabOffs() {
+    var o = {};
+    Object.keys(tabNow).forEach(function(id) {
+      if (!tabNow[id].pub && tabNow[id].was) o[tabNow[id].was] = 1;
+    });
+    return o;
   }
-  function markU(m, what) {
-    var id = m.id, name2 = pubName0(m) || publicNameFor(m), was = m.publishedAt || "", nx = what === "unpublish" ? null : idNext(m);
-    var address = location.origin + location.pathname + "#" + (nx ? nx.id + "/" + slug(mapName(m)) : name2);
-    var q = what === "publish" ? { title: "Publish", text: "This map goes on your website at " + address + " in a minute or two. Anyone can see and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish this version", text: "The version on your website is replaced by this one" + (nx ? ", " + nx.id + "." + nx.v + "," : "") + " in a minute or two." + (m.publishedAt === "live" ? " Later saves stay on GitHub until you publish again or edit it in Website." : ""), yes: "Publish" } : null;
-    var hw = what !== "unpublish" ? hidPublish(id) : null;
-    var hq = hw ? ask({ title: q ? q.title : "Publish", text: "This map has " + hw.short + ". Readers will not see " + (hw.places === 1 ? "it" : "them") + ", but " + (hw.places === 1 ? "it is" : "they are") + " in the file and in what the map says.", yes: "Publish anyway", no: "Cancel" }) : Promise.resolve(true);
-    return hq.then(function(ok) {
-      if (!ok) return;
-      return (q ? ask(q) : Promise.resolve(true)).then(function(go) {
-        if (go) return markGo(m, what, id, name2, was, nx);
+  function tabsOff() {
+    return !document.querySelector(".m2-space-sw");
+  }
+  function tabMovable(rows, web) {
+    return rows.map(function(r) {
+      var m = r && !r.binned ? web && !tabsOff() ? webOk(r) : r : null, g = r && r.group || "";
+      return m && canTab(m) && (web ? !tabsOff() || isLive(m) : !isLive(m)) ? { m, row: r, g: ownGroup2(g) ? "" : g } : null;
+    }).filter(Boolean);
+  }
+  function tabFolderRows(g) {
+    var seen2 = (document.getElementById("m2-search") || {}).value ? Array.prototype.map.call(document.querySelectorAll("#m2-list .m2-map:not(.m2-binned)"), function(b) {
+      return b.dataset.id;
+    }) : null;
+    return V.listRows().filter(function(r) {
+      return gIn(r[1], g) && (!seen2 || seen2.indexOf(r[0]) >= 0);
+    }).map(function(r) {
+      return V.byId[r[0]];
+    }).filter(function(m) {
+      return m && !m.binned;
+    });
+  }
+  function tabItem(rows, g) {
+    if (!(repo() && token() && siteRepo()) || V.oneRepo || V.publishAll) return [];
+    var web = tabsOff() ? !tabMovable(rows, false).length : webTab(), its = tabMovable(rows, web), to = web ? "GitHub" : "website";
+    if (g && (ownGroup2(g) || !(its.length || !rows.length && placesOn() && placesFid(g, web ? "website" : "github")))) return [];
+    if (!g && !its.length) return [];
+    var some = g && its.length < rows.length;
+    return [["Move " + (some ? its.length + " of " + rows.length + " maps " : !g && rows.length > 1 ? its.length + (its.length > 1 ? " maps" : " map") + " " : "") + "to " + to, function() {
+      tabMove(its, web ? "github" : "website", g);
+    }]];
+  }
+  function tabAsk(its, g) {
+    if (!its.length) return Promise.resolve(true);
+    var n = its.length, m = its[0].m, h = idNow(m);
+    var what = g ? "the " + (n > 1 ? n + " maps" : "map") + " in this folder" : n > 1 ? "these " + n + " maps" : "this map";
+    var text = "Anyone can see and download " + what + " on your website" + (n === 1 && (h || !V.mapIds) ? ", at " + location.origin + location.pathname + "#" + (h ? h.id : pubName0(m) || publicNameFor(m)) + "," : "") + " in a minute or two.";
+    its.forEach(function(it) {
+      var hw = hidPublish(it.m.id);
+      if (!hw) return;
+      text += " " + (n > 1 ? mapName(it.m) : "It") + " has " + hw.short + ". Readers will not see " + (hw.places === 1 ? "it" : "them") + ", but " + (hw.places === 1 ? "it is" : "they are") + " in the file and in what the map says.";
+    });
+    return ask({ title: "Move to website", text, yes: "Move to website" });
+  }
+  function tabMove(its, to, g) {
+    return (to === "website" ? tabAsk(its, g) : Promise.resolve(true)).then(function(yes) {
+      if (yes) return tabGo(its, to, g);
+    });
+  }
+  function plRow(kind, id, space) {
+    return plc.rows.filter(function(r) {
+      return r.kind === kind && r.id === id && r.space === space;
+    })[0] || null;
+  }
+  function tabActs(its, to, g) {
+    if (!placesOn()) return [];
+    var from = to === "website" ? "github" : "website", acts = [], end = [], gone = {}, dated = {}, keep3 = {}, at2 = {}, taken2 = placesTaken(), moved = [];
+    its.forEach(function(it) {
+      gone["map " + it.m.id] = 1;
+    });
+    if (g) {
+      var t = import_places.default.tree(plc.rows, from), byPath = {};
+      Object.keys(t.path).forEach(function(id) {
+        if (t.path[id] != null) byPath[t.path[id]] = id;
       });
+      moved = t.folders.filter(function(p) {
+        return gIn(p, g);
+      });
+      moved.slice().reverse().forEach(function(p) {
+        var id = byPath[p], rs = plc.rows.filter(function(r) {
+          return r.space === from && (r.folder || "") === id && !gone[r.kind + " " + r.id];
+        });
+        if (from === "github") rs = rs.filter(function(r) {
+          var w = r.kind === "map" && !r.deleted && plRow("map", r.id, "website"), m = V.byId[r.id];
+          if (!w || w.deleted || m && V.inSight(m)) return true;
+          end.push({ do: "drop", kind: "map", id: r.id, space: from });
+          return false;
+        });
+        if (rs.some(function(r) {
+          return !r.deleted && !dated[r.id];
+        })) return;
+        if (rs.some(function(r) {
+          return r.deleted !== "forever";
+        })) {
+          dated[id] = 1;
+          end.push({ do: "mark", kind: "folder", id, space: from, deleted: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10) });
+          return;
+        }
+        rs.forEach(function(r) {
+          end.push({ do: "row", row: Object.assign({}, r, { folder: "" }) });
+        });
+        gone["folder " + id] = 1;
+        keep3[p] = id;
+        end.push({ do: "drop", kind: "folder", id, space: from });
+      });
+    }
+    var folder2 = function(p) {
+      if (!p) return "";
+      if (p in at2) return at2[p];
+      var id = placesFid(p, to);
+      if (id === null) {
+        var up2 = folder2(gUp(p));
+        id = keep3[p] || import_places.default.folderId(taken2);
+        taken2[id] = 1;
+        acts.push({ do: "put", kind: "folder", id, space: to, folder: up2, before: null, name: gLeaf(p) });
+      }
+      return at2[p] = id;
+    };
+    moved.forEach(function(p) {
+      if (keep3[p] || dated[placesFid(p, from)]) folder2(p);
+    });
+    its.forEach(function(it) {
+      var id = it.m.id, there = plRow("map", id, to);
+      if (!(to === "website" && there && !there.deleted)) {
+        acts.push({ do: "put", kind: "map", id, space: to, folder: folder2(it.g), before: null, name: mapName(it.m) });
+        if (there && there.deleted) acts.push({ do: "mark", kind: "map", id, space: to, deleted: "" });
+      }
+      if (plRow("map", id, from)) end.push({ do: "drop", kind: "map", id, space: from });
+    });
+    return acts.concat(end);
+  }
+  function tabGo(its, to, g) {
+    var web = to === "website", acts = tabActs(its, to, g), names = {}, given = {};
+    pubGiven = pubGiven || {};
+    idGiven = idGiven || {};
+    var fwd = its.map(function(it) {
+      var m = it.m, name2 = pubName0(m) || (web ? publicNameFor(m) : ""), set = { public: JSON.stringify(name2), published: JSON.stringify("live") };
+      names[m.id] = name2;
+      if (!web) return { id: m.id, spec: { drop: ["public", "published"] }, pub: null, at: "", was: name2 };
+      pubGiven[m.id] = name2;
+      if (V.mapIds && !idNow(m)) {
+        var id = mapIdNew(given);
+        given[id] = 1;
+        idGiven[m.id] = { id, v: 0, vs: "" };
+        set["map-id"] = JSON.stringify(id);
+      }
+      return { id: m.id, spec: { set, drop: ["map-id-trial"] }, pub: name2, at: "live" };
+    });
+    var back2 = its.map(function(it) {
+      var m = it.m, was = m.publishedAt || (liveNow[m.id] ? "live" : "");
+      return was ? { id: m.id, spec: { set: { public: JSON.stringify(names[m.id]), published: JSON.stringify(was) } }, pub: names[m.id], at: was } : { id: m.id, spec: { drop: ["public", "published"] }, pub: null, at: "", was: names[m.id] };
+    });
+    var what = g ? "folder " + g : its.map(function(it) {
+      return it.m.id;
+    }).join(", "), e;
+    var say2 = function(there) {
+      return "Moved to " + (there ? "the website" : "GitHub") + " in the viewer: " + what;
+    };
+    var said = function(w) {
+      return function(err) {
+        warn(pubSay(err, w, true));
+        throw err;
+      };
+    };
+    var r = tabRun(acts, fwd, say2(web));
+    if (!r) return Promise.resolve();
+    var sent = r.sent.catch(function(err) {
+      listPast.splice(listPast.indexOf(e) >>> 0, 1);
+      return said("Not moved")(err);
+    });
+    e = {
+      undo: function() {
+        return sent.then(function() {
+          var b = tabRun(r.back, back2, say2(!web));
+          if (b) {
+            acts = b.back;
+            return b.sent;
+          }
+        }).catch(said("Not undone")).catch(function() {
+        });
+      },
+      redo: function() {
+        var b = tabRun(acts, fwd, say2(web));
+        if (!b) return Promise.resolve();
+        r = b;
+        return b.sent.catch(said("Not redone")).catch(function() {
+        });
+      }
+    };
+    listDid(e.undo, e.redo, e);
+    return sent.catch(function() {
+    });
+  }
+  function tabRun(acts, pages, message) {
+    var back2 = acts.length ? placesHere(acts) : [];
+    if (!back2) return null;
+    placesFlush();
+    tabN = Math.max(tabN + 1, Date.now());
+    var a = { acts, pages, message, n: tabN }, to = {}, sites = {};
+    if (V.publicVersions || V.byId) Object.keys(V.byId).forEach(function(id) {
+      var w = siteWork(V.byId[id]);
+      if (w) sites[w.id] = id;
+    });
+    pages.forEach(function(p) {
+      tabNow[p.id] = { pub: p.pub, at: p.at, was: p.was, n: a.n };
+      delete liveNow[p.id];
+      if (p.pub) pubGiven[p.id] = p.pub;
+      else {
+        delete pubGiven[p.id];
+        if (sites[p.id]) to[sites[p.id]] = p.id;
+      }
+      V.pageSent(p.id, "");
+    });
+    V.tabKeep(to);
+    privRows();
+    return { back: back2, sent: opSend("move", a, pages.map(function(p) {
+      return p.id;
+    })).catch(function(err) {
+      tabLetGo(a);
+      if (back2.length) placesHere(back2);
+      placesStale();
+      V.tabKeep({});
+      privRows();
+      privSoon();
+      throw err;
+    }).then(function(x) {
+      privSoon();
+      return x;
+    }) };
+  }
+  function tabWrite(a, tries) {
+    var at2 = (/* @__PURE__ */ new Date()).toISOString(), rows = null, text = null;
+    return api("/git/ref/heads/main").then(ghJson).then(function(ref) {
+      var h = ref.object.sha, read2 = function(path) {
+        return api("/contents/" + path + "?ref=" + h).then(function(r) {
+          return r.status === 404 ? null : ghJson(r);
+        });
+      };
+      return Promise.all([api("/git/commits/" + h).then(ghJson), a.acts.length ? read2("places.tsv") : null].concat(a.pages.map(function(p) {
+        return read2("maps/" + encodeURIComponent(p.id) + ".md");
+      }))).then(function(got) {
+        var tree = a.pages.map(function(p, i) {
+          var d = got[i + 2];
+          return { path: "maps/" + p.id + ".md", mode: "100644", type: "blob", content: frontText(p.id, d ? textOf(d.content) : null, frontEdit(p.id, p.spec), at2) };
+        });
+        if (a.acts.length) {
+          var pl = got[1] ? import_places.default.parse(textOf(got[1].content)) : { rows: [], unread: [] };
+          if (pl.unread.length) {
+            placesUnread(pl.unread);
+            throw new Error("places.tsv on GitHub has lines this viewer cannot read (" + pl.unread[0] + "), not written");
+          }
+          rows = import_places.default.apply(pl.rows, a.acts).rows;
+          text = import_places.default.write(rows);
+          tree.push({ path: "places.tsv", mode: "100644", type: "blob", content: text });
+        }
+        return ghPost("/git/trees", { base_tree: got[0].tree.sha, tree });
+      }).then(function(t) {
+        return ghPost("/git/commits", { message: a.message, tree: t.sha, parents: [h] });
+      }).then(function(c) {
+        return ghPost("/git/refs/heads/main", { sha: c.sha }, "PATCH");
+      });
+    }).then(function() {
+      shared.ghDir = null;
+      return text === null ? at2 : blobSha(text).then(function(sha) {
+        placesSent(rows, sha, a.acts);
+        return at2;
+      });
+    }, function(e) {
+      if ((e.status === 409 || e.status === 422) && tries < 3) return new Promise(function(ok) {
+        setTimeout(ok, 500 * (tries + 1));
+      }).then(function() {
+        return tabWrite(a, tries + 1);
+      });
+      throw e;
     });
   }
   var liveNow;
@@ -13825,79 +14050,6 @@
       m.liveRefused = true;
       V.refreshMine();
       warn(pubSay(e, "The website does not follow this map", true));
-    });
-  }
-  function markGo(m, what, id, name2, was, nx) {
-    var ib = nx ? idBack(m) : null;
-    var lines2 = function(at3, ids) {
-      var set = Object.assign({ public: JSON.stringify(name2), published: JSON.stringify(at3) }, ids && ids.set);
-      if (ids && ids.vs != null && /^[0-9a-f]{40}$/.test(at3 || "")) set["map-id-versions"] = JSON.stringify(ids.vs + " " + at3.slice(0, 7));
-      return { set, drop: ids && ids.drop };
-    };
-    var off2 = { drop: ["public", "published"].concat(nx && ib.drop ? ib.drop : []), set: nx && ib.set ? ib.set : void 0 }, msg = { publish: "Map published in the viewer", changes: "Map published again in the viewer", unpublish: "Map unpublished in the viewer" }[what];
-    var write2 = function(spec, message) {
-      pubGiven = pubGiven || {};
-      if (spec.set && spec.set.published === JSON.stringify("live")) liveNow[id] = 1;
-      else delete liveNow[id];
-      if (spec.set && spec.set.public) pubGiven[id] = name2;
-      else delete pubGiven[id];
-      if (nx) {
-        idGiven = idGiven || {};
-        if (spec.set && spec.set["map-id"]) idGiven[id] = { id: JSON.parse(spec.set["map-id"]), v: +spec.set["map-id-version"] || 0, vs: spec.set["map-id-versions"] ? JSON.parse(spec.set["map-id-versions"]) : "" };
-        else delete idGiven[id];
-      }
-      return siteFront(id, spec, message).then(function() {
-        privSoon();
-        if (!privRun) privRead();
-      });
-    };
-    var at2 = null, e;
-    var queued = function() {
-      if (opsIds().indexOf(id) >= 0) throw new Error("its latest changes are not on GitHub yet. Try again in a moment");
-    };
-    var open = V.grid.classList.contains("m2-editing") && site && site.id === id;
-    var saved = function() {
-      return open ? savedNow().then(function() {
-        if (shared.dirty) throw new Error("its latest changes are not on GitHub yet. Try again in a moment");
-      }) : null;
-    };
-    var on2 = what !== "unpublish", plB = placesPublish(m, on2);
-    if (plB) V.refreshMine();
-    var plUndo = function() {
-      if (plB) {
-        placesDo(plB, on2 ? "Map unpublished in the viewer: " + id : "Map published again in the viewer: " + id);
-        plB = null;
-        V.refreshMine();
-      }
-    };
-    var fwd = (what === "unpublish" ? write2(off2, msg) : Promise.resolve().then(saved).then(queued).then(siteHead).then(function(h) {
-      at2 = h;
-      return markOnGh(m, h);
-    }).then(function() {
-      return write2(lines2(at2, nx), msg);
-    })).catch(function(err) {
-      if (err === WAIT) return;
-      plUndo();
-      listPast.splice(listPast.indexOf(e) >>> 0, 1);
-      warn(pubSay(err, what === "unpublish" ? "Not unpublished" : "Not published", true));
-      throw err;
-    });
-    var back2 = function() {
-      plUndo();
-      return what === "publish" ? write2(off2, "Map unpublished in the viewer") : write2(lines2(was, ib), what === "changes" ? "Published version put back in the viewer" : "Map published again in the viewer");
-    };
-    var again = function() {
-      plB = placesPublish(V.byId[id] || m, on2);
-      if (plB) V.refreshMine();
-      return what === "unpublish" ? write2(off2, msg) : write2(lines2(at2, nx), msg);
-    };
-    e = { undo: function() {
-      return fwd.then(back2).catch(pubFail("Not undone", true));
-    }, redo: function() {
-      return again().catch(pubFail("Not redone", true));
-    } };
-    listDid(e.undo, e.redo, e);
-    return fwd.catch(function() {
     });
   }
   function siteCommit(files, message) {
@@ -14252,14 +14404,7 @@
     if (canCopy(w)) top.push(["Make a copy", function() {
       webCopy(m);
     }]);
-    if (isLive(w) && canPublish(w)) {
-      top.push(["Publish this version", function() {
-        markU(w, "changes");
-      }]);
-      top.push(["Unpublish", function() {
-        markU(w, "unpublish");
-      }]);
-    }
+    top = top.concat(tabItem([m], ""));
     if (canDelete(w, true)) last.push(["Delete map", function() {
       webDelete(m);
     }, false, DEL_KEY]);
@@ -14284,29 +14429,14 @@
     } : function() {
       return textNow(m);
     };
-    return copyOf(w, seen2, "Copy of " + mapName(m), false, null, away2 && !webOn() ? into : null).then(function(r) {
+    return copyOf(webOn() ? Object.assign({}, w, { group: m.group || "" }) : w, seen2, "Copy of " + mapName(m), false, null, away2 ? into || "" : null, webOn()).then(function(r) {
       var sid = r.site;
       if (!sid) return;
       var name2 = publicNameFor({ id: sid, topic: r.title, title: r.title });
       pubGiven = pubGiven || {};
       pubGiven[sid] = name2;
       liveNow[sid] = 1;
-      if (webOn()) {
-        var o = plc.rows.filter(function(x) {
-          return x.kind === "map" && x.space === "website" && x.id === webRowId(m) && !x.deleted;
-        })[0];
-        var f = away2 ? placesFolder(into || "", "website") : null;
-        if (f) placesDo(f.acts.concat([{ do: "put", kind: "map", id: sid, space: "website", folder: f.id, before: null, name: r.title || "" }]), "Map copied on the website in the viewer: " + sid);
-        else if (o) {
-          var nx = plc.rows.filter(function(x) {
-            return x.kind === "map" && x.space === "website" && (x.folder || "") === (o.folder || "") && !x.deleted && x.position > o.position;
-          }).sort(function(a, b) {
-            return a.position - b.position;
-          })[0];
-          placesDo([{ do: "put", kind: "map", id: sid, space: "website", folder: o.folder || "", before: nx ? nx.id : null, name: r.title || "" }], "Map copied on the website in the viewer: " + sid);
-        }
-        V.refreshMine();
-      }
+      V.refreshMine();
       return siteFront(sid, { set: { public: JSON.stringify(name2), published: JSON.stringify("live") } }, "Map copied on the website in the viewer").then(function() {
         privSoon();
         if (!privRun) privRead();
@@ -14320,12 +14450,7 @@
   }
   function webBare(m) {
     if (!m || m.binned || m.priv || m.mine || siteWork(m) || !webTab() || !webOn() || !(repo() && token())) return null;
-    var t = import_places.default.tree(plc.rows, "github"), g = "";
-    for (var i = 0; i < t.maps.length; i++) if (t.maps[i].id === m.id) {
-      g = t.maps[i].path;
-      break;
-    }
-    return Object.assign({}, m, { group: g });
+    return Object.assign({}, m, { group: m.group || "" });
   }
   function webDelete(m) {
     var w = webOk(m);
@@ -15703,8 +15828,8 @@
     };
     return send(items2);
   }
-  function toSite(title, ext2, text, group, order, after2) {
-    return toSiteMany([{ title, ext: ext2, text, group, order, after: after2 }]).then(function(a) {
+  function toSite(title, ext2, text, group, order, after2, web) {
+    return toSiteMany([{ title, ext: ext2, text, group, order, after: after2, web }]).then(function(a) {
       if (a[0].err) throw a[0].err;
       return a[0];
     });
@@ -16356,6 +16481,9 @@
       groups: function(a) {
         return ghGsWrite(a.groups, "Folders changed in the viewer", 0, a.web !== void 0 ? a.web : ghWebList());
       },
+      move: function(a) {
+        return tabWrite(a, 0);
+      },
       places: function(a) {
         return placesWrite(a.acts, a.message || "Places changed in the viewer", 0);
       }
@@ -16469,6 +16597,10 @@
   function opAfter(op, r) {
     var a = op.args;
     if (op.kind === "front") V.pageSent(a.id, r);
+    else if (op.kind === "move") a.pages.forEach(function(p) {
+      V.pageSent(p.id, r);
+      if (tabNow[p.id] && tabNow[p.id].n === a.n) tabNow[p.id].w = r;
+    });
     else if (op.kind === "bin") a.ids.forEach(function(id) {
       V.pageSent(id, a.on ? r : null);
     });
@@ -16482,6 +16614,11 @@
       placesStale();
       privSoon();
       return "the places (" + (e && e.message ? e.message : e) + ")";
+    }
+    if (op.kind === "move") {
+      tabLetGo(a);
+      placesStale();
+      privSoon();
     }
     if (op.kind === "groups") {
       if (ghGs) {
@@ -16512,6 +16649,15 @@
   function opsHold() {
     var pend = binPending(), n = 0, any = false;
     opsWait.forEach(function(op) {
+      if (op.kind === "move") {
+        op.args.pages.forEach(function(p) {
+          tabNow[p.id] = { pub: p.pub, at: p.at, n: op.args.n };
+          V.pageSent(p.id, "");
+        });
+        any = true;
+        privRows();
+        return;
+      }
       var b = op.kind === "bin" ? [op.args.on ? op.args.date : ""] : binOf(op);
       (op.ids || []).forEach(function(id) {
         if (op.show && op.show.to) {
@@ -16576,6 +16722,32 @@
     }, 0);
     return idsMemo;
   }
+  function frontText(id, md0, edit, at2) {
+    var md = md0 === null ? "---\ntitle: " + JSON.stringify(V.byId[id] && mapName(V.byId[id]) || id) + "\n---\n" : md0;
+    var fm = /^---(\r?\n)([\s\S]*?)\r?\n---/.exec(md);
+    if (!fm) throw new Error("its page has no front matter");
+    var nl = fm[1], head = fm[2];
+    edit({
+      get: function(k) {
+        var x = head.match(new RegExp("^" + k + ":[ \\t]*([^\\r\\n]*)", "m"));
+        return x ? x[1].replace(/^"(.*)"$/, "$1") : null;
+      },
+      set: function(k, v) {
+        var re = new RegExp("^" + k + ":[^\\r\\n]*", "m");
+        head = re.test(head) ? head.replace(re, function() {
+          return k + ": " + v;
+        }) : head + nl + k + ": " + v;
+      },
+      drop: function(k) {
+        head = head.replace(new RegExp("^" + k + ":.*(\\r?\\n|$)", "m"), "").replace(/\r?\n$/, "");
+      }
+    });
+    head = /^written:/m.test(head) ? head.replace(/^written:[^\r\n]*/m, function() {
+      return "written: " + JSON.stringify(at2);
+    }) : head + nl + "written: " + JSON.stringify(at2);
+    md = "---" + nl + head + fm[0].slice(3 + nl.length + fm[2].length) + md.slice(fm[0].length);
+    return md;
+  }
   function frontWrite(id, edit, message, tries) {
     var path = "/contents/maps/" + encodeURIComponent(id) + ".md", at2 = (/* @__PURE__ */ new Date()).toISOString();
     var pm = V.byId[id], bare2 = !!pm && !!pm.priv && !pm.mine;
@@ -16589,29 +16761,7 @@
       }
       return answer(r);
     }).then(function(d) {
-      var md = d.content === null ? "---\ntitle: " + JSON.stringify(mapName(pm) || id) + "\n---\n" : textOf(d.content);
-      var fm = /^---(\r?\n)([\s\S]*?)\r?\n---/.exec(md);
-      if (!fm) throw new Error("its page has no front matter");
-      var nl = fm[1], head = fm[2];
-      edit({
-        get: function(k) {
-          var x = head.match(new RegExp("^" + k + ":[ \\t]*([^\\r\\n]*)", "m"));
-          return x ? x[1].replace(/^"(.*)"$/, "$1") : null;
-        },
-        set: function(k, v) {
-          var re = new RegExp("^" + k + ":[^\\r\\n]*", "m");
-          head = re.test(head) ? head.replace(re, function() {
-            return k + ": " + v;
-          }) : head + nl + k + ": " + v;
-        },
-        drop: function(k) {
-          head = head.replace(new RegExp("^" + k + ":.*(\\r?\\n|$)", "m"), "").replace(/\r?\n$/, "");
-        }
-      });
-      head = /^written:/m.test(head) ? head.replace(/^written:[^\r\n]*/m, function() {
-        return "written: " + JSON.stringify(at2);
-      }) : head + nl + "written: " + JSON.stringify(at2);
-      md = "---" + nl + head + fm[0].slice(3 + nl.length + fm[2].length) + md.slice(fm[0].length);
+      var md = frontText(id, d.content === null ? null : textOf(d.content), edit, at2);
       return api(path, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: message + ": " + id, content: b64(md), sha: d.sha, branch: "main" }) });
     }).then(function(r) {
       if ((r.status === 409 || r.status === 422) && tries < 3) return new Promise(function(ok) {
@@ -16938,7 +17088,7 @@
   }
   function placesWaiting(rows, sent) {
     opsWait.filter(function(o) {
-      return o.kind === "places" && o.args.acts !== sent;
+      return (o.kind === "places" || o.kind === "move") && o.args.acts !== sent;
     }).forEach(function(o) {
       try {
         rows = import_places.default.apply(rows, o.args.acts).rows;
@@ -17002,16 +17152,18 @@
       });
       if (!r.ok) throw ghErr(r.status);
       return answer(r).then(function(j) {
-        var sha = j && j.content ? j.content.sha : null;
-        if (sha) plcWrote.shas[sha] = 1;
-        plcWrote.at = Date.now();
-        var later = opsWait.filter(function(o) {
-          return o.kind === "places" && o.args.acts !== acts;
-        }).length;
-        if (!later && plc && plc.repo === repo()) placesKeep(placesWaiting(rows, acts), sha);
+        placesSent(rows, j && j.content ? j.content.sha : null, acts);
       }, function() {
       });
     });
+  }
+  function placesSent(rows, sha, acts) {
+    if (sha) plcWrote.shas[sha] = 1;
+    plcWrote.at = Date.now();
+    var later = opsWait.filter(function(o) {
+      return (o.kind === "places" || o.kind === "move") && o.args.acts !== acts;
+    }).length;
+    if (!later && plc && plc.repo === repo()) placesKeep(placesWaiting(rows, acts), sha);
   }
   var plUnreadSaid;
   function placesUnread(unread) {
@@ -17020,7 +17172,7 @@
     plUnreadSaid = k;
     warn("places.tsv on GitHub could not be read whole (" + unread[0] + (unread.length > 1 ? ", and " + (unread.length - 1) + " more" : "") + "). Folders and places not changed until it is put right.");
   }
-  function placesDo(acts, message) {
+  function placesHere(acts) {
     if (!placesOn() || !acts || !acts.length) return null;
     var got;
     try {
@@ -17031,21 +17183,28 @@
     }
     placesKeep(got.rows);
     plcWrote.at = Date.now();
+    return got.back;
+  }
+  function placesFlush() {
+    var s = plSend;
+    if (!s) return;
+    plSend = null;
+    opSend("places", { acts: s.acts, message: s.message || marksSay(s.acts) }, []).catch(function(e) {
+      placesStale();
+      privSoon();
+      warn("Places changed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
+    });
+  }
+  function placesDo(acts, message) {
+    var back2 = placesHere(acts);
+    if (!back2) return null;
     if (!plSend) {
       plSend = { acts: [], message: null };
-      setTimeout(function() {
-        var s = plSend;
-        plSend = null;
-        opSend("places", { acts: s.acts, message: s.message || marksSay(s.acts) }, []).catch(function(e) {
-          placesStale();
-          privSoon();
-          warn("Places changed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
-        });
-      }, 0);
+      setTimeout(placesFlush, 0);
     }
     plSend.acts = plSend.acts.concat(acts);
     if (message && !plSend.message) plSend.message = message;
-    return got.back;
+    return back2;
   }
   function marksSay(acts) {
     var ms = acts.filter(function(a) {
@@ -17065,14 +17224,14 @@
   }
   function placesHas(id) {
     return !!id && placesOn() && plc.rows.some(function(r) {
-      return r.kind === "map" && r.space === "github" && r.id === id;
+      return r.kind === "map" && r.id === id;
     });
   }
   function placesDeleted() {
     if (!placesOn()) return null;
     var o = {};
     plc.rows.forEach(function(r) {
-      if (r.kind === "map" && r.space === "github") o[r.id] = r.deleted || "";
+      if (r.kind === "map" && (r.space === "github" || !(r.id in o))) o[r.id] = r.deleted || "";
     });
     return o;
   }
@@ -17081,9 +17240,11 @@
   }
   function placed2(list3) {
     if (!placesOn()) return list3;
-    var t = import_places.default.tree(plc.rows, "github", true), at2 = {};
-    t.maps.forEach(function(x, i) {
-      at2[x.id] = { path: x.path, i };
+    var at2 = {};
+    ["website", "github"].forEach(function(sp) {
+      import_places.default.tree(plc.rows, sp, true).maps.forEach(function(x, i) {
+        at2[x.id] = { path: x.path, i };
+      });
     });
     return list3.map(function(m) {
       if (m.mine || !m.priv) return m;
@@ -17156,19 +17317,6 @@
       }
     );
     return back2;
-  }
-  function placesPublish(m, on2) {
-    if (!webOn() || !m) return null;
-    var id = m.id, row = plc.rows.filter(function(r) {
-      return r.kind === "map" && r.space === "website" && r.id === id;
-    })[0];
-    if (!on2) return row ? placesDo([{ do: "drop", kind: "map", id, space: "website" }], "Map unpublished in the viewer: " + id) : null;
-    if (row && row.deleted !== "forever") return null;
-    var g = m.placed ? m.group || "" : m.pageGroup !== void 0 ? m.pageGroup || "" : m.group || "";
-    if (ownGroup2(g)) g = "";
-    var f = placesFolder(g, "website");
-    if (!f) return null;
-    return placesDo(f.acts.concat([{ do: "put", kind: "map", id, space: "website", folder: f.id, before: null, name: mapName(m) }], row ? [{ do: "mark", kind: "map", id, space: "website", deleted: "" }] : []), "Map published in the viewer: " + id);
   }
   function placesTaken() {
     var o = {};
@@ -18552,29 +18700,29 @@
     if (!placesOn()) return;
     var acts = [], folders = {};
     items2.forEach(function(it, i) {
-      var g = it.group || "";
+      var g = it.group || "", sp = it.web ? "website" : "github";
       if (ownGroup2(g)) g = "";
-      var f = folders[g] || (folders[g] = placesFolder(g));
+      var fk = sp + " " + g, f = folders[fk] || (folders[fk] = placesFolder(g, sp));
       if (!f) return;
       if (f.acts.length) {
         acts = acts.concat(f.acts);
-        folders[g] = { id: f.id, acts: [] };
+        folders[fk] = { id: f.id, acts: [] };
       }
       var before = null;
       if (it.after) {
         var o = plc.rows.filter(function(r) {
-          return r.kind === "map" && r.id === it.after && r.space === "github";
+          return r.kind === "map" && r.id === it.after && r.space === sp;
         })[0];
         if (o && (o.folder || "") === f.id) {
           var sib = plc.rows.filter(function(r) {
-            return r.kind === "map" && r.space === "github" && (r.folder || "") === f.id && !r.deleted && r.position > o.position;
+            return r.kind === "map" && r.space === sp && (r.folder || "") === f.id && !r.deleted && r.position > o.position;
           }).sort(function(a, b) {
             return a.position - b.position;
           });
           before = sib.length ? sib[0].id : null;
         }
       }
-      acts.push({ do: "put", kind: "map", id: ids[i], space: "github", folder: f.id, before, name: it.title || "" }, { do: "mark", kind: "map", id: ids[i], space: "github", deleted: "" });
+      acts.push({ do: "put", kind: "map", id: ids[i], space: sp, folder: f.id, before, name: it.title || "" }, { do: "mark", kind: "map", id: ids[i], space: sp, deleted: "" });
     });
     placesDo(acts, ids.length === 1 ? "Map added in the viewer: " + ids[0] : ids.length + " maps added in the viewer");
   }
@@ -18682,7 +18830,7 @@
       u.ck = c.click.sha;
       u.click = ck + "#/" + id + ".json";
     }
-    var meta = c.meta, title = meta.title || id, cdm = ext2 === ".xml", fmt2 = cdm ? "CellDesigner" : ext2 === ".sbgn" ? "SBGN-ML" : ext2 === ".sbml" ? "SBML" : "GraphML";
+    var meta = tabMeta(id, c.meta), title = meta.title || id, cdm = ext2 === ".xml", fmt2 = cdm ? "CellDesigner" : ext2 === ".sbgn" ? "SBGN-ML" : ext2 === ".sbml" ? "SBML" : "GraphML";
     var e = {
       id,
       title,
@@ -18906,12 +19054,7 @@
         delete privURLs[id];
       }
     });
-    var list3 = Object.keys(now).map(function(id) {
-      return privEntry(id, now[id].ext, now[id]);
-    });
-    var sig = list3.map(function(e) {
-      return e.id + " " + e.v;
-    }).join("\n");
+    var list3 = privEntries(now), sig = privSigOf(list3);
     clearTimeout(privPollT);
     privPollT = null;
     if (missing && Date.now() - privSince < 9e5) privPollT = setTimeout(function() {
@@ -18922,6 +19065,22 @@
     if (privShown && sig === privSig) return;
     privShown = true;
     privSig = sig;
+    V.setPrivate(list3);
+  }
+  function privEntries(now) {
+    return Object.keys(now).map(function(id) {
+      return privEntry(id, now[id].ext, now[id]);
+    });
+  }
+  function privSigOf(list3) {
+    return list3.map(function(e) {
+      return [e.id, e.v, e.publicName || "", e.publishedAt || ""].join(" ");
+    }).join("\n");
+  }
+  function privRows() {
+    if (!privShown || !privNow) return V.refreshMine();
+    var list3 = privEntries(privNow);
+    privSig = privSigOf(list3);
     V.setPrivate(list3);
   }
   function privBuild() {
@@ -19138,6 +19297,7 @@
       zipOne,
       goLive,
       isLive,
+      tabOffs,
       naming: function() {
         return !!naming;
       },
@@ -27007,19 +27167,6 @@
       var t = src(), r = outboxGet(keyOf2(site.id));
       if (!r || r.text !== t) keepOut(site, t);
     }
-  }
-  function savedNow(tries) {
-    tries = tries || 0;
-    if (!tries) keyFlush();
-    if (!saveTimer && !saving && !shared.dirty) return Promise.resolve();
-    return Promise.resolve(saving || push()).catch(function() {
-    }).then(function() {
-      return tries < 20 && (saveTimer || saving) ? new Promise(function(r) {
-        setTimeout(r, 150);
-      }).then(function() {
-        return savedNow(tries + 1);
-      }) : null;
-    });
   }
   function sendOpen() {
     if (savable() && shared.dirty && !saving && !saveTimer) push();

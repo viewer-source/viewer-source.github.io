@@ -1,5 +1,7 @@
 // places.tsv: where every folder and map sits in the list's two tabs (book/map-places.md, the design as it stands).
-// One file at the top of the data repository, one row per folder and one per map in each tab it is in:
+// One file at the top of the data repository, one row per folder and one per map, in the tab it is in (a file kept by an
+// earlier viewer may still hold a github row beside a map's website one: the map is in Website, that row is not drawn,
+// and it goes with the map's next move between the tabs):
 //   kind      folder or map
 //   id        a folder's ID (six characters, given when it is made); a map's file name (its id)
 //   space     github or website
@@ -56,7 +58,7 @@
     }).join('\n') + (rows.length ? '\n' : '');
   }
 
-  // What would make the list wrong: a map with no home or two, a row in a folder that is not there or of the other tab,
+  // What would make the list wrong: a map twice in one tab, a row in a folder that is not there or of the other tab,
   // a folder inside itself, an ID twice, a position twice in one folder. [] when the file is sound
   function check(rows) {
     var out = [], folders = {}, maps = {}, at = {};
@@ -78,9 +80,6 @@
       var p = r.space + ' ' + (r.folder || '') + ' ' + r.kind + ' ' + num(r.position);
       if (at[p]) out.push(r.kind + ' ' + r.id + ': position ' + num(r.position) + ' taken by ' + at[p]);
       at[p] = r.id;
-    });
-    rows.forEach(function (r) {
-      if (r.kind === 'map' && r.space === 'website' && !maps['map ' + r.id + ' github']) out.push('map ' + r.id + ': on the website with no home in github');
     });
     Object.keys(folders).forEach(function (id) {
       var seen = {}, f = folders[id];
@@ -136,7 +135,7 @@
   //       folder left out: it stays where it is; name left out: kept
   //   { do: 'name', kind, id, space, name }                 a folder renamed
   //   { do: 'mark', kind, id, space, deleted }              deleted set ('' restored, a date, forever); space left out:
-  //       every row of that id (a map's two tabs)
+  //       every row of that id
   //   { do: 'drop', kind, id, space }                       the row taken out (a folder deleted while empty)
   //   { do: 'row', row, was }                               the row set back as it was (undo); was: the key of a row that
   //       was not there before (kind, id, space), taken out

@@ -14,10 +14,10 @@
 //      stays; Cmd+Z takes it back.
 //   9. Make a copy: in GitHub on the GraphML map, a page Copy of List GM and its github row right under the original; in
 //      Website on the public version, the outside file, the CaSQ model and the SBGN-ML copy, each a page Copy of <name>,
-//      public and following its map (published: live), its website row and its github row right under the original's
+//      public and following its map (published: live), its website row right under the original's and no github row
 //      (a row with no working map is copied as a public version's is); every write sound.
 //   4. Website: Copy offered on the public version; pasted on another folder (Second) a copy public and following its
-//      map, its website row last there, its GitHub row right under its original's, no GitHub folder named Second; the
+//      map, its website row last there, no GitHub row of it, no GitHub folder named Second; the
 //      outside file's copy pasted on Folder A the same; pasted on its own folder, its website row right under the
 //      original's; Cmd+Z: that copy in Deleted.
 //   3. The SBGN-ML copy (named as its GraphML map; a row of the Website tab): Rename map greyed, Named as its GraphML map on its
@@ -101,7 +101,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
     var ctx = await b.newContext({ viewport: { width: 1500, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
     page.on('dialog', function (d) { d.accept().catch(function () {}); });
-    await page.addInitScript(function () {   // the viewer's own window answered yes (Publish's confirm when it asks there)
+    await page.addInitScript(function () {   // the viewer's own window answered yes (Move to website's question when it asks there)
       new MutationObserver(function () { document.querySelectorAll('.m2-say:not([data-seen])').forEach(function (w) { w.setAttribute('data-seen', '1'); setTimeout(function () { var y = w.querySelector('.m2-say-yes'); if (y) y.click(); }, 100); }); })
         .observe(document, { childList: true, subtree: true });
     });
@@ -278,7 +278,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
     var id9 = copies('Copy of ' + w9[2]).filter(function (p) { return was9.indexOf(p) < 0; }).map(function (p) { return p.replace(/^maps\/|\.md$/g, ''); })[0] || '', pg = id9 ? D.files['maps/' + id9 + '.md'] : '';
     ok('9. Website: the copy of ' + w9[2] + ' made, public and live', !!id9 && /\npublic: /.test(pg) && /\npublished: "live"/.test(pg), JSON.stringify(copies('Copy of ' + w9[2])) + ' ' + JSON.stringify(pg));
     ok('9. Website: its website row right under the original\'s', !!id9 && under('website', w9[1], id9), JSON.stringify(W(id9)) + ' ' + JSON.stringify(W(w9[1])));
-    ok('9. Website: its GitHub row right under the original\'s', !!id9 && under('github', w9[1], id9), JSON.stringify(G(id9)) + ' ' + JSON.stringify(G(w9[1])));
+    ok('9. Website: no GitHub row of it (a map is in one tab)', !!id9 && !G(id9).id, JSON.stringify(G(id9)));
   }
   ok('9. every write sound', !sound, sound + ' of ' + writes);
 
@@ -323,18 +323,18 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   var p4 = newPage4(was4, 'Copy of List CD');
   ok('4. a copy made, public and live', p4.length === 1 && live4(p4[0]), JSON.stringify(p4));
   ok('4. its website row last in Second', p4.length === 1 && last4(WS, p4[0]), JSON.stringify(W(p4[0])));
-  ok('4. its GitHub row right under List CD', p4.length === 1 && under('github', CD, p4[0]), JSON.stringify(G(p4[0])));
+  ok('4. no GitHub row of it', p4.length === 1 && !G(p4[0]).id, JSON.stringify(G(p4[0])));
   ok('4. no GitHub folder named as the Website folder', !rows().rows.some(function (r) { return r.kind === 'folder' && r.space === 'github' && r.name === 'Second'; }));
   var was4b = Object.keys(D.files);
   ok('4. Copy on the outside file, Paste on Folder A', (await choose(R(OUT), 'Copy')) && (await clip.paste(page, 'Folder A', 7000)) === true);
   var p4b = newPage4(was4b, 'Copy of List outside');
-  ok('4. the outside file\'s copy public, its website row last in Folder A, its GitHub row under its original', p4b.length === 1 && live4(p4b[0]) && last4(WA, p4b[0]) && under('github', OUT, p4b[0]), JSON.stringify(p4b) + ' ' + JSON.stringify(W(p4b[0] || '')));
+  ok('4. the outside file\'s copy public, its website row last in Folder A, no GitHub row', p4b.length === 1 && live4(p4b[0]) && last4(WA, p4b[0]) && !G(p4b[0]).id, JSON.stringify(p4b) + ' ' + JSON.stringify(W(p4b[0] || '')));
   var was4c = Object.keys(D.files);
   ok('4. Copy on the public version, Paste on its own folder', (await choose(R(PUB), 'Copy')) && (await clip.paste(page, 'Folder A', 7000)) === true);
   var p4c = newPage4(was4c, 'Copy of List CD');
   ok('4. its website row right under the original\'s', p4c.length === 1 && live4(p4c[0]) && under('website', CD, p4c[0]), JSON.stringify(p4c) + ' ' + JSON.stringify(W(p4c[0] || '')));
   await undo();
-  ok('4. Cmd+Z: that copy in Deleted', p4c.length === 1 && /\d/.test(G(p4c[0]).deleted || ''), JSON.stringify(G(p4c[0] || '')));
+  ok('4. Cmd+Z: that copy in Deleted', p4c.length === 1 && /\d/.test(W(p4c[0]).deleted || ''), JSON.stringify(W(p4c[0] || '')));
   // 4b.
   ok('4b. Website: Folder A renamed Web A', await choose(H('Folder A'), 'Rename folder'));
   await page.keyboard.press(mod + '+a'); await page.keyboard.type('Web A'); await page.keyboard.press('Enter'); await settle(page, 3000);

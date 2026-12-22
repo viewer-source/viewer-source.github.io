@@ -1,0 +1,228 @@
+// Moving a map, several selected maps or a folder between the list's two tabs (own.js tabMove, book/website-editing.md):
+// Move to website and Move to GitHub in the right-click menu. GitHub played by this script (its rows and pages kept in
+// memory), so nothing real is written.
+//   1. GitHub: Move to website on a map asks once, naming the ID's address; answered no, nothing changes; yes: one commit
+//      of places.tsv and the page (public:, published: live), one row, in Website, in the folder of the same name at its
+//      end; the list stays in GitHub without the row, the Website tab has it, its address the same ID; Cmd+Z puts tab,
+//      folder and place back, Cmd+Shift+Z moves it again.
+//   2. Website: Move to GitHub asks nothing; the row goes at once though the build still lists the map; undo.
+//   3. Several selected maps, in both tabs (Cmd with a click), one commit, one undo.
+//   4. A folder with a folder inside and an empty one: all it holds, one commit; its ID kept; joins the folder of its name
+//      when there is one; the row a map in Website still had in GitHub goes too; one undo gives the same file back.
+//   5. The commit refused once (another write came first): written again. Refused for good: the list as before, said.
+//   6. No Publish, Unpublish or Publish this version in any menu; no Move item on a map the build makes alone; the hidden
+//      Tests rows never touched.
+//   node tests/tab-moves.js [base address] [--local]
+var settle = require('./lib/settle.js'), clip = require('./lib/clip.js'), PL = require('../places.js');
+var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
+var Q = '?style=site-and-my-maps', base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
+function viewerHunks() {
+  var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
+  return d.split(/\n(?=@@ )/).slice(1).map(function (h) {
+    var o = [], n = [];
+    h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
+    return [o.join('\n'), n.join('\n')];
+  });
+}
+var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
+// tm-a, tm-b, tm-c, tm-d in GitHub (a, b, c in Alpha, d in Alpha/Inner), tm-w1 and tm-w2 in Website (Alpha there), tm-w1
+// with a row in GitHub's Alpha too, as an earlier viewer kept it
+var IDS = { 'tm-a': 'tma2d0', 'tm-b': 'tmb2d0', 'tm-c': 'tmc2d0', 'tm-d': 'tmd2d0', 'tm-w1': 'tmw1d0', 'tm-w2': 'tmw2d0' }, NAME = function (id) { return 'Move ' + id.slice(3).toUpperCase(); };
+var LIVE = ['tm-w1', 'tm-w2'], GA = 'ga2d00', GI = 'gb2d00', GE = 'gc2d00', GZ = 'gz2d00', WA = 'wa2d00';
+(async function () {
+  var b = await chromium.launch(), errs = [], bad = 0, mod = process.platform === 'darwin' ? 'Meta' : 'Control', asked = [], answer = true;
+  var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more !== undefined && !v ? '  ' + (typeof more === 'string' ? more : JSON.stringify(more)) : '')); };
+  var text = await (await fetch(base + 'downloads/test-glycolysis-celldesigner.xml')).text();
+  if (!/<sbml/.test(text)) { console.log('WRONG the test map was not read from the site'); process.exit(1); }
+  var D = { files: {}, commits: [], at: {}, trees: [] }, git = require('./lib/git-data.js')(D);
+  var commit = function (msg) { var sha = crypto.createHash('sha1').update('c' + D.commits.length + msg).digest('hex'); D.commits.push(sha); D.at[sha] = Object.assign({}, D.files); return sha; };
+  var row = function (kind, id, space, folder, position, name) { return { kind: kind, id: id, space: space, folder: folder, position: position, name: name }; };
+  var start = function () {
+    D.files = {}; D.refuse = 0; D.trees.length = 0;
+    Object.keys(IDS).forEach(function (id) {
+      D.files['maps/' + id + '.xml'] = text;
+      D.files['maps/' + id + '.md'] = '---\ntitle: "' + NAME(id) + '"\ntopic: "' + NAME(id) + '"\nmap-id: "' + IDS[id] + '"\n' + (LIVE.indexOf(id) >= 0 ? 'public: "' + id + '-pub"\npublished: "live"\n' : '') + '---\nText.\n';
+    });
+    D.files['places.tsv'] = PL.write([
+      row('folder', GA, 'github', '', 1, 'Alpha'), row('map', 'tm-a', 'github', GA, 1, 'A'), row('map', 'tm-w1', 'github', GA, 2, 'W1'), row('map', 'tm-b', 'github', GA, 3, 'B'), row('map', 'tm-c', 'github', GA, 4, 'C'),
+      row('folder', GI, 'github', GA, 1, 'Inner'), row('map', 'tm-d', 'github', GI, 1, 'D'), row('folder', GE, 'github', GA, 2, 'Empty'), row('folder', GZ, 'github', '', 2, 'Zeta'),
+      row('folder', WA, 'website', '', 1, 'Alpha'), row('map', 'tm-w2', 'website', WA, 1, 'W2'), row('map', 'tm-w1', 'website', WA, 2, 'W1'),
+      row('folder', 'gt2d00', 'github', '', 3, 'Tests'), row('map', 'test-srebp-sbgn', 'github', 'gt2d00', 1, 'Hidden'), row('folder', 'wt2d00', 'website', '', 3, 'Tests'), row('map', 'test-srebp-sbgn', 'website', 'wt2d00', 1, 'Hidden')]);
+    commit('start');
+  };
+  start();
+  var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
+  var extra = LIVE.map(function (id) { return Object.assign({}, tpl, { id: id + '-pub', title: NAME(id), topic: NAME(id), group: 'Alpha', tag: 'public', published: true, publicAt: 'live', editPath: '', mapId: IDS[id], mapVersion: 0, mapVersions: '' }); });
+  var ctx = await b.newContext({ viewport: { width: 1500, height: 900 } }), page = await ctx.newPage();
+  page.on('pageerror', function (e) { errs.push(e.message); });
+  page.on('dialog', function (d) { asked.push(d.message()); (answer ? d.accept() : d.dismiss()).catch(function () {}); });
+  if (local) {
+    var ed = require('./editor-now.js')(here), hunks = viewerHunks();
+    await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
+    await page.route(function (u) { return u.href.split('#')[0].split('?')[0] === base.split('#')[0]; }, async function (r) {
+      var res = await r.fetch(), t = await res.text(), miss = 0;
+      hunks.forEach(function (h) { if (t.indexOf(h[0]) < 0) miss++; else t = t.replace(h[0], function () { return h[1]; }); });
+      if (miss) console.log('WRONG the viewer\'s changes did not apply to the page (' + miss + ' of ' + hunks.length + ')');
+      r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
+    });
+  }
+  await page.route('**/index.json*', async function (route) { var r = await route.fetch(), l = await r.json(); return route.fulfill({ response: r, contentType: 'application/json', body: JSON.stringify(l.concat(extra)) }); });
+  await page.route('https://api.github.com/**', async function (route) {
+    var r = route.request(), u = new URL(r.url()), m = u.pathname.match(/^\/repos\/([^/]+\/[^/]+)(\/.*)?$/), meth = r.method();
+    var json = function (s, x) { return route.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(x) }); };
+    if (!m) return json(404, {});
+    var rest = m[2] || '', ref = u.searchParams.get('ref') || 'main';
+    if (/dispatches$/.test(rest)) return route.fulfill({ status: 204, body: '' });
+    if (rest === '') return json(200, { permissions: { push: true } });
+    if (/\.github\.io$/.test(m[1])) return json(404, { message: 'Not Found' });
+    if (rest === '/git/ref/heads/main') return json(200, { object: { sha: D.commits[D.commits.length - 1] } });
+    var g = git(rest, meth, r.postData()); if (g) return json(g[0], g[1]);
+    var F = ref === 'main' ? D.files : D.at[ref]; if (!F) return json(404, { message: 'No commit found' });
+    if (rest === '/contents/maps') return json(200, Object.keys(F).filter(function (p) { return /^maps\/[^/]+$/.test(p); }).map(function (p) { return { name: p.split('/')[1], path: p, type: 'file', sha: gitSha(F[p]) }; }));
+    var cf = rest.match(/^\/contents\/(.+)$/), p = cf && decodeURIComponent(cf[1]);
+    if (cf && meth === 'PUT') {
+      var d = JSON.parse(r.postData()); if (D.files[p] != null && d.sha !== gitSha(D.files[p])) return json(409, { message: 'sha does not match' });
+      D.files[p] = Buffer.from(d.content, 'base64').toString('utf8'); commit(d.message); return json(200, { content: { sha: gitSha(D.files[p]) } });
+    }
+    if (!cf || F[p] == null) return json(404, { message: 'Not Found' });
+    if (/raw/.test(r.headers().accept || '')) return route.fulfill({ status: 200, contentType: 'text/plain', body: F[p] });
+    return json(200, { sha: gitSha(F[p]), content: Buffer.from(F[p]).toString('base64') });
+  });
+  await page.goto(base + Q, { waitUntil: 'load' });
+  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-info-side', 'right'); });
+  var load = async function (h) {
+    start(); asked = []; answer = true;
+    await page.evaluate(function () { ['atlas-bin-pending', 'atlas-gh-groups', 'atlas-places', 'atlas-space-last'].forEach(function (k) { localStorage.removeItem(k); }); Object.keys(localStorage).forEach(function (k) { if (/^atlas-page-sent/.test(k)) localStorage.removeItem(k); }); sessionStorage.clear(); }).catch(function () {});
+    await page.goto('about:blank'); await page.goto(base + Q + '#' + h, { waitUntil: 'load' }); await settle(page, 6000);
+    if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
+    await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
+  };
+  var tab = function () { return page.evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'); return t ? t.getAttribute('data-space') : ''; }); };
+  var toTab = async function (s) { if ((await tab()) !== s) { await page.click('.m2-space-sw [data-space="' + s + '"]'); await settle(page, 2000); } };
+  var R = function (id) { return '#m2-list .m2-map:not(.m2-binned)[data-id="' + id + '"]'; }, H = clip.headSel;
+  var menu = async function (sel) { await page.locator(sel).scrollIntoViewIfNeeded(); await page.click(sel, { button: 'right' }); await settle(page, 300); return page.$$eval('.m2-cx[role="menu"] > button', function (l) { return l.map(function (x) { return x.firstChild ? x.firstChild.textContent.trim() : ''; }); }); };
+  var labels = async function (sel) { var l = await menu(sel); await page.keyboard.press('Escape'); await settle(page, 200); return l; };
+  var choose = async function (sel, item) { await menu(sel); var r = await clip.pick(page, item); await settle(page, 3000); return r === true; };
+  var undo = async function () { await page.keyboard.press(mod + '+z'); await settle(page, 3000); }, redo = async function () { await page.keyboard.press(mod + '+Shift+z'); await settle(page, 3000); };
+  var drawn = function (g) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (x) { return (x.getAttribute('data-group') || '') === g; }).map(function (x) { return x.getAttribute('data-id'); }).join(); }, g); };
+  var rows = function (id) { return PL.parse(D.files['places.tsv']).rows.filter(function (r) { return r.id === id; }); };
+  var at = function (id) { return rows(id).map(function (r) { return r.space + ':' + r.folder; }).join(); };   // where its rows are
+  var line = function (id, k) { var x = D.files['maps/' + id + '.md'].match(new RegExp('^' + k + ': *"?([^"\\n]*)"?$', 'm')); return x ? x[1] : null; };
+  var bare = function () { return Object.keys(IDS).map(function (id) { return D.files['maps/' + id + '.md'].replace(/^written:.*\n/m, ''); }).join('') + D.files['places.tsv'].split('\n').sort().join('\n'); };   // the pages and rows, the writes' times aside
+  var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
+  var OLD = function (l) { return !l.some(function (x) { return /publish/i.test(x); }); };
+
+  // 1. one map to the website and back by undo
+  await load(IDS['tm-b']);
+  ok('1. setup: the GitHub tab, A, B, C in Alpha', (await tab()) === 'mine' && (await drawn('Alpha')) === 'tm-a,tm-b,tm-c', await drawn('Alpha'));
+  var m1 = await labels(R('tm-b'));
+  ok('1. Move to website in its menu, Move to GitHub not', m1.indexOf('Move to website') >= 0 && m1.indexOf('Move to GitHub') < 0 && OLD(m1), m1);
+  var was = bare(); answer = false;
+  await choose(R('tm-b'), 'Move to website');
+  ok('1. asked once, naming the address', asked.length === 1 && /^Anyone can see and download this map on your website, at \S+#tmb2d0, in a minute or two\.$/.test(asked[0]), asked);
+  ok('1. answered no: nothing changed', D.trees.length === 0 && bare() === was);
+  answer = true; asked = [];
+  await choose(R('tm-b'), 'Move to website');
+  ok('1. one commit of its page and places.tsv', D.trees.length === 1 && D.trees[0].paths.sort().join() === 'maps/tm-b.md,places.tsv', D.trees);
+  ok('1. public and live, the ID kept', !!line('tm-b', 'public') && line('tm-b', 'published') === 'live' && line('tm-b', 'map-id') === IDS['tm-b'], D.files['maps/tm-b.md']);
+  ok('1. one row, in Website\'s Alpha at its end', at('tm-b') === 'website:' + WA && rows('tm-b')[0].position === 3, rows('tm-b'));
+  ok('1. the list stays in GitHub, the row gone', (await tab()) === 'mine' && (await drawn('Alpha')) === 'tm-a,tm-c', (await tab()) + ' ' + await drawn('Alpha'));
+  ok('1. the map stays shown, its address the ID', (await hash()) === IDS['tm-b'], await hash());
+  await toTab('site');
+  ok('1. Website: after W2 and W1', (await drawn('Alpha')) === 'tm-w2-pub,tm-w1-pub,' + line('tm-b', 'public'), await drawn('Alpha'));
+  ok('1. the Website tab opens on it', (await hash()) === IDS['tm-b'], await hash());
+  await undo();
+  ok('1. Cmd+Z: tab, folder and place back', bare() === was, D.files['places.tsv']);
+  ok('1. Website without it', (await drawn('Alpha')) === 'tm-w2-pub,tm-w1-pub', await drawn('Alpha'));
+  await toTab('mine');
+  ok('1. GitHub: A, B, C again', (await drawn('Alpha')) === 'tm-a,tm-b,tm-c', await drawn('Alpha'));
+  await redo();
+  ok('1. Cmd+Shift+Z: moved again', at('tm-b') === 'website:' + WA && line('tm-b', 'published') === 'live' && (await drawn('Alpha')) === 'tm-a,tm-c', at('tm-b'));
+
+  // 2. a map of the website to GitHub
+  await load(IDS['tm-w1']);
+  ok('2. setup: the Website tab', (await tab()) === 'site', await tab());
+  var m2 = await labels(R('tm-w1-pub'));
+  ok('2. Move to GitHub in its menu, Move to website not', m2.indexOf('Move to GitHub') >= 0 && m2.indexOf('Move to website') < 0 && OLD(m2), m2);
+  was = bare();
+  await choose(R('tm-w1-pub'), 'Move to GitHub');
+  ok('2. nothing asked, one commit', !asked.length && D.trees.length === 1, asked);
+  ok('2. no public lines, the ID kept', line('tm-w1', 'public') === null && line('tm-w1', 'published') === null && line('tm-w1', 'map-id') === IDS['tm-w1'], D.files['maps/tm-w1.md']);
+  ok('2. one row, at the end of GitHub\'s Alpha', at('tm-w1') === 'github:' + GA && rows('tm-w1')[0].position === 5, rows('tm-w1'));
+  ok('2. gone from Website at once', (await tab()) === 'site' && (await drawn('Alpha')) === 'tm-w2-pub', (await tab()) + ' ' + await drawn('Alpha'));
+  ok('2. the map stays shown, its address the ID', (await hash()) === IDS['tm-w1'], await hash());
+  await toTab('mine');
+  ok('2. GitHub: last in Alpha', (await drawn('Alpha')) === 'tm-a,tm-b,tm-c,tm-w1', await drawn('Alpha'));
+  await undo();
+  ok('2. Cmd+Z: back on the website, its place too', bare() === was, D.files['places.tsv']);
+  await toTab('site');
+  ok('2. Website: W2, W1', (await drawn('Alpha')) === 'tm-w2-pub,tm-w1-pub', await drawn('Alpha'));
+
+  // 3. several selected maps
+  await toTab('mine'); D.trees.length = 0; asked = []; was = bare();
+  await page.click(R('tm-a')); await settle(page, 1500);
+  await page.click(R('tm-c'), { modifiers: [mod] }); await settle(page, 300);
+  var m3 = await labels(R('tm-c'));
+  ok('3. GitHub: Move 2 maps to website', m3.indexOf('Move 2 maps to website') >= 0 && OLD(m3), m3);
+  await choose(R('tm-c'), 'Move 2 maps to website');
+  ok('3. asked once, saying how many', asked.length === 1 && /these 2 maps on your website in a minute/.test(asked[0]), asked);
+  ok('3. one commit of both', D.trees.length === 1 && D.trees[0].paths.length === 3 && at('tm-a') === 'website:' + WA && at('tm-c') === 'website:' + WA, D.trees);
+  ok('3. B alone left', (await drawn('Alpha')) === 'tm-b', await drawn('Alpha'));
+  await undo();
+  ok('3. one Cmd+Z for both', bare() === was, D.files['places.tsv']);
+  await toTab('site'); D.trees.length = 0; asked = [];
+  await page.click(R('tm-w2-pub')); await settle(page, 1500);
+  await page.click(R('tm-w1-pub'), { modifiers: [mod] }); await settle(page, 300);
+  var m3b = await labels(R('tm-w1-pub'));
+  ok('3. Website: Cmd with a click selects, Move 2 maps to GitHub', m3b.indexOf('Move 2 maps to GitHub') >= 0 && m3b.indexOf('Delete 2 maps') >= 0, m3b);
+  await choose(R('tm-w1-pub'), 'Move 2 maps to GitHub');
+  ok('3. both in GitHub\'s Alpha in their order, nothing asked', !asked.length && at('tm-w1') === 'github:' + GA && at('tm-w2') === 'github:' + GA && rows('tm-w2')[0].position < rows('tm-w1')[0].position, D.files['places.tsv']);
+  await undo();
+  ok('3. one Cmd+Z', bare() === was, D.files['places.tsv']);
+
+  // 4. a folder
+  await toTab('mine'); D.trees.length = 0; asked = [];
+  var m4 = await labels(H('Alpha'));
+  ok('4. Move to website on the folder', m4.indexOf('Move to website') >= 0 && OLD(m4), m4);
+  await choose(H('Alpha'), 'Move to website');
+  ok('4. asked once, saying how many', asked.length === 1 && /the 4 maps in this folder/.test(asked[0]), asked);
+  ok('4. one commit of the 4 pages and the rows', D.trees.length === 1 && D.trees[0].paths.length === 5, D.trees);
+  ok('4. its maps joined Website\'s Alpha after those there', ['tm-a', 'tm-b', 'tm-c'].every(function (id) { return at(id) === 'website:' + WA; }) && rows('tm-a')[0].position === 3 && rows('tm-c')[0].position === 5, D.files['places.tsv']);
+  ok('4. the folder inside moved under its own ID, the empty one too', at(GI) === 'website:' + WA && at('tm-d') === 'website:' + GI && at(GE) === 'website:' + WA, [at(GI), at('tm-d'), at(GE)]);
+  ok('4. GitHub has no Alpha, W1\'s row there gone', !rows(GA).length && at('tm-w1') === 'website:' + WA && !(await page.$(H('Alpha'))), at('tm-w1'));
+  ok('4. the file sound', !PL.parse(D.files['places.tsv']).problems.length, PL.parse(D.files['places.tsv']).problems);
+  await toTab('site');
+  ok('4. Website: all five, the folder inside', (await drawn('Alpha')).split(',').length === 5 && (await drawn('Alpha/Inner')).split(',').length === 1, await drawn('Alpha'));
+  await undo();
+  ok('4. one Cmd+Z: everything back', bare() === was, D.files['places.tsv']);
+  asked = [];
+  await choose(H('Alpha'), 'Move to GitHub');
+  ok('4. the Website folder to GitHub: joined, nothing asked', !asked.length && !rows(WA).length && at('tm-w1') === 'github:' + GA && at('tm-w2') === 'github:' + GA && !(await page.$(H('Alpha'))), D.files['places.tsv']);
+  await undo();
+  ok('4. Cmd+Z', bare() === was, D.files['places.tsv']);
+  await toTab('mine'); asked = [];
+  await choose(H('Zeta'), 'Move to website');
+  ok('4. an empty folder: moved under its ID, nothing asked', !asked.length && at(GZ) === 'website:', at(GZ));
+  await undo();
+
+  // 5. refused
+  D.refuse = 1; D.trees.length = 0; was = bare();
+  await choose(R('tm-a'), 'Move to website'); await settle(page, 3000);
+  ok('5. refused once: written again', D.trees.length === 1 && at('tm-a') === 'website:' + WA, D.trees);
+  await undo();
+  D.refuse = 99; D.trees.length = 0;
+  await choose(R('tm-a'), 'Move to website'); await page.waitForTimeout(4500); await settle(page, 4000);
+  var said = await require('./lib/messages.js').status(page);
+  ok('5. refused for good: nothing written, the list as before, said', !D.trees.length && bare() === was && (await drawn('Alpha')) === 'tm-a,tm-b,tm-c' && /Not moved \(/.test(said), said + ' ' + await drawn('Alpha'));
+  D.refuse = 0;
+
+  // 6. what has no move
+  await toTab('site');
+  var alone = idx.filter(function (x) { return !x.publicAt && !x.published && x.group !== 'Tests' && x.kind !== 'link'; })[0];
+  if (alone && await page.$(R(alone.id))) { var m6 = await labels(R(alone.id)); ok('6. a map the build makes alone (' + alone.id + '): no Move item', !m6.some(function (x) { return /^Move to/.test(x); }), m6); }
+  ok('6. the hidden Tests rows as they were', at('test-srebp-sbgn') === 'github:gt2d00,website:wt2d00', at('test-srebp-sbgn'));
+  ok('no script error', !errs.length, errs.join(' | '));
+  await b.close();
+  console.log(bad ? bad + ' WRONG' : 'all ok');
+  process.exit(bad ? 1 : 0);
+})().catch(function (e) { console.log('WRONG ' + (e && e.stack || e)); process.exit(1); });
