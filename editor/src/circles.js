@@ -1684,13 +1684,14 @@ import { livePose, poseNodes, unshift } from './live.js';
       var id = nodes2[d.n] && nodes2[d.n].id;
       return !L.some(function (c) { return c.m.indexOf(id) >= 0; }) && ringOwner(d.n, L) < 0;
     }
-    function ringOwner(i, L, nb) {   // the circle (its index in L) whose rings node i follows, or -1; nb: the lines' other ends by node (ringNbs), else read here
+    function ringOwner(i, L, nb, all) {   // the circle (its index in L) whose rings node i follows, or -1; nb: the lines' other ends by node (ringNbs), else read here; all: only a node whose every line goes to the circle (ringTidy), else also one with lines outside too (a partner of a circle's process and of a process off it, as carbamoyl phosphate of OTC and CPS1)
       var n = nodes2[i], o = [], open = false;
       if (!n || n.hub || n.comp || n.kids.length || !placeable(i) || L.some(function (c) { return c.m.indexOf(n.id) >= 0; })) return -1;
       if (nb) { o = nb[i] || []; open = o.indexOf(null) >= 0; }
       else edges2.forEach(function (e) { if (e.s === i || e.t === i) { var j = e.s === i ? e.t : e.s; if (j == null) open = true; else if (j !== i) o.push(nodes2[j].id); } });
       if (open || !o.length) return -1;
       for (var k = 0; k < L.length; k++) if (o.every(function (id) { return L[k].m.indexOf(id) >= 0; })) return k;   // a member shared by two circles: the main's, earlier in the list
+      if (!all) for (k = 0; k < L.length; k++) if (o.some(function (id) { return L[k].m.indexOf(id) >= 0; })) return k;   // lines outside too: the first circle it is joined to; dragged, it slides on the rings and stops where a line turns level or upright (ringSnap)
       return -1;
     }
     function ringNbs() { var nb = {}; edges2.forEach(function (e) { [[e.s, e.t], [e.t, e.s]].forEach(function (q) { if (q[0] == null || q[1] === q[0]) return; (nb[q[0]] = nb[q[0]] || []).push(q[1] == null ? null : nodes2[q[1]].id); }); }); return nb; }
@@ -1738,9 +1739,16 @@ import { livePose, poseNodes, unshift } from './live.js';
         var u = [to[0] - c.x, to[1] - c.y], lu = Math.hypot(u[0], u[1]), E = d.ringE;
         d.gx = d.gy = false; d.marks = []; d.ext = []; d.crosses = [];
         if (E && lu > 1e-6) { u = [u[0] / lu, u[1] / lu]; d.guides = [[E, to]]; d.lines = [spoke([c.x, c.y], u, E, to)]; }
-      } else if ((d.gx || d.gy) && !(d.gx && d.gy)) {   // a level or upright guide holding: the ring's crossing with it, the nearer one, else the guide let go
-        var ax = d.gx ? 0 : 1, v = base[ax] + (ax ? d.dy : d.dx), w = v - (ax ? c.y : c.x), h2 = q.R * q.R - w * w;
-        if (h2 >= 0) { var o2 = Math.sqrt(h2), m = ax ? c.x : c.y, u = p[1 - ax] >= m ? o2 : -o2; to = ax ? [m + u, v] : [v, m + u]; }
+      } else if (d.gx || d.gy) {   // a level or upright guide holding: the ring's crossing with it, the nearer one; both holding, only a guide through a node joined to it (carbamoyl phosphate level with CPS1's process: book/circle-grid-ring-80), the nearer crossing, the other let go; else the grid's place
+        var hit = null, both = d.gx && d.gy, nb = both ? (ringNbs()[d.n] || []) : [], ix = both ? idx() : null;
+        [0, 1].forEach(function (ax) {
+          if (!(ax ? d.gy : d.gx)) return;
+          var v = base[ax] + (ax ? d.dy : d.dx), w = v - (ax ? c.y : c.x), h2 = q.R * q.R - w * w;
+          if (h2 < 0 || (both && !nb.some(function (id) { var j = id != null ? ix[id] : null; if (j == null) return false; var bj = boxOf(j); return Math.abs(bj[ax] + bj[ax + 2] / 2 - v) <= 0.5; }))) return;
+          var o2 = Math.sqrt(h2), m = ax ? c.x : c.y, u = p[1 - ax] >= m ? o2 : -o2, t = ax ? [m + u, v] : [v, m + u], g = Math.hypot(t[0] - q.at[0], t[1] - q.at[1]);
+          if (!hit || g < hit.g) hit = { to: t, g: g, ax: ax };
+        });
+        if (hit) { to = hit.to; if (d.gx && d.gy) { if (hit.ax) d.gx = false; else d.gy = false; } }
         else { clearGuides(d); to = gridAt(c, q); }
       } else { clearGuides(d); to = gridAt(c, q); }   // no guide holding: the grid's place on the ring (gridAt)
       d.dx = Math.round((to[0] - base[0]) * 100) / 100; d.dy = Math.round((to[1] - base[1]) * 100) / 100;
@@ -1749,7 +1757,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (!active() || !ringsOn()) return null;
       var L = list(), got = [], nb = ringNbs(), off = 0;
       if (!L.length) return null;
-      nodes2.forEach(function (n, i) { var k = ringOwner(i, L, nb); if (k < 0) return; var b = boxOf(i), c = L[k], q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]); if (!q) return; got.push({ id: n.id, k: k }); var to = gridAt(c, q); if (Math.hypot(to[0] - b[0] - b[2] / 2, to[1] - b[1] - b[3] / 2) > 0.01) off++; });   // every partner within the rings held off the square grid, those already on a crossing too
+      nodes2.forEach(function (n, i) { var k = ringOwner(i, L, nb, true); if (k < 0) return; var b = boxOf(i), c = L[k], q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]); if (!q) return; got.push({ id: n.id, k: k }); var to = gridAt(c, q); if (Math.hypot(to[0] - b[0] - b[2] / 2, to[1] - b[1] - b[3] / 2) > 0.01) off++; });   // every partner within the rings held off the square grid, those already on a crossing too
       return { ids: got.map(function (g) { return g.id; }), moves: function () { return off > 0; }, place: function () {
         var ix = idx(), L2 = list(), nb = {};
         got.forEach(function (g) { var i = ix[g.id], c = L2[g.k]; if (i == null || !c) return; var b = boxOf(i), q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]); if (!q) return; var to = gridAt(c, q); nb[i] = [to[0] - b[2] / 2, to[1] - b[3] / 2, b[2], b[3]].map(function (v) { return +fmt(v); }); });

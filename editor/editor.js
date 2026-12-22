@@ -36466,7 +36466,7 @@
       return c.m.indexOf(id) >= 0;
     }) && ringOwner(d.n, L) < 0;
   }
-  function ringOwner(i, L, nb) {
+  function ringOwner(i, L, nb, all) {
     var n = nodes2[i], o = [], open = false;
     if (!n || n.hub || n.comp || n.kids.length || !placeable(i) || L.some(function(c) {
       return c.m.indexOf(n.id) >= 0;
@@ -36485,6 +36485,11 @@
     for (var k = 0; k < L.length; k++) if (o.every(function(id) {
       return L[k].m.indexOf(id) >= 0;
     })) return k;
+    if (!all) {
+      for (k = 0; k < L.length; k++) if (o.some(function(id) {
+        return L[k].m.indexOf(id) >= 0;
+      })) return k;
+    }
     return -1;
   }
   function ringNbs() {
@@ -36565,11 +36570,26 @@
         d.guides = [[E, to]];
         d.lines = [spoke([c.x, c.y], u, E, to)];
       }
-    } else if ((d.gx || d.gy) && !(d.gx && d.gy)) {
-      var ax = d.gx ? 0 : 1, v = base[ax] + (ax ? d.dy : d.dx), w = v - (ax ? c.y : c.x), h2 = q.R * q.R - w * w;
-      if (h2 >= 0) {
-        var o2 = Math.sqrt(h2), m = ax ? c.x : c.y, u = p[1 - ax] >= m ? o2 : -o2;
-        to = ax ? [m + u, v] : [v, m + u];
+    } else if (d.gx || d.gy) {
+      var hit2 = null, both = d.gx && d.gy, nb = both ? ringNbs()[d.n] || [] : [], ix = both ? idx() : null;
+      [0, 1].forEach(function(ax) {
+        if (!(ax ? d.gy : d.gx)) return;
+        var v = base[ax] + (ax ? d.dy : d.dx), w2 = v - (ax ? c.y : c.x), h2 = q.R * q.R - w2 * w2;
+        if (h2 < 0 || both && !nb.some(function(id) {
+          var j = id != null ? ix[id] : null;
+          if (j == null) return false;
+          var bj = boxOf(j);
+          return Math.abs(bj[ax] + bj[ax + 2] / 2 - v) <= 0.5;
+        })) return;
+        var o2 = Math.sqrt(h2), m = ax ? c.x : c.y, u2 = p[1 - ax] >= m ? o2 : -o2, t = ax ? [m + u2, v] : [v, m + u2], g = Math.hypot(t[0] - q.at[0], t[1] - q.at[1]);
+        if (!hit2 || g < hit2.g) hit2 = { to: t, g, ax };
+      });
+      if (hit2) {
+        to = hit2.to;
+        if (d.gx && d.gy) {
+          if (hit2.ax) d.gx = false;
+          else d.gy = false;
+        }
       } else {
         clearGuides(d);
         to = gridAt(c, q);
@@ -36586,7 +36606,7 @@
     var L = list2(), got = [], nb = ringNbs(), off2 = 0;
     if (!L.length) return null;
     nodes2.forEach(function(n, i) {
-      var k = ringOwner(i, L, nb);
+      var k = ringOwner(i, L, nb, true);
       if (k < 0) return;
       var b = boxOf(i), c = L[k], q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]);
       if (!q) return;

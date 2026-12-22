@@ -7,7 +7,8 @@
 //  16. the square grid left out within 120 of the rail (none 100 out, there 130 out); the rail and rings in its greys;
 //   2. Snap on: MTHFR (joined only to a member, its process) dropped between two rings lands on the nearer ring; while
 //      dragged, as at rest, no square grid between the rings; Shift held, it keeps to the square grid; 
-//   3. MTR (a line to a process off the circle) dropped there follows the square grid, on no ring;
+//   3. MTR (a line to a member's process and one to a process off the circle) dropped there follows the rings too, on the
+//      nearer ring; 3c. dropped 3 off the level of p9's centre, near a ring: at that ring's crossing with the level;
 //   3b. MTHFR dropped 140 from the rail, past the rings' reach (120): the square grid;
 //   4. Alt held, and Snap off: MTHFR left where dropped;
 //   5. dropped 3 px beside the radial line through its process: at the crossing of that line and the nearer ring;
@@ -16,7 +17,7 @@
 //      Cmd+Z takes the drop and then the step back;
 //   6b. no Ring step in Settings: Grid size 16 typed, the rings every 32 for a drop, Cmd+Z back to 8;
 //  17. a light dot every 30 degrees from the top on the outermost ring (R0 + 128), none between;
-//  18. MTR (it follows the square grid) dragged: the square grid over the band and the rings faded while it moves, back
+//  18. O9 (joined only off the circle, it follows the square grid) dragged into the band: the square grid over the band and the rings faded while it moves, back
 //      out of the band once dropped; THF (a member) slid: no square grid in the band;
 //  19. Add circle with Snap on, at a point off the grid: its centre on a grid point, its diameter in whole ring steps;
 //   7. Snap map to grid: MTHFR, left off the rings with Alt, put on its nearer ring along its own radial line; MTR not;
@@ -89,10 +90,10 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
 })();
 
 (async function () {
-  var add = '<glyph id="o9" class="macromolecule"><label text="O9"/><bbox x="40" y="560" w="60" h="30"/></glyph>\n'
-    + '<glyph id="p9" class="process" orientation="horizontal"><bbox x="160" y="565" w="20" h="20"/><port id="p9.1" x="150" y="575"/><port id="p9.2" x="190" y="575"/></glyph>\n'
-    + '<arc id="c9" class="consumption" source="mtr" target="p9.1"><start x="300" y="560"/><end x="150" y="575"/></arc>\n'
-    + '<arc id="r9" class="production" source="p9.2" target="o9"><start x="190" y="575"/><end x="100" y="575"/></arc>\n';
+  var add = '<glyph id="o9" class="macromolecule"><label text="O9"/><bbox x="40" y="395" w="60" h="30"/></glyph>\n'
+    + '<glyph id="p9" class="process" orientation="horizontal"><bbox x="160" y="400" w="20" h="20"/><port id="p9.1" x="150" y="410"/><port id="p9.2" x="190" y="410"/></glyph>\n'
+    + '<arc id="c9" class="consumption" source="mtr" target="p9.1"><start x="177.6" y="371.961"/><end x="150" y="410"/></arc>\n'
+    + '<arc id="r9" class="production" source="p9.2" target="o9"><start x="190" y="410"/><end x="100" y="410"/></arc>\n';
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circle-grid-')), file = path.join(dir, 'circle-grid-test.sbgn');
   fs.writeFileSync(file, src.replace('</map>', add + '</map>'));
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errs = [];
@@ -262,15 +263,29 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   await drag('mthfr', function () { return at(a0 + 0.1, R0 + 52); }, false, true);
   var d2s = await dist('mthfr');
   ok('2b. Shift held: MTHFR on no ring, near where dropped (' + d2s.toFixed(2) + ')', offRing(d2s) && Math.abs(d2s - R0 - 52) < 6, d2s);
-  // 3. MTR, joined off the circle: the square grid
-  var a3 = await angOf('mtr') + 0.2, mtrMid = null;
-  await drag('mtr', function () { return at(a3, R0 + 60); }, false, false, async function () { mtrMid = await ringPx(); });
+  // 18. O9 (joined only off the circle, to p9) dragged into the band: the square grid over the band while it moves, the circle grid faded; back once undone
+  var o9Mid = null;
+  await drag('o9', function () { return at(a0 + 0.9, R0 + 60); }, false, false, async function () { o9Mid = await ringPx(); });
   var aftMid = await ringPx();
-  ok('18. MTR dragged: the square grid over the band while it moves (ink at ' + (mtrMid ? (100 * hit(mtrMid.mid)).toFixed(0) : '-') + ' % of the points half a step out, ' + (restMid ? (100 * hit(restMid.mid)).toFixed(0) : '-') + ' % at rest)', mtrMid && restMid && hit(mtrMid.mid) > hit(restMid.mid) + 0.2, JSON.stringify(mtrMid));
-  ok('18. MTR dragged: the circle grid faded (ink ' + (mtrMid ? mean(mtrMid.rail).toFixed(1) : '-') + ' on the rail, ' + (restMid ? mean(restMid.rail).toFixed(1) : '-') + ' at rest)', mtrMid && restMid && mean(mtrMid.rail) < 0.7 * mean(restMid.rail), JSON.stringify(mtrMid && mtrMid.rail));
-  ok('18. MTR dropped: the band clear of the square grid again (ink ' + (aftMid ? mean(aftMid.mid).toFixed(1) : '-') + ')', aftMid && mean(aftMid.mid) < 3);
+  ok('18. O9 dragged: the square grid over the band while it moves (ink at ' + (o9Mid ? (100 * hit(o9Mid.mid)).toFixed(0) : '-') + ' % of the points half a step out, ' + (restMid ? (100 * hit(restMid.mid)).toFixed(0) : '-') + ' % at rest)', o9Mid && restMid && hit(o9Mid.mid) > hit(restMid.mid) + 0.3, JSON.stringify(o9Mid && o9Mid.mid));
+  ok('18. O9 dragged: the circle grid faded (ink ' + (o9Mid ? mean(o9Mid.rail).toFixed(1) : '-') + ' on the rail, ' + (restMid ? mean(restMid.rail).toFixed(1) : '-') + ' at rest)', o9Mid && restMid && mean(o9Mid.rail) < 0.7 * mean(restMid.rail), JSON.stringify(o9Mid && o9Mid.rail));
+  ok('18. O9 dropped: the band clear of the square grid again (ink ' + (aftMid ? mean(aftMid.mid).toFixed(1) : '-') + ')', aftMid && mean(aftMid.mid) < 3);
+  await press('Control+z');
+  // 3. MTR, joined to a member's process and to p9 off the circle (book/circle-grid-ring-80, the owner's carbamoyl phosphate): it follows the rings
+  var a3 = await angOf('mtr') + 0.2;
+  await drag('mtr', function () { return at(a3, R0 + 60); });
   var d3 = await dist('mtr'), p3 = await mapC('mtr');
-  ok('3. MTR on no ring (' + d3.toFixed(2) + ' from the centre) and near where dropped', offRing(d3) && Math.abs(d3 - R0 - 60) < 6, JSON.stringify([d3, p3]));
+  ok('3. MTR, joined off the circle too, on the nearer ring (' + d3.toFixed(2) + ' from the centre, R0 + 64)', near(d3, R0 + 64), JSON.stringify([d3, p3]));
+  // 3c. MTR dropped 3 off the level of p9's centre (the process it is joined to off the circle), near ring R0 + 64 (clear of p3's upright line and the equal gaps): at that ring's crossing with the level line (the owner's carbamoyl phosphate and CPS1)
+  var y9 = (await mapC('p9'))[1], R3 = R0 + 64, h3 = R3 * R3 - (y9 - M.c.y) * (y9 - M.c.y), x3 = h3 > 0 ? M.c.x - Math.sqrt(h3) : null;
+  if (x3 != null) {
+    var b3 = Math.atan2(y9 - 3 - M.c.y, x3 - M.c.x);
+    await drag('mtr', function () { return at(b3, R3 + 3); });
+    var q3 = await mapC('mtr'), e3 = Math.hypot(q3[0] - M.c.x, q3[1] - M.c.y);
+    ok('3c. MTR stops where ring R0 + 64 crosses the level of p9 (' + e3.toFixed(2) + ' from the centre, ' + (q3[1] - y9).toFixed(2) + ' off the level)', near(e3, R3) && Math.abs(q3[1] - y9) < 0.6, JSON.stringify([q3, y9, x3]));
+  } else ok('3c. ring R0 + 64 crosses the level of p9', false, JSON.stringify([y9, M.c]));
+  // MTR left off the rings with Alt, for 7 (Snap map to grid leaves a node joined off the circle where it is)
+  await drag('mtr', function () { return at(a3, R0 + 60); }, true);
   // 3b. the rings reach 120 from the rail: MTHFR dropped 140 out follows the square grid, on no ring
   await drag('mthfr', function () { return at(a0, R0 + 140); });
   var d3b = await dist('mthfr');
