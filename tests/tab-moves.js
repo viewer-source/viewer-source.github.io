@@ -20,6 +20,10 @@
 //      maps it lands there, on a folder in it, at its end; released on the tab itself as by the menu; Escape, a drop outside
 //      the list, a no and the first tab held again leave everything as it was, the first tab open; a folder between two
 //      folders; several selected maps; the map shown stays shown; one undo each.
+//   9. A first move refused for good, then made again: the page gets its ID; a selection held over the
+//      other tab and back, or left by Escape there, is still the selection; the menu's move beside a map of the same name
+//      gives "<name> (1)"; two moves made offline, one undone, the page loaded again: the list as after them, then sent;
+//      a style of one list: a folder renamed and a map dragged keep one row a map, those on the website with the folder.
 //   node tests/tab-moves.js [base address] [--local]
 var settle = require('./lib/settle.js'), clip = require('./lib/clip.js'), PL = require('../places.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
@@ -98,10 +102,10 @@ var LIVE = ['tm-w1', 'tm-w2'], GA = 'ga2d00', GI = 'gb2d00', GE = 'gc2d00', GZ =
   });
   await page.goto(base + Q, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-info-side', 'right'); });
-  var load = async function (h) {
-    start(); asked = []; answer = true;
+  var load = async function (h, change, q) {   // change: made to the files first; q: another style
+    start(); if (change) { change(); commit('changed'); } asked = []; answer = true;
     await page.evaluate(function () { ['atlas-bin-pending', 'atlas-gh-groups', 'atlas-places', 'atlas-space-last'].forEach(function (k) { localStorage.removeItem(k); }); Object.keys(localStorage).forEach(function (k) { if (/^atlas-page-sent/.test(k)) localStorage.removeItem(k); }); sessionStorage.clear(); }).catch(function () {});
-    await page.goto('about:blank'); await page.goto(base + Q + '#' + h, { waitUntil: 'load' }); await settle(page, 6000);
+    await page.goto('about:blank'); await page.goto(base + (q || Q) + '#' + h, { waitUntil: 'load' }); await settle(page, 6000);
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
     await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   };
@@ -326,8 +330,52 @@ var LIVE = ['tm-w1', 'tm-w2'], GA = 'ga2d00', GI = 'gb2d00', GE = 'gc2d00', GZ =
   await undo();
   ok('8. Cmd+Z', bare() === was, D.files['places.tsv']);
 
+  // 9. the review's cases
+  await load('tm-a', function () { D.files['maps/tm-b.md'] = D.files['maps/tm-b.md'].replace(/^map-id:.*\n/m, ''); });
+  await toTab('mine'); D.refuse = 99;
+  await choose(R('tm-b'), 'Move to website'); await page.waitForTimeout(4500); await settle(page, 4000);
+  ok('9. a first move refused: no ID written', line('tm-b', 'map-id') === null && at('tm-b') === 'github:' + GA);
+  D.refuse = 0; asked = []; await choose(R('tm-b'), 'Move to website');
+  ok('9. made again: asked once, public with an ID, no address promised before it has one', !!line('tm-b', 'public') && !!line('tm-b', 'map-id') && asked.length === 1 && asked[0].indexOf('#') < 0, asked.join() + D.files['maps/tm-b.md']);
+
+  await load(IDS['tm-a']); was = bare();
+  var picks = function () { return page.$$eval('#m2-list .m2-map.m2-on', function (l) { return l.map(function (x) { return x.getAttribute('data-id'); }).join(); }); };
+  await page.click(R('tm-c'), { modifiers: [mod] }); await settle(page, 300); var had = await picks();
+  await pick8(R('tm-c') + ' .m2-name'); await over('site', 700); await page.keyboard.press('Escape'); await up8();
+  ok('9. Escape in the other tab: the selection as it was', !!had && (await picks()) === had && bare() === was, had + ' / ' + await picks());
+  await pick8(R('tm-c') + ' .m2-name'); await over('site', 700); await over('mine', 700); await to8(H('Zeta')); await up8();
+  ok('9. held over the other tab and back: both dropped in the (empty) folder', at('tm-a') === 'github:' + GZ && at('tm-c') === 'github:' + GZ, at('tm-a') + ' ' + at('tm-c'));
+
+  await load(IDS['tm-a'], function () { D.files['maps/tm-b.md'] = D.files['maps/tm-b.md'].replace(/Move B/g, 'Move W2'); });
+  await choose(R('tm-b'), 'Move to website');
+  ok('9. beside a map of its name: (1)', line('tm-b', 'topic') === 'Move W2 (1)' && at('tm-b') === 'website:' + WA, line('tm-b', 'topic'));
+  await undo();
+  ok('9. its name back by undo', line('tm-b', 'topic') === 'Move W2' && at('tm-b') === 'github:' + GA, line('tm-b', 'topic'));
+
+  await load(IDS['tm-a']);
+  var cut = function (r) { return r.abort('internetdisconnected'); };
+  await page.route('https://api.github.com/**', cut);
+  await choose(R('tm-b'), 'Move to website'); await choose(H('Alpha'), 'Move to website'); await undo();
+  ok('9. offline, a map moved, then its folder, that undone: shown', (await drawn('Alpha')) === 'tm-a,tm-c' && D.trees.length === 0, await drawn('Alpha'));
+  await page.goto('about:blank'); await page.goto(base + Q + '#' + IDS['tm-a'], { waitUntil: 'load' }); await settle(page, 8000);
+  ok('9. loaded again, still offline: the same, in GitHub', (await tab()) === 'mine' && (await drawn('Alpha')) === 'tm-a,tm-c', (await tab()) + ' ' + await drawn('Alpha'));
+  await page.unroute('https://api.github.com/**', cut); await page.evaluate(function () { window.dispatchEvent(new Event('online')); });
+  for (var w9 = 0; w9 < 45 && D.trees.length < 3; w9++) await page.waitForTimeout(1000);
+  await settle(page, 3000);
+  ok('9. online: the three sent in order, B alone on the website', D.trees.length === 3 && at('tm-b') === 'website:' + WA && !!line('tm-b', 'public') && at('tm-a') === 'github:' + GA && !line('tm-a', 'public') && !line('tm-d', 'public'), D.trees.length + ' ' + D.files['places.tsv']);
+
+  await load(IDS['tm-a'], null, '?style=default-edit');
+  await choose(R('tm-b'), 'Move to website');
+  ok('9. one list: moved, its row stays in sight', at('tm-b') === 'website:' + WA && !!(await page.$(R('tm-b'))), at('tm-b'));
+  await choose(H('Alpha'), 'Rename folder'); await page.keyboard.press(mod + '+a'); await page.keyboard.type('Beta'); await page.keyboard.press('Enter'); await settle(page, 4000);
+  ok('9. one list: the folder renamed in both tabs, no map left behind', rows(GA)[0].name === 'Beta' && rows(WA)[0].name === 'Beta' && !(await drawn('Alpha')) && /tm-b/.test(await drawn('Beta')), await drawn('Alpha') + ' / ' + await drawn('Beta'));
+  await undo();
+  ok('9. one list: undone', rows(GA)[0].name === 'Alpha' && rows(WA)[0].name === 'Alpha');
+  await pick8(R('tm-b') + ' .m2-name'); await to8(H('Zeta')); await up8();
+  ok('9. one list: a website map dragged to a folder keeps one row, in Website', rows('tm-b').length === 1 && rows('tm-b')[0].space === 'website' && (await drawn('Zeta')) === 'tm-b', at('tm-b') + ' ' + await drawn('Zeta'));
+
   // 6. what has no move
-  await toTab('site');
+  await load(IDS['tm-a']); await toTab('site');
   var alone = idx.filter(function (x) { return !x.publicAt && !x.published && x.group !== 'Tests' && x.kind !== 'link'; })[0];
   if (alone && await page.$(R(alone.id))) { var m6 = await labels(R(alone.id)); ok('6. a map the build makes alone (' + alone.id + '): no Move item', !m6.some(function (x) { return /^Move to/.test(x); }), m6); }
   ok('6. the hidden Tests rows as they were', at('test-srebp-sbgn') === 'github:gt2d00,website:wt2d00', at('test-srebp-sbgn'));
