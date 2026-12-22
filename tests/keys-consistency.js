@@ -1,10 +1,12 @@
 // The functional consistency review's small gaps, on the live page (by default the root page), no token:
 // 1. View mode: + and - zoom the map shown right after it is picked in the list, with no click on the map.
 // 2. View mode: Cmd+Delete keeps the map shown while an area is selected on it; after Esc, Delete alone keeps it (as in
-//    Finder) and Cmd+Delete puts it in Deleted.
+//    Finder; off a Mac too, the map pressed last and not the list) and Cmd+Delete puts it in Deleted. A map the first
+//    key wrongly took is copied again, so the checks after it read what they name.
 // 3. Edit mode: an area over the whole map (nodes and bend points), then the Delete key: the glyphs go, as by the menu.
 // 4. Edit mode: the right-click menu's Delete shows its key; the status line says nothing after a move.
-// 5. Gestures and keys: + and - zoom in and out; S, Esc and Delete listed.
+// 5. Gestures and keys: + and - zoom in and out; S, Esc and Delete listed (Delete as in Finder on a Mac, as in File
+//    Explorer elsewhere).
 //   node tests/keys-consistency.js [base address] --data=<clone of the data repository>
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), OM = require('./lib/open-map.js');
@@ -29,6 +31,7 @@ var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== 
   var glyphs = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? new DOMParser().parseFromString(n.text, 'application/xml').getElementsByTagName('glyph').length : -1; }); };
 
   var GLY = await OM.resolve(page, base, 'testing-glycolysis-sbgn');   // the SBGN-ML map, from the test set
+  var ACLY = await OM.resolve(page, base, 'test-acly-celldesigner');   // the CellDesigner map, from there too
   await OM.byAddress(page, base, 'test-glycolysis-graphml');
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000);
   await view();
@@ -45,16 +48,21 @@ var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== 
 
   // 2. Cmd+Delete with an area on the map: kept; after Esc: Delete alone kept, Cmd+Delete in Deleted
   var MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
-  await menu('#m2-list .m2-map[data-id="test-acly-celldesigner"]', 'Make a copy'); await settle(page, 1500);   // a CellDesigner map (the group SBGN-ML's maps are not copied)
-  var copy = await hash();
-  ok('2. Make a copy made one', copy !== 'test-acly-celldesigner' && (await ids()).indexOf(copy) >= 0, copy);
-  await view(); await list();
-  await page.click('#m2-list .m2-map[data-id="' + copy + '"]'); await settle(page, 2500);
-  var B = await mapBox();
-  await shiftDrag(B[0] + 40, B[1] + 40, B[0] + 300, B[1] + 260);
-  ok('2. an area is selected', await page.$eval('#m2-area', function (e) { return e.style.display === 'block'; }));
+  var copy, B;
+  var copied = async function () {   // a copy of the CellDesigner map, shown in view mode, an area selected on it
+    await menu('#m2-list .m2-map[data-id="' + ACLY + '"]', 'Make a copy'); await settle(page, 1500);
+    copy = await hash();
+    ok('2. Make a copy made one', copy !== ACLY && (await ids()).indexOf(copy) >= 0, copy);
+    await view(); await list();
+    await page.click('#m2-list .m2-map[data-id="' + copy + '"]'); await settle(page, 2500);
+    B = await mapBox();
+    await shiftDrag(B[0] + 40, B[1] + 40, B[0] + 300, B[1] + 260);
+    ok('2. an area is selected', await page.$eval('#m2-area', function (e) { return e.style.display === 'block'; }));
+  };
+  await copied();
   await page.keyboard.press(MOD + '+Delete'); await settle(page, 1500);
   ok('2. ' + MOD + '+Delete with an area: the map kept', (await ids()).indexOf(copy) >= 0 && (await hash()) === copy, await hash());
+  if ((await ids()).indexOf(copy) < 0) await copied();
   await page.keyboard.press('Escape'); await settle(page, 300);
   await page.keyboard.press('Delete'); await settle(page, 1500);
   ok('2. after Esc, Delete alone: the map kept, as in Finder', (await ids()).indexOf(copy) >= 0 && (await hash()) === copy, await hash());
@@ -92,7 +100,8 @@ var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== 
   await page.keyboard.press('?'); await settle(page, 500);
   var tips = await page.$eval('#m2-tips', function (t) { return t.hidden ? '' : t.textContent; }).catch(function () { return ''; });
   ok('5. Gestures and keys: + and - zoom in and out', /zoom in and out/.test(tips) && !/zoom out and in/.test(tips));
-  ok('5. Gestures and keys: S, Esc, Cmd + Delete (Delete alone not); no editing rows (select all, save: the editor\'s help)', /the map’s own file or its SBGN-ML/.test(tips) && /clears the selection/.test(tips) && /Delete alone does not, as in Finder/.test(tips) && !/While editing/.test(tips) && !/save at once/.test(tips));
+  var del = process.platform === 'darwin' ? /Delete alone does not, as in Finder/ : /as in File Explorer; on a map in Deleted, Ctrl \+ Delete deletes it forever/;   // off a Mac Delete alone works after a click in the list
+  ok('5. Gestures and keys: S, Esc, Delete as this system has it; no editing rows (select all, save: the editor\'s help)', /the map’s own file or its SBGN-ML/.test(tips) && /clears the selection/.test(tips) && del.test(tips) && !/While editing/.test(tips) && !/save at once/.test(tips));
   await page.keyboard.press('Escape');
 
   ok('no script error', !errs.length, errs.join(' | '));

@@ -117,7 +117,7 @@ function viewerHunks() {
   ok('3. Settings has Edit right-click menus', await page.isVisible('#m2-set-menus'));
   await page.click('#m2-set-menus'); await settle(page, 400);
   ok('3. the window opens with every menu listed', (await page.$$('.m2-me-pickmenu')).length === list.length, (await page.$$('.m2-me-pickmenu')).length + ' ' + errs.join(' | '));
-  ok('3. Menus is the last of Settings', await page.evaluate(function () { var w = document.getElementById('m2-setwin'), l = w.lastElementChild; return l.classList.contains('m2-set-menus') || (!!l.querySelector('#m2-signout') && l.previousElementSibling.classList.contains('m2-set-menus')); }));
+  ok('3. Menus the last of Settings\' editing rows, right above Warnings', await page.evaluate(function () { var m = document.querySelector('#m2-setwin .m2-set-menus'), n = m && m.nextElementSibling; return !!n && n.classList.contains('m2-set-notices'); }));
   var counts = await page.$$eval('.m2-me-pickmenu .m2-me-n', function (l) { return l.map(function (n) { return +n.textContent.replace(/\D/g, ''); }); });
   ok('3. the menus longest first', counts.every(function (c, i) { return !i || counts[i - 1] >= c; }) && await page.evaluate(function () { return document.querySelector('.m2-me-pickmenu').classList.contains('m2-on'); }), counts.join(' '));
   var ids0 = await page.$$eval('.m2-me-pickmenu', function (l) { return l.map(function (x) { return x.dataset.id; }); });

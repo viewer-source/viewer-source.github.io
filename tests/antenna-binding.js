@@ -1,5 +1,5 @@
 // Association and dissociation take a process's Properties (create.js HUB_KINDS, sbcreate.js hubGroup): selected, each
-// shows Width, Height and Antenna with Set as default, Apply to all of this kind and Standard size; Antenna typed sets
+// shows Size (one measure, always square, as a process) and Antenna with Set as default, Apply to all of this kind and Standard size; Antenna typed sets
 // its ports only and Undo takes it back; Standard size gives what a process gets (20 by 20, antenna 10, at the map's scale). On the neuro-muscular
 // junction (SBGN-ML, two associations and a dissociation with ports). Read from the SBGN-ML text the editor would save.
 // Nothing is saved (no token). No script error.
@@ -8,7 +8,7 @@ require('./lib/side-left.js');   // written for the Edit window in the list's pl
 var { chromium } = require('playwright');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });   // --data=... is no address or folder
-var url = argv[0] || 'https://viewer-source.github.io/#neuromuscular-junction', local = argv[1], base = url.split('#')[0], ref = url.split('#')[1] || '', fs = require('fs'), path = require('path');
+var url = argv[0] || 'https://viewer-source.github.io/#neuronal-muscle-signalling-sbgn', local = argv[1], base = url.split('#')[0], ref = url.split('#')[1] || '', fs = require('fs'), path = require('path');
 var X = require('@xmldom/xmldom');
 function hubs(s) {   // { id: { cls, w, h, ant, font } } of the processes and gates of SBGN-ML text s
   var d = new X.DOMParser().parseFromString(s, 'application/xml'), out = {}, font = {};
@@ -56,7 +56,7 @@ function hubs(s) {   // { id: { cls, w, h, ant, font } } of the processes and ga
   for (var a of [bind.filter(function (i) { return H0[i].cls === 'association'; })[0], bind.filter(function (i) { return H0[i].cls === 'dissociation'; })[0]]) {
     await pick(a);
     var r = await rows();
-    ok((H0[a].cls === 'association' ? 'an ' : 'a ') + H0[a].cls + ' shows Width, Height and Antenna', ['w', 'h', 'ant'].every(function (k) { return r.indexOf(k) >= 0; }), r.join(','));
+    ok((H0[a].cls === 'association' ? 'an ' : 'a ') + H0[a].cls + ' shows Size and Antenna, no Height', ['w', 'ant'].every(function (k) { return r.indexOf(k) >= 0; }) && r.indexOf('h') < 0 && (await page.$eval('label[for="m2-ed-w"]', function (l) { return l.textContent; })) === 'Size', r.join(','));
     ok('its Antenna shows its length', (await page.inputValue('#m2-ed-ant')) === String(H0[a].ant), await page.inputValue('#m2-ed-ant'));
     ok('Set as default, Apply to all of this kind and Standard size shown', (await shown('.m2-ed-pdef')) && (await shown('.m2-ed-pall')) && (await shown('.m2-ed-pstd')));
   }

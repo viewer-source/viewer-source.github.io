@@ -63,7 +63,7 @@ function pageHunks() {   // [old, new] pieces of the page's include changed sinc
   await press('ArrowDown');
   ok('2. a theme chosen, then ArrowDown steps the list', (await hash()) !== h0);
   ok('2. ... and the theme stays', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === th);
-  await page.selectOption('#m2-set-theme', 'default'); await page.evaluate(function () { document.activeElement.blur(); });
+  await page.selectOption('#m2-set-theme', 'fog'); await page.evaluate(function () { document.activeElement.blur(); });
   await press('ArrowUp');
 
   // 4. Cmd+A in view mode

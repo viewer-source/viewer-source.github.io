@@ -130,6 +130,9 @@ function viewerHunks() {
   built = b2; await load();
   ok('1. the restore\'s build: in the list, nothing held', (await ids()).indexOf(SID) >= 0 && !(await sent()), await sent());
   // 2. and 3.
+  // the folder of the second move: a top one of the site's own, its name read from the list (a folder renamed on the site is no fault)
+  var TO = served.filter(function (m) { return m.group && m.id !== SID && !/\/| - /.test(m.group) && ['Tests', 'Testing'].indexOf(m.group) < 0; }).map(function (m) { return m.group; })[0];
+  ok('2. a folder of the site to move to', !!TO, TO);
   await moveTo('Tests');
   var b3 = snap();
   var gl = await page.$$eval('#m2-list .m2-map[data-group="Tests"]', function (l) { return l.map(function (x) { return x.dataset.id; }); });
@@ -137,25 +140,25 @@ function viewerHunks() {
   var o3 = +files['maps/' + SID + '.md'].match(/^order: (-?\d+)$/m)[1];
   var min3 = Math.min.apply(null, served.filter(function (m) { return m.group === 'Tests' && m.id !== SID; }).map(function (m) { return m.order || 0; }));
   ok('3. its page\'s order before the group\'s first', b3.group === 'Tests' && o3 < min3, 'order ' + o3 + ', the group\'s first ' + min3);
-  await moveTo('CellDesigner');
+  await moveTo(TO);
   var b4 = snap();
-  built = { deleted: '', group: 'CellDesigner', written: '' }; await load();
-  ok('2. an older build that agrees: in CellDesigner', (await groupOf(SID)) === 'CellDesigner', await groupOf(SID));
+  built = { deleted: '', group: TO, written: '' }; await load();
+  ok('2. an older build that agrees: in the second folder', (await groupOf(SID)) === TO, await groupOf(SID));
   built = b3; await load();
-  ok('2. then the first move\'s build: still in CellDesigner', (await groupOf(SID)) === 'CellDesigner', await groupOf(SID));
+  ok('2. then the first move\'s build: still in the second folder', (await groupOf(SID)) === TO, await groupOf(SID));
   built = b4; await load();
-  ok('2. the last move\'s build: in CellDesigner, nothing held', (await groupOf(SID)) === 'CellDesigner' && !(await sent()), await sent());
+  ok('2. the last move\'s build: in the second folder, nothing held', (await groupOf(SID)) === TO && !(await sent()), await sent());
   // 5. Cut and Paste, then Cmd+Z: back with its order; the move's build after it changes nothing
   var o4 = files['maps/' + SID + '.md'].match(/^order: (-?\d+)$/m)[1];
   await moveTo('Tests');
   var b5 = snap();
   await page.keyboard.press(mod + '+z'); await settle(page, 3000);   // right after the paste: a click on the shown map's name would open its rename field
   var b6 = snap();
-  ok('5. Cmd+Z: its page back in CellDesigner, its order as before', b6.group === 'CellDesigner' && files['maps/' + SID + '.md'].match(/^order: (-?\d+)$/m)[1] === o4, b6.group + ' ' + o4);
+  ok('5. Cmd+Z: its page back in the second folder, its order as before', b6.group === TO && files['maps/' + SID + '.md'].match(/^order: (-?\d+)$/m)[1] === o4, b6.group + ' ' + o4);
   built = b5; await load();
-  ok('5. the move\'s build after the undo: still in CellDesigner', (await groupOf(SID)) === 'CellDesigner', await groupOf(SID));
+  ok('5. the move\'s build after the undo: still in the second folder', (await groupOf(SID)) === TO, await groupOf(SID));
   built = b6; await load();
-  ok('5. the undo\'s build: in CellDesigner, nothing held', (await groupOf(SID)) === 'CellDesigner' && !(await sent()), await sent());
+  ok('5. the undo\'s build: in the second folder, nothing held', (await groupOf(SID)) === TO && !(await sent()), await sent());
   // 4.
   await menu('#m2-list .m2-map[data-id="' + SID + '"]', 'Make a copy'); await settle(page, 1500);
   ok('4. Make a copy: no name field open', !(await page.$('#m2-list input')));

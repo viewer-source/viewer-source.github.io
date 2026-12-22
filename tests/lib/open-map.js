@@ -52,6 +52,14 @@ var TESTSET = {
   'circle-urea-cycle-sbgn': 'test-maps/kept-for-tests/circle-urea-cycle-sbgn.sbgn',
   'camkii-shuttle-pd': 'test-maps/kept-for-tests/camkii-shuttle-pd-sbgn.sbgn',
   'test-acly-celldesigner': 'test-maps/kept-for-tests/test-acly-celldesigner.xml',
+  'egfr-pathway-af': 'test-maps/sbgn-ml/af/sbgn-website/downloads/examples/epidermal_growth_factor_receptor_pathway.sbgn',
+  'neuronal-muscle-signalling-sbgn': 'test-maps/sets/quick/neuronal_muscle_signaling.sbgn',
+  'mapk-cascade-newt': 'test-maps/sbgn-ml/pd/newt-unstable/mapk_cascade.sbgn',
+  'polyq-proteins-interference': 'test-maps/sbgn-ml/pd/newt-unstable/polyq_proteins_interference.nwt',
+  'sbml-ota2015': 'test-maps/sbml/biomodels-BIOMD0000000899-ota2015.xml',
+  'sbml-lipniacki2004': 'test-maps/sbml/biomodels-BIOMD0000000786-lipniacki2004.xml',
+  'sbml-corral2021': 'test-maps/sbml/biomodels-MODEL2101150001-corral2021.xml',
+  'sbml-glycolysis-cardiac': 'test-maps/sbml/minerva-glycolysis-cardiac.sbml',
   'autophagy-quick': 'test-maps/sets/quick/Autophagy.xml',
   'pd2af-n024-glycolysis-alt-af': 'test-maps/sbgn-ml/af/pd2af-engine/static/generated/N024-glycolysis_alt.af.sbgn',
   'external-newt-unstable-atm-mediated-phosphorylation-of-repair-proteins-nwt': 'test-maps/sbgn-ml/pd/newt-unstable/atm_mediated_phosphorylation_of_repair_proteins.nwt',
@@ -87,4 +95,4 @@ async function url(page, u) {
 }
 // open a map by a site address or a test-set name; throws when the list shows another map
 async function open(page, base, ref) { return byAddress(page, base, await resolve(page, base, ref)); }
-module.exports = { url: url, shown: shown, byAddress: byAddress, byFile: byFile, resolve: resolve, open: open, TESTSET: TESTSET, FORMAT: FORMAT };
+module.exports = { url: url, shown: shown, byAddress: byAddress, byFile: byFile, resolve: resolve, open: open, dataDir: dataDir, TESTSET: TESTSET, FORMAT: FORMAT };

@@ -1,7 +1,7 @@
 // A site group renamed keeps its place in the list (own.js remap, atlas-app.html arrange): its maps are kept in their new
 // group in this browser until the site's build gives it, and that group was put after every group of the site, so the
 // renamed group jumped to the end. GitHub played by lib/gh-mock.js, the site cut to two groups' maps, a token.
-//   1. The first group (the ERK maps', its name read from the site) renamed (only a letter's case changed, then a new name): each time the first heading, holding
+//   1. The first group (three SBGN samples', its name read from the site) renamed (only a letter's case changed, then a new name): each time the first heading, holding
 //      the same maps, every other heading where it was. No script error.
 //   node tests/group-rename-place.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
 var mapAddr = require('./lib/map-id.js');
@@ -11,8 +11,8 @@ require('./lib/show-hidden.js');
 var { chromium } = require('playwright'), path = require('path'), fs = require('fs');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
-var KEEP = ['erk-u0126-pd-lines-2', 'erk-u0126-pd-orthogonal', 'erk-u0126-af-lines-2', 'test-colour-test', 'test-glycolysis-graphml'];
-var G0;   // the folder of the ERK maps, read from the site's list (its name has changed on the site: case aside, any)
+var KEEP = ['sbgn-glycolysis-lines-2', 'mapk-cascade-lines-2', 'insulin-signalling-lines-2', 'test-colour-test', 'test-glycolysis-graphml'];
+var G0;   // the folder of the first three, read from the site's list (its name has changed on the site: case aside, any)
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errs = [], bad = 0;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
@@ -35,7 +35,7 @@ var G0;   // the folder of the ERK maps, read from the site's list (its name has
     await page.keyboard.press('Control+A'); await page.keyboard.type(to); await page.keyboard.press('Enter'); await settle(page, 2500);
     return true;
   };
-  G0 = (await page.evaluate(function () { return fetch('index.json').then(function (r) { return r.json(); }); })).filter(function (m) { return /^erk-u0126-/.test(m.id) && m.group; }).map(function (m) { return m.group; })[0];
+  G0 = (await page.evaluate(function () { return fetch('index.json').then(function (r) { return r.json(); }); })).filter(function (m) { return m.id === KEEP[0] && m.group; }).map(function (m) { return m.group; })[0];
   var flip = G0.replace(/([A-Za-z])([^A-Za-z]*)$/, function (x, c, r) { return (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()) + r; });   // a letter's case changed
   var before = await list(), g = G0;
   ok('the group first', before[0] === '#' + G0, before.join(' '));

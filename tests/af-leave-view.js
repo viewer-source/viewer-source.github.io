@@ -7,7 +7,7 @@
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), OM = require('./lib/open-map.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
-var base = args[0] || 'https://viewer-source.github.io/', id = args[1] || 'egfr-signalling-redrawn', here = path.join(__dirname, '..');
+var base = args[0] || 'https://viewer-source.github.io/', id = args[1] || 'egfr-pathway-af', here = path.join(__dirname, '..');
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
@@ -24,7 +24,7 @@ var base = args[0] || 'https://viewer-source.github.io/', id = args[1] || 'egfr-
     }
     await page.goto(base, { waitUntil: 'load' });
     await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); });
-    var s = await OM.byAddress(page, base, id);
+    var s = await OM.open(page, base, id);
     var acts = function () {   // the activities marked in the picture on screen (an inline drawing, or an image's SVG file read again)
       return page.evaluate(async function () {
         var im = document.querySelector('#m2-img'); if (!im) return -1;

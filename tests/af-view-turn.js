@@ -7,7 +7,7 @@
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), OM = require('./lib/open-map.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
-var base = args[0] || 'https://viewer-source.github.io/', idAf = args[1] || 'egfr-signalling-redrawn', idPd = args[2] || 'camkii-shuttle-pd', here = path.join(__dirname, '..');
+var base = args[0] || 'https://viewer-source.github.io/', idAf = args[1] || 'egfr-pathway-af', idPd = args[2] || 'camkii-shuttle-pd', here = path.join(__dirname, '..');
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
@@ -24,7 +24,7 @@ var base = args[0] || 'https://viewer-source.github.io/', idAf = args[1] || 'egf
     }
     await page.goto(base, { waitUntil: 'load' });
     await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); });
-    var s = await OM.byAddress(page, base, id);
+    var s = await OM.open(page, base, id);
     await settle(page, 2000);
     await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, s.id, { timeout: 60000 }); await settle(page, 1500);

@@ -1,6 +1,6 @@
 // Standard sizes on the map's right-click (empty map space, SBGN-ML maps in Full editing), in the browser on maps added
 // as a reader adds them (Add map from file): offered after the map's tools, one step; the saved file the whole step of
-// tools/maps/standard-sizes.js (sbgn_edit's standardSizes, then the complexes repacked as Repack all complexes does);
+// lib/standard-sizes.js (sbgn_edit's standardSizes, then the complexes repacked as Repack all complexes does);
 // the map in the same place on screen just after (a node's centre on screen kept within 2 px), after Cmd+Z (the file
 // back byte for byte) and after Cmd+Shift+Z (the step's file byte for byte); on IFN regulation (already at the protein
 // scale) its genes 40 high, names 14 and AND's letters 10 in the saved file, and the boxes that now overlap counted in
@@ -32,7 +32,7 @@ var shiftedOnly = function (a, b) {
 };
 var ok = function (w, v, m) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + w + (v ? '' : '  ' + (m || ''))); };
 var MOD = process.platform === 'darwin' ? 'Meta' : 'Control', ITEM = 'Standard sizes';
-var STD = require(path.join(here, '..', 'tools/maps/standard-sizes.js')), DP = require('@xmldom/xmldom').DOMParser;
+var STD = require('./lib/standard-sizes.js'), DP = require('@xmldom/xmldom').DOMParser;
 var SB = ['maps/sample-erk-u0126-pd.sbgn', 'maps/sample-glycolysis.sbgn', 'maps/sample-camkii-af.sbgn', 'maps/sample-ifn-regulation-lines-2.sbgn', 'maps/sample-plant-central-metabolism.sbgn'], NOT = ['maps/acly-celldesigner.xml', 'maps/acly-graphml.graphml'];
 (async function () {
   var b = await chromium.launch(), page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage(), errs = [];

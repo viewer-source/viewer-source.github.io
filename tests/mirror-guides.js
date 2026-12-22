@@ -15,7 +15,7 @@
 //   7. ADP of the third the same from ADP of the first;
 //   8. ATP of the third where the process beside the line would put it: no guide of kind next;
 //   9. the side participant of the process beside the line: no guide of kind next (its process is on no line);
-//   on a copy of the urea cycle with its processes on their lines (proposal-urea-cycle.sbgn), GOT and its turned process:
+//   on a copy of the urea cycle with its processes on their lines (test-maps/circles-forgiving/random-proposal-urea-cycle.sbgn), GOT and its turned process:
 //   11. GOT 2 units beside the line square to the process's line through its centre: onto it, kind axis-turned;
 //   12. a real drag of GOT to the same place: on that line after the drop, a guide shown during the drag;
 // Nothing is saved (no token). No script error.
@@ -149,7 +149,7 @@ async function drag(page, from, to, alt) {
   ok('9. the process beside the line gives its own participant no such guide (kinds ' + (r9.x.concat(r9.y).join(' ') || 'none') + ')', r9.x.concat(r9.y).indexOf('next') < 0);
   // ---- a turned process: its cross axis
   var f4 = path.join(dir, 'axis-turned-test.sbgn');
-  fs.copyFileSync(path.join(data, 'maps/proposal-urea-cycle.sbgn'), f4);
+  fs.copyFileSync(path.join(data, 'test-maps/circles-forgiving/random-proposal-urea-cycle.sbgn'), f4);
   page = await open(b, f4);
   var got = await boxOf(page, 'epGOT'), r0 = await snapAt(page, 'epGOT', 0, 0);
   var r10 = null, O, nn;

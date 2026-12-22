@@ -124,10 +124,20 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     var o = [].filter.call(__d.querySelectorAll('[data-n] path[fill="none"]'), function (e) { var p = e.previousElementSibling; return p && p.getAttribute('d') === e.getAttribute('d') && /c-complex/.test(p.getAttribute('class') || ''); });
     return o.length > 0 && o.every(function (e) { return !e.hasAttribute('data-dks'); });
   }));
-  await OM.byAddress(page, base, 'fibril-organization-pictures-orthogonal'); await settle(page, 3000);
+  // a background picture under the whole map, put there as a person does (the panel's Upload), then back in view mode
+  await OM.open(page, base, 'test-acly-celldesigner'); await settle(page, 3000);
   p = await pic(); await parse(p.text);
-  ok('a map over a background picture shown as drawn, nothing marked', await q(function () { return !__d.querySelector('[data-dkf], [data-dks], [data-dkt], [data-dku]'); }));
-  await OM.byAddress(page, base, 'polyq-sis1-orthogonal'); await settle(page, 3000);
+  ok('a CellDesigner map with no background picture marked', await q(function () { return !__d.querySelector('image') && !!__d.querySelector('[data-dkf]'); }));
+  await page.click('.m2-ri[data-win="edit"]');
+  var up = '#m2-editwin tr.m2-ed-pbg[data-k="bgadd"] button';
+  await page.waitForSelector(up, { state: 'visible', timeout: 60000 }); await settle(page, 1500);
+  var chooser = page.waitForEvent('filechooser'); await page.click(up);
+  await (await chooser).setFiles({ name: 'cell.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="3000" viewBox="0 0 400 300"><rect width="400" height="300" fill="#ccffee"/></svg>') });
+  await settle(page, 2500);
+  await page.keyboard.press('Escape'); await page.click('.m2-ri[data-win="edit"]'); await settle(page, 2500);
+  p = await pic(); await parse(p.text);
+  ok('a map over a background picture shown as drawn, nothing marked', await q(function () { return !!__d.querySelector('image') && !__d.querySelector('[data-dkf], [data-dks], [data-dkt], [data-dku]'); }));
+  await OM.open(page, base, 'polyq-proteins-interference'); await settle(page, 3000);
   p = await pic(); await parse(p.text);
   ok('a clone marker on a coloured node kept black (Sis1)', await q(function () {
     var c = [].slice.call(__d.querySelectorAll('[data-n] .sbgn-clone'));
@@ -141,6 +151,8 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   console.log('-- back to White and blue');
   if (!(await page.$eval('#m2-set-theme', function (x) { return !!x.offsetParent; }))) { await page.click('.m2-ri[data-win="set"]'); await settle(page, 600); }
   await page.selectOption('#m2-set-theme', 'white'); await settle(page, 2500);
+  // the file's picture is loaded as an image of its own, which settle does not see: waited for (with files routed in, fetched anew)
+  await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i.src && !/^blob:/.test(i.src); }, null, { timeout: 15000 }).catch(function () {});
   p = await pic();
   ok('the map window white, the picture the file itself', (await bg('#m2-view')) === 'rgb(255, 255, 255)' && !/^blob:/.test(p.src) && p.text.indexOf('data-dk') < 0, p.src.slice(0, 60));
   await page.selectOption('#m2-set-theme', 'dark'); await settle(page, 2500);

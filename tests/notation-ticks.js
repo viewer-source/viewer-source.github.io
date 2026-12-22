@@ -2,7 +2,7 @@
 // Clone markers, shown on every SBGN-ML Process Description map, ticked as the file has them;
 // a tick rewrites the file and the drawing in one undo step; clone markers a section of their own, the colour by its
 // code or the picker, its transparency in percent (kept in the file as #RRGGBBAA).
-//   node tests/notation-ticks.js <base address> <clone of the site's data repository> [map id] [--local]
+//   node tests/notation-ticks.js <base address> <clone of the site's data repository> [map id or name in the test set (lib/open-map.js)] [--local]
 // --local: the editor, the viewer and the converter's scripts of the working tree routed into the live page.
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
@@ -10,7 +10,7 @@ require('./lib/notation-open.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var args = process.argv.slice(2).filter(function (a) { return a !== '--local'; }), local = process.argv.indexOf('--local') > 0;
-var base = args[0] || 'https://viewer-source.github.io/', data = args[1], id = args[2] || 'mapk-cascade-orthogonal', here = path.join(__dirname, '..');
+var base = args[0] || 'https://viewer-source.github.io/', data = args[1], id = args[2] || 'mapk-cascade-newt', here = path.join(__dirname, '..');
 if (!data) { console.log('usage: node tests/notation-ticks.js <base address> <clone of the data repository> [map id] [--local]'); process.exit(2); }
 function viewerHunks() {
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];
@@ -72,8 +72,9 @@ function viewerHunks() {
   var count = function (t, re) { var m = t.match(/<([\w.-]+:)?map[\s>][\s\S]*?<\/([\w.-]+:)?map>/); return ((m ? m[0] : t).match(re) || []).length; };   // the first map: the one the viewer shows
   var svg = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.svg || '' : ''; }); };
   await page.goto(base, { waitUntil: 'load' });
+  var OM = require('./lib/open-map.js'), at = await OM.resolve(page, base, id);   // a test-set file added before there is a token: kept in this browser
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-hide-binding'); localStorage.removeItem('atlas-hide-clones'); });
-  await require('./lib/open-map.js').byAddress(page, base, id);
+  await page.goto('about:blank'); await OM.byAddress(page, base, at);
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 2500);
   await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await settle(page, 2000);
