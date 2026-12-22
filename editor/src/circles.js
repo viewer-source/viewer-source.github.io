@@ -1554,7 +1554,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     }
     // ---- the circle grid (book/circle-grid-looks.html): rings round a circle at its ring
     // step from it, out to REACH on each side (inside only while a ring's radius is a step or more), drawn behind the drawing in
-    // light blue (every second ring stronger, as the grid's lines; the rail itself stronger still) whenever the grid is shown; Grid off hides
+    // the square grid's greys, which is left out of the band (every second ring stronger, as the grid's lines; the rail itself stronger still) whenever the grid is shown; Grid off hides
     // them with it. The step is the circle's own (Ring step in its Properties, kept with the circle in the file), else Settings'
     // Ring step (16 until changed: a whole number of the 8 and 16 grids' steps, so where a ring meets their points it meets them exactly). A node whose every line goes to a member of one circle (an enzyme, a side molecule), not a member
     // itself, follows that circle's rings: dragged with Snap on, its centre at the nearest ring (never the rail itself),
@@ -1572,25 +1572,26 @@ import { livePose, poseNodes, unshift } from './live.js';
     function ringsN(s) { return Math.min(200, Math.max(1, Math.round(REACH / s))); }   // rings on each side: as many as reach REACH
     function ringsOn() { try { return localStorage.getItem('atlas-circle-grid') === 'on'; } catch (e) { return false; } }   // Settings, Editing, Circle grid: off by default
     function ringsOfC(c) { var s = stepOf(c), n = ringsN(s), o = []; for (var k = -n; k <= n; k++) if (k && c.r + k * s >= s) o.push([c.r + k * s, k]); return o; }
-    function ringPaint(cx, scr, z) {   // light blue, apart from the square grid's grey; the rail itself stronger, behind the drawing
+    function ringPaint(cx, scr, z) {   // in the square grid's own greys, which is not drawn within the band (look B of book/circle-grid-looks.html); the rail a step stronger, behind the drawing
       if (!active() || !ringsOn()) return;
-      var dk = document.documentElement.getAttribute('data-theme') === 'dark', rgb = dk ? '120,175,255' : '30,110,220';
+      var dk = document.documentElement.getAttribute('data-theme') === 'dark', rgb = dk ? '255,255,255' : '0,0,0', A = dk ? [0.09, 0.16, 0.26, 0.36] : [0.07, 0.13, 0.22, 0.32];   // the grid's finer and stronger lines, the rail, the dragged node's ring
       var L = list(), nd = nDrag && nDrag.n != null && !nDrag.ringFree && mv && mv.n && mv.n.size === 1 && gridSet.snap && snapAt < 0 ? nDrag : null, kd = nd ? ringOwner(nd.n, L) : -1;   // a node that follows a circle's rings, being dragged (not with Shift, Alt or Ctrl, nor coming onto a circle)
       var shown = L.map(function (c0, k) {
         var sh = (drag && drag.as && drag.as[c0.id]) || (nDrag && mv && shared.ringAs && shared.ringAs[c0.id]), L0 = drag && drag.k === k ? drag.C : sh;   // a circle dragged or carried: its rings where it is shown (as marks)
         var c = L0 ? { x: L0[0], y: L0[1], r: L0[2], step: c0.step } : c0;
         return { c: c, C: scr(c.x, c.y), Q: ringsOfC(c), s: stepOf(c) };
       });
-      if (kd >= 0 && shown[kd].Q.length) {   // its node dragged: the square grid faded within the rings' band, before any ring is drawn
-        var F = shown[kd], r0 = Math.max(0, F.Q[0][0] - F.s / 2), r1 = F.Q[F.Q.length - 1][0] + F.s / 2;
-        cx.save(); cx.globalCompositeOperation = 'destination-out'; cx.fillStyle = 'rgba(0,0,0,.75)'; cx.beginPath();
-        cx.arc(F.C[0], F.C[1], r1 * z, 0, 2 * Math.PI); cx.arc(F.C[0], F.C[1], r0 * z, 0, 2 * Math.PI, true); cx.fill(); cx.restore();
-      }
+      shown.forEach(function (F) {   // the square grid taken out of each circle's band (REACH on each side of the rail), at rest as while dragging, before any ring is drawn
+        if (!F.Q.length) return;
+        var r0 = Math.max(0, F.c.r - REACH), r1 = F.c.r + REACH;
+        cx.save(); cx.globalCompositeOperation = 'destination-out'; cx.fillStyle = '#000'; cx.beginPath();
+        cx.arc(F.C[0], F.C[1], r1 * z, 0, 2 * Math.PI); if (r0 > 0) cx.arc(F.C[0], F.C[1], r0 * z, 0, 2 * Math.PI, true); cx.fill(); cx.restore();
+      });
       shown.forEach(function (S, k) {
         var c = S.c, s = S.s, m = 1, C = S.C, Q = S.Q, on1 = k === kd;
         while (s * m * V.z < 6) m *= 2;   // never denser than the square grid (6 px on screen)
         [0, 1].forEach(function (strong) {
-          cx.strokeStyle = 'rgba(' + rgb + ',' + ((strong ? 0.3 : 0.16) * (on1 ? 1.6 : 1)) + ')'; cx.beginPath();
+          cx.strokeStyle = 'rgba(' + rgb + ',' + A[strong] + ')'; cx.beginPath();
           Q.forEach(function (q) { if (q[1] % m || (((q[1] / m) % 2) + 2) % 2 !== (strong ? 0 : 1)) return; cx.moveTo(C[0] + q[0] * z, C[1]); cx.arc(C[0], C[1], q[0] * z, 0, 2 * Math.PI); });
           cx.stroke();
         });
@@ -1600,7 +1601,7 @@ import { livePose, poseNodes, unshift } from './live.js';
           if (N % 1 === 0) while (n < N && (N % n || tight(n))) n++;   // a divisor of the spokes' number, so the drawn ones stay even all round
           else while (n < K && tight(n)) n++;
           [0, 1].forEach(function (strong) {
-            cx.strokeStyle = 'rgba(' + rgb + ',' + ((strong ? 0.3 : 0.16) * (on1 ? 1.6 : 1)) + ')'; cx.beginPath();
+            cx.strokeStyle = 'rgba(' + rgb + ',' + A[strong] + ')'; cx.beginPath();
             for (var j = 0; j < K; j += n) {
               if (((j * st) % 15 === 0) !== !!strong) continue;
               var a = (j * st - 90) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
@@ -1609,10 +1610,10 @@ import { livePose, poseNodes, unshift } from './live.js';
             cx.stroke();
           });
         }
-        cx.save(); cx.lineWidth = 1.5; cx.strokeStyle = 'rgba(' + rgb + ',.55)'; cx.beginPath(); cx.arc(C[0], C[1], c.r * z, 0, 2 * Math.PI); cx.stroke();   // the rail
+        cx.save(); cx.lineWidth = 1.5; cx.strokeStyle = 'rgba(' + rgb + ',' + A[2] + ')'; cx.beginPath(); cx.arc(C[0], C[1], c.r * z, 0, 2 * Math.PI); cx.stroke();   // the rail
         if (on1) {
           var b = boxOf(nd.n), q = onRing(c, [b[0] + b[2] / 2 + (nd.dx || 0), b[1] + b[3] / 2 + (nd.dy || 0)]);
-          if (q) { cx.lineWidth = 2; cx.strokeStyle = 'rgba(' + rgb + ',.6)'; cx.beginPath(); cx.arc(C[0], C[1], q.R * z, 0, 2 * Math.PI); cx.stroke(); }
+          if (q) { cx.lineWidth = 1.5; cx.strokeStyle = 'rgba(' + rgb + ',' + A[3] + ')'; cx.beginPath(); cx.arc(C[0], C[1], q.R * z, 0, 2 * Math.PI); cx.stroke(); }
         }
         cx.restore();
       });
@@ -2466,7 +2467,7 @@ import { livePose, poseNodes, unshift } from './live.js';
 
     function __run1() {
     THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; ARROW = 11; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
-    REACH = 200; PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
+    REACH = 120; PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
     escFor = false; lit = null; fgMemo = null; sel = -1; hov = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; carry = []; jslide = null; depMemo = null; cpose = null; kKey = null; kRun = null; antMemo = [null, null]; antKeep = new Map(); antKeepOf = null; ownKey = null; ownSet = new Map(); blk = null; note = '';
     paintFix.push(marks); snapFix.push(snap); snapFix.push(ringPre); snapFix.push(radial); snapFix.push(ringSnap); gridFix.push(ringPaint); tidyFix.push(ringTidy); bendGuideFix.push(radialKeys); moveFix.push(dropped); livePose.push(slidePose); livePose.push(circPose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep); madeFix.push(taken);
     bendLocks.push(function (id) { return owned().has(id); });

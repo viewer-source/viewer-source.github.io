@@ -2,11 +2,13 @@
 // also joined to a process off the circle, opened by Add map from file:
 //   0. the ring step kept with the circle: an SBGN-ML circle's step attribute and a GraphML circle's word step=N read
 //      back as written, a circle without one written as before (no step);
-//   1. with the grid shown, rings round the circle at the ring step (Settings' Ring step, 16 until changed) in light blue,
-//      on the grid's canvas: drawn at a ring's radius, not between two rings;
+//   1. with the grid shown, rings round the circle at the ring step (Settings' Ring step, 16 until changed) on the grid's
+//      canvas: drawn at a ring's radius, not between two rings;
+//  16. the square grid left out within 120 of the rail (none 100 out, there 130 out); the rail and rings in its greys;
 //   2. Snap on: MTHFR (joined only to a member, its process) dropped between two rings lands on the nearer ring; while
-//      dragged, the square grid faded between the rings; Shift held, it keeps to the square grid; the rings and rail light blue;
+//      dragged, as at rest, no square grid between the rings; Shift held, it keeps to the square grid; 
 //   3. MTR (a line to a process off the circle) dropped there follows the square grid, on no ring;
+//   3b. MTHFR dropped 140 from the rail, past the rings' reach (120): the square grid;
 //   4. Alt held, and Snap off: MTHFR left where dropped;
 //   5. dropped 3 px beside the radial line through its process: at the crossing of that line and the nearer ring;
 //   (the drops kept clear of the other nodes' gaps from the circle, the equal gap guide, which goes before the grid as every guide)
@@ -180,7 +182,14 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   var px = await ringPx();
   var hit = function (A) { return A.filter(function (v) { return v > 0; }).length / A.length; }, mean = function (A) { return A.reduce(function (s, v) { return s + v; }, 0) / A.length; };
   ok('1. a ring drawn one step (16) from the circle, all round (' + (px ? (100 * hit(px.ring)).toFixed(0) : '-') + ' % of the points)', px && hit(px.ring) >= 0.95, JSON.stringify(px));
-  ok('1. more ink one step out than with Circle grid unticked (' + (px && px0 ? mean(px.ring).toFixed(1) + ' against ' + mean(px0.ring).toFixed(1) : '-') + ')', px && px0 && mean(px.ring) > 1.2 * mean(px0.ring));
+  ok('1. one step out, ink at more points than the square grid\'s crossings alone (' + (px && px0 ? (100 * hit(px.ring)).toFixed(0) + ' % against ' + (100 * hit(px0.ring)).toFixed(0) + ' %' : '-') + ')', px && px0 && hit(px.ring) > hit(px0.ring) + 0.2);
+  var band = function (d) { return page.evaluate(function (q) {   // the share of points at distance d from the rail, between the spokes, with any ink
+    var cv = document.querySelector('#m2-ed-gridcv'), r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d'), n = 0, h = 0;
+    for (var a = 2.5; a < 360; a += 5) { var t = a * Math.PI / 180, x = Math.round((q.x + q.R * q.z * Math.cos(t) - r.left) * k), y = Math.round((q.y + q.R * q.z * Math.sin(t) - r.top) * k); if (x < 2 || y < 2 || x > cv.width - 2 || y > cv.height - 2) continue; var dd = c.getImageData(x - 1, y - 1, 3, 3).data, m = 0; for (var j = 3; j < dd.length; j += 4) m = Math.max(m, dd[j]); n++; if (m > 0) h++; }
+    return n ? h / n : null;
+  }, { x: M.x, y: M.y, R: R0 + d, z: M.s }); };
+  var b100 = await band(104), b130 = await band(130);
+  ok('16. no square grid inside the band: 104 from the rail (between two rings), ink at ' + (b100 == null ? '-' : (100 * b100).toFixed(0)) + ' % of the points between the spokes; 130 from it, the square grid at ' + (b130 == null ? '-' : (100 * b130).toFixed(0)) + ' %', b100 != null && b130 != null && b100 < 0.05 && b130 > 0.3, JSON.stringify([b100, b130]));
   ok('1. half a step out, no ring: well under the ring\'s ink, the square grid\'s and the spokes\' edges only (' + (px ? mean(px.mid).toFixed(1) + ' against ' + mean(px.ring).toFixed(1) + ' on the ring' : '-') + ')', px && mean(px.mid) < 0.6 * mean(px.ring));
 
   var sk1 = await spokeInk(R0 + 24), skC = await spokeInk(Math.max(2, R0 / 2 - 24));
@@ -191,7 +200,13 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
     [q.R, q.R + q.s].forEach(function (R) { var b = 0, rd = 0, a = 0; for (var t = 0.1; t < 6.2; t += 0.3) { var x = Math.round((q.x + R * q.z * Math.cos(t) - r.left) * k), y = Math.round((q.y + R * q.z * Math.sin(t) - r.top) * k), d = c.getImageData(x - 1, y - 1, 3, 3).data; for (var j = 0; j < d.length; j += 4) { rd += d[j] * d[j + 3]; b += d[j + 2] * d[j + 3]; a += d[j + 3]; } } o.push([rd, b, a]); });
     return o;
   }, { x: M.x, y: M.y, R: R0, s: 16, z: M.s });
-  ok('1. the rings light blue, the rail too, on the grid\'s canvas', tint.every(function (t) { return t[2] > 0 && t[1] > 1.5 * t[0]; }), JSON.stringify(tint));
+  ok('16. the rail and the rings grey, the square grid\'s black with its alpha, no blue', tint.every(function (t) { return t[2] > 0 && t[0] / t[2] < 20 && t[1] / t[2] < 20 && Math.abs(t[1] - t[0]) / t[2] < 5; }), JSON.stringify(tint));
+  var alph = await page.evaluate(function (q) {   // the strongest alpha on the rail and on ring 1 (a finer one) and ring 2 (a stronger one)
+    var cv = document.querySelector('#m2-ed-gridcv'), r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d'), o = [];
+    [q.R, q.R + q.s, q.R + 2 * q.s].forEach(function (R) { var v = []; for (var a = 2.5; a < 360; a += 5) { var t = a * Math.PI / 180, x = Math.round((q.x + R * q.z * Math.cos(t) - r.left) * k), y = Math.round((q.y + R * q.z * Math.sin(t) - r.top) * k), d = c.getImageData(x - 1, y - 1, 3, 3).data, m = 0; for (var j = 3; j < d.length; j += 4) m = Math.max(m, d[j]); v.push(m); } v.sort(function (p, w) { return p - w; }); o.push(v[v.length >> 1]); });   // between the spokes, the median round the circle
+    return o;
+  }, { x: M.x, y: M.y, R: R0, s: 16, z: M.s });
+  ok('16. the grid\'s tones: a finer ring under a stronger one under the rail (alpha ' + alph.join(', ') + ' of 255; the square grid\'s 18 and 33)', alph[1] > 8 && alph[1] <= 22 && alph[2] > alph[1] && alph[2] <= 38 && alph[0] > alph[2], JSON.stringify(alph));
   await page.click('#m2-ed-snap'); await settle(page, 300);
   ok('Snap switched on', (await page.getAttribute('#m2-ed-snap', 'aria-pressed')) === 'true');
   // 2. MTHFR between ring 3 (R0 + 48) and ring 4 (R0 + 64), nearer 3
@@ -210,10 +225,10 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   var b14 = await angOf('thf'), d14 = await dist('thf');
   ok('14. THF slid on its circle stops at a spoke (' + (Math.abs(spokeOff(b14)) * d14).toFixed(3) + ' units off, ' + ((b14 - a14) * 180 / Math.PI).toFixed(2) + ' degrees round)', Math.abs(spokeOff(b14)) * d14 < 0.1 && Math.abs(b14 - a14) > 0.05, JSON.stringify([a14, b14, s14]));
   await press('Control+z');
-  // 2b. while MTHFR is dragged, the square grid faded between its circle's rings; Shift held: the square grid, on no ring
+  // 2b. while MTHFR is dragged, as at rest, no square grid between its circle's rings; Shift held: the square grid, on no ring
   var restMid = await ringPx(), dragMid = null;
   await drag('mthfr', function () { return at(a0, R0 + 52); }, false, false, async function () { dragMid = await ringPx(); });
-  ok('2b. while dragged, less ink between the rings than at rest (' + (dragMid && restMid ? mean(dragMid.mid).toFixed(1) + ' against ' + mean(restMid.mid).toFixed(1) : '-') + ')', dragMid && restMid && mean(dragMid.mid) < 0.8 * mean(restMid.mid));
+  ok('2b. between the rings no square grid, at rest and while dragged (ink ' + (dragMid && restMid ? mean(restMid.mid).toFixed(1) + ' and ' + mean(dragMid.mid).toFixed(1) : '-') + ')', dragMid && restMid && mean(dragMid.mid) < 3 && mean(restMid.mid) < 3);
   await drag('mthfr', function () { return at(a0 + 0.1, R0 + 52); }, false, true);
   var d2s = await dist('mthfr');
   ok('2b. Shift held: MTHFR on no ring, near where dropped (' + d2s.toFixed(2) + ')', offRing(d2s) && Math.abs(d2s - R0 - 52) < 6, d2s);
@@ -222,6 +237,10 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   await drag('mtr', function () { return at(a3, R0 + 60); });
   var d3 = await dist('mtr'), p3 = await mapC('mtr');
   ok('3. MTR on no ring (' + d3.toFixed(2) + ' from the centre) and near where dropped', offRing(d3) && Math.abs(d3 - R0 - 60) < 6, JSON.stringify([d3, p3]));
+  // 3b. the rings reach 120 from the rail: MTHFR dropped 140 out follows the square grid, on no ring
+  await drag('mthfr', function () { return at(a0, R0 + 140); });
+  var d3b = await dist('mthfr');
+  ok('3b. MTHFR dropped 140 from the rail, past the rings\' reach of 120: on no ring (' + d3b.toFixed(2) + ')', offRing(d3b) && Math.abs(d3b - R0 - 140) < 6, d3b);
   // 4. Alt, then Snap off
   await drag('mthfr', function () { return at(a0, R0 + 60); }, true);
   var d4 = await dist('mthfr');

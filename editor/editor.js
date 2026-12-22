@@ -25976,8 +25976,8 @@
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
         ["Right click on a node of a selection: Make a circle (experimental)", "the loop among the selected nodes put on a circle (the one with the most of them; none when two tie; lit on the map while the pointer is on the item): every member at its own angle, each process turned with the circle, the lines between them along it, any number of processes", "SBGN-ML, GraphML"],
-        ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), with Circle grid ticked in Settings and the grid shown, light blue rings round it every Ring step (its own in Properties, else Settings' Ring step), and with Snap a node joined only to its members drops onto the nearest ring (where the radial line holds, at their crossing), Snap map to grid too; Grid off hides the rings, a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; the circle selected alone, Cmd+C (its right-click: Copy) copies the circle itself, no members, Cmd+X (Cut) copies it and removes it as Remove circle does, Cmd+V pastes an empty circle one grid step right and down; Distribute nodes evenly on its right-click spreads its members with equal room between them (members lined up with a node off the circle joined to them, and members shared with another circle, stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (Cmd+A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
-        ["Settings, Editing: Circle grid", "light blue rings round each circle at Settings' Ring step (16 until changed), or the circle's own (its Properties), and spokes across the rings every Angle step (5 degrees until changed, 0 at the top, every 15 degrees stronger); with Snap on, a node joined only to one circle's members ends where a ring crosses a spoke (a guide holding goes first: on the ring along it), a member sliding on its circle also stops at the spokes (its other stops first), and Snap map to grid puts those nodes on their nearest crossing, the members left as they are; Shift pressed once the drag has begun: the square grid", "SBGN-ML, GraphML"],
+        ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), with Circle grid ticked in Settings and the grid shown, rings round it every Ring step (its own in Properties, else Settings' Ring step), and with Snap a node joined only to its members drops onto the nearest ring (where the radial line holds, at their crossing), Snap map to grid too; Grid off hides the rings, a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; the circle selected alone, Cmd+C (its right-click: Copy) copies the circle itself, no members, Cmd+X (Cut) copies it and removes it as Remove circle does, Cmd+V pastes an empty circle one grid step right and down; Distribute nodes evenly on its right-click spreads its members with equal room between them (members lined up with a node off the circle joined to them, and members shared with another circle, stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (Cmd+A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
+        ["Settings, Editing: Circle grid", "rings round each circle in the grid's grey, out to 120 from it on each side, the square grid left out there, at Settings' Ring step (16 until changed), or the circle's own (its Properties), and spokes across the rings every Angle step (5 degrees until changed, 0 at the top, every 15 degrees stronger); with Snap on, a node joined only to one circle's members ends where a ring crosses a spoke (a guide holding goes first: on the ring along it), a member sliding on its circle also stops at the spokes (its other stops first), and Snap map to grid puts those nodes on their nearest crossing, the members left as they are; Shift pressed once the drag has begun: the square grid", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on a process: Put on line (Process on its line, experimental)", "the process on the straight line between its two neighbours, turned with it; dragged or moved by the arrow keys, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
@@ -36287,29 +36287,30 @@
   }
   function ringPaint(cx, scr, z) {
     if (!active() || !ringsOn()) return;
-    var dk = document.documentElement.getAttribute("data-theme") === "dark", rgb = dk ? "120,175,255" : "30,110,220";
+    var dk = document.documentElement.getAttribute("data-theme") === "dark", rgb = dk ? "255,255,255" : "0,0,0", A = dk ? [0.09, 0.16, 0.26, 0.36] : [0.07, 0.13, 0.22, 0.32];
     var L = list2(), nd = drag && drag.n != null && !drag.ringFree && mv && mv.n && mv.n.size === 1 && gridSet.snap && snapAt < 0 ? drag : null, kd = nd ? ringOwner(nd.n, L) : -1;
     var shown2 = L.map(function(c0, k) {
       var sh = drag2 && drag2.as && drag2.as[c0.id] || drag && mv && shared.ringAs && shared.ringAs[c0.id], L0 = drag2 && drag2.k === k ? drag2.C : sh;
       var c = L0 ? { x: L0[0], y: L0[1], r: L0[2], step: c0.step } : c0;
       return { c, C: scr(c.x, c.y), Q: ringsOfC(c), s: stepOf(c) };
     });
-    if (kd >= 0 && shown2[kd].Q.length) {
-      var F = shown2[kd], r0 = Math.max(0, F.Q[0][0] - F.s / 2), r1 = F.Q[F.Q.length - 1][0] + F.s / 2;
+    shown2.forEach(function(F) {
+      if (!F.Q.length) return;
+      var r0 = Math.max(0, F.c.r - REACH), r1 = F.c.r + REACH;
       cx.save();
       cx.globalCompositeOperation = "destination-out";
-      cx.fillStyle = "rgba(0,0,0,.75)";
+      cx.fillStyle = "#000";
       cx.beginPath();
       cx.arc(F.C[0], F.C[1], r1 * z, 0, 2 * Math.PI);
-      cx.arc(F.C[0], F.C[1], r0 * z, 0, 2 * Math.PI, true);
+      if (r0 > 0) cx.arc(F.C[0], F.C[1], r0 * z, 0, 2 * Math.PI, true);
       cx.fill();
       cx.restore();
-    }
+    });
     shown2.forEach(function(S, k) {
       var c = S.c, s = S.s, m = 1, C = S.C, Q = S.Q, on1 = k === kd;
       while (s * m * V.z < 6) m *= 2;
       [0, 1].forEach(function(strong) {
-        cx.strokeStyle = "rgba(" + rgb + "," + (strong ? 0.3 : 0.16) * (on1 ? 1.6 : 1) + ")";
+        cx.strokeStyle = "rgba(" + rgb + "," + A[strong] + ")";
         cx.beginPath();
         Q.forEach(function(q2) {
           if (q2[1] % m || (q2[1] / m % 2 + 2) % 2 !== (strong ? 0 : 1)) return;
@@ -36326,7 +36327,7 @@
         if (N % 1 === 0) while (n < N && (N % n || tight(n))) n++;
         else while (n < K && tight(n)) n++;
         [0, 1].forEach(function(strong) {
-          cx.strokeStyle = "rgba(" + rgb + "," + (strong ? 0.3 : 0.16) * (on1 ? 1.6 : 1) + ")";
+          cx.strokeStyle = "rgba(" + rgb + "," + A[strong] + ")";
           cx.beginPath();
           for (var j = 0; j < K; j += n) {
             if (j * st % 15 === 0 !== !!strong) continue;
@@ -36339,15 +36340,15 @@
       }
       cx.save();
       cx.lineWidth = 1.5;
-      cx.strokeStyle = "rgba(" + rgb + ",.55)";
+      cx.strokeStyle = "rgba(" + rgb + "," + A[2] + ")";
       cx.beginPath();
       cx.arc(C[0], C[1], c.r * z, 0, 2 * Math.PI);
       cx.stroke();
       if (on1) {
         var b = boxOf(nd.n), q = onRing(c, [b[0] + b[2] / 2 + (nd.dx || 0), b[1] + b[3] / 2 + (nd.dy || 0)]);
         if (q) {
-          cx.lineWidth = 2;
-          cx.strokeStyle = "rgba(" + rgb + ",.6)";
+          cx.lineWidth = 1.5;
+          cx.strokeStyle = "rgba(" + rgb + "," + A[3] + ")";
           cx.beginPath();
           cx.arc(C[0], C[1], q.R * z, 0, 2 * Math.PI);
           cx.stroke();
@@ -37646,7 +37647,7 @@
     ANT = 10;
     ARROW = 11;
     RING_FOLLOW = Math.PI / 12;
-    REACH = 200;
+    REACH = 120;
     PLACES3 = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
     OFF = Math.PI / 720;
     escFor = false;

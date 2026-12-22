@@ -29,7 +29,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
   if (local) {
     var hunks = viewerHunks();
-    if (!hunks.length) { console.log('--local: no change against ' + (process.env.REV || 'HEAD') + ' to route in (set REV to the commit live now)'); process.exit(2); }
+    if (!hunks.length) console.log('--local: no change to the page against ' + (process.env.REV || 'HEAD') + ': the live page is the one tested');
     await page.route(function (u) { return u.href.split('#')[0].split('?')[0] === base; }, async function (r) {
       var res = await r.fetch(), t = await res.text(), miss = 0;
       hunks.forEach(function (h) {
