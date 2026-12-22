@@ -2,7 +2,7 @@
 // also joined to a process off the circle, opened by Add map from file:
 //   0. the ring step kept with the circle: an SBGN-ML circle's step attribute and a GraphML circle's word step=N read
 //      back as written, a circle without one written as before (no step);
-//   1. with the grid shown, rings round the circle at the ring step (Settings' Ring step, 16 until changed) on the grid's
+//   1. with the grid shown, rings round the circle at the ring step (twice Grid size, 16 at Grid size 8) on the grid's
 //      canvas: drawn at a ring's radius, not between two rings;
 //  16. the square grid left out within 120 of the rail (none 100 out, there 130 out); the rail and rings in its greys;
 //   2. Snap on: MTHFR (joined only to a member, its process) dropped between two rings lands on the nearer ring; while
@@ -14,7 +14,11 @@
 //   (the drops kept clear of the other nodes' gaps from the circle, the equal gap guide, which goes before the grid as every guide)
 //   6. Ring step typed in the circle's Properties: kept with the circle in the file, the rings at that step for a drop,
 //      Cmd+Z takes the drop and then the step back;
-//   6b. Settings' Ring step: 16, 32 picked from its list for a drop, Cmd+Z back;
+//   6b. no Ring step in Settings: Grid size 16 typed, the rings every 32 for a drop, Cmd+Z back to 8;
+//  17. a light dot every 30 degrees from the top on the outermost ring (R0 + 128), none between;
+//  18. MTR (it follows the square grid) dragged: the square grid over the band and the rings faded while it moves, back
+//      out of the band once dropped; THF (a member) slid: no square grid in the band;
+//  19. Add circle with Snap on, at a point off the grid: its centre on a grid point, its diameter in whole ring steps;
 //   7. Snap map to grid: MTHFR, left off the rings with Alt, put on its nearer ring along its own radial line; MTR not;
 //      run again, MTHFR stays on its ring;
 //   8. Settings' Circle grid (Editing) unticked: no rings, MTHFR dropped between them keeps to the square grid, the
@@ -28,7 +32,7 @@
 //  12. spokes every Angle step (5) from the top, across the band of rings, none inside half the rail; none unticked (0, 8);
 //  13. MTHFR dropped near a ring's crossing with a spoke: on it;
 //  14. THF, a member, slid on its circle and dropped 1.5 degrees past a spoke: at the spoke;
-//  15. Settings' Angle step: 5, 10 picked from its list for a drop on a spoke of 10, Cmd+Z back to 5;
+//  15. Settings' Angle step (under Circle grid): 5, 10 picked from its list for a drop on a spoke of 10, Cmd+Z back to 5;
 //   7 also: Snap map to grid puts MTHFR on its nearest crossing and leaves every member where it was (off the spokes).
 // Nothing is saved (no token). No script error.
 //   node tests/circle-grid.js [base address] [viewer folder: its editor served in place of the page's] --data=<the site's data, cloned>
@@ -41,8 +45,9 @@ if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.
 var bad = 0, ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
 var src = fs.readFileSync(path.join(data, 'maps/circle-folate-cycle.sbgn'), 'utf8');
 
-function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed since HEAD, each cut to its changed part and 80 characters round it (a long line holds Liquid the live page no longer has)
-  var d = cp.execFileSync('git', ['diff', '-U1', 'HEAD', '--', '_includes/atlas-app.html'], { cwd: dir, maxBuffer: 1 << 26 }).toString(), out = [];
+function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed since REV, else since the commit main has on GitHub (what is live), each cut to its changed part and 80 characters round it (a long line holds Liquid the live page no longer has)
+  var rev = process.env.REV; if (!rev) try { rev = cp.execFileSync('git', ['merge-base', 'HEAD', 'origin/main'], { cwd: dir }).toString().trim(); } catch (e) { rev = 'HEAD'; }
+  var d = cp.execFileSync('git', ['diff', '-U1', rev, '--', '_includes/atlas-app.html'], { cwd: dir, maxBuffer: 1 << 26 }).toString(), out = [];
   d.split(/\n(?=@@ )/).slice(1).forEach(function (h) {
     var o = [], n = [];
     h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
@@ -114,9 +119,9 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   var C = [M.x, M.y], R0 = M.c.r;
   var ringPx = function () { return page.evaluate(function (q) {   // the grid canvas's ink on a ring one step (16) out and half a step out
     var cv = document.querySelector('#m2-ed-gridcv'); if (!cv || cv.style.display === 'none') return null;
-    var r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d'), out = { ring: [], mid: [] };
+    var r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d'), out = { ring: [], mid: [], rail: [] };
     for (var a = 2.5; a < 360; a += 5) {   // between the spokes (every 5 degrees from the top)
-      [['ring', q.R + q.s], ['mid', q.R + q.s / 2]].forEach(function (w) {
+      [['ring', q.R + q.s], ['mid', q.R + q.s / 2], ['rail', q.R]].forEach(function (w) {
         var t = a * Math.PI / 180, x = Math.round((q.x + w[1] * q.z * Math.cos(t) - r.left) * k), y = Math.round((q.y + w[1] * q.z * Math.sin(t) - r.top) * k);
         var d = c.getImageData(x - 1, y - 1, 3, 3).data, m = 0; for (var j = 3; j < d.length; j += 4) m = Math.max(m, d[j]);
         out[w[0]].push(m);
@@ -207,6 +212,17 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
     return o;
   }, { x: M.x, y: M.y, R: R0, s: 16, z: M.s });
   ok('16. the grid\'s tones: a finer ring under a stronger one under the rail (alpha ' + alph.join(', ') + ' of 255; the square grid\'s 18 and 33)', alph[1] > 8 && alph[1] <= 22 && alph[2] > alph[1] && alph[2] <= 38 && alph[0] > alph[2], JSON.stringify(alph));
+  var dots = await page.evaluate(function (q) {   // 17. the strongest alpha on the outermost ring at every 30 degrees from the top, and 2.5 degrees past each
+    var cv = document.querySelector('#m2-ed-gridcv'), r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d'), on = [], off = [];
+    for (var a = -90; a < 270; a += 30) [[0, on], [2.5, off]].forEach(function (w) {
+      var t = (a + w[0]) * Math.PI / 180, x = Math.round((q.x + q.R * q.z * Math.cos(t) - r.left) * k), y = Math.round((q.y + q.R * q.z * Math.sin(t) - r.top) * k);
+      if (x < 2 || y < 2 || x > cv.width - 2 || y > cv.height - 2) return;
+      var d = c.getImageData(x - 1, y - 1, 3, 3).data, m = 0; for (var j = 3; j < d.length; j += 4) m = Math.max(m, d[j]);
+      w[1].push(m);
+    });
+    return [on, off];
+  }, { x: M.x, y: M.y, R: R0 + 128, z: M.s });
+  ok('17. a light dot every 30 degrees on the outermost ring (alpha ' + mean(dots[0]).toFixed(0) + ' on the dots, ' + mean(dots[1]).toFixed(0) + ' on the ring between, of 255)', dots[0].length >= 6 && dots[0].every(function (v) { return v >= 60 && v <= 130; }) && mean(dots[1]) < 0.6 * mean(dots[0]), JSON.stringify(dots));
   await page.click('#m2-ed-snap'); await settle(page, 300);
   ok('Snap switched on', (await page.getAttribute('#m2-ed-snap', 'aria-pressed')) === 'true');
   // 2. MTHFR between ring 3 (R0 + 48) and ring 4 (R0 + 64), nearer 3
@@ -221,9 +237,11 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   ok('13. MTHFR dropped near a crossing: on the ring at R0 + 48 (' + d13.toFixed(2) + ') and on the spoke (' + (Math.abs(spokeOff(a13)) * d13).toFixed(3) + ' units off)', near(d13, R0 + 48) && Math.abs(spokeOff(a13)) * d13 < 0.1 && Math.abs(a13 - sp13) < 0.01, JSON.stringify([d13, a13, sp13]));
   // 14. a member slid along its circle, dropped 1.5 degrees past a spoke: it stops at the spoke
   var a14 = await angOf('thf'), s14 = -Math.PI / 2 + (Math.round((a14 + Math.PI / 2) / (Math.PI / 36)) + 2) * Math.PI / 36;
-  await drag('thf', function () { return at(s14 + 1.5 * Math.PI / 180, R0); });
+  var memMid = null;
+  await drag('thf', function () { return at(s14 + 1.5 * Math.PI / 180, R0); }, false, false, async function () { memMid = await ringPx(); });
   var b14 = await angOf('thf'), d14 = await dist('thf');
   ok('14. THF slid on its circle stops at a spoke (' + (Math.abs(spokeOff(b14)) * d14).toFixed(3) + ' units off, ' + ((b14 - a14) * 180 / Math.PI).toFixed(2) + ' degrees round)', Math.abs(spokeOff(b14)) * d14 < 0.1 && Math.abs(b14 - a14) > 0.05, JSON.stringify([a14, b14, s14]));
+  ok('18. THF, a member, slid on its circle: no square grid in the band while it moves (ink ' + (memMid ? mean(memMid.mid).toFixed(1) : '-') + ' half a step out)', memMid && mean(memMid.mid) < 3, JSON.stringify(memMid && memMid.mid));
   await press('Control+z');
   // 2b. while MTHFR is dragged, as at rest, no square grid between its circle's rings; Shift held: the square grid, on no ring
   var restMid = await ringPx(), dragMid = null;
@@ -233,8 +251,12 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   var d2s = await dist('mthfr');
   ok('2b. Shift held: MTHFR on no ring, near where dropped (' + d2s.toFixed(2) + ')', offRing(d2s) && Math.abs(d2s - R0 - 52) < 6, d2s);
   // 3. MTR, joined off the circle: the square grid
-  var a3 = await angOf('mtr') + 0.2;
-  await drag('mtr', function () { return at(a3, R0 + 60); });
+  var a3 = await angOf('mtr') + 0.2, mtrMid = null;
+  await drag('mtr', function () { return at(a3, R0 + 60); }, false, false, async function () { mtrMid = await ringPx(); });
+  var aftMid = await ringPx();
+  ok('18. MTR dragged: the square grid over the band while it moves (ink at ' + (mtrMid ? (100 * hit(mtrMid.mid)).toFixed(0) : '-') + ' % of the points half a step out, ' + (restMid ? (100 * hit(restMid.mid)).toFixed(0) : '-') + ' % at rest)', mtrMid && restMid && hit(mtrMid.mid) > hit(restMid.mid) + 0.2, JSON.stringify(mtrMid));
+  ok('18. MTR dragged: the circle grid faded (ink ' + (mtrMid ? mean(mtrMid.rail).toFixed(1) : '-') + ' on the rail, ' + (restMid ? mean(restMid.rail).toFixed(1) : '-') + ' at rest)', mtrMid && restMid && mean(mtrMid.rail) < 0.7 * mean(restMid.rail), JSON.stringify(mtrMid && mtrMid.rail));
+  ok('18. MTR dropped: the band clear of the square grid again (ink ' + (aftMid ? mean(aftMid.mid).toFixed(1) : '-') + ')', aftMid && mean(aftMid.mid) < 3);
   var d3 = await dist('mtr'), p3 = await mapC('mtr');
   ok('3. MTR on no ring (' + d3.toFixed(2) + ' from the centre) and near where dropped', offRing(d3) && Math.abs(d3 - R0 - 60) < 6, JSON.stringify([d3, p3]));
   // 3b. the rings reach 120 from the rail: MTHFR dropped 140 out follows the square grid, on no ring
@@ -273,25 +295,22 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   ok('6. Cmd+Z: the drop undone', Math.abs((await dist('mthfr')) - d5) < 0.6);
   await press('Control+z');
   var c6b = (await page.evaluate(function () { return window.m2EditCircles(); })).filter(function (q) { return q.m.indexOf('p1') >= 0; })[0];
-  ok('6. Cmd+Z again: the step back to following Settings\' Ring step', c6b && !('step' in c6b) && !/<circle id="circle1"[^>]*\sstep=/.test(await edText()), JSON.stringify(c6b));
-  // 6b. Settings' Ring step: 16 shown; 32 picked from its list, the circle's Properties and a drop at 32; Cmd+Z back to 16
-  var cr = function () { return page.evaluate(function () { var f = document.getElementById('m2-set-cring'); return f ? [f.value, localStorage.getItem('atlas-circle-ring'), f.closest('label').style.display !== 'none'] : null; }); };
-  var cr0 = await cr();
-  ok('6b. Settings\' Ring step shown under Circle grid, 16', cr0 && cr0[0] === '16' && cr0[1] == null && cr0[2], JSON.stringify(cr0));
-  await page.evaluate(function () { document.getElementById('m2-set-crdrop').click(); }); await settle(page, 300);
-  await page.evaluate(function () { var b = [].slice.call(document.querySelectorAll('.m2-gs-menu button')).filter(function (x) { return x.textContent === '32'; })[0]; if (b) b.click(); }); await settle(page, 800);
-  var cr1 = await cr();
-  ok('6b. 32 picked from its list, kept in the browser', cr1 && cr1[0] === '32' && cr1[1] === '32', JSON.stringify(cr1));
+  ok('6. Cmd+Z again: the step back to following Grid size', c6b && !('step' in c6b) && !/<circle id="circle1"[^>]*\sstep=/.test(await edText()), JSON.stringify(c6b));
+  // 6b. no Ring step in Settings: Grid size 16, the rings every 32 for a drop; Cmd+Z the drop, then Grid size back to 8
+  var noRow = await page.evaluate(function () { return !document.getElementById('m2-set-cring') && !document.getElementById('m2-set-crdrop'); });
+  ok('6b. no Ring step row in Settings', noRow);
+  var gsz = async function (v) { await page.fill('#m2-ed-gsize', String(v)); await page.press('#m2-ed-gsize', 'Enter'); await settle(page, 800); };
+  await gsz(16);
   await drag('mthfr', function () { return at(a0, R0 + 52); });
   var d6c = await dist('mthfr');
-  ok('6b. MTHFR on the ring at R0 + 64, two steps of 32 (' + d6c.toFixed(2) + ')', near(d6c, R0 + 64), d6c);
+  ok('6b. Grid size 16: MTHFR on the ring at R0 + 64, two steps of 32 (' + d6c.toFixed(2) + ')', near(d6c, R0 + 64), d6c);
   await press('Control+z'); await press('Control+z');
-  var cr2 = await cr();
-  ok('6b. Cmd+Z: the drop, then the Ring step back to 16', cr2 && cr2[0] === '16' && cr2[1] == null, JSON.stringify(cr2));
+  var gs2 = await page.evaluate(function () { return document.getElementById('m2-ed-gsize').value; });
+  ok('6b. Cmd+Z: the drop, then Grid size back to 8', gs2 === '8' && near(await dist('mthfr'), d5), JSON.stringify([gs2, await dist('mthfr')]));
   // 15. Settings' Angle step: 5 shown under Ring step; 10 picked from its list, a drop on a spoke of 10; Cmd+Z back to 5
   var ca = function () { return page.evaluate(function () { var f = document.getElementById('m2-set-cang'); return f ? [f.value, localStorage.getItem('atlas-circle-angle'), f.closest('label').style.display !== 'none'] : null; }); };
   var ca0 = await ca();
-  ok('15. Settings\' Angle step shown under Ring step, 5', ca0 && ca0[0] === '5' && ca0[1] == null && ca0[2], JSON.stringify(ca0));
+  ok('15. Settings\' Angle step shown under Circle grid, 5', ca0 && ca0[0] === '5' && ca0[1] == null && ca0[2], JSON.stringify(ca0));
   await page.evaluate(function () { document.getElementById('m2-set-cadrop').click(); }); await settle(page, 300);
   await page.evaluate(function () { var b = [].slice.call(document.querySelectorAll('.m2-gs-menu button')).filter(function (x) { return x.textContent === '10'; })[0]; if (b) b.click(); }); await settle(page, 800);
   var ca1 = await ca();
@@ -378,6 +397,15 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   adp = await mapC('adp'); dadp = Math.hypot(adp[0] - M.c.x, adp[1] - M.c.y);
   var s10 = side(adp, ap2) + side(atp, ap2);
   ok('10b. ADP on ATP\'s mirror line (' + s10.toFixed(2) + ' off), on the ring at R0 + 48 (' + dadp.toFixed(2) + '), a guide shown (' + (ln10 || []).length + ' lines)', Math.abs(s10) < 0.3 && near(dadp, R0 + 48) && (ln10 || []).length > 0, JSON.stringify([s10, dadp, ln10]));
+  // 19. Add circle with Snap on at a point off the grid: its centre on a grid point, its diameter in ring steps (16)
+  await page.keyboard.press('Escape'); await settle(page, 300);
+  var c19a = (await page.evaluate(function () { return window.m2EditCircles(); })).length;
+  var sp19 = scr([M.c.x + R0 + 400 + 3.3, M.c.y + 5.7]);
+  await page.mouse.click(sp19[0], sp19[1], { button: 'right' }); await settle(page, 600);
+  var hasAdd = await page.evaluate(function () { return [].slice.call(document.querySelectorAll('.m2-cx button, .m2-cx [role="menuitem"]')).some(function (b) { return b.textContent.trim() === 'Add circle (experimental)'; }); });
+  if (hasAdd) { await page.click('.m2-cx >> text="Add circle (experimental)"'); await settle(page, 1500); } else await page.keyboard.press('Escape');
+  var L19 = await page.evaluate(function () { return window.m2EditCircles(); }), c19 = L19.length > c19a ? L19[L19.length - 1] : null;
+  ok('19. Add circle with Snap on: its centre on a grid point, its diameter in whole ring steps of 16 (' + (c19 ? [c19.x, c19.y, 2 * c19.r].join(', ') : '-') + ')', c19 && c19.x % 8 === 0 && c19.y % 8 === 0 && (2 * c19.r) % 16 === 0 && 2 * c19.r >= 100, JSON.stringify([hasAdd, c19]));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');

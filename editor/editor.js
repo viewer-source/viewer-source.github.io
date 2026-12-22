@@ -25977,7 +25977,7 @@
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
         ["Right click on a node of a selection: Make a circle (experimental)", "the loop among the selected nodes put on a circle (the one with the most of them; none when two tie; lit on the map while the pointer is on the item): every member at its own angle, each process turned with the circle, the lines between them along it, any number of processes", "SBGN-ML, GraphML"],
         ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), with Circle grid ticked in Settings and the grid shown, rings round it every Ring step (its own in Properties, else Settings' Ring step), and with Snap a node joined only to its members drops onto the nearest ring (where the radial line holds, at their crossing), Snap map to grid too; Grid off hides the rings, a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; the circle selected alone, Cmd+C (its right-click: Copy) copies the circle itself, no members, Cmd+X (Cut) copies it and removes it as Remove circle does, Cmd+V pastes an empty circle one grid step right and down; Distribute nodes evenly on its right-click spreads its members with equal room between them (members lined up with a node off the circle joined to them, and members shared with another circle, stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (Cmd+A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
-        ["Settings, Editing: Circle grid", "rings round each circle in the grid's grey, out to 120 from it on each side, the square grid left out there, at Settings' Ring step (16 until changed), or the circle's own (its Properties), and spokes across the rings every Angle step (5 degrees until changed, 0 at the top, every 15 degrees stronger); with Snap on, a node joined only to one circle's members ends where a ring crosses a spoke (a guide holding goes first: on the ring along it), a member sliding on its circle also stops at the spokes (its other stops first), and Snap map to grid puts those nodes on their nearest crossing, the members left as they are; Shift pressed once the drag has begun: the square grid", "SBGN-ML, GraphML"],
+        ["Settings, Editing: Circle grid", "rings round each circle in the grid's grey, out to 120 from it on each side, the square grid left out there, at twice Grid size or the circle's own Ring step (its Properties), a light dot every 30 degrees on the outermost ring, and spokes across the rings every Angle step (5 degrees until changed, 0 at the top, every 15 degrees stronger); while a node that follows the square grid is dragged, the square grid over the rings; with Snap on, a circle made or resized has its centre on the grid and its diameter in whole ring steps, a node joined only to one circle's members ends where a ring crosses a spoke (a guide holding goes first: on the ring along it), a member sliding on its circle also stops at the spokes (its other stops first), and Snap map to grid puts those nodes on their nearest crossing, the members left as they are; Shift pressed once the drag has begun: the square grid", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on a process: Put on line (Process on its line, experimental)", "the process on the straight line between its two neighbours, turned with it; dragged or moved by the arrow keys, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
@@ -34851,6 +34851,7 @@
       if (!A1) return null;
     }
     A = A1;
+    if (!round && gridSet.snap) C[2] = onGridC(C, C[2])[2];
     var at2 = {}, stay = {};
     order.forEach(function(i, j) {
       var id = nodes2[i].id;
@@ -36230,18 +36231,8 @@
     }
   }
   var REACH;
-  var ringDef;
   function stepOf(c) {
-    if (c.step > 0) return Math.max(1, c.step);
-    if (ringDef == null) {
-      var v;
-      try {
-        v = +localStorage.getItem("atlas-circle-ring");
-      } catch (e) {
-      }
-      ringDef = v >= 1 && v <= 200 ? Math.round(v) : 16;
-    }
-    return ringDef;
+    return c && c.step > 0 ? Math.max(1, c.step) : 2 * gridSet.step;
   }
   var angDef;
   function angStep() {
@@ -36289,13 +36280,14 @@
     if (!active() || !ringsOn()) return;
     var dk = document.documentElement.getAttribute("data-theme") === "dark", rgb = dk ? "255,255,255" : "0,0,0", A = dk ? [0.09, 0.16, 0.26, 0.36] : [0.07, 0.13, 0.22, 0.32];
     var L = list2(), nd = drag && drag.n != null && !drag.ringFree && mv && mv.n && mv.n.size === 1 && gridSet.snap && snapAt < 0 ? drag : null, kd = nd ? ringOwner(nd.n, L) : -1;
+    var sq2 = squareDrag(L), fa = sq2 ? 0.35 : 1;
     var shown2 = L.map(function(c0, k) {
       var sh = drag2 && drag2.as && drag2.as[c0.id] || drag && mv && shared.ringAs && shared.ringAs[c0.id], L0 = drag2 && drag2.k === k ? drag2.C : sh;
       var c = L0 ? { x: L0[0], y: L0[1], r: L0[2], step: c0.step } : c0;
       return { c, C: scr(c.x, c.y), Q: ringsOfC(c), s: stepOf(c) };
     });
     shown2.forEach(function(F) {
-      if (!F.Q.length) return;
+      if (!F.Q.length || sq2) return;
       var r0 = Math.max(0, F.c.r - REACH), r1 = F.c.r + REACH;
       cx.save();
       cx.globalCompositeOperation = "destination-out";
@@ -36310,7 +36302,7 @@
       var c = S.c, s = S.s, m = 1, C = S.C, Q = S.Q, on1 = k === kd;
       while (s * m * V.z < 6) m *= 2;
       [0, 1].forEach(function(strong) {
-        cx.strokeStyle = "rgba(" + rgb + "," + A[strong] + ")";
+        cx.strokeStyle = "rgba(" + rgb + "," + A[strong] * fa + ")";
         cx.beginPath();
         Q.forEach(function(q2) {
           if (q2[1] % m || (q2[1] / m % 2 + 2) % 2 !== (strong ? 0 : 1)) return;
@@ -36327,7 +36319,7 @@
         if (N % 1 === 0) while (n < N && (N % n || tight(n))) n++;
         else while (n < K && tight(n)) n++;
         [0, 1].forEach(function(strong) {
-          cx.strokeStyle = "rgba(" + rgb + "," + A[strong] + ")";
+          cx.strokeStyle = "rgba(" + rgb + "," + A[strong] * fa + ")";
           cx.beginPath();
           for (var j = 0; j < K; j += n) {
             if (j * st % 15 === 0 !== !!strong) continue;
@@ -36338,9 +36330,20 @@
           cx.stroke();
         });
       }
+      if (Q.length && Q[Q.length - 1][1] > 0) {
+        var Ro = Q[Q.length - 1][0] * z, dr = 1.8 * (window.devicePixelRatio || 1);
+        cx.fillStyle = "rgba(" + rgb + "," + (dk ? 0.32 : 0.28) * fa + ")";
+        cx.beginPath();
+        for (var t = 0; t < 12; t++) {
+          var a2 = (t * 30 - 90) * Math.PI / 180, x2 = C[0] + Ro * Math.cos(a2), y2 = C[1] + Ro * Math.sin(a2);
+          cx.moveTo(x2 + dr, y2);
+          cx.arc(x2, y2, dr, 0, 2 * Math.PI);
+        }
+        cx.fill();
+      }
       cx.save();
       cx.lineWidth = 1.5;
-      cx.strokeStyle = "rgba(" + rgb + "," + A[2] + ")";
+      cx.strokeStyle = "rgba(" + rgb + "," + A[2] * fa + ")";
       cx.beginPath();
       cx.arc(C[0], C[1], c.r * z, 0, 2 * Math.PI);
       cx.stroke();
@@ -36356,6 +36359,15 @@
       }
       cx.restore();
     });
+  }
+  function squareDrag(L) {
+    var d = drag;
+    if (!d || d.n == null || !mv || !mv.n || !(d.dx || d.dy) || drag2) return false;
+    if (d.ringFree || mv.n.size !== 1) return true;
+    var id = nodes2[d.n] && nodes2[d.n].id;
+    return !L.some(function(c) {
+      return c.m.indexOf(id) >= 0;
+    }) && ringOwner(d.n, L) < 0;
   }
   function ringOwner(i, L, nb) {
     var n = nodes2[i], o = [], open = false;
@@ -37187,11 +37199,11 @@
       parse();
     }
   }
-  function onGridC(C, floor, free2) {
+  function onGridC(C, floor, free2, s) {
     if (!gridSet.snap || free2) return C;
-    var g = gridSet.step, k = Math.round(2 * C[2] / g);
-    if (k * g / 2 < (floor || 0) - 1e-9) k = Math.ceil(2 * floor / g - 1e-9);
-    return [Math.round(C[0] / g) * g, Math.round(C[1] / g) * g, Math.max(1, k) * g / 2];
+    var g = gridSet.step, rs = s > 0 ? s : 2 * g, k = Math.round(2 * C[2] / rs);
+    if (k * rs / 2 < (floor || 0) - 1e-9) k = Math.ceil(2 * floor / rs - 1e-9);
+    return [Math.round(C[0] / g) * g, Math.round(C[1] / g) * g, Math.max(1, k) * rs / 2];
   }
   function free(P) {
     var h = hit(P);
@@ -37353,7 +37365,7 @@
         var Q = at(ev);
         drag2.Q = Q;
         var fr = ev.altKey || ev.ctrlKey;
-        if (hd) drag2.C = onGridC([c.x, c.y, Math.max(floor, Math.round(c.r + Math.hypot(Q[0] - c.x, Q[1] - c.y) - d0))], floor, fr);
+        if (hd) drag2.C = onGridC([c.x, c.y, Math.max(floor, Math.round(c.r + Math.hypot(Q[0] - c.x, Q[1] - c.y) - d0))], floor, fr, c.step);
         else {
           var G0 = onGridC([Math.round(c.x + Q[0] - P[0]), Math.round(c.y + Q[1] - P[1]), c.r], floor, fr);
           drag2.C = [G0[0], G0[1], c.r];
@@ -37710,7 +37722,6 @@
       return noteSays("ring").refuse ? "Not pasted (this map takes no circle)." : null;
     } });
     window.addEventListener("m2-circle-grid", function() {
-      ringDef = null;
       angDef = null;
       if (active()) {
         propsMark(list2(), true);
