@@ -8,7 +8,10 @@
 //   network first, the copy when it fails. Other sites (GitHub's API) are never touched.
 // One copy per path (the query is left out of the key; the full address it came from is in a header).
 // KILL: a release with true drops every copy this scope kept and unregisters the worker, with no reload (a page that
-// registers it again at its next load only repeats this); sw="off" on the include unregisters it from the page.
+// registers it again at its next load only repeats this); sw="off" on the include unregisters it from the page. The
+// unregister is asked for while it installs, before it takes over: a navigation the earlier worker answers while this
+// one takes over can be left unanswered in Chromium (as WebKit bug 191986), and a registration marked for removal is
+// passed over by the next navigation, which then goes to the network.
 var LAYOUT = 1;   // the kept copies' layout: a new number drops the copies of the earlier one
 var KILL = false;
 var WAIT = 4000;
@@ -23,7 +26,12 @@ function net(d) {   // the pages are told when that changes: navigator.onLine st
   self.clients.matchAll({ type: 'window' }).then(function (cs) { cs.forEach(function (c) { c.postMessage({ net: d ? 'down' : 'up' }); }); });
 }
 
-self.addEventListener('install', function () { self.skipWaiting(); });
+self.addEventListener('install', function (e) {
+  if (!KILL) return void self.skipWaiting();
+  self.registration.unregister().catch(function () {});   // queued behind this install, never waited on here: waiting on it would wait on itself
+  e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(mine).map(function (k) { return caches.delete(k); })); })
+    .catch(function () {}).then(function () { return self.skipWaiting(); }));
+});
 self.addEventListener('activate', function (e) { e.waitUntil(activate()); });
 function mine(k) { return k.indexOf('offline-') === 0 && k.slice(k.indexOf(':') + 1) === SCOPE; }
 function activate() {

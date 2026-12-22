@@ -111,7 +111,11 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
     await page.goto(await mapAddr.url(base + '#' + (h || GLY)), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // a goto to the same address is no new page
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3500);
   };
-  var online = async function () { await page.evaluate(function () { dispatchEvent(new Event('online')); }); await settle(page, 5000); };
+  var online = async function () {   // the connection back: the outbox sent, waited for up to 30 s (on a loaded machine one send took past the settle's 5 s)
+    await page.evaluate(function () { dispatchEvent(new Event('online')); }); await settle(page, 5000);
+    for (var t = Date.now(); (await ops()).length && Date.now() - t < 30000;) await page.waitForTimeout(500);
+    await settle(page, 1000);
+  };
   var fresh = async function () { pages(); await page.evaluate(function () { var t = localStorage.getItem('atlas-edit-token'); localStorage.clear(); localStorage.setItem('atlas-edit-token', t || 'test-token'); }); };   // the test's earlier parts left behind (the reader's order, held states)
   var openBin = async function () { var h = await page.$eval('#m2-list .m2-bin', function (h) { return h.classList.contains('m2-shut'); }).catch(function () { return false; }); if (h) { await page.click('#m2-list .m2-bin'); await settle(page, 300); } };
 

@@ -106,6 +106,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   ok(mac + ': a symbol with UniProt chosen not read, said to fit HGNC symbol', R && /PDPK1 looks like HGNC symbol: choose it in the list/.test(R.say) && R.box === 'PDPK1' && (await now()) === t2, JSON.stringify(R));
   await page.selectOption('.m2-ed-pdb', 'hgnc.symbol'); await settle(page, 300);
   ok(mac + ': choosing HGNC symbol puts the cursor back in the box', await page.$eval('.m2-ed-pin', function (f) { return document.activeElement === f; }));
+  await page.waitForTimeout(3100);   // the same text said again within 3 s is not said (editor/src/msgs.js, AGAIN): "1 added." was said for ALDOA about 3 s before, so a fast run found the earlier note last
   await page.press('.m2-ed-pin', 'Enter'); await settle(page, 1200);
   R = await rows();
   ok(mac + ': Enter adds it as HGNC symbol', R && /1 added/.test(R.say) && R.box === '' && /identifiers\.org\/hgnc\.symbol:PDPK1"/.test(await now()), JSON.stringify(R));

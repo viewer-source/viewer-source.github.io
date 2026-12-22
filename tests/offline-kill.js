@@ -4,7 +4,7 @@
 // to the live site and answers /sw.js with the live worker, KILL set as the part needs (localhost counts as a secure
 // address, so the browser registers a worker there).
 //   node tests/offline-kill.js [base address] [--local]
-// --local: the root page's viewer of the working tree served in place of the live one (as tests/offline.js).
+// --local: the root page's viewer and sw.js of the working tree served in place of the live ones (as tests/offline.js).
 // Parts: A a visit keeps the page (worker and copies); B a release with KILL true, the tab closed: at the next visit no
 // worker and no copy, and offline the page no longer opens; C KILL false again: the worker back and the page kept, opening offline.
 // B's 8 s catch the page making the dropped store again (offOpen) only when the page reads its copies in that time: 1 of
@@ -54,7 +54,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
       ['content-type', 'location'].forEach(function (k) { if (r.headers.get(k)) h[k] = r.headers.get(k); });
       if (new URL(req.url, origin).pathname === scope + 'sw.js') {
         S.sw++;
-        var t = body.toString('utf8');
+        var t = local ? require('fs').readFileSync(path.join(here, 'sw.js'), 'utf8') : body.toString('utf8');
         if (!/var KILL = false;/.test(t)) throw new Error('sw.js has no "var KILL = false;" line');
         body = Buffer.from(S.kill ? t.replace('var KILL = false;', 'var KILL = true;') : t, 'utf8');
         h['cache-control'] = 'no-store';
