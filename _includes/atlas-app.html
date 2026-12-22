@@ -790,6 +790,7 @@ page, so its styles keep the base they were made on).
   #m2-setwin .m2-set-cring svg { width: 10px; height: 6px; }
   #m2-setwin .m2-set-pad #m2-set-pad-comp, #m2-setwin .m2-set-pad #m2-set-pad-cx { width: 6.8em; }   /* numbers and short words: the two boxes line up on the right */
   #m2-setwin .m2-set-not .m2-set-env #m2-set-within { width: 100%; max-width: none; text-overflow: ellipsis; }   /* Environment: its name on the line above, so the box takes the row and its longest choice shows whole */
+  #m2-setwin .m2-set-cflow #m2-set-clook { width: 100%; max-width: none; text-overflow: ellipsis; }   /* Circle grid's look: under its tick, the box takes the row so Grown from the square grid shows whole */
   /* Every drop-down's arrow, Grid size's in the Edit window, 10 by 6, grey,
      centred in the 20 px of room each box keeps on its right; Settings, the Edit window and the right-click windows (a residue's
      state, a unit's prefix). One rule for all of them; a box's own rule that sets padding keeps 20 px on the right */
@@ -2387,8 +2388,8 @@ page, so its styles keep the base they were made on).
   function clookNow() { try { return localStorage.getItem('atlas-circle-look') === 'grown' ? 'grown' : 'rings'; } catch (e) { return 'rings'; } }
   (function () {
     var l = document.createElement('label');
-    l.className = 'm2-set-pad'; l.title = "How the circle grid is drawn: rings and spokes every Angle step, or the square grid's lines bent into each circle's band";
-    l.innerHTML = '<span>Look</span><select id="m2-set-clook"><option value="rings">Rings</option><option value="grown">Grown from the square grid</option></select>';
+    l.className = 'm2-set-pad m2-set-cflow'; l.title = "How the circle grid is drawn: rings and spokes every Angle step, or the square grid's lines bent into each circle's band";
+    l.innerHTML = '<select id="m2-set-clook" aria-label="Circle grid look"><option value="rings">Rings</option><option value="grown">Grown from the square grid</option></select>';
     document.getElementById('m2-set-cgrid').closest('label').after(l);
   })();
   var clookIn = document.getElementById('m2-set-clook');
