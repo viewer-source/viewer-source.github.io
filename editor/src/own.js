@@ -628,7 +628,21 @@ import Places from '../../places.js';
     function awayCan(c, g) {
       if (!(repo() && token() && siteRepo()) || V.oneRepo || V.publishAll || ownGroup(g || '')) return false;
       if (!c.cut) return c.ids.some(function (id) { var m = V.byId[id]; return m && !m.binned && canCopy(m); });
-      return clipIts(c).length > 0 || (c.group != null && !c.held.length && placesOn() && !!placesFid(c.group, c.web ? 'website' : 'github'));
+      return tabSome(c);
+    }
+    function tabSome(c) { return clipIts(c).length > 0 || (c.group != null && !c.held.length && placesOn() && !!placesFid(c.group, c.web ? 'website' : 'github')); }   // something of a cut can go: a map, or a folder that is empty
+    // The list's drag onto the other tab (atlas-app.html): what is dragged, rows of the tab in sight or folder g, held as
+    // a cut is, null where none of it can go; dropped at into (as tabMove's, before: a row of the list), or with none, on
+    // the tab itself, as by the menu. Resolves true once moved
+    function tabHeld(rows, g) {
+      if (!(repo() && token() && siteRepo()) || V.oneRepo || V.publishAll || tabsOff() || (g && ownGroup(g))) return null;
+      var c = { cut: true, rows: rows, web: webTab() };
+      if (g) { c.group = g; c.held = tabFolderRows(g).map(function (m) { return m.id; }); }
+      return tabSome(c) ? c : null;
+    }
+    function tabDrop(c, into) {
+      var b = into && into.before && c.group == null ? V.byId[into.before] : null;
+      return tabMove(clipIts(c), c.web ? 'github' : 'website', c.group || '', into && { to: into.to, before: b ? (c.web ? b.id : webRowId(b)) : c.group != null ? into.before : null });
     }
     function pasteAway(c, g) {
       if (c.cut) return tabMove(clipIts(c), c.web ? 'github' : 'website', c.group != null ? c.group : '', { to: g, before: null }).then(function (yes) { if (yes && clip === c) clipSet(null); });   // answered no: still cut
@@ -1473,7 +1487,8 @@ import Places from '../../places.js';
       var folder = function (p) {   // the folder of path p in the other tab, made where missing: under its own ID when it goes from here
         if (!p) return '';
         if (p in at) return at[p];
-        var id = placesFid(p, to);
+        var id = placesFid(p, to), there = id === null && Places.tree(plc.rows, to).path;
+        if (there) Object.keys(there).forEach(function (f) { if (id === null && there[f] != null && sameName(there[f], p)) id = f; });   // Alpha and alpha are one name, as in the list
         if (id === null) {
           var up = folder(gUp(p));
           id = same[p] || Places.folderId(taken); taken[id] = 1;
@@ -4479,7 +4494,7 @@ import Places from '../../places.js';
       read: function () { return mineIn; },
       here: groupsNow, groups: function () { return groupsHere; }, order: mineGroups, kept: ghKept, placed: placed, placesOn: placesOn, folderId: function (path) { return placesOn() && path ? placesFid(path) : null; }, folderPath: function (id) { if (!placesOn()) return null; var t = Places.tree(plc.rows, 'github'); return t.path[id] != null ? t.path[id] : null; }, webKept: webKept, webOn: webOn, webAt: webAt, webPlaced: webPlaced, webFolderId: function (path) { return webOn() && path ? placesFid(path, 'website') : null; }, webFolderPath: function (id) { if (!webOn()) return null; var t = webTree(); return t.path[id] != null ? t.path[id] : null; },   // kept: the GitHub tab's groups that stay when empty; order: every group the reader made, on the site or not, in their order
       withMine: withMine, addPaint: addPaint, newFolderItem: newFolderItem, isGroup: ownGroup, movable: movable, webOrder: webOrder, webOrderCan: webOrderCan, webGroupOrder: webGroupOrder, webGroupCan: webGroupCan, webMove: webMove, webMoveCan: webMoveCan, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, groupMove: groupMove, groupCan: groupCan, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, webItems: webItems, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
-      rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, goLive: goLive, isLive: isLive, tabOffs: tabOffs, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
+      rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, goLive: goLive, isLive: isLive, tabHeld: tabHeld, tabDrop: tabDrop, tabOffs: tabOffs, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
       tool: { kind: function (id) { return fmtOf(V.byId[id] || {}); }, name: function (id) { var m = V.byId[id]; return m ? mapName(m) : ''; }, text: function (id) { var m = V.byId[id]; return m ? textNow(m) : Promise.reject(new Error('the map is no longer in the list')); }, add: fromTool }   // what a tool's run is handed (tools.js)
     };
     mineIn.then(upAll).then(binMigrate);

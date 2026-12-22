@@ -12569,7 +12569,25 @@
       var m = V.byId[id];
       return m && !m.binned && canCopy(m);
     });
+    return tabSome(c);
+  }
+  function tabSome(c) {
     return clipIts(c).length > 0 || c.group != null && !c.held.length && placesOn() && !!placesFid(c.group, c.web ? "website" : "github");
+  }
+  function tabHeld(rows, g) {
+    if (!(repo() && token() && siteRepo()) || V.oneRepo || V.publishAll || tabsOff() || g && ownGroup2(g)) return null;
+    var c = { cut: true, rows, web: webTab() };
+    if (g) {
+      c.group = g;
+      c.held = tabFolderRows(g).map(function(m) {
+        return m.id;
+      });
+    }
+    return tabSome(c) ? c : null;
+  }
+  function tabDrop(c, into) {
+    var b = into && into.before && c.group == null ? V.byId[into.before] : null;
+    return tabMove(clipIts(c), c.web ? "github" : "website", c.group || "", into && { to: into.to, before: b ? c.web ? b.id : webRowId(b) : c.group != null ? into.before : null });
   }
   function pasteAway(c, g) {
     if (c.cut) return tabMove(clipIts(c), c.web ? "github" : "website", c.group != null ? c.group : "", { to: g, before: null }).then(function(yes) {
@@ -13936,7 +13954,10 @@
     var folder2 = function(p) {
       if (!p) return "";
       if (p in at2) return at2[p];
-      var id = placesFid(p, to);
+      var id = placesFid(p, to), there = id === null && import_places.default.tree(plc.rows, to).path;
+      if (there) Object.keys(there).forEach(function(f) {
+        if (id === null && there[f] != null && sameName(there[f], p)) id = f;
+      });
       if (id === null) {
         var up2 = folder2(gUp(p));
         id = same2[p] || import_places.default.folderId(taken2);
@@ -19392,6 +19413,8 @@
       zipOne,
       goLive,
       isLive,
+      tabHeld,
+      tabDrop,
       tabOffs,
       naming: function() {
         return !!naming;

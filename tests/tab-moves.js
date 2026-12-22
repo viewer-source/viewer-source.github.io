@@ -16,6 +16,10 @@
 //      order at its end; a Website map pasted in GitHub asks nothing; a folder goes into the folder it is pasted on with
 //      its ID; a name taken there becomes "<name> (1)", undone too. Copy and Paste across makes a map of its own, its own
 //      ID, public in Website (asked), private in GitHub (not asked), the original where it was.
+//   8. Dragged onto the other tab: under half a second nothing opens; held, the tab opens, still dragged; dropped between two
+//      maps it lands there, on a folder in it, at its end; released on the tab itself as by the menu; Escape, a drop outside
+//      the list, a no and the first tab held again leave everything as it was, the first tab open; a folder between two
+//      folders; several selected maps; the map shown stays shown; one undo each.
 //   node tests/tab-moves.js [base address] [--local]
 var settle = require('./lib/settle.js'), clip = require('./lib/clip.js'), PL = require('../places.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
@@ -266,6 +270,61 @@ var LIVE = ['tm-w1', 'tm-w2'], GA = 'ga2d00', GI = 'gb2d00', GE = 'gc2d00', GZ =
   ok('7. pasted on Zeta in GitHub', await choose(H('Zeta'), 'Paste map')); await settle(page, 6000);
   made = Object.keys(D.files).filter(function (f) { return had.indexOf(f) < 0 && /\.md$/.test(f); }).map(function (f) { return f.slice(5, -3); });
   ok('7. private, nothing asked, the original on the website', made.length === 1 && !asked.length && at(made[0]) === 'github:' + GZ && line(made[0], 'public') === null && at('tm-w2') === 'website:' + WA, made[0] && D.files['maps/' + made[0] + '.md'] + at(made[0]));
+
+  // 8. dragged onto the other tab
+  var mid = async function (sel, fy) { await page.locator(sel).scrollIntoViewIfNeeded(); var r = await page.locator(sel).boundingBox(); return { x: r.x + Math.min(40, r.width / 2), y: r.y + r.height * (fy == null ? 0.5 : fy) }; };
+  var TAB = function (s) { return '.m2-space-sw [data-space="' + s + '"]'; };
+  var pick8 = async function (sel) { var p = await mid(sel); await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.mouse.move(p.x, p.y - 8, { steps: 3 }); };
+  var over = async function (s, ms) { var p = await mid(TAB(s)); await page.mouse.move(p.x, p.y, { steps: 5 }); await page.waitForTimeout(ms); };
+  var to8 = async function (sel, fy) { var p = await mid(sel, fy); await page.mouse.move(p.x, p.y, { steps: 5 }); await page.waitForTimeout(50); };
+  var up8 = async function () { await page.mouse.up(); await settle(page, 3000); };
+  await load(IDS['tm-a']); was = bare();
+  await pick8(R('tm-b') + ' .m2-name'); await over('site', 200);
+  ok('8. held 0.2 s: the tab lit, not opened', (await tab()) === 'mine' && !!(await page.$(TAB('site') + '.m2-drop-into')));
+  await page.waitForTimeout(600);
+  ok('8. held on: Website opened, the map shown still shown', (await tab()) === 'site' && (await hash()) === IDS['tm-a'], (await tab()) + ' ' + await hash());
+  await to8(R('tm-w1-pub'), 0.2);
+  ok('8. a line over W1', !!(await page.$(R('tm-w1-pub') + '.m2-drop')));
+  await page.keyboard.press('Escape'); await settle(page, 500);
+  ok('8. Escape: GitHub open again, nothing marked', (await tab()) === 'mine' && !(await page.$('.m2-drop, .m2-drop-into, .m2-dragging, .m2-moving')), await tab());
+  await up8();
+  ok('8. its release does nothing', bare() === was && (await tab()) === 'mine' && (await hash()) === IDS['tm-a'], await hash());
+  asked = [];
+  await pick8(R('tm-b') + ' .m2-name'); await over('site', 700); await to8(R('tm-w1-pub'), 0.2); await up8();
+  ok('8. dropped between W2 and W1: asked once, there', asked.length === 1 && at('tm-b') === 'website:' + WA && (await tab()) === 'site' && (await drawn('Alpha')) === 'tm-w2-pub,' + line('tm-b', 'public') + ',tm-w1-pub', asked.length + ' ' + await drawn('Alpha'));
+  await undo();
+  ok('8. Cmd+Z', bare() === was, D.files['places.tsv']);
+  await toTab('mine'); answer = false; asked = [];
+  await pick8(R('tm-b') + ' .m2-name'); await over('site', 700); await to8(H('Web only')); await up8();
+  ok('8. answered no: nothing moved, GitHub open again', asked.length === 1 && bare() === was && (await tab()) === 'mine', await tab());
+  answer = true; asked = [];
+  await pick8(R('tm-b') + ' .m2-name'); await over('site', 700); await page.mouse.move(1000, 500, { steps: 5 }); await up8();
+  ok('8. dropped outside the list: nothing moved, GitHub open again', !asked.length && bare() === was && (await tab()) === 'mine', await tab());
+  await pick8(R('tm-b') + ' .m2-name'); await to8(R('tm-a'), 0.2); var y8 = await mid(R('tm-a'), 0.2);
+  await page.mouse.move(1000, y8.y, { steps: 5 }); await up8();   // within a tab too: released over the map, dropped where the line is, and the drag ended
+  ok('8. within the tab, released over the map: dropped at the line, the drag ended', (await drawn('Alpha')) === 'tm-b,tm-a,tm-c' && !(await page.$('.m2-dragging')), await drawn('Alpha'));
+  await undo();
+  await pick8(R('tm-b') + ' .m2-name'); await over('site', 700); await over('mine', 700);
+  ok('8. the first tab held again: open, still dragging', (await tab()) === 'mine' && !!(await page.$(R('tm-b') + '.m2-moving')));
+  await page.keyboard.press('Escape'); await up8();
+  await pick8(R('tm-b') + ' .m2-name'); await over('site', 100); await up8();
+  ok('8. released on the tab: as by the menu, the list in GitHub', asked.length === 1 && at('tm-b') === 'website:' + WA && rows('tm-b')[0].position === 3 && (await tab()) === 'mine', at('tm-b'));
+  await undo();
+  await page.click(R('tm-a')); await settle(page, 1500);
+  await page.click(R('tm-c'), { modifiers: [mod] }); await settle(page, 300); asked = [];
+  await pick8(R('tm-c') + ' .m2-name'); await over('site', 700); await to8(H('Web only')); await up8();
+  ok('8. two selected maps into a folder, in the list\'s order', asked.length === 1 && /these 2 maps/.test(asked[0]) && (await drawn('Web only')) === line('tm-a', 'public') + ',' + line('tm-c', 'public'), await drawn('Web only'));
+  await undo();
+  ok('8. one Cmd+Z', bare() === was, D.files['places.tsv']);
+  await toTab('site'); asked = [];
+  await pick8(R('tm-w2-pub') + ' .m2-name'); await over('mine', 700); await to8(R('tm-c'), 0.2); await up8();
+  ok('8. from Website before C in GitHub, nothing asked', !asked.length && at('tm-w2') === 'github:' + GA && (await tab()) === 'mine' && (await drawn('Alpha')) === 'tm-a,tm-b,tm-w2,tm-c', await drawn('Alpha'));
+  await undo();
+  await toTab('mine'); asked = [];
+  await pick8(H('Zeta')); await over('site', 700); await to8(H('Web only'), 0.1); await up8();
+  ok('8. a folder before Web only, its ID kept', at(GZ) === 'website:' && rows(GZ)[0].position < rows(WB)[0].position && rows(GZ)[0].position > rows(WA)[0].position && (await tab()) === 'site', JSON.stringify(rows(GZ)));
+  await undo();
+  ok('8. Cmd+Z', bare() === was, D.files['places.tsv']);
 
   // 6. what has no move
   await toTab('site');

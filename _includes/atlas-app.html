@@ -864,6 +864,7 @@ page, so its styles keep the base they were made on).
   /* a straight line where the row goes, in the gap between rows (a shadow followed the row's rounded corners) */
   .m2-drop, .m2-drop-after { position: relative; }
   .m2-drop::before, .m2-drop-after::after { content: ''; position: absolute; left: var(--m2-drop-x, 0); right: 0; height: 2px; background: var(--m2-accent); pointer-events: none; }   /* at the indent of the place */
+  .m2-space-sw button.m2-drop-into::before { background: var(--m2-soft, #f1f3f4); }   /* the other tab under a dragged row: opened when held, or dropped on */
   .m2-group.m2-drop-into, .m2-empty.m2-drop-into { background: var(--m2-soft); }   /* dropped here: into this group */
   .m2-drop::before { top: -2px; }
   .m2-drop-after::after { bottom: -2px; }
@@ -4631,7 +4632,7 @@ page, so its styles keep the base they were made on).
     if (k < 0) { k = rest.length; if (to) { k = 0; rest.forEach(function (id, i) { if (gIn(gOfId(id), to)) k = i + 1; }); } }
     return { seq: rest.slice(0, k).concat(block, rest.slice(k)), block: block };
   }
-  var moving = null; // {group: name} or {map: id, group: name, any, web} while dragging (web: a Website row; rows: its group's rows, null where their pages cannot be written)
+  var moving = null; // {group: name} or {map: id, group: name, any, web} while dragging (web: a Website row; rows: its group's rows, null where their pages cannot be written; away: held over from the other tab, own.tabHeld's)
   // a map put in the reader's order of a group, before the map `before` or at the group's end, and taken out of the order
   // of any other group (a reader's own map moved to another group: own.js moveTo)
   function placeMap(id, group, before) {
@@ -4655,7 +4656,7 @@ page, so its styles keep the base they were made on).
   // some browsers (Firefox) never start a native drag on a button, so the rows would not drag. A press that moves more than 5 px drags the row; a press that does not is a click as before.
   // A site map moves only among the maps of its own group, a reader's own map into any group, a group among the groups. The order is the
   // reader's, kept in this browser; the site's order never changes.
-  var press = null, swallow = false;
+  var rowPress = null, swallow = false;   // rowPress: the list's row pressed or dragged (the map has a press of its own above)
   if (ARRANGE) {
     var shiftOn = function (e) { document.body.classList.toggle('m2-shift', e.shiftKey); };
     document.addEventListener('keydown', shiftOn); document.addEventListener('keyup', shiftOn);
@@ -4743,7 +4744,7 @@ page, so its styles keep the base they were made on).
   (function () {   // the selection box
     var box = document.getElementById('m2-list'), at = null, marq = null, base = [];
     box.addEventListener('pointerdown', function (e) {
-      if (!own || press || e.button !== 0 || e.pointerType !== 'mouse' || e.shiftKey || (e.ctrlKey && MAC)) return;   // press: a row being dragged (movable)
+      if (!own || rowPress || e.button !== 0 || e.pointerType !== 'mouse' || e.shiftKey || (e.ctrlKey && MAC)) return;   // press: a row being dragged (movable)
       if (e.target === box && e.offsetX >= box.clientWidth) return;   // the list's scrollbar
       if (e.target.closest('.m2-space-sw')) return;   // the tabs: dragged as tabs
       var row = e.target.closest('.m2-map, .m2-group, input');
@@ -4786,7 +4787,7 @@ page, so its styles keep the base they were made on).
       if (e.button !== 0 || (e.ctrlKey && MAC)) return;   // Ctrl with a click on a Mac is a right click: its release never comes
       var grab = !!own && e.pointerType === 'mouse' && (!what.map || !!e.target.closest('.m2-name, .m2-fx') || inPick(what.map));
       if (!e.shiftKey && !grab) return;   // beside a name: the selection box
-      press = { what: what, row: b, y: e.clientY, id: e.pointerId, on: false };
+      rowPress = { what: what, row: b, y: e.clientY, id: e.pointerId, on: false };
     });
   }
   // Where a dragged row goes (groups inside groups). Over the middle of a group's heading: into that group, the heading
@@ -4794,7 +4795,8 @@ page, so its styles keep the base they were made on).
   // a line at the indent the row will have where it lands (a map among its group's maps, which come before the groups
   // inside it; a group among the groups beside it). The empty space under the list: the top level. A place it cannot go
   // (a group into itself or a group inside it, a name taken there, a site map out of its group, a group of links,
-  // Deleted) gives null: nothing drawn, nothing moved
+  // Deleted) gives null: nothing drawn, nothing moved. A row held over from the other tab (moving.away) goes into any
+  // folder of the tab in sight but a group of this browser's
   // A Website row goes among the maps of its group (the website's order) or into another group of the website's (as Cut and
   // Paste there). A site map dragged where the Edit tab is not moves only among the maps of its group, a group only among the groups
   // beside it; the reader's own map (moving.any) goes to any group of theirs or of the site's
@@ -4829,6 +4831,7 @@ page, so its styles keep the base they were made on).
         else d = { to: gUp(h), before: null };   // a map among the maps of the group around it, which come first
       }
       var g = d.into !== undefined ? d.into : d.to;
+      if (moving.away) { if (own.isGroup(g)) return null; if (d.into !== undefined) d.head = at; return d; }
       if (moving.web && g !== moving.group) { if (!own || !own.webMoveCan || !own.webMoveCan(moving.map, g)) return null; }   // into another of the website's groups: as Cut and Paste there
       else if (moving.any ? !holdsGroup(g) : g !== moving.group) return null;
       if (moving.web && g === moving.group && !moving.rows) return null;   // its place on the website not writable from here
@@ -4837,7 +4840,7 @@ page, so its styles keep the base they were made on).
     }
     // a group's heading
     if (!at) d = { to: '', before: null };
-    else if (gIn(gOf(at), moving.group)) return null;   // over itself or what it holds
+    else if (!moving.away && gIn(gOf(at), moving.group)) return null;   // over itself or what it holds
     else if (!head(at)) {
       var q = gOf(at);
       if (at.classList.contains('m2-empty')) d = { into: q };
@@ -4850,6 +4853,7 @@ page, so its styles keep the base they were made on).
       else { var sb = null; for (var j = rows.indexOf(at) + 1; j < rows.length && !sb; j++) if (head(rows[j]) && gUp(gOf(rows[j])) === gUp(hh)) sb = rows[j]; else if (gUp(hh) && !gIn(gOf(rows[j]), gUp(hh))) break; d = { to: gUp(hh), before: sb && gOf(sb) }; }
     }
     var into = d.into !== undefined ? d.into : d.to;
+    if (moving.away) { if (own.isGroup(into)) return null; if (d.into !== undefined) d.head = at; return d; }
     if (own && own.groupCan ? !own.groupCan(moving.group, into) : into !== gUp(moving.group)) return null;
     if (moving.web && d.into === undefined && into === gUp(moving.group) && !(own && own.webGroupCan && own.webGroupCan(webGroupSeq(moving.group, into, d.before).block))) return null;   // its place on the website not writable from here
     if (d.into !== undefined) d.head = at;
@@ -4857,12 +4861,44 @@ page, so its styles keep the base they were made on).
   }
   (function () {
     var box = document.getElementById('m2-list'), hold = { g: null, t: 0 };
+    var over = { s: null, t: 0 }, home = null, dead = null;   // over: the tab under the pointer and its timer; home: the tab the drag began in, while the other is open; dead: the pointer of a drag left by Escape, its release to come
     function clear() {
       Array.prototype.forEach.call(box.querySelectorAll('.m2-drop, .m2-drop-after, .m2-drop-into'), function (h) { h.classList.remove('m2-drop', 'm2-drop-after', 'm2-drop-into'); h.style.removeProperty('--m2-drop-x'); });
     }
     function line(row, after, indent) {   // the line over (or under) a row, at the indent of the place
       row.classList.add(after ? 'm2-drop-after' : 'm2-drop');
       row.style.setProperty('--m2-drop-x', indent - (parseFloat(getComputedStyle(row).marginLeft) || 0) + 'px');
+    }
+    // Held over the other tab for half a second, a dragged row opens it and is still being dragged (book/website-editing.md,
+    // Moving between the tabs): the list alone changes, the map shown stays. Held over the first tab again: back in it
+    function tabAt(e) {
+      var x = document.elementFromPoint(e.clientX, e.clientY), t = x && x.closest && x.closest('.m2-space-sw button[data-space]');
+      return t ? t.getAttribute('data-space') : null;
+    }
+    function tabCan() {   // what is dragged can go to the other tab (asked once a drag, in its first tab)
+      if (rowPress.held === undefined) rowPress.held = own && own.tabHeld && twoSpaces() ? own.tabHeld(moving.map ? (picked.length > 1 && picked.indexOf(moving.map) >= 0 ? pickRows().map(function (r) { return r.dataset.id; }).filter(function (id) { return picked.indexOf(id) >= 0; }) : [moving.map]) : [], moving.group && !moving.map ? moving.group : '') : null;
+      return rowPress.held;
+    }
+    function tabOver(e) {   // true while the pointer is over the tab not open, where the drag can go
+      var s = tabAt(e);
+      if (!s || s === space || !tabCan()) { clearTimeout(over.t); over.s = null; return false; }
+      clear();
+      box.querySelector('.m2-space-sw button[data-space="' + s + '"]').classList.add('m2-drop-into');
+      if (over.s !== s) { clearTimeout(over.t); over.s = s; over.t = setTimeout(function () { over.s = null; if (rowPress && rowPress.on) tabOpen(s); }, 500); }
+      return true;
+    }
+    function tabOpen(s) {
+      var c = chosen || current;
+      if (home && home.space === s) return tabBack(true);
+      home = { space: space, kept: tabKept, moving: moving, top: box.scrollTop };
+      moving = moving.map ? { map: moving.map, group: null, away: true, web: s === 'site' } : { group: moving.group, away: true, web: s === 'site' };
+      tabKept = c ? c.id : null; setSpace(s); buildList('', true); box.scrollTop = 0;
+    }
+    function tabBack(on) {   // the first tab again, as it was; on: still dragging
+      if (!home) return;
+      var h = home; home = null;
+      tabKept = h.kept; setSpace(h.space); moving = on ? h.moving : null;
+      buildList('', true); box.scrollTop = h.top; if (on) shown();
     }
     function shown() {   // the dragged rows faded (a group's with all it holds), also in a list built again while dragging
       var all = moving.any && picked.length > 1 && picked.indexOf(moving.map) >= 0;   // a selection dragged: every map of it that moves shown moving alike, none apart (as drop takes them)
@@ -4876,7 +4912,7 @@ page, so its styles keep the base they were made on).
       if (d && d.into !== undefined) {
         d.head.classList.add('m2-drop-into');
         if (d.head.classList.contains('m2-group') && closed[d.into]) {   // held over a closed group: opened after 0.7 s
-          if (hold.g !== d.into) { clearTimeout(hold.t); hold.g = d.into; hold.t = setTimeout(function () { if (!press || !press.on || hold.g !== d.into) return; closed[d.into] = false; saveClosed(); var hd = box.querySelector('.m2-group[data-group="' + CSS.escape(d.into) + '"]'); if (hd) holdHead(hd); buildList(document.getElementById('m2-search').value, true); shown(); mark(y); }, 700); }
+          if (hold.g !== d.into) { clearTimeout(hold.t); hold.g = d.into; hold.t = setTimeout(function () { if (!rowPress || !rowPress.on || hold.g !== d.into) return; closed[d.into] = false; saveClosed(); var hd = box.querySelector('.m2-group[data-group="' + CSS.escape(d.into) + '"]'); if (hd) holdHead(hd); buildList(document.getElementById('m2-search').value, true); shown(); mark(y); }, 700); }
         } else { clearTimeout(hold.t); hold.g = null; }
       } else { clearTimeout(hold.t); hold.g = null; }
       if (d && d.into === undefined) {
@@ -4936,28 +4972,54 @@ page, so its styles keep the base they were made on).
       if (own && own.did) { var now = JSON.stringify(order); own.did(function () { orderPut(was); }, function () { orderPut(now); }); }   // the list's undo (own.js)
     }
     document.addEventListener('pointermove', function (e) {
-      if (!press || e.pointerId !== press.id) return;
+      if (!rowPress || e.pointerId !== rowPress.id) return;
       if (e.pointerType === 'mouse' && !e.buttons) return end(e);   // released outside the window, or a release never sent
-      if (!press.on) {
-        if (Math.abs(e.clientY - press.y) < 5) return;
-        press.on = true; moving = press.what;
+      if (!rowPress.on) {
+        if (Math.abs(e.clientY - rowPress.y) < 5) return;
+        rowPress.on = true; moving = rowPress.what;
         if (moving.web && moving.map) { var wr = webRows(moving.group); moving = Object.assign({}, moving, { rows: own && own.webOrderCan && own.webOrderCan(wr) ? wr : null }); }
         shown();
         document.body.classList.add('m2-dragging');
       }
       e.preventDefault();
+      if (tabOver(e)) return;
+      if (home && !inList(e)) { clear(); clearTimeout(hold.t); hold.g = null; return; }   // from the other tab: outside the list no place is marked, as none is taken
       mark(e.clientY);
     });
+    window.addEventListener('keydown', function (e) {   // Escape: nothing moved, the tab the drag began in open again
+      if (e.key !== 'Escape' || !rowPress || !rowPress.on) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      dead = rowPress.id; rowPress = null; done();
+      if (home) tabBack(false);
+      moving = null; buildList('', true);
+    }, true);
+    function done() {   // the drag's marks and timers gone
+      clearTimeout(hold.t); hold.g = null; clearTimeout(over.t); over.s = null;
+      clear(); document.body.classList.remove('m2-dragging');
+    }
+    function inList(e) { var r = box.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }
+    function dropAway(e, held, onTab) {   // released in the other tab, or on it; anywhere outside the list, or answered no: the first tab again
+      var d = onTab || !inList(e) || tabAt(e) ? null : dropPlace(e.clientY), h = home, s = space;
+      moving = null;
+      if (!onTab && !d) return tabBack(false);
+      home = null;
+      own.tabDrop(held, onTab ? null : { to: d.into !== undefined ? d.into : d.to, before: d.into !== undefined ? null : d.before }).then(function (yes) {
+        if (!yes && h && space === s) { home = h; tabBack(false); }
+      });
+    }
     function end(e) {
-      if (!press || e.pointerId !== press.id) return;
-      var was = press; press = null;
-      clearTimeout(hold.t); hold.g = null;
+      if (e.pointerId === dead) { dead = null; swallow = true; setTimeout(function () { swallow = false; }, 0); return; }
+      if (!rowPress || e.pointerId !== rowPress.id) return;
+      var was = rowPress, to = was.on && e.type === 'pointerup' ? tabAt(e) : null, onTab = !!to && (home ? to !== home.space : to !== space) && !!tabCan(); rowPress = null;
       if (!was.on) return;  // a click
       swallow = true; setTimeout(function () { swallow = false; }, 0); // the click that follows the release
-      clear(); document.body.classList.remove('m2-dragging');
-      if (e.type === 'pointerup') drop(e.clientY);
+      done();
+      var away = !!home || onTab;
+      if (e.type !== 'pointerup') tabBack(false);
+      else if (away) dropAway(e, was.held, onTab);
+      else drop(e.clientY);
       moving = null;
-      buildList(document.getElementById('m2-search').value);
+      buildList(document.getElementById('m2-search').value, away);
     }
     document.addEventListener('pointerup', end);
     document.addEventListener('pointercancel', end);
