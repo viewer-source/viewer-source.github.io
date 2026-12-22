@@ -1434,13 +1434,13 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (!out && d.gy && Math.abs(u[1]) > 0.05) { var t2 = (cur[1] - C[1]) / u[1], Q2 = [C[0] + u[0] * t2, cur[1]]; if (t2 > 0 && Math.hypot(Q2[0] - b.q[0], Q2[1] - b.q[1]) <= T) out = { Q: Q2, ax: 'y' }; }
       return out;
     }
-    // the radial line drawn: its inner end 100 px on screen past the inner of the member's end E and the point, toward
+    // the radial line drawn: its inner end 40 px on screen past the inner of the member's end E and the point, toward
     // the centre, so it reads as pointing at the centre; its outer end 20 past the outer of the two (core.js mirrorShow's
     // CLOSE / 2); at least 60 long; never past the centre, so a large circle shows no line across its inside. The first
     // end on E's side, the second on the point's.
     function spoke(C, u, E, at) {
       var e = (E[0] - C[0]) * u[0] + (E[1] - C[1]) * u[1], s = (at[0] - C[0]) * u[0] + (at[1] - C[1]) * u[1];
-      var lo = Math.max(Math.min(e, s) - 100 / (V.z * V.pz()), 0), hi = Math.max(e, s) + 20;
+      var lo = Math.max(Math.min(e, s) - 40 / (V.z * V.pz()), 0), hi = Math.max(e, s) + 20;
       if (hi - lo < 60) hi = lo + 60;
       var A = [C[0] + u[0] * lo, C[1] + u[1] * lo], B = [C[0] + u[0] * hi, C[1] + u[1] * hi];
       return s >= e ? [A, B] : [B, A];
