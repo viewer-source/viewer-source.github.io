@@ -21,7 +21,7 @@ var EFFECTS = ['hide', 'pale', 'refuse', 'set', 'independent', 'undecided'];
 var LIMITS = ['sbgn', 'cdc'], DRAWN = ['fan', 'bead', 'ring'];
 var IMPLIES = { withinSbgn: ['sbgn'], withinCdc: ['cdc'] };   // Settings' limit puts the map's limit in force (create.js sbgnStrict, compat)
 // Settings' tick boxes outside Notation: not notation, so no row (a new one fails until it is listed here or paired)
-var NOT_NOTATION = ['m2-set-grab', 'm2-set-formats', 'rm:bar', 'rm:site', 'rm:safari'];
+var NOT_NOTATION = ['m2-set-grab', 'm2-set-formats', 'm2-set-cgrid', 'rm:bar', 'rm:site', 'rm:safari'];
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
