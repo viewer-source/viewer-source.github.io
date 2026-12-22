@@ -1,7 +1,7 @@
 // A published map edited on the Website tab, then the page reloaded before the site's build has caught up: the edited
 // drawing is kept in this browser under the owner's map (its file's name), while the address opens the map's public
 // version first (the site's build, of the file before the save). The kept drawing is shown from the first paint, never
-// the build's older picture. Case: Regulation of glycolysis (#hw4gvp), PFKFB2 turned blue; each reload showed the red
+// the build's older picture. Case: Regulation of glycolysis (#hw4gvp3eh1), PFKFB2 turned blue; each reload showed the red
 // build for about half a second, a few pixels to the right (the save had also fitted the canvas, 1032 to 1049 wide),
 // then the blue one once the owner's maps were read.
 //   1. A kept drawing (its colour marked) for glycolysis-2-celldesigner, public name glycolysis, of a newer file than
@@ -14,7 +14,7 @@ var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
-var ADDR = '#hw4gvp/glycolysis', OWN = 'glycolysis-2-celldesigner', PUB = 'glycolysis', MARK = '#0a7b3e';
+var ADDR = '#hw4gvp3eh1/glycolysis', OWN = 'glycolysis-2-celldesigner', PUB = 'glycolysis', MARK = '#0a7b3e';
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };

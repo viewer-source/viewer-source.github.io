@@ -1,14 +1,14 @@
 // A hidden folder (hide= on the include: the demo's Tests) is never drawn in the list, in either tab, whatever map is
 // shown; a map of it opened by its address is shown with no row lit.
 // The owner connected, GitHub played by this script (one private map of the owner's, so the GitHub tab is there).
-//   1. #crnecy/srebp-signalling (test-srebp-sbgn by its short ID): the map shown, no row lit, no Tests heading or row
+//   1. #crnecyvtnw/srebp-signalling (test-srebp-sbgn by its short ID): the map shown, no row lit, no Tests heading or row
 //   2. the GitHub tab clicked, then the Website tab: no Tests map opened (the tab's last map is not the hidden one),
 //      none listed in either tab
 //   3. the Website tab's last map recorded as the Tests map (atlas-space-last, as an older page kept it), a switch to
 //      Website: a listed map opened, lit
 //   4. back to the Tests map's address: shown, nothing of Tests listed, no row lit
 //   5. an address no map has: the map shown instead is a listed one, lit
-//   6. a visitor (no token): #crnecy shown, no row lit, no Tests heading or row
+//   6. a visitor (no token): #crnecyvtnw shown, no row lit, no Tests heading or row
 //   No script error.
 //   node tests/hidden-group-open.js [base address] [--local]
 // --local: the viewer of the working tree routed into the live page (the page's changes since REV, default HEAD)
@@ -18,7 +18,7 @@ var { chromium } = require('playwright'), crypto = require('crypto'), path = req
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
-var HID = 'test-srebp-sbgn', HID_ADDR = 'crnecy/srebp-signalling';
+var HID = 'test-srebp-sbgn', HID_ADDR = 'crnecyvtnw/srebp-signalling';
 function viewerHunks() {
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
   return d.split(/\n(?=@@ )/).slice(1).map(function (h) {
@@ -82,7 +82,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   };
   var open = async function (page, h) { await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-map', { timeout: 30000 }); await settle(page, 4000); return state(page); };
   var tab = async function (page, sp) { await page.click('#m2-list .m2-spaces button[data-space="' + sp + '"]'); await settle(page, 2500); return state(page); };
-  var hidShown = function (s) { return /^crnecy|^test-srebp/.test(s.hash); };
+  var hidShown = function (s) { return /^crnecyvtnw|^test-srebp/.test(s.hash); };
 
   var page = await mk(true);
   var s = await open(page, HID_ADDR);
