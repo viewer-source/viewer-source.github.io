@@ -123,6 +123,7 @@ t 6 node tests/sbgn-line.js
 t 6 node tests/sbgn-oval.js
 t 6 node tests/sbgn-unit-images.js
 t 6 node tests/newt-sbml-read.js
+t 6 node tests/newt-complex-members.js
 t 6 node tests/yrender-colours-escaped.js .
 t 6 node tests/yrender-unknown-font.js .
 # part c: with the converter only (after the parts, so READBACK_DIR holds what they wrote)

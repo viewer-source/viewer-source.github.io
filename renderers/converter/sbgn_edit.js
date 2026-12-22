@@ -4906,6 +4906,7 @@
         if (!G.node[id]) return false;
         var up = upNode(G.node[id].el), cid = up && up.getAttribute('id');
         if (!cid || !G.node[cid] || cfgOf(G.node[cid].geo.parentNode) !== 'Complex' || !S.glyph[cid] || S.glyph[id].el.parentNode === S.glyph[cid].el) return false;
+        if (S.glyph[id].el.getAttribute('compartmentRef') === cid) return false;   // a member named by compartmentRef (Newt's SBML-type maps), as sbgnml.read takes it: already in its complex
         job = [S.glyph[id].el, S.glyph[cid]]; return true;
       });
       if (!job) { var t3 = order(t, S, G); if (t3 === t1) nestNone = key; return t3; }   // then the compartments' order (stacking)
