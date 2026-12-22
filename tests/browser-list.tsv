@@ -62,7 +62,7 @@ circle-main.js	6	-	--data={data}
 circle-menus.js	7	-	--data={data}
 circle-new-line.js	8	-	
 circle-radial.js	9	-	--data={data}
-circle-random.js	10	-	--data={data}
+circle-random.js	10	-	--data={data} --runs=30
 circle-remove-one.js	3	-	
 circle-ring-radial.js	1	-	--data={data}
 circle-shared.js	2	-	--data={data}
