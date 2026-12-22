@@ -994,7 +994,7 @@ page, so its styles keep the base they were made on).
   #m2-keepbar .m2-kb-x:hover { background: var(--m2-line); border-color: transparent; color: var(--m2-text); }
   .m2-kb-on .m2-ctrl { top: calc(var(--m2-kb-h, 36px) + 8px); }
   .m2-ctrl button { font-size: 13px; min-width: 28px; padding: 2px 8px; color: var(--m2-text-soft); background: var(--m2-control-bg); border: 1px solid #bbb; border-radius: var(--m2-radius); cursor: pointer; }
-  .m2-ctrl button:hover { background: var(--m2-soft); }   /* the panels' light grey square, edge and text unchanged */
+  .m2-ctrl button:hover { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }   /* a text button over the map: the accent fill, as every style's own (default-base.css, look-lines.css) */
   #m2-out, #m2-in { box-sizing: border-box; width: 21px; height: 21px; min-width: 0; padding: 0; } /* square */
   /* one button for both modes: it shows the current one */
   #m2-mode { box-sizing: border-box; width: 44px; height: 21px; padding: 0; }
@@ -4458,6 +4458,11 @@ page, so its styles keep the base they were made on).
   function groupShown(g) { return showHidden || !HIDE.some(function (n) { return gIn(g, n); }); }   // a hidden group is not drawn as an empty one: its maps are left out, not missing
   function firstMap() {   // the map shown when none is asked for: the first listed (development mode: of an open group), never a hidden group's
     var c = maps.filter(function (x) { return !hiddenHere(x); });
+    if (twoSpaces()) {   // with the Website and GitHub tabs: the first map of the tab in sight, so a map that cannot be found never takes the list to the other tab
+      var w = space === 'site' && webLive.map(function (id) { return byId[id]; }).filter(function (x) { return x && !x.binned && !hiddenHere(x); })[0];
+      var t = w ? [w] : c.concat(space === 'site' ? siteVerList : []).filter(function (x) { return !x.binned && inSight(x); });
+      if (t.length) c = t;
+    }
     return (DEV && c.filter(function (x) { return !closed[x.group]; })[0]) || c[0] || maps[0];
   }
   // Groups inside groups: a group is a path, "A/B/C" (a name with no slash a group at the top), any depth. A group's
@@ -5896,9 +5901,11 @@ page, so its styles keep the base they were made on).
     if (m && m.mapId && MAP_IDS) return m.mapId;   // a short ID (map_ids: yes): every map with one, in both tabs, its ID alone (book Map identity, Decided: B; The address is the ID alone); a map published at a commit has a row in each tab under one ID, the tab shown says which (idTo)   // a short ID (map_ids: yes), as Settings' Address says; in Website and GitHub the website's map only (its ID opens the website row)
     return (!spacesFlow() && m && m.publicName) || id;
   }   // a published map's address: its public name, which opens the owner's map (akaOf); in Website and GitHub its own ID, the public name being the site's state
+  var goneTo = null;   // the map a click opened and its address: that address opens that map, however else it would be read (a Website row and its GitHub map share an ID)
   function go(id) {
     picked = []; pickFrom = id;   // a map opened: the list's selection is that map again (also when it is shown already)
     var h = addr(id);
+    goneTo = { id: id, h: h };
     if (location.hash.slice(1) !== h) location.hash = h;
     route();
   }
@@ -5932,7 +5939,9 @@ page, so its styles keep the base they were made on).
       folderJust = null;
       return;
     }
-    var h0 = location.hash.slice(1), nm0 = named(h0), ia = idAddr(h0), byIdA = ia && !nm0 && !ia.ver ? byId[idTo(ia.id)] : null;   // an address with a short ID
+    var h0 = location.hash.slice(1), gm = goneTo && goneTo.h === h0 && byId[goneTo.id] && !byId[goneTo.id].binned ? byId[goneTo.id] : null;
+    if (!gm) goneTo = null;
+    var nm0 = gm || named(h0), ia = idAddr(h0), byIdA = ia && !nm0 && !ia.ver ? byId[idTo(ia.id)] : null;   // an address with a short ID
     var m = nm0 || byIdA || firstMap();
     if (!m) { editorIn(); return m2Shown(); }   // no map to wait for
     // a reader's own map named in the address after a reload (own.js's ids start mine-): their maps are read first, never

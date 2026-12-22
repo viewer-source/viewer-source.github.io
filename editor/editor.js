@@ -36050,12 +36050,11 @@
     return out;
   }
   function spoke(C, u, E, at2) {
-    var e = (E[0] - C[0]) * u[0] + (E[1] - C[1]) * u[1], s = (at2[0] - C[0]) * u[0] + (at2[1] - C[1]) * u[1], w = s >= e ? 1 : -1;
-    var a = e - w * 20, b = s + w * 20;
-    if (Math.abs(b - a) < 60) b = a + w * 60;
-    a = Math.max(a, 0);
-    b = Math.max(b, 0);
-    return [[C[0] + u[0] * a, C[1] + u[1] * a], [C[0] + u[0] * b, C[1] + u[1] * b]];
+    var e = (E[0] - C[0]) * u[0] + (E[1] - C[1]) * u[1], s = (at2[0] - C[0]) * u[0] + (at2[1] - C[1]) * u[1];
+    var lo = Math.max(Math.min(e, s) - 100 / (V.z * V.pz()), 0), hi = Math.max(e, s) + 20;
+    if (hi - lo < 60) hi = lo + 60;
+    var A = [C[0] + u[0] * lo, C[1] + u[1] * lo], B = [C[0] + u[0] * hi, C[1] + u[1] * hi];
+    return s >= e ? [A, B] : [B, A];
   }
   function ringRadial(d) {
     if (d.n == null || !railed1 || railed1.i !== d.n || railed1.k !== snapAt) return;
@@ -36162,7 +36161,7 @@
     if (!cands.length && !mir.length) return;
     raw = [base[0] + P[0] - d.x, base[1] + P[1] - d.y];
     cur = [base[0] + d.dx, base[1] + d.dy];
-    var to = null, guides = [], lines2 = [], keepAx = null, mp = null;
+    var to = null, guides = [], lines2 = [], keepAx = null, mp = null, bst = radialPick(raw, cands, T);
     if (mir.length) {
       mp = mirrorPick(raw, mir, T, []);
       if (mp) {
@@ -36185,7 +36184,7 @@
       to = mp.at;
       keepAx = mp.w2 && mp.w2.ax || null;
     } else {
-      var bst = radialPick(raw, cands, T), gp = d.n != null ? ringGap(d.n, bst ? bst.q : raw, cands, L, T) : null;
+      var gp = d.n != null ? ringGap(d.n, bst ? bst.q : raw, cands, L, T) : null;
       var cx = bst && !gp ? crossAxis(bst, cur, d, T) : null;
       if (!bst && !gp) return;
       to = cx ? cx.Q : gp ? gp.at : bst.q;
@@ -36198,10 +36197,12 @@
     d.dx = Math.round((to[0] - base[0]) * 100) / 100;
     d.dy = Math.round((to[1] - base[1]) * 100) / 100;
     d.ringHold = mp ? "mirror" : gp ? "gap" : "radial";
-    if (!mp && !gp && bst) {
+    if (bst) {
       d.ringC = bst.o.C;
       d.ringE = bst.o.E;
+      d.ringQ = bst.q;
     }
+    if (mp) d.ringMir = mp.used[0];
     if (!keepAx) {
       d.guides = [];
       d.lines = [];
@@ -36344,6 +36345,9 @@
   function ringPre(d) {
     d.ringHold = null;
     d.ringC = null;
+    d.ringE = null;
+    d.ringQ = null;
+    d.ringMir = null;
   }
   function clearGuides(d) {
     d.gx = d.gy = false;
@@ -36358,14 +36362,33 @@
     if (!active() || !ringsOn() || !gridSet.snap || d.ringFree || d.n == null || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || snapAt >= 0) return;
     var L = list2(), k = ringOwner(d.n, L);
     if (k < 0) return;
-    var c = L[k], b = boxOf(d.n), base = [b[0] + b[2] / 2, b[1] + b[3] / 2], P = at(e), rad = d.ringHold === "radial";
+    var c = L[k], b = boxOf(d.n), base = [b[0] + b[2] / 2, b[1] + b[3] / 2], P = at(e), rad = d.ringHold === "radial", p = null;
+    var ownC = !!d.ringC && Math.abs(d.ringC[0] - c.x) <= 0.01 && Math.abs(d.ringC[1] - c.y) <= 0.01;
     if (d.ringHold === "mirror" || d.ringHold === "gap") {
       var ph = [base[0] + d.dx, base[1] + d.dy], qh = onRing(c, ph);
       if (!qh || Math.abs(Math.hypot(ph[0] - c.x, ph[1] - c.y) - qh.R) <= 0.5) return;
       clearGuides(d);
-    }
-    if (rad && d.ringC && (Math.abs(d.ringC[0] - c.x) > 0.01 || Math.abs(d.ringC[1] - c.y) > 0.01)) return;
-    var p = rad ? [base[0] + d.dx, base[1] + d.dy] : [base[0] + P[0] - d.x, base[1] + P[1] - d.y], q = onRing(c, p);
+      var mq = d.ringHold === "mirror" && d.ringMir;
+      if (mq) {
+        var w = [mq.R[0] - c.x, mq.R[1] - c.y], bq = w[0] * mq.dir[0] + w[1] * mq.dir[1], dq = bq * bq - (w[0] * w[0] + w[1] * w[1] - qh.R * qh.R);
+        if (dq >= 0) {
+          var t0 = (ph[0] - mq.R[0]) * mq.dir[0] + (ph[1] - mq.R[1]) * mq.dir[1], ts = [-bq - Math.sqrt(dq), -bq + Math.sqrt(dq)], tt = Math.abs(ts[0] - t0) < Math.abs(ts[1] - t0) ? ts[0] : ts[1];
+          if (Math.abs(tt - t0) <= stepOf(c)) {
+            var tm = [mq.R[0] + mq.dir[0] * tt, mq.R[1] + mq.dir[1] * tt];
+            mirrorShow(d, [mq], tm);
+            d.dx = Math.round((tm[0] - base[0]) * 100) / 100;
+            d.dy = Math.round((tm[1] - base[1]) * 100) / 100;
+            return;
+          }
+        }
+      }
+      if (ownC && d.ringQ) {
+        rad = true;
+        p = d.ringQ;
+      }
+    } else if (rad && d.ringC && !ownC) return;
+    if (!p) p = rad ? [base[0] + d.dx, base[1] + d.dy] : [base[0] + P[0] - d.x, base[1] + P[1] - d.y];
+    var q = onRing(c, p);
     if (!q) return;
     var to = q.at;
     if (rad) {

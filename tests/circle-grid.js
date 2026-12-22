@@ -17,7 +17,12 @@
 //      run again, MTHFR stays on its ring;
 //   8. Settings' Circle grid (Editing) unticked: no rings, MTHFR dropped between them keeps to the square grid, the
 //      circle's Properties without Ring step; ticked by hand at the start (unticked by default, Cmd+Z and Cmd+Shift+Z);
-//   9. Grid off: the grid's canvas, rings with it, hidden.
+//   9. Grid off: the grid's canvas, rings with it, hidden;
+//  10. on the map opened again with ATP into MTHFR's process and ADP out of it, ATP left off the rings with Alt;
+//  11. ADP dropped 2 beside the radial line through its tip, near ATP's gap from the rail (an equal gap off the rings):
+//      at the radial line's crossing with the nearer ring, the radial guide shown;
+//  10b. ADP dropped near ATP's mirror across the process's radial line (off the rings): on the mirror line's crossing
+//      with the nearer ring, a guide shown.
 // Nothing is saved (no token). No script error.
 //   node tests/circle-grid.js [base address] [viewer folder: its editor served in place of the page's] --data=<the site's data, cloned>
 var { chromium } = require('playwright'), cp = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
@@ -257,6 +262,48 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   await page.click('#m2-ed-grid'); await settle(page, 500);
   var hid = await page.evaluate(function () { var cv = document.querySelector('#m2-ed-gridcv'); return !cv || cv.style.display === 'none'; });
   ok('9. Grid off: the grid and its rings hidden', hid);
+  // 10-11. on the rings, the guides kept: the same map with ATP into MTHFR's process and ADP out of it, opened again
+  var add2 = '<glyph id="atp" class="simple chemical"><label text="ATP"/><bbox x="600" y="250" w="40" h="40"/></glyph>\n'
+    + '<glyph id="adp" class="simple chemical"><label text="ADP"/><bbox x="620" y="520" w="40" h="40"/></glyph>\n'
+    + '<arc id="catp" class="consumption" source="atp" target="p2.1"><start x="620" y="270"/><end x="467.435" y="347.979"/></arc>\n'
+    + '<arc id="padp" class="production" source="p2.2" target="adp"><start x="467.435" y="387.979"/><end x="640" y="540"/></arc>\n';
+  var file2 = path.join(dir, 'circle-grid-guides-test.sbgn');
+  fs.writeFileSync(file2, src.replace('</map>', add + add2 + '</map>'));
+  await OM.byFile(page, base, file2);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
+  if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('ADP') >= 0; }, null, { timeout: 60000 });
+  await settle(page, 2500);
+  M = await where(); C = [M.x, M.y]; R0 = M.c.r;
+  if (!(await cgridOn())) await cgrid();
+  if ((await page.getAttribute('#m2-ed-snap', 'aria-pressed')) !== 'true') { await page.click('#m2-ed-snap'); await settle(page, 300); }
+  var snapLines = function () { return page.evaluate(function () {   // the guide lines shown, their ends in map units
+    var out = [];
+    document.querySelectorAll('#m2-edit-layer .m2-ed-snapline').forEach(function (e) { var L = e.getTotalLength(), a = e.getPointAtLength(0), b = e.getPointAtLength(L); out.push([[a.x, a.y], [b.x, b.y]]); });
+    return out;
+  }); };
+  var toMap = function (p) { return [M.c.x + (p[0] - M.x) / M.s, M.c.y + (p[1] - M.y) / M.s]; };
+  var lineMap = async function () { var L = await snapLines(), m = await page.evaluate(function () { var e = document.querySelector('#m2-edit-layer'); var q = e && e.querySelector('.m2-ed-snapline'); if (!q) return null; var t = q.getScreenCTM(); return [t.a, t.b, t.c, t.d, t.e, t.f]; }); return !m ? [] : L.map(function (g) { return g.map(function (p) { return toMap([m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]]); }); }); };
+  var side = function (p, A) { return (p[0] - M.c.x) * Math.sin(A) * -1 + (p[1] - M.c.y) * Math.cos(A); };   // across the radial line at angle A, signed
+  var ap2 = Math.atan2((await mapC('p2'))[1] - M.c.y, (await mapC('p2'))[0] - M.c.x);
+  // ATP left off the rings with Alt, at R0 + 54, half a radian round from the process
+  await drag('atp', function () { return at(ap2 + 0.5, R0 + 54); }, true);
+  var atp = await mapC('atp'), datp = Math.hypot(atp[0] - M.c.x, atp[1] - M.c.y);
+  ok('10. ATP left off the rings with Alt (' + datp.toFixed(2) + ')', offRing(datp) && Math.abs(datp - R0 - 54) < 1, datp);
+  // 11. ADP 2 off the radial line through the process's outgoing tip, near ATP's gap from the rail: on that line's crossing with the ring, the radial guide shown
+  var tm = /<port id="p2\.2" x="([-\d.]+)" y="([-\d.]+)"/.exec(await edText()), tip = [+tm[1], +tm[2]], at2 = Math.atan2(tip[1] - M.c.y, tip[0] - M.c.x);
+  var ln11 = null;
+  await drag('adp', function () { return at(at2, R0 + 55, 2); }, false, false, async function () { ln11 = await lineMap(); });
+  var adp = await mapC('adp'), dadp = Math.hypot(adp[0] - M.c.x, adp[1] - M.c.y), o11 = Math.abs(side(adp, at2));
+  var rl11 = (ln11 || []).some(function (g) { return Math.abs(side(g[0], at2)) < 1 && Math.abs(side(g[1], at2)) < 1; });
+  ok('11. ADP on the ring at R0 + 48 (' + dadp.toFixed(2) + '), on the radial line through its tip (' + o11.toFixed(2) + ' off), the radial guide shown (' + (ln11 || []).length + ' lines)', near(dadp, R0 + 48) && o11 < 0.3 && rl11, JSON.stringify([dadp, o11, ln11]));
+  // 10b. ADP near ATP's mirror across the process's radial line: on the mirror line, on the ring nearest, the mirror guide shown
+  var v10 = [atp[0] - M.c.x, atp[1] - M.c.y], al10 = v10[0] * Math.cos(ap2) + v10[1] * Math.sin(ap2), mirP = [M.c.x + 2 * al10 * Math.cos(ap2) - v10[0], M.c.y + 2 * al10 * Math.sin(ap2) - v10[1]];
+  var ln10 = null;
+  await drag('adp', function () { return scr([mirP[0] + 1, mirP[1] - 1]); }, false, false, async function () { ln10 = await lineMap(); });
+  adp = await mapC('adp'); dadp = Math.hypot(adp[0] - M.c.x, adp[1] - M.c.y);
+  var s10 = side(adp, ap2) + side(atp, ap2);
+  ok('10b. ADP on ATP\'s mirror line (' + s10.toFixed(2) + ' off), on the ring at R0 + 48 (' + dadp.toFixed(2) + '), a guide shown (' + (ln10 || []).length + ' lines)', Math.abs(s10) < 0.3 && near(dadp, R0 + 48) && (ln10 || []).length > 0, JSON.stringify([s10, dadp, ln10]));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');

@@ -102,6 +102,7 @@ edit-right-switch.js	3	-	{base} {data}
 edit-side-switch.js	4	-	{base} {data}
 edit-text-colours.js	5	-	
 edit-view-rounds.js	6	-	--data={data}
+empty-site.js	10	-	
 error-catch.js	7	-	
 examples.js	8	-	
 fanout.js	9	-	
@@ -283,6 +284,7 @@ strict-sbgn.js	9	-
 sv-shared.js	10	-	--data={data}
 switch-look.js	1	-	
 tab-drag.js	2	-	
+tab-missing-address.js	10	-	--data={data}
 tab-moves.js	9	-	
 tab-row.js	3	-	
 tag-colours.js	4	-	--data={data}
