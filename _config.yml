@@ -12,7 +12,7 @@ baseurl: ""
 # every other map of the data repository is seen only by its owner, connected.
 # publish: all on a line of its own draws every map of the data repository (setup 3)
 # short IDs for published maps (book File names and map IDs): a map moved to the website
-# has a short ID, written in its page, never in its file or name; #<ID> opens it. Not copied to the atlas sites
+# has a short ID, written in its page, never in its file or name; #<ID> opens it. The template carries it to every own site
 map_ids: yes
 
 collections:
