@@ -3,9 +3,10 @@
 // (species glyphs, processes, sources and sinks), the same file giving the same text twice, every byte of the file kept
 // in order, and the result read by sbml_read as a file with a layout. Crossings of the straight lines and the time are
 // printed, not judged.
-//   node tests/first-layout.js [--stage=1|2] <folder or files ...>    (the data repository's test-maps/sbml-no-layout)
+//   node tests/first-layout.js [--stage=1|2|3] <folder or files ...>    (the data repository's test-maps/sbml-no-layout)
 // With --stage=1 the layered drawing (book/first-layout-stages.md); the share of lines pointing down is printed too.
-// With --stage=2 also its main line, checked to stand in one column, its species printed.
+// With --stage=2 also its main line, checked to stand in one column, its species printed; with --stage=3 the same, and
+// the pools (species drawn once per use), the glyphs beside their process and the long lines (over 400 px) printed too.
 var fs = require('fs'), path = require('path');
 var DP = require('@xmldom/xmldom').DOMParser, opt = { DOMParser: DP };
 var argv = process.argv.slice(2).filter(function (a) { var m = /^--stage=(\d+)$/.exec(a); if (m) opt.stage = +m[1]; return !m; });
@@ -32,12 +33,20 @@ function crossings(P) {
   }
   return n;
 }
-function downwards(P) {   // the share of lines from what goes in to what comes out that point down the page
+function long(P) {   // lines over 400 px, centre to centre
+  var at = {}; P.glyphs.concat(P.sinks).forEach(function (g) { at[g.id] = g; });
+  var pr = {}; P.processes.forEach(function (p) { pr[p.reaction] = p; });
+  var c = function (b) { return [b.x + b.w / 2, b.y + b.h / 2]; }, n = 0;
+  P.lines.forEach(function (l) { var a = at[l.glyph], b = l.from ? at[l.from] : pr[l.reaction]; if (a && b) { var p = c(a), q = c(b); if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 400) n++; } });
+  return n;
+}
+function downwards(P) {   // the share of lines from what goes in to what comes out that point down the page; a glyph beside its process left out
   var at = {}; P.glyphs.concat(P.sinks).forEach(function (g) { at[g.id] = g; });
   var pr = {}; P.processes.forEach(function (p) { pr[p.reaction] = p; });
   var cy = function (b) { return b.y + b.h / 2; }, all = 0, dn = 0;
+  var aside = new Set(P.beside || []);
   P.lines.forEach(function (l) {
-    var g = at[l.glyph], o = l.from ? at[l.from] : pr[l.reaction]; if (!g || !o) return;
+    var g = at[l.glyph], o = l.from ? at[l.from] : pr[l.reaction]; if (!g || !o || aside.has(l.glyph)) return;
     var a = l.from || l.role !== 'product' ? (l.from ? o : g) : o, b = a === g ? o : g;   // from the substrate, the modifier or the source
     all++; if (cy(b) > cy(a) + 1) dn++;
   });
@@ -71,7 +80,7 @@ files.forEach(function (f) {
   }
   all = all.every(Boolean);
   console.log((all ? 'ok    ' : '      ') + tag + ': ' + M.species.length + ' species, ' + P.glyphs.length + ' glyphs (' + P.glyphs.filter(function (x) { return x.copy; }).length + ' copies), ' +
-    P.processes.length + ' processes, ' + P.sinks.length + ' sources and sinks, ' + P.compartments.length + ' compartments; ' + crossings(P) + ' crossings; ' + downwards(P) + '% of lines down' + (P.feedbacks !== undefined ? ', ' + P.feedbacks + ' feedbacks' : '') + '; ' + P.width + ' x ' + P.height + main + '; ' + ms + ' ms');
+    P.processes.length + ' processes, ' + P.sinks.length + ' sources and sinks, ' + P.compartments.length + ' compartments; ' + crossings(P) + ' crossings; ' + long(P) + ' long lines; ' + downwards(P) + '% of lines down' + (P.beside ? ' (' + P.beside.length + ' beside, ' + P.pools.length + ' pools' + (P.pools.length ? ': ' + P.pools.map(function (id) { var s = M.species.filter(function (x) { return x.id === id; })[0]; return s.name || id; }).join(', ') : '') + ')' : '') + (P.feedbacks !== undefined ? ', ' + P.feedbacks + ' feedbacks' : '') + '; ' + P.width + ' x ' + P.height + main + '; ' + ms + ' ms');
 });
 console.log(bad ? bad + ' wrong' : 'all right');
 process.exit(bad ? 1 : 0);
