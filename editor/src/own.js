@@ -512,7 +512,7 @@ import Places from '../../places.js';
       if (onGroup || siteG) {   // a group's own items: Rename group, New group inside, Cut, Paste into it, Move out of this group (one level up)
         var hg = siteG || g, gi = [['Rename folder', function () { renameGroup(hg); }]];
         if (!webTab() || privOn()) gi.push(['New folder inside', function () { renameGroup(null, hg); }]);   // as New folder; in the Website tab kept in groups.json's web
-        gi.push(['Cut', function () { clipSet({ cut: true, group: hg, rows: [], web: webTab() }); }]);   // no key shown: no folder is ever selected, so Cmd+X cuts the map shown
+        gi.push(['Cut', function () { clipSet({ cut: true, group: hg, rows: [], web: webTab(), held: tabFolderRows(hg).map(function (m) { return m.id; }) }); }]);   // no key shown: no folder is ever selected, so Cmd+X cuts the map shown
         if (clip) gi.push(pasteItem(hg));
         if (folderCopyCan(hg)) gi.push(['Make a copy', function () { folderCopy(hg); }]);   // as a map's Make a copy: "<name> copy" right after it
         if (gUp(hg)) gi.push(['Move out of this folder', function () { groupMove(hg, gUp(gUp(hg)), besideAfter(gUp(hg))); }, !groupCan(hg, gUp(gUp(hg)))]);
@@ -595,8 +595,8 @@ import Places from '../../places.js';
     // group, the list's empty space the top level). Cut rows stay greyed until a paste moves them (one step of the list's
     // undo, as a drag); a copy pasted is a new map in that group (Copy of <name> in its own group, its own name in
     // another, made free there), undone into Deleted, and can be pasted again. A Website row stands for its working map:
-    // Cut moves that map and its public version follows (goLive); no Copy there, as Make a copy makes the website's copy
-    var clip;   // undefined until something is cut or copied: { cut, ids: maps, live: maps whose public version follows, rows: list rows greyed, web: taken in the Website tab } or { cut: true, group, rows: [], web }
+    // Cut moves that map and its public version follows (goLive). Pasted in the other tab: a move there, or a copy (pasteAway)
+    var clip;   // undefined until something is cut or copied: { cut, ids: maps, live: maps whose public version follows, rows: list rows greyed, web: taken in the Website tab } or { cut: true, group, rows: [], web, held: the rows in it }
     function keyOf(l) { return (DEL_KEY && DEL_KEY.charAt(0) === '\u2318' ? '\u2318' : 'Ctrl+') + l; }
     function clipSet(c) {
       clip = c;
@@ -620,20 +620,44 @@ import Places from '../../places.js';
       if (co) out.push(['Copy' + w, function () { clipSet(co); }, false, keyOf('C')]);
       return out;
     }
+    // Pasted in the other tab (book/website-editing.md, Moving between the tabs): a cut moves its maps, or its folder with
+    // all it holds, there (tabMove); a copy makes maps of their own there, public in Website. clipIts: those that can go,
+    // a folder's rows as they were when it was cut
+    function clipAway(c) { return !!c.web !== webTab() && !tabsOff(); }
+    function clipIts(c) { return tabMovable((c.group != null ? c.held : c.rows).map(function (id) { return V.byId[id]; }).filter(function (m) { return m && (c.group == null || gIn(m.group || '', c.group)); }), !!c.web); }
+    function awayCan(c, g) {
+      if (!(repo() && token() && siteRepo()) || V.oneRepo || V.publishAll || ownGroup(g || '')) return false;
+      if (!c.cut) return c.ids.some(function (id) { var m = V.byId[id]; return m && !m.binned && canCopy(m); });
+      return clipIts(c).length > 0 || (c.group != null && !c.held.length && placesOn() && !!placesFid(c.group, c.web ? 'website' : 'github'));
+    }
+    function pasteAway(c, g) {
+      if (c.cut) return tabMove(clipIts(c), c.web ? 'github' : 'website', c.group != null ? c.group : '', { to: g, before: null }).then(function (yes) { if (yes && clip === c) clipSet(null); });   // answered no: still cut
+      var ms = c.ids.map(function (id) { return V.byId[id]; }).filter(function (m) { return m && !m.binned && canCopy(m); }), name = function (m) { return ((m.group || '') === g ? 'Copy of ' : '') + mapName(m); };
+      return (c.web ? Promise.resolve(true) : tabAsk(ms.map(function (m) { return { m: m }; }), '', true)).then(function (yes) {
+        if (!yes) return;
+        if (naming) naming(true);
+        return listMade(function () {
+          return ms.reduce(function (p, m) { return p.then(function () { return c.web ? copyOf(m, null, name(m), false, null, g) : webMade(m, function () { return textNow(m); }, name(m), g); }); }, Promise.resolve())
+            .catch(function (e) { warn('No copy made (' + (e && e.message ? e.message : e) + ').'); });
+        });
+      });
+    }
     function pasteCan(g) {
-      if (!clip || !!clip.web !== webTab()) return false;   // a cut or copy pastes in the tab it was taken in
+      if (!clip) return false;
+      if (clipAway(clip)) return awayCan(clip, g);
       if (clip.group != null) return knownGroup(clip.group) && g !== clip.group && g !== gUp(clip.group) && groupCan(clip.group, g);
       if (webCut(clip)) return webCutRows(clip, g).length > 0;
       return clip.ids.some(function (id) { var m = V.byId[id]; return m && !m.binned && (!clip.cut || (m.group || '') !== g); });
     }
     function pasteItem(g) {   // Paste into group g, greyed when nothing can go there
-      var n = !clip ? 0 : clip.group != null ? 1 : clip.ids.length;
+      var n = !clip ? 0 : clip.group != null ? 1 : clip.cut && clipAway(clip) ? clipIts(clip).length || clip.ids.length : clip.ids.length;
       var name = !clip ? 'Paste' : clip.group != null ? 'Paste folder' : n > 1 ? 'Paste ' + n + ' maps' : 'Paste map';
       return [name, function () { pasteInto(g); }, !pasteCan(g), keyOf('V')];
     }
     function pasteInto(g) {
       var c = clip; g = g || '';
       if (!c || !pasteCan(g)) return;
+      if (clipAway(c)) return pasteAway(c, g);
       if (c.group != null) { clipSet(null); return groupMove(c.group, g, firstInside(g)); }
       var ms = c.ids.map(function (id) { return V.byId[id]; }).filter(function (m) { return m && !m.binned; });
       if (c.cut) { clipSet(null); return cutTo(c, ms, g); }
@@ -1364,11 +1388,15 @@ import Places from '../../places.js';
     // there is one, else keeps its ID. The row and every page in one commit (the outbox's kind move, tabWrite), so a
     // folder's move never stops half way; one step of the list's undo. A site without places.tsv: the pages alone, whose
     // group: both tabs follow
-    var tabNow, tabN;   // set at start (__run14). tabNow: map id -> { pub: its public name or null, at: published:, n: the move, w: when GitHub had it }, over the page as read until a page that new is read
+    var tabNow, tabN;   // set at start (__run14). tabNow: map id -> { pub: its public name or null, at: published:, name, group: where the move changes them, n: the move, w: when GitHub had it }, over the page as read until a page that new is read
     function tabMeta(id, meta) {   // a page's lines with the move under way
       var t = tabNow[id];
       if (t && t.w && (meta.written || '') >= t.w) { delete tabNow[id]; t = null; }
-      return t ? Object.assign({}, meta, { public: t.pub || '', published: t.at || '' }) : meta;
+      if (!t) return meta;
+      var o = Object.assign({}, meta, { public: t.pub || '', published: t.at || '' });
+      if (t.name != null) { if (o.title === o.topic || o.topic === undefined) o.title = t.name; o.topic = t.name; }
+      if (t.group != null) o.group = t.group;
+      return o;
     }
     function tabLetGo(a) { a.pages.forEach(function (p) { if (tabNow[p.id] && tabNow[p.id].n === a.n) delete tabNow[p.id]; delete pubGiven[p.id]; V.pageSent(p.id, null); }); }
     function tabOffs() {   // public names a build may still list, their maps moved to GitHub from this page
@@ -1394,29 +1422,36 @@ import Places from '../../places.js';
       var some = g && its.length < rows.length;   // a folder with maps that stay (those the build makes alone, the example maps): said before, and the folder stays with them
       return [['Move ' + (some ? its.length + ' of ' + rows.length + ' maps ' : !g && rows.length > 1 ? its.length + (its.length > 1 ? ' maps' : ' map') + ' ' : '') + 'to ' + to, function () { tabMove(its, web ? 'github' : 'website', g); }]];
     }
-    function tabAsk(its, g) {   // the one question before anything goes to the website; a folder with no map in it goes unasked
+    function tabAsk(its, g, copy) {   // the one question before anything goes to the website (copy: a copy of each, pasted there); a folder with no map in it goes unasked
       if (!its.length) return Promise.resolve(true);
-      var n = its.length, m = its[0].m, h = idNow(m);
-      var what = g ? 'the ' + (n > 1 ? n + ' maps' : 'map') + ' in this folder' : n > 1 ? 'these ' + n + ' maps' : 'this map';
-      var text = 'Anyone can see and download ' + what + ' on your website' + (n === 1 && (h || !V.mapIds) ? ', at ' + location.origin + location.pathname + '#' + (h ? h.id : pubName0(m) || publicNameFor(m)) + ',' : '') + ' in a minute or two.';
+      var n = its.length, m = its[0].m, h = !copy && idNow(m);
+      var what = copy ? (n > 1 ? 'these ' + n + ' copies' : 'this copy') : g ? 'the ' + (n > 1 ? n + ' maps' : 'map') + ' in this folder' : n > 1 ? 'these ' + n + ' maps' : 'this map';
+      var text = 'Anyone can see and download ' + what + ' on your website' + (n === 1 && !copy && (h || !V.mapIds) ? ', at ' + location.origin + location.pathname + '#' + (h ? h.id : pubName0(m) || publicNameFor(m)) + ',' : '') + ' in a minute or two.';
       its.forEach(function (it) {   // elements hidden under others, found when the map was last edited in this visit (core.js hidPublish)
         var hw = hidPublish(it.m.id); if (!hw) return;
         text += ' ' + (n > 1 ? mapName(it.m) : 'It') + ' has ' + hw.short + '. Readers will not see ' + (hw.places === 1 ? 'it' : 'them') + ', but ' + (hw.places === 1 ? 'it is' : 'they are') + ' in the file and in what the map says.';
       });
-      return ask({ title: 'Move to website', text: text, yes: 'Move to website' });
+      return ask(copy ? { title: 'Paste on website', text: text, yes: 'Paste' } : { title: 'Move to website', text: text, yes: 'Move to website' });
     }
-    function tabMove(its, to, g) {
-      return (to === 'website' ? tabAsk(its, g) : Promise.resolve(true)).then(function (yes) { if (yes) return tabGo(its, to, g); });
+    // the maps its, or folder g with them and all it holds, to the other tab; into: { to: a folder there ('' the top),
+    // before: the map's id or the folder's path there it goes before, null at the end } as pasted or dropped, left out
+    // (the menu): the folder of the same path. Resolves true once moved, nothing where answered no
+    function tabMove(its, to, g, into) {
+      return (to === 'website' ? tabAsk(its, g) : Promise.resolve(true)).then(function (yes) { if (!yes) return; tabGo(its, to, g, into); return true; });
+    }
+    function tabInto(g, into) {   // a folder's path here to its path in the other tab
+      return !into ? function (p) { return p; } : g ? function (p) { return gJoin(into.to, gLeaf(g)) + p.slice(g.length); } : function () { return into.to; };
     }
     function plRow(kind, id, space) { return plc.rows.filter(function (r) { return r.kind === kind && r.id === id && r.space === space; })[0] || null; }
     // the move's actions on places.tsv ([] on a site without it): the folders it needs in the other tab, each map's row
     // there at the end of its folder and gone here, and the folder moved (g) with those inside it gone here when nothing
     // of theirs stays. A map with a row in both tabs (kept by an earlier viewer) is left with one; in a folder moved to
     // the website, the GitHub rows of maps that are in Website already go too, as the list does not show them there
-    function tabActs(its, to, g) {
+    function tabActs(its, to, g, into) {
       if (!placesOn()) return [];
-      var from = to === 'website' ? 'github' : 'website', acts = [], end = [], gone = {}, dated = {}, keep = {}, at = {}, taken = placesTaken(), moved = [];
+      var from = to === 'website' ? 'github' : 'website', acts = [], end = [], gone = {}, dated = {}, keep = {}, at = {}, taken = placesTaken(), moved = [], path = tabInto(g, into), top = g && into ? path(g) : null, first = into && !g && into.before || null;
       its.forEach(function (it) { gone['map ' + it.m.id] = 1; });
+      var same = {};   // the ID a folder keeps, by its path there
       if (g) {
         var t = Places.tree(plc.rows, from), byPath = {};
         Object.keys(t.path).forEach(function (id) { if (t.path[id] != null) byPath[t.path[id]] = id; });
@@ -1431,7 +1466,7 @@ import Places from '../../places.js';
           if (rs.some(function (r) { return !r.deleted && !dated[r.id]; })) return;   // something of it stays, and with it the folder
           if (rs.some(function (r) { return r.deleted !== 'forever'; })) { dated[id] = 1; end.push({ do: 'mark', kind: 'folder', id: id, space: from, deleted: new Date().toISOString().slice(0, 10) }); return; }   // it holds maps in Deleted: there with them, as Delete folder leaves it, back with a Restore
           rs.forEach(function (r) { end.push({ do: 'row', row: Object.assign({}, r, { folder: '' }) }); });   // maps deleted forever that still name it
-          gone['folder ' + id] = 1; keep[p] = id;
+          gone['folder ' + id] = 1; keep[p] = 1; same[path(p)] = id;
           end.push({ do: 'drop', kind: 'folder', id: id, space: from });
         });
       }
@@ -1441,36 +1476,47 @@ import Places from '../../places.js';
         var id = placesFid(p, to);
         if (id === null) {
           var up = folder(gUp(p));
-          id = keep[p] || Places.folderId(taken); taken[id] = 1;
-          acts.push({ do: 'put', kind: 'folder', id: id, space: to, folder: up, before: null, name: gLeaf(p) });
+          id = same[p] || Places.folderId(taken); taken[id] = 1;
+          acts.push({ do: 'put', kind: 'folder', id: id, space: to, folder: up, before: p === top && into.before ? placesFid(into.before, to) : null, name: gLeaf(p) });
         }
         return (at[p] = id);
       };
-      moved.forEach(function (p) { if (keep[p] || dated[placesFid(p, from)]) folder(p); });   // the empty ones too
+      moved.forEach(function (p) { if (keep[p] || dated[placesFid(p, from)]) folder(path(p)); });   // the empty ones too
       its.forEach(function (it) {
         var id = it.m.id, there = plRow('map', id, to);
-        if (!(to === 'website' && there && !there.deleted)) {   // in Website already (published at a commit by an earlier viewer): its place there kept
-          acts.push({ do: 'put', kind: 'map', id: id, space: to, folder: folder(it.g), before: null, name: mapName(it.m) });
+        if (into || !(to === 'website' && there && !there.deleted)) {   // in Website already (published at a commit by an earlier viewer): its place there kept, unless put in one
+          acts.push({ do: 'put', kind: 'map', id: id, space: to, folder: folder(path(it.g)), before: first, name: it.name || mapName(it.m) });
           if (there && there.deleted) acts.push({ do: 'mark', kind: 'map', id: id, space: to, deleted: '' });   // the row of an ID deleted forever and taken again
         }
         if (plRow('map', id, from)) end.push({ do: 'drop', kind: 'map', id: id, space: from });
       });
       return acts.concat(end);
     }
-    function tabGo(its, to, g) {
-      var web = to === 'website', acts = tabActs(its, to, g), names = {}, given = {};
+    function tabGo(its, to, g, into) {
+      var web = to === 'website', path = tabInto(g, into), names = {}, given = {}, called = {}, page = into && !placesOn();   // page: a site without places.tsv, the folder a line of the map's page
+      if (into) its.forEach(function (it) {   // a name taken in the folder it goes into, for its format: "<name> (1)", as within a tab
+        var q = path(it.g), k = q + '\n' + fmtOf(it.m), n = mapName(it.m), v = freeTitle(n, q, fmtOf(it.m), called[k], it.m.id);
+        (called[k] = called[k] || []).push(v); if (v !== n) it.name = v;
+      });
+      var acts = tabActs(its, to, g, into), line = function (v) { return JSON.stringify(bare(v)); };
+      var more = function (it, p, back) {   // the lines beside: the name and the folder where the move changes them, with what the list shows of them
+        var n = back ? mapName(it.m) : it.name, q = back ? it.m.group || '' : path(it.g);
+        if (it.name) { p.spec.follow = true; p.spec.set = Object.assign({ topic: line(n) }, p.spec.set); p.name = n; }
+        if (page) { p.spec.set = Object.assign({ group: line(q) }, p.spec.set); p.group = q; }
+        return p;
+      };
       pubGiven = pubGiven || {}; idGiven = idGiven || {};
       var fwd = its.map(function (it) {
         var m = it.m, name = pubName0(m) || (web ? publicNameFor(m) : ''), set = { public: JSON.stringify(name), published: JSON.stringify('live') };
         names[m.id] = name;
-        if (!web) return { id: m.id, spec: { drop: ['public', 'published'] }, pub: null, at: '', was: name };
+        if (!web) return more(it, { id: m.id, spec: { drop: ['public', 'published'] }, pub: null, at: '', was: name });
         pubGiven[m.id] = name;   // taken for the maps after it
         if (V.mapIds && !idNow(m)) { var id = mapIdNew(given); given[id] = 1; idGiven[m.id] = { id: id, v: 0, vs: '' }; set['map-id'] = JSON.stringify(id); }
-        return { id: m.id, spec: { set: set, drop: ['map-id-trial'] }, pub: name, at: 'live' };
+        return more(it, { id: m.id, spec: { set: set, drop: ['map-id-trial'] }, pub: name, at: 'live' });
       });
       var back = its.map(function (it) {
         var m = it.m, was = m.publishedAt || (liveNow[m.id] ? 'live' : '');
-        return was ? { id: m.id, spec: { set: { public: JSON.stringify(names[m.id]), published: JSON.stringify(was) } }, pub: names[m.id], at: was } : { id: m.id, spec: { drop: ['public', 'published'] }, pub: null, at: '', was: names[m.id] };
+        return more(it, was ? { id: m.id, spec: { set: { public: JSON.stringify(names[m.id]), published: JSON.stringify(was) } }, pub: names[m.id], at: was } : { id: m.id, spec: { drop: ['public', 'published'] }, pub: null, at: '', was: names[m.id] }, true);
       });
       var what = g ? 'folder ' + g : its.map(function (it) { return it.m.id; }).join(', '), e;
       var say = function (there) { return 'Moved to ' + (there ? 'the website' : 'GitHub') + ' in the viewer: ' + what; };
@@ -1490,7 +1536,7 @@ import Places from '../../places.js';
       var a = { acts: acts, pages: pages, message: message, n: tabN }, to = {}, sites = {};
       if (V.publicVersions || V.byId) Object.keys(V.byId).forEach(function (id) { var w = siteWork(V.byId[id]); if (w) sites[w.id] = id; });
       pages.forEach(function (p) {
-        tabNow[p.id] = { pub: p.pub, at: p.at, was: p.was, n: a.n }; delete liveNow[p.id];
+        tabNow[p.id] = { pub: p.pub, at: p.at, was: p.was, name: p.name, group: p.group, n: a.n }; delete liveNow[p.id];
         if (p.pub) pubGiven[p.id] = p.pub; else { delete pubGiven[p.id]; if (sites[p.id]) to[sites[p.id]] = p.id; }
         V.pageSent(p.id, '');
       });
@@ -1763,7 +1809,10 @@ import Places from '../../places.js';
       var wk = webOk(m), w = wk || webBare(m); if (!w || !canCopy(w)) return Promise.resolve();
       var away = into != null && (into || '') !== (m.group || '');
       var seen = wk && isLive(wk) ? function () { return textNow(wk); } : function () { return textNow(m); };
-      return copyOf(webOn() ? Object.assign({}, w, { group: m.group || '' }) : w, seen, 'Copy of ' + mapName(m), false, null, away ? into || '' : null, webOn()).then(function (r) {
+      return webMade(webOn() ? Object.assign({}, w, { group: m.group || '' }) : w, seen, 'Copy of ' + mapName(m), away ? into || '' : null);
+    }
+    function webMade(m, text, name, into) {   // a copy of m made in Website: public at once, following its file
+      return copyOf(m, text, name, false, null, into, webOn()).then(function (r) {
         var sid = r.site; if (!sid) return;
         var name = publicNameFor({ id: sid, topic: r.title, title: r.title });
         pubGiven = pubGiven || {}; pubGiven[sid] = name; liveNow[sid] = 1;

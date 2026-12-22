@@ -12,6 +12,10 @@
 //   5. The commit refused once (another write came first): written again. Refused for good: the list as before, said.
 //   6. No Publish, Unpublish or Publish this version in any menu; no Move item on a map the build makes alone; the hidden
 //      Tests rows never touched.
+//   7. Cut and Paste across the tabs: two maps pasted on a Website folder ask once (no: still cut), one commit, in their
+//      order at its end; a Website map pasted in GitHub asks nothing; a folder goes into the folder it is pasted on with
+//      its ID; a name taken there becomes "<name> (1)", undone too. Copy and Paste across makes a map of its own, its own
+//      ID, public in Website (asked), private in GitHub (not asked), the original where it was.
 //   node tests/tab-moves.js [base address] [--local]
 var settle = require('./lib/settle.js'), clip = require('./lib/clip.js'), PL = require('../places.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
@@ -28,7 +32,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
 // tm-a, tm-b, tm-c, tm-d in GitHub (a, b, c in Alpha, d in Alpha/Inner), tm-w1 and tm-w2 in Website (Alpha there), tm-w1
 // with a row in GitHub's Alpha too, as an earlier viewer kept it
 var IDS = { 'tm-a': 'tma2d0', 'tm-b': 'tmb2d0', 'tm-c': 'tmc2d0', 'tm-d': 'tmd2d0', 'tm-w1': 'tmw1d0', 'tm-w2': 'tmw2d0' }, NAME = function (id) { return 'Move ' + id.slice(3).toUpperCase(); };
-var LIVE = ['tm-w1', 'tm-w2'], GA = 'ga2d00', GI = 'gb2d00', GE = 'gc2d00', GZ = 'gz2d00', WA = 'wa2d00';
+var LIVE = ['tm-w1', 'tm-w2'], GA = 'ga2d00', GI = 'gb2d00', GE = 'gc2d00', GZ = 'gz2d00', WA = 'wa2d00', WB = 'wb2d00';
 (async function () {
   var b = await chromium.launch(), errs = [], bad = 0, mod = process.platform === 'darwin' ? 'Meta' : 'Control', asked = [], answer = true;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more !== undefined && !v ? '  ' + (typeof more === 'string' ? more : JSON.stringify(more)) : '')); };
@@ -47,7 +51,7 @@ var LIVE = ['tm-w1', 'tm-w2'], GA = 'ga2d00', GI = 'gb2d00', GE = 'gc2d00', GZ =
       row('folder', GA, 'github', '', 1, 'Alpha'), row('map', 'tm-a', 'github', GA, 1, 'A'), row('map', 'tm-w1', 'github', GA, 2, 'W1'), row('map', 'tm-b', 'github', GA, 3, 'B'), row('map', 'tm-c', 'github', GA, 4, 'C'),
       row('folder', GI, 'github', GA, 1, 'Inner'), row('map', 'tm-d', 'github', GI, 1, 'D'), row('folder', GE, 'github', GA, 2, 'Empty'), row('folder', GZ, 'github', '', 2, 'Zeta'),
       row('folder', WA, 'website', '', 1, 'Alpha'), row('map', 'tm-w2', 'website', WA, 1, 'W2'), row('map', 'tm-w1', 'website', WA, 2, 'W1'),
-      row('folder', 'gt2d00', 'github', '', 3, 'Tests'), row('map', 'test-srebp-sbgn', 'github', 'gt2d00', 1, 'Hidden'), row('folder', 'wt2d00', 'website', '', 3, 'Tests'), row('map', 'test-srebp-sbgn', 'website', 'wt2d00', 1, 'Hidden')]);
+      row('folder', WB, 'website', '', 2, 'Web only'), row('folder', 'gt2d00', 'github', '', 3, 'Tests'), row('map', 'test-srebp-sbgn', 'github', 'gt2d00', 1, 'Hidden'), row('folder', 'wt2d00', 'website', '', 3, 'Tests'), row('map', 'test-srebp-sbgn', 'website', 'wt2d00', 1, 'Hidden')]);
     commit('start');
   };
   start();
@@ -215,6 +219,53 @@ var LIVE = ['tm-w1', 'tm-w2'], GA = 'ga2d00', GI = 'gb2d00', GE = 'gc2d00', GZ =
   var said = await require('./lib/messages.js').status(page);
   ok('5. refused for good: nothing written, the list as before, said', !D.trees.length && bare() === was && (await drawn('Alpha')) === 'tm-a,tm-b,tm-c' && /Not moved \(/.test(said), said + ' ' + await drawn('Alpha'));
   D.refuse = 0;
+
+  // 7. Cut and Paste across the tabs
+  await load(IDS['tm-a']); was = bare();
+  await page.click(R('tm-b')); await settle(page, 1500);
+  await page.click(R('tm-c'), { modifiers: [mod] }); await settle(page, 300);
+  ok('7. Cut 2 maps in GitHub', await choose(R('tm-b'), 'Cut 2 maps'));
+  await toTab('site'); asked = []; answer = false;
+  ok('7. Paste 2 maps offered on a Website folder', await choose(H('Web only'), 'Paste 2 maps'));
+  ok('7. asked once; answered no: nothing moved', asked.length === 1 && /these 2 maps on your website in a minute/.test(asked[0]) && bare() === was, asked);
+  answer = true; asked = [];
+  ok('7. still cut: pasted again', await choose(H('Web only'), 'Paste 2 maps'));
+  ok('7. one commit, both at its end in their order', D.trees.length === 1 && at('tm-b') === 'website:' + WB && at('tm-c') === 'website:' + WB && rows('tm-b')[0].position < rows('tm-c')[0].position, D.files['places.tsv']);
+  ok('7. shown there at once', (await tab()) === 'site' && (await drawn('Web only')) === line('tm-b', 'public') + ',' + line('tm-c', 'public'), await drawn('Web only'));
+  await undo();
+  ok('7. one Cmd+Z: both back in GitHub', bare() === was, D.files['places.tsv']);
+  asked = [];
+  ok('7. Cut in Website', await choose(R('tm-w2-pub'), 'Cut'));
+  await toTab('mine');
+  ok('7. pasted on Zeta in GitHub, nothing asked', (await choose(H('Zeta'), 'Paste map')) && !asked.length && at('tm-w2') === 'github:' + GZ && line('tm-w2', 'public') === null, at('tm-w2'));
+  await undo();
+  ok('7. Cmd+Z', bare() === was, D.files['places.tsv']);
+  ok('7. Cut on a folder', await choose(H('Alpha/Inner'), 'Cut'));
+  await toTab('site'); asked = [];
+  ok('7. Paste folder on Web only', await choose(H('Web only'), 'Paste folder'));
+  ok('7. the folder in it with its ID, its map too', asked.length === 1 && at(GI) === 'website:' + WB && at('tm-d') === 'website:' + GI && (await drawn('Web only/Inner')) === line('tm-d', 'public'), at(GI) + ' ' + at('tm-d') + ' ' + await drawn('Web only/Inner'));
+  await undo();
+  ok('7. Cmd+Z: the folder back', bare() === was, D.files['places.tsv']);
+  await toTab('mine');
+  ok('7. Copy in GitHub', await choose(R('tm-a'), 'Copy'));
+  await toTab('site'); asked = [];
+  var had = Object.keys(D.files);
+  ok('7. pasted on Web only', await choose(H('Web only'), 'Paste map')); await settle(page, 6000);
+  var made = Object.keys(D.files).filter(function (f) { return had.indexOf(f) < 0 && /\.md$/.test(f); }).map(function (f) { return f.slice(5, -3); });
+  ok('7. asked once, of the copy', asked.length === 1 && asked[0] === 'Anyone can see and download this copy on your website in a minute or two.', asked);
+  ok('7. a map of its own in Website, public, its own ID', made.length === 1 && at(made[0]) === 'website:' + WB && line(made[0], 'published') === 'live' && line(made[0], 'topic') === NAME('tm-a') && !!line(made[0], 'map-id') && line(made[0], 'map-id') !== IDS['tm-a'], made[0] && D.files['maps/' + made[0] + '.md'] + at(made[0]));
+  ok('7. the original where it was', at('tm-a') === 'github:' + GA && line('tm-a', 'public') === null);
+  await toTab('mine');
+  ok('7. A cut, pasted where its name is taken', (await choose(R('tm-a'), 'Cut')) && (await toTab('site'), await choose(H('Web only'), 'Paste map')));
+  ok('7. named Move A (1)', line('tm-a', 'topic') === 'Move A (1)' && line('tm-a', 'title') === 'Move A (1)' && at('tm-a') === 'website:' + WB, D.files['maps/tm-a.md']);
+  await undo();
+  ok('7. Cmd+Z: its name and place back', line('tm-a', 'topic') === 'Move A' && line('tm-a', 'title') === 'Move A' && at('tm-a') === 'github:' + GA, D.files['maps/tm-a.md']);
+  had = Object.keys(D.files); asked = [];
+  ok('7. Copy in Website', await choose(R('tm-w2-pub'), 'Copy'));
+  await toTab('mine');
+  ok('7. pasted on Zeta in GitHub', await choose(H('Zeta'), 'Paste map')); await settle(page, 6000);
+  made = Object.keys(D.files).filter(function (f) { return had.indexOf(f) < 0 && /\.md$/.test(f); }).map(function (f) { return f.slice(5, -3); });
+  ok('7. private, nothing asked, the original on the website', made.length === 1 && !asked.length && at(made[0]) === 'github:' + GZ && line(made[0], 'public') === null && at('tm-w2') === 'website:' + WA, made[0] && D.files['maps/' + made[0] + '.md'] + at(made[0]));
 
   // 6. what has no move
   await toTab('site');

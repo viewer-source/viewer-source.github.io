@@ -9,9 +9,9 @@
 //   8. No maps yet (an empty folder's row): its right-click holds Copy link, as its heading's.
 //   7. Website tab, the public version and the outside file selected (a click, a Cmd+click): the menu says Delete 2 maps;
 //      Cmd+Delete dates both working maps' rows; Cmd+Z clears both.
-//   5. A cut pastes only in the tab it was taken in: a GitHub cut, Paste on a Website heading greyed and Cmd+V there writes
-//      nothing; a Website cut, Paste on a GitHub heading greyed; pasted in Website its website row moves, its GitHub row
-//      stays; Cmd+Z takes it back.
+//   5. A cut pasted in the tab it was taken in: a GitHub cut has Paste on a Website heading (the move there:
+//      tests/tab-moves.js) and nothing is written until it is chosen; a Website cut pasted in Website: its website row
+//      moves, its GitHub row (an earlier viewer's file) stays; Cmd+Z takes it back.
 //   9. Make a copy: in GitHub on the GraphML map, a page Copy of List GM and its github row right under the original; in
 //      Website on the public version, the outside file, the CaSQ model and the SBGN-ML copy, each a page Copy of <name>,
 //      public and following its map (published: live), its website row right under the original's and no github row
@@ -243,15 +243,10 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   var t5 = D.files['places.tsv'];
   ok('5. Cut on a GitHub row', (await clip.cut(page, R(GM))) === true);
   await toTab('site');
-  ok('5. the GitHub cut: Paste on a Website heading greyed', (await clip.paste(page, 'Second')) === 'off');
-  await page.click(R(OUT) + ' .m2-name'); await settle(page, 1500); await esc();
-  await page.keyboard.press(mod + '+v'); await settle(page, 2500);
-  ok('5. the GitHub cut: Cmd+V in Website writes nothing', D.files['places.tsv'] === t5);
+  var pasteOn = async function (g) { await clip.menuOn(page, g); var r = await page.$$eval('.m2-cx[role="menu"] > button', function (l) { return l.some(function (x) { return /^Paste/.test(x.textContent) && !x.disabled && !x.classList.contains('m2-cx-dim'); }); }); await esc(); return r; };
+  ok('5. the GitHub cut: Paste offered on a Website heading', await pasteOn('Second'));
   ok('5. Cut on a Website row', (await clip.cut(page, R(OUT))) === true);
-  await toTab('mine');
-  ok('5. the Website cut: Paste on a GitHub heading greyed', (await clip.paste(page, 'Other')) === 'off');
-  ok('5. the GitHub tab untouched', D.files['places.tsv'] === t5);
-  await toTab('site');
+  ok('5. nothing written before a Paste is chosen', D.files['places.tsv'] === t5);
   ok('5. the Website cut pasted on a Website heading', (await clip.paste(page, 'Folder A', 4000)) === true);
   ok('5. its website row moved, its GitHub row kept', W(OUT).folder === WA && G(OUT).folder === FB, at(W(OUT)) + ' ' + at(G(OUT)));
   await undo();

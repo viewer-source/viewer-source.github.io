@@ -12412,7 +12412,9 @@
         renameGroup(null, hg);
       }]);
       gi.push(["Cut", function() {
-        clipSet({ cut: true, group: hg, rows: [], web: webTab() });
+        clipSet({ cut: true, group: hg, rows: [], web: webTab(), held: tabFolderRows(hg).map(function(m2) {
+          return m2.id;
+        }) });
       }]);
       if (clip) gi.push(pasteItem(hg));
       if (folderCopyCan(hg)) gi.push(["Make a copy", function() {
@@ -12551,8 +12553,56 @@
     }, false, keyOf("C")]);
     return out;
   }
+  function clipAway(c) {
+    return !!c.web !== webTab() && !tabsOff();
+  }
+  function clipIts(c) {
+    return tabMovable((c.group != null ? c.held : c.rows).map(function(id) {
+      return V.byId[id];
+    }).filter(function(m) {
+      return m && (c.group == null || gIn(m.group || "", c.group));
+    }), !!c.web);
+  }
+  function awayCan(c, g) {
+    if (!(repo() && token() && siteRepo()) || V.oneRepo || V.publishAll || ownGroup2(g || "")) return false;
+    if (!c.cut) return c.ids.some(function(id) {
+      var m = V.byId[id];
+      return m && !m.binned && canCopy(m);
+    });
+    return clipIts(c).length > 0 || c.group != null && !c.held.length && placesOn() && !!placesFid(c.group, c.web ? "website" : "github");
+  }
+  function pasteAway(c, g) {
+    if (c.cut) return tabMove(clipIts(c), c.web ? "github" : "website", c.group != null ? c.group : "", { to: g, before: null }).then(function(yes) {
+      if (yes && clip === c) clipSet(null);
+    });
+    var ms = c.ids.map(function(id) {
+      return V.byId[id];
+    }).filter(function(m) {
+      return m && !m.binned && canCopy(m);
+    }), name2 = function(m) {
+      return ((m.group || "") === g ? "Copy of " : "") + mapName(m);
+    };
+    return (c.web ? Promise.resolve(true) : tabAsk(ms.map(function(m) {
+      return { m };
+    }), "", true)).then(function(yes) {
+      if (!yes) return;
+      if (naming) naming(true);
+      return listMade(function() {
+        return ms.reduce(function(p, m) {
+          return p.then(function() {
+            return c.web ? copyOf(m, null, name2(m), false, null, g) : webMade(m, function() {
+              return textNow(m);
+            }, name2(m), g);
+          });
+        }, Promise.resolve()).catch(function(e) {
+          warn("No copy made (" + (e && e.message ? e.message : e) + ").");
+        });
+      });
+    });
+  }
   function pasteCan(g) {
-    if (!clip || !!clip.web !== webTab()) return false;
+    if (!clip) return false;
+    if (clipAway(clip)) return awayCan(clip, g);
     if (clip.group != null) return knownGroup(clip.group) && g !== clip.group && g !== gUp(clip.group) && groupCan(clip.group, g);
     if (webCut(clip)) return webCutRows(clip, g).length > 0;
     return clip.ids.some(function(id) {
@@ -12561,7 +12611,7 @@
     });
   }
   function pasteItem(g) {
-    var n = !clip ? 0 : clip.group != null ? 1 : clip.ids.length;
+    var n = !clip ? 0 : clip.group != null ? 1 : clip.cut && clipAway(clip) ? clipIts(clip).length || clip.ids.length : clip.ids.length;
     var name2 = !clip ? "Paste" : clip.group != null ? "Paste folder" : n > 1 ? "Paste " + n + " maps" : "Paste map";
     return [name2, function() {
       pasteInto(g);
@@ -12571,6 +12621,7 @@
     var c = clip;
     g = g || "";
     if (!c || !pasteCan(g)) return;
+    if (clipAway(c)) return pasteAway(c, g);
     if (c.group != null) {
       clipSet(null);
       return groupMove(c.group, g, firstInside(g));
@@ -13751,7 +13802,14 @@
       delete tabNow[id];
       t = null;
     }
-    return t ? Object.assign({}, meta, { public: t.pub || "", published: t.at || "" }) : meta;
+    if (!t) return meta;
+    var o = Object.assign({}, meta, { public: t.pub || "", published: t.at || "" });
+    if (t.name != null) {
+      if (o.title === o.topic || o.topic === void 0) o.title = t.name;
+      o.topic = t.name;
+    }
+    if (t.group != null) o.group = t.group;
+    return o;
   }
   function tabLetGo(a) {
     a.pages.forEach(function(p) {
@@ -13798,34 +13856,46 @@
       tabMove(its, web ? "github" : "website", g);
     }]];
   }
-  function tabAsk(its, g) {
+  function tabAsk(its, g, copy) {
     if (!its.length) return Promise.resolve(true);
-    var n = its.length, m = its[0].m, h = idNow(m);
-    var what = g ? "the " + (n > 1 ? n + " maps" : "map") + " in this folder" : n > 1 ? "these " + n + " maps" : "this map";
-    var text = "Anyone can see and download " + what + " on your website" + (n === 1 && (h || !V.mapIds) ? ", at " + location.origin + location.pathname + "#" + (h ? h.id : pubName0(m) || publicNameFor(m)) + "," : "") + " in a minute or two.";
+    var n = its.length, m = its[0].m, h = !copy && idNow(m);
+    var what = copy ? n > 1 ? "these " + n + " copies" : "this copy" : g ? "the " + (n > 1 ? n + " maps" : "map") + " in this folder" : n > 1 ? "these " + n + " maps" : "this map";
+    var text = "Anyone can see and download " + what + " on your website" + (n === 1 && !copy && (h || !V.mapIds) ? ", at " + location.origin + location.pathname + "#" + (h ? h.id : pubName0(m) || publicNameFor(m)) + "," : "") + " in a minute or two.";
     its.forEach(function(it) {
       var hw = hidPublish(it.m.id);
       if (!hw) return;
       text += " " + (n > 1 ? mapName(it.m) : "It") + " has " + hw.short + ". Readers will not see " + (hw.places === 1 ? "it" : "them") + ", but " + (hw.places === 1 ? "it is" : "they are") + " in the file and in what the map says.";
     });
-    return ask({ title: "Move to website", text, yes: "Move to website" });
+    return ask(copy ? { title: "Paste on website", text, yes: "Paste" } : { title: "Move to website", text, yes: "Move to website" });
   }
-  function tabMove(its, to, g) {
+  function tabMove(its, to, g, into) {
     return (to === "website" ? tabAsk(its, g) : Promise.resolve(true)).then(function(yes) {
-      if (yes) return tabGo(its, to, g);
+      if (!yes) return;
+      tabGo(its, to, g, into);
+      return true;
     });
+  }
+  function tabInto(g, into) {
+    return !into ? function(p) {
+      return p;
+    } : g ? function(p) {
+      return gJoin(into.to, gLeaf(g)) + p.slice(g.length);
+    } : function() {
+      return into.to;
+    };
   }
   function plRow(kind, id, space) {
     return plc.rows.filter(function(r) {
       return r.kind === kind && r.id === id && r.space === space;
     })[0] || null;
   }
-  function tabActs(its, to, g) {
+  function tabActs(its, to, g, into) {
     if (!placesOn()) return [];
-    var from = to === "website" ? "github" : "website", acts = [], end = [], gone = {}, dated = {}, keep3 = {}, at2 = {}, taken2 = placesTaken(), moved = [];
+    var from = to === "website" ? "github" : "website", acts = [], end = [], gone = {}, dated = {}, keep3 = {}, at2 = {}, taken2 = placesTaken(), moved = [], path = tabInto(g, into), top = g && into ? path(g) : null, first = into && !g && into.before || null;
     its.forEach(function(it) {
       gone["map " + it.m.id] = 1;
     });
+    var same2 = {};
     if (g) {
       var t = import_places.default.tree(plc.rows, from), byPath = {};
       Object.keys(t.path).forEach(function(id) {
@@ -13858,7 +13928,8 @@
           end.push({ do: "row", row: Object.assign({}, r, { folder: "" }) });
         });
         gone["folder " + id] = 1;
-        keep3[p] = id;
+        keep3[p] = 1;
+        same2[path(p)] = id;
         end.push({ do: "drop", kind: "folder", id, space: from });
       });
     }
@@ -13868,33 +13939,54 @@
       var id = placesFid(p, to);
       if (id === null) {
         var up2 = folder2(gUp(p));
-        id = keep3[p] || import_places.default.folderId(taken2);
+        id = same2[p] || import_places.default.folderId(taken2);
         taken2[id] = 1;
-        acts.push({ do: "put", kind: "folder", id, space: to, folder: up2, before: null, name: gLeaf(p) });
+        acts.push({ do: "put", kind: "folder", id, space: to, folder: up2, before: p === top && into.before ? placesFid(into.before, to) : null, name: gLeaf(p) });
       }
       return at2[p] = id;
     };
     moved.forEach(function(p) {
-      if (keep3[p] || dated[placesFid(p, from)]) folder2(p);
+      if (keep3[p] || dated[placesFid(p, from)]) folder2(path(p));
     });
     its.forEach(function(it) {
       var id = it.m.id, there = plRow("map", id, to);
-      if (!(to === "website" && there && !there.deleted)) {
-        acts.push({ do: "put", kind: "map", id, space: to, folder: folder2(it.g), before: null, name: mapName(it.m) });
+      if (into || !(to === "website" && there && !there.deleted)) {
+        acts.push({ do: "put", kind: "map", id, space: to, folder: folder2(path(it.g)), before: first, name: it.name || mapName(it.m) });
         if (there && there.deleted) acts.push({ do: "mark", kind: "map", id, space: to, deleted: "" });
       }
       if (plRow("map", id, from)) end.push({ do: "drop", kind: "map", id, space: from });
     });
     return acts.concat(end);
   }
-  function tabGo(its, to, g) {
-    var web = to === "website", acts = tabActs(its, to, g), names = {}, given = {};
+  function tabGo(its, to, g, into) {
+    var web = to === "website", path = tabInto(g, into), names = {}, given = {}, called = {}, page = into && !placesOn();
+    if (into) its.forEach(function(it) {
+      var q = path(it.g), k = q + "\n" + fmtOf(it.m), n = mapName(it.m), v = freeTitle(n, q, fmtOf(it.m), called[k], it.m.id);
+      (called[k] = called[k] || []).push(v);
+      if (v !== n) it.name = v;
+    });
+    var acts = tabActs(its, to, g, into), line2 = function(v) {
+      return JSON.stringify(bare(v));
+    };
+    var more = function(it, p, back3) {
+      var n = back3 ? mapName(it.m) : it.name, q = back3 ? it.m.group || "" : path(it.g);
+      if (it.name) {
+        p.spec.follow = true;
+        p.spec.set = Object.assign({ topic: line2(n) }, p.spec.set);
+        p.name = n;
+      }
+      if (page) {
+        p.spec.set = Object.assign({ group: line2(q) }, p.spec.set);
+        p.group = q;
+      }
+      return p;
+    };
     pubGiven = pubGiven || {};
     idGiven = idGiven || {};
     var fwd = its.map(function(it) {
       var m = it.m, name2 = pubName0(m) || (web ? publicNameFor(m) : ""), set = { public: JSON.stringify(name2), published: JSON.stringify("live") };
       names[m.id] = name2;
-      if (!web) return { id: m.id, spec: { drop: ["public", "published"] }, pub: null, at: "", was: name2 };
+      if (!web) return more(it, { id: m.id, spec: { drop: ["public", "published"] }, pub: null, at: "", was: name2 });
       pubGiven[m.id] = name2;
       if (V.mapIds && !idNow(m)) {
         var id = mapIdNew(given);
@@ -13902,11 +13994,11 @@
         idGiven[m.id] = { id, v: 0, vs: "" };
         set["map-id"] = JSON.stringify(id);
       }
-      return { id: m.id, spec: { set, drop: ["map-id-trial"] }, pub: name2, at: "live" };
+      return more(it, { id: m.id, spec: { set, drop: ["map-id-trial"] }, pub: name2, at: "live" });
     });
     var back2 = its.map(function(it) {
       var m = it.m, was = m.publishedAt || (liveNow[m.id] ? "live" : "");
-      return was ? { id: m.id, spec: { set: { public: JSON.stringify(names[m.id]), published: JSON.stringify(was) } }, pub: names[m.id], at: was } : { id: m.id, spec: { drop: ["public", "published"] }, pub: null, at: "", was: names[m.id] };
+      return more(it, was ? { id: m.id, spec: { set: { public: JSON.stringify(names[m.id]), published: JSON.stringify(was) } }, pub: names[m.id], at: was } : { id: m.id, spec: { drop: ["public", "published"] }, pub: null, at: "", was: names[m.id] }, true);
     });
     var what = g ? "folder " + g : its.map(function(it) {
       return it.m.id;
@@ -13960,7 +14052,7 @@
       if (w) sites[w.id] = id;
     });
     pages.forEach(function(p) {
-      tabNow[p.id] = { pub: p.pub, at: p.at, was: p.was, n: a.n };
+      tabNow[p.id] = { pub: p.pub, at: p.at, was: p.was, name: p.name, group: p.group, n: a.n };
       delete liveNow[p.id];
       if (p.pub) pubGiven[p.id] = p.pub;
       else {
@@ -14429,15 +14521,18 @@
     } : function() {
       return textNow(m);
     };
-    return copyOf(webOn() ? Object.assign({}, w, { group: m.group || "" }) : w, seen2, "Copy of " + mapName(m), false, null, away2 ? into || "" : null, webOn()).then(function(r) {
+    return webMade(webOn() ? Object.assign({}, w, { group: m.group || "" }) : w, seen2, "Copy of " + mapName(m), away2 ? into || "" : null);
+  }
+  function webMade(m, text, name2, into) {
+    return copyOf(m, text, name2, false, null, into, webOn()).then(function(r) {
       var sid = r.site;
       if (!sid) return;
-      var name2 = publicNameFor({ id: sid, topic: r.title, title: r.title });
+      var name3 = publicNameFor({ id: sid, topic: r.title, title: r.title });
       pubGiven = pubGiven || {};
-      pubGiven[sid] = name2;
+      pubGiven[sid] = name3;
       liveNow[sid] = 1;
       V.refreshMine();
-      return siteFront(sid, { set: { public: JSON.stringify(name2), published: JSON.stringify("live") } }, "Map copied on the website in the viewer").then(function() {
+      return siteFront(sid, { set: { public: JSON.stringify(name3), published: JSON.stringify("live") } }, "Map copied on the website in the viewer").then(function() {
         privSoon();
         if (!privRun) privRead();
       }).catch(function(e) {
