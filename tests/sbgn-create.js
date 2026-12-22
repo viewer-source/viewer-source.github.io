@@ -144,11 +144,13 @@ made.forEach(function (m, i) {
   else {
     var want = d3(draw(c2));
     var M = se.follow(m.s2, m.g2, opt), gf = Object.keys(M).length ? se.setPropsAll(m.g2, M, opt) : m.g2;   // as the editor follows the file written (sbgn.js sbKind)
-    if (se.isAf(m.s2) !== se.isAf(m.s)) gf = se.graphml(m.s2, gf, opt);   // a change turned the file's language (an Activity Flow map given a state variable): the editor makes its GraphML again from it (sbKind)
+    if (se.afShape(m.s2) !== se.afShape(m.s)) gf = se.graphml(m.s2, gf, opt);   // a change turned the file's language (an Activity Flow map given a state variable): the editor makes its GraphML again from it (sbKind)
     gf = se.iconsBack(gf, m.s2, opt);   // the state variables and units at the size the file written gives them, as the editor takes them after a change to them (sbgn.js iconsSettle)
     if (d3(draw(gf)) !== want) why.push('the editor\'s drawing differs from the reader\'s of the file written');
-    var re = se.graphml(m.s2, m.g, opt);
-    if (d3(draw(re)) !== want) why.push('graphml(s2, base) is drawn differently');
+    // over the old base, as the editor reopens s2 fresh: a map with circles is drawn with its circle record (true arcs),
+    // which the reader alone does not draw (its lines' points, within 0.1), so it is held to the editor's reopening
+    var re = se.graphml(m.s2, m.g, opt), circ = /<(\w+:)?circle\s/.test(m.s2);
+    if (d3(draw(re)) !== (circ ? d3(draw(se.graphml(m.s2, c2, opt))) : want)) why.push('graphml(s2, base) is drawn differently');
     if (se.write(m.s2, c2, opt) !== m.s2) why.push('write(s2, conv(s2)) is not s2');
   }
   if (m.s2.indexOf('id="made1"') < 0 || m.s2.indexOf('value="P" variable="S12"') < 0 || m.s2.indexOf('text="Made one"') < 0) why.push('made1 not written as made');

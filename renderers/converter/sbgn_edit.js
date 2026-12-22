@@ -827,7 +827,9 @@
   }
   function follow(t, gtext, opt) {   // the GraphML properties that differ from the file written: { id: { name: value or null } }
     var ch = choicesQuick(t);
-    if (ch.association === false && ch.clones === false) return {};
+    // a file with neither written: nothing to follow, unless the GraphML still marks some (a copy's last other copy
+    // deleted or renamed away: the file written loses its marker, the drawing follows)
+    if (ch.association === false && ch.clones === false && gtext.indexOf('SBGN clone') < 0 && gtext.indexOf('SBGN class') < 0) return {};
     var S = sbgn(t, opt), G = gml(gtext, opt), M = {}, col = choicesOf(S, t).colour, prop = function (id, name) { var d = propEl(G, id, name); return d ? ownText(d).trim() : ''; };
     Object.keys(S.glyph).forEach(function (id) {
       if (!G.node[id]) return;
@@ -3573,7 +3575,11 @@
     var info = '\n' + i0 + '  <renderInformation xmlns="' + R + '" id="renderInformation">\n' + i0 + '    <listOfColorDefinitions>' + colours + '\n' + i0 + '    </listOfColorDefinitions>\n' +
       i0 + '    <listOfStyles>' + styles + '\n' + i0 + '    </listOfStyles>\n' + i0 + '  </renderInformation>';
     var ext = kids(mapEl, 'extension')[0], imgs = ext && kids(ext).filter(imgInfo)[0];
-    if (imgs) { var ls0 = T.t.lastIndexOf('\n', T.at.get(imgs)[0] - 1); T.ed.push([ls0, ls0, info]); return; }   // before the images' render information: a tool reading the first finds the colours
+    if (imgs) {   // before the images' render information: a tool reading the first finds the colours
+      var a0 = T.at.get(imgs)[0], ls0 = T.t.lastIndexOf('\n', a0 - 1);
+      if (/\S/.test(T.t.slice(ls0 + 1, a0))) ls0 = a0;   // not on a line of its own (a file written on one line): right before it, never before the line's start (the map's)
+      T.ed.push([ls0, ls0, info]); return;
+    }
     if (ext) { into(ext, info); return; }
     var block = '\n' + i0 + '<' + pre + 'extension>' + info + '\n' + i0 + '</' + pre + 'extension>';
     if (T.at.get(mapEl)[2]) return block;   // an empty <map/>: write() puts it in with the glyphs made
@@ -4431,6 +4437,10 @@
     }
     return kindOf(cls, arcs, isAf(t), deco);
   }
+  // the file in Activity Flow's form, from its text alone: it says so, or holds an activity or a perturbation (a hybrid
+  // file's activities turned to entities by toPd change it, its language staying hybrid): the editor's GraphML is made
+  // again from the file whenever this changes
+  function afShape(t) { return isAf(t) || /\sclass\s*=\s*["'](?:biological activity|perturbation)["']/.test(t || ''); }
   function isAf(t) {   // the file says Activity Flow
     var m = (t || '').slice(0, 3000).match(/<(\w+:)?map\b[^>]*>/);
     return !!m && (/\blanguage=["']activity flow["']/.test(m[0]) || /\bversion=["'][^"']*sbgn\.af\./.test(m[0]));
@@ -5778,7 +5788,7 @@
   var api = { imagesOf: imagesOf, iconId: iconId, graphmlBackground: graphmlBackground, backgroundIn: backgroundIn, setImage: setImage, iconsBack: iconsBack, iconsFrom: iconsFrom, newIconSize: newIconSize, tipOf: tipOf, outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadLive: beadLive, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, clipCircles: clipCircles, pasteCircles: pasteCircles, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, iconProps: iconProps, iconPropsOf: iconPropsOf, standardSizes: standardSizes, actUnitBoxes: actUnitBoxes, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
-              activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
+              activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, afShape: afShape, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,
               countOf: countOf, countsOf: countsOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesState: sitesState, siteOf: siteOf, sitesOut: sitesOut, graphmlSites: graphmlSites, graphmlSitesState: graphmlSitesState, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
   // the changes that add, change or take away state variables, then every state variable at the map's width (svFit):

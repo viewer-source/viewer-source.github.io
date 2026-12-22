@@ -239,7 +239,7 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
       var s = src();
       sbK.text = shared.text; sbK.key = shared.text.replace(GEO, '');
       sbK.bad = !(shared.sbLast && shared.sbLast[0] === shared.text && shared.sbLast[2] === shared.sb);
-      if (!sbK.bad) { sbK.kind = edOf(s).mapKind(s); sbK.af = edOf(s).isAf(s); }
+      if (!sbK.bad) { sbK.kind = edOf(s).mapKind(s); sbK.af = (edOf(s).afShape || edOf(s).isAf)(s); }   // its form: a hybrid file's activities turned to entities change it too
     }
     var folMemo;   // [file, GraphML] last followed
     function sbKind(how) {   // how: 'follow' (a change made here), 'back' (undo, redo), none (a paint: reads only)

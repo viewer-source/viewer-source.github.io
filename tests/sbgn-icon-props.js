@@ -108,7 +108,12 @@ made.forEach(function (m, i) {
   Object.keys(before).forEach(function (k) { if (!m.want[k] && !sameProps(before[k], now[k])) why.push(k + ' changed: ' + show(before[k]) + ' to ' + show(now[k])); });
   // Back to default: each icon set given the size a new one of its text gets on the map
   var g3 = c2;
-  Object.keys(m.want).forEach(function (k) { var q = k.split('|'); g3 = se.iconProps(g3, q[0], +q[2], q[1], null, opt); });
+  // all given Back to default together (iconProps' also): one reset while the others keep their sizes set above would count
+  // those sizes as the map's
+  Object.keys(m.want).forEach(function (k) {
+    var q = k.split('|'), also = Object.keys(m.want).filter(function (k2) { return k2 !== k && k2.split('|')[1] === q[1]; }).map(function (k2) { var q2 = k2.split('|'); return [q2[0], +q2[2]]; });
+    g3 = se.iconProps(g3, q[0], +q[2], q[1], null, opt, also);
+  });
   var s3 = se.write(m.s2, g3, opt), c3 = RB.texts([s3], true)[0];
   if (!c3) why.push('the reader cannot read the file written after Back to default');
   else Object.keys(m.want).forEach(function (k) {
