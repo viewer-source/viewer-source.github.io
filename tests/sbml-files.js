@@ -44,7 +44,9 @@ async function add(p, f) {   // through the picker, as a person does; 'added' or
   await p.setInputFiles('input[type=file][accept*=".sbml"]', f);
   var stem = path.basename(f).replace(/\.[^.]+$/, '');
   return (await p.waitForFunction(function (stem) {
-    if (location.hash.indexOf('#mine') === 0) return 'added';
+    if (location.hash.indexOf('#mine') === 0) return 'added';   // this browser's map
+    var on = document.querySelector('#m2-list .m2-map.m2-on'), nm = on && on.querySelector('.m2-name');
+    if (on && nm && nm.textContent === stem && on.classList.contains('m2-mine') && location.hash.length > 1) return 'added';   // a GitHub map: shown at its ID (the address is the ID alone)
     var bad = Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-wait-bad'), function (e) { return e.textContent.indexOf(stem) >= 0; })[0];
     return bad ? 'refused: ' + (bad.querySelector('.m2-wait-why') || bad).textContent : false;
   }, stem, { polling: 200, timeout: 120000 })).jsonValue();
@@ -63,7 +65,7 @@ async function nudge(p) {   // everything selected and moved five steps right
   return true;
 }
 var palette = function (p) { return p.evaluate(function () { var x = document.querySelector('#m2-editwin [data-make]'); return !!(x && x.offsetParent); }); };
-var fmtTag = function (p) { return p.evaluate(function () { var r = document.querySelector('#m2-list .m2-map.m2-on, #m2-list .m2-map[aria-current]'); return r ? r.textContent : ''; }); };
+var fmtTag = function (p) { return p.evaluate(function () { var r = document.querySelector('#m2-list .m2-map.m2-on, #m2-list .m2-map[aria-current]'); var x = r && r.querySelector('.m2-fx'); return x ? x.textContent : r ? r.textContent : ''; }); };   // the row's extension, shown without its dot (sbml, xml)
 (async function () {
   var b = await chromium.launch(), files = args.filter(function (f) { return fs.existsSync(f); });
   for (var f of files) {
@@ -74,7 +76,7 @@ var fmtTag = function (p) { return p.evaluate(function () { var r = document.que
     var A = await page(b, false), got = await add(A.p, copy);
     ok('A. added', got === 'added', got);
     if (got !== 'added') { await A.ctx.close(); continue; }
-    ok('A. its row says ' + (cd ? 'CellDesigner' : 'SBML'), new RegExp(cd ? 'CellDesigner|\\.xml' : 'SBML|\\.sbml|\\.xml').test(await fmtTag(A.p)), await fmtTag(A.p));
+    ok('A. its row says ' + (cd ? 'CellDesigner' : 'SBML'), new RegExp(cd ? '^xml$' : '^(sbml|xml)$').test(await fmtTag(A.p)), await fmtTag(A.p));
     var t0 = await edit(A.p);
     if (lay) ok('A. editing starts on the file as added', t0 === orig.replace(/^﻿/, '') || words(t0) === words(orig));
     else ok('C. opened with a first layout: the file whole in it, a layout added', !!t0 && t0 !== orig && within(orig, t0) && /listOfLayouts/.test(t0), t0 ? t0.length + ' against ' + orig.length : 'not opened');

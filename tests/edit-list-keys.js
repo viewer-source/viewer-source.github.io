@@ -20,7 +20,7 @@ var MAPS = ['test-glycolysis-graphml', 'test-glycolysis-celldesigner', 'testing-
     page.on('pageerror', function (e) { errs.push(e.message); });
     page.on('dialog', function (d) { d.accept().catch(function () {}); });
     if (local) await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
-    var hash = function () { return page.evaluate(function () { return decodeURIComponent(location.hash.slice(1)); }); };
+    var hash = function () { return page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map.m2-on'); return r ? r.getAttribute('data-id') : decodeURIComponent(location.hash.slice(1)); }); };   // the map shown, by its list row (the address is its short ID)
     var editingId = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n && document.querySelector('.m2').classList.contains('m2-editing') ? n.id : null; }); };
     var text = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : ''; }); };
     var press = async function (k) { await page.keyboard.press(k); await settle(page, 1500); };

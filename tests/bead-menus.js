@@ -109,6 +109,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   var F = gml ? 'GraphML: ' : 'SBGN-ML: ', MARK = gml ? /style\.bead/ : /bead="[^"]+"/, END = gml ? '</node>' : '</glyph>';
   await start(true); await open(ref);
   var P = await pick(true) || await pick();   // its two neighbours on screen too (clicked and dragged round in 6 and 7), else one wholly on screen
+  for (var zi = 0; !P && zi < 6; zi++) { await page.keyboard.press('Escape'); await page.keyboard.press('+'); await settle(page, 800); P = await pick(true) || await pick(); }   // a large map opens whole, its processes a few pixels wide: zoomed in until one is big enough to click
   ok(F + 'a process with one line in and one out found on screen', !!P);
   if (!P) { await page.close(); return; }
   var pos = async function (id) { var g = await G(), r = await rail(g, id), c = await centre(g, id); return r && c ? { off: off(r, c), along: along(r, c) } : null; };
