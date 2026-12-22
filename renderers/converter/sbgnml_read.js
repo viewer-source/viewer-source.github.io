@@ -12,7 +12,7 @@
 // The converter's yEd template (its yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = '615709a';   // the converter's commit this reader last took a change from
+  var VERSION = 'd55a0f3';   // the converter's commit this reader last took a change from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
@@ -31,6 +31,20 @@
   KIND['empty set'] = 'EmptySet';  // SBGN PD L1 V2's name for source and sink (2.4.7), not yet in libSBGN 0.3's schema
   KIND.association = 'Process'; KIND.dissociation = 'Process'; KIND['perturbing agent'] = 'Phenotype'; KIND.perturbation = 'Phenotype';
   var DRAWN_AS = { association: 1, dissociation: 1, 'perturbing agent': 1, perturbation: 1 };
+  // Newt's SBML maps (map language sbml): CellDesigner's classes, read as the CellDesigner reader reads them (a gene and
+  // an RNA with their ct: unit, a truncated protein with the unit truncated not drawn, a drug a simple chemical when it
+  // has a compound identifier, an active one with the state active, a hypothetical one dashed); a class may start with
+  // "active " and "hypothetical " and end with " multimer". A residue variable is a state variable of its label's site;
+  // a binding region has no SBGN glyph
+  var NEWT_SBML = { protein: 'Macromolecule', receptor: 'Macromolecule', 'ion channel': 'Macromolecule',
+    'truncated protein': 'Macromolecule', gene: 'NucleicAcidFeature', rna: 'NucleicAcidFeature',
+    'simple molecule': 'SimpleChemical', ion: 'SimpleChemical', drug: 'SimpleChemical',
+    'unknown molecule': 'UnspecifiedEntity', 'phenotype sbml': 'Phenotype', 'complex sbml': 'Complex',
+    degradation: 'EmptySet', 'truncated process': 'Process' };
+  var NEWT_UNIT = { gene: 'ct:gene', rna: 'ct:mRNA' };
+  var NEWT_GATE = { 'unknown logical operator': '?' };   // CellDesigner's unknown gate (no SBGN glyph)
+  var COMPOUND = /(?:urn:miriam:|identifiers\.org\/)(?:obo\.chebi|chebi|pubchem\.compound|kegg\.compound|drugbank)[:\/]/i;   // a copy of the converter's celldesigner.py COMPOUND, its master
+  var ICON_CLASSES = ['state variable', 'unit of information', 'residue variable', 'binding region'];   // drawn on a glyph, never glyphs of their own
   var HEAD = { consumption: null, 'logic arc': null, production: 'production', catalysis: 'catalysis', inhibition: 'inhibition',
     modulation: 'modulation', stimulation: 'stimulation', 'necessary stimulation': 'trigger',
     'positive influence': 'stimulation', 'negative influence': 'inhibition', 'unknown influence': 'modulation' };
@@ -445,7 +459,8 @@
       if (cls === null) throw new TypeError("'NoneType' object has no attribute 'endswith'");
       var bb = sKid(g, 'bbox'), x = num(get(bb, 'x')), y = num(get(bb, 'y')), w = num(get(bb, 'w')), h = num(get(bb, 'h'));
       var base = / multimer$/.test(cls) ? cls.slice(0, -' multimer'.length) : cls;
-      var kind = has(OPERATORS, cls) ? 'Operator' : has(KIND, base) ? KIND[base] : null, unit = null;
+      var sb = /^(active )?(hypothetical )?([\s\S]+)$/.exec(base), sbml = sb && has(NEWT_SBML, sb[3]) ? sb[3] : null;
+      var kind = has(OPERATORS, cls) || has(NEWT_GATE, cls) ? 'Operator' : sbml ? NEWT_SBML[sbml] : has(KIND, base) ? KIND[base] : null, unit = null;
       if (cls === 'biological activity') {
         var uc = sKids(g, 'glyph').filter(function (c) { return get(c, 'class') === 'unit of information'; })[0], u = uc ? sKid(uc, 'entity') : null;
         unit = u ? (get(u, 'name') || '') : '';
@@ -465,16 +480,18 @@
       sKids(g, 'glyph').forEach(function (c) {
         var cb = sKid(c, 'bbox');
         var wh = cb && get(cb, 'w') && get(cb, 'h') && num(get(cb, 'w')) > 0 && num(get(cb, 'h')) > 0 ? [num(get(cb, 'w')), num(get(cb, 'h'))] : null;
-        if (get(c, 'class') === 'state variable') {
-          var st = sKid(c, 'state'), v = st ? get(st, 'value') || '' : '', vr = st ? get(st, 'variable') || '' : '';
+        if (get(c, 'class') === 'state variable' || get(c, 'class') === 'residue variable') {
+          var st = sKid(c, 'state'), v = st ? get(st, 'value') || '' : '', vr = st ? get(st, 'variable') || '' : get(c, 'class') === 'residue variable' ? label(c) : '';
           var cx = num(get(cb, 'x')) + num(get(cb, 'w')) / 2, cy = num(get(cb, 'y')) + num(get(cb, 'h')) / 2;
           states.push([v + (vr ? '@' + vr : ''), (cx - x - w / 2) / w, (cy - y - h / 2) / h]);
           svIds.push(get(c, 'id')); stateWh.push(wh); stateLook.push(iconLook(c));
         } else if (get(c, 'class') === 'unit of information' && (label(c) || cls !== 'biological activity')) {
           units.push(label(c)); unitWh.push(wh); unitLook.push(iconLook(c));
           unitAt.push(cb && w && h ? [(num(get(cb, 'x')) + num(get(cb, 'w')) / 2 - x - w / 2) / w, (num(get(cb, 'y')) + num(get(cb, 'h')) / 2 - y - h / 2) / h] : null);
-        }
+        } else if (get(c, 'class') === 'binding region') skip('binding region', get(c, 'id'));
       });
+      if (sbml && has(NEWT_UNIT, sbml) && !units.some(function (u) { return u.indexOf('ct:') === 0; })) { units.push(NEWT_UNIT[sbml]); unitWh.push(null); unitAt.push(null); unitLook.push({}); }
+      if (sbml && sb[1]) { states.push(['active', 0.5, -0.5]); svIds.push(null); stateWh.push(null); stateLook.push({}); }
       var nn = units.filter(function (u) { return /^N:\d+$/.test(u); }).map(function (u) { return parseInt(u.slice(2), 10); });
       var lab = sKid(g, 'label'), lb = lab ? sKid(lab, 'bbox') : null, data = {}, refs = [];
       var own = kids(g).filter(function (c) { return c.localName === 'extension' || c.localName === 'annotation'; });
@@ -497,6 +514,8 @@
       var ptm = hiddenSites(states, svIds, hidden);
       if (ptm.length) data.PTM = ptm.join('\n');
       data = fromNotes(textOf(g), data);
+      if (sbml === 'truncated protein' && unitsOf(data).indexOf('truncated') < 0) data['Unit of information'] = unitsOf(data).concat(['truncated']).join('\n');   // not drawn: keeps it apart from its protein
+      if (sbml === 'drug' && !bags.some(function (b) { return b[2].some(function (u) { return COMPOUND.test(u); }); })) kind = 'UnspecifiedEntity';
       if (has(DRAWN_AS, cls)) data['SBGN class'] = cls;
       if (unit !== null) {
         data['SBGN class'] = cls; if (unit) data['SBGN unit'] = unit;
@@ -509,7 +528,7 @@
       var small = null, smallWeight = null;
       sKids(g, 'glyph').some(function (c) { if (font.has(get(c, 'id')) && (get(c, 'class') === 'state variable' || get(c, 'class') === 'unit of information')) { small = font.get(get(c, 'id')); return true; } return false; });
       sKids(g, 'glyph').some(function (c) { if (weight.has(get(c, 'id')) && (get(c, 'class') === 'state variable' || get(c, 'class') === 'unit of information') && weight.get(get(c, 'id')) !== 1) { smallWeight = weight.get(get(c, 'id')); return true; } return false; });   // its border width where not 1 (Newt writes them)
-      var d = { id: i, kind: kind, box: [x, y, w, h], parent: parent, labels: kind === 'Operator' ? [OPERATORS[cls]] : [label(g)],
+      var d = { id: i, kind: kind, box: [x, y, w, h], parent: parent, labels: kind === 'Operator' ? [OPERATORS[cls] || NEWT_GATE[cls]] : [label(g)],
         fill: colour(opt2(fill, oid), defs), grad: grads.get(opt2(fill, oid)) || null, line: colour(opt2(line, oid), defs), weight: opt2(weight, oid), states: states, units: units,
         unit_at: unitAt, state_wh: stateWh, unit_wh: unitWh, state_look: stateLook, unit_look: unitLook, count: / multimer$/.test(cls) ? (nn.length ? nn[0] : 2) : 1,
         label_at: kind === 'Compartment' && lb ? [num(get(lb, 'x')) - x, num(get(lb, 'y')) - y] : null,
@@ -517,6 +536,7 @@
         data: data, font: opt2(font, oid), text: textColour(opt2(tcolour, oid), defs),
         bold: (opt2(tbold, oid) || '').trim().toLowerCase() === 'bold', small: small, small_weight: smallWeight, way: null };
       nodes.set(i, d);
+      d.dashed = kids(g).some(function (c) { return c.localName === 'extension' && kids(c).some(function (x) { return x.localName === 'drawing' && x.namespaceURI === DRAWING && get(x, 'hypothetical') === 'true'; }); }) || !!(sbml && sb[2]);   // hypothetical, as the converter's writer keeps it
       if (kind === 'Compartment') d.oval = kids(g).some(function (c) { return c.localName === 'extension' && kids(c).some(function (x) { return x.localName === 'drawing' && x.namespaceURI === DRAWING && get(x, 'shape') === 'ellipse'; }); });   // an oval: the drawing's shape in the glyph's own extension
       if (kind === 'Tag') {
         d.way = ['left', 'right', 'up', 'down'].indexOf(get(g, 'orientation')) >= 0 ? get(g, 'orientation') : 'right';
@@ -529,7 +549,7 @@
         if (cll && (get(cll, 'text') || '').trim()) data['SBGN clone label'] = get(cll, 'text').trim();
         if (cloneColour) data['SBGN clone colour'] = cloneColour;
       }
-      sKids(g, 'glyph').forEach(function (c) { if (get(c, 'class') !== 'state variable' && get(c, 'class') !== 'unit of information') glyph(c, kind === 'Complex' ? i : parent); });
+      sKids(g, 'glyph').forEach(function (c) { if (ICON_CLASSES.indexOf(get(c, 'class')) < 0) glyph(c, kind === 'Complex' ? i : parent); });
     }
     sKids(m, 'glyph').forEach(function (g) { glyph(g, get(g, 'compartmentRef')); });
     var arcs = [], performers = new Map(), head = Object.assign({}, HEAD, { 'equivalence arc': null }), ownId = arcIds(doc, m);
@@ -720,6 +740,7 @@
       var bs = yk(gn, 'BorderStyle');
       if (d.line) bs.setAttribute('color', d.line);
       if (d.weight) bs.setAttribute('width', repr(d.weight));
+      if (d.dashed) bs.setAttribute('type', 'dashed');
       var l = yk(gn, 'NodeLabel'), sign = has(PROCESS_SIGN, d.kind) ? PROCESS_SIGN[d.kind] : null, fs = d.font || font;
       if (!sign && (d.font || font !== 14)) l.setAttribute('fontSize', pctg(fs));
       var lt = sign || d.labels.filter(function (x) { return x; })[0] || '';

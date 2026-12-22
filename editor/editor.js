@@ -18540,10 +18540,18 @@
     var r = rows.slice(at2 + 1).filter(same2)[0] || rows.slice(0, at2).filter(same2).pop();
     return r ? r[0] : null;
   }
+  function tabEmptied(rowIds) {
+    var c = V.chosen, skip = rowIds.concat(c ? [c.id] : []);
+    return V.listRows().every(function(r) {
+      var w = siteWork(V.byId[r[0]]);
+      return skip.indexOf(r[0]) >= 0 || !!(w && rowIds.indexOf(w.id) >= 0);
+    });
+  }
   function nextOrStay(rowIds, ks) {
-    var next = nextRow(rowIds), stays = !next && shownGoes(rowIds);
+    var next = nextRow(rowIds), stays = !next && shownGoes(rowIds), empty = stays && tabEmptied(rowIds);
     leaveIf(ks);
     if (next) V.go(next);
+    else if (empty) V.blank();
     else if (stays) V.binShow();
   }
   function binKeys(ks, show) {

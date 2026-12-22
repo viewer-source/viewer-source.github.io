@@ -1,0 +1,221 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes'?>
+<sbgn xmlns="http://sbgn.org/libsbgn/0.3">
+  <map language="sbml">
+    <glyph id="nwtN_e3a618b6-6519-4c8f-abba-960ece8ebc71" class="active protein">
+      <label text="PROTEIN"/>
+      <bbox x="70" y="85" w="60" h="30"/>
+      <glyph id="nwtSV_5923615c-6d09-4704-942c-adbd935f6dfc" class="residue variable">
+        <label text="Y705"/>
+        <bbox x="75" y="79" w="12" h="12"/>
+      </glyph>
+    </glyph>
+    <glyph id="nwtN_9f3015c9-7cf9-4a8d-86c1-7bf81eebfac6" class="hypothetical receptor">
+      <label text="RECEPTOR"/>
+      <bbox x="220" y="80" w="60" h="40"/>
+    </glyph>
+    <glyph id="nwtN_f9e76373-d643-4ba0-9a9e-298b3b2e6772" class="ion channel multimer">
+      <label text="ION_CHANNEL"/>
+      <bbox x="370" y="80" w="60" h="40"/>
+    </glyph>
+    <glyph id="nwtN_7e596077-0f39-4d75-8565-94f05255f061" class="truncated protein">
+      <label text="TRUNCATED_PROTEIN"/>
+      <bbox x="520" y="80" w="60" h="40"/>
+      <glyph id="nwtSV_0433e28d-8cfb-4097-9c04-c51f91da3045" class="residue variable">
+        <label text="S10"/>
+        <bbox x="525" y="74" w="12" h="12"/>
+      </glyph>
+      <glyph id="nwtSV_1c696c9f-740f-4380-b2cf-bfb90401e5fc" class="binding region">
+        <label text="SH2"/>
+        <bbox x="514" y="85" w="12" h="12"/>
+      </glyph>
+      <glyph id="nwtUOI_2125ddbb-aaec-406f-b730-f93029b1bcb3" class="unit of information">
+        <label text="mt:prot"/>
+        <bbox x="525" y="114" w="12" h="12"/>
+      </glyph>
+    </glyph>
+    <glyph id="nwtN_7ca08c04-9a54-43d3-a92e-78732a6249d8" class="gene">
+      <label text="GENE"/>
+      <bbox x="75" y="205" w="50" h="30"/>
+    </glyph>
+    <glyph id="nwtN_5631bc28-d83a-4e15-add1-4ae8354bf4a8" class="rna">
+      <label text="RNA"/>
+      <bbox x="225" y="198" w="50" h="44"/>
+    </glyph>
+    <glyph id="nwtN_16840612-73e9-4257-8a6d-492d19b9ff7c" class="simple molecule">
+      <label text="SIMPLE_MOLECULE"/>
+      <bbox x="375" y="200" w="50" h="40"/>
+    </glyph>
+    <glyph id="nwtN_a8494b0b-d1cc-47fa-8146-9497af8e84f9" class="ion">
+      <label text="ION"/>
+      <bbox x="535" y="205" w="30" h="30"/>
+    </glyph>
+    <glyph id="nwtN_f9b7b53f-a316-4f45-b1d1-d5706eaed085" class="unknown molecule">
+      <label text="UNKNOWN_MOLECULE"/>
+      <bbox x="70" y="325" w="60" h="30"/>
+    </glyph>
+    <glyph id="nwtN_2800c11d-7f75-4b13-b15b-32ecbedfdb7b" class="drug">
+      <label text="DRUG"/>
+      <bbox x="220" y="320" w="60" h="40"/>
+    </glyph>
+    <glyph id="nwtN_2c53ed47-d09b-4f50-929d-b03050a11a7f" class="phenotype sbml">
+      <label text="PHENOTYPE_SBML"/>
+      <bbox x="375" y="315" w="50" h="50"/>
+    </glyph>
+    <glyph id="nwtN_14223500-8ed4-46a2-acf7-de049b305547" class="degradation">
+      <label text="DEGRADATION"/>
+      <bbox x="539" y="329" w="22" h="22"/>
+    </glyph>
+    <glyph id="nwtN_9c6f4dd9-3973-46a8-9df6-b21f3788338c" class="complex sbml">
+      <extension>
+        <nwt:extraInfo 
+          xmlns:nwt="https://newteditor.org/">
+          <w>63.25</w>
+          <h>33.25</h>
+          <minW>0</minW>
+          <minH>0</minH>
+          <WLBias>0</WLBias>
+          <WRBias>0</WRBias>
+          <HTBias>0</HTBias>
+          <HBBias>0</HBBias>
+        </nwt:extraInfo>
+      </extension>
+      <label text="CPLX"/>
+      <bbox x="658.375" y="473.375" w="83.25" h="53.25"/>
+    </glyph>
+    <glyph id="nwtN_da02570c-5661-471f-9af0-779f34a188bc" class="protein" compartmentRef="nwtN_9c6f4dd9-3973-46a8-9df6-b21f3788338c">
+      <label text="MEMBER"/>
+      <bbox x="670" y="485" w="60" h="30"/>
+    </glyph>
+    <glyph id="nwtN_d1a7cda0-1882-4b8e-aba8-14501608ca9b" class="process">
+      <bbox x="390" y="440" w="20" h="20"/>
+    </glyph>
+    <glyph id="nwtN_4891fc13-cbce-40cf-8d70-0d72dfe7335c" class="truncated process">
+      <bbox x="240" y="640" w="20" h="20"/>
+    </glyph>
+    <glyph id="nwtN_e8cf88e1-3540-436c-9073-fab23710d9f9" class="process">
+      <bbox x="390" y="290" w="20" h="20"/>
+    </glyph>
+    <glyph id="nwtN_21f0b8d0-0bd2-4664-946e-ef9e3e17af64" class="unknown logical operator">
+      <bbox x="535" y="585" w="30" h="30"/>
+    </glyph>
+    <arc id="nwtE_04ea394c-0fe1-4073-b924-3434ade56005" class="consumption" source="nwtN_2800c11d-7f75-4b13-b15b-32ecbedfdb7b" target="nwtN_4891fc13-cbce-40cf-8d70-0d72dfe7335c">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="250" y="360.625"/>
+      <end x="250" y="639.375"/>
+    </arc>
+    <arc id="nwtE_8f53f414-dc7c-4f34-847b-20e71feda9a0" class="production" source="nwtN_4891fc13-cbce-40cf-8d70-0d72dfe7335c" target="nwtN_5631bc28-d83a-4e15-add1-4ae8354bf4a8">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="250" y="639.375"/>
+      <end x="250" y="241.35000000000002"/>
+    </arc>
+    <arc id="nwtE_99ec144f-f38c-48a6-9e08-fe36201c5bde" class="consumption" source="nwtN_f9b7b53f-a316-4f45-b1d1-d5706eaed085" target="nwtN_e8cf88e1-3540-436c-9073-fab23710d9f9">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="129.6299198646687" y="336.04934401804417"/>
+      <end x="389.375" y="301.4166666666667"/>
+    </arc>
+    <arc id="nwtE_c239f953-05c4-4398-b8ae-20320d6e2c0e" class="production" source="nwtN_e8cf88e1-3540-436c-9073-fab23710d9f9" target="nwtN_14223500-8ed4-46a2-acf7-de049b305547">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="410.625" y="302.8333333333333"/>
+      <end x="535.7480346408817" y="336.1994759042351"/>
+    </arc>
+    <arc id="nwtE_6b33d5e2-39fd-4a55-bf73-43af334f3edb" class="logic arc" source="nwtN_e3a618b6-6519-4c8f-abba-960ece8ebc71" target="nwtN_21f0b8d0-0bd2-4664-946e-ef9e3e17af64">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="119.04671717171715" y="120.625"/>
+      <end x="539.5474260683992" y="588.386028964888"/>
+    </arc>
+    <arc id="nwtE_83ae06b4-1e2e-44a6-a757-e7a8bdb9500e" class="logic arc" source="nwtN_9f3015c9-7cf9-4a8d-86c1-7bf81eebfac6" target="nwtN_21f0b8d0-0bd2-4664-946e-ef9e3e17af64">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="259.67059607706585" y="116.11766012844305"/>
+      <end x="541.9610038214448" y="586.6016730357414"/>
+    </arc>
+    <arc id="nwtE_45cb667f-ebde-4c73-8534-1266b5ae3c60" class="catalysis" source="nwtN_21f0b8d0-0bd2-4664-946e-ef9e3e17af64" target="nwtN_4891fc13-cbce-40cf-8d70-0d72dfe7335c">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="534.5875949401227" y="602.5687341766462"/>
+      <end x="263.70748101197546" y="647.7154198313374"/>
+    </arc>
+    <arc id="nwtE_d58e35d6-39a8-4139-afa1-d86d73323948" class="inhibition" source="nwtN_2c53ed47-d09b-4f50-929d-b03050a11a7f" target="nwtN_e8cf88e1-3540-436c-9073-fab23710d9f9">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="400" y="314.375"/>
+      <end x="400" y="311.625"/>
+    </arc>
+    <arc id="nwtE_5a11275e-e016-4df4-a4af-40c4a307205f" class="stimulation" source="nwtN_9c6f4dd9-3973-46a8-9df6-b21f3788338c" target="nwtN_d1a7cda0-1882-4b8e-aba8-14501608ca9b">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="657.75" y="492.9583333333333"/>
+      <end x="413.70748101197546" y="452.28458016866256"/>
+    </arc>
+    <arc id="nwtE_37a56ae8-b80e-4bdd-9c49-fa076c1d8ee7" class="modulation" source="nwtN_f9e76373-d643-4ba0-9a9e-298b3b2e6772" target="nwtN_e8cf88e1-3540-436c-9073-fab23710d9f9">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="404.47115384615387" y="125.625"/>
+      <end x="400" y="287.8125"/>
+    </arc>
+    <arc id="nwtE_ec90176e-ca23-4667-88da-25e7412b46b5" class="catalysis" source="nwtN_7e596077-0f39-4d75-8565-94f05255f061" target="nwtN_e8cf88e1-3540-436c-9073-fab23710d9f9">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="530.125" y="126.5"/>
+      <end x="409.84375" y="286.875"/>
+    </arc>
+    <arc id="nwtE_9b806d72-0def-4b2b-98a6-5edbc588b303" class="consumption" source="nwtN_16840612-73e9-4257-8a6d-492d19b9ff7c" target="nwtN_d1a7cda0-1882-4b8e-aba8-14501608ca9b">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="400" y="240.625"/>
+      <end x="400" y="439.375"/>
+    </arc>
+    <arc id="nwtE_76455db1-fd6e-49bc-be87-4f1b8de708b0" class="production" source="nwtN_d1a7cda0-1882-4b8e-aba8-14501608ca9b" target="nwtN_a8494b0b-d1cc-47fa-8146-9497af8e84f9">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="406.929347826087" y="439.375"/>
+      <end x="539.7574791147453" y="235.70519869072402"/>
+    </arc>
+    <arc id="nwtE_db1799f9-aa61-431b-adfa-a9f3b6bbdaeb" class="catalysis" source="nwtN_7ca08c04-9a54-43d3-a92e-78732a6249d8" target="nwtN_d1a7cda0-1882-4b8e-aba8-14501608ca9b">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="125.625" y="229.52292645293994"/>
+      <end x="390.97254578008193" y="436.79524311385256"/>
+    </arc>
+    <arc id="nwtE_f5af91f4-e980-46bf-a6dd-50df9e433604" class="inhibition" source="nwtN_7ca08c04-9a54-43d3-a92e-78732a6249d8" target="nwtN_d1a7cda0-1882-4b8e-aba8-14501608ca9b">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="125.37342022830302" y="235.625"/>
+      <end x="388.6522481404647" y="439.149086598741"/>
+    </arc>
+    <arc id="nwtE_5c2aa832-01cd-451b-9830-fd7f7ef9e580" class="stimulation" source="nwtN_7ca08c04-9a54-43d3-a92e-78732a6249d8" target="nwtN_d1a7cda0-1882-4b8e-aba8-14501608ca9b">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="116.56489964791068" y="235.625"/>
+      <end x="386.7029621619306" y="441.93607776872716"/>
+    </arc>
+    <arc id="nwtE_14043d16-6752-4bce-a6ee-f2e33ea21c89" class="modulation" source="nwtN_7ca08c04-9a54-43d3-a92e-78732a6249d8" target="nwtN_d1a7cda0-1882-4b8e-aba8-14501608ca9b">
+      <extension>
+        <curveStyle>bezier</curveStyle>
+      </extension>
+      <start x="111.11808501690909" y="235.625"/>
+      <end x="387.9004091829441" y="445.7602019601423"/>
+    </arc>
+  </map>
+</sbgn>

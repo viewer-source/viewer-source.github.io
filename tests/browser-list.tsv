@@ -304,6 +304,7 @@ undo-place.js	6	-
 undo-select.js	7	3	--data={data}
 undo-settings.js	8	-	--data={data}
 view-after-edit.js	9	-	--data={data}
+website-delete-all.js	1	-	
 website-delete-next.js	10	-	
 website-folder-order.js	1	-	
 website-order.js	2	-	

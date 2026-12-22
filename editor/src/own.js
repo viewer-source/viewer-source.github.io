@@ -4020,10 +4020,17 @@ import Places from '../../places.js';
       var r = rows.slice(at + 1).filter(same)[0] || rows.slice(0, at).filter(same).pop();
       return r ? r[0] : null;
     }
-    function nextOrStay(rowIds, ks) {   // the next map opened; else the map shown stays, in Deleted opened, its row lit there
-      var next = nextRow(rowIds), stays = !next && shownGoes(rowIds);
+    // every row of the tab in sight among those going (the map shown and a Website row's working map count as theirs)
+    function tabEmptied(rowIds) {
+      var c = V.chosen, skip = rowIds.concat(c ? [c.id] : []);
+      return V.listRows().every(function (r) { var w = siteWork(V.byId[r[0]]); return skip.indexOf(r[0]) >= 0 || !!(w && rowIds.indexOf(w.id) >= 0); });
+    }
+    // the next map opened; else, with other maps left in the tab, the map shown stays, in Deleted opened, its row lit
+    // there; the tab's last map deleted: the view empty, as an emptied folder
+    function nextOrStay(rowIds, ks) {
+      var next = nextRow(rowIds), stays = !next && shownGoes(rowIds), empty = stays && tabEmptied(rowIds);
       leaveIf(ks);
-      if (next) V.go(next); else if (stays) V.binShow();
+      if (next) V.go(next); else if (empty) V.blank(); else if (stays) V.binShow();
     }
     function binKeys(ks, show) {   // show: a delete again (its redo), the map shown going as Delete map does
       var ms = ks.map(function (k) { return listCur(k.id, k.site); }).filter(function (m) { return m && !m.binned; }), ids = ms.map(function (m) { return m.id; });
