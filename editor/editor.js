@@ -1842,7 +1842,7 @@
           rnd = rnd || Math.random;
           do {
             id = abc[10 + Math.floor(rnd() * 22)];
-            for (var i = 1; i < 10; i++) id += abc[Math.floor(rnd() * 32)];
+            for (var i = 1; i < 8; i++) id += abc[Math.floor(rnd() * 32)];
           } while (taken2 && taken2[id]);
           return id;
         }
@@ -13819,9 +13819,9 @@
       taken2[idGiven[k].id] = 1;
     });
     for (var CROCK = "0123456789abcdefghjkmnpqrstvwxyz"; ; ) {
-      var b = new Uint8Array(10), t = "";
+      var b = new Uint8Array(8), t = "";
       crypto.getRandomValues(b);
-      for (var i = 0; i < 10; i++) t += CROCK[i ? b[i] & 31 : 10 + b[i] % 22];
+      for (var i = 0; i < 8; i++) t += CROCK[i ? b[i] & 31 : 10 + b[i] % 22];
       if (!taken2[t]) return t;
     }
   }

@@ -151,7 +151,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('2. New folder', await menu(G0, ['New folder']));
   await page.keyboard.type('Fresh'); await page.keyboard.press('Enter'); await settle();
   var fr = folderNamed('Fresh');
-  ok('2. a folder row Fresh, ten characters, a letter first, at the top', !!fr && /^[a-z][0-9a-z]{9}$/.test(fr.id) && !fr.folder, files['places.tsv']);
+  ok('2. a folder row Fresh, eight characters, a letter first, at the top', !!fr && /^[a-z][0-9a-z]{7}$/.test(fr.id) && !fr.folder, files['places.tsv']);
   ok('2. at the top level\'s end', !!fr && rows().rows.filter(function (r) { return r.kind === 'folder' && !r.folder && r.space === 'github'; }).every(function (r) { return r.position <= fr.position; }));
   // 3.
   ok('3. Rename folder', await menu(G('Fresh'), ['Rename folder']));

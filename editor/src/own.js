@@ -1379,7 +1379,7 @@ import Places from '../../places.js';
       return id;
     }
     // Short IDs (map_ids: yes in _config.yml, the demo; book File names and map IDs): a map with none is given one when it
-    // first moves to the website, six characters of Crockford's base32 (digits and small letters without i, l, o, u), free
+    // first moves to the website, eight characters of Crockford's base32 (digits and small letters without i, l, o, u), free
     // among every ID this site's list knows. Written into the map's page (map-id), never into its file or its name; kept
     // through every move, so an ID is never given to another map
     var idGiven;   // idGiven: map ID -> { id } written from this page, before the list reads them back
@@ -1390,12 +1390,12 @@ import Places from '../../places.js';
       idGiven = idGiven || {};
       (V.siteList || []).concat(V.maps || [], V.publicVersions || []).forEach(function (x) { if (x.mapId) taken[x.mapId] = 1; });
       Object.keys(idGiven).forEach(function (k) { taken[idGiven[k].id] = 1; });
-      // ten characters of Crockford's base32 in small letters, a letter first (an ID inside SBGN-ML, SBML or
+      // eight characters of Crockford's base32 in small letters, a letter first (an ID inside SBGN-ML, SBML or
       // CellDesigner may not begin with a digit), no dot, dash or colon: book/map-identity.md, The form of an ID
       for (var CROCK = '0123456789abcdefghjkmnpqrstvwxyz'; ;) {
-        var b = new Uint8Array(10), t = '';
+        var b = new Uint8Array(8), t = '';
         crypto.getRandomValues(b);
-        for (var i = 0; i < 10; i++) t += CROCK[i ? b[i] & 31 : 10 + b[i] % 22];
+        for (var i = 0; i < 8; i++) t += CROCK[i ? b[i] & 31 : 10 + b[i] % 22];
         if (!taken[t]) return t;
       }
     }
