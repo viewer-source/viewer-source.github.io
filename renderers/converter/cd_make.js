@@ -129,8 +129,32 @@
   function inside(t, attr, v) { return ids(t, '<celldesigner:(?:speciesAlias|complexSpeciesAlias)(?=\\s)[^>]*\\s' + attr + '="' + q(v) + '"'); }   // aliases by attribute
 
   // ---- what the text holds ----
+  // where the first alias, species, reference or compartment with an id opens: one pass over the text once that text is
+  // read many times over (Properties on a large selection, the hidden elements' check), each tag kept for every id it
+  // carries, so the lookup finds the tag the search below would find. A text read a few times only (a chain of edits,
+  // each giving a new text) is searched as before, as one pass costs more than a few searches
+  var IXN = 4, IX = { t: null, n: 0, ix: null }, IXRE = /<(celldesigner:(?:speciesAlias|complexSpeciesAlias|compartmentAlias|species|protein|gene|RNA|AntisenseRNA)|species|compartment)(?=\s)[^>]*/g;
+  var IXKIND = { 'celldesigner:speciesAlias': 'alias', 'celldesigner:complexSpeciesAlias': 'alias', 'celldesigner:compartmentAlias': 'alias', 'celldesigner:species': 'cdspecies',
+    'celldesigner:protein': 'ref', 'celldesigner:gene': 'ref', 'celldesigner:RNA': 'ref', 'celldesigner:AntisenseRNA': 'ref', species: 'species', compartment: 'compartment' };
+  function firstAt(t, kind, id) {   // the place, -1 where none, undefined: search
+    if (IX.t !== t) IX = { t: t, n: 0, ix: null };
+    if (!IX.ix) {
+      if (++IX.n < IXN) return undefined;
+      var ix = { alias: new Map(), cdspecies: new Map(), ref: new Map(), species: new Map(), compartment: new Map() }, m, a, ids = /\sid="([^"]*)"/g;
+      IXRE.lastIndex = 0;
+      while ((m = IXRE.exec(t))) {
+        var M = ix[IXKIND[m[1]]];
+        ids.lastIndex = 0;
+        while ((a = ids.exec(m[0]))) if (!M.has(a[1])) M.set(a[1], m.index);
+      }
+      IX.ix = ix;
+    }
+    var p = IX.ix[kind].get(id);
+    return p === undefined ? -1 : p;
+  }
+  function spanAt(t, kind, id, open) { var p = firstAt(t, kind, id); return p === undefined ? span(t, open) : p < 0 ? null : span(t, open, p); }
   function alias(t, id) {
-    var sp = span(t, '<celldesigner:(?:speciesAlias|complexSpeciesAlias|compartmentAlias)(?=\\s)[^>]*\\sid="' + q(id) + '"');
+    var sp = spanAt(t, 'alias', id, '<celldesigner:(?:speciesAlias|complexSpeciesAlias|compartmentAlias)(?=\\s)[^>]*\\sid="' + q(id) + '"');
     if (!sp) fail('No ' + id + ' on the map.');
     var tag = head(t, sp), b = /<celldesigner:bounds [^>]*>/.exec(t.slice(sp[0], sp[1]));
     var A = { id: id, sp: sp, kind: /^<celldesigner:(\w+)/.exec(tag)[1], species: at(tag, 'species'), complex: at(tag, 'complexSpeciesAlias'),
@@ -142,13 +166,13 @@
   // a line's end: never a complex's member, until a CellDesigner save shows how it holds one
   function end(t, id) { var A = entity(t, id); if (A.complex) refuse('A line joins the complex, not one of its members.'); return A; }
   function species(t, sid) {
-    var sp = span(t, '<species(?=\\s)[^>]*\\sid="' + q(sid) + '"') || span(t, '<celldesigner:species(?=\\s)[^>]*\\sid="' + q(sid) + '"');
+    var sp = spanAt(t, 'species', sid, '<species(?=\\s)[^>]*\\sid="' + q(sid) + '"') || spanAt(t, 'cdspecies', sid, '<celldesigner:species(?=\\s)[^>]*\\sid="' + q(sid) + '"');
     if (!sp) fail('No species ' + sid + ' on the map.');
     var seg = t.slice(sp[0], sp[1]), r = /<celldesigner:(?:protein|gene|rna|antisenserna)Reference>([^<]*)</.exec(seg), c = /<celldesigner:class>([^<]*)</.exec(seg);
     return { id: sid, sp: sp, inc: t[sp[0] + 1] === 'c', name: at(head(t, sp), 'name'), cls: c ? c[1] : null, ref: r ? r[1] : null };
   }
   function aliasesOf(t, sid) { return inside(t, 'species', sid); }
-  function reference(t, ref) { return span(t, '<celldesigner:(?:protein|gene|RNA|AntisenseRNA)(?=\\s)[^>]*\\sid="' + q(ref) + '"'); }
+  function reference(t, ref) { return spanAt(t, 'ref', ref, '<celldesigner:(?:protein|gene|RNA|AntisenseRNA)(?=\\s)[^>]*\\sid="' + q(ref) + '"'); }
   function users(t, ref) {   // the species naming a reference
     var re = new RegExp('Reference>' + q(ref) + '<', 'g'), m, out = [];
     while ((m = re.exec(t))) { var o = Math.max(t.lastIndexOf('<species ', m.index), t.lastIndexOf('<celldesigner:species ', m.index)); out.push(at(head(t, [o]), 'id')); }
@@ -310,7 +334,7 @@
   function holder(t, b) { return compartments(t).filter(function (C) { return C.box && ed.inside(b, C.box); }).sort(function (p, r) { return p.box[2] * p.box[3] - r.box[2] * r.box[3]; })[0] || null; }
   // the compartment an alias is in: its compartmentAlias's, else its species' (a compartment's: its outside), 'default' when none
   function where(t, A) {
-    if (A.kind === 'compartmentAlias') return at(head(t, span(t, '<compartment(?=\\s)[^>]*\\sid="' + q(A.compartment) + '"')), 'outside') || 'default';
+    if (A.kind === 'compartmentAlias') return at(head(t, compSpan(t, A.compartment)), 'outside') || 'default';
     return A.ca ? alias(t, A.ca).compartment : at(head(t, A.s.sp), 'compartment') || 'default';
   }
   // a reference for a class with one, by name and type (the converter: one per name), null when there is none
@@ -368,7 +392,7 @@
   // a compartment's name place (cdrender.namePoint): its name as the file has it, its membrane's thickness (12 where
   // absent), whether it is an oval, the place its namePoint is at (one of NAME_PLACES) or '' when elsewhere; one: ''
   // also where places meet (a box too small to tell them apart), so a rename or a new membrane leaves the name as it is
-  function compName(t, A) { var C0 = span(t, '<compartment(?=\\s)[^>]*\\sid="' + q(A.compartment) + '"'); return unesc(at(head(t, C0), 'name') || A.compartment); }
+  function compName(t, A) { var C0 = compSpan(t, A.compartment); return unesc(at(head(t, C0), 'name') || A.compartment); }
   function compThick(t, A) { var m = /<celldesigner:doubleLine\s(?:[^>]*\s)?thickness="([^"]*)"/.exec(t.slice(A.sp[0], A.sp[1])); return m ? F(m[1]) : 12; }
   function compOval(t, A) { return /<celldesigner:class>OVAL</.test(t.slice(A.sp[0], A.sp[1])); }
   function namePlace(t, id, one) {
@@ -917,7 +941,7 @@
     });
     list.forEach(function (A) {
       if (A.kind === 'compartmentAlias' && t.indexOf(' compartment="' + A.compartment + '"') < 0)
-        t = drop(t, span(t, '<compartment(?=\\s)[^>]*\\sid="' + q(A.compartment) + '"'), ['listOfCompartments']);
+        t = drop(t, compSpan(t, A.compartment), ['listOfCompartments']);
     });
     return t;
   }
@@ -1713,7 +1737,7 @@
   function picOwner(t, id) {   // the model element whose notes hold a node's picture: its span
     var A = alias(t, id);
     if (A.kind === 'compartmentAlias') {
-      var c = span(t, '<compartment(?=\\s)[^>]*\\sid="' + q(A.compartment) + '"');
+      var c = compSpan(t, A.compartment);
       if (!c) fail('No compartment ' + A.compartment + ' on the map.');
       return c;
     }
@@ -1970,7 +1994,7 @@
   function itemRdf(t, id) {   // the item an alias stands for: its species (a complex's member: its own), or its compartment
     var A = alias(t, id);
     if (A.species) return ownRdf(t, A.s.sp, A.s.inc);
-    var C = A.compartment && span(t, '<compartment(?=\\s)[^>]*\\sid="' + q(A.compartment) + '"');
+    var C = A.compartment && compSpan(t, A.compartment);
     if (!C) fail('No compartment of ' + id + ' on the map.');
     return ownRdf(t, C, false);
   }
@@ -2057,7 +2081,7 @@
     return put(t, hi, eol(t, hi), '\n<annotation>\n' + rdf + '</annotation>\n');
   }
   function aliasInfo(t, id) {
-    var A = alias(t, id), C = A.kind === 'compartmentAlias' ? span(t, '<compartment(?=\\s)[^>]*\\sid="' + q(A.compartment) + '"') : null;
+    var A = alias(t, id), C = A.kind === 'compartmentAlias' ? compSpan(t, A.compartment) : null;
     var sp = A.s ? t.slice(A.s.sp[0], A.s.sp[1]) : '', hd = /<celldesigner:homodimer>(\d+)</.exec(sp);
     var P = A.cls === 'PROTEIN' && A.s.ref ? reference(t, A.s.ref) : null, pt = P ? [null, at(head(t, P), 'type')] : null;   // its protein's type, read for a protein only
     return { kind: A.kind, cls: A.cls || null, ptype: pt ? pt[1] : null, id: A.species || A.compartment, name: A.s ? A.s.name : C ? at(head(t, C), 'name') : null, complex: A.complex, box: A.box, homodimer: hd ? +hd[1] : 1,
@@ -2180,7 +2204,7 @@
   var ALIAS_OPEN = '<celldesigner:(?:compartmentAlias|complexSpeciesAlias|speciesAlias)(?=\\s)';
   function slice(t, sp) { return t.slice(sp[0], sp[1]); }
   function isAlias(t, id) { return !!span(t, ALIAS_OPEN + '[^>]*\\sid="' + q(id) + '"'); }
-  function compSpan(t, cid) { return span(t, '<compartment(?=\\s)[^>]*\\sid="' + q(cid) + '"'); }
+  function compSpan(t, cid) { return spanAt(t, 'compartment', cid, '<compartment(?=\\s)[^>]*\\sid="' + q(cid) + '"'); }
   function clipOut(t, ids) {
     var want = new Set();
     var take = function (a) { if (want.has(a)) return; var A = alias(t, a); want.add(a); if (A.kind === 'complexSpeciesAlias') inside(t, 'complexSpeciesAlias', a).forEach(take); };

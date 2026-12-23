@@ -1072,6 +1072,11 @@ page, so its styles keep the base they were made on).
   .m2-info .m2-role-step { color: #2e6db0; }
   .m2-info .m2-note { color: var(--m2-muted); font-size: 0.9em; }
   .m2-info .m2-refs li { margin: 0 0 8px; }
+  /* the evidence tier: its first sentences, the rest behind a + right after them */
+  .m2-ev-more { display: inline-flex; vertical-align: -3px; font: inherit; color: var(--m2-muted); background: none; border: 0; padding: 0; cursor: pointer; }
+  .m2-ev-more .m2-bar { display: none; }
+  .m2-ev-more.m2-shut .m2-bar { display: inline; }
+  .m2-ev-rest.m2-shut { display: none; }
   /* a protein family: one card per member, or one member's record under a
      row of member buttons (the undo button returns to the cards) */
   .m2-card { display: block; box-sizing: border-box; width: 100%; text-align: left; font: inherit; color: inherit; background: var(--m2-bg); border: 1px solid var(--m2-line); border-radius: 6px; padding: 6px 8px; margin: 0 0 6px; cursor: pointer; }
@@ -4347,15 +4352,15 @@ page, so its styles keep the base they were made on).
       q.appendChild(el('span', null, r.by.join(', ')));
       info.appendChild(q);
     }
-    // the cells that carry the step and where in the cell, where a build gives them; evidence: the node's
-    // Evidence property, what the step rests on, shown for a step with no reference too (build.py process())
-    [['site', 'Site: '], ['cells', 'Cells: '], ['evidence', 'Evidence: ']].forEach(function (f) {
+    // the cells that carry the step and where in the cell, where a build gives them
+    [['site', 'Site: '], ['cells', 'Cells: ']].forEach(function (f) {
       if (!n[f[0]]) return;
       var q = el('p');
       q.appendChild(el('span', 'm2-k', f[1]));
       q.appendChild(el('span', null, n[f[0]]));
       info.appendChild(q);
     });
+    evidence(n.evidence);
     if (!n.references.length) return;
     info.appendChild(el('h4', null, 'References'));
     var ul = el('ul', 'm2-refs');
@@ -4400,6 +4405,55 @@ page, so its styles keep the base they were made on).
     q.appendChild(el('span', 'm2-k', name + ': '));
     q.appendChild(el('span', null, p[name]));
     info.appendChild(q);
+  }
+  // the node's Evidence property, what the step rests on (build.py process()): its first sentences in the panel and
+  // the rest behind a +, as a long one fills the panel over the references; shown for a step with no reference too.
+  // The reader's choice holds for the next steps while the page is open: the long ones cut to a first sentence, the
+  // rest on a click
+  var EV_WHOLE = 180, EV_HEAD = 40, EV_MAX = 220, evOpen = false;
+  // [what is shown, what waits behind the +]: whole sentences where they are short enough, else the clause that fits,
+  // ending in a .. ; never a cut word and never inside brackets, so the line always closes what it opens
+  function evCut(s) {
+    if (s.length <= EV_WHOLE) return [s, ''];
+    var at = 0, m, re = /([.!?])\s+(?=[A-Z(\u201c"])/g;
+    while ((m = re.exec(s))) { at = m.index + 1; if (at >= EV_HEAD) break; }
+    if (!at || at > EV_MAX) {   // one long sentence: the last clause or word that fits, outside brackets
+      var depth = 0, cut = 0, soft = 0;
+      for (var i = 0; i < s.length && i <= EV_MAX; i++) {
+        var c = s.charAt(i);
+        if (c === '(' || c === '[') depth++;
+        else if (c === ')' || c === ']') depth = Math.max(0, depth - 1);
+        else if (!depth && (c === ';' || c === ',')) cut = i;
+        else if (!depth && c === ' ') soft = i;
+      }
+      at = cut || soft;
+      if (!at || at >= s.length) return [s, ''];
+      return [s.slice(0, at).replace(/[;,]$/, '') + '\u2026', s.slice(at).replace(/^[;,\s]+/, '')];
+    }
+    return at < s.length ? [s.slice(0, at), s.slice(at).replace(/^\s+/, '')] : [s, ''];
+  }
+  function evidence(text) {
+    text = (text || '').trim();
+    if (!text) return;
+    var cut = evCut(text), q = el('p');
+    q.appendChild(el('span', 'm2-k', 'Evidence: '));
+    q.appendChild(el('span', null, cut[0]));
+    info.appendChild(q);
+    if (!cut[1]) return;
+    var rest = el('p', 'm2-ev-rest' + (evOpen ? '' : ' m2-shut'), cut[1]);
+    var b = el('button', 'm2-ev-more');
+    b.type = 'button'; b.title = 'The rest of the evidence'; b.setAttribute('aria-expanded', evOpen);
+    b.setAttribute('aria-label', 'The rest of the evidence');
+    b.insertAdjacentHTML('beforeend', '<span class="m2-sq" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M1 5h8"/><path class="m2-bar" d="M5 1v8"/></svg></span>');
+    b.classList.toggle('m2-shut', !evOpen);
+    b.addEventListener('click', function () {
+      evOpen = !rest.classList.toggle('m2-shut');
+      b.classList.toggle('m2-shut', !evOpen);
+      b.setAttribute('aria-expanded', evOpen);
+    });
+    q.appendChild(document.createTextNode(' '));
+    q.appendChild(b);
+    info.appendChild(rest);
   }
   // a text under its name that opens or closes it; the reader's choice, per name,
   // holds for the next molecules while the page is open
