@@ -4366,8 +4366,9 @@ page, so its styles keep the base they were made on).
       q.appendChild(el('span', null, r.by.join(', ')));
       info.appendChild(q);
     }
-    // the cells that carry the step and where in the cell, where a build gives them
-    [['site', 'Site: '], ['cells', 'Cells: ']].forEach(function (f) {
+    // the cells that carry the step and where in the cell, where a build gives them; evidence: the node's
+    // Evidence property, what the step rests on, shown for a step with no reference too (build.py process())
+    [['site', 'Site: '], ['cells', 'Cells: '], ['evidence', 'Evidence: ']].forEach(function (f) {
       if (!n[f[0]]) return;
       var q = el('p');
       q.appendChild(el('span', 'm2-k', f[1]));

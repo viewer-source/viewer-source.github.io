@@ -185,7 +185,7 @@ def graphml(src, out_svg, sbgn=False, images=None):   # images: the SBGN-ML file
                                  [label[t] for s, t, a in arcs if s == nid and named(t)],
                                  [label[s] for s, t, a in arcs if t == nid and a != 'none' and named(s)],
                                  db.references(data['References']) if data.get('References') else [], nid,
-                                 [round(w, 1), round(h, 1), turns.get(nid, 0)]))
+                                 [round(w, 1), round(h, 1), turns.get(nid, 0)], data.get('Evidence', '')))
             continue
         own = {f: data[f] for f in FIELDS if data.get(f)}
         if not own:
@@ -215,11 +215,15 @@ def record(own):
     return db.record(own)
 
 
-def process(kind, at, ins, outs, by, refs, key, sq):
+def process(kind, at, ins, outs, by, refs, key, sq, ev=''):
     # a process glyph is small: a click a little outside it still finds it; key: its lines' 'r' (LINES); sq: the square
-    # as drawn, width, height and turn in degrees round its centre (the band of a selected process outlines it)
-    return {'label': '', 'class': kind, 'box': [round(at[0] - 12, 1), round(at[1] - 12, 1), 24, 24], 'props': [],
-            'reaction': {'in': ins, 'out': outs, 'by': by}, 'references': refs, 'r': key, 'sq': sq}
+    # as drawn, width, height and turn in degrees round its centre (the band of a selected process outlines it);
+    # ev: the node's Evidence property, where its file carries one (the panel shows it under the reaction)
+    d = {'label': '', 'class': kind, 'box': [round(at[0] - 12, 1), round(at[1] - 12, 1), 24, 24], 'props': [],
+         'reaction': {'in': ins, 'out': outs, 'by': by}, 'references': refs, 'r': key, 'sq': sq}
+    if ev.strip():
+        d['evidence'] = ev.strip()
+    return d
 
 
 # ---------- CellDesigner ----------
