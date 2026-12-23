@@ -1598,41 +1598,9 @@ import { livePose, poseNodes, unshift } from './live.js';
       var b = (best - 90) * Math.PI / 180;
       return [c.x + R * Math.cos(b), c.y + R * Math.sin(b)];
     }
-    // Look, under Circle grid in Settings (atlas-app.html, key atlas-circle-look): Rings, the rings and spokes every Angle
-    // step; or Rays from the square grid (book/circle-grid-build3.html; Fig. 4 of book/circle-grid-zoned.html): a straight ray
-    // toward the centre from every crossing of the band's edge with a square line one ring step apart, ending by its
-    // number from the axis (odd ones on the rail, 2 mod 4 two rings in, 4 mod 8 four, the rest six or on the innermost
-    // ring), the axes at the centre; the rings drawn all the way in. Snapping as Rings on the rays (a ring's crossing
-    // with the nearest ray that reaches it; on the band's edge a ray's start, on a column or row of the square grid),
-    // and the rail's stops at the rays.
-    function look() { try { var v = localStorage.getItem('atlas-circle-look'); return v === 'rays' ? v : 'rings'; } catch (e) { return 'rings'; } }
-    function rayed() { return look() === 'rays'; }
-    var rayMemo, rayN;   // rays' lines by circle, place, step and thinning; emptied past 60
-    function rayset(c, m) {   // circle c's rays, every m-th (m a power of 2; 1 for snapping): [{ e: its start on the band's edge, a: its angle, r: where it ends inside }]
-      var s = stepOf(c), Ro = c.r + ringsN(s) * s, R = c.r, key = [c.x, c.y, R, s, Ro, m].join();
-      if (rayMemo && rayMemo[key]) return rayMemo[key];
-      if (!rayMemo || ++rayN > 60) { rayMemo = {}; rayN = 1; }
-      var inner = R >= 2 * s ? R - Math.floor((R - s) / s) * s : R, lim = Ro * Math.SQRT1_2, o = [];
-      var end = function (n) { if (!n) return 0; var k = 0; while (n % 2 === 0) { n /= 2; k++; } return Math.max(inner, R - 2 * Math.min(k, 3) * s); };
-      for (var j = 0; s * j < lim; j += m) (j ? [1, -1] : [1]).forEach(function (sg) {
-        var x = sg * s * j, y = -Math.sqrt(Ro * Ro - x * x), r = end(j / m);
-        for (var k = 0; k < 4; k++) {   // the upright lines entering the top quarter, the other quarters turned from it
-          var ca = Math.cos(k * Math.PI / 2), sa = Math.sin(k * Math.PI / 2), ex = x * ca - y * sa, ey = x * sa + y * ca;
-          o.push({ e: [c.x + ex, c.y + ey], a: Math.atan2(ey, ex), r: r });
-        }
-      });
-      rayMemo[key] = o;
-      return o;
-    }
-    function rayAt(c, R, a) {   // the angle of the ray nearest angle a that reaches radius R, or null
-      var best = null, bd = Infinity;
-      rayset(c, 1).forEach(function (l) { if (l.r > R + 1e-6) return; var g = Math.abs(wrapPi(l.a - a)); if (g < bd) { bd = g; best = l.a; } });
-      return best;
-    }
-    function gridAt(c, q) {   // where a node that follows circle c's rings goes on ring q (onRing), by the look
+    function gridAt(c, q) {   // where a node that follows circle c's rings goes on ring q (onRing): the ring's crossing with the nearest spoke that reaches it
       var a = angleOf([c.x, c.y], q.at);
-      if (rayed()) { var b = rayAt(c, q.R, a); return b == null ? q.at : [c.x + q.R * Math.cos(b), c.y + q.R * Math.sin(b)]; }   // Rays: the ring's crossing with the nearest ray that reaches it (on the band's edge, the ray's start)
-      return spokeX(c, q.R, a) || q.at;   // Rings: the ring's crossing with the nearest spoke that reaches it
+      return spokeX(c, q.R, a) || q.at;
     }
     function ringsN(s) { return Math.min(200, Math.max(1, Math.round(REACH / s))); }   // rings on each side: as many as reach REACH
     function ringsOn() { try { return localStorage.getItem('atlas-circle-grid') === 'on'; } catch (e) { return false; } }   // Settings, Editing, Circle grid: off by default
@@ -1669,12 +1637,7 @@ import { livePose, poseNodes, unshift } from './live.js';
           Q.forEach(function (q) { if (q[1] % m || (((q[1] / m) % 2) + 2) % 2 !== (strong ? 0 : 1)) return; cx.moveTo(C[0] + q[0] * z, C[1]); cx.arc(C[0], C[1], q[0] * z, 0, 2 * Math.PI); });
           cx.stroke();
         });
-        if (Q.length && rayed()) {   // Rays: straight from the band's edge toward the centre, in the square grid's stronger grey, thinned by halves to never closer than 6 px on screen at the edge
-          var mr = 1; while (s * mr * V.z < 6) mr *= 2;
-          cx.strokeStyle = 'rgba(' + rgb + ',' + A[1] * fa + ')'; cx.beginPath();
-          rayset(c, mr).forEach(function (l) { var u0 = Math.cos(l.a), u1 = Math.sin(l.a); cx.moveTo(C[0] + (l.e[0] - c.x) * z, C[1] + (l.e[1] - c.y) * z); cx.lineTo(C[0] + l.r * u0 * z, C[1] + l.r * u1 * z); });
-          cx.stroke();
-        } else if (Q.length) {   // the spokes: every Angle step from the top, from the outer ring in, thinned toward the centre and halved outward (spokeEnd, spokeSteps) to stay 0.7 to 1.4 ring steps apart along a ring, never closer than 6 px on screen, every 15 degrees stronger, the axes to the centre
+        if (Q.length) {   // the spokes: every Angle step from the top, from the outer ring in, thinned toward the centre and halved outward (spokeEnd, spokeSteps) to stay 0.7 to 1.4 ring steps apart along a ring, never closer than 6 px on screen, every 15 degrees stronger, the axes to the centre
           var b1 = Math.max(c.r, Q[Q.length - 1][0]), g = Math.max(spokeGap(c), 6 / V.z), st = spokeSteps(c, g)[0], K = Math.ceil(360 / st - 1e-9);
           [0, 1].forEach(function (strong) {
             cx.strokeStyle = 'rgba(' + rgb + ',' + A[strong] * fa + ')'; cx.beginPath();
@@ -1688,7 +1651,7 @@ import { livePose, poseNodes, unshift } from './live.js';
             cx.stroke();
           });
         }
-        if (Q.length && Q[Q.length - 1][1] > 0 && !rayed()) {   // a light dot every 30 degrees on the outermost ring, from the top: the band's edge (Rays: the rays' starts mark it)
+        if (Q.length && Q[Q.length - 1][1] > 0) {   // a light dot every 30 degrees on the outermost ring, from the top: the band's edge
           var Ro = Q[Q.length - 1][0] * z, dr = 1.8 * (window.devicePixelRatio || 1);   // 1.8 px on screen at any zoom, as Fig. 47 of the plan
           cx.fillStyle = 'rgba(' + rgb + ',' + (dk ? 0.32 : 0.28) * fa + ')'; cx.beginPath();
           for (var t = 0; t < 12; t++) { var a2 = (t * 30 - 90) * Math.PI / 180, x2 = C[0] + Ro * Math.cos(a2), y2 = C[1] + Ro * Math.sin(a2); cx.moveTo(x2 + dr, y2); cx.arc(x2, y2, dr, 0, 2 * Math.PI); }
@@ -1925,9 +1888,8 @@ import { livePose, poseNodes, unshift } from './live.js';
           });
         });
       });
-      if (ringsOn() && gridSet.snap) {   // the circle grid's spokes, with Snap on, after the other stops; Grown: its lines' ends on the rail
-        if (rayed()) rayset(c, 1).forEach(function (l) { out.push({ a: l.a, sp: true }); });
-        else for (var G = spokeGap(c), s = spokeSteps(c, G)[0], j = 0; j * s < 360 - 1e-9; j++) if (spokeEnd(c, j * s, G) <= c.r + 1e-6) out.push({ a: (j * s - 90) * Math.PI / 180, sp: true });   // the spokes that reach the rail
+      if (ringsOn() && gridSet.snap) {   // the circle grid's spokes, with Snap on, after the other stops
+        for (var G = spokeGap(c), s = spokeSteps(c, G)[0], j = 0; j * s < 360 - 1e-9; j++) if (spokeEnd(c, j * s, G) <= c.r + 1e-6) out.push({ a: (j * s - 90) * Math.PI / 180, sp: true });   // the spokes that reach the rail
       }
       return out.filter(function (q) { var h = held(c, i, q.a, true, null); return h != null && Math.abs(wrapPi(h - q.a)) < 1e-6; });
     }

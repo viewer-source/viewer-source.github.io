@@ -4900,8 +4900,8 @@
     if (!formMemo || formMemo[0] !== s) formMemo = [s, sbJs.isAf(s) || /\sclass\s*=\s*["']biological activity["']/.test(s)];
     return formMemo[1];
   }
-  function sbLookSet(look2) {
-    var sb = shared.sb, af = look2 === "sbgn", s, f2, t2;
+  function sbLookSet(look) {
+    var sb = shared.sb, af = look === "sbgn", s, f2, t2;
     if (!sbFormOk() || sbFormAf() === af) return false;
     s = srcEd();
     try {
@@ -10869,7 +10869,7 @@
     });
   }
   function settleGlyphs(p, taken2) {
-    var look2 = typeof taken2 === "function" ? taken2 : function(n) {
+    var look = typeof taken2 === "function" ? taken2 : function(n) {
       return Promise.resolve(taken2[n] || null);
     };
     var renames = [], names = Object.keys(p.glyphs), out = {}, mine2 = {};
@@ -10880,7 +10880,7 @@
         var free2 = function(n, k) {
           var cand = k < 2 ? n : n.replace(/(\.[^./]+)$/, "-" + k + "$1");
           if (mine2[cand]) return Promise.resolve(free2(n, k < 2 ? 2 : k + 1));
-          return look2(cand).then(function(s) {
+          return look(cand).then(function(s) {
             return !s || s === sha ? cand : free2(n, k < 2 ? 2 : k + 1);
           });
         };
@@ -15028,11 +15028,11 @@
       var svg = !png && /<svg[\s>]/i.test(new TextDecoder().decode(d.subarray(0, 65536)));
       if (!png && !svg) throw new Error(f.name + " is not a PNG or SVG");
       var stem2 = f.name.replace(/\.[^.]*$/, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|-+$/g, "") || "image", ext2 = png ? ".png" : ".svg", other = png ? ".svg" : ".png";
-      var gh2 = repo() && token(), look2 = gh2 ? siteGlyphs() : localGlyphs();
+      var gh2 = repo() && token(), look = gh2 ? siteGlyphs() : localGlyphs();
       return bytesSha(d).then(function(sha) {
         var free2 = function(k) {
           var s = "glyphs/" + (k < 2 ? stem2 : stem2 + "-" + k);
-          return Promise.all([look2(s + ext2), look2(s + other)]).then(function(r) {
+          return Promise.all([look(s + ext2), look(s + other)]).then(function(r) {
             return (!r[0] || r[0] === sha) && !r[1] ? { s, there: r[0] === sha } : free2(k < 2 ? 2 : k + 1);
           });
         };
@@ -20103,8 +20103,8 @@
   function palBtn(attr, title, sign) {
     return '<button type="button" ' + attr + ' title="' + title + '" aria-label="' + title + '" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + sign + "</svg></button>";
   }
-  function palView(look2, name2, title) {
-    return '<button type="button" role="radio" data-look="' + look2 + '" title="' + title + '" aria-label="' + title + '" aria-checked="false"><span class="m2-ed-radio" aria-hidden="true"></span>' + name2 + "</button>";
+  function palView(look, name2, title) {
+    return '<button type="button" role="radio" data-look="' + look + '" title="' + title + '" aria-label="' + title + '" aria-checked="false"><span class="m2-ed-radio" aria-hidden="true"></span>' + name2 + "</button>";
   }
   var INFO;
   function __run56() {
@@ -20488,7 +20488,7 @@
   }
   function palFill() {
     var k = palKey();
-    var lang = palLangNow(), look2 = palLookNow();
+    var lang = palLangNow(), look = palLookNow();
     var pn = pal.querySelector(".m2-ed-pnot");
     pn.hidden = false;
     pn.style.display = "";
@@ -20501,7 +20501,7 @@
       b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
     });
     Array.prototype.forEach.call(pal.querySelectorAll("[data-look]"), function(b) {
-      b.setAttribute("aria-checked", String(b.dataset.look === look2));
+      b.setAttribute("aria-checked", String(b.dataset.look === look));
     });
     pal.querySelector(".m2-ed-plook").hidden = !palLooks();
     var hy = pal.querySelector(".m2-ed-pstrict"), hyc = hy.querySelector("input"), sg = pal.querySelector(".m2-ed-psbgn"), sgc = sg.querySelector("input");
@@ -36279,64 +36279,8 @@
     var b = (best - 90) * Math.PI / 180;
     return [c.x + R * Math.cos(b), c.y + R * Math.sin(b)];
   }
-  function look() {
-    try {
-      var v = localStorage.getItem("atlas-circle-look");
-      return v === "rays" ? v : "rings";
-    } catch (e) {
-      return "rings";
-    }
-  }
-  function rayed() {
-    return look() === "rays";
-  }
-  var rayMemo;
-  var rayN;
-  function rayset(c, m) {
-    var s = stepOf(c), Ro = c.r + ringsN(s) * s, R = c.r, key = [c.x, c.y, R, s, Ro, m].join();
-    if (rayMemo && rayMemo[key]) return rayMemo[key];
-    if (!rayMemo || ++rayN > 60) {
-      rayMemo = {};
-      rayN = 1;
-    }
-    var inner = R >= 2 * s ? R - Math.floor((R - s) / s) * s : R, lim = Ro * Math.SQRT1_2, o = [];
-    var end = function(n) {
-      if (!n) return 0;
-      var k = 0;
-      while (n % 2 === 0) {
-        n /= 2;
-        k++;
-      }
-      return Math.max(inner, R - 2 * Math.min(k, 3) * s);
-    };
-    for (var j = 0; s * j < lim; j += m) (j ? [1, -1] : [1]).forEach(function(sg) {
-      var x = sg * s * j, y = -Math.sqrt(Ro * Ro - x * x), r = end(j / m);
-      for (var k = 0; k < 4; k++) {
-        var ca = Math.cos(k * Math.PI / 2), sa = Math.sin(k * Math.PI / 2), ex = x * ca - y * sa, ey = x * sa + y * ca;
-        o.push({ e: [c.x + ex, c.y + ey], a: Math.atan2(ey, ex), r });
-      }
-    });
-    rayMemo[key] = o;
-    return o;
-  }
-  function rayAt(c, R, a) {
-    var best = null, bd = Infinity;
-    rayset(c, 1).forEach(function(l) {
-      if (l.r > R + 1e-6) return;
-      var g = Math.abs(wrapPi(l.a - a));
-      if (g < bd) {
-        bd = g;
-        best = l.a;
-      }
-    });
-    return best;
-  }
   function gridAt(c, q) {
     var a = angleOf([c.x, c.y], q.at);
-    if (rayed()) {
-      var b = rayAt(c, q.R, a);
-      return b == null ? q.at : [c.x + q.R * Math.cos(b), c.y + q.R * Math.sin(b)];
-    }
     return spokeX(c, q.R, a) || q.at;
   }
   function ringsN(s) {
@@ -36409,18 +36353,7 @@
         });
         cx.stroke();
       });
-      if (Q.length && rayed()) {
-        var mr = 1;
-        while (s * mr * V.z < 6) mr *= 2;
-        cx.strokeStyle = "rgba(" + rgb + "," + A[1] * fa + ")";
-        cx.beginPath();
-        rayset(c, mr).forEach(function(l) {
-          var u0 = Math.cos(l.a), u1 = Math.sin(l.a);
-          cx.moveTo(C[0] + (l.e[0] - c.x) * z, C[1] + (l.e[1] - c.y) * z);
-          cx.lineTo(C[0] + l.r * u0 * z, C[1] + l.r * u1 * z);
-        });
-        cx.stroke();
-      } else if (Q.length) {
+      if (Q.length) {
         var b1 = Math.max(c.r, Q[Q.length - 1][0]), g = Math.max(spokeGap(c), 6 / V.z), st = spokeSteps(c, g)[0], K = Math.ceil(360 / st - 1e-9);
         [0, 1].forEach(function(strong) {
           cx.strokeStyle = "rgba(" + rgb + "," + A[strong] * fa + ")";
@@ -36436,7 +36369,7 @@
           cx.stroke();
         });
       }
-      if (Q.length && Q[Q.length - 1][1] > 0 && !rayed()) {
+      if (Q.length && Q[Q.length - 1][1] > 0) {
         var Ro = Q[Q.length - 1][0] * z, dr = 1.8 * (window.devicePixelRatio || 1);
         cx.fillStyle = "rgba(" + rgb + "," + (dk ? 0.32 : 0.28) * fa + ")";
         cx.beginPath();
@@ -36815,10 +36748,7 @@
       });
     });
     if (ringsOn() && gridSet.snap) {
-      if (rayed()) rayset(c, 1).forEach(function(l) {
-        out.push({ a: l.a, sp: true });
-      });
-      else for (var G2 = spokeGap(c), s = spokeSteps(c, G2)[0], j = 0; j * s < 360 - 1e-9; j++) if (spokeEnd(c, j * s, G2) <= c.r + 1e-6) out.push({ a: (j * s - 90) * Math.PI / 180, sp: true });
+      for (var G2 = spokeGap(c), s = spokeSteps(c, G2)[0], j = 0; j * s < 360 - 1e-9; j++) if (spokeEnd(c, j * s, G2) <= c.r + 1e-6) out.push({ a: (j * s - 90) * Math.PI / 180, sp: true });
     }
     return out.filter(function(q) {
       var h = held2(c, i, q.a, true, null);
