@@ -1027,7 +1027,7 @@ import { livePose, poseNodes, unshift } from './live.js';
         var sh = (drag && drag.as && drag.as[c.id]) || (nDrag && mv && shared.ringAs && shared.ringAs[c.id]);   // a dependent shown carried or fitted again (depGhosts, depPose)
         var C = drag && drag.k === k ? drag.C : sh || circleOf(c), X = sx(C[0]), Yc = sy(C[1]), R = C[2] * V.z;
         var caught = k === snapAt && !!nDrag && !(railed1 && railed1.k === k);   // a node coming onto it, not a member sliding on it; only while the drag runs (Esc ends it with no drop)
-        if (k === sel || caught || k === hov) under.push('<circle class="' + (k === sel || caught ? 'm2-ed-ringsel' : 'm2-ed-ringhov') + '" cx="' + f1(C[0]) + '" cy="' + f1(C[1]) + '" r="' + f1(C[2]) + '" stroke-width="' + f1(Math.max(2 / V.z, 4)) + '"/>');   // the band behind the members and lines, 4 units wide
+        if (k === sel || caught || k === hov) under.push('<circle class="' + (k === sel || caught ? 'm2-ed-ringsel' : 'm2-ed-ringhov') + '" cx="' + f1(C[0]) + '" cy="' + f1(C[1]) + '" r="' + f1(C[2]) + '" stroke-width="' + f1(Math.max(10 / V.z, 4)) + '"/>');   // the band behind the members and lines, 10 px on screen (4 units when zoomed in further)
         over.push('<circle class="m2-ed-ring" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');   // the whole circle, not drawn (its place, read by the tests)
         var pz = shared.poseNow, shown = !!pz && c.m.some(function (id) { var i = idx()[id]; return i != null && !!pz[i]; });   // its members posed where the circle is shown: its gaps between them there
         ringGaps(c, k, C, ((drag && drag.k === k) || !!sh) && !shown).forEach(function (g) {   // drawn only where no line of its own and no member covers it
@@ -1570,22 +1570,30 @@ import { livePose, poseNodes, unshift } from './live.js';
     // each spoke from the outer ring in to the ring where the spokes of its own spacing come within half a ring step of
     // each other (spokeEnd: every Angle step, then every 10, 30 degrees where they are multiples of it), the axes to the
     // centre; a node or a member snaps only where a spoke is drawn at that ring (at any zoom, as drawn when not thinned).
+    // The spokes keep the cells near square at every radius (spokeGap: 0.7 to 1.4 ring steps along a ring): thinned
+    // inward, and outward the Angle step halved where its spokes would be more than twice that apart. Where circles'
+    // bands overlap, the circle worked on is drawn whole and the others only outside its band (frontOf).
     var REACH;   // set in __run1: how far the rings go on each side, in map units
     function stepOf(c) { return c && c.step > 0 ? Math.max(1, c.step) : 2 * gridSet.step; }   // the circle's own Ring step, else twice Grid size
     var angDef;   // Settings' Angle step (atlas-app.html, key atlas-circle-angle: 1 to 90 degrees, 5 until changed), read again on its event
     function angStep() { if (angDef == null) { var v; try { v = +localStorage.getItem('atlas-circle-angle'); } catch (e) {} angDef = v >= 1 && v <= 90 ? Math.round(v) : 5; } return angDef; }
     function spokeA(a) { var s = angStep() * Math.PI / 180; return -Math.PI / 2 + Math.round(wrapUp(a + Math.PI / 2) / s) * s; }   // the spoke nearest angle a: 0 at the top of the circle, every Angle step clockwise
-    function spokeSteps() { var st = angStep(); return [st].concat([10, 30].filter(function (x) { return x > st && x % st === 0; })); }   // the spokes' spacings, finest first, toward the centre
-    function spokeEnd(c, d, g) {   // where the spoke d degrees from the top (a multiple of the Angle step) ends inside: the ring at or past where the spokes of its spacing are g apart along it; the axes at the centre
+    function spokeGap(c) { return stepOf(c) * Math.SQRT1_2; }   // the spokes never closer than this along a ring, nor more than twice it apart: cells near square, 0.7 to 1.4 ring steps wide
+    function spokeSteps(c, g) {   // the spokes' spacings, finest first: halves of the Angle step while they stay g apart on circle c's outermost ring, the Angle step, then 10 and 30 degrees toward the centre
+      var st = angStep(), o = [st].concat([10, 30].filter(function (x) { return x > st && x % st === 0; }));
+      if (c) { var s = stepOf(c), Ro = Math.max(c.r, c.r + ringsN(s) * s); for (var f = st / 2; f >= st / 64 && Ro * f * Math.PI / 180 >= g - 1e-9; f /= 2) o.unshift(f); }
+      return o;
+    }
+    function spokeEnd(c, d, g) {   // where the spoke d degrees from the top (a multiple of the finest spacing) ends inside: the ring at or past where the spokes of its spacing are g apart along it; the axes at the centre
       if (d % 90 === 0) return 0;
-      var S = spokeSteps(), i = S.length - 1, s = stepOf(c);
+      var S = spokeSteps(c, g), i = S.length - 1, s = stepOf(c);
       while (i > 0 && d % S[i]) i--;   // its spacing: the coarsest that holds it
       var r = g / (S[i] * Math.PI / 180);
       return Math.max(s, c.r + Math.ceil((r - c.r) / s - 1e-9) * s);
     }
     function spokeX(c, R, a) {   // the crossing of the ring of radius R with the nearest spoke that reaches it, else null
-      var w = wrapUp(a + Math.PI / 2) * 180 / Math.PI, S = spokeSteps().concat([90]), best = null, bd = Infinity;
-      S.forEach(function (x) { var d = (Math.round(w / x) * x) % 360, g = Math.abs(((w - d) % 360 + 540) % 360 - 180); if (g < bd - 1e-9 && spokeEnd(c, d, stepOf(c) / 2) <= R + 1e-6) { bd = g; best = d; } });
+      var w = wrapUp(a + Math.PI / 2) * 180 / Math.PI, G = spokeGap(c), S = spokeSteps(c, G).concat([90]), best = null, bd = Infinity;
+      S.forEach(function (x) { var d = (Math.round(w / x) * x) % 360, g = Math.abs(((w - d) % 360 + 540) % 360 - 180); if (g < bd - 1e-9 && spokeEnd(c, d, G) <= R + 1e-6) { bd = g; best = d; } });
       if (best == null) return null;
       var b = (best - 90) * Math.PI / 180;
       return [c.x + R * Math.cos(b), c.y + R * Math.sin(b)];
@@ -1644,7 +1652,16 @@ import { livePose, poseNodes, unshift } from './live.js';
         cx.save(); cx.globalCompositeOperation = 'destination-out'; cx.fillStyle = '#000'; cx.beginPath();
         cx.arc(F.C[0], F.C[1], Math.max(F.c.r, F.Q[F.Q.length - 1][0]) * z, 0, 2 * Math.PI); cx.fill(); cx.restore();
       });
-      shown.forEach(function (S, k) {
+      var fr = frontOf(L, kd), order = [fr].concat(L.map(function (_, k) { return k; }).filter(function (k) { return k !== fr; }));   // the circle worked on in front, the others behind it in the list's order
+      shown.forEach(function (S) { S.Ro = Math.max(S.c.r, S.Q.length ? S.Q[S.Q.length - 1][0] : 0) * z; });
+      order.slice().reverse().forEach(function (k, i) {   // drawn back to front, each cut out of the discs of the circles before it, out to their outermost rings
+        var S = shown[k];
+        cx.save();
+        order.slice(0, order.length - 1 - i).forEach(function (k2) { var F = shown[k2]; if (!F.Q.length) return; cx.beginPath(); cx.rect(-1e6, -1e6, 2e6, 2e6); cx.arc(F.C[0], F.C[1], F.Ro, 0, 2 * Math.PI, true); cx.clip('evenodd'); });
+        paintOne(S, k);
+        cx.restore();
+      });
+      function paintOne(S, k) {
         var c = S.c, s = S.s, m = 1, C = S.C, Q = S.Q, on1 = k === kd;
         while (s * m * V.z < 6) m *= 2;   // never denser than the square grid (6 px on screen)
         [0, 1].forEach(function (strong) {
@@ -1657,8 +1674,8 @@ import { livePose, poseNodes, unshift } from './live.js';
           cx.strokeStyle = 'rgba(' + rgb + ',' + A[1] * fa + ')'; cx.beginPath();
           rayset(c, mr).forEach(function (l) { var u0 = Math.cos(l.a), u1 = Math.sin(l.a); cx.moveTo(C[0] + (l.e[0] - c.x) * z, C[1] + (l.e[1] - c.y) * z); cx.lineTo(C[0] + l.r * u0 * z, C[1] + l.r * u1 * z); });
           cx.stroke();
-        } else if (Q.length) {   // the spokes: every Angle step from the top, from the outer ring in, thinned toward the centre (spokeEnd) to never closer than half a ring step along a ring nor 6 px on screen, every 15 degrees stronger, the axes to the centre
-          var st = angStep(), K = Math.ceil(360 / st - 1e-9), b1 = Math.max(c.r, Q[Q.length - 1][0]), g = Math.max(s / 2, 6 / V.z);
+        } else if (Q.length) {   // the spokes: every Angle step from the top, from the outer ring in, thinned toward the centre and halved outward (spokeEnd, spokeSteps) to stay 0.7 to 1.4 ring steps apart along a ring, never closer than 6 px on screen, every 15 degrees stronger, the axes to the centre
+          var b1 = Math.max(c.r, Q[Q.length - 1][0]), g = Math.max(spokeGap(c), 6 / V.z), st = spokeSteps(c, g)[0], K = Math.ceil(360 / st - 1e-9);
           [0, 1].forEach(function (strong) {
             cx.strokeStyle = 'rgba(' + rgb + ',' + A[strong] * fa + ')'; cx.beginPath();
             for (var j = 0; j < K; j++) {
@@ -1683,7 +1700,19 @@ import { livePose, poseNodes, unshift } from './live.js';
           if (q) { cx.lineWidth = 1.5; cx.strokeStyle = 'rgba(' + rgb + ',' + A[3] + ')'; cx.beginPath(); cx.arc(C[0], C[1], q.R * z, 0, 2 * Math.PI); cx.stroke(); }
         }
         cx.restore();
-      });
+      }
+    }
+    function frontOf(L, kd) {   // the circle whose grid is drawn in front: the one dragged, the one whose rings the dragged node follows, the one of a member dragged, the circle selected, the one of a member selected or of a node selected that follows its rings; else the first
+      if (drag && drag.k != null && L[drag.k]) return drag.k;
+      if (kd >= 0) return kd;
+      if (sel >= 0 && selKey === mapKey() && L[sel]) return sel;
+      var ns = (nDrag && nDrag.n != null ? [nDrag.n] : []).concat(shared.selN || []);
+      for (var i = 0; i < ns.length; i++) {
+        var n = nodes2[ns[i]]; if (!n) continue;
+        for (var k = 0; k < L.length; k++) if (L[k].m.indexOf(n.id) >= 0) return k;
+        var o = ringOwner(ns[i], L); if (o >= 0) return o;
+      }
+      return 0;
     }
     function squareDrag(L) {   // a node dragged that follows the square grid: moved, and not one member of a circle or one node that follows a circle's rings, unless held off them
       var d = nDrag;
@@ -1756,6 +1785,7 @@ import { livePose, poseNodes, unshift } from './live.js';
           var o2 = Math.sqrt(h2), m = ax ? c.x : c.y, u = p[1 - ax] >= m ? o2 : -o2, t = ax ? [m + u, v] : [v, m + u], g = Math.hypot(t[0] - q.at[0], t[1] - q.at[1]);
           if (!hit || g < hit.g) hit = { to: t, g: g, ax: ax };
         });
+        if (hit && hit.g > stepOf(c) / 2) hit = null;   // a crossing more than half a ring step from the pointer's place on the ring let go: the node never runs back or sticks while the pointer moves on
         if (hit) { to = hit.to; if (d.gx && d.gy) { if (hit.ax) d.gx = false; else d.gy = false; } }
         else { clearGuides(d); to = gridAt(c, q); }
       } else { clearGuides(d); to = gridAt(c, q); }   // no guide holding: the grid's place on the ring (gridAt)
@@ -1897,7 +1927,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       });
       if (ringsOn() && gridSet.snap) {   // the circle grid's spokes, with Snap on, after the other stops; Grown: its lines' ends on the rail
         if (rayed()) rayset(c, 1).forEach(function (l) { out.push({ a: l.a, sp: true }); });
-        else for (var s = angStep(), j = 0; j * s < 360 - 1e-9; j++) if (spokeEnd(c, j * s, stepOf(c) / 2) <= c.r + 1e-6) out.push({ a: (j * s - 90) * Math.PI / 180, sp: true });   // the spokes that reach the rail
+        else for (var G = spokeGap(c), s = spokeSteps(c, G)[0], j = 0; j * s < 360 - 1e-9; j++) if (spokeEnd(c, j * s, G) <= c.r + 1e-6) out.push({ a: (j * s - 90) * Math.PI / 180, sp: true });   // the spokes that reach the rail
       }
       return out.filter(function (q) { var h = held(c, i, q.a, true, null); return h != null && Math.abs(wrapPi(h - q.a)) < 1e-6; });
     }

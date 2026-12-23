@@ -35,7 +35,7 @@
 //      and 56, the axes alone further in; none unticked (0, 8);
 //  13. MTHFR dropped near a ring's crossing with a spoke: on it;
 //  14. THF, a member, slid on its circle and dropped 1.5 degrees past a spoke: at the spoke;
-//  15. Settings' Angle step (under Circle grid): 5, 10 picked from its list for a drop on a spoke of 10, Cmd+Z back to 5;
+//  15. Settings' Angle step (under Circle grid): 5, 15 picked from its list for a drop on a spoke of 7.5 (15 halved outward), Cmd+Z back to 5;
 //   7 also: Snap map to grid puts MTHFR on its nearest crossing and leaves every member where it was (off the spokes).
 //  20. Settings' Look under Circle grid: Rings by default, its two choices Rings and Rays from the square grid (look 2,
 //      Grown from the square grid, removed: 21 to 25 went with it); Rings picked again
@@ -351,18 +351,19 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   await press('Control+z'); await press('Control+z');
   var gs2 = await page.evaluate(function () { return document.getElementById('m2-ed-gsize').value; });
   ok('6b. Cmd+Z: the drop, then Grid size back to 8', gs2 === '8' && near(await dist('mthfr'), d5), JSON.stringify([gs2, await dist('mthfr')]));
-  // 15. Settings' Angle step: 5 shown under Ring step; 10 picked from its list, a drop on a spoke of 10; Cmd+Z back to 5
+  // 15. Settings' Angle step: 5 shown under Ring step; 15 picked from its list, a drop between spokes of 5 lands on a spoke of 7.5 (15 halved
+  //     where the cells stay near square, 0.7 to 1.4 ring steps along the ring); Cmd+Z back to 5
   var ca = function () { return page.evaluate(function () { var f = document.getElementById('m2-set-cang'); return f ? [f.value, localStorage.getItem('atlas-circle-angle'), f.closest('label').style.display !== 'none'] : null; }); };
   var ca0 = await ca();
   ok('15. Settings\' Angle step shown under Circle grid, 5', ca0 && ca0[0] === '5' && ca0[1] == null && ca0[2], JSON.stringify(ca0));
   await page.evaluate(function () { document.getElementById('m2-set-cadrop').click(); }); await settle(page, 300);
-  await page.evaluate(function () { var b = [].slice.call(document.querySelectorAll('.m2-gs-menu button')).filter(function (x) { return x.textContent === '10'; })[0]; if (b) b.click(); }); await settle(page, 800);
+  await page.evaluate(function () { var b = [].slice.call(document.querySelectorAll('.m2-gs-menu button')).filter(function (x) { return x.textContent === '15'; })[0]; if (b) b.click(); }); await settle(page, 800);
   var ca1 = await ca();
-  ok('15. 10 picked from its list, kept in the browser', ca1 && ca1[0] === '10' && ca1[1] === '10', JSON.stringify(ca1));
-  var sp15 = -Math.PI / 2 + (Math.round((a0 + Math.PI / 2) / (Math.PI / 18)) + 0.4) * Math.PI / 18;   // 4 degrees past a spoke of 10, 1 short of one of 5
+  ok('15. 15 picked from its list, kept in the browser', ca1 && ca1[0] === '15' && ca1[1] === '15', JSON.stringify(ca1));
+  var sp15 = -Math.PI / 2 + (Math.round((a0 + Math.PI / 2) / (Math.PI / 12)) + 0.4) * Math.PI / 12;   // 6 degrees past a spoke of 15: 1 past a spoke of 5, 1.5 short of one of 7.5
   await drag('mthfr', function () { return at(sp15, R0 + 50); });
   var a15 = await angOf('mthfr'), d15 = await dist('mthfr');
-  ok('15. MTHFR on a spoke of 10 degrees (' + (Math.abs(spokeOff(a15, 0, 0, 10)) * d15).toFixed(3) + ' units off)', near(d15, R0 + 48) && Math.abs(spokeOff(a15, 0, 0, 10)) * d15 < 0.1, JSON.stringify([a15, d15]));
+  ok('15. MTHFR on a spoke of 7.5 degrees (' + (Math.abs(spokeOff(a15, 0, 0, 7.5)) * d15).toFixed(3) + ' units off)', near(d15, R0 + 48) && Math.abs(spokeOff(a15, 0, 0, 7.5)) * d15 < 0.1, JSON.stringify([a15, d15]));
   await press('Control+z'); await press('Control+z');
   var ca2 = await ca();
   ok('15. Cmd+Z: the drop, then the Angle step back to 5', ca2 && ca2[0] === '5' && ca2[1] == null, JSON.stringify(ca2));

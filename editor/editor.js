@@ -35479,7 +35479,7 @@
       var sh = drag2 && drag2.as && drag2.as[c.id] || drag && mv && shared.ringAs && shared.ringAs[c.id];
       var C = drag2 && drag2.k === k ? drag2.C : sh || circleOf(c), X = sx(C[0]), Yc = sy(C[1]), R = C[2] * V.z;
       var caught2 = k === snapAt && !!drag && !(railed1 && railed1.k === k);
-      if (k === sel || caught2 || k === hov) under2.push('<circle class="' + (k === sel || caught2 ? "m2-ed-ringsel" : "m2-ed-ringhov") + '" cx="' + f1(C[0]) + '" cy="' + f1(C[1]) + '" r="' + f1(C[2]) + '" stroke-width="' + f1(Math.max(2 / V.z, 4)) + '"/>');
+      if (k === sel || caught2 || k === hov) under2.push('<circle class="' + (k === sel || caught2 ? "m2-ed-ringsel" : "m2-ed-ringhov") + '" cx="' + f1(C[0]) + '" cy="' + f1(C[1]) + '" r="' + f1(C[2]) + '" stroke-width="' + f1(Math.max(10 / V.z, 4)) + '"/>');
       over.push('<circle class="m2-ed-ring" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');
       var pz = shared.poseNow, shown2 = !!pz && c.m.some(function(id) {
         var i = idx()[id];
@@ -36246,24 +36246,31 @@
     }
     return angDef;
   }
-  function spokeSteps() {
-    var st = angStep();
-    return [st].concat([10, 30].filter(function(x) {
+  function spokeGap(c) {
+    return stepOf(c) * Math.SQRT1_2;
+  }
+  function spokeSteps(c, g) {
+    var st = angStep(), o = [st].concat([10, 30].filter(function(x) {
       return x > st && x % st === 0;
     }));
+    if (c) {
+      var s = stepOf(c), Ro = Math.max(c.r, c.r + ringsN(s) * s);
+      for (var f = st / 2; f >= st / 64 && Ro * f * Math.PI / 180 >= g - 1e-9; f /= 2) o.unshift(f);
+    }
+    return o;
   }
   function spokeEnd(c, d, g) {
     if (d % 90 === 0) return 0;
-    var S = spokeSteps(), i = S.length - 1, s = stepOf(c);
+    var S = spokeSteps(c, g), i = S.length - 1, s = stepOf(c);
     while (i > 0 && d % S[i]) i--;
     var r = g / (S[i] * Math.PI / 180);
     return Math.max(s, c.r + Math.ceil((r - c.r) / s - 1e-9) * s);
   }
   function spokeX(c, R, a) {
-    var w = wrapUp(a + Math.PI / 2) * 180 / Math.PI, S = spokeSteps().concat([90]), best = null, bd = Infinity;
+    var w = wrapUp(a + Math.PI / 2) * 180 / Math.PI, G2 = spokeGap(c), S = spokeSteps(c, G2).concat([90]), best = null, bd = Infinity;
     S.forEach(function(x) {
       var d = Math.round(w / x) * x % 360, g = Math.abs(((w - d) % 360 + 540) % 360 - 180);
-      if (g < bd - 1e-9 && spokeEnd(c, d, stepOf(c) / 2) <= R + 1e-6) {
+      if (g < bd - 1e-9 && spokeEnd(c, d, G2) <= R + 1e-6) {
         bd = g;
         best = d;
       }
@@ -36367,7 +36374,29 @@
       cx.fill();
       cx.restore();
     });
-    shown2.forEach(function(S, k) {
+    var fr = frontOf(L, kd), order = [fr].concat(L.map(function(_, k) {
+      return k;
+    }).filter(function(k) {
+      return k !== fr;
+    }));
+    shown2.forEach(function(S) {
+      S.Ro = Math.max(S.c.r, S.Q.length ? S.Q[S.Q.length - 1][0] : 0) * z;
+    });
+    order.slice().reverse().forEach(function(k, i) {
+      var S = shown2[k];
+      cx.save();
+      order.slice(0, order.length - 1 - i).forEach(function(k2) {
+        var F = shown2[k2];
+        if (!F.Q.length) return;
+        cx.beginPath();
+        cx.rect(-1e6, -1e6, 2e6, 2e6);
+        cx.arc(F.C[0], F.C[1], F.Ro, 0, 2 * Math.PI, true);
+        cx.clip("evenodd");
+      });
+      paintOne(S, k);
+      cx.restore();
+    });
+    function paintOne(S, k) {
       var c = S.c, s = S.s, m = 1, C = S.C, Q = S.Q, on1 = k === kd;
       while (s * m * V.z < 6) m *= 2;
       [0, 1].forEach(function(strong) {
@@ -36392,7 +36421,7 @@
         });
         cx.stroke();
       } else if (Q.length) {
-        var st = angStep(), K = Math.ceil(360 / st - 1e-9), b1 = Math.max(c.r, Q[Q.length - 1][0]), g = Math.max(s / 2, 6 / V.z);
+        var b1 = Math.max(c.r, Q[Q.length - 1][0]), g = Math.max(spokeGap(c), 6 / V.z), st = spokeSteps(c, g)[0], K = Math.ceil(360 / st - 1e-9);
         [0, 1].forEach(function(strong) {
           cx.strokeStyle = "rgba(" + rgb + "," + A[strong] * fa + ")";
           cx.beginPath();
@@ -36435,7 +36464,21 @@
         }
       }
       cx.restore();
-    });
+    }
+  }
+  function frontOf(L, kd) {
+    if (drag2 && drag2.k != null && L[drag2.k]) return drag2.k;
+    if (kd >= 0) return kd;
+    if (sel >= 0 && selKey === mapKey() && L[sel]) return sel;
+    var ns = (drag && drag.n != null ? [drag.n] : []).concat(shared.selN || []);
+    for (var i = 0; i < ns.length; i++) {
+      var n = nodes2[ns[i]];
+      if (!n) continue;
+      for (var k = 0; k < L.length; k++) if (L[k].m.indexOf(n.id) >= 0) return k;
+      var o = ringOwner(ns[i], L);
+      if (o >= 0) return o;
+    }
+    return 0;
   }
   function squareDrag(L) {
     var d = drag;
@@ -36564,6 +36607,7 @@
         var o2 = Math.sqrt(h2), m = ax ? c.x : c.y, u2 = p[1 - ax] >= m ? o2 : -o2, t = ax ? [m + u2, v] : [v, m + u2], g = Math.hypot(t[0] - q.at[0], t[1] - q.at[1]);
         if (!hit2 || g < hit2.g) hit2 = { to: t, g, ax };
       });
+      if (hit2 && hit2.g > stepOf(c) / 2) hit2 = null;
       if (hit2) {
         to = hit2.to;
         if (d.gx && d.gy) {
@@ -36774,7 +36818,7 @@
       if (rayed()) rayset(c, 1).forEach(function(l) {
         out.push({ a: l.a, sp: true });
       });
-      else for (var s = angStep(), j = 0; j * s < 360 - 1e-9; j++) if (spokeEnd(c, j * s, stepOf(c) / 2) <= c.r + 1e-6) out.push({ a: (j * s - 90) * Math.PI / 180, sp: true });
+      else for (var G2 = spokeGap(c), s = spokeSteps(c, G2)[0], j = 0; j * s < 360 - 1e-9; j++) if (spokeEnd(c, j * s, G2) <= c.r + 1e-6) out.push({ a: (j * s - 90) * Math.PI / 180, sp: true });
     }
     return out.filter(function(q) {
       var h = held2(c, i, q.a, true, null);
