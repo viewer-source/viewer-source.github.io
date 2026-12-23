@@ -1663,15 +1663,7 @@ import { livePose, poseNodes, unshift } from './live.js';
         if (on1) {
           var b = boxOf(nd.n), q = onRing(c, [b[0] + b[2] / 2 + (nd.dx || 0), b[1] + b[3] / 2 + (nd.dy || 0)]);
           if (q) { cx.lineWidth = 1.5; cx.strokeStyle = 'rgba(' + rgb + ',' + A[3] + ')'; cx.beginPath(); cx.arc(C[0], C[1], q.R * z, 0, 2 * Math.PI); cx.stroke(); }
-          var Ps = outside(nd.n, L[k]), dr2 = 3 * (window.devicePixelRatio || 1);   // the meeting points: an open dot on every ring of the band, darker on the ring it will land on, filled where it is held
-          if (Ps.length) Q.forEach(function (rq) {
-            dotsOn(c, rq[0], Ps).forEach(function (t) {
-              var S2 = scr(t.at[0], t.at[1]), held = nd.ringDot && Math.hypot(nd.ringDot[0] - t.at[0], nd.ringDot[1] - t.at[1]) < 0.01, land = q && Math.abs(rq[0] - q.R) < 0.01;
-              cx.beginPath(); cx.arc(S2[0], S2[1], held ? dr2 * 1.2 : dr2, 0, 2 * Math.PI);
-              cx.fillStyle = held ? 'rgba(' + rgb + ',' + (A[3] + 0.3) + ')' : (dk ? '#1e1e1e' : '#fff'); cx.fill();
-              cx.lineWidth = 1.2 * (window.devicePixelRatio || 1); cx.strokeStyle = 'rgba(' + rgb + ',' + (held || land ? A[3] + 0.3 : A[2] + 0.1) + ')'; cx.stroke();
-            });
-          });
+          // the meeting points are not drawn; the node still stops at them (ringDot)
         }
         cx.restore();
       }
@@ -1717,7 +1709,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     // ---- the meeting point on the ring (book/circle-grid-meeting-point.html): a node that follows a circle's rings and has a
     // line to an element off that circle stops, while it slides on its ring, where the ring meets the level or the upright
     // line through that element's centre (the ring first, the outside element second); within 16 px on screen along the
-    // ring, before a mirror, an equal gap and the spokes. Marked on every ring of the band while it is dragged (ringPaint).
+    // ring, before a mirror, an equal gap and the spokes. Not drawn.
     function outside(i, c) {   // the centres of the elements node i has a line to that are not members of circle c
       var ix = idx(), out = [], seen = {};
       (ringNbs()[i] || []).forEach(function (id) { if (id == null || seen[id] || c.m.indexOf(id) >= 0) return; seen[id] = 1; var j = ix[id]; if (j == null || j === i) return; out.push(centre(j)); });
