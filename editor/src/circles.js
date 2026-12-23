@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { gridFix, tidyFix, ownClips, mirrorLines, mirrorPick, mirrorShow, madeFix, bendGuideFix, ports, GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, drag as nDrag, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
+import { gridFix, tidyFix, ownClips, mirrorLines, mirrorPick, mirrorShow, mirrorMarks, madeFix, bendGuideFix, ports, GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, drag as nDrag, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
 import { sbJs } from './engines.js';
 import { link, noteSays, tool } from './create.js';
 import { livePose, poseNodes, unshift } from './live.js';
@@ -1507,7 +1507,8 @@ import { livePose, poseNodes, unshift } from './live.js';
             u = [u[0] / l, u[1] / l];
             // the place along the rail only: on a circle the main axis is the rail, and the distance from it the rail's
             // equal gap (ringGap), offered when no mirror line is within reach
-            mirrorLines(i, o.j, { O: Pc, u: [-u[1], u[0]], n: u }, false, function (m) { return !!memberC(m, L); }).forEach(function (q) { if (q.ax === 'a') { q.C = o.C; mir.push(q); } });
+            var Fr = { O: Pc, u: [-u[1], u[0]], n: u };
+            mirrorLines(i, o.j, Fr, false, function (m) { return !!memberC(m, L); }).forEach(function (q) { if (q.ax === 'a') { q.C = o.C; q.F = Fr; mir.push(q); } });
           });
         });
       } else if (d.p != null) {
@@ -1547,10 +1548,10 @@ import { livePose, poseNodes, unshift } from './live.js';
       d.dx = Math.round((to[0] - base[0]) * 100) / 100; d.dy = Math.round((to[1] - base[1]) * 100) / 100;
       d.ringHold = mp ? 'mirror' : gp ? 'gap' : 'radial';   // what held it, for the circle grid (ringSnap), with the mirror line used and the radial line within reach (its circle centre, member end and the pointer's place on it), also under a mirror or a gap: the ring's crossing falls back to it
       if (bst) { d.ringC = bst.o.C; d.ringE = bst.o.E; d.ringQ = bst.q; }
-      if (mp) d.ringMir = mp.used[0];
+      if (mp) { d.ringMir = mp.used[0]; d.ringFull = !!mp.full; }
       if (!keepAx) { d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = []; d.gx = d.gy = false; }
       d.lines = (d.lines || []).concat(lines); d.guides = (d.guides || []).concat(guides);
-      if (mp) { d.crosses = d.crosses || []; mirrorShow(d, mp.used, to); }
+      if (mp) { d.crosses = d.crosses || []; mirrorShow(d, mp.used, to); mirrorMarks(d, mp.used, to, [to[0] - b[2] / 2, to[1] - b[3] / 2, b[2], b[3]]); }   // the equal distances from the process: the line lies inside the node at the full mirror
       if (gp) { d.marks = (d.marks || []).concat(gp.marks); d.ext = (d.ext || []).concat(gp.ext); }
     }
     // ---- the circle grid (book/circle-grid-looks.html): rings round a circle at its ring
@@ -1704,7 +1705,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       var R = c.r + k * s;
       return { R: R, at: [c.x + (p[0] - c.x) / l * R, c.y + (p[1] - c.y) / l * R] };
     }
-    function ringPre(d) { d.ringHold = null; d.ringC = null; d.ringE = null; d.ringQ = null; d.ringMir = null; }
+    function ringPre(d) { d.ringHold = null; d.ringC = null; d.ringE = null; d.ringQ = null; d.ringMir = null; d.ringFull = false; }
     function clearGuides(d) { d.gx = d.gy = false; d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = []; }
     function ringSnap(d, e) {
       d.ringFree = e.altKey || e.ctrlKey || e.shiftKey;   // read by ringPaint: no ring to mark
@@ -1713,9 +1714,10 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (k < 0) return;
       var c = L[k], b = boxOf(d.n), base = [b[0] + b[2] / 2, b[1] + b[3] / 2], P = at(e), rad = d.ringHold === 'radial', p = null;
       var ownC = !!d.ringC && Math.abs(d.ringC[0] - c.x) <= 0.01 && Math.abs(d.ringC[1] - c.y) <= 0.01;
-      if (d.ringHold === 'mirror' || d.ringHold === 'gap') {   // a mirror or an equal gap holding: kept where it falls on a ring; else a mirror on its line's crossing with the nearest ring, else the radial line's crossing, else the ring
+      if (d.ringHold === 'mirror' || d.ringHold === 'gap') {   // a mirror or an equal gap holding: kept where it falls on a ring, the full mirror anywhere; else a mirror on its line's crossing with the nearest ring, else the radial line's crossing, else the ring
         var ph = [base[0] + d.dx, base[1] + d.dy], qh = onRing(c, ph);
         if (!qh || Math.abs(Math.hypot(ph[0] - c.x, ph[1] - c.y) - qh.R) <= 0.5) return;
+        if (d.ringFull) return;   // the full mirror (within 6 px, radial): as far from the process as the partner, before the ring
         clearGuides(d);
         var mq = d.ringHold === 'mirror' && d.ringMir;
         if (mq) {   // the mirrored angle on its own ring: the mirror line's crossing with the ring nearer the mirror's place, within a ring step of it
@@ -1724,7 +1726,7 @@ import { livePose, poseNodes, unshift } from './live.js';
             var t0 = (ph[0] - mq.R[0]) * mq.dir[0] + (ph[1] - mq.R[1]) * mq.dir[1], ts = [-bq - Math.sqrt(dq), -bq + Math.sqrt(dq)], tt = Math.abs(ts[0] - t0) < Math.abs(ts[1] - t0) ? ts[0] : ts[1];
             if (Math.abs(tt - t0) <= stepOf(c)) {
               var tm = [mq.R[0] + mq.dir[0] * tt, mq.R[1] + mq.dir[1] * tt];
-              mirrorShow(d, [mq], tm);
+              mirrorShow(d, [mq], tm); mirrorMarks(d, [mq], tm, [tm[0] - b[2] / 2, tm[1] - b[3] / 2, b[2], b[3]]);
               d.dx = Math.round((tm[0] - base[0]) * 100) / 100; d.dy = Math.round((tm[1] - base[1]) * 100) / 100;
               return;
             }

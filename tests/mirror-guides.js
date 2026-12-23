@@ -11,6 +11,13 @@
 //   5. (10. with its line bent) H2O dragged near urea's mirror around ARG1 (a process on the circle): on the mirror (crossing of both lines), the
 //      same distance from the process as urea, not taken by the rail's equal gap; dropped under 4 px from where it was
 //      pressed after going out 40 px, a drag, not a second click;
+//   5b. (10b.) while held there, the equal distances from ARG1 to urea and to H2O marked (two marks: the mirror line lies
+//      inside H2O at the full mirror and shows nothing);
+//   13. Circle grid on (Grid size 16, Snap on), urea moved off its ring: H2O dropped near urea's mirror stays on it, as
+//      far from ARG1 as urea, not on the mirror line's crossing with the nearest ring; the two marks shown;
+//   on a made-up process turned 45 degrees with a side input S:
+//   14. T, its side output, 2 units beside S's mirror across the cross axis: onto it, kind mirror-turned, the equal
+//      distances from the process to S and to T marked (four marks: along the main axis and off it);
 //   on a made-up line of three reactions drawn top to bottom (the middle one with no side participant) and a process
 //   beside it, joined through a molecule of the line but not on it:
 //   6. ATP of the third reaction 2 units from ATP of the first one's place along the line: y snapped, kind next;
@@ -54,9 +61,16 @@ function lineMap() {   // three reactions top to bottom at x 220, the middle one
   return '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map id="map" language="process description">\n'
     + g + a + '</map></sbgn>\n';
 }
-async function open(b, file) {
+function turnedMap() {   // a process at (200, 200) turned 45 degrees, A in, B out, S a side input, T a side output
+  var g = mol('tA', 'A', 100, 100) + mol('tB', 'B', 300, 300) + mol('tS', 'S', 240, 140) + mol('tT', 'T', 300, 110)
+    + glyph('tp', 'process', '', 200, 200, 20, 20) + '<port id="tp.1" x="186" y="186"/><port id="tp.2" x="214" y="214"/></glyph>\n';
+  var a = arc('b0', 'consumption', 'tA', 'tp.1') + arc('b1', 'production', 'tp.2', 'tB') + arc('b2', 'consumption', 'tS', 'tp.1') + arc('b3', 'production', 'tp.2', 'tT');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map id="map" language="process description">\n'
+    + g + a + '</map></sbgn>\n';
+}
+async function open(b, file, ring) {
   var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
-  await ctx.addInitScript(function () { try { localStorage.setItem('atlas-drag-moves', 'off'); } catch (e) {} });
+  await ctx.addInitScript(function (ring) { try { localStorage.setItem('atlas-drag-moves', 'off'); if (ring) { localStorage.setItem('atlas-edit-grid', JSON.stringify({ shown: true, snap: true, step: 16 })); localStorage.setItem('atlas-circle-grid', 'on'); } } catch (e) {} }, !!ring);
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { d.dismiss(); });
   if (local) {
@@ -70,7 +84,7 @@ async function open(b, file) {
   await settle(page, 2500);
   return page;
 }
-async function onCircle(page, label) {   // H2O dragged near urea's mirror around ARG1 on the circle
+async function onCircle(page, label, ring) {   // H2O dragged near urea's mirror around ARG1 on the circle
   // ARG1 on the circle: urea mirrored across the radial line through the process (its cross axis)
   var arg = await boxOf(page, 'pARG'), urea = await boxOf(page, 'urea'), h2o = await boxOf(page, 'h2o1');
   var C = await page.evaluate(function () { var c = window.m2EditCircles().filter(function (q) { return q.m.indexOf('pARG') >= 0; })[0]; return [c.x, c.y]; });
@@ -82,8 +96,10 @@ async function onCircle(page, label) {   // H2O dragged near urea's mirror aroun
   await drag(page, sw, scr([mir[0] + 2, mir[1] - 2]));
   var w1 = await boxOf(page, 'h2o1'), g = Math.hypot(w1[0] - mir[0], w1[1] - mir[1]);
   var du = Math.hypot(urea[0] - arg[0], urea[1] - arg[1]), dw = Math.hypot(w1[0] - arg[0], w1[1] - arg[1]);
-  ok(label + ' on urea\'s mirror around ARG1 on the circle (' + g.toFixed(2) + ' off at ' + w1.map(function (x) { return x.toFixed(1); }) + '; from the process ' + du.toFixed(1) + ' and ' + dw.toFixed(1) + ')', g < 0.05 && Math.abs(du - dw) < 0.05);
+  ok(label + ' on urea\'s mirror around ARG1 on the circle (' + g.toFixed(2) + ' off at ' + w1.map(function (x) { return x.toFixed(1); }) + '; from the process ' + du.toFixed(1) + ' and ' + dw.toFixed(1) + (ring ? '; urea ' + Math.hypot(urea[0] - C[0], urea[1] - C[1]).toFixed(1) + ' from the circle\'s centre' : '') + ')', g < 0.05 && Math.abs(du - dw) < 0.05);
+  return lastMarks;
 }
+var lastMarks = 0;
 var snapAt = function (page, id, dx, dy) { return page.evaluate(function (a) { return window.m2EditSnapAt ? window.m2EditSnapAt(a[0], a[1], a[2]) : { dx: 0, dy: 0, x: [], y: [] }; }, [id, dx, dy]); };
 var boxOf = async function (page, id) {   // a node's box centre in map units, as the editor holds it
   var t = await page.evaluate(function () { return window.m2EditNow().ed; });
@@ -99,6 +115,7 @@ async function drag(page, from, to, alt) {
   for (k = 1; k <= 20; k++) { await page.mouse.move(via[0] + (to[0] - via[0]) * k / 20, via[1] + (to[1] - via[1]) * k / 20); await settle(page, 25); }
   await settle(page, 250);
   var lines = await page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-ed-snapline').length; });
+  lastMarks = await page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-ed-mark').length; });
   await page.mouse.up();
   if (alt) await page.keyboard.up('Alt');
   await settle(page, 1200);
@@ -133,13 +150,31 @@ async function drag(page, from, to, alt) {
   await drag(page, s1, scr([mx + 3, hco3[1] + 30]), true);
   var h2 = await boxOf(page, 'hco3');
   ok('4. Alt held: left beside the mirror (x ' + h2[0].toFixed(2) + ')', Math.abs(h2[0] - mx) > 2);
-  await onCircle(page, '5. H2O');
+  var m5 = await onCircle(page, '5. H2O');
+  ok('5b. the equal distances from ARG1 to urea and to H2O marked while held (' + m5 + ' marks)', m5 === 2);
   await page.context().close();
   // the same with H2O's line to ARG1 bent: the mirror still offered
   var f3 = path.join(dir, 'mirror-bent-test.sbgn');
   fs.writeFileSync(f3, fs.readFileSync(f1, 'utf8').replace(/(<arc id="a26"[^>]*>\s*<start[^>]*\/>)/, '$1\n      <next x="470" y="720"/>'));
   page = await open(b, f3);
-  await onCircle(page, '10. H2O, its line bent,');
+  var m10 = await onCircle(page, '10. H2O, its line bent,');
+  ok('10b. its equal distances marked (' + m10 + ' marks)', m10 === 2);
+  await page.context().close();
+  // the circle grid on, urea off its ring (6 to the left: 309.8 from the circle's centre, rings at 304 and 320)
+  var f5 = path.join(dir, 'mirror-ring-test.sbgn');
+  fs.writeFileSync(f5, fs.readFileSync(f1, 'utf8').replace(/(<glyph id="urea"[^>]*>(?:(?!<\/glyph>)[\s\S])*?<bbox x=")([-\d.]+)/, function (m, a, x) { return a + (+x - 6); }));
+  page = await open(b, f5, true);
+  var m13 = await onCircle(page, '13. Circle grid on: H2O', true);
+  ok('13b. its equal distances marked (' + m13 + ' marks)', m13 === 2);
+  await page.context().close();
+  // a process turned 45 degrees: S's mirror across its cross axis
+  var f6 = path.join(dir, 'mirror-turned-test.sbgn');
+  fs.writeFileSync(f6, turnedMap());
+  page = await open(b, f6);
+  var tS = await boxOf(page, 'tT'), r14 = await snapAt(page, 'tT', 262 - tS[0], 158 - tS[1]);
+  var at14 = [tS[0] + r14.dx, tS[1] + r14.dy];
+  ok('14. T onto S\'s mirror across the turned process\'s cross axis (at ' + at14.map(function (x) { return x.toFixed(2); }) + ', kinds ' + r14.y.join(' ') + ', ' + r14.marks + ' marks)',
+    Math.hypot(at14[0] - 260, at14[1] - 160) < 0.05 && r14.y.indexOf('mirror-turned') >= 0 && r14.marks === 4);
   // ---- a line of reactions
   var f2 = path.join(dir, 'mirror-line-test.sbgn');
   fs.writeFileSync(f2, lineMap());

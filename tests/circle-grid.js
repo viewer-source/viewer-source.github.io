@@ -28,8 +28,9 @@
 //  10. on the map opened again with ATP into MTHFR's process and ADP out of it, ATP left off the rings with Alt;
 //  11. ADP dropped 2 beside the radial line through its tip, near ATP's gap from the rail (an equal gap off the rings):
 //      at the radial line's crossing with the nearer ring, the radial guide shown;
-//  10b. ADP dropped near ATP's mirror across the process's radial line (off the rings): on the mirror line's crossing
-//      with the nearer ring, a guide shown.
+//  10b. ADP dropped near ATP's mirror across the process's radial line (off the rings): on the full mirror, as far from
+//      the process and from the circle's centre as ATP (R0 + 54), not on a ring, a guide shown;
+//  10c. ADP dropped on the mirror line 12 px from the full mirror: on the mirror line's crossing with the nearer ring.
 //  12. spokes every Angle step (5) from the top, across the band of rings; inside, thinned toward the centre as step 2's
 //      Fig. 47 (book/circle-grid-build1-centre.html): every 10 degrees between rings 56 and 104, every 30 between 24
 //      and 56, the axes alone further in; none unticked (0, 8);
@@ -433,7 +434,13 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   await drag('adp', function () { return scr([mirP[0] + 1, mirP[1] - 1]); }, false, false, async function () { ln10 = await lineMap(); });
   adp = await mapC('adp'); dadp = Math.hypot(adp[0] - M.c.x, adp[1] - M.c.y);
   var s10 = side(adp, ap2) + side(atp, ap2);
-  ok('10b. ADP on ATP\'s mirror line (' + s10.toFixed(2) + ' off), on the ring at R0 + 48 (' + dadp.toFixed(2) + '), a guide shown (' + (ln10 || []).length + ' lines)', Math.abs(s10) < 0.3 && near(dadp, R0 + 48) && (ln10 || []).length > 0, JSON.stringify([s10, dadp, ln10]));
+  ok('10b. ADP on ATP\'s full mirror (' + s10.toFixed(2) + ' off its line), as far from the centre as ATP (' + dadp.toFixed(2) + ' and ' + datp.toFixed(2) + '), a guide shown (' + (ln10 || []).length + ' lines)', Math.abs(s10) < 0.3 && near(dadp, datp, 0.1) && (ln10 || []).length > 0, JSON.stringify([s10, dadp, ln10]));
+  // 10c. 12 px from the full mirror along its line, toward the centre: the mirror line's crossing with the nearer ring
+  var mirQ = [mirP[0] - Math.cos(ap2) * 12 / M.s, mirP[1] - Math.sin(ap2) * 12 / M.s], rq = Math.hypot(mirQ[0] - M.c.x, mirQ[1] - M.c.y), ringQ = R0 + 16 * Math.round((rq - R0) / 16);
+  await drag('adp', function () { return scr(mirQ); });
+  adp = await mapC('adp'); dadp = Math.hypot(adp[0] - M.c.x, adp[1] - M.c.y);
+  var s10c = side(adp, ap2) + side(atp, ap2);
+  ok('10c. ADP 12 px along the mirror line: on the line (' + s10c.toFixed(2) + ' off), on the nearer ring (' + dadp.toFixed(2) + ', ring ' + ringQ.toFixed(2) + ')', Math.abs(s10c) < 0.3 && near(dadp, ringQ), JSON.stringify([s10c, dadp, rq]));
   // 19. Add circle with Snap on at a point off the grid: its centre on a grid point, its diameter in ring steps (16)
   await page.keyboard.press('Escape'); await settle(page, 300);
   var c19a = (await page.evaluate(function () { return window.m2EditCircles(); })).length;

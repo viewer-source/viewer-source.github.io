@@ -33330,6 +33330,27 @@
     d.marks.push([pt2(O[h], at2), pt2(c[h], at2)]);
     d.ext.push([pt2(O[h], O[w]), pt2(O[h], at2 + 4 * sd)], [pt2(c[h], sd > 0 ? b[w] + b[w + 2] : b[w]), pt2(c[h], at2 + 4 * sd)]);
   }
+  function frameMark(d, O, al, ac, c, b) {
+    var v = [c[0] - O[0], c[1] - O[1]], t = v[0] * al[0] + v[1] * al[1], w = v[0] * ac[0] + v[1] * ac[1];
+    if (Math.abs(t) < 1) return;
+    var sd = w >= 0 ? 1 : -1, half2 = Math.abs(ac[0]) * b[2] / 2 + Math.abs(ac[1]) * b[3] / 2, at2 = w + sd * (half2 + GAP_OUT);
+    var P = function(a1, a2) {
+      return [O[0] + a1 * al[0] + a2 * ac[0], O[1] + a1 * al[1] + a2 * ac[1]];
+    };
+    d.marks.push([P(0, at2), P(t, at2)]);
+    d.ext.push([O, P(0, at2 + 4 * sd)], [P(t, w + sd * half2), P(t, at2 + 4 * sd)]);
+  }
+  function mirrorMarks(d, used, at2, nb) {
+    d.marks = d.marks || [];
+    d.ext = d.ext || [];
+    used.forEach(function(q) {
+      var F = q.F;
+      if (!F || q.axis) return;
+      var al = Math.abs(q.dir[0] * F.n[0] + q.dir[1] * F.n[1]) > 0.5 ? F.u : F.n, ac = al === F.u ? F.n : F.u;
+      frameMark(d, F.O, al, ac, q.c, boxOf(q.m));
+      frameMark(d, F.O, al, ac, at2, nb);
+    });
+  }
   function snapNode(d) {
     d.guides = [];
     d.lines = [];
@@ -33431,7 +33452,10 @@
       var F2 = procFrame(j);
       if (!F2) return;
       if (!levelFrame(F2)) {
-        slant = slant.concat(mirrorLines(d.n, j, F2, true));
+        slant = slant.concat(mirrorLines(d.n, j, F2, true).map(function(q) {
+          q.F = F2;
+          return q;
+        }));
         slant.push({ R: F2.O, dir: F2.n, ax: "a", side: 0, c: F2.O, m: j, axis: true });
         return;
       }
@@ -33570,7 +33594,10 @@
       });
       if (gaps.length) mark2(gaps, k > 0 && mid(F) > mean / k + 0.5);
     });
-    if (mp) mirrorShow(d, mp.used, [F[0] + F[2] / 2, F[1] + F[3] / 2]);
+    if (mp) {
+      mirrorShow(d, mp.used, [F[0] + F[2] / 2, F[1] + F[3] / 2]);
+      mirrorMarks(d, mp.used, [F[0] + F[2] / 2, F[1] + F[3] / 2], F);
+    }
   }
   function onGrid(d) {
     var X, Y2, st;
@@ -36567,11 +36594,13 @@
           var Pc = centre(o.j), u = [Pc[0] - o.C[0], Pc[1] - o.C[1]], l = Math.hypot(u[0], u[1]);
           if (l < 1e-6) return;
           u = [u[0] / l, u[1] / l];
-          mirrorLines(i, o.j, { O: Pc, u: [-u[1], u[0]], n: u }, false, function(m) {
+          var Fr = { O: Pc, u: [-u[1], u[0]], n: u };
+          mirrorLines(i, o.j, Fr, false, function(m) {
             return !!memberC(m, L);
           }).forEach(function(q2) {
             if (q2.ax === "a") {
               q2.C = o.C;
+              q2.F = Fr;
               mir.push(q2);
             }
           });
@@ -36643,7 +36672,10 @@
       d.ringE = bst.o.E;
       d.ringQ = bst.q;
     }
-    if (mp) d.ringMir = mp.used[0];
+    if (mp) {
+      d.ringMir = mp.used[0];
+      d.ringFull = !!mp.full;
+    }
     if (!keepAx) {
       d.guides = [];
       d.lines = [];
@@ -36657,6 +36689,7 @@
     if (mp) {
       d.crosses = d.crosses || [];
       mirrorShow(d, mp.used, to);
+      mirrorMarks(d, mp.used, to, [to[0] - b[2] / 2, to[1] - b[3] / 2, b[2], b[3]]);
     }
     if (gp) {
       d.marks = (d.marks || []).concat(gp.marks);
@@ -36906,6 +36939,7 @@
     d.ringE = null;
     d.ringQ = null;
     d.ringMir = null;
+    d.ringFull = false;
   }
   function clearGuides(d) {
     d.gx = d.gy = false;
@@ -36925,6 +36959,7 @@
     if (d.ringHold === "mirror" || d.ringHold === "gap") {
       var ph = [base[0] + d.dx, base[1] + d.dy], qh = onRing(c, ph);
       if (!qh || Math.abs(Math.hypot(ph[0] - c.x, ph[1] - c.y) - qh.R) <= 0.5) return;
+      if (d.ringFull) return;
       clearGuides(d);
       var mq = d.ringHold === "mirror" && d.ringMir;
       if (mq) {
@@ -36934,6 +36969,7 @@
           if (Math.abs(tt - t0) <= stepOf(c)) {
             var tm = [mq.R[0] + mq.dir[0] * tt, mq.R[1] + mq.dir[1] * tt];
             mirrorShow(d, [mq], tm);
+            mirrorMarks(d, [mq], tm, [tm[0] - b[2] / 2, tm[1] - b[3] / 2, b[2], b[3]]);
             d.dx = Math.round((tm[0] - base[0]) * 100) / 100;
             d.dy = Math.round((tm[1] - base[1]) * 100) / 100;
             return;

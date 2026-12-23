@@ -4150,6 +4150,27 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
       d.marks.push([pt2(O[h], at), pt2(c[h], at)]);
       d.ext.push([pt2(O[h], O[w]), pt2(O[h], at + 4 * sd)], [pt2(c[h], sd > 0 ? b[w] + b[w + 2] : b[w]), pt2(c[h], at + 4 * sd)]);
     }
+    function frameMark(d, O, al, ac, c, b) {   // offMark in a frame turned at any angle: from O to c along al, beside the participant (box b) along ac
+      var v = [c[0] - O[0], c[1] - O[1]], t = v[0] * al[0] + v[1] * al[1], w = v[0] * ac[0] + v[1] * ac[1];
+      if (Math.abs(t) < 1) return;
+      var sd = w >= 0 ? 1 : -1, half = Math.abs(ac[0]) * b[2] / 2 + Math.abs(ac[1]) * b[3] / 2, at = w + sd * (half + GAP_OUT);
+      var P = function (a1, a2) { return [O[0] + a1 * al[0] + a2 * ac[0], O[1] + a1 * al[1] + a2 * ac[1]]; };
+      d.marks.push([P(0, at), P(t, at)]);
+      d.ext.push([O, P(0, at + 4 * sd)], [P(t, w + sd * half), P(t, at + 4 * sd)]);
+    }
+    // a mirror held on a turned process or a process on a circle (q.F its frame): the two equal distances from the
+    // process's centre, to the partner and to the node (its box nb at the place reached), along the axis the mirror line
+    // crosses, marked as the equal gaps; the line's own place, inside the node at the full mirror, shows nothing there
+    function mirrorMarks(d, used, at, nb) {
+      d.marks = d.marks || []; d.ext = d.ext || [];
+      used.forEach(function (q) {
+        var F = q.F;
+        if (!F || q.axis) return;
+        var al = Math.abs(q.dir[0] * F.n[0] + q.dir[1] * F.n[1]) > 0.5 ? F.u : F.n, ac = al === F.u ? F.n : F.u;   // a line along one axis holds the place along the other
+        frameMark(d, F.O, al, ac, q.c, boxOf(q.m));
+        frameMark(d, F.O, al, ac, at, nb);
+      });
+    }
     function snapNode(d) {
       d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = [];
       var T = 6 / V.z, b0 = boxOf(d.n), cand = { x: [], y: [] }, moved = mv.n, up = new Set();
@@ -4227,7 +4248,7 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
         var F = procFrame(j);
         if (!F) return;
         if (!levelFrame(F)) {   // its partners' mirrored and own places, and the cross axis itself (a level process's upright centre line, turned)
-          slant = slant.concat(mirrorLines(d.n, j, F, true));
+          slant = slant.concat(mirrorLines(d.n, j, F, true).map(function (q) { q.F = F; return q; }));
           slant.push({ R: F.O, dir: F.n, ax: 'a', side: 0, c: F.O, m: j, axis: true });
           return;
         }
@@ -4306,7 +4327,7 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
         gaps.forEach(function (g) { g.forEach(function (o) { if (o !== F) { mean += mid(o); k++; } }); });
         if (gaps.length) mark(gaps, k > 0 && mid(F) > mean / k + 0.5);
       });
-      if (mp) mirrorShow(d, mp.used, [F[0] + F[2] / 2, F[1] + F[3] / 2]);
+      if (mp) { mirrorShow(d, mp.used, [F[0] + F[2] / 2, F[1] + F[3] / 2]); mirrorMarks(d, mp.used, [F[0] + F[2] / 2, F[1] + F[3] / 2], F); }
     }
     function onGrid(d) {   // snap to the grid, an axis a guide has not taken: the node pressed by its centre on Grid size, a
       // bend point (alone, or the first of an arc dragged) on the line step where the format has a line grid (not F.fixedEnds; else
@@ -4641,4 +4662,4 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { dirWhole, between, mirrorLines, mirrorPick, mirrorShow, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, gridFix, tidyFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, answer, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { dirWhole, between, mirrorLines, mirrorPick, mirrorShow, mirrorMarks, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, gridFix, tidyFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, answer, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
