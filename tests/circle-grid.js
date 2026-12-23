@@ -30,21 +30,26 @@
 //      at the radial line's crossing with the nearer ring, the radial guide shown;
 //  10b. ADP dropped near ATP's mirror across the process's radial line (off the rings): on the mirror line's crossing
 //      with the nearer ring, a guide shown.
-//  12. spokes every Angle step (5) from the top, across the band of rings, none inside half the rail; none unticked (0, 8);
+//  12. spokes every Angle step (5) from the top, across the band of rings; inside, thinned toward the centre as step 2's
+//      Fig. 47 (book/circle-grid-build1-centre.html): every 10 degrees between rings 56 and 104, every 30 between 24
+//      and 56, the axes alone further in; none unticked (0, 8);
 //  13. MTHFR dropped near a ring's crossing with a spoke: on it;
 //  14. THF, a member, slid on its circle and dropped 1.5 degrees past a spoke: at the spoke;
 //  15. Settings' Angle step (under Circle grid): 5, 10 picked from its list for a drop on a spoke of 10, Cmd+Z back to 5;
 //   7 also: Snap map to grid puts MTHFR on its nearest crossing and leaves every member where it was (off the spokes).
-//  20. Settings' Look under Circle grid: Rings by default, Grown from the square grid picked (atlas-circle-look=grown),
-//      the Angle step row hidden with it, Cmd+Z and Cmd+Shift+Z; Rings picked again, the key gone;
-//  21. Grown: the square grid's columns carried in at the band's edge, each line pointing at the centre at the rail, the
-//      lines stopping by halves with only the axes at the centre;
-//  22. Grown, snapping B: MTHFR dropped between the rail and the band's edge, on the nearer ring at the angle dropped;
-//  23. dropped near the band's edge: on it, at a line's end (a column or row of the square grid);
-//  24. THF slid on its circle: stops at a line's end on the rail;
-//  25. Snap map to grid: MTHFR on its nearer ring along its own radial line.
+//  20. Settings' Look under Circle grid: Rings by default, its two choices Rings and Rays from the square grid (look 2,
+//      Grown from the square grid, removed: 21 to 25 went with it); Rings picked again
+//      at the end, the key gone;
 //  16 also: the square grid ends on the outermost ring, none between the last two rings;
-//  26. a circle wider than the band (diameter 400): no square grid inside it, Grown and Rings.
+//  26. a circle wider than the band (diameter 400): no square grid inside it, Rays and Rings.
+//  27. Look: Rays from the square grid picked (atlas-circle-look=rays), the Angle step row hidden, Cmd+Z and Cmd+Shift+Z;
+//  28. Rays: straight from the band's edge toward the centre, every ring step of the square grid, ending by order (odd on
+//      the rail, then two, four and six rings in), the axes at the centre;
+//  29. snapping as Rings on the rays: MTHFR dropped in the band, and inside, on its nearer ring where a ray reaching it crosses;
+//  30. MTR (joined to the circle and off it) dropped near the outer ring: at a ray's start, on a square line; farther out,
+//      the square grid; Shift, neither;
+//  31. THF slid on its circle stops at a ray on the rail;
+//  32. Snap map to grid: MTHFR on its nearer ring on a ray.
 // Nothing is saved (no token). No script error.
 //   node tests/circle-grid.js [base address] [viewer folder: its editor served in place of the page's] --data=<the site's data, cloned>
 var { chromium } = require('playwright'), cp = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
@@ -130,12 +135,13 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   var C = [M.x, M.y], R0 = M.c.r;
   var ringPx = function () { return page.evaluate(function (q) {   // the grid canvas's ink on a ring one step (16) out and half a step out
     var cv = document.querySelector('#m2-ed-gridcv'); if (!cv || cv.style.display === 'none') return null;
-    var r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d'), out = { ring: [], mid: [], rail: [] };
+    var r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d'), out = { ring: [], mid: [], mid3: [], rail: [] };
     for (var a = 2.5; a < 360; a += 5) {   // between the spokes (every 5 degrees from the top)
       [['ring', q.R + q.s], ['mid', q.R + q.s / 2], ['rail', q.R]].forEach(function (w) {
         var t = a * Math.PI / 180, x = Math.round((q.x + w[1] * q.z * Math.cos(t) - r.left) * k), y = Math.round((q.y + w[1] * q.z * Math.sin(t) - r.top) * k);
         var d = c.getImageData(x - 1, y - 1, 3, 3).data, m = 0; for (var j = 3; j < d.length; j += 4) m = Math.max(m, d[j]);
-        out[w[0]].push(m);
+        out[w[0]].push(w[0] === 'mid' ? d[19] : m);   // half a step out the centre pixel alone (the spokes in the band run 3 px from it), and its 3 by 3 as mid3, for counting the square grid's lines
+        if (w[0] === 'mid') out.mid3.push(m);
       });
     }
     return out;
@@ -210,9 +216,20 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   ok('16. the square grid ends on the outermost ring (128 from the rail): 121.5 out, between the last two rings, ink at ' + (b122 == null ? '-' : (100 * b122).toFixed(0)) + ' % of the points between the spokes', b122 != null && b122 < 0.05, b122);
   ok('1. half a step out, no ring: well under the ring\'s ink, the square grid\'s and the spokes\' edges only (' + (px ? mean(px.mid).toFixed(1) + ' against ' + mean(px.ring).toFixed(1) + ' on the ring' : '-') + ')', px && mean(px.mid) < 0.6 * mean(px.ring));
 
-  var sk1 = await spokeInk(R0 + 24), skC = await spokeInk(Math.max(2, R0 / 2 - 24));
+  var sk1 = await spokeInk(R0 + 24);
+  var degInk = function (R, D) { return page.evaluate(function (q) {   // the grid canvas's mean ink at radius R on the spokes at degrees D from the top
+    var cv = document.querySelector('#m2-ed-gridcv'); if (!cv || cv.style.display === 'none') return null;
+    var r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d'), sum = 0;
+    q.D.forEach(function (a) { var t = (a - 90) * Math.PI / 180, x = Math.round((q.x + q.R * q.z * Math.cos(t) - r.left) * k), y = Math.round((q.y + q.R * q.z * Math.sin(t) - r.top) * k); var d = c.getImageData(x - 1, y - 1, 3, 3).data, m = 0; for (var j = 3; j < d.length; j += 4) m = Math.max(m, d[j]); sum += m; });
+    return sum / q.D.length;
+  }, { x: M.x, y: M.y, R: R, z: M.s, D: D }); };
+  var degs = function (f) { var o = []; for (var a = 0; a < 360; a += 5) if (f(a)) o.push(a); return o; };
   ok('12. spokes every 5 degrees from the top across the rings (ink ' + (sk1 ? sk1.map(function (v) { return v.toFixed(1); }).join(' on, ') + ' between' : '-') + ')', sk1 && sk1[0] > 1.5 * sk1[1] + 5, JSON.stringify(sk1));
-  ok('12. no spokes toward the centre, inside half the rail (ink ' + (skC ? skC.map(function (v) { return v.toFixed(1); }).join(' on, ') + ' between' : '-') + ')', skC && skC[0] <= 1.2 * skC[1] + 2, JSON.stringify(skC));
+  var i80 = [await degInk(R0 - 24, degs(function (a) { return a % 10 === 0 && a % 90; })), await degInk(R0 - 24, degs(function (a) { return a % 10; }))];
+  var i48 = [await degInk(R0 - 56, degs(function (a) { return a % 30 === 0 && a % 90; })), await degInk(R0 - 56, degs(function (a) { return a % 30 && a % 5 === 0; }))];
+  var i16 = [await degInk(R0 - 88, [0, 90, 180, 270]), await degInk(R0 - 88, degs(function (a) { return a % 90 && a % 30 === 0; }))];
+  ok('12. inside, the spokes thinned toward the centre: every 10 degrees 24 inside the rail (ink ' + (i80[0] == null ? '-' : i80.map(function (v) { return v.toFixed(1); }).join(' on them, ') + ' on the others') + '), every 30 at 48 from the centre (' + (i48[0] == null ? '-' : i48.map(function (v) { return v.toFixed(1); }).join(', ')) + '), the axes alone at 16 (' + (i16[0] == null ? '-' : i16.map(function (v) { return v.toFixed(1); }).join(', ')) + ')',
+    i80[0] != null && i80[0] > 8 && i80[1] < 3 && i48[0] > 8 && i48[1] < 3 && i16[0] > 8 && i16[1] < 3, JSON.stringify([i80, i48, i16]));
   var tint = await page.evaluate(function (q) {   // the canvas's colour on the rail and on a ring one step out: blue over red
     var cv = document.querySelector('#m2-ed-gridcv'), r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d'), o = [];
     [q.R, q.R + q.s].forEach(function (R) { var b = 0, rd = 0, a = 0; for (var t = 0.1; t < 6.2; t += 0.3) { var x = Math.round((q.x + R * q.z * Math.cos(t) - r.left) * k), y = Math.round((q.y + R * q.z * Math.sin(t) - r.top) * k), d = c.getImageData(x - 1, y - 1, 3, 3).data; for (var j = 0; j < d.length; j += 4) { rd += d[j] * d[j + 3]; b += d[j + 2] * d[j + 3]; a += d[j + 3]; } } o.push([rd, b, a]); });
@@ -267,7 +284,7 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   var o9Mid = null;
   await drag('o9', function () { return at(a0 + 0.9, R0 + 60); }, false, false, async function () { o9Mid = await ringPx(); });
   var aftMid = await ringPx();
-  ok('18. O9 dragged: the square grid over the band while it moves (ink at ' + (o9Mid ? (100 * hit(o9Mid.mid)).toFixed(0) : '-') + ' % of the points half a step out, ' + (restMid ? (100 * hit(restMid.mid)).toFixed(0) : '-') + ' % at rest)', o9Mid && restMid && hit(o9Mid.mid) > hit(restMid.mid) + 0.3, JSON.stringify(o9Mid && o9Mid.mid));
+  ok('18. O9 dragged: the square grid over the band while it moves (ink at ' + (o9Mid ? (100 * hit(o9Mid.mid3)).toFixed(0) : '-') + ' % of the points half a step out, ' + (restMid ? (100 * hit(restMid.mid3)).toFixed(0) : '-') + ' % at rest)', o9Mid && restMid && hit(o9Mid.mid3) > hit(restMid.mid3) + 0.3, JSON.stringify(o9Mid && o9Mid.mid));
   ok('18. O9 dragged: the circle grid faded (ink ' + (o9Mid ? mean(o9Mid.rail).toFixed(1) : '-') + ' on the rail, ' + (restMid ? mean(restMid.rail).toFixed(1) : '-') + ' at rest)', o9Mid && restMid && mean(o9Mid.rail) < 0.7 * mean(restMid.rail), JSON.stringify(o9Mid && o9Mid.rail));
   ok('18. O9 dropped: the band clear of the square grid again (ink ' + (aftMid ? mean(aftMid.mid).toFixed(1) : '-') + ')', aftMid && mean(aftMid.mid) < 3);
   await press('Control+z');
@@ -433,7 +450,7 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   if (hasAdd) { await page.click('.m2-cx >> text="Add circle (experimental)"'); await settle(page, 1500); } else await page.keyboard.press('Escape');
   var L19 = await page.evaluate(function () { return window.m2EditCircles(); }), c19 = L19.length > c19a ? L19[L19.length - 1] : null;
   ok('19. Add circle with Snap on: its centre on a grid point, its diameter in whole ring steps of 16 (' + (c19 ? [c19.x, c19.y, 2 * c19.r].join(', ') : '-') + ')', c19 && c19.x % 8 === 0 && c19.y % 8 === 0 && (2 * c19.r) % 16 === 0 && 2 * c19.r >= 100, JSON.stringify([hasAdd, c19]));
-  // 20-24. Settings' Look under Circle grid: Grown from the square grid (book/circle-grid-inflow.html, Fig. 15), snapping B
+  // 20. Settings' Look under Circle grid: Rings and Rays from the square grid (look 2 removed)
   await page.keyboard.press('Escape'); await settle(page, 300);
   if (await page.evaluate(function () { var cv = document.querySelector('#m2-ed-gridcv'); return !cv || cv.style.display === 'none'; })) { await page.click('#m2-ed-grid'); await settle(page, 500); }   // the grid shown again (off since 9)
   M = await where(); C = [M.x, M.y]; R0 = M.c.r;
@@ -441,75 +458,95 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   var setLook = async function (v) { await page.evaluate(function (v) { var f = document.getElementById('m2-set-clook'); f.value = v; f.dispatchEvent(new Event('change', { bubbles: true })); }, v); await settle(page, 800); };
   var lk0 = await lk();
   ok('20. Settings\' Look under Circle grid: Rings by default, Angle step shown', lk0 && lk0[0] === 'rings' && lk0[1] == null && lk0[2] && lk0[3], JSON.stringify(lk0));
-  if (lk0) await setLook('grown');
-  var lk1 = await lk();
-  ok('20. Grown from the square grid picked: kept in the browser, Angle step hidden', lk1 && lk1[0] === 'grown' && lk1[1] === 'grown' && lk1[2] && !lk1[3], JSON.stringify(lk1));
-  await press('Control+z');
-  var lk2 = await lk();
-  ok('20. Cmd+Z: Rings again', lk2 && lk2[0] === 'rings' && lk2[1] == null && lk2[3], JSON.stringify(lk2));
-  await press('Control+Shift+z');
-  var lk3 = await lk();
-  ok('20. Cmd+Shift+Z: Grown again', lk3 && lk3[0] === 'grown' && lk3[1] === 'grown', JSON.stringify(lk3));
+  var opts = await page.evaluate(function () { var f = document.getElementById('m2-set-clook'); return f ? [].map.call(f.options, function (o) { return o.value; }) : null; });
+  ok('20. Look offers Rings and Rays from the square grid, and nothing else (' + (opts || []).join(', ') + ')', opts && opts.join() === 'rings,rays', JSON.stringify(opts));
   var inkAt = function (P) { return page.evaluate(function (q) {   // the grid canvas's strongest alpha round each map point (3 by 3 pixels), -1 off the canvas
     var cv = document.querySelector('#m2-ed-gridcv'); if (!cv || cv.style.display === 'none') return null;
     var r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d');
     return q.P.map(function (p) { var x = Math.round((q.x + (p[0] - q.cx) * q.z - r.left) * k), y = Math.round((q.y + (p[1] - q.cy) * q.z - r.top) * k); if (x < 2 || y < 2 || x > cv.width - 2 || y > cv.height - 2) return -1; var d = c.getImageData(x - 1, y - 1, 3, 3).data, m = 0; for (var j = 3; j < d.length; j += 4) m = Math.max(m, d[j]); return m; });
   }, { x: M.x, y: M.y, cx: M.c.x, cy: M.c.y, z: M.s, P: P }); };
-  var Ro = R0 + 128, RS = 16, phis = [];   // the band's edge (8 rings of 16, as 17); the lines carried in every ring step, their angles at the rail
-  for (var m20 = 0; RS * m20 < Ro * Math.SQRT1_2; m20++) [1, -1].forEach(function (sg) { if (!m20 && sg < 0) return; var x = sg * RS * m20, p = Math.atan2(-Math.sqrt(Ro * Ro - x * x), x); for (var k = 0; k < 4; k++) phis.push(p + k * Math.PI / 2); });
-  var phiOff = function (a) { return Math.min.apply(null, phis.map(function (p) { return Math.abs(Math.atan2(Math.sin(a - p), Math.cos(a - p))); })); };
-  var onCol = [], offCol = [], onRad = [], offRad = [];
-  for (var j20 = -10; j20 <= 10; j20++) [[j20, onCol], [j20 + 0.5, offCol]].forEach(function (w) { var x = w[0] * RS, rr = Ro - 8; if (Math.abs(x) < rr * 0.6) w[1].push([M.c.x + x, M.c.y - Math.sqrt(rr * rr - x * x)], [M.c.x + x, M.c.y + Math.sqrt(rr * rr - x * x)]); });
-  phis.forEach(function (p, k) { var q = phis.slice().sort(function (u, v) { return phiOff2(u, p) - phiOff2(v, p); })[1]; onRad.push([M.c.x + (R0 + 6) * Math.cos(p), M.c.y + (R0 + 6) * Math.sin(p)]); var h = p + Math.atan2(Math.sin(q - p), Math.cos(q - p)) / 2; offRad.push([M.c.x + (R0 + 6) * Math.cos(h), M.c.y + (R0 + 6) * Math.sin(h)]); });
+  var Ro = R0 + 128, RS = 16;   // the band's edge (8 rings of 16, as 17)
   function phiOff2(u, p) { return Math.abs(Math.atan2(Math.sin(u - p), Math.cos(u - p))); }
   var ink = async function (P) { var v = await inkAt(P); return v ? mean(v.filter(function (x) { return x >= 0; })) : null; };
-  var iOn = await ink(onCol), iOff = await ink(offCol), rOn = await ink(onRad), rOff = await ink(offRad);
-  ok('21. Grown: the square grid\'s columns carried into the band at its edge (ink ' + (iOn == null ? '-' : iOn.toFixed(1) + ' on the columns, ' + iOff.toFixed(1) + ' between') + ')', iOn != null && iOn > 1.5 * iOff + 4, JSON.stringify([iOn, iOff]));
-  ok('21. Grown: at the rail each line points at the centre (ink ' + (rOn == null ? '-' : rOn.toFixed(1) + ' on the lines\' angles, ' + rOff.toFixed(1) + ' between') + ')', rOn != null && rOn > 1.5 * rOff + 4, JSON.stringify([rOn, rOff]));
-  var cAx = await ink([[M.c.x, M.c.y - 8], [M.c.x + 8, M.c.y], [M.c.x, M.c.y + 8], [M.c.x - 8, M.c.y]]), cDg = await ink([45, 135, 225, 315, 22.5, 67.5].map(function (d) { var t = d * Math.PI / 180; return [M.c.x + 8 * Math.cos(t), M.c.y + 8 * Math.sin(t)]; }));
-  ok('21. Grown: the lines stop by halves, the axes alone reach the centre (ink ' + (cAx == null ? '-' : cAx.toFixed(1) + ' on the axes 8 from it, ' + cDg.toFixed(1) + ' off them') + ')', cAx != null && cAx > 8 && cDg < 3, JSON.stringify([cAx, cDg]));
-  // 22. B: between the rail and the band's edge, a node that follows the rings goes to the nearer ring at its own angle (no spoke)
   var a22 = -Math.PI / 2 + (Math.round((1.95 + Math.PI / 2) / (Math.PI / 36)) + 0.5) * Math.PI / 36;   // lower left, clear of ATP and ADP (10, 11): halfway between two spokes of 5 degrees
-  await drag('mthfr', function () { return at(a22, R0 + 52); });
-  var d22 = await dist('mthfr'), b22 = await angOf('mthfr');
-  ok('22. Grown: MTHFR on the ring at R0 + 48 (' + d22.toFixed(2) + ') at the angle dropped (' + ((b22 - a22) * 180 / Math.PI).toFixed(3) + ' degrees off), off the spokes of Rings', near(d22, R0 + 48) && Math.abs(b22 - a22) < 0.004 && Math.abs(spokeOff(b22)) * d22 > 1, JSON.stringify([d22, a22, b22]));
-  // 23. B: on the band's edge, at the nearest line's end there (a column or a row of the square grid)
-  var bx23 = [], re23 = /<glyph id="([^"]+)"[^>]*>(?:(?!<\/glyph>)[\s\S])*?<bbox x="([-\d.]+)" y="([-\d.]+)" w="([-\d.]+)" h="([-\d.]+)"/g, g23, me23 = null, t23 = await edText();
-  while ((g23 = re23.exec(t23))) { var B = [+g23[2], +g23[3], +g23[4], +g23[5]]; if (g23[1] === 'mthfr') me23 = B; else bx23.push(B); }
-  var e23 = null, best23 = -1;   // the line end on the band's edge farthest from every level or upright guide another node offers (the guides go first, as on Rings)
-  for (var j23 = -9; j23 <= 9; j23++) [1, -1].forEach(function (sg) { [0, 1].forEach(function (ax) {
-    var u = j23 * RS, v = sg * Math.sqrt(Ro * Ro - u * u), E = ax ? [M.c.x + v, M.c.y + u] : [M.c.x + u, M.c.y + v];
-    if (Math.abs(u) >= Ro * Math.SQRT1_2) return;
-    var g = Infinity; bx23.forEach(function (B) { [0, 1].forEach(function (k) { [B[k], B[k] + B[k + 2] / 2, B[k] + B[k + 2]].forEach(function (w) { [-1, 0, 1].forEach(function (h) { g = Math.min(g, Math.abs(E[k] + h * me23[k + 2] / 2 - w)); }); }); }); });
-    if (g > best23) { best23 = g; e23 = E; }
-  }); });
-  var p23a = [e23[0] + 2 * (e23[1] - M.c.y) / Ro - 3 * (e23[0] - M.c.x) / Ro, e23[1] - 2 * (e23[0] - M.c.x) / Ro - 3 * (e23[1] - M.c.y) / Ro];   // 3 inside the edge and 2 along it
-  await drag('mthfr', function () { return scr(p23a); });
-  var p23 = await mapC('mthfr'), d23 = Math.hypot(p23[0] - M.c.x, p23[1] - M.c.y), w23 = Math.abs(p23[0] - M.c.x) <= Math.abs(p23[1] - M.c.y) ? p23[0] - M.c.x : p23[1] - M.c.y, o23 = Math.max(Math.abs(w23 - RS * Math.round(w23 / RS)), Math.hypot(p23[0] - e23[0], p23[1] - e23[1]));
-  ok('23. Grown: MTHFR dropped near the band\'s edge, on it (' + d23.toFixed(2) + ') at a line\'s end, on a ' + (Math.abs(p23[0] - M.c.x) <= Math.abs(p23[1] - M.c.y) ? 'column' : 'row') + ' of the square grid (' + o23.toFixed(3) + ' off)', near(d23, Ro) && o23 < 0.05, JSON.stringify([p23, d23, w23]));
-  // 24. a member slid along its circle stops at a line's end on the rail
-  var a24 = await angOf('thf'), s24 = phis.slice().sort(function (u, v) { return phiOff2(u, a24 + 0.12) - phiOff2(v, a24 + 0.12); })[0];
-  await drag('thf', function () { return at(s24 + 0.8 * Math.PI / 180, R0); });
-  var b24 = await angOf('thf'), d24 = await dist('thf');
-  ok('24. Grown: THF slid on its circle stops at a line\'s end on the rail (' + (phiOff(b24) * d24).toFixed(3) + ' units off, ' + ((b24 - a24) * 180 / Math.PI).toFixed(2) + ' degrees round)', phiOff(b24) * d24 < 0.1 && Math.abs(b24 - a24) > 0.05, JSON.stringify([a24, b24, s24]));
+  var re23 = /<glyph id="([^"]+)"[^>]*>(?:(?!<\/glyph>)[\s\S])*?<bbox x="([-\d.]+)" y="([-\d.]+)" w="([-\d.]+)" h="([-\d.]+)"/g;
+  // 27-32. Settings' Look: Rays from the square grid (book/circle-grid-build3.html, step 7's Fig. 4 of book/circle-grid-zoned.html)
+  if (lk0) await setLook('rays');
+  var lk5 = await lk();
+  ok('27. Rays from the square grid picked: kept in the browser, Angle step hidden', lk5 && lk5[0] === 'rays' && lk5[1] === 'rays' && lk5[2] && !lk5[3], JSON.stringify(lk5));
   await press('Control+z');
-  // 25. Snap map to grid, Grown: MTHFR left off the rings with Alt put on its nearer ring along its own radial line
+  var lk6 = await lk();
+  ok('27. Cmd+Z: Rings again', lk6 && lk6[0] === 'rings' && lk6[1] == null, JSON.stringify(lk6));
+  await press('Control+Shift+z');
+  var lk7 = await lk();
+  ok('27. Cmd+Shift+Z: Rays again', lk7 && lk7[0] === 'rays' && lk7[1] === 'rays', JSON.stringify(lk7));
+  // the rays: from every crossing of the outer ring with a square line one ring step apart, straight toward the centre,
+  // ending by order (the line's number from the axis): odd ones on the rail, 2 mod 4 two rings in, 4 mod 8 four rings
+  // in, the rest six rings in or on the innermost ring (here 24), the axes at the centre
+  var raysFor = function (Rc, Roc) { var o = [], inn3 = Rc - Math.floor((Rc - RS) / RS) * RS, depth = function (n) { if (!n) return 0; var k = 0; while (n % 2 === 0) { n /= 2; k++; } return Math.max(inn3, Rc - 2 * Math.min(k, 3) * RS); };
+    for (var j26 = 0; RS * j26 < Roc * Math.SQRT1_2; j26++) [1, -1].forEach(function (sg) { if (!j26 && sg < 0) return; var x = sg * RS * j26, p = Math.atan2(-Math.sqrt(Roc * Roc - x * x), x); for (var k = 0; k < 4; k++) o.push({ a: p + k * Math.PI / 2, n: j26, r: depth(j26) }); });
+    return o; };
+  var rays = raysFor(R0, Ro);
+  var rayOff = function (a, R) { return Math.min.apply(null, rays.filter(function (y) { return R == null || y.r <= R + 1e-6; }).map(function (y) { return Math.abs(Math.atan2(Math.sin(a - y.a), Math.cos(a - y.a))); })); };
+  var mid = function (y) { var q = rays.filter(function (w) { return w !== y; }).sort(function (u, v) { return phiOff2(u.a, y.a) - phiOff2(v.a, y.a); })[0]; return y.a + Math.atan2(Math.sin(q.a - y.a), Math.cos(q.a - y.a)) / 2; };
+  var pt = function (a, d) { return [M.c.x + d * Math.cos(a), M.c.y + d * Math.sin(a)]; };
+  var r27 = Ro - 40, bOn = await ink(rays.map(function (y) { return pt(y.a, r27); })), bOff = await ink(rays.map(function (y) { return pt(mid(y), r27); }));
+  ok('28. Rays: straight through the band toward the centre (ink ' + (bOn == null ? '-' : bOn.toFixed(1) + ' on the rays\' angles 40 inside the edge, ' + bOff.toFixed(1) + ' between') + ')', bOn != null && bOn > 1.5 * bOff + 4, JSON.stringify([bOn, bOff]));
+  var odd = rays.filter(function (y) { return y.n % 2; }), two = rays.filter(function (y) { return y.n && y.n % 4 === 2; }), four = rays.filter(function (y) { return y.n && y.n % 8 === 4; });
+  var iOdd = await ink(odd.map(function (y) { return pt(y.a, R0 - 8); })), iTwo = await ink(two.map(function (y) { return pt(y.a, R0 - 8); })), iTwo2 = await ink(two.map(function (y) { return pt(y.a, R0 - 40); })), iFour = await ink(four.map(function (y) { return pt(y.a, R0 - 40); }));
+  ok('28. Rays end by order: the odd ones on the rail (ink 8 inside ' + (iOdd == null ? '-' : iOdd.toFixed(1)) + '), 2 mod 4 two rings in (' + (iTwo == null ? '-' : iTwo.toFixed(1) + ' 8 inside, ' + iTwo2.toFixed(1) + ' 40 inside') + '), 4 mod 8 further (' + (iFour == null ? '-' : iFour.toFixed(1)) + ' 40 inside)', iOdd != null && iOdd < 3 && iTwo > 8 && iTwo2 < 3 && iFour > 8, JSON.stringify([iOdd, iTwo, iTwo2, iFour]));
+  var cAx3 = await ink([[M.c.x, M.c.y - 8], [M.c.x + 8, M.c.y], [M.c.x, M.c.y + 8], [M.c.x - 8, M.c.y]]), cDg3 = await ink([45, 135, 225, 315, 22.5, 67.5].map(function (d) { var t = d * Math.PI / 180; return [M.c.x + 8 * Math.cos(t), M.c.y + 8 * Math.sin(t)]; }));
+  ok('28. Rays: the axes alone reach the centre (ink ' + (cAx3 == null ? '-' : cAx3.toFixed(1) + ' on the axes 8 from it, ' + cDg3.toFixed(1) + ' off them') + ')', cAx3 != null && cAx3 > 8 && cDg3 < 3, JSON.stringify([cAx3, cDg3]));
+  // 29. snapping as Rings, on the rays: a node that follows the rings goes to its nearer ring where a ray that reaches it crosses
+  await drag('mthfr', function () { return at(a22, R0 + 52); });
+  var d28 = await dist('mthfr'), b28 = await angOf('mthfr');
+  ok('29. Rays: MTHFR dropped in the band on the ring at R0 + 48 (' + d28.toFixed(2) + ') on a ray (' + (rayOff(b28) * d28).toFixed(3) + ' units off)', near(d28, R0 + 48) && rayOff(b28) * d28 < 0.05, JSON.stringify([d28, a22, b28]));
+  await drag('mthfr', function () { return at(a22, R0 - 38); });
+  var d28b = await dist('mthfr'), b28b = await angOf('mthfr');
+  ok('29. Rays: MTHFR dropped inside on the ring at R0 - 32 (' + d28b.toFixed(2) + ') on a ray that reaches it (' + (rayOff(b28b, R0 - 32) * d28b).toFixed(3) + ' units off)', near(d28b, R0 - 32) && rayOff(b28b, R0 - 32) * d28b < 0.05, JSON.stringify([d28b, b28b]));
+  // 30. MTR, joined to a member's process and to a process off the circle: near the outer ring, at a ray's start (on a
+  // column or a row of the square grid); farther out, the square grid alone
+  var bx29 = [], g29, me29 = null, t29 = await edText();
+  re23.lastIndex = 0;
+  while ((g29 = re23.exec(t29))) { var B9 = [+g29[2], +g29[3], +g29[4], +g29[5]]; if (g29[1] === 'mtr') me29 = B9; else bx29.push(B9); }
+  var e29 = null, best29 = -1, m29 = await mapC('mtr'), a29m = Math.atan2(m29[1] - M.c.y, m29[0] - M.c.x);
+  rays.forEach(function (y) {   // the ray start farthest from every level or upright guide another node offers
+    var E = pt(y.a, Ro), g = Infinity;
+    bx29.forEach(function (B) { [0, 1].forEach(function (k) { [B[k], B[k] + B[k + 2] / 2, B[k] + B[k + 2]].forEach(function (w) { [-1, 0, 1].forEach(function (h) { g = Math.min(g, Math.abs(E[k] + h * me29[k + 2] / 2 - w)); }); }); }); });
+    if (g > best29) { best29 = g; e29 = E; }
+  });
+  var u29 = [(e29[0] - M.c.x) / Ro, (e29[1] - M.c.y) / Ro];
+  await drag('mtr', function () { return scr([e29[0] + 3 * u29[0] - 2 * u29[1], e29[1] + 3 * u29[1] + 2 * u29[0]]); });
+  var p29 = await mapC('mtr'), o29 = Math.hypot(p29[0] - e29[0], p29[1] - e29[1]), w29 = Math.abs(p29[0] - M.c.x) <= Math.abs(p29[1] - M.c.y) ? p29[0] - M.c.x : p29[1] - M.c.y;
+  ok('30. Rays: MTR dropped 3 past the outer ring at a ray\'s start (' + o29.toFixed(3) + ' off), on a ' + (Math.abs(p29[0] - M.c.x) <= Math.abs(p29[1] - M.c.y) ? 'column' : 'row') + ' of the square grid (' + Math.abs(w29 - RS * Math.round(w29 / RS)).toFixed(3) + ' off)', o29 < 0.05 && Math.abs(w29 - RS * Math.round(w29 / RS)) < 0.05, JSON.stringify([p29, e29]));
+  await drag('mtr', function () { return scr([e29[0] + 40 * u29[0] - 2 * u29[1], e29[1] + 40 * u29[1] + 2 * u29[0]]); });
+  var p29b = await mapC('mtr'), d29b = Math.hypot(p29b[0] - M.c.x, p29b[1] - M.c.y);
+  ok('30. Rays: MTR dropped 40 past the outer ring keeps to the square grid, off the ring (' + d29b.toFixed(2) + ' from the centre)', d29b > Ro + 20, JSON.stringify([p29b, d29b]));
+  await drag('mtr', function () { return scr([e29[0] + 3 * u29[0] - 2 * u29[1], e29[1] + 3 * u29[1] + 2 * u29[0]]); }, false, true);
+  var p29c = await mapC('mtr');
+  ok('30. Rays: Shift held, MTR is not put on the ray\'s start (' + Math.hypot(p29c[0] - e29[0], p29c[1] - e29[1]).toFixed(2) + ' off)', Math.hypot(p29c[0] - e29[0], p29c[1] - e29[1]) > 0.5, JSON.stringify([p29c, e29]));
+  // 31. a member slid along its circle stops at a ray on the rail
+  var a30 = await angOf('thf'), s30 = rays.slice().sort(function (u, v) { return phiOff2(u.a, a30 + 0.12) - phiOff2(v.a, a30 + 0.12); })[0].a;
+  await drag('thf', function () { return at(s30 + 0.8 * Math.PI / 180, R0); });
+  var b30 = await angOf('thf'), d30 = await dist('thf');
+  ok('31. Rays: THF slid on its circle stops at a ray on the rail (' + (rayOff(b30) * d30).toFixed(3) + ' units off, ' + ((b30 - a30) * 180 / Math.PI).toFixed(2) + ' degrees round)', rayOff(b30) * d30 < 0.1 && Math.abs(b30 - a30) > 0.05, JSON.stringify([a30, b30, s30]));
+  await press('Control+z');
+  // 32. Snap map to grid: MTHFR left off the rings with Alt put on its nearer ring where a ray crosses it
   await drag('mthfr', function () { return at(a22, R0 + 58); }, true);
-  var a25 = await angOf('mthfr');
   await page.click('#m2-ed-tidy-grid'); await settle(page, 3000);
-  var d25 = await dist('mthfr'), b25 = await angOf('mthfr');
-  ok('25. Grown: Snap map to grid puts MTHFR on the ring at R0 + 64 (' + d25.toFixed(2) + ') at its own angle (' + ((b25 - a25) * 180 / Math.PI).toFixed(3) + ' degrees off)', near(d25, R0 + 64) && Math.abs(b25 - a25) < 0.004, JSON.stringify([d25, a25, b25]));
+  var d31 = await dist('mthfr'), b31 = await angOf('mthfr');
+  ok('32. Rays: Snap map to grid puts MTHFR on the ring at R0 + 64 (' + d31.toFixed(2) + ') on a ray (' + (rayOff(b31) * d31).toFixed(3) + ' units off)', near(d31, R0 + 64) && rayOff(b31) * d31 < 0.05, JSON.stringify([d31, b31]));
   // 26. a circle wider than the band (radius 200, the band 120): no square grid inside it, in both looks
-  var inner = async function (grownSp) {   // the share of points inside the circle, at a tenth and half its radius between rings (and spokes), with any ink; grownSp: Grown's spokes left out (any point within 6 of one)
+  var spokesFor = function (r) {   // Rings' spokes (every 5 degrees) and where each ends inside, as step 2's Fig. 47: 5 from where they are 8 apart, then 10, 30, the axes to the centre, each on the ring at or past it
+    var o = [], up = function (x) { return Math.max(RS, r + Math.ceil((x - r) / RS - 1e-9) * RS); };
+    var g = Math.max(8, 6 / M.s);   // as drawn: never closer than half a ring step, nor 6 px on screen
+    for (var a = 0; a < 360; a += 5) o.push({ a: (a - 90) * Math.PI / 180, r: a % 90 === 0 ? 0 : up(g / ((a % 30 === 0 ? 30 : a % 10 === 0 ? 10 : 5) * Math.PI / 180)) });
+    return o; };
+  var inner = async function (sp, gap) {   // the share of points inside the circle, at about a tenth and half its radius, midway between two rings and clear of the spokes or rays sp ({ a, r: where it ends inside }; any point within 6 of one left out), with any ink
     M = await where(); C = [M.x, M.y];
-    var r = M.c.r, P = [], ro = r + 128, sp = [];
-    if (grownSp) {   // Grown's spokes and where each stops (by halves: odd numbers from the axis first, a gap of one ring step)
-      for (var m = 0; RS * m < ro * Math.SQRT1_2; m++) [1, -1].forEach(function (sg) { if (!m && sg < 0) return; var x = sg * RS * m, p = Math.atan2(-Math.sqrt(ro * ro - x * x), x); for (var k = 0; k < 4; k++) sp.push({ a: p + k * Math.PI / 2, n: m }); });
-      var val = function (n) { if (!n) return 99; var v = 0; while (n % 2 === 0) { n /= 2; v++; } return v; };
-      sp.forEach(function (l) { l.v = val(l.n); });
-      sp.forEach(function (l) { if (l.v >= 99) { l.r = 0; return; } var dm = Infinity; sp.forEach(function (w) { if (w !== l && w.v >= l.v) dm = Math.min(dm, Math.abs(Math.atan2(Math.sin(w.a - l.a), Math.cos(w.a - l.a)))); }); l.r = Math.min(r, RS / dm); });
-    }
-    for (var a = 2.5; a < 360; a += 5) [0.48, 0.1].forEach(function (f) { var t = a * Math.PI / 180, d = f * r; if (sp.some(function (l) { return l.r <= d + 6 && Math.abs(Math.atan2(Math.sin(t - l.a), Math.cos(t - l.a))) * d < 6; })) return; P.push([M.c.x + d * Math.cos(t), M.c.y + d * Math.sin(t)]); });
+    var r = M.c.r, P = [];
+    sp = sp || [];
+    for (var a = 0.5; a < 360; a += 1) [0.48, 0.1].forEach(function (f) { var t = a * Math.PI / 180, d = r - (Math.round((r - f * r - RS / 2) / RS) * RS + RS / 2); if (sp.some(function (l) { return l.r <= d + 6 && Math.abs(Math.atan2(Math.sin(t - l.a), Math.cos(t - l.a))) * d < (gap || 6); })) return; P.push([M.c.x + d * Math.cos(t), M.c.y + d * Math.sin(t)]); });
     var v = await inkAt(P); return v && P.length > 20 ? v.filter(function (x) { return x > 0; }).length / v.filter(function (x) { return x >= 0; }).length : null;
   };
   await page.keyboard.press('Escape'); await settle(page, 300);
@@ -517,10 +554,12 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   await page.mouse.click(mid26[0], mid26[1]); await settle(page, 800);
   await page.fill('#m2-ed-cdiam', '400'); await page.press('#m2-ed-cdiam', 'Enter'); await settle(page, 1500);
   await page.keyboard.press('Escape'); await settle(page, 500);
-  var c26 = await circNow(), in26g = await inner(true);
+  var c26 = await circNow(), in26g = await inner(c26 ? raysFor(c26.r, c26.r + 128) : []);
   if (lk0) await setLook('rings');
-  var in26r = await inner();
-  ok('26. a circle of diameter ' + (c26 ? 2 * c26.r : '-') + ': no square grid inside it, Grown (ink at ' + (in26g == null ? '-' : (100 * in26g).toFixed(0)) + ' % of the points at a tenth and half its radius, between rings and spokes) and Rings (' + (in26r == null ? '-' : (100 * in26r).toFixed(0)) + ' %)', c26 && c26.r === 200 && in26g != null && in26r != null && in26g < 0.05 && in26r < 0.05, JSON.stringify([c26 && c26.r, in26g, in26r]));
+  var in26r = await inner(spokesFor(c26 ? c26.r : 200), 4 / M.s);
+  var ring24 = await ink([15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315, 345].map(function (a) { var t = (a - 90) * Math.PI / 180; return [M.c.x + 24 * Math.cos(t), M.c.y + 24 * Math.sin(t)]; }));
+  ok('26. Rings on the circle of diameter 400: rings down to the centre, the innermost (24, 11 rings in) drawn (ink ' + (ring24 == null ? '-' : ring24.toFixed(1)) + ')', ring24 != null && ring24 > 8, JSON.stringify(ring24));
+  ok('26. a circle of diameter ' + (c26 ? 2 * c26.r : '-') + ': no square grid inside it, Rays (ink at ' + (in26g == null ? '-' : (100 * in26g).toFixed(0)) + ' % of the points at a tenth and half its radius, between rings and rays) and Rings (' + (in26r == null ? '-' : (100 * in26r).toFixed(0)) + ' %)', c26 && c26.r === 200 && in26g != null && in26r != null && in26g < 0.05 && in26r < 0.05, JSON.stringify([c26 && c26.r, in26g, in26r]));
   var lk4 = await lk();
   ok('20. Rings picked again: the key gone, Angle step shown', lk4 && lk4[0] === 'rings' && lk4[1] == null && lk4[3], JSON.stringify(lk4));
   ok('no script error', !errs.length, errs.join(' | '));

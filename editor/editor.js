@@ -845,7 +845,7 @@
             if (p === "repack") p = 12;
             return [p, p + n.lab.t, p, p + n.lab.b];
           }
-          function grown3(ks, B, B0, moving2, away2) {
+          function grown2(ks, B, B0, moving2, away2) {
             var nb = {}, box3 = function(k) {
               return nb[k] || B(k);
             }, PAD = M.pad;
@@ -983,7 +983,7 @@
             holder: holder2,
             tops: tops2,
             regroup: regroup2,
-            grown: grown3,
+            grown: grown2,
             drawnOut,
             cxRoom,
             roomy: roomy3
@@ -4900,8 +4900,8 @@
     if (!formMemo || formMemo[0] !== s) formMemo = [s, sbJs.isAf(s) || /\sclass\s*=\s*["']biological activity["']/.test(s)];
     return formMemo[1];
   }
-  function sbLookSet(look) {
-    var sb = shared.sb, af = look === "sbgn", s, f2, t2;
+  function sbLookSet(look2) {
+    var sb = shared.sb, af = look2 === "sbgn", s, f2, t2;
     if (!sbFormOk() || sbFormAf() === af) return false;
     s = srcEd();
     try {
@@ -10869,7 +10869,7 @@
     });
   }
   function settleGlyphs(p, taken2) {
-    var look = typeof taken2 === "function" ? taken2 : function(n) {
+    var look2 = typeof taken2 === "function" ? taken2 : function(n) {
       return Promise.resolve(taken2[n] || null);
     };
     var renames = [], names = Object.keys(p.glyphs), out = {}, mine2 = {};
@@ -10880,7 +10880,7 @@
         var free2 = function(n, k) {
           var cand = k < 2 ? n : n.replace(/(\.[^./]+)$/, "-" + k + "$1");
           if (mine2[cand]) return Promise.resolve(free2(n, k < 2 ? 2 : k + 1));
-          return look(cand).then(function(s) {
+          return look2(cand).then(function(s) {
             return !s || s === sha ? cand : free2(n, k < 2 ? 2 : k + 1);
           });
         };
@@ -15028,11 +15028,11 @@
       var svg = !png && /<svg[\s>]/i.test(new TextDecoder().decode(d.subarray(0, 65536)));
       if (!png && !svg) throw new Error(f.name + " is not a PNG or SVG");
       var stem2 = f.name.replace(/\.[^.]*$/, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|-+$/g, "") || "image", ext2 = png ? ".png" : ".svg", other = png ? ".svg" : ".png";
-      var gh2 = repo() && token(), look = gh2 ? siteGlyphs() : localGlyphs();
+      var gh2 = repo() && token(), look2 = gh2 ? siteGlyphs() : localGlyphs();
       return bytesSha(d).then(function(sha) {
         var free2 = function(k) {
           var s = "glyphs/" + (k < 2 ? stem2 : stem2 + "-" + k);
-          return Promise.all([look(s + ext2), look(s + other)]).then(function(r) {
+          return Promise.all([look2(s + ext2), look2(s + other)]).then(function(r) {
             return (!r[0] || r[0] === sha) && !r[1] ? { s, there: r[0] === sha } : free2(k < 2 ? 2 : k + 1);
           });
         };
@@ -20103,8 +20103,8 @@
   function palBtn(attr, title, sign) {
     return '<button type="button" ' + attr + ' title="' + title + '" aria-label="' + title + '" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + sign + "</svg></button>";
   }
-  function palView(look, name2, title) {
-    return '<button type="button" role="radio" data-look="' + look + '" title="' + title + '" aria-label="' + title + '" aria-checked="false"><span class="m2-ed-radio" aria-hidden="true"></span>' + name2 + "</button>";
+  function palView(look2, name2, title) {
+    return '<button type="button" role="radio" data-look="' + look2 + '" title="' + title + '" aria-label="' + title + '" aria-checked="false"><span class="m2-ed-radio" aria-hidden="true"></span>' + name2 + "</button>";
   }
   var INFO;
   function __run56() {
@@ -20488,7 +20488,7 @@
   }
   function palFill() {
     var k = palKey();
-    var lang = palLangNow(), look = palLookNow();
+    var lang = palLangNow(), look2 = palLookNow();
     var pn = pal.querySelector(".m2-ed-pnot");
     pn.hidden = false;
     pn.style.display = "";
@@ -20501,7 +20501,7 @@
       b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
     });
     Array.prototype.forEach.call(pal.querySelectorAll("[data-look]"), function(b) {
-      b.setAttribute("aria-checked", String(b.dataset.look === look));
+      b.setAttribute("aria-checked", String(b.dataset.look === look2));
     });
     pal.querySelector(".m2-ed-plook").hidden = !palLooks();
     var hy = pal.querySelector(".m2-ed-pstrict"), hyc = hy.querySelector("input"), sg = pal.querySelector(".m2-ed-psbgn"), sgc = sg.querySelector("input");
@@ -36246,103 +36246,91 @@
     }
     return angDef;
   }
-  function spokeA(a) {
-    var s = angStep() * Math.PI / 180;
-    return -Math.PI / 2 + Math.round(wrapUp(a + Math.PI / 2) / s) * s;
+  function spokeSteps() {
+    var st = angStep();
+    return [st].concat([10, 30].filter(function(x) {
+      return x > st && x % st === 0;
+    }));
   }
-  function spokeIn(c) {
-    var R = c.r;
-    ringsOfC(c).forEach(function(q) {
-      if (q[0] >= c.r / 2 && q[0] < R) R = q[0];
-    });
-    return R;
+  function spokeEnd(c, d, g) {
+    if (d % 90 === 0) return 0;
+    var S = spokeSteps(), i = S.length - 1, s = stepOf(c);
+    while (i > 0 && d % S[i]) i--;
+    var r = g / (S[i] * Math.PI / 180);
+    return Math.max(s, c.r + Math.ceil((r - c.r) / s - 1e-9) * s);
   }
   function spokeX(c, R, a) {
-    var b = spokeA(a);
+    var w = wrapUp(a + Math.PI / 2) * 180 / Math.PI, S = spokeSteps().concat([90]), best = null, bd = Infinity;
+    S.forEach(function(x) {
+      var d = Math.round(w / x) * x % 360, g = Math.abs(((w - d) % 360 + 540) % 360 - 180);
+      if (g < bd - 1e-9 && spokeEnd(c, d, stepOf(c) / 2) <= R + 1e-6) {
+        bd = g;
+        best = d;
+      }
+    });
+    if (best == null) return null;
+    var b = (best - 90) * Math.PI / 180;
     return [c.x + R * Math.cos(b), c.y + R * Math.sin(b)];
   }
-  function grown2() {
+  function look() {
     try {
-      return localStorage.getItem("atlas-circle-look") === "grown";
+      var v = localStorage.getItem("atlas-circle-look");
+      return v === "rays" ? v : "rings";
     } catch (e) {
-      return false;
+      return "rings";
     }
   }
-  var flowMemo;
-  var flowN;
-  function inflow(c, m) {
+  function rayed() {
+    return look() === "rays";
+  }
+  var rayMemo;
+  var rayN;
+  function rayset(c, m) {
     var s = stepOf(c), Ro = c.r + ringsN(s) * s, R = c.r, key = [c.x, c.y, R, s, Ro, m].join();
-    if (flowMemo && flowMemo[key]) return flowMemo[key];
-    if (!flowMemo || ++flowN > 60) {
-      flowMemo = {};
-      flowN = 1;
+    if (rayMemo && rayMemo[key]) return rayMemo[key];
+    if (!rayMemo || ++rayN > 60) {
+      rayMemo = {};
+      rayN = 1;
     }
-    var lim = Ro * Math.SQRT1_2, q = [], o = [], TAU = 2 * Math.PI;
-    for (var j = 0; s * j < lim; j += m) (j ? [1, -1] : [1]).forEach(function(sg) {
-      var x = sg * s * j, y = -Math.sqrt(Ro * Ro - x * x);
-      q.push([x, y, Math.atan2(y, x), j / m]);
-    });
-    for (var k = 0; k < 4; k++) {
-      var ca = Math.cos(k * Math.PI / 2), sa = Math.sin(k * Math.PI / 2);
-      q.forEach(function(l) {
-        o.push({ e: [c.x + l[0] * ca - l[1] * sa, c.y + l[0] * sa + l[1] * ca], d: [-sa, ca], a: l[2] + k * Math.PI / 2, n: l[3] });
-      });
-    }
-    var val = function(n) {
-      if (!n) return 99;
-      var v = 0;
+    var inner = R >= 2 * s ? R - Math.floor((R - s) / s) * s : R, lim = Ro * Math.SQRT1_2, o = [];
+    var end = function(n) {
+      if (!n) return 0;
+      var k = 0;
       while (n % 2 === 0) {
         n /= 2;
-        v++;
+        k++;
       }
-      return v;
+      return Math.max(inner, R - 2 * Math.min(k, 3) * s);
     };
-    o.forEach(function(l) {
-      l.v = val(l.n);
-    });
-    o.forEach(function(l) {
-      if (l.v >= 99) {
-        l.r = 0;
-        return;
+    for (var j = 0; s * j < lim; j += m) (j ? [1, -1] : [1]).forEach(function(sg) {
+      var x = sg * s * j, y = -Math.sqrt(Ro * Ro - x * x), r = end(j / m);
+      for (var k = 0; k < 4; k++) {
+        var ca = Math.cos(k * Math.PI / 2), sa = Math.sin(k * Math.PI / 2), ex = x * ca - y * sa, ey = x * sa + y * ca;
+        o.push({ e: [c.x + ex, c.y + ey], a: Math.atan2(ey, ex), r });
       }
-      var dm = Infinity;
-      o.forEach(function(w) {
-        if (w !== l && w.v >= l.v) {
-          var g = Math.abs(((w.a - l.a) % TAU + TAU + Math.PI) % TAU - Math.PI);
-          if (g < dm) dm = g;
-        }
-      });
-      l.r = Math.min(R, s * m / dm);
     });
-    flowMemo[key] = o;
+    rayMemo[key] = o;
     return o;
+  }
+  function rayAt(c, R, a) {
+    var best = null, bd = Infinity;
+    rayset(c, 1).forEach(function(l) {
+      if (l.r > R + 1e-6) return;
+      var g = Math.abs(wrapPi(l.a - a));
+      if (g < bd) {
+        bd = g;
+        best = l.a;
+      }
+    });
+    return best;
   }
   function gridAt(c, q) {
     var a = angleOf([c.x, c.y], q.at);
-    if (!grown2()) return q.R >= spokeIn(c) ? spokeX(c, q.R, a) : q.at;
-    var F = inflow(c, 1), s = stepOf(c), Ro = c.r + ringsN(s) * s, best = null, bd = Infinity;
-    if (Math.abs(q.R - Ro) < 1e-6) {
-      F.forEach(function(l) {
-        var g = Math.hypot(l.e[0] - q.at[0], l.e[1] - q.at[1]);
-        if (g < bd) {
-          bd = g;
-          best = l.e;
-        }
-      });
-      return best ? best.slice() : q.at;
+    if (rayed()) {
+      var b = rayAt(c, q.R, a);
+      return b == null ? q.at : [c.x + q.R * Math.cos(b), c.y + q.R * Math.sin(b)];
     }
-    if (q.R < c.r) {
-      F.forEach(function(l) {
-        if (l.r > q.R + 1e-6) return;
-        var g = Math.abs(wrapPi(l.a - a));
-        if (g < bd) {
-          bd = g;
-          best = l.a;
-        }
-      });
-      return best == null ? q.at : [c.x + q.R * Math.cos(best), c.y + q.R * Math.sin(best)];
-    }
-    return q.at;
+    return spokeX(c, q.R, a) || q.at;
   }
   function ringsN(s) {
     return Math.min(200, Math.max(1, Math.round(REACH / s)));
@@ -36356,7 +36344,7 @@
   }
   function ringsOfC(c) {
     var s = stepOf(c), n = ringsN(s), o = [];
-    for (var k = -n; k <= n; k++) if (k && c.r + k * s >= s) o.push([c.r + k * s, k]);
+    for (var k = -Math.floor(c.r / s); k <= n; k++) if (k && c.r + k * s >= s) o.push([c.r + k * s, k]);
     return o;
   }
   function ringPaint(cx, scr, z) {
@@ -36392,42 +36380,34 @@
         });
         cx.stroke();
       });
-      if (Q.length && grown2()) {
-        var mm = 1;
-        while (s * mm * V.z < 6) mm *= 2;
-        var Fl = inflow(c, mm), Ro2 = Q[Q.length - 1][0], h = Math.max(0, Ro2 - c.r) * 0.55, seen2 = {};
+      if (Q.length && rayed()) {
+        var mr = 1;
+        while (s * mr * V.z < 6) mr *= 2;
         cx.strokeStyle = "rgba(" + rgb + "," + A[1] * fa + ")";
         cx.beginPath();
-        Fl.forEach(function(l) {
-          var ex = (l.e[0] - c.x) * z, ey = (l.e[1] - c.y) * z, u0 = Math.cos(l.a) * z, u1 = Math.sin(l.a) * z, kk = Math.round(wrapUp(l.a) * 1e4);
-          cx.moveTo(C[0] + ex, C[1] + ey);
-          cx.bezierCurveTo(C[0] + ex + l.d[0] * h * z, C[1] + ey + l.d[1] * h * z, C[0] + (c.r + h) * u0, C[1] + (c.r + h) * u1, C[0] + c.r * u0, C[1] + c.r * u1);
-          if (l.r < c.r && !(seen2[kk] <= l.r)) {
-            seen2[kk] = l.r;
-            cx.lineTo(C[0] + l.r * u0, C[1] + l.r * u1);
-          }
+        rayset(c, mr).forEach(function(l) {
+          var u0 = Math.cos(l.a), u1 = Math.sin(l.a);
+          cx.moveTo(C[0] + (l.e[0] - c.x) * z, C[1] + (l.e[1] - c.y) * z);
+          cx.lineTo(C[0] + l.r * u0 * z, C[1] + l.r * u1 * z);
         });
         cx.stroke();
       } else if (Q.length) {
-        var st = angStep(), N = 360 / st, b0 = spokeIn(c) * z, b1 = Math.max(c.r, Q[Q.length - 1][0]) * z, n = 1, K = Math.ceil(N - 1e-9);
-        var tight = function(m2) {
-          return b0 * st * m2 * Math.PI / 180 < 6;
-        };
-        if (N % 1 === 0) while (n < N && (N % n || tight(n))) n++;
-        else while (n < K && tight(n)) n++;
+        var st = angStep(), K = Math.ceil(360 / st - 1e-9), b1 = Math.max(c.r, Q[Q.length - 1][0]), g = Math.max(s / 2, 6 / V.z);
         [0, 1].forEach(function(strong) {
           cx.strokeStyle = "rgba(" + rgb + "," + A[strong] * fa + ")";
           cx.beginPath();
-          for (var j = 0; j < K; j += n) {
+          for (var j = 0; j < K; j++) {
             if (j * st % 15 === 0 !== !!strong) continue;
+            var b0 = spokeEnd(c, j * st, g);
+            if (b0 >= b1) continue;
             var a = (j * st - 90) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
-            cx.moveTo(C[0] + b0 * ca, C[1] + b0 * sa);
-            cx.lineTo(C[0] + b1 * ca, C[1] + b1 * sa);
+            cx.moveTo(C[0] + b0 * z * ca, C[1] + b0 * z * sa);
+            cx.lineTo(C[0] + b1 * z * ca, C[1] + b1 * z * sa);
           }
           cx.stroke();
         });
       }
-      if (Q.length && Q[Q.length - 1][1] > 0) {
+      if (Q.length && Q[Q.length - 1][1] > 0 && !rayed()) {
         var Ro = Q[Q.length - 1][0] * z, dr = 1.8 * (window.devicePixelRatio || 1);
         cx.fillStyle = "rgba(" + rgb + "," + (dk ? 0.32 : 0.28) * fa + ")";
         cx.beginPath();
@@ -36506,7 +36486,7 @@
     var s = stepOf(c), l = Math.hypot(p[0] - c.x, p[1] - c.y), k = Math.round((l - c.r) / s);
     if (l < 1e-6) return null;
     if (!k) k = l >= c.r ? 1 : -1;
-    if (Math.abs(k) > ringsN(s) || c.r + k * s < s) return null;
+    if (k > ringsN(s) || c.r + k * s < s) return null;
     var R = c.r + k * s;
     return { R, at: [c.x + (p[0] - c.x) / l * R, c.y + (p[1] - c.y) / l * R] };
   }
@@ -36791,10 +36771,10 @@
       });
     });
     if (ringsOn() && gridSet.snap) {
-      if (grown2()) inflow(c, 1).forEach(function(l) {
+      if (rayed()) rayset(c, 1).forEach(function(l) {
         out.push({ a: l.a, sp: true });
       });
-      else for (var s = angStep(), j = 0; j * s < 360 - 1e-9; j++) out.push({ a: (j * s - 90) * Math.PI / 180, sp: true });
+      else for (var s = angStep(), j = 0; j * s < 360 - 1e-9; j++) if (spokeEnd(c, j * s, stepOf(c) / 2) <= c.r + 1e-6) out.push({ a: (j * s - 90) * Math.PI / 180, sp: true });
     }
     return out.filter(function(q) {
       var h = held2(c, i, q.a, true, null);

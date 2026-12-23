@@ -790,7 +790,7 @@ page, so its styles keep the base they were made on).
   #m2-setwin .m2-set-cring svg { width: 10px; height: 6px; }
   #m2-setwin .m2-set-pad #m2-set-pad-comp, #m2-setwin .m2-set-pad #m2-set-pad-cx { width: 6.8em; }   /* numbers and short words: the two boxes line up on the right */
   #m2-setwin .m2-set-not .m2-set-env #m2-set-within { width: 100%; max-width: none; text-overflow: ellipsis; }   /* Environment: its name on the line above, so the box takes the row and its longest choice shows whole */
-  #m2-setwin .m2-set-cflow #m2-set-clook { width: 100%; max-width: none; text-overflow: ellipsis; }   /* Circle grid's look: under its tick, the box takes the row so Grown from the square grid shows whole */
+  #m2-setwin .m2-set-cflow #m2-set-clook { width: 100%; max-width: none; text-overflow: ellipsis; }   /* Circle grid's look: under its tick, the box takes the row so Rays from the square grid shows whole */
   /* Every drop-down's arrow, Grid size's in the Edit window, 10 by 6, grey,
      centred in the 20 px of room each box keeps on its right; Settings, the Edit window and the right-click windows (a residue's
      state, a unit's prefix). One rule for all of them; a box's own rule that sets padding keeps 20 px on the right */
@@ -2355,7 +2355,7 @@ page, so its styles keep the base they were made on).
     document.getElementById('m2-set-cgrid').closest('label').after(l);
   })();
   var cangIn = document.getElementById('m2-set-cang');
-  function cangRow() { cangIn.value = String(cangNow()); cangIn.closest('label').style.display = cgridOn() && clookNow() === 'rings' ? '' : 'none'; }   // Grown from the square grid has no spokes of its own
+  function cangRow() { cangIn.value = String(cangNow()); cangIn.closest('label').style.display = cgridOn() && clookNow() === 'rings' ? '' : 'none'; }   // Rays from the square grid has no spokes of its own
   function setCang(v) {
     v = cangOk(v); setDid(setCang, cangNow(), v);
     try { if (v === CANG0) localStorage.removeItem(CANG_KEY); else localStorage.setItem(CANG_KEY, String(v)); } catch (e) {}
@@ -2383,20 +2383,21 @@ page, so its styles keep the base they were made on).
   document.addEventListener('pointerdown', function (e) { if (cangMenu && !cangMenu.contains(e.target) && !e.target.closest('#m2-set-cadrop')) cangClose(); }, true);
   document.addEventListener('keydown', function (e) { if (cangMenu && e.key === 'Escape') { e.preventDefault(); cangClose(); } }, true);
   window.addEventListener('resize', cangClose);
-  // Look (Editing, under Circle grid): Rings, or Grown from the square grid (its lines bent into each circle's band);
-  // Rings until changed. Read by the editor (circles.js grown) from the same key
-  function clookNow() { try { return localStorage.getItem('atlas-circle-look') === 'grown' ? 'grown' : 'rings'; } catch (e) { return 'rings'; } }
+  // Look (Editing, under Circle grid): Rings, or Rays from the square grid (straight rays toward the centre from where its lines meet the band's edge); Rings until
+  // changed. Read by the editor (circles.js look) from the same key
+  function clookOk(v) { return v === 'rays' ? v : 'rings'; }
+  function clookNow() { try { return clookOk(localStorage.getItem('atlas-circle-look')); } catch (e) { return 'rings'; } }
   (function () {
     var l = document.createElement('label');
-    l.className = 'm2-set-pad m2-set-cflow'; l.title = "How the circle grid is drawn: rings and spokes every Angle step, or the square grid's lines bent into each circle's band";
-    l.innerHTML = '<select id="m2-set-clook" aria-label="Circle grid look"><option value="rings">Rings</option><option value="grown">Grown from the square grid</option></select>';
+    l.className = 'm2-set-pad m2-set-cflow'; l.title = "How the circle grid is drawn: rings and spokes every Angle step, or straight rays toward the centre from where they meet it";
+    l.innerHTML = '<select id="m2-set-clook" aria-label="Circle grid look"><option value="rings">Rings</option><option value="rays">Rays from the square grid</option></select>';
     document.getElementById('m2-set-cgrid').closest('label').after(l);
   })();
   var clookIn = document.getElementById('m2-set-clook');
   function clookRow() { clookIn.value = clookNow(); clookIn.closest('label').style.display = cgridOn() ? '' : 'none'; }
   function setClook(v) {
-    v = v === 'grown' ? 'grown' : 'rings'; setDid(setClook, clookNow(), v);
-    try { if (v === 'grown') localStorage.setItem('atlas-circle-look', v); else localStorage.removeItem('atlas-circle-look'); } catch (e) {}
+    v = clookOk(v); setDid(setClook, clookNow(), v);
+    try { if (v !== 'rings') localStorage.setItem('atlas-circle-look', v); else localStorage.removeItem('atlas-circle-look'); } catch (e) {}
     clookRow(); cangRow();
     if (window.m2Grid) window.m2Grid();
     window.dispatchEvent(new Event('m2-circle-grid'));
