@@ -36302,6 +36302,7 @@
     if (!active() || !ringsOn()) return;
     var dk = document.documentElement.getAttribute("data-theme") === "dark", rgb = dk ? "255,255,255" : "0,0,0", A = dk ? [0.09, 0.16, 0.26, 0.36] : [0.07, 0.13, 0.22, 0.32];
     var L = list2(), nd = drag && drag.n != null && !drag.ringFree && mv && mv.n && mv.n.size === 1 && gridSet.snap && snapAt < 0 ? drag : null, kd = nd ? ringOwner(nd.n, L) : -1;
+    if (!L.length) return;
     var sq2 = squareDrag(L), fa = sq2 ? 0.35 : 1;
     var shown2 = L.map(function(c0, k) {
       var sh = drag2 && drag2.as && drag2.as[c0.id] || drag && mv && shared.ringAs && shared.ringAs[c0.id], L0 = drag2 && drag2.k === k ? drag2.C : sh;

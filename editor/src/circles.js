@@ -1609,6 +1609,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (!active() || !ringsOn()) return;
       var dk = document.documentElement.getAttribute('data-theme') === 'dark', rgb = dk ? '255,255,255' : '0,0,0', A = dk ? [0.09, 0.16, 0.26, 0.36] : [0.07, 0.13, 0.22, 0.32];   // the grid's finer and stronger lines, the rail, the dragged node's ring
       var L = list(), nd = nDrag && nDrag.n != null && !nDrag.ringFree && mv && mv.n && mv.n.size === 1 && gridSet.snap && snapAt < 0 ? nDrag : null, kd = nd ? ringOwner(nd.n, L) : -1;   // a node that follows a circle's rings, being dragged (not with Shift, Alt or Ctrl, nor coming onto a circle)
+      if (!L.length) return;   // no circle: nothing to draw (frontOf answers 0 for an empty list)
       var sq = squareDrag(L), fa = sq ? 0.35 : 1;   // a node that follows the square grid being dragged: the square grid over the bands, the rings faded
       var shown = L.map(function (c0, k) {
         var sh = (drag && drag.as && drag.as[c0.id]) || (nDrag && mv && shared.ringAs && shared.ringAs[c0.id]), L0 = drag && drag.k === k ? drag.C : sh;   // a circle dragged or carried: its rings where it is shown (as marks)

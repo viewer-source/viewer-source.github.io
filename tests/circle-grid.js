@@ -40,6 +40,8 @@
 //  20. Settings' Circle grid: a tick with no look to choose (Grown and Rays taken out), Angle step shown under it;
 //  16 also: the square grid ends on the outermost ring, none between the last two rings;
 //  26. a circle wider than the band (diameter 400): no square grid inside it.
+//  27. a map with no circle, Circle grid ticked and the grid shown: zoomed out and in, clicked, Escape, with no script error
+//      (each repaint threw in the circle worked on in front, reading the first circle of an empty list).
 // Nothing is saved (no token). No script error.
 //   node tests/circle-grid.js [base address] [viewer folder: its editor served in place of the page's] --data=<the site's data, cloned>
 var { chromium } = require('playwright'), cp = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
@@ -478,6 +480,24 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   var ring24 = await ink([15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315, 345].map(function (a) { var t = (a - 90) * Math.PI / 180; return [M.c.x + 24 * Math.cos(t), M.c.y + 24 * Math.sin(t)]; }));
   ok('26. Rings on the circle of diameter 400: rings down to the centre, the innermost (24, 11 rings in) drawn (ink ' + (ring24 == null ? '-' : ring24.toFixed(1)) + ')', ring24 != null && ring24 > 8, JSON.stringify(ring24));
   ok('26. a circle of diameter ' + (c26 ? 2 * c26.r : '-') + ': no square grid inside it (ink at ' + (in26r == null ? '-' : (100 * in26r).toFixed(0)) + ' % of the points at a tenth and half its radius, between rings and spokes)', c26 && c26.r === 200 && in26r != null && in26r < 0.05, JSON.stringify([c26 && c26.r, in26r]));
+  // 27. a map with no circle: the grid repainted with Circle grid ticked
+  var file3 = path.join(dir, 'circle-grid-none-test.sbgn'), e27 = errs.length;
+  fs.writeFileSync(file3, src.replace(/<circle\s[^>]*\/>/g, '').replace('</map>', add + '</map>'));
+  await OM.byFile(page, base, file3);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
+  if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('O9') >= 0 && !/<circle\s/.test(n.text); }, null, { timeout: 60000 });
+  await settle(page, 2000);
+  if (!(await cgridOn())) await cgrid();
+  if (await page.evaluate(function () { var cv = document.querySelector('#m2-ed-gridcv'); return !cv || cv.style.display === 'none'; })) { await page.click('#m2-ed-grid'); await settle(page, 500); }
+  var pre27 = await page.evaluate(function () { var cv = document.querySelector('#m2-ed-gridcv'); return { circles: window.m2EditCircles().length, grid: !!cv && cv.style.display !== 'none' }; });
+  await page.click('#m2-out'); await settle(page, 500); await page.click('#m2-in'); await settle(page, 500);
+  var mid27 = await page.evaluate(function () { var r = document.getElementById('m2-img').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await page.mouse.click(mid27[0], mid27[1]); await settle(page, 500);
+  await page.keyboard.press('Escape'); await settle(page, 500);
+  var new27 = errs.slice(e27);
+  ok('27. a map with no circle, Circle grid ticked, the grid shown (' + JSON.stringify(pre27) + '): zoomed out and in, clicked, Escape, no script error', pre27.circles === 0 && pre27.grid && !new27.length, new27.slice(0, 2).join(' | '));
+  errs.splice(e27);   // said once, above
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');
