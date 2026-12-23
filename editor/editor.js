@@ -37022,7 +37022,7 @@
           cx.arc(C[0], C[1], q.R * z, 0, 2 * Math.PI);
           cx.stroke();
         }
-        var Ps = outside(nd.n, c), dr2 = 3 * (window.devicePixelRatio || 1);
+        var Ps = outside(nd.n, L[k]), dr2 = 3 * (window.devicePixelRatio || 1);
         if (Ps.length) Q.forEach(function(rq) {
           dotsOn(c, rq[0], Ps).forEach(function(t2) {
             var S2 = scr(t2.at[0], t2.at[1]), held3 = nd.ringDot && Math.hypot(nd.ringDot[0] - t2.at[0], nd.ringDot[1] - t2.at[1]) < 0.01, land = q && Math.abs(rq[0] - q.R) < 0.01;

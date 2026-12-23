@@ -1663,7 +1663,7 @@ import { livePose, poseNodes, unshift } from './live.js';
         if (on1) {
           var b = boxOf(nd.n), q = onRing(c, [b[0] + b[2] / 2 + (nd.dx || 0), b[1] + b[3] / 2 + (nd.dy || 0)]);
           if (q) { cx.lineWidth = 1.5; cx.strokeStyle = 'rgba(' + rgb + ',' + A[3] + ')'; cx.beginPath(); cx.arc(C[0], C[1], q.R * z, 0, 2 * Math.PI); cx.stroke(); }
-          var Ps = outside(nd.n, c), dr2 = 3 * (window.devicePixelRatio || 1);   // the meeting points: an open dot on every ring of the band, darker on the ring it will land on, filled where it is held
+          var Ps = outside(nd.n, L[k]), dr2 = 3 * (window.devicePixelRatio || 1);   // the meeting points: an open dot on every ring of the band, darker on the ring it will land on, filled where it is held
           if (Ps.length) Q.forEach(function (rq) {
             dotsOn(c, rq[0], Ps).forEach(function (t) {
               var S2 = scr(t.at[0], t.at[1]), held = nd.ringDot && Math.hypot(nd.ringDot[0] - t.at[0], nd.ringDot[1] - t.at[1]) < 0.01, land = q && Math.abs(rq[0] - q.R) < 0.01;
