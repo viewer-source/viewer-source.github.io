@@ -3,6 +3,8 @@
 //   on a copy of the urea cycle demo (circle-urea-cycle.sbgn):
 //   1. HCO3- dragged 2 units beside Pi's mirror across CPS1's cross axis (a level process off the circle): x on the
 //      mirror, the guide's kind mirror1, though 2 ATP's centre line is 4 units off;
+//   1b. the equal distances from CPS1 to Pi and to HCO3- marked, as the equal gaps; 1c. Pi at both its mirrors: four marks,
+//      the nearest partner a direction (HCO3- across, 2 ADP below);
 //   2. 2 ATP dragged 2 units beside HCO3-'s mirror across CPS1's main axis: y on it, kind mirror2;
 //   3. a real drag of HCO3- to the same place: on the mirror after the drop, a grey line shown during the drag;
 //   4. the same drag with Alt held: left where dropped;
@@ -113,6 +115,9 @@ async function drag(page, from, to, alt) {
   var r1 = await snapAt(page, 'hco3', mx + 2 - hco3[0], 0);
   ok('1. HCO3- onto Pi\'s mirror across CPS1 (x ' + (hco3[0] + r1.dx).toFixed(2) + ', mirror ' + mx + ', kinds ' + r1.x.join(' ') + ')',
     Math.abs(hco3[0] + r1.dx - mx) < 0.01 && r1.x.indexOf('mirror1') >= 0);
+  ok('1b. its equal distances from CPS1 marked, to Pi and to HCO3- (' + r1.marks + ' marks)', r1.marks === 2);
+  var r1c = await snapAt(page, 'pi2', 0, 2 * cps[1] - 414.38 + 1 - pi[1]);   // Pi 1 unit beside 2 ADP's mirror across the main axis, on HCO3-'s across the cross axis
+  ok('1c. Pi at both mirrors: four marks, one partner a direction (' + r1c.marks + ', kinds ' + r1c.x.concat(r1c.y).join(' ') + ')', r1c.marks === 4 && r1c.y.indexOf('mirror2') >= 0);
   var my = 2 * cps[1] - hco3[1];   // HCO3- mirrored across CPS1's main axis
   var r2 = await snapAt(page, 'atp1', 0, my - 2 - atp[1]);   // Pi's own mirror lies 2 below HCO3-'s
   ok('2. 2 ATP onto HCO3-\'s mirror across CPS1\'s main axis (y ' + (atp[1] + r2.dy).toFixed(2) + ', mirror ' + my.toFixed(2) + ', kinds ' + r2.y.join(' ') + ')',

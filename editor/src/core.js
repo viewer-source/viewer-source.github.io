@@ -3863,7 +3863,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       shared.selN = [i]; mv = moving();
       try { snapNode(d); } finally { shared.selN = s0; mv = m0; snapMemo = null; }
       var kind = function (q) { return q.arc != null ? 'arc' : q.c ? 'centre' : q.s ? 'side' : q.mid || q.rep ? 'gap' : q.mir ? 'mirror' + q.mir.side : q.ofs ? 'next' : '?'; };
-      return { dx: d.dx, dy: d.dy, x: (d.wx || []).map(kind), y: (d.wy || []).map(kind).concat(d.slant ? d.slant.map(function (q) { return q.axis ? 'axis-turned' : 'mirror-turned'; }) : []), turned: d.slant || null };
+      return { dx: d.dx, dy: d.dy, marks: d.marks.length, x: (d.wx || []).map(kind), y: (d.wy || []).map(kind).concat(d.slant ? d.slant.map(function (q) { return q.axis ? 'axis-turned' : 'mirror-turned'; }) : []), turned: d.slant || null };
     };
     window.m2EditSel = function () { return shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }).sort(); };   // the nodes selected, by id, read by the tests (tests/clip-select.js)
     window.m2EditSelE = function () { return shared.selE.map(function (k) { return edges2[k] && edges2[k].id; }).sort(); };   // the lines selected, by id (tests/limits-line.js)
@@ -4233,6 +4233,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         var hz = Math.abs(F.u[0]) > 0.5;
         mirrorLines(d.n, j, F, false).forEach(function (q) {
           var ax = (q.ax === 'a') === hz ? 'x' : 'y';
+          q.O = F.O;   // the process's centre: the equal distances marked from it
           add(ax, ax === 'x' ? cx : cy, q.R[ax === 'x' ? 0 : 1], q.side === 1 ? 2 : 2.5, { mir: q });
         });
       });
@@ -4260,10 +4261,15 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var dist = function (p) { return Math.abs(p[0][0] + p[1][0] + (p[0][2] + p[1][2]) / 2 - 2 * F[0] - F[2]) + Math.abs(p[0][1] + p[1][1] + (p[0][3] + p[1][3]) / 2 - 2 * F[1] - F[3]); };
       ['x', 'y'].forEach(function (ax) {
         var h = ax === 'x' ? 0 : 1, w = 1 - h;
-        var gaps = [], rep = [];
+        var gaps = [], rep = [], near = null;
         (d['w' + ax] || []).forEach(function (q) {
           if (q.arc != null) { var P = ports(q.arc); d.guides.push([P[q.end], P[q.to]]); return; }
-          if (q.mir) { mirrorShow(d, [q.mir], [F[0] + F[2] / 2, F[1] + F[3] / 2]); return; }
+          if (q.mir) {   // the mirror line; the partner nearest the node kept for the equal distances (below)
+            var mc = [F[0] + F[2] / 2, F[1] + F[3] / 2], dm = Math.hypot(q.mir.c[0] - mc[0], q.mir.c[1] - mc[1]);
+            mirrorShow(d, [q.mir], mc);
+            if (!near || dm < near.d) near = { q: q.mir, d: dm, c: mc };
+            return;
+          }
           if (q.ofs) { offMark(d, q.ofs.Q, q.ofs.s, q.ofs.sb, ax); offMark(d, q.ofs.O, [F[0] + F[2] / 2, F[1] + F[3] / 2], F, ax); return; }
           var o = q.c || q.s;
           if (o) {
@@ -4276,6 +4282,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
           if (q.mid) gaps.push([q.mid[0], F], [F, q.mid[1]]);
           if (q.rep && (!rep[q.side] || dist(q.rep) < dist(rep[q.side].rep))) rep[q.side] = q;   // one pair a side, the nearest
         });
+        if (near) { offMark(d, near.q.O, near.q.c, boxOf(near.q.m), ax); offMark(d, near.q.O, near.c, F, ax); }   // a mirror holding: the equal distances from the process to the partner and to the node, marked as the equal gaps
         var has = function (a, b) { return gaps.some(function (g) { return g[0] === a && g[1] === b; }); };
         rep.forEach(function (q) {   // the node's gap and the one it repeats, each once
           [q.side ? [F, q.nb] : [q.nb, F], [q.rep[0], q.rep[1]]].forEach(function (g) { if (!has(g[0], g[1])) gaps.push(g); });

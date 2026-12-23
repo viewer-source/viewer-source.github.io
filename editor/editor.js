@@ -32537,7 +32537,7 @@
       var kind = function(q) {
         return q.arc != null ? "arc" : q.c ? "centre" : q.s ? "side" : q.mid || q.rep ? "gap" : q.mir ? "mirror" + q.mir.side : q.ofs ? "next" : "?";
       };
-      return { dx: d.dx, dy: d.dy, x: (d.wx || []).map(kind), y: (d.wy || []).map(kind).concat(d.slant ? d.slant.map(function(q) {
+      return { dx: d.dx, dy: d.dy, marks: d.marks.length, x: (d.wx || []).map(kind), y: (d.wy || []).map(kind).concat(d.slant ? d.slant.map(function(q) {
         return q.axis ? "axis-turned" : "mirror-turned";
       }) : []), turned: d.slant || null };
     };
@@ -33012,6 +33012,7 @@
       var hz = Math.abs(F2.u[0]) > 0.5;
       mirrorLines(d.n, j, F2, false).forEach(function(q) {
         var ax = q.ax === "a" === hz ? "x" : "y";
+        q.O = F2.O;
         add2(ax, ax === "x" ? cx : cy, q.R[ax === "x" ? 0 : 1], q.side === 1 ? 2 : 2.5, { mir: q });
       });
     });
@@ -33066,7 +33067,7 @@
     };
     ["x", "y"].forEach(function(ax) {
       var h = ax === "x" ? 0 : 1, w = 1 - h;
-      var gaps = [], rep = [];
+      var gaps = [], rep = [], near2 = null;
       (d["w" + ax] || []).forEach(function(q) {
         if (q.arc != null) {
           var P = ports(q.arc);
@@ -33074,7 +33075,9 @@
           return;
         }
         if (q.mir) {
-          mirrorShow(d, [q.mir], [F[0] + F[2] / 2, F[1] + F[3] / 2]);
+          var mc = [F[0] + F[2] / 2, F[1] + F[3] / 2], dm = Math.hypot(q.mir.c[0] - mc[0], q.mir.c[1] - mc[1]);
+          mirrorShow(d, [q.mir], mc);
+          if (!near2 || dm < near2.d) near2 = { q: q.mir, d: dm, c: mc };
           return;
         }
         if (q.ofs) {
@@ -33093,6 +33096,10 @@
         if (q.mid) gaps.push([q.mid[0], F], [F, q.mid[1]]);
         if (q.rep && (!rep[q.side] || dist(q.rep) < dist(rep[q.side].rep))) rep[q.side] = q;
       });
+      if (near2) {
+        offMark(d, near2.q.O, near2.q.c, boxOf(near2.q.m), ax);
+        offMark(d, near2.q.O, near2.c, F, ax);
+      }
       var has = function(a, b) {
         return gaps.some(function(g) {
           return g[0] === a && g[1] === b;
