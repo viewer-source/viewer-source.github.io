@@ -72,6 +72,7 @@ cd-rules.js	browser regular	drives the page (gestures, menus or its own state), 
 cd-sbgn-look.js	windowless	Node, no browser	0	run-all part 6		CellDesigner types SBGN does not have (notes/celldesigner-kinds.md in the working repository):
 cd-shift-reload.js	browser regular	drives the page (gestures, menus or its own state), 18 s on GitHub	18	browser part 10	celldesigner,layout,page	A CellDesigner map shifted out of negative places, then reloaded: a compartment dropped past the map's left
 cd-shift-switch.js	browser regular	drives the page (gestures, menus or its own state), 26 s on GitHub	26	browser part 1	celldesigner,layout	A CellDesigner map shifted out of negative places while editing, then edit and view switched: the map stays where it
+cd-sites-remove.js	windowless	Node, no browser		run-all part 4		A residue removed on a map hiding its sites (cd_make.residueRemove, next): its site goes with it, never to a later
 cd-sites.js	windowless	Node, no browser; green, local only: reads the working repository's notes		run-all part l		cd_make.sitesOut and sitesIn (notes/sites-per-map.md, Piece 2 decided): a CellDesigner map's sites hidden and shown.
 cd-snap-redo.js	windowless	Node, no browser	26	run-all part 4		Snap map to grid on a CellDesigner map, as the editor runs it (core.js layTool; celldesigner.js cdRedraw makes the dr...
 cd-square.js	windowless	Node, no browser	5	run-all part 4		cd_edit's process square against cdrender's: the editor places a CellDesigner reaction's square (its GraphML node, the

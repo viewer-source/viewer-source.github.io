@@ -74,6 +74,7 @@ t 4 node tests/binding.js
 t 4 node tests/notation-choices.js
 t 4 node tests/submap-under.js
 t 4 node tests/sites-notes.js maps test-maps
+t 4 node tests/cd-sites-remove.js
 t 4 node tests/sbgn-restyle.js
 t 4 node tests/sbgn-arcs-no-id.js
 t 4 node tests/sbgn-join.js

@@ -118,8 +118,8 @@
     }
     return t;
   }
-  function next(t, p) {   // the id after the highest p<n> in the text
-    var re = new RegExp('[\\s"\'>,]' + p + '(\\d+)(?=[\\s"\'<,])', 'g'), m, n = 0;
+  function next(t, p) {   // the id after the highest p<n> in the text, a notes entry p<n>=... counted too (a residue removed elsewhere leaves its id in Residue sites)
+    var re = new RegExp('[\\s"\'>,]' + p + '(\\d+)(?=[\\s"\'<,=])', 'g'), m, n = 0;
     while ((m = re.exec(t))) n = Math.max(n, +m[1]);
     return p + (n + 1);
   }
@@ -1059,6 +1059,7 @@
   // a residue removed from the protein, and its state from every species of the protein
   function residueRemove(t, id, n) {
     var r = residueAt(t, id, n), ref = r[0].s.ref;
+    t = sitesForget(t, ref, r[1], at(r[2].tag, 'name'));
     users(t, ref).forEach(function (sid) {
       var s = inState(t, sid, '<celldesigner:modification(?=\\s)[^>]*\\sresidue="' + q(r[1]) + '"');
       if (s) t = drop(t, s, [CD + 'listOfModifications', CD + 'state']);
@@ -1273,6 +1274,25 @@
       var tag = r.tag.replace(/(\sid="[^"]*")/, function (all_, a) { return a + ' name="' + esc(nm) + '"'; });   // after the id, where CellDesigner and MINERVA write it
       E.push([r.sp[0], r.sp[0] + r.tag.length, tag]);
     }); });
+    return editsDone(t, E);
+  }
+  // a residue's hidden site forgotten with it: its entry in the protein's Residue sites line, and the PTM entry of
+  // that site in each species' notes (by its symbol there), so the site goes to no later residue
+  function sitesForget(t, ref, rid, name) {
+    var P = proteinsOf(t)[ref], E = [];
+    if (!P) return t;
+    var n = notesAt(t, P.sp, true), L = resLine(t, n), site = name ? unesc(name) : null;
+    if (L) {
+      var left = L.items.filter(function (x) { var id = x.slice(0, x.indexOf('=')); if (id === rid && site == null) site = siteDec(x.slice(id.length + 1)); return id !== rid; });
+      if (left.length !== L.items.length) lineSet(t, E, n, L, left, true);
+    }
+    if (site != null) siteSpecies(t).forEach(function (o) {
+      if (o.ref !== ref) return;
+      var m = notesAt(t, o.S.sp, o.S.inc), M = ptmLine(t, m);
+      if (!M) return;
+      var k = M.items.indexOf(symOf(o.st[rid]) + '@' + site);
+      if (k >= 0) lineSet(t, E, m, M, M.items.slice(0, k).concat(M.items.slice(k + 1)), o.S.inc);
+    });
     return editsDone(t, E);
   }
   function sitesState(t) {   // { drawn: a residue named on a protein a species names, hidden: a site sitesIn would draw }
