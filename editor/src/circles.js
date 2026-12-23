@@ -1656,7 +1656,7 @@ import { livePose, poseNodes, unshift } from './live.js';
           });
         }
         if (Q.length && Q[Q.length - 1][1] > 0) {   // a light dot every 30 degrees on the outermost ring, from the top: the band's edge
-          var Ro = Q[Q.length - 1][0] * z, dr = 1.8 * (window.devicePixelRatio || 1);   // 1.8 px on screen at any zoom, as Fig. 47 of the plan
+          var Ro = Q[Q.length - 1][0] * z, dr = 1.8 * z;   // 1.8 map units, so a dot zooms with the map as every element on it (1.8 px on screen at 100%, as Fig. 47 of the plan)
           cx.fillStyle = 'rgba(' + rgb + ',' + (dk ? 0.32 : 0.28) * fa + ')'; cx.beginPath();
           for (var t = 0; t < 12; t++) { var a2 = (t * 30 - 90) * Math.PI / 180, x2 = C[0] + Ro * Math.cos(a2), y2 = C[1] + Ro * Math.sin(a2); cx.moveTo(x2 + dr, y2); cx.arc(x2, y2, dr, 0, 2 * Math.PI); }
           cx.fill();

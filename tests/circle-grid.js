@@ -18,6 +18,7 @@
 //      Cmd+Z takes the drop and then the step back;
 //   6b. no Ring step in Settings: Grid size 32 typed, the rings every 32 for a drop, Cmd+Z back to 16;
 //  17. a light dot every 30 degrees from the top on the outermost ring (R0 + 128), none between;
+//  17b. the dots zoom with the map (1.8 map units across their radius), as every element on it;
 //  18. O9 (joined only off the circle, it follows the square grid) dragged into the band: the square grid over the band and the rings faded while it moves, back
 //      out of the band once dropped; THF (a member) slid: no square grid in the band;
 //  19. Add circle with Snap on, at a point off the grid: its centre on a grid point, its diameter in whole ring steps;
@@ -247,6 +248,20 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
     return [on, off];
   }, { x: M.x, y: M.y, R: R0 + 128, z: M.s });
   ok('17. a light dot every 30 degrees on the outermost ring (alpha ' + mean(dots[0]).toFixed(0) + ' on the dots, ' + mean(dots[1]).toFixed(0) + ' on the ring between, of 255)', dots[0].length >= 6 && dots[0].every(function (v) { return v >= 60 && v <= 130; }) && mean(dots[1]) < 0.6 * mean(dots[0]), JSON.stringify(dots));
+  // 17b. the dots zoom with the map: the top dot's ink, as a width (the square root of its pixels' count), grows with the zoom
+  var dotInk = function (q) { return page.evaluate(function (q) {
+    var cv = document.querySelector('#m2-ed-gridcv'), r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d');
+    var x = Math.round((q.x - r.left) * k), y = Math.round((q.y - q.R * q.z - r.top) * k), h = Math.ceil(4 * q.z * k) + 4, d = c.getImageData(x - h, y - h, 2 * h + 1, 2 * h + 1).data, n = 0;
+    for (var j = 3; j < d.length; j += 4) if (d[j] >= 55) n++;   // the dot's alpha (0.28 of 255) and over; the ring and spoke under it 33 at most
+    return Math.sqrt(n);
+  }, q); };
+  var w17 = await dotInk({ x: M.x, y: M.y, R: R0 + 128, z: M.s });
+  await page.click('#m2-in'); await settle(page, 500); await page.click('#m2-in'); await settle(page, 800);
+  var M17 = await where(), w17b = await dotInk({ x: M17.x, y: M17.y, R: R0 + 128, z: M17.s }), zr = M17.s / M.s;
+  await page.click('#m2-out'); await settle(page, 500); await page.click('#m2-out'); await settle(page, 800);
+  var M17c = await where(); if (M17c) { M = M17c; C = [M.x, M.y]; }
+  ok('17b. the dots zoom with the map: zoom x' + zr.toFixed(2) + ', the dot ' + w17.toFixed(1) + ' to ' + w17b.toFixed(1) + ' px wide (x' + (w17b / w17).toFixed(2) + ')', zr > 1.4 && w17 > 0 && w17b / w17 >= 1 + 0.5 * (zr - 1) && w17b / w17 <= 1.3 * zr,   // a dot of a fixed size on screen stays x1.00
+    JSON.stringify([w17, w17b, zr]));
   await page.click('#m2-ed-snap'); await settle(page, 300);
   ok('Snap switched on', (await page.getAttribute('#m2-ed-snap', 'aria-pressed')) === 'true');
   // 2. MTHFR between ring 3 (R0 + 48) and ring 4 (R0 + 64), nearer 3

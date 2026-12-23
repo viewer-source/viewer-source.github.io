@@ -36998,7 +36998,7 @@
         });
       }
       if (Q.length && Q[Q.length - 1][1] > 0) {
-        var Ro = Q[Q.length - 1][0] * z, dr = 1.8 * (window.devicePixelRatio || 1);
+        var Ro = Q[Q.length - 1][0] * z, dr = 1.8 * z;
         cx.fillStyle = "rgba(" + rgb + "," + (dk ? 0.32 : 0.28) * fa + ")";
         cx.beginPath();
         for (var t = 0; t < 12; t++) {
