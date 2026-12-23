@@ -31,7 +31,7 @@ var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] 
   var rings = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#m2-edit-layer .m2-ed-ring'), function (c) { var m = c.getScreenCTM(); return [m.a * +c.getAttribute('cx') + m.e, m.d * +c.getAttribute('cy') + m.f, m.a * +c.getAttribute('r')]; }); });
   var R = rings[1];
   var gaps = await page.evaluate(function (R) {   // ring stretches drawn on the second circle: their points at its radius
-    return Array.prototype.filter.call(document.querySelectorAll('#m2-edit-layer .m2-ed-ringgap'), function (p) {
+    return Array.prototype.filter.call(document.querySelectorAll('#m2-img .m2-ed-ringgap'), function (p) {
       var m = p.getScreenCTM(), d = p.getAttribute('d') || '', q = /M([-\d.]+) ([-\d.]+)/.exec(d); if (!q) return false;
       var x = m.a * +q[1] + m.e, y = m.d * +q[2] + m.f; return Math.abs(Math.hypot(x - R[0], y - R[1]) - R[2]) < 2;
     }).length;

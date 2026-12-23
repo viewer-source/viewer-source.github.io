@@ -696,7 +696,7 @@ page, so its styles keep the base they were made on).
   #m2-edit-layer .m2-ed-mark { fill: none; stroke: #c0c0c0; stroke-width: 1; }
   #m2-edit-layer .m2-ed-ghost { fill: none; stroke: #9aa0a6; stroke-width: 1; stroke-dasharray: 3 2; }
   #m2-edit-layer .m2-ed-ring { fill: none; stroke: none; pointer-events: none; }   /* a circle while editing (circles.js): its place only */
-  #m2-edit-layer .m2-ed-ringgap { fill: none; stroke: #a9aeb4; stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; }   /* drawn, never in an image: a grey dashed ring, the space members go on, where its own lines and members leave it uncovered; seen on the grid */
+  #m2-img .m2-ed-ringgap { fill: none; stroke: #a9aeb4; pointer-events: none; }   /* drawn, never in an image: a grey dashed ring, the space members go on, where its own lines and members leave it uncovered; seen on the grid; in the drawing under every node and line (circles.js putUnder), its width and dashes (1.5 px, 5 4) given in map units */
   #m2-img .m2-ed-ringsel { fill: none; stroke: #9aa0a6; stroke-opacity: .3; pointer-events: none; }   /* the selected circle: grey at 30 %, quiet beside the lines (book circle-grid-ring-looks, D) */
   #m2-edit-layer .m2-ed-ringlit { fill: none; stroke: #9aa0a6; stroke-opacity: .55; pointer-events: none; }   /* the loop Make a circle would take, while the pointer is on the item (circles.js) */
   html[data-theme="dark"] #m2-img .m2-ed-ringsel { stroke-opacity: .36; }   /* Dark: a little brighter on the dark ground, in the same ratio as before */

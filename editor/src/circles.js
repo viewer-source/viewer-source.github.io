@@ -1030,10 +1030,11 @@ import { livePose, poseNodes, unshift } from './live.js';
         if (k === sel || caught || k === hov) under.push('<circle class="' + (k === sel || caught ? 'm2-ed-ringsel' : 'm2-ed-ringhov') + '" cx="' + f1(C[0]) + '" cy="' + f1(C[1]) + '" r="' + f1(C[2]) + '" stroke-width="8"/>');   // the band behind the members and lines, 8 map units wide: it grows and shrinks with the zoom, as the map's lines do
         over.push('<circle class="m2-ed-ring" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');   // the whole circle, not drawn (its place, read by the tests)
         var pz = shared.poseNow, shown = !!pz && c.m.some(function (id) { var i = idx()[id]; return i != null && !!pz[i]; });   // its members posed where the circle is shown: its gaps between them there
-        ringGaps(c, k, C, ((drag && drag.k === k) || !!sh) && !shown).forEach(function (g) {   // drawn only where no line of its own and no member covers it
-          if (g[1] - g[0] >= 2 * Math.PI - 1e-6) { over.push('<circle class="m2-ed-ringgap" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>'); return; }
-          var p0 = [X + R * Math.cos(g[0]), Yc + R * Math.sin(g[0])], p1 = [X + R * Math.cos(g[1]), Yc + R * Math.sin(g[1])];
-          over.push('<path class="m2-ed-ringgap" d="M' + f1(p0[0]) + ' ' + f1(p0[1]) + 'A' + f1(R) + ' ' + f1(R) + ' 0 ' + (g[1] - g[0] > Math.PI ? 1 : 0) + ' 1 ' + f1(p1[0]) + ' ' + f1(p1[1]) + '"/>');
+        var gw = ' fill="none" stroke-width="' + f1(1.5 / V.z) + '" stroke-dasharray="' + f1(5 / V.z) + ' ' + f1(4 / V.z) + '"/>';   // 1.5 px dashed 5 4 on the screen, given in map units
+        ringGaps(c, k, C, ((drag && drag.k === k) || !!sh) && !shown).forEach(function (g) {   // drawn only where no line of its own and no member covers it; in the drawing, under every node and line, so nothing on the map is crossed by it (putUnder)
+          if (g[1] - g[0] >= 2 * Math.PI - 1e-6) { under.push('<circle class="m2-ed-ringgap" cx="' + f1(C[0]) + '" cy="' + f1(C[1]) + '" r="' + f1(C[2]) + '"' + gw); return; }
+          var p0 = [C[0] + C[2] * Math.cos(g[0]), C[1] + C[2] * Math.sin(g[0])], p1 = [C[0] + C[2] * Math.cos(g[1]), C[1] + C[2] * Math.sin(g[1])];
+          under.push('<path class="m2-ed-ringgap" d="M' + f1(p0[0]) + ' ' + f1(p0[1]) + 'A' + f1(C[2]) + ' ' + f1(C[2]) + ' 0 ' + (g[1] - g[0] > Math.PI ? 1 : 0) + ' 1 ' + f1(p1[0]) + ' ' + f1(p1[1]) + '"' + gw);
         });
         if (k === sel) {   // the four corner handles of its square (the side ones would lie on members where the circle runs level or upright)
           var hs = Math.max(2, HANDLE * V.z), o = 3.3 * V.z, L0 = sx(C[0] - C[2]) - o, T0 = sy(C[1] - C[2]) - o, R0 = sx(C[0] + C[2]) + o, B0 = sy(C[1] + C[2]) + o;
@@ -1047,8 +1048,9 @@ import { livePose, poseNodes, unshift } from './live.js';
       putUnder(under);
       propsMark(L);
     }
-    // the bands of marks() put into the drawing itself, in map units: above the compartments and the picture behind the
-    // map, under every node and line, so the members sit on the band as on a rail; taken out at every paint (core.js paint)
+    // the bands and the ring's dashed stretches of marks() put into the drawing itself, in map units: above the compartments
+    // and the picture behind the map, under every node and line, so the members sit on the band as on a rail and no ring
+    // crosses a node, a label or a line; taken out at every paint (core.js paint)
     function putUnder(under) {
       var pic = V.img, g = under.length && pic && pic.querySelector && pic.querySelector('g[transform]');
       if (!g) return;

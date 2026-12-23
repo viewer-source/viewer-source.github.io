@@ -36,7 +36,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   // the light ring's stretch ends within 6 px of node id's shown box: how many
   var endsAt = function (id) { return page.evaluate(function (id) {
     var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(), n = 0;
-    document.querySelectorAll('#m2-edit-layer .m2-ed-ringgap').forEach(function (p) {
+    document.querySelectorAll('#m2-img .m2-ed-ringgap').forEach(function (p) {
       if (p.tagName !== 'path') return;
       var L = p.getTotalLength(), m = p.getScreenCTM();
       [p.getPointAtLength(0), p.getPointAtLength(L)].forEach(function (q) {

@@ -36105,13 +36105,14 @@
         var i = idx()[id];
         return i != null && !!pz[i];
       });
+      var gw2 = ' fill="none" stroke-width="' + f1(1.5 / V.z) + '" stroke-dasharray="' + f1(5 / V.z) + " " + f1(4 / V.z) + '"/>';
       ringGaps(c, k, C, (drag2 && drag2.k === k || !!sh) && !shown2).forEach(function(g) {
         if (g[1] - g[0] >= 2 * Math.PI - 1e-6) {
-          over.push('<circle class="m2-ed-ringgap" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');
+          under2.push('<circle class="m2-ed-ringgap" cx="' + f1(C[0]) + '" cy="' + f1(C[1]) + '" r="' + f1(C[2]) + '"' + gw2);
           return;
         }
-        var p0 = [X + R * Math.cos(g[0]), Yc + R * Math.sin(g[0])], p1 = [X + R * Math.cos(g[1]), Yc + R * Math.sin(g[1])];
-        over.push('<path class="m2-ed-ringgap" d="M' + f1(p0[0]) + " " + f1(p0[1]) + "A" + f1(R) + " " + f1(R) + " 0 " + (g[1] - g[0] > Math.PI ? 1 : 0) + " 1 " + f1(p1[0]) + " " + f1(p1[1]) + '"/>');
+        var p0 = [C[0] + C[2] * Math.cos(g[0]), C[1] + C[2] * Math.sin(g[0])], p1 = [C[0] + C[2] * Math.cos(g[1]), C[1] + C[2] * Math.sin(g[1])];
+        under2.push('<path class="m2-ed-ringgap" d="M' + f1(p0[0]) + " " + f1(p0[1]) + "A" + f1(C[2]) + " " + f1(C[2]) + " 0 " + (g[1] - g[0] > Math.PI ? 1 : 0) + " 1 " + f1(p1[0]) + " " + f1(p1[1]) + '"' + gw2);
       });
       if (k === sel) {
         var hs = Math.max(2, HANDLE * V.z), o = 3.3 * V.z, L0 = sx(C[0] - C[2]) - o, T0 = sy(C[1] - C[2]) - o, R0 = sx(C[0] + C[2]) + o, B0 = sy(C[1] + C[2]) + o;

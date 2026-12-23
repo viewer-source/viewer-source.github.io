@@ -193,7 +193,7 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   var R = await ring();
   ok('the ring drawn while editing', !!R);
   ok('the ring not in the map drawing', !(await page.$('#m2-img circle.m2-ed-ring')));
-  ok('the ring not drawn where its own lines run all round (rail.md, rule 4)', await page.evaluate(function () { var s = getComputedStyle(document.querySelector('#m2-edit-layer .m2-ed-ring')); return s.stroke === 'none' && !document.querySelector('#m2-edit-layer .m2-ed-ringgap'); }), await page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-ed-ringgap').length + ' stretches'; }));
+  ok('the ring not drawn where its own lines run all round (rail.md, rule 4)', await page.evaluate(function () { var s = getComputedStyle(document.querySelector('#m2-edit-layer .m2-ed-ring')); return s.stroke === 'none' && !document.querySelector('#m2-img .m2-ed-ringgap'); }), await page.evaluate(function () { return document.querySelectorAll('#m2-img .m2-ed-ringgap').length + ' stretches'; }));
   // rule 1: the circle's own lines. a1 selected: its ends' squares alone, no bend point's; a press on a bend point takes the line,
   // a drag of the line laid back along the circle (one undo step, or no change)
   var tA = await now(), mid = await page.evaluate(function () {
@@ -265,7 +265,7 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   if (dItems.indexOf('Take off the circle') >= 0) await click('Take off the circle'); else await page.keyboard.press('Escape');
   var cOff = (await circles())[0];
   ok('taken off: ERK-P no longer a member, the circle kept with the other three', cOff && cOff.m.indexOf('erkp') < 0 && cOff.m.length === 3, JSON.stringify(cOff));
-  ok('a stretch of the ring drawn where its lines left it', await page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-ed-ringgap').length >= 1; }));
+  ok('a stretch of the ring drawn where its lines left it', await page.evaluate(function () { return document.querySelectorAll('#m2-img .m2-ed-ringgap').length >= 1; }));
   await key('Control+z');
   ok('undone in one step', (await now()) === tOff);
 
@@ -303,7 +303,7 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   ok('a circle of radius 50', a && a.r === 50 && a.m.length === 0, JSON.stringify(C));
   R = await ring();
   ok('selected', R && R.sel);
-  ok('an empty circle: the whole ring drawn', await page.evaluate(function () { return !!document.querySelector('#m2-edit-layer circle.m2-ed-ringgap'); }));
+  ok('an empty circle: the whole ring drawn', await page.evaluate(function () { return !!document.querySelector('#m2-img circle.m2-ed-ringgap'); }));
   await page.mouse.click(1300, 860); await settle(page, 300);
   R = await ring(); k = R.c[2] / a.r;
   mek = await nodeAt('mek'); await page.mouse.click(mek[0], mek[1]); await settle(page, 500);   // selected first: a drag on a node not selected moves the map
