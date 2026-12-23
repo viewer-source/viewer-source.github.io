@@ -418,7 +418,7 @@
       if (!H.node[E[0]] || !H.node[E[1]]) return;
       var pts = E[4], o = at(S, E[0], a.getAttribute('source'), E[2], (pts.length ? pts : [E[3]])[0])
         .concat(at(S, E[1], a.getAttribute('target'), E[3], (pts.length ? pts[pts.length - 1] : E[2]), flux(a)));
-      A.push([id, E[0], E[1], o, head, pts, fileRounded(a)]);
+      A.push([id, E[0], E[1], o, head, pts, fileRounded(a), beziersOf(a) ? 0 : fileCurve(a)]);   // curved as the reader makes it: SBGN-ML's own curve straightness 0, else the drawing's curve mark
     });
     if (A.length) out = edgesIn(out, H, A);
     return countsIn(out, S, opt);
@@ -4049,17 +4049,17 @@
   // an arrowhead reads back as the PD class (headClass), named again by AF_ARC where the map is Activity Flow
   var AF_ARC = { stimulation: 'positive influence', inhibition: 'negative influence', modulation: 'unknown influence' }, PD_ARC = {};
   Object.keys(AF_ARC).forEach(function (k) { PD_ARC[AF_ARC[k]] = k; ARROW[AF_ARC[k]] = ARROW[k]; });
-  function edgeXml(id, s, t, off, head, pts, ind, round) {   // graphml.write's edge (pretty printed as lxml writes it); round: its bends rounded
-    var i1 = ind + '  ', i2 = i1 + '  ', i3 = i2 + '  ';
-    return '<edge id="' + esc(id) + '" source="' + esc(s) + '" target="' + esc(t) + '">\n' + i1 + '<data key="eg">\n' + i2 + '<y:PolyLineEdge>\n' + i3 +
+  function edgeXml(id, s, t, off, head, pts, ind, round, curve) {   // graphml.write's edge (pretty printed as lxml writes it); round: its bends rounded; curve: a straightness, yEd's Quadratic curve (no bend style), as sbgnml_read writes a curved arc
+    var i1 = ind + '  ', i2 = i1 + '  ', i3 = i2 + '  ', quad = curve !== null && curve !== undefined, rz = quad ? 'QuadCurveEdge' : 'PolyLineEdge';
+    return '<edge id="' + esc(id) + '" source="' + esc(s) + '" target="' + esc(t) + '">\n' + i1 + '<data key="eg">\n' + i2 + '<y:' + rz + (quad ? ' straightness="' + repr(curve) + '"' : '') + '>\n' + i3 +
       '<y:Path sx="' + repr(off[0]) + '" sy="' + repr(off[1]) + '" tx="' + repr(off[2]) + '" ty="' + repr(off[3]) + '"' +
       (pts.length ? '>' + pts.map(function (p) { return '<y:Point x="' + repr(p[0]) + '" y="' + repr(p[1]) + '"/>'; }).join('') + '</y:Path>' : '/>') + '\n' + i3 +
-      '<y:LineStyle color="#000000" type="line" width="1.0"/>\n' + i3 + '<y:Arrows source="none" target="' + head + '"/>\n' + i3 + '<y:BendStyle smoothed="' + (round ? 'true' : 'false') + '"/>\n' + i2 +
-      '</y:PolyLineEdge>\n' + i1 + '</data>\n' + ind + '</edge>';
+      '<y:LineStyle color="#000000" type="line" width="1.0"/>\n' + i3 + '<y:Arrows source="none" target="' + head + '"/>\n' + (quad ? '' : i3 + '<y:BendStyle smoothed="' + (round ? 'true' : 'false') + '"/>\n') + i2 +
+      '</y:' + rz + '>\n' + i1 + '</data>\n' + ind + '</edge>';
   }
-  function edgesIn(t, G, list) {   // the edges ([id, s, t, off, head, pts, rounded]) put after the last edge of the map's graph
+  function edgesIn(t, G, list) {   // the edges ([id, s, t, off, head, pts, rounded, curve]) put after the last edge of the map's graph
     var T = new Tags(t, G.doc), graph = kids(G.doc.documentElement, 'graph')[0], es = kids(graph, 'edge'), last = es[es.length - 1];
-    var ind = last ? T.indent(last) : T.indent(graph) + '  ', xml = list.map(function (q) { return edgeXml(q[0], q[1], q[2], q[3], q[4], q[5], ind, q[6]); });
+    var ind = last ? T.indent(last) : T.indent(graph) + '  ', xml = list.map(function (q) { return edgeXml(q[0], q[1], q[2], q[3], q[4], q[5], ind, q[6], q[7]); });
     var s = T.at.get(graph);
     if (s[2]) T.ed.push([s[0], s[1], T.t.slice(s[0], s[1] - 2) + '>\n' + ind + xml.join('\n' + ind) + '\n' + T.indent(graph) + '</graph>']);
     else if (last) { var e = T.end(last); T.ed.push([e, e, '\n' + ind + xml.join('\n' + ind)]); }
@@ -5453,7 +5453,7 @@
   //     glyphs and the arcs' points. Per glyph: its id, box and the compartmentRef kept where that compartment is copied
   //     too (ref), else null. null when no glyph of ids is in the file
   //   clipIn(sbgnText, clip, o) -> { text, ids, tops, arcs }: the copy written into the map, the top glyphs after its
-  //     last top glyph, the arcs after its last arc; each place moved by o.dx, o.dy; every id kept where it is free (not
+  //     last top glyph, the arcs after its last arc; each place moved by o.dx, o.dy (an arc's control points too); every id kept where it is free (not
   //     in the text, nor o.taken(id)), else <id>_2, _3, ..., arc ends and compartmentRefs following; a top glyph
   //     whose compartment was not copied in o.refs[its old id] (a compartment of the map, or none). The copy's SBGN-ML
   //     elements in the map's namespace and prefix. ids: old -> new; tops: the new ids of the top glyphs; arcs: of the arcs
@@ -5515,7 +5515,7 @@
       e.removeAttribute('bead');
       for (var x = e; x && x !== W.documentElement && !kids(x).length && !Array.prototype.some.call(x.attributes, function (a) { return !/^xmlns(:|$)/.test(a.name); }); ) { var up = x.parentNode; up.removeChild(x); x = up.localName === 'extension' ? up : null; }
     });
-    var rename = clip.ns !== ns, SH = /^(bbox|port|start|end|next)$/;
+    var rename = clip.ns !== ns, SH = /^(bbox|port|start|end|next|point)$/;
     var fix = function (e) {   // ids, ends, references and places
       if (e.getAttribute('id') && ids[e.getAttribute('id')] != null) e.setAttribute('id', ids[e.getAttribute('id')]);
       if (e.localName === 'arc') ['source', 'target'].forEach(function (k) { var v = e.getAttribute(k); if (v && ids[v] != null) e.setAttribute(k, ids[v]); });

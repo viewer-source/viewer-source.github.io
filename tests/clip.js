@@ -9,7 +9,12 @@
 //   5. the same piece pasted into a map with glyphs and no arcs keeps its arcs;
 //   3. the GraphML made again has a node for each pasted top glyph the reader draws and an edge for each pasted arc
 //      between drawn glyphs, and the map's own nodes and edges are drawn as before;
-//   4. write(s2, graphml(s2, g)) is s2 (what the editor writes holds the paste as pasted).
+//   4. write(s2, graphml(s2, g)) is s2 (what the editor writes holds the paste as pasted);
+//   6. curved lines (the circle maps of test-maps/circles-forgiving and kept-for-tests/circle-*: SBGN-ML's own control
+//      points, or the drawing's curve mark): every top glyph copied and pasted into its own map 10 right and down, as
+//      sbClipIn does it; each pasted arc's start, bend, control and end points are the original's moved by 10, its edge in
+//      the editor's GraphML is a curve where the original's is (QuadCurveEdge, the same straightness), and the file
+//      written from that GraphML still holds them so (a pasted curve neither bent out of shape nor made straight).
 //   node tests/clip.js [SBGN-ML files or folders ...]   (default: maps/sbgn-ml, test-maps/sbgn-ml)
 var fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
@@ -136,6 +141,41 @@ files.forEach(function (f, fi) {
     else console.log('a map with no arcs: ' + got + ' arcs pasted (' + path.relative(here, files[fi]) + ')');
     return;
   }
+})();
+// 6. curved lines pasted as curves
+(function () {
+  var roots = [path.join(here, 'test-maps/circles-forgiving'), path.join(here, 'test-maps/kept-for-tests')], cf = [];
+  roots.forEach(function (d, k) { try { fs.readdirSync(d).sort().forEach(function (f) { if (/\.sbgn$/.test(f) && (k === 0 || /^circle-/.test(f))) cf.push(path.join(d, f)); }); } catch (e) {} });
+  if (!cf.length) { console.log('curved lines: not run (no test-maps/circles-forgiving here)'); return; }
+  var YQ = 'http://www.yworks.com/xml/graphml', curved = 0, G1 = conv(cf);
+  var quadOf = function (ed) { var q = ed.getElementsByTagNameNS(YQ, 'QuadCurveEdge')[0]; return q ? q.getAttribute('straightness') : null; };
+  var places = function (a, d) { var o = []; Array.prototype.forEach.call(a.getElementsByTagNameNS('*', '*'), function (e) { if (/^(start|next|end|point)$/.test(e.localName) && e.getAttribute('x') != null) o.push([e.localName, parseFloat(e.getAttribute('x')) + d, parseFloat(e.getAttribute('y')) + d]); }); return o; };
+  var said = function (P) { return P.map(function (q) { return q[0] + ' ' + q[1].toFixed(3) + ' ' + q[2].toFixed(3); }).join(', '); };
+  var near = function (P, Q) { return P.length === Q.length && P.every(function (q, j) { return q[0] === Q[j][0] && Math.abs(q[1] - Q[j][1]) < 1e-3 && Math.abs(q[2] - Q[j][2]) < 1e-3; }); };
+  cf.forEach(function (f, fi) {
+    var s = fs.readFileSync(f, 'utf8'), g = G1[fi], name = path.relative(here, f);
+    if (!g) return;
+    var fail = function (m) { bad++; console.log('FAIL ' + name + ', curved lines: ' + m); };
+    var tops = kidsOf(kidsOf(doc(s).documentElement, 'map')[0], 'glyph').map(function (e) { return e.getAttribute('id'); }), c = se.clipOut(s, tops, opt);
+    if (!c || !c.arcs.length) return;
+    var G = doc(g), byG = {}, M = {}, L = {};
+    Array.prototype.forEach.call(G.getElementsByTagNameNS('*', 'edge'), function (ed) { byG[ed.getAttribute('id')] = ed; });
+    var r = se.clipIn(s, c, { dx: 10, dy: 10 }, opt);
+    c.arcs.forEach(function (it) { var ed = it.id && byG[it.id]; if (ed) L[r.ids[it.id]] = se.lineOf(ed); });
+    var g2 = se.restyleAll(se.graphml(r.text, g, opt), M, opt, L), w = se.write(r.text, g2, opt), g3 = se.graphml(w, g2, opt);
+    var A = {}, E = {}; all(w, 'arc').forEach(function (a) { A[a.getAttribute('id')] = a; }); all(g3, 'edge').forEach(function (ed) { E[ed.getAttribute('id')] = ed; });
+    c.arcs.forEach(function (it) {
+      var o = byG[it.id], nid = r.ids[it.id];
+      if (!o || quadOf(o) === null) return;
+      curved++;
+      if (!E[nid]) return fail(nid + ' has no edge');
+      if (quadOf(E[nid]) !== quadOf(o)) fail(nid + ' drawn ' + (quadOf(E[nid]) === null ? 'straight' : 'of straightness ' + quadOf(E[nid])) + ', its original a curve of straightness ' + quadOf(o));
+      var want = places(A[it.id], 10), got = places(A[nid], 0);
+      if (!near(want, got)) fail(nid + ' written otherwise than ' + it.id + ' moved by 10\n  want ' + said(want) + '\n  got  ' + said(got));
+    });
+  });
+  console.log('curved lines: ' + curved + ' curved arcs pasted on ' + cf.length + ' maps');
+  if (!curved) { bad++; console.log('FAIL curved lines: no curved arc found to paste'); }
 })();
 console.log(n + ' maps, ' + (bad ? bad + ' failed' : 'all ok'));
 process.exit(bad ? 1 : 0);
