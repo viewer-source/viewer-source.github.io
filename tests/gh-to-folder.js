@@ -6,7 +6,9 @@
 // refusing a file) leaves the token and the list as they were. GitHub is played by this script (the site's published
 // files as the data repository), the folder by the browser's private file system. Four maps of the demo: CellDesigner,
 // GraphML, SBGN-ML.
-// Each copy is written into its group's folder inside the folder (own.js diskSync).
+// Each copy is written into its group's folder inside the folder (own.js diskSync). 9: the same back in another browser
+// (a fresh profile, as the browser's data cleared), files renamed, changed and deleted in Finder meanwhile, the folder's
+// record .viewer/from-github.json read (book/map-identity-2.md): every map keeps its ID, none doubled.
 //   node tests/gh-to-folder.js [base address] [viewer folder: its editor served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
@@ -19,8 +21,9 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
 var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolysis-sbgn', 'test-tag-celldesigner'];
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errs = [];
+  var ed = null;
   if (local) {
-    var ed = require('./editor-now.js')(local);
+    ed = require('./editor-now.js')(local);
     await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); });
   }
   await page.addInitScript(function () { window.showDirectoryPicker = function () { return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps', { create: true }); }); }; });
@@ -181,6 +184,91 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     ok('8. now this browser: the folder recommended, then GitHub', c8b === 'Now: This browser | Work from a folder (recommended)|Work on GitHub', c8b);
     await page.keyboard.press('Escape');
     ok('8. Esc closes it', !(await page.$('.m2-ask')));
+  }
+  // 9. back in another browser (a fresh profile: the same as the browser's data cleared, or Safari's seven days), with
+  // files renamed and changed in Finder meanwhile (book/map-identity-2.md): the link read from the folder's record
+  // (.viewer/from-github.json), never from this browser. A changed (and in Deleted on GitHub meanwhile: put back), B renamed
+  // in Finder unchanged (matched by its sha), C renamed and changed (asked, the likely file shown), D deleted in Finder
+  // (asked, GitHub's kept). Every map keeps its ID, none doubled
+  var fresh = async function () {
+    var c = await b.newContext({ viewport: { width: 1400, height: 900 } }), p = await c.newPage();
+    if (local) await p.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); });
+    await p.addInitScript(function () { window.showDirectoryPicker = function () { return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps', { create: true }); }); }; });
+    p.on('pageerror', function (e) { errs.push(e.message); });
+    return { c: c, p: p };
+  };
+  var recRead = function () { return page.evaluate(async function () { try { var d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('maps')).getDirectoryHandle('.viewer'); return JSON.parse(await (await (await d.getFileHandle('from-github.json')).getFile()).text()); } catch (e) { return null; } }); };
+  var A1 = await fresh(); page = A1.p;
+  var S9 = await require('./lib/gh-mock.js')(page, A1.c, base, KEEP);
+  await page.goto(await mapAddr.url(base + '#test-colour-test'), { waitUntil: 'load' });
+  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
+  await open(); await list();
+  await askOff(); await page.click('.m2-ask-copy');
+  await page.waitForSelector('.m2-ask-done:not([hidden])', { timeout: 120000 }); await page.click('.m2-ask-ok'); await settle(page, 2500);
+  var rec9 = await recRead(), cp9 = (await recs()).filter(function (r) { return r.from; });
+  ok('9. the move out writes the folder\'s record: every map, its file there, the sha GitHub had', !!rec9 && rec9.maps.length === 4 && rec9.maps.every(function (e) { return e.file && S9.files[e.path] != null && e.sha === gitSha(S9.files[e.path]); }) && cp9.length === 4,
+    JSON.stringify(rec9 && rec9.maps.map(function (e) { return [e.site, e.file, e.sha === gitSha(S9.files[e.path] || '')]; })));
+  ok('9. its record written before the token went', (await token()) === null && !!rec9);
+  var by9 = {}; (rec9 ? rec9.maps : []).forEach(function (e) { by9[e.site] = e; });
+  var eA = by9['test-colour-test'], eB = by9['test-glycolysis-graphml'], eC = by9['test-colour-glycolysis-sbgn'], eD = by9['test-tag-celldesigner'];
+  if (eA && eB && eC && eD) {
+    var newB = eB.file.replace(/[^/]+$/, 'glycolysis renamed in Finder.graphml'), newC = eC.file.replace(/[^/]+$/, 'glycolysis sbgn v2.sbgn');
+    var folderNow = await page.evaluate(async function (a) {   // Finder's changes, then every file of the folder as it stands (.viewer/ too)
+      var root = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps');
+      var at = async function (p, make) { var parts = p.split('/'), d = root; for (var i = 0; i < parts.length - 1; i++) d = await d.getDirectoryHandle(parts[i], { create: !!make }); return [d, parts[parts.length - 1]]; };
+      var read = async function (p) { var x = await at(p); return (await (await x[0].getFileHandle(x[1])).getFile()).text(); };
+      var write = async function (p, t) { var x = await at(p, true), w = await (await x[0].getFileHandle(x[1], { create: true })).createWritable(); await w.write(t); await w.close(); };
+      var drop = async function (p) { var x = await at(p); await x[0].removeEntry(x[1]); };
+      var tA = await read(a.A); await write(a.A, tA.replace('</sbml>', '<!-- changed in the folder, another browser -->\n</sbml>'));
+      var tB = await read(a.B); await write(a.newB, tB); await drop(a.B);
+      var tC = await read(a.C); await write(a.newC, tC + '\n<!-- renamed and changed in Finder -->\n'); await drop(a.C);
+      await drop(a.D);
+      var o = [], walk = async function (d, p) { for await (var h of d.values()) { var q = p ? p + '/' + h.name : h.name; if (h.kind === 'file') o.push([q, await (await h.getFile()).text()]); else await walk(h, q); } };
+      await walk(root, ''); return o;
+    }, { A: eA.file, B: eB.file, C: eC.file, D: eD.file, newB: newB, newC: newC });
+    await A1.c.close();
+    // another browser: nothing of the first one's, only the folder
+    var B1 = await fresh(); page = B1.p;
+    var SB = await require('./lib/gh-mock.js')(page, B1.c, base, KEEP); Object.assign(SB.files, S9.files); Object.assign(SB.seen, S9.seen);
+    await page.goto(await mapAddr.url(base + '#test-colour-test'), { waitUntil: 'load' });
+    await page.evaluate(async function (all) {
+      var root = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps', { create: true });
+      for (var x of all) { var parts = x[0].split('/'), d = root; for (var i = 0; i < parts.length - 1; i++) d = await d.getDirectoryHandle(parts[i], { create: true }); var w = await (await d.getFileHandle(parts[parts.length - 1], { create: true })).createWritable(); await w.write(x[1]); await w.close(); }
+    }, folderNow);
+    await open();
+    ok('9b. another browser: no copies of its own, no token', !(await recs()).length && (await token()) === null);
+    await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('#m2-ed-gh-off', { state: 'visible', timeout: 30000 }); await page.click('#m2-ed-gh-off');
+    await page.waitForSelector('.m2-ask', { timeout: 10000 }); await page.click('.m2-ask-copy');   // Work from a folder: the same folder chosen
+    var rB = [], linked = [];
+    for (var w9 = 0; w9 < 40 && linked.length < 2; w9++) { await settle(page, 1000); rB = await recs(); linked = rB.filter(function (r) { return r.from; }); }   // every file drawn first (the folder's scan), then the record read
+    ok('9b. the folder read: A by its file, B by its sha (renamed in Finder), each linked to its GitHub map', linked.length === 2 && linked.some(function (r) { return r.from.site === eA.site; }) && linked.some(function (r) { return r.from.site === eB.site; }),
+      JSON.stringify(rB.map(function (r) { return [r.title, r.from && r.from.site]; })));
+    var rec9b = await recRead();
+    ok('9b. the record follows the rename in Finder; C and D kept in it, still to place', !!rec9b && rec9b.maps.some(function (e) { return e.site === eB.site && e.file === newB; }) && rec9b.maps.some(function (e) { return e.site === eC.site; }) && rec9b.maps.some(function (e) { return e.site === eD.site; }),
+      JSON.stringify(rec9b && rec9b.maps.map(function (e) { return [e.site, e.file]; })));
+    var mdA = 'maps/' + eA.site + '.md', siteA = (SB.site || []).filter(function (m) { return m.id === eA.site; })[0] || {};   // A put in Deleted on GitHub meanwhile, from another device
+    SB.files[mdA] = '---\ntitle: "' + (siteA.title || '') + '"\ntopic: "' + (siteA.topic || '') + '"\ngroup: "' + (siteA.group || '') + '"\ndeleted: "2026-12-22T10:00:00Z"\n---\n';
+    SB.puts = [];
+    await byWindow('9c.');
+    await page.waitForSelector('.m2-from', { timeout: 30000 }).catch(function () {});
+    var q9 = await page.$eval('.m2-from', function (w) { return { text: w.textContent, picks: Array.prototype.map.call(w.querySelectorAll('select'), function (s) { return s.options[s.selectedIndex].textContent; }) }; }).catch(function () { return null; });
+    ok('9c. connected: one window asks for C and D, nothing sent before', !!q9 && q9.picks.length === 2 && /This looks like/.test(q9.text) && /is not in the folder/.test(q9.text) && !SB.puts.length, JSON.stringify(q9) + ' ' + SB.puts);
+    ok('9c. C: its likely file first; D: kept on GitHub as it is', !!q9 && q9.picks.indexOf('Update it from ' + newC) >= 0 && q9.picks.indexOf('Keep it on GitHub as it is') >= 0, JSON.stringify(q9 && q9.picks));
+    if (q9) await page.click('.m2-from-go');
+    await page.waitForSelector('.m2-back:not(.m2-from)', { timeout: 30000 }).catch(function () {});
+    var said9 = await page.$eval('.m2-back:not(.m2-from)', function (e) { return e.textContent; }).catch(function () { return ''; });
+    ok('9d. A in Deleted on GitHub meanwhile: put back with the change, said', /was in Deleted on GitHub\. Put back with your changes/.test(said9), said9);
+    if (said9) await page.keyboard.press('Escape');
+    await settle(page, 3000);
+    var mp9 = SB.puts.filter(function (p) { return !/\.md$/.test(p); });
+    ok('9d. saved over their own files: A and C, B unchanged, D untouched', mp9.length === 2 && mp9.indexOf(eA.path) >= 0 && mp9.indexOf(eC.path) >= 0 && /another browser/.test(SB.files[eA.path]) && /renamed and changed in Finder/.test(SB.files[eC.path]), String(SB.puts));
+    ok('9d. A out of Deleted on GitHub, D not deleted', !/^deleted:/m.test(SB.files[mdA] || '') && !/^deleted:/m.test(SB.files['maps/' + eD.site + '.md'] || ''), (SB.files[mdA] || '').replace(/\n/g, ' '));
+    var newMaps = Object.keys(SB.files).filter(function (k) { var m = /^maps\/([^/]+)\.[a-z]+$/.exec(k); return m && SB.files[k] != null && KEEP.indexOf(m[1]) < 0; });
+    ok('9d. no new map on GitHub', !newMaps.length, newMaps.join(' '));
+    ok('9d. no copy waiting, the folder\'s record removed', !(await recs()).some(function (r) { return r.from; }) && (await recRead()) === null);
+    await list(); var t9 = await titles(), i9 = await ids();
+    ok('9d. each map listed once, the four site maps all there', !twice(t9).length && !twice(i9).length && [eB.site, eD.site].every(function (x) { return i9.indexOf(x) >= 0; }), i9.join(' ') + ' | ' + t9.join(' / '));
+    await B1.c.close();
   }
   ok('no script errors', !errs.length, errs.slice(0, 3).join(' | '));
   await b.close();

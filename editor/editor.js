@@ -11563,7 +11563,10 @@
         st.put(r, "files");
       };
       return q;
-    }, "folder");
+    }, "folder").then(function(x) {
+      if (mine[id] && mine[id].from) fromSoon();
+      return x;
+    });
   }
   function folderForget() {
     try {
@@ -11627,8 +11630,10 @@
   }
   function minePut(r) {
     keepAsked();
+    var had = mine[r.id] && mine[r.id].from;
     mine[r.id] = r;
     mineFlag();
+    if (r.from || had) fromSoon();
     return V.draftDo("readwrite", function(st) {
       return st.put(r, r.id);
     }, "mine");
@@ -16091,7 +16096,7 @@
       return Object.keys(mine).reduce(function(q, id) {
         return q.then(function() {
           var r = mine[id];
-          if (!r || r.hidden || r.from || on && site && site.id === id) return;
+          if (!r || r.hidden || r.from || fromHeld[id] || on && site && site.id === id) return;
           if (!r.site) return upOne(id).then(function(n) {
             if (n) sent(r)();
           }, fail(r));
@@ -16191,6 +16196,7 @@
   }
   function moveOut(dir, say2) {
     var maps = toMove(), made2 = [], ids = {}, cols = {};
+    fromBusy = true;
     return mineIn.then(function() {
       return dir && folder();
     }).then(function(f) {
@@ -16236,8 +16242,8 @@
             }) : Promise.resolve({ name: file })).then(function(w) {
               var nm = w.name;
               w.name = gJoin(sub, nm);
-              return drawText(t).then(function(d) {
-                var r = {
+              return Promise.all([drawText(t), blobSha(t)]).then(function(dd) {
+                var d = dd[0], r = {
                   id: newId(),
                   title,
                   file: nm,
@@ -16249,7 +16255,7 @@
                   src: textHash(t),
                   hidden: false,
                   group,
-                  from: { site: sid, path, sha: g.sha, saved: g.text, title: w0 ? m.siteTitle || title : title, group }
+                  from: { site: sid, path, sha: g.sha, saved: g.text, title: w0 ? m.siteTitle || title : title, group, fileSha: dd[1], mapId: m.mapId || void 0 }
                 };
                 return minePut(r).then(function() {
                   made2.push(r.id);
@@ -16314,8 +16320,15 @@
         if (m.site !== void 0 && mine[m.id] === m) dropCopy(m.id);
       });
       V.refreshMine();
+      fromBusy = false;
+      if (dir) return folderQueue(function() {
+        return fromSave(true);
+      }).then(function() {
+        return { n: made2.length, dir, ids };
+      });
       return { n: made2.length, dir, ids };
-    }, function(e) {
+    }).catch(function(e) {
+      fromBusy = false;
       return Promise.all(made2.map(function(k) {
         origDrop(k);
         return dropCopy(k);
@@ -16326,6 +16339,7 @@
     });
   }
   function dropCopy(k) {
+    if (mine[k] && mine[k].from) fromSoon();
     delete mine[k];
     var u = mineURLs[k];
     if (u) {
@@ -16356,14 +16370,16 @@
   }
   function moveBack() {
     if (!(repo() && token())) return Promise.resolve();
-    var ks = Object.keys(mine).filter(function(k) {
-      return mine[k].from;
-    });
-    if (!ks.length) return Promise.resolve();
-    var joins = [], said = [], failed = [], back2 = 0;
-    return folder().catch(function() {
-      return null;
+    var joins = [], said = [], failed = [], back2 = 0, ks;
+    return fromAdopt(true).then(function() {
+      ks = Object.keys(mine).filter(function(k) {
+        return mine[k].from && !fromHeld[k];
+      });
+      return ks.length ? folder().catch(function() {
+        return null;
+      }) : "none";
     }).then(function(f) {
+      if (f === "none") return;
       return ks.reduce(function(q, k) {
         return q.then(function() {
           var r = mine[k];
@@ -16374,7 +16390,9 @@
           if (r.hidden) return siteBin(fr.site, true).then(function() {
             return dropCopy(k);
           });
-          return (f ? origRead(f, r.file) : Promise.resolve(origAll()[k] || null)).then(function(c) {
+          return fromBase(fr).then(function() {
+            return f ? origRead(f, r.file) : origAll()[k] || null;
+          }).then(function(c) {
             if (c) c = Object.assign({}, c, { sent: void 0 });
             var cols = c ? JSON.stringify(c) : null, colsWas = fr.cols ? JSON.stringify(JSON.parse(fr.cols)) : null;
             var named = r.title === fr.title, grouped = (r.group || "") === fr.group, colsSame = !cols || cols === colsWas;
@@ -16385,54 +16403,69 @@
               origDrop(k);
               return dropCopy(k);
             }
-            return (t === fr.saved ? Promise.resolve(fr.sha) : putOn(fr.path, t, fr.sha).then(function(sha) {
-              return sha === null ? joinBack(fr, t).then(function(x) {
-                t = x.text;
-                join3 = x.j ? { k, j: x.j, other: x.other } : null;
-                if (x.d) {
-                  r.text = t;
-                  r.svg = x.d.svg;
-                  r.width = x.d.width;
-                  r.height = x.d.height;
-                }
-                return x.sha;
-              }) : sha;
-            })).then(function(sha) {
-              fr.saved = t;
-              fr.sha = sha;
-              r.at = Date.now();
-              return keep3().then(function() {
-                if (colsSame) return;
-                return putOn("maps/colours/" + fr.site + ".json", JSON.stringify(c, null, 1) + "\n", fr.colSha).then(function(cs) {
-                  if (cs) {
-                    fr.cols = cols;
-                    fr.colSha = cs;
-                  } else said.push(r.title + ": its colours were changed on GitHub too. GitHub\u2019s are kept.");
-                  return keep3();
-                });
-              }).then(function() {
-                if (/^maps\/sbgn-ml\//.test(fr.path)) return;
-                if (!named) renamed[fr.site] = { was: fr.title, to: r.title };
-                return (named ? Promise.resolve() : toSiteName(fr.site, fr.title, r.title).then(function() {
-                  fr.title = r.title;
-                  return keep3();
-                }, function(e) {
-                  delete renamed[fr.site];
-                  throw e;
-                })).then(function() {
-                  return grouped ? null : toSiteGroup(fr.site, r.group || "", 0).then(function() {
-                    fr.group = r.group || "";
+            if (t !== fr.saved) return siteGone(fr).then(function(g) {
+              if (g === "forever") return putBack(k, r, fr, t).then(function(n) {
+                back2++;
+                said.push(r.title + " was deleted on GitHub meanwhile. Put back with your changes.");
+                return n;
+              });
+              if (g === "bin") return siteBin(fr.site, false).then(function() {
+                said.push(r.title + " was in Deleted on GitHub. Put back with your changes.");
+                return go();
+              });
+              return go();
+            });
+            return go();
+            function go() {
+              return (t === fr.saved ? Promise.resolve(fr.sha) : putOn(fr.path, t, fr.sha).then(function(sha) {
+                return sha === null ? joinBack(fr, t).then(function(x) {
+                  t = x.text;
+                  join3 = x.j ? { k, j: x.j, other: x.other } : null;
+                  if (x.d) {
+                    r.text = t;
+                    r.svg = x.d.svg;
+                    r.width = x.d.width;
+                    r.height = x.d.height;
+                  }
+                  return x.sha;
+                }) : sha;
+              })).then(function(sha) {
+                fr.saved = t;
+                fr.sha = sha;
+                r.at = Date.now();
+                return keep3().then(function() {
+                  if (colsSame) return;
+                  return putOn("maps/colours/" + fr.site + ".json", JSON.stringify(c, null, 1) + "\n", fr.colSha).then(function(cs) {
+                    if (cs) {
+                      fr.cols = cols;
+                      fr.colSha = cs;
+                    } else said.push(r.title + ": its colours were changed on GitHub too. GitHub\u2019s are kept.");
                     return keep3();
                   });
+                }).then(function() {
+                  if (/^maps\/sbgn-ml\//.test(fr.path)) return;
+                  if (!named) renamed[fr.site] = { was: fr.title, to: r.title };
+                  return (named ? Promise.resolve() : toSiteName(fr.site, fr.title, r.title).then(function() {
+                    fr.title = r.title;
+                    return keep3();
+                  }, function(e) {
+                    delete renamed[fr.site];
+                    throw e;
+                  })).then(function() {
+                    return grouped ? null : toSiteGroup(fr.site, r.group || "", 0).then(function() {
+                      fr.group = r.group || "";
+                      return keep3();
+                    });
+                  });
+                }).then(function() {
+                  var n = Object.assign({}, r, { site: fr.site, path: fr.path, sha: fr.sha || null, saved: t, siteTitle: fr.title });
+                  delete n.from;
+                  back2++;
+                  if (join3) joins.push(join3);
+                  return minePut(n);
                 });
-              }).then(function() {
-                var n = Object.assign({}, r, { site: fr.site, path: fr.path, sha: fr.sha || null, saved: t, siteTitle: fr.title });
-                delete n.from;
-                back2++;
-                if (join3) joins.push(join3);
-                return minePut(n);
               });
-            });
+            }
           }).catch(function(e) {
             failed.push(r.title + " (" + (e && e.message ? e.message : e) + ")");
           });
@@ -16450,6 +16483,11 @@
           });
         });
       }, Promise.resolve());
+    }).then(function() {
+      return folderQueue(function() {
+        return fromSave(true);
+      }).catch(function() {
+      });
     }).then(function() {
       if (said.length || failed.length) tellBack(back2, said, failed);
     });
@@ -16505,6 +16543,388 @@
     });
     window.addEventListener("keydown", key, true);
     ok.focus();
+  }
+  var FROM_DIR;
+  var FROM_FILE;
+  var fromLast;
+  var fromTimer;
+  var fromBusy;
+  var fromKnown;
+  var fromLost;
+  var fromHeld;
+  var fromAsked;
+  function __run362() {
+    FROM_DIR = ".viewer", FROM_FILE = "from-github.json", fromLast = null, fromTimer = null, fromBusy = false, fromKnown = false;
+    fromLost = [], fromHeld = {}, fromAsked = false;
+  }
+  function fromEntry(r, w) {
+    var fr = r.from, e = { file: w && w.name ? w.name : null, site: fr.site, path: fr.path, sha: fr.sha || null, title: fr.title, group: fr.group || "" };
+    if (fr.mapId) e.id = fr.mapId;
+    if (fr.fileSha) e.fileSha = fr.fileSha;
+    if (fr.colSha) e.colSha = fr.colSha;
+    if (r.title !== fr.title) e.name = r.title;
+    if ((r.group || "") !== (fr.group || "")) e.in = r.group || "";
+    if (r.hidden) e.deleted = true;
+    return e;
+  }
+  function fromSave(force) {
+    if (fromBusy || !(force || fromKnown)) return Promise.resolve();
+    return folder().catch(function() {
+      return null;
+    }).then(function(f) {
+      if (!f) return;
+      var es = [], sites = {};
+      Object.keys(mine).forEach(function(k) {
+        var r = mine[k], w = f.files[k];
+        if (!r.from || !(w && w.name || r.hidden)) return;
+        sites[r.from.site] = 1;
+        es.push(fromEntry(r, w));
+      });
+      fromLost.forEach(function(e) {
+        if (!sites[e.site]) es.push(e);
+      });
+      if (!es.length && !force && !fromLast) return;
+      var json = es.length ? JSON.stringify({ about: "Where these maps came from on GitHub, so they keep their IDs when they go back. Written by the map viewer\u2019s editor.", repo: repo() || void 0, maps: es }, null, 1) + "\n" : "";
+      if (json === fromLast) return;
+      return f.dir.queryPermission({ mode: "readwrite" }).then(function(p) {
+        if (p !== "granted") return;
+        return f.dir.getDirectoryHandle(FROM_DIR, { create: !!json }).then(function(v) {
+          if (!json) return v.removeEntry(FROM_FILE).catch(function(e) {
+            if (!e || e.name !== "NotFoundError") throw e;
+          });
+          var h;
+          return v.getFileHandle(FROM_FILE, { create: true }).then(function(x) {
+            h = x;
+            return h.createWritable();
+          }).then(function(w) {
+            return w.write(json).then(function() {
+              return w.close();
+            });
+          }).then(function() {
+            return h.getFile();
+          }).then(function(fl) {
+            return fl.text();
+          }).then(function(back2) {
+            if (back2 !== json) throw new Error("the folder\u2019s record did not read back as written");
+          });
+        }, function(e) {
+          if (json || !e || e.name !== "NotFoundError" && e.name !== "TypeMismatchError") throw e;
+        }).then(function() {
+          fromLast = json;
+          fromKnown = true;
+        });
+      });
+    });
+  }
+  function fromSoon() {
+    if (fromTimer || fromBusy || !fromKnown) return;
+    fromTimer = setTimeout(function() {
+      fromTimer = null;
+      folderQueue(function() {
+        return fromSave(false);
+      }).catch(function() {
+      });
+    }, 200);
+  }
+  function fromRead(f) {
+    return f.dir.getDirectoryHandle(FROM_DIR).then(function(v) {
+      return v.getFileHandle(FROM_FILE);
+    }).then(function(h) {
+      return h.getFile();
+    }).then(function(fl) {
+      return fl.text();
+    }).then(function(t) {
+      var o = JSON.parse(t);
+      return o && Array.isArray(o.maps) ? o : null;
+    }, function() {
+      return null;
+    });
+  }
+  function fromCopy(site2) {
+    return Object.keys(mine).filter(function(k) {
+      return mine[k].from && mine[k].from.site === site2;
+    })[0] || null;
+  }
+  function fromAttach(k, e, found) {
+    var r = mine[k], k0 = fromCopy(e.site), old = r.from && r.from.site === e.site ? r.from : k0 ? mine[k0].from : null;
+    if (r.from && r.from.site === e.site && !found) return Promise.resolve(false);
+    var fr = { site: e.site, path: e.path, sha: e.sha || null, title: e.title, group: e.group || "" };
+    if (e.id) fr.mapId = e.id;
+    if (e.fileSha) fr.fileSha = e.fileSha;
+    if (e.colSha) fr.colSha = e.colSha;
+    if (old && (old.sha || null) === fr.sha) fr.saved = old.saved;
+    if (old && old.colSha === fr.colSha) fr.cols = old.cols;
+    var n = Object.assign({}, r, { from: fr, title: e.name != null ? e.name : e.title, group: found ? r.group || "" : e.in != null ? e.in : e.group || "" });
+    if (e.deleted) {
+      n.hidden = true;
+      n.deleted = n.deleted || Date.now();
+    }
+    return (k0 && k0 !== k ? dropCopy(k0) : Promise.resolve()).then(function() {
+      return minePut(n);
+    }).then(function() {
+      return true;
+    });
+  }
+  function fromMark(e) {
+    var k0 = fromCopy(e.site);
+    if (k0) return minePut(Object.assign({}, mine[k0], { hidden: true, gone: true, text: "", svg: "" }));
+    return minePut({
+      id: newId(),
+      title: e.name || e.title,
+      file: "",
+      text: "",
+      svg: "",
+      width: 0,
+      height: 0,
+      at: Date.now(),
+      hidden: true,
+      gone: true,
+      group: e.in != null ? e.in : e.group || "",
+      from: { site: e.site, path: e.path, sha: e.sha || null, title: e.title, group: e.group || "", mapId: e.id }
+    });
+  }
+  function fromAdopt(ask2) {
+    var changed2 = false;
+    return mineIn.then(folder).catch(function() {
+      return null;
+    }).then(function(f) {
+      if (!f) return;
+      return f.dir.queryPermission({ mode: "read" }).then(function(p) {
+        return p === "granted" ? fromRead(f) : null;
+      }, function() {
+        return null;
+      }).then(function(rec) {
+        if (!rec || rec.repo && repo() && rec.repo !== repo()) return;
+        fromKnown = true;
+        var es = rec.maps.filter(function(e) {
+          return e && typeof e.site === "string" && typeof e.path === "string";
+        }), byName = {}, claimed = {}, lost2 = [];
+        Object.keys(f.files).forEach(function(k) {
+          var w = f.files[k];
+          if (mine[k] && w && w.name) byName[w.name] = k;
+        });
+        return es.reduce(function(q, e) {
+          return q.then(function() {
+            if (!e.file) {
+              if (e.deleted && !fromCopy(e.site)) {
+                changed2 = true;
+                return fromMark(e);
+              }
+              return;
+            }
+            return hasFile(f, e.file).then(function(there) {
+              var k = there ? byName[e.file] : null;
+              if (there && !k) return;
+              if (k) {
+                claimed[k] = 1;
+                return fromAttach(k, e, false).then(function(c) {
+                  changed2 = changed2 || c;
+                });
+              }
+              if (e.deleted) {
+                if (!fromCopy(e.site)) {
+                  changed2 = true;
+                  return fromMark(e);
+                }
+                return;
+              }
+              lost2.push(e);
+            });
+          });
+        }, Promise.resolve()).then(function() {
+          Object.keys(mine).forEach(function(k) {
+            if (mine[k].from) claimed[k] = 1;
+          });
+          var free2 = Object.keys(mine).filter(function(k) {
+            var r = mine[k];
+            return !claimed[k] && !r.site && !r.hidden && f.files[k] && f.files[k].name && f.files[k].name.indexOf(BIN_DIR + "/") !== 0;
+          });
+          return Promise.all(free2.map(function(k) {
+            return blobSha(mine[k].text);
+          })).then(function(shas) {
+            var left = [];
+            return lost2.reduce(function(q, e) {
+              return q.then(function() {
+                var i = free2.findIndex(function(k, j) {
+                  return !claimed[k] && (shas[j] === e.fileSha || shas[j] === e.sha);
+                });
+                if (i < 0) {
+                  left.push(e);
+                  return;
+                }
+                claimed[free2[i]] = 1;
+                changed2 = true;
+                return fromAttach(free2[i], Object.assign({}, e, { file: f.files[free2[i]].name }), true);
+              });
+            }, Promise.resolve()).then(function() {
+              var open = free2.filter(function(k) {
+                return !claimed[k];
+              });
+              fromLost = left;
+              if (!ask2 || !left.length || fromAsked) return;
+              fromAsked = true;
+              return fromAsk(left, open, f).then(function(picks) {
+                if (!picks) {
+                  open.forEach(function(k) {
+                    fromHeld[k] = 1;
+                  });
+                  left.forEach(function(e) {
+                    var k0 = fromCopy(e.site);
+                    if (k0) fromHeld[k0] = 1;
+                  });
+                  return;
+                }
+                fromLost = [];
+                return picks.reduce(function(q, x, i) {
+                  var e = left[i];
+                  return q.then(function() {
+                    changed2 = true;
+                    if (x === "bin") return fromMark(e);
+                    if (x === "keep") {
+                      var k0 = fromCopy(e.site);
+                      return k0 ? dropCopy(k0) : null;
+                    }
+                    return fromAttach(x, Object.assign({}, e, { file: f.files[x].name }), true);
+                  });
+                }, Promise.resolve());
+              });
+            });
+          });
+        }).then(function() {
+          if (changed2) {
+            V.refreshMine();
+            fromSoon();
+          }
+        });
+      });
+    });
+  }
+  function fromAsk(left, open, f) {
+    var esc2 = function(t) {
+      return String(t).replace(/[&<>"]/g, function(c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+      });
+    };
+    var ext2 = function(p) {
+      var m = /\.[^./]+$/.exec(p || "");
+      return m ? m[0].toLowerCase() : "";
+    };
+    var dirOf2 = function(p) {
+      var i = (p || "").lastIndexOf("/");
+      return i < 0 ? "" : p.slice(0, i);
+    };
+    var near2 = function(a, b) {
+      a = gLeaf(a).toLowerCase();
+      b = gLeaf(b).toLowerCase();
+      var n = 0;
+      while (n < a.length && a.charAt(n) === b.charAt(n)) n++;
+      return n;
+    };
+    var rows = left.map(function(e) {
+      var c = open.filter(function(k) {
+        return ext2(f.files[k].name) === ext2(e.file);
+      }).sort(function(x, y) {
+        var px2 = f.files[x].name, py2 = f.files[y].name, dx = dirOf2(px2) === dirOf2(e.file) ? 1 : 0, dy = dirOf2(py2) === dirOf2(e.file) ? 1 : 0;
+        return dy - dx || near2(py2, e.file) - near2(px2, e.file) || (px2 < py2 ? -1 : 1);
+      });
+      return { e, c };
+    });
+    return new Promise(function(res) {
+      var veil = document.createElement("div"), w = document.createElement("div"), was = document.activeElement;
+      veil.className = "m2-me-veil";
+      w.className = "m2-ask m2-back m2-from";
+      w.setAttribute("role", "dialog");
+      w.setAttribute("aria-modal", "true");
+      w.setAttribute("aria-labelledby", "m2-from-h");
+      w.innerHTML = '<h3 id="m2-from-h">Maps not where they were</h3><p>' + (rows.length === 1 ? "This map was" : "These maps were") + " copied from GitHub to the folder, and " + (rows.length === 1 ? "its file is" : "their files are") + " not there under the same name any more.</p>" + rows.map(function(x, i) {
+        var o = x.c.map(function(k) {
+          return '<option value="' + esc2(k) + '">Update it from ' + esc2(f.files[k].name) + "</option>";
+        }).join("") + '<option value="keep">Keep it on GitHub as it is</option><option value="bin">Move it to Deleted on GitHub</option>';
+        return '<p class="m2-from-row"><label for="m2-from-' + i + '">' + (x.c.length ? "This looks like <b>" + esc2(x.e.name || x.e.title) + "</b> on GitHub (was " + esc2(x.e.file) + ")" : "<b>" + esc2(x.e.name || x.e.title) + "</b> (was " + esc2(x.e.file) + ") is not in the folder") + '</label><br><select id="m2-from-' + i + '">' + o + "</select></p>";
+      }).join("") + (open.length ? "<p>Files not chosen here go to GitHub as new maps.</p>" : "") + '<div class="m2-ask-row"><button type="button" class="m2-ask-no m2-from-later">Later</button><button type="button" class="m2-ask-yes m2-from-go">Continue</button></div>';
+      veil.appendChild(w);
+      document.body.appendChild(veil);
+      var sels = Array.prototype.slice.call(w.querySelectorAll("select")), go = w.querySelector(".m2-from-go"), later = w.querySelector(".m2-from-later");
+      var keys = [].concat(sels, [later, go]);
+      var close = function(v) {
+        veil.remove();
+        window.removeEventListener("keydown", key, true);
+        if (was && was.isConnected && was.focus) was.focus();
+        res(v);
+      };
+      var key = function(e) {
+        e.stopImmediatePropagation();
+        if (e.key === "Escape") {
+          e.preventDefault();
+          close(null);
+        } else if (e.key === "Tab") {
+          e.preventDefault();
+          var i = keys.indexOf(document.activeElement);
+          keys[(i + (e.shiftKey ? keys.length - 1 : 1)) % keys.length].focus();
+        }
+      };
+      sels.forEach(function(s) {
+        s.addEventListener("change", function() {
+          var taken2 = sels.map(function(x) {
+            return x.value;
+          });
+          sels.forEach(function(x, i) {
+            Array.prototype.forEach.call(x.options, function(op) {
+              op.disabled = op.value !== "keep" && op.value !== "bin" && taken2.indexOf(op.value) >= 0 && taken2[i] !== op.value;
+            });
+          });
+        });
+      });
+      var seen2 = {};
+      sels.forEach(function(s) {
+        var op = Array.prototype.filter.call(s.options, function(o) {
+          return o.value !== "keep" && o.value !== "bin" && !seen2[o.value];
+        })[0];
+        s.value = op ? op.value : "keep";
+        if (op) seen2[op.value] = 1;
+      });
+      if (sels[0]) sels[0].dispatchEvent(new Event("change"));
+      later.addEventListener("click", function() {
+        close(null);
+      });
+      go.addEventListener("click", function() {
+        close(sels.map(function(s) {
+          return s.value;
+        }));
+      });
+      window.addEventListener("keydown", key, true);
+      go.focus();
+    });
+  }
+  function blobText(sha) {
+    return api("/git/blobs/" + sha).then(ghJson).then(function(d) {
+      return textOf(d.content || "");
+    });
+  }
+  function fromBase(fr) {
+    return Promise.all([
+      fr.saved === void 0 && fr.sha ? blobText(fr.sha).then(function(t) {
+        fr.saved = t;
+      }) : null,
+      fr.cols === void 0 && fr.colSha ? blobText(fr.colSha).then(function(t) {
+        fr.cols = t;
+      }) : null
+    ]);
+  }
+  function siteGone(fr) {
+    if (/^maps\/sbgn-ml\//.test(fr.path)) return Promise.resolve("");
+    return ghRaw("maps/" + fr.site + ".md").then(function(p) {
+      return !p ? "forever" : /^deleted:/m.test(p.text) ? "bin" : "";
+    });
+  }
+  function putBack(k, r, fr, t) {
+    var ext2 = siteExt(t) || (/\.[^./]+$/.exec(fr.path) || [""])[0];
+    return toSiteMany([{ title: r.title, ext: ext2, text: t, group: r.group || "", order: siteOrder(r.group || ""), mapId: fr.mapId }]).then(function(a) {
+      if (a[0].err) throw a[0].err;
+      var n = onSite(Object.assign({}, r), a[0], r.title);
+      delete n.from;
+      return minePut(n);
+    });
   }
   var BIN_KEY;
   function __run202() {
@@ -18171,7 +18591,10 @@
         st.put(r, "files");
       };
       return q;
-    }, "folder");
+    }, "folder").then(function(x) {
+      fromSoon();
+      return x;
+    });
   }
   function fileMove(f, id, at2, to) {
     return hasFile(f, to).then(function(x) {
@@ -19573,6 +19996,7 @@
     __run333();
     __run342();
     __run352();
+    __run362();
   }
 
   // editor/src/create.js
@@ -22868,7 +23292,7 @@
       paint();
     }
   }
-  function __run362() {
+  function __run363() {
     window.addEventListener("keydown", function(e) {
       if (!cardSel || /input|textarea|select/i.test(document.activeElement.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Escape" && cardDrag && cardDrag.to) {
@@ -25299,7 +25723,7 @@
     __run334();
     __run343();
     __run353();
-    __run362();
+    __run363();
     __run372();
     __run38();
     __run633();
@@ -28045,6 +28469,8 @@
     }, function() {
     }).then(function() {
       return diskSync(null, true);
+    }).then(function() {
+      return fromAdopt(false);
     });
   }
   function siteEdited(f, h, m) {
@@ -32278,7 +32704,7 @@
   function editing(e) {
     return on && V.current === map && !e.target.closest(".m2-ctrl, .m2-info, .m2-ed-type, #m2-keepbar");
   }
-  function __run363() {
+  function __run364() {
     V.view.addEventListener("pointerdown", function(e) {
       keyGuides = null;
       keyFlush();
@@ -33813,7 +34239,7 @@
     __run314();
     __run344();
     __run354();
-    __run363();
+    __run364();
     __run373();
     __run382();
     __run392();

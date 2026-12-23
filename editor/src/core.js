@@ -12,7 +12,7 @@ import { findHidden, hiddenWords } from './hidden.js';
 import { ask } from './say.js';
 import { markOff, markOn, msgNow, msgSetup, noteSay, say, sayFolder, sayWait, settle as msgSettle, windowSay } from './msgs.js';
 import { outboxAll, outboxDone, outboxFresh, outboxGet, outboxKeep, outboxLoad } from './outbox.js';
-import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead, privSaved, privSoon } from './own.js';
+import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead, privSaved, privSoon } from './own.js';
 
     // ---------- the editor's shared core (editor/src/core.js) ----------
     // Moves only: nodes and bend points of a map, nudged in the map window. A CellDesigner map is edited as the GraphML
@@ -768,7 +768,8 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
           });
         });
       }).then(function () { if (news) V.refreshMine(); }, function () {})
-        .then(function () { return diskSync(null, true); });   // a map moved while the folder was not allowed (or before the folder followed the list): its file into its group's folder
+        .then(function () { return diskSync(null, true); })   // a map moved while the folder was not allowed (or before the folder followed the list): its file into its group's folder
+        .then(function () { return fromAdopt(false); });   // copies from GitHub read in another browser (or after its data was cleared): their link from the folder's record (own.js)
     }
     // a file in the folder named as a site's map that this browser holds no change of and did not write (another
     // browser, a profile, site data cleared): read as that map edited when it differs from the site's own text; the

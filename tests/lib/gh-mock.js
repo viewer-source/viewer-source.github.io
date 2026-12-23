@@ -2,13 +2,13 @@
 // ones (/downloads/), its pages made from the site's list; writes kept in S.files, their paths in S.puts. The site's
 // list cut to keep (ids), a map's build given by S.built[id]. S.refuse, S.refusePut: a path read or written refused. S.listing:
 // the paths the folder maps/ lists (the owner's own maps, read from it), else not found as before;
-// S.lists: { folder: [paths] } for any other folder (maps/colours).
+// S.lists: { folder: [paths] } for any other folder (maps/colours). A version by its sha (git/blobs/<sha>) from S.seen.
 //   var S = await require('./lib/gh-mock.js')(target, ctx, base, keep)   (target: a page or a context)
 var crypto = require('crypto');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 module.exports = async function (target, ctx, base, keep) {
   var G = { head: 'c0', trees: {}, blobs: {}, n: 0 };
-  var S = { files: {}, puts: [], refuse: null, refusePut: null, site: null, built: {}, listing: null, gitSha: gitSha };
+  var S = { files: {}, puts: [], refuse: null, refusePut: null, site: null, built: {}, listing: null, gitSha: gitSha, seen: {} };   // seen: every text read or written, by its sha (GET git/blobs)
   await target.route('**/index.json*', async function (route) {
     var res = await route.fetch(), list = JSON.parse(await res.text());
     list = list.filter(function (m) { return !keep || keep.indexOf(m.id) >= 0; }).map(function (m) { return S.built[m.id] ? Object.assign({}, m, { src: S.built[m.id], v: 'b' + S.built[m.id].slice(0, 6) }) : m; });
@@ -23,6 +23,7 @@ module.exports = async function (target, ctx, base, keep) {
     if (pg) return (S.files[p] = sm ? '---\ntitle: "' + sm.title + '"\ntopic: "' + sm.topic + '"\ngroup: "' + sm.group + '"\n---\n' : null);
     var r = await ctx.request.get(new URL('/downloads/' + m[1], base).href);
     S.files[p] = r.ok() ? await r.text() : null;
+    if (S.files[p] != null) S.seen[gitSha(S.files[p])] = S.files[p];
     return S.files[p];
   };
   await target.route('https://api.github.com/**', async function (route) {
@@ -33,6 +34,11 @@ module.exports = async function (target, ctx, base, keep) {
     if (rest === '') return json(200, { permissions: { push: true } });
     if (rest === '/git/ref/heads/main') return json(200, { object: { sha: G.head } });   // a commit of several files (own.js toSiteMany: a new map)
     if (/^\/git\/commits\//.test(rest) && meth === 'GET') return json(200, { sha: G.head, tree: { sha: 't-' + G.head } });
+    if (/^\/git\/blobs\/[0-9a-f]+$/.test(rest) && meth === 'GET') {   // a version by its sha (own.js blobText)
+      var bt = S.seen[rest.slice(11)];
+      if (bt == null) Object.keys(S.files).forEach(function (k) { if (S.files[k] != null && gitSha(S.files[k]) === rest.slice(11)) bt = S.files[k]; });
+      return bt == null ? json(404, { message: 'Not Found' }) : json(200, { sha: rest.slice(11), content: Buffer.from(bt).toString('base64'), encoding: 'base64' });
+    }
     if (rest === '/git/blobs' && meth === 'POST') { var bs = 'b' + (++G.n); G.blobs[bs] = Buffer.from(JSON.parse(r.postData()).content, 'base64').toString('utf8'); return json(201, { sha: bs }); }
     if (rest === '/git/trees' && meth === 'POST') { var ts = 'tree' + (++G.n); G.trees[ts] = JSON.parse(r.postData()).tree; return json(201, { sha: ts }); }
     if (rest === '/git/commits' && meth === 'POST') { var cs = 'c' + (++G.n); G.trees[cs] = G.trees[JSON.parse(r.postData()).tree]; return json(201, { sha: cs }); }
@@ -43,7 +49,7 @@ module.exports = async function (target, ctx, base, keep) {
       S.puts.push(p);
       if (S.refusePut && p === S.refusePut) return json(500, { message: 'test: refused' });
       if (now != null && d.sha !== gitSha(now)) return json(409, { message: 'test: sha does not match' });
-      S.files[p] = Buffer.from(d.content, 'base64').toString('utf8');
+      S.files[p] = Buffer.from(d.content, 'base64').toString('utf8'); S.seen[gitSha(S.files[p])] = S.files[p];
       return json(200, { content: { sha: gitSha(S.files[p]) } });
     }
     if (c) {
