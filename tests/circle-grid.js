@@ -9,6 +9,7 @@
 //      dragged, as at rest, no square grid between the rings; Shift held, it keeps to the square grid; 
 //   3. MTR (a line to a member's process and one to a process off the circle) dropped there follows the rings too, on the
 //      nearer ring; 3c. dropped 3 off the level of p9's centre, near a ring: at that ring's crossing with the level;
+//   3d. MTR slid 12 px on screen along its ring from that crossing: held on it (the meeting point); 3e. 26 px: let go;
 //   3b. MTHFR dropped 140 from the rail, past the rings' reach (120): the square grid;
 //   4. Alt held, and Snap off: MTHFR left where dropped;
 //   5. dropped 3 px beside the radial line through its process: at the crossing of that line and the nearer ring;
@@ -294,6 +295,17 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
     var q3 = await mapC('mtr'), e3 = Math.hypot(q3[0] - M.c.x, q3[1] - M.c.y);
     ok('3c. MTR stops where ring R0 + 64 crosses the level of p9 (' + e3.toFixed(2) + ' from the centre, ' + (q3[1] - y9).toFixed(2) + ' off the level)', near(e3, R3) && Math.abs(q3[1] - y9) < 0.6, JSON.stringify([q3, y9, x3]));
   } else ok('3c. ring R0 + 64 crosses the level of p9', false, JSON.stringify([y9, M.c]));
+  // 3d. the meeting point (book/circle-grid-meeting-point.html): MTR slid on ring R0 + 64 to 12 px on screen along it from the
+  // crossing with p9's level: held on the crossing; 3e. 26 px along: let go, on the ring off the level
+  if (x3 != null) {
+    var b3d = Math.atan2(y9 - M.c.y, x3 - M.c.x);
+    await drag('mtr', function () { return at(b3d + 12 / M.s / R3, R3); });
+    var q3d = await mapC('mtr');
+    ok('3d. MTR slid 12 px along ring R0 + 64 from the meeting point: held on it (' + (q3d[1] - y9).toFixed(2) + ' off the level, ' + Math.hypot(q3d[0] - M.c.x, q3d[1] - M.c.y).toFixed(2) + ' from the centre)', Math.abs(q3d[1] - y9) < 0.6 && near(Math.hypot(q3d[0] - M.c.x, q3d[1] - M.c.y), R3), JSON.stringify([q3d, y9, x3]));
+    await drag('mtr', function () { return at(b3d + 26 / M.s / R3, R3); });
+    var q3e = await mapC('mtr');
+    ok('3e. MTR slid 26 px along ring R0 + 64: let go of the meeting point, on the ring (' + (q3e[1] - y9).toFixed(2) + ' off the level)', Math.abs(q3e[1] - y9) > 2 && near(Math.hypot(q3e[0] - M.c.x, q3e[1] - M.c.y), R3), JSON.stringify([q3e, y9]));
+  }
   // MTR left off the rings with Alt, for 7 (Snap map to grid leaves a node joined off the circle where it is)
   await drag('mtr', function () { return at(a3, R0 + 60); }, true);
   // 3b. the rings reach 120 from the rail: MTHFR dropped 140 out follows the square grid, on no ring

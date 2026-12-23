@@ -8080,7 +8080,7 @@
       box3.style.left = at2[0] / z + "px";
       box3.style.top = at2[1] / z + "px";
     };
-    var outside = function(e) {
+    var outside2 = function(e) {
       if (!box3.contains(e.target)) T.done(true);
     };
     T = shared.typing = { inp, place: place2, done: function(keep3) {
@@ -8088,7 +8088,7 @@
       if (keep3) typed2();
       shared.typing = null;
       box3.remove();
-      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("pointerdown", outside2, true);
       if (pendOf()) shared.cdPend = null;
       paint();
     } };
@@ -8157,7 +8157,7 @@
       fs[(at2 + (e.shiftKey ? -1 : 1) + fs.length) % fs.length].focus();
     });
     document.body.appendChild(box3);
-    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("pointerdown", outside2, true);
     var j0 = jOf();
     shared.svSel = j0 < 0 ? null : { id, j: j0 };
     paint();
@@ -37022,6 +37022,19 @@
           cx.arc(C[0], C[1], q.R * z, 0, 2 * Math.PI);
           cx.stroke();
         }
+        var Ps = outside(nd.n, c), dr2 = 3 * (window.devicePixelRatio || 1);
+        if (Ps.length) Q.forEach(function(rq) {
+          dotsOn(c, rq[0], Ps).forEach(function(t2) {
+            var S2 = scr(t2.at[0], t2.at[1]), held3 = nd.ringDot && Math.hypot(nd.ringDot[0] - t2.at[0], nd.ringDot[1] - t2.at[1]) < 0.01, land = q && Math.abs(rq[0] - q.R) < 0.01;
+            cx.beginPath();
+            cx.arc(S2[0], S2[1], held3 ? dr2 * 1.2 : dr2, 0, 2 * Math.PI);
+            cx.fillStyle = held3 ? "rgba(" + rgb + "," + (A[3] + 0.3) + ")" : dk ? "#1e1e1e" : "#fff";
+            cx.fill();
+            cx.lineWidth = 1.2 * (window.devicePixelRatio || 1);
+            cx.strokeStyle = "rgba(" + rgb + "," + (held3 || land ? A[3] + 0.3 : A[2] + 0.1) + ")";
+            cx.stroke();
+          });
+        });
       }
       cx.restore();
     }
@@ -37093,7 +37106,45 @@
     var R = c.r + k * s;
     return { R, at: [c.x + (p[0] - c.x) / l * R, c.y + (p[1] - c.y) / l * R] };
   }
+  function outside(i, c) {
+    var ix = idx(), out = [], seen2 = {};
+    (ringNbs()[i] || []).forEach(function(id) {
+      if (id == null || seen2[id] || c.m.indexOf(id) >= 0) return;
+      seen2[id] = 1;
+      var j = ix[id];
+      if (j == null || j === i) return;
+      out.push(centre(j));
+    });
+    return out;
+  }
+  function dotsOn(c, R, Ps) {
+    var o = [];
+    Ps.forEach(function(P) {
+      [0, 1].forEach(function(ax) {
+        var w = P[ax] - (ax ? c.y : c.x), h2 = R * R - w * w;
+        if (h2 < 0) return;
+        var r = Math.sqrt(h2);
+        [r, -r].forEach(function(u) {
+          o.push({ at: ax ? [c.x + u, P[1]] : [P[0], c.y + u], P, ax });
+        });
+      });
+    });
+    return o;
+  }
+  function ringDot(c, i, q) {
+    if (!q) return null;
+    var a = angleOf([c.x, c.y], q.at), lim = 16 / (V.z * V.pz()), best = null;
+    dotsOn(c, q.R, outside(i, c)).forEach(function(t) {
+      var g = q.R * Math.abs(wrapPi(angleOf([c.x, c.y], t.at) - a));
+      if (g <= lim && (!best || g < best.g)) {
+        best = t;
+        best.g = g;
+      }
+    });
+    return best;
+  }
   function ringPre(d) {
+    d.ringDot = null;
     d.ringHold = null;
     d.ringC = null;
     d.ringE = null;
@@ -37116,6 +37167,17 @@
     if (k < 0) return;
     var c = L[k], b = boxOf(d.n), base = [b[0] + b[2] / 2, b[1] + b[3] / 2], P = at(e), rad = d.ringHold === "radial", p = null;
     var ownC = !!d.ringC && Math.abs(d.ringC[0] - c.x) <= 0.01 && Math.abs(d.ringC[1] - c.y) <= 0.01;
+    if (!(d.ringHold === "mirror" && d.ringFull) && !(rad && d.ringC && !ownC)) {
+      var pr = [base[0] + P[0] - d.x, base[1] + P[1] - d.y], dot2 = ringDot(c, d.n, onRing(c, pr));
+      if (dot2) {
+        clearGuides(d);
+        d.ringDot = dot2.at;
+        d.guides = [[dot2.P, dot2.at]];
+        d.dx = Math.round((dot2.at[0] - base[0]) * 100) / 100;
+        d.dy = Math.round((dot2.at[1] - base[1]) * 100) / 100;
+        return;
+      }
+    }
     if (d.ringHold === "mirror" || d.ringHold === "gap") {
       var ph = [base[0] + d.dx, base[1] + d.dy], qh = onRing(c, ph);
       if (!qh || Math.abs(Math.hypot(ph[0] - c.x, ph[1] - c.y) - qh.R) <= 0.5) return;

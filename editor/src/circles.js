@@ -1663,6 +1663,15 @@ import { livePose, poseNodes, unshift } from './live.js';
         if (on1) {
           var b = boxOf(nd.n), q = onRing(c, [b[0] + b[2] / 2 + (nd.dx || 0), b[1] + b[3] / 2 + (nd.dy || 0)]);
           if (q) { cx.lineWidth = 1.5; cx.strokeStyle = 'rgba(' + rgb + ',' + A[3] + ')'; cx.beginPath(); cx.arc(C[0], C[1], q.R * z, 0, 2 * Math.PI); cx.stroke(); }
+          var Ps = outside(nd.n, c), dr2 = 3 * (window.devicePixelRatio || 1);   // the meeting points: an open dot on every ring of the band, darker on the ring it will land on, filled where it is held
+          if (Ps.length) Q.forEach(function (rq) {
+            dotsOn(c, rq[0], Ps).forEach(function (t) {
+              var S2 = scr(t.at[0], t.at[1]), held = nd.ringDot && Math.hypot(nd.ringDot[0] - t.at[0], nd.ringDot[1] - t.at[1]) < 0.01, land = q && Math.abs(rq[0] - q.R) < 0.01;
+              cx.beginPath(); cx.arc(S2[0], S2[1], held ? dr2 * 1.2 : dr2, 0, 2 * Math.PI);
+              cx.fillStyle = held ? 'rgba(' + rgb + ',' + (A[3] + 0.3) + ')' : (dk ? '#1e1e1e' : '#fff'); cx.fill();
+              cx.lineWidth = 1.2 * (window.devicePixelRatio || 1); cx.strokeStyle = 'rgba(' + rgb + ',' + (held || land ? A[3] + 0.3 : A[2] + 0.1) + ')'; cx.stroke();
+            });
+          });
         }
         cx.restore();
       }
@@ -1705,7 +1714,34 @@ import { livePose, poseNodes, unshift } from './live.js';
       var R = c.r + k * s;
       return { R: R, at: [c.x + (p[0] - c.x) / l * R, c.y + (p[1] - c.y) / l * R] };
     }
-    function ringPre(d) { d.ringHold = null; d.ringC = null; d.ringE = null; d.ringQ = null; d.ringMir = null; d.ringFull = false; }
+    // ---- the meeting point on the ring (book/circle-grid-meeting-point.html): a node that follows a circle's rings and has a
+    // line to an element off that circle stops, while it slides on its ring, where the ring meets the level or the upright
+    // line through that element's centre (the ring first, the outside element second); within 16 px on screen along the
+    // ring, before a mirror, an equal gap and the spokes. Marked on every ring of the band while it is dragged (ringPaint).
+    function outside(i, c) {   // the centres of the elements node i has a line to that are not members of circle c
+      var ix = idx(), out = [], seen = {};
+      (ringNbs()[i] || []).forEach(function (id) { if (id == null || seen[id] || c.m.indexOf(id) >= 0) return; seen[id] = 1; var j = ix[id]; if (j == null || j === i) return; out.push(centre(j)); });
+      return out;
+    }
+    function dotsOn(c, R, Ps) {   // the meeting points on the ring of radius R: [{ at, P, ax }] (ax 1: level with P, 0: upright under or over it)
+      var o = [];
+      Ps.forEach(function (P) {
+        [0, 1].forEach(function (ax) {
+          var w = P[ax] - (ax ? c.y : c.x), h2 = R * R - w * w;
+          if (h2 < 0) return;
+          var r = Math.sqrt(h2);
+          [r, -r].forEach(function (u) { o.push({ at: ax ? [c.x + u, P[1]] : [P[0], c.y + u], P: P, ax: ax }); });
+        });
+      });
+      return o;
+    }
+    function ringDot(c, i, q) {   // the meeting point on q's ring nearest q.at along the ring, within 16 px on screen, else null
+      if (!q) return null;
+      var a = angleOf([c.x, c.y], q.at), lim = 16 / (V.z * V.pz()), best = null;
+      dotsOn(c, q.R, outside(i, c)).forEach(function (t) { var g = q.R * Math.abs(wrapPi(angleOf([c.x, c.y], t.at) - a)); if (g <= lim && (!best || g < best.g)) { best = t; best.g = g; } });
+      return best;
+    }
+    function ringPre(d) { d.ringDot = null; d.ringHold = null; d.ringC = null; d.ringE = null; d.ringQ = null; d.ringMir = null; d.ringFull = false; }
     function clearGuides(d) { d.gx = d.gy = false; d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = []; }
     function ringSnap(d, e) {
       d.ringFree = e.altKey || e.ctrlKey || e.shiftKey;   // read by ringPaint: no ring to mark
@@ -1714,6 +1750,10 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (k < 0) return;
       var c = L[k], b = boxOf(d.n), base = [b[0] + b[2] / 2, b[1] + b[3] / 2], P = at(e), rad = d.ringHold === 'radial', p = null;
       var ownC = !!d.ringC && Math.abs(d.ringC[0] - c.x) <= 0.01 && Math.abs(d.ringC[1] - c.y) <= 0.01;
+      if (!(d.ringHold === 'mirror' && d.ringFull) && !(rad && d.ringC && !ownC)) {   // the meeting point first, the full mirror (off the ring) and another circle's radial line apart
+        var pr = [base[0] + P[0] - d.x, base[1] + P[1] - d.y], dot = ringDot(c, d.n, onRing(c, pr));
+        if (dot) { clearGuides(d); d.ringDot = dot.at; d.guides = [[dot.P, dot.at]]; d.dx = Math.round((dot.at[0] - base[0]) * 100) / 100; d.dy = Math.round((dot.at[1] - base[1]) * 100) / 100; return; }
+      }
       if (d.ringHold === 'mirror' || d.ringHold === 'gap') {   // a mirror or an equal gap holding: kept where it falls on a ring, the full mirror anywhere; else a mirror on its line's crossing with the nearest ring, else the radial line's crossing, else the ring
         var ph = [base[0] + d.dx, base[1] + d.dy], qh = onRing(c, ph);
         if (!qh || Math.abs(Math.hypot(ph[0] - c.x, ph[1] - c.y) - qh.R) <= 0.5) return;
