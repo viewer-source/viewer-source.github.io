@@ -24,7 +24,7 @@ def examples(build):
     # the group SBML with a layout: models of examples/sbml/ with a layout of their own (sources.tsv: file, title, about, source, url,
     # licence, tool, map-id), drawn from it; edited copies in maps/sbml-examples/
     said = lambda r: '%s. From %s (%s), %s. Drawn in %s.' % (r['about'], r['source'], r['url'], r['licence'], r['tool'])
-    return group(build, 'sbml', 'sbml-examples', 'SBML with a layout', 'sbml-', said, ' Unchanged, drawn from its own layout.') + no_layout(build) + no_layout(build, 1) + no_layout(build, 2) + no_layout(build, 3) + no_layout(build, 4) + casq(build)
+    return group(build, 'sbml', 'sbml-examples', 'SBML with a layout', 'sbml-', said, ' Unchanged, drawn from its own layout.') + no_layout(build) + no_layout(build, 0) + no_layout(build, 1) + no_layout(build, 2) + no_layout(build, 3) + no_layout(build, 4) + casq(build)
 
 
 def casq(build):
@@ -38,23 +38,24 @@ def casq(build):
                  reader_of=lambda r: 'sbml-boxes' if r.get('lines') == 'file' else 'sbml', originals=True)
 
 
-def no_layout(build, stage=0):
+def no_layout(build, stage=None):
     # the group SBML without a layout: models of examples/sbml-no-layout/ (sources.tsv: file, title, about, source, url,
     # licence, map-id) with no drawing of their own, each given the editor's first layout (renderers/converter/sbml_first.js, run
     # by node) and drawn from it; what is downloaded and edited is the file with that layout, as the editor saves it.
-    # With a stage (book/first-layout-stages.md), the same models drawn by that stage of the first layout as a group of
-    # its own, to compare by eye; no short IDs there (each model's ID stays with its map in SBML without a layout)
+    # The group is drawn by stage 4, the opening drawing. With a stage (book/first-layout-stages.md, 0 to 4), the same
+    # models drawn by that stage of the first layout as a group of its own, to compare by eye; no short IDs there (each model's ID stays with its map in SBML without a layout)
     import subprocess
     def laid(src, out):
         try:
-            subprocess.run(['node', os.path.join(build.ROOT, 'renderers', 'converter', 'sbml_first.js'), src, out] + (['--stage=%d' % stage] if stage else []), check=True, timeout=300)
+            subprocess.run(['node', os.path.join(build.ROOT, 'renderers', 'converter', 'sbml_first.js'), src, out] + (['--stage=%d' % stage] if stage is not None else []), check=True, timeout=300)
             return out
         except (subprocess.SubprocessError, OSError) as e:
             print('warning: %s: no first layout (%s)' % (os.path.basename(src), e))
             return None
     said = lambda r: "%s. From %s (%s), %s. No layout of its own: laid out by the editor's first layout, as on opening the file, with nothing done by hand." % (r['about'], r['source'], r['url'], r['licence'])
-    if stage:
-        what = {1: 'direction: where the pathway starts at the top, layers downwards, feedbacks as lines back up',
+    if stage is not None:
+        what = {0: 'the free drawing the editor opened with before stage 4: stress majorisation from the network, no direction',
+                1: 'direction: where the pathway starts at the top, layers downwards, feedbacks as lines back up',
                 2: 'the direction of stage 1, and the longest chain of conversions as one straight column, branches to the side',
                 3: 'the straight main line of stage 2, with common molecules and modifiers beside their process, off the layers',
                 4: 'by kind: metabolic, signalling or logical, told from the model, each with its own settings; an enzyme acting on several reactions drawn beside each, sources and sinks beside where that crosses fewer lines'}[stage]

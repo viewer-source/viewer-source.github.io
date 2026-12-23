@@ -8,8 +8,8 @@
 //     model.compartments: [{ id, outside }]
 //     opt.layout, opt.DOMParser: layout.js and a DOMParser, for the aligning pass (left out when not given)
 //     opt.stage: 1 a layered drawing from the arrows, 2 with its main line straight, 3 with the small things beside their
-//     process, 4 by kind (metabolic, signalling, logical; small) with each kind's settings (book/first-layout-stages.md);
-//     else today's
+//     process, 4 by kind (metabolic, signalling, logical; small) with each kind's settings (book/first-layout-stages.md),
+//     the drawing a file opens with when no stage is given; 0 the free drawing (stress majorisation, below) opened before
 //     opt.settings: stage 4 only, one setting in place of the kind's tries (the tests' measures)
 //   stages 1 to 4 also give feedbacks (lines drawn back up), from stage 2 mainLine: the main line's species glyphs, top
 //   first, from stage 3 pools: the species drawn once per use as a common molecule is, and beside: the glyphs beside a
@@ -695,8 +695,9 @@
 
   function place(model, opt) {
     opt = opt || {};
-    if (opt.stage === 4) return byKind(model, opt);
-    return laidOut(model, opt, opt.stage === 1 || opt.stage === 2 || opt.stage === 3 ? opt.stage : 0, {});
+    var stage = opt.stage == null ? 4 : opt.stage;   // no stage given: stage 4 opens the file
+    if (stage === 4) return byKind(model, opt);
+    return laidOut(model, opt, stage === 1 || stage === 2 || stage === 3 ? stage : 0, {});
   }
   function laidOut(model, opt, stage, cfg) {
     var feedbacks = 0, mainLine = [];
