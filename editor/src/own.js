@@ -45,7 +45,7 @@ import Places from '../../places.js';
         var q = st.get('files');
         q.onsuccess = function () { var r = q.result || {}; r[id] = w; st.put(r, 'files'); };
         return q;
-      }, 'folder').then(function (x) { if (mine[id] && mine[id].from) fromSoon(); return x; });   // its file moved: the folder's record follows
+      }, 'folder').then(function (x) { if (mine[id] && !mine[id].site) fromSoon(); return x; });   // its file moved: the folder's record follows
     }
     function folderForget() {   // the folder gone or refused: Choose a folder offered again
       try { localStorage.removeItem(V.folderKey); } catch (e) {}
@@ -95,7 +95,7 @@ import Places from '../../places.js';
       keepAsked();   // a reader who keeps only maps of their own is asked too, after the same ten minutes
       var had = mine[r.id] && mine[r.id].from;
       mine[r.id] = r; mineFlag();
-      if (r.from || had) fromSoon();   // a copy from GitHub renamed, moved or deleted: the folder's record of it too (fromSave)
+      if (r.from || had || !r.site) fromSoon();   // a copy from GitHub renamed, moved or deleted, an own map's ID or text: the folder's record of it too (fromSave)
       return V.draftDo('readwrite', function (st) { return st.put(r, r.id); }, 'mine');
     }
     function mineShown() { return Object.keys(mine).map(function (k) { return mine[k]; }).filter(function (r) { return !r.hidden; }); }
@@ -1406,6 +1406,7 @@ import Places from '../../places.js';
       (V.siteList || []).concat(V.maps || [], V.publicVersions || []).forEach(function (x) { if (x.mapId) taken[x.mapId] = 1; });
       Object.keys(idGiven).forEach(function (k) { taken[idGiven[k].id] = 1; });
       Object.keys(mine).forEach(function (k) { if (mine[k].mapId) taken[mine[k].mapId] = 1; });
+      Object.keys(recIds || {}).forEach(function (k) { taken[k] = 1; });   // the folder's record: an ID it names stays that map's
       // eight characters of Crockford's base32 in small letters, a letter first (an ID inside SBGN-ML, SBML or
       // CellDesigner may not begin with a digit), no dot, dash or colon: book/map-identity.md, The form of an ID
       for (var CROCK = '0123456789abcdefghjkmnpqrstvwxyz'; ;) {
@@ -2962,12 +2963,21 @@ import Places from '../../places.js';
     // every rename, move and delete made here (fromSoon: minePut, folderFile, filesEdit, dropCopy), never by a save (the
     // shas stay as copied, so a change is seen at the return), removed once every copy is back (moveBack). This browser's
     // record of the copies (from) is only a cache of it: read with the folder in any browser (fromAdopt, from core.js
-    // syncFolder and moveBack), the folder's says which file is which map. A folder of the person's own files gets none
-    var FROM_DIR, FROM_FILE, fromLast, fromTimer, fromBusy, fromKnown, fromLost, fromHeld, fromAsked;
+    // syncFolder and moveBack), the folder's says which file is which map. A map of the person's own in the folder (no
+    // GitHub origin) has its entry too, { file, id, fileSha }, with no site: its ID lives here, so a cleared cache or
+    // another browser reads it back (fromAdopt: by its file, else by fileSha after a rename in Finder; ownTake)
+    var FROM_DIR, FROM_FILE, fromLast, fromTimer, fromBusy, fromKnown, fromLost, fromHeld, fromAsked, ownLost, ownSha, recIds;
     function __run36() {   // run at start, in order (__start)
     FROM_DIR = '.viewer', FROM_FILE = 'from-github.json', fromLast = null, fromTimer = null, fromBusy = false, fromKnown = false;
     fromLost = [], fromHeld = {}, fromAsked = false;   // fromLost: entries matched to no file yet, kept in the record; fromHeld: files of a question left for later, sent as nothing
+    ownLost = [], ownSha = {}, recIds = {};   // ownLost: own maps' entries whose file is there but not read as a map (Deleted/), kept; ownSha: id -> [text, sha]; recIds: every ID the record named, never given anew
     }
+    function textSha(k) {   // git's blob sha of an own map's text (its file as last written or read), kept while the text is the same
+      var r = mine[k], c = ownSha[k];
+      if (c && c[0] === r.text) return Promise.resolve(c[1]);
+      return blobSha(r.text || '').then(function (h) { ownSha[k] = [r.text, h]; return h; });
+    }
+    function ownHere(r, w) { return !!(r && !r.from && !r.site && r.mapId && w && w.name && !r.gone); }   // an own map with its file in the folder (Deleted/ too)
     function fromEntry(r, w) {
       var fr = r.from, e = { file: w && w.name ? w.name : null, site: fr.site, path: fr.path, sha: fr.sha || null, title: fr.title, group: fr.group || '' };
       if (fr.mapId) e.id = fr.mapId;
@@ -2984,15 +2994,19 @@ import Places from '../../places.js';
       if (fromBusy || !(force || fromKnown)) return Promise.resolve();
       return folder().catch(function () { return null; }).then(function (f) {
         if (!f) return;
-        var es = [], sites = {};
+        var es = [], sites = {}, own = [], files = {};
         Object.keys(mine).forEach(function (k) {
           var r = mine[k], w = f.files[k];
+          if (ownHere(r, w)) { own.push(k); return; }
           if (!r.from || !(w && w.name || r.hidden)) return;   // a copy into this browser (moveOut without a folder): not this folder's
           sites[r.from.site] = 1; es.push(fromEntry(r, w));
         });
         fromLost.forEach(function (e) { if (!sites[e.site]) es.push(e); });
+        return Promise.all(own.map(textSha)).then(function (shas) {
+        own.forEach(function (k, i) { var w = f.files[k]; files[w.name] = 1; es.push({ file: w.name, id: mine[k].mapId, fileSha: shas[i] }); });
+        ownLost.forEach(function (e) { if (!files[e.file]) es.push(e); });
         if (!es.length && !force && !fromLast) return;
-        var json = es.length ? JSON.stringify({ about: 'Where these maps came from on GitHub, so they keep their IDs when they go back. Written by the map viewer\u2019s editor.', repo: repo() || undefined, maps: es }, null, 1) + '\n' : '';
+        var json = es.length ? JSON.stringify({ about: 'The IDs of the maps in this folder and, for those copied from GitHub, where they came from, so each keeps its ID. Written by the map viewer\u2019s editor.', repo: repo() || undefined, maps: es }, null, 1) + '\n' : '';
         if (json === fromLast) return;
         return f.dir.queryPermission({ mode: 'readwrite' }).then(function (p) {
           if (p !== 'granted') return;
@@ -3004,6 +3018,7 @@ import Places from '../../places.js';
               .then(function () { return h.getFile(); }).then(function (fl) { return fl.text(); })
               .then(function (back) { if (back !== json) throw new Error('the folder\u2019s record did not read back as written'); });
           }, function (e) { if (json || !e || (e.name !== 'NotFoundError' && e.name !== 'TypeMismatchError')) throw e; }).then(function () { fromLast = json; fromKnown = true; });
+        });
         });
       });
     }
@@ -3045,12 +3060,24 @@ import Places from '../../places.js';
       var changed = false;
       return mineIn.then(folder).catch(function () { return null; }).then(function (f) {
         if (!f) return;
-        return f.dir.queryPermission({ mode: 'read' }).then(function (p) { return p === 'granted' ? fromRead(f) : null; }, function () { return null; }).then(function (rec) {
-          if (!rec || (rec.repo && repo() && rec.repo !== repo())) return;   // none, or another site's folder
+        return f.dir.queryPermission({ mode: 'read' }).then(function (p) { return p === 'granted' ? fromRead(f).then(function (r) { return r || false; }) : null; }, function () { return null; }).then(function (rec) {
+          if (rec === null || (rec && rec.repo && repo() && rec.repo !== repo())) return;   // not allowed, or another site's folder: left as it is
           fromKnown = true;
+          if (!rec) { fromSoon(); return; }   // none yet: written with the own maps' IDs
           var es = rec.maps.filter(function (e) { return e && typeof e.site === 'string' && typeof e.path === 'string'; }), byName = {}, claimed = {}, lost = [];
+          var owns = rec.maps.filter(function (e) { return e && !e.site && typeof e.file === 'string' && typeof e.id === 'string'; }), ownGot = {}, ownNamed = {}, ownLeft = [], ghosts = {};
+          owns.forEach(function (e) { recIds[e.id] = 1; ownNamed[e.file] = 1; });
+          es.forEach(function (e) { if (e.id) recIds[e.id] = 1; });
           Object.keys(f.files).forEach(function (k) { var w = f.files[k]; if (mine[k] && w && w.name) byName[w.name] = k; });
-          return es.reduce(function (q, e) {
+          return owns.reduce(function (q, e) {   // an own map by its file: the record's ID is its ID
+            return q.then(function () { return hasFile(f, e.file); }).then(function (there) {
+              var k = byName[e.file], r = k && mine[k];
+              if (k && !there) ghosts[k] = 1;   // this browser's map of a file not there now (renamed or deleted in Finder)
+              if (!there || !r || r.from || r.site || ownGot[k]) { ownLeft.push(e); return; }
+              ownGot[k] = 1;
+              return ownTake(k, e.id, ghosts).then(function (c) { changed = changed || c; });
+            });
+          }, Promise.resolve()).then(function () { return es.reduce(function (q, e) {
             return q.then(function () {
               if (!e.file) { if (e.deleted && !fromCopy(e.site)) { changed = true; return fromMark(e); } return; }   // deleted for good while in the folder
               return hasFile(f, e.file).then(function (there) {
@@ -3061,7 +3088,7 @@ import Places from '../../places.js';
                 lost.push(e);
               });
             });
-          }, Promise.resolve()).then(function () {
+          }, Promise.resolve()); }).then(function () {
             Object.keys(mine).forEach(function (k) { if (mine[k].from) claimed[k] = 1; });
             var free = Object.keys(mine).filter(function (k) { var r = mine[k]; return !claimed[k] && !r.site && !r.hidden && f.files[k] && f.files[k].name && f.files[k].name.indexOf(BIN_DIR + '/') !== 0; });
             return Promise.all(free.map(function (k) { return blobSha(mine[k].text); })).then(function (shas) {
@@ -3074,6 +3101,17 @@ import Places from '../../places.js';
                   return fromAttach(free[i], Object.assign({}, e, { file: f.files[free[i]].name }), true);   // renamed in Finder: matched by itself, the rename followed
                 });
               }, Promise.resolve()).then(function () {
+                // an own map's entry whose file is not there: renamed in Finder, unchanged (its fileSha), on a file no entry
+                // names; else kept while its file is there unread (Deleted/), dropped when gone (deleted, or renamed and changed: a new ID)
+                ownLost = [];
+                return ownLeft.reduce(function (q, e) {
+                  return q.then(function () {
+                    var i = e.fileSha ? free.findIndex(function (k, j) { return !claimed[k] && !ownGot[k] && !ownNamed[f.files[k].name] && shas[j] === e.fileSha; }) : -1;
+                    if (i >= 0) { ownGot[free[i]] = 1; return ownTake(free[i], e.id, ghosts).then(function (c) { changed = true; }); }
+                    return hasFile(f, e.file).then(function (there) { if (there) ownLost.push(e); else changed = true; });
+                  });
+                }, Promise.resolve());
+              }).then(function () {
                 var open = free.filter(function (k) { return !claimed[k]; });
                 fromLost = left;
                 if (!ask || !left.length || fromAsked) return;
@@ -3095,6 +3133,24 @@ import Places from '../../places.js';
             });
           }).then(function () { if (changed) { V.refreshMine(); fromSoon(); } });
         });
+      });
+    }
+    // an own map given the ID the folder's record names for it (by its file, or by its text after a rename in Finder); a
+    // map of this browser holding that ID already: let go when its file is not there (ghosts: the same map, renamed in
+    // Finder), else given another. true when it changed
+    function ownTake(k, id, ghosts) {
+      var r = mine[k];
+      if (!r || r.mapId === id) return Promise.resolve(false);
+      var was = r.mapId, q = Promise.resolve();
+      Object.keys(mine).forEach(function (j) {
+        var o = mine[j];
+        if (j === k || o.mapId !== id || o.site || o.from) return;
+        var t = {}; t[id] = 1;
+        q = q.then(function () { return ghosts && ghosts[j] ? dropCopy(j) : minePut(Object.assign({}, o, { mapId: mapIdNew(t) })); });
+      });
+      return q.then(function () { return minePut(Object.assign({}, r, { mapId: id })); }).then(function () {
+        if (was && location.hash.slice(1).toLowerCase() === was) V.go(k);   // shown at the ID this browser gave it: at its own now
+        return true;
       });
     }
     // One window for the copies whose file is not where it was: for each, the likely file first (same format; the same
@@ -4206,7 +4262,7 @@ import Places from '../../places.js';
           var u = mineURLs[m.id]; if (u) { letGo(u.svg); letGo(u.text); }
           delete mine[m.id]; delete mineURLs[m.id]; mineFlag();
           V.draftDo('readwrite', function (st) { return st.delete(m.id); }, 'mine').catch(function () {});
-          folderErase(m.id);
+          folderErase(m.id); fromSoon();   // its entry out of the folder's record
         } else { site.push(m.id); if (pageless(m)) gone.push({ id: m.id, path: m.editPath }); }
       });
       if (!site.length) return V.refreshMine();

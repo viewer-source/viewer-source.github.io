@@ -18,6 +18,7 @@
 //   No script error, no dialog.
 //   node tests/list-map-menu.js [base address] [--local]   (--local: the working tree's editor routed in)
 var mapAddr = require('./lib/map-id.js');
+var shownId = require('./lib/shown-id.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), clip = require('./lib/clip.js');
@@ -51,7 +52,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     o.menu = async function (sel, item) { await o.list(); await page.click(sel, { button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 2000); };
     o.ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
     o.row = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { return [x.querySelector('.m2-name').textContent, x.dataset.group || '']; }).catch(function () { return null; }); };
-    o.hash = function () { return page.evaluate(function () { return decodeURIComponent(location.hash.slice(1)); }); };
+    o.hash = function () { return shownId(page); };   // the map shown, as its list id (a map of this browser is addressed by its ID)
     o.toList = async function () { await page.keyboard.press('Escape'); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800); if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="edit"]').catch(function () {}); await settle(page, 800); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800); } await o.list(); };
     o.drag = async function (id, onto) {   // a map pressed on its name and dropped on the upper part of another map's row
       await page.$eval('#m2-list', function (x) { x.scrollTop = 0; });

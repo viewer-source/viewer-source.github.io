@@ -11564,7 +11564,7 @@
       };
       return q;
     }, "folder").then(function(x) {
-      if (mine[id] && mine[id].from) fromSoon();
+      if (mine[id] && !mine[id].site) fromSoon();
       return x;
     });
   }
@@ -11649,7 +11649,7 @@
     var had = mine[r.id] && mine[r.id].from;
     mine[r.id] = r;
     mineFlag();
-    if (r.from || had) fromSoon();
+    if (r.from || had || !r.site) fromSoon();
     return V.draftDo("readwrite", function(st) {
       return st.put(r, r.id);
     }, "mine");
@@ -13840,6 +13840,9 @@
     });
     Object.keys(mine).forEach(function(k) {
       if (mine[k].mapId) taken2[mine[k].mapId] = 1;
+    });
+    Object.keys(recIds || {}).forEach(function(k) {
+      taken2[k] = 1;
     });
     for (var CROCK = "0123456789abcdefghjkmnpqrstvwxyz"; ; ) {
       var b = new Uint8Array(8), t = "";
@@ -16608,9 +16611,24 @@
   var fromLost;
   var fromHeld;
   var fromAsked;
+  var ownLost;
+  var ownSha;
+  var recIds;
   function __run362() {
     FROM_DIR = ".viewer", FROM_FILE = "from-github.json", fromLast = null, fromTimer = null, fromBusy = false, fromKnown = false;
     fromLost = [], fromHeld = {}, fromAsked = false;
+    ownLost = [], ownSha = {}, recIds = {};
+  }
+  function textSha(k) {
+    var r = mine[k], c = ownSha[k];
+    if (c && c[0] === r.text) return Promise.resolve(c[1]);
+    return blobSha(r.text || "").then(function(h) {
+      ownSha[k] = [r.text, h];
+      return h;
+    });
+  }
+  function ownHere(r, w) {
+    return !!(r && !r.from && !r.site && r.mapId && w && w.name && !r.gone);
   }
   function fromEntry(r, w) {
     var fr = r.from, e = { file: w && w.name ? w.name : null, site: fr.site, path: fr.path, sha: fr.sha || null, title: fr.title, group: fr.group || "" };
@@ -16628,9 +16646,13 @@
       return null;
     }).then(function(f) {
       if (!f) return;
-      var es = [], sites = {};
+      var es = [], sites = {}, own2 = [], files = {};
       Object.keys(mine).forEach(function(k) {
         var r = mine[k], w = f.files[k];
+        if (ownHere(r, w)) {
+          own2.push(k);
+          return;
+        }
         if (!r.from || !(w && w.name || r.hidden)) return;
         sites[r.from.site] = 1;
         es.push(fromEntry(r, w));
@@ -16638,35 +16660,45 @@
       fromLost.forEach(function(e) {
         if (!sites[e.site]) es.push(e);
       });
-      if (!es.length && !force && !fromLast) return;
-      var json = es.length ? JSON.stringify({ about: "Where these maps came from on GitHub, so they keep their IDs when they go back. Written by the map viewer\u2019s editor.", repo: repo() || void 0, maps: es }, null, 1) + "\n" : "";
-      if (json === fromLast) return;
-      return f.dir.queryPermission({ mode: "readwrite" }).then(function(p) {
-        if (p !== "granted") return;
-        return f.dir.getDirectoryHandle(FROM_DIR, { create: !!json }).then(function(v) {
-          if (!json) return v.removeEntry(FROM_FILE).catch(function(e) {
-            if (!e || e.name !== "NotFoundError") throw e;
-          });
-          var h;
-          return v.getFileHandle(FROM_FILE, { create: true }).then(function(x) {
-            h = x;
-            return h.createWritable();
-          }).then(function(w) {
-            return w.write(json).then(function() {
-              return w.close();
+      return Promise.all(own2.map(textSha)).then(function(shas) {
+        own2.forEach(function(k, i) {
+          var w = f.files[k];
+          files[w.name] = 1;
+          es.push({ file: w.name, id: mine[k].mapId, fileSha: shas[i] });
+        });
+        ownLost.forEach(function(e) {
+          if (!files[e.file]) es.push(e);
+        });
+        if (!es.length && !force && !fromLast) return;
+        var json = es.length ? JSON.stringify({ about: "The IDs of the maps in this folder and, for those copied from GitHub, where they came from, so each keeps its ID. Written by the map viewer\u2019s editor.", repo: repo() || void 0, maps: es }, null, 1) + "\n" : "";
+        if (json === fromLast) return;
+        return f.dir.queryPermission({ mode: "readwrite" }).then(function(p) {
+          if (p !== "granted") return;
+          return f.dir.getDirectoryHandle(FROM_DIR, { create: !!json }).then(function(v) {
+            if (!json) return v.removeEntry(FROM_FILE).catch(function(e) {
+              if (!e || e.name !== "NotFoundError") throw e;
             });
+            var h;
+            return v.getFileHandle(FROM_FILE, { create: true }).then(function(x) {
+              h = x;
+              return h.createWritable();
+            }).then(function(w) {
+              return w.write(json).then(function() {
+                return w.close();
+              });
+            }).then(function() {
+              return h.getFile();
+            }).then(function(fl) {
+              return fl.text();
+            }).then(function(back2) {
+              if (back2 !== json) throw new Error("the folder\u2019s record did not read back as written");
+            });
+          }, function(e) {
+            if (json || !e || e.name !== "NotFoundError" && e.name !== "TypeMismatchError") throw e;
           }).then(function() {
-            return h.getFile();
-          }).then(function(fl) {
-            return fl.text();
-          }).then(function(back2) {
-            if (back2 !== json) throw new Error("the folder\u2019s record did not read back as written");
+            fromLast = json;
+            fromKnown = true;
           });
-        }, function(e) {
-          if (json || !e || e.name !== "NotFoundError" && e.name !== "TypeMismatchError") throw e;
-        }).then(function() {
-          fromLast = json;
-          fromKnown = true;
         });
       });
     });
@@ -16745,48 +16777,81 @@
     }).then(function(f) {
       if (!f) return;
       return f.dir.queryPermission({ mode: "read" }).then(function(p) {
-        return p === "granted" ? fromRead(f) : null;
+        return p === "granted" ? fromRead(f).then(function(r) {
+          return r || false;
+        }) : null;
       }, function() {
         return null;
       }).then(function(rec) {
-        if (!rec || rec.repo && repo() && rec.repo !== repo()) return;
+        if (rec === null || rec && rec.repo && repo() && rec.repo !== repo()) return;
         fromKnown = true;
+        if (!rec) {
+          fromSoon();
+          return;
+        }
         var es = rec.maps.filter(function(e) {
           return e && typeof e.site === "string" && typeof e.path === "string";
         }), byName = {}, claimed = {}, lost2 = [];
+        var owns = rec.maps.filter(function(e) {
+          return e && !e.site && typeof e.file === "string" && typeof e.id === "string";
+        }), ownGot = {}, ownNamed = {}, ownLeft = [], ghosts2 = {};
+        owns.forEach(function(e) {
+          recIds[e.id] = 1;
+          ownNamed[e.file] = 1;
+        });
+        es.forEach(function(e) {
+          if (e.id) recIds[e.id] = 1;
+        });
         Object.keys(f.files).forEach(function(k) {
           var w = f.files[k];
           if (mine[k] && w && w.name) byName[w.name] = k;
         });
-        return es.reduce(function(q, e) {
+        return owns.reduce(function(q, e) {
           return q.then(function() {
-            if (!e.file) {
-              if (e.deleted && !fromCopy(e.site)) {
-                changed2 = true;
-                return fromMark(e);
-              }
+            return hasFile(f, e.file);
+          }).then(function(there) {
+            var k = byName[e.file], r = k && mine[k];
+            if (k && !there) ghosts2[k] = 1;
+            if (!there || !r || r.from || r.site || ownGot[k]) {
+              ownLeft.push(e);
               return;
             }
-            return hasFile(f, e.file).then(function(there) {
-              var k = there ? byName[e.file] : null;
-              if (there && !k) return;
-              if (k) {
-                claimed[k] = 1;
-                return fromAttach(k, e, false).then(function(c) {
-                  changed2 = changed2 || c;
-                });
-              }
-              if (e.deleted) {
-                if (!fromCopy(e.site)) {
+            ownGot[k] = 1;
+            return ownTake(k, e.id, ghosts2).then(function(c) {
+              changed2 = changed2 || c;
+            });
+          });
+        }, Promise.resolve()).then(function() {
+          return es.reduce(function(q, e) {
+            return q.then(function() {
+              if (!e.file) {
+                if (e.deleted && !fromCopy(e.site)) {
                   changed2 = true;
                   return fromMark(e);
                 }
                 return;
               }
-              lost2.push(e);
+              return hasFile(f, e.file).then(function(there) {
+                var k = there ? byName[e.file] : null;
+                if (there && !k) return;
+                if (k) {
+                  claimed[k] = 1;
+                  return fromAttach(k, e, false).then(function(c) {
+                    changed2 = changed2 || c;
+                  });
+                }
+                if (e.deleted) {
+                  if (!fromCopy(e.site)) {
+                    changed2 = true;
+                    return fromMark(e);
+                  }
+                  return;
+                }
+                lost2.push(e);
+              });
             });
-          });
-        }, Promise.resolve()).then(function() {
+          }, Promise.resolve());
+        }).then(function() {
           Object.keys(mine).forEach(function(k) {
             if (mine[k].from) claimed[k] = 1;
           });
@@ -16812,6 +16877,25 @@
                 return fromAttach(free2[i], Object.assign({}, e, { file: f.files[free2[i]].name }), true);
               });
             }, Promise.resolve()).then(function() {
+              ownLost = [];
+              return ownLeft.reduce(function(q, e) {
+                return q.then(function() {
+                  var i = e.fileSha ? free2.findIndex(function(k, j) {
+                    return !claimed[k] && !ownGot[k] && !ownNamed[f.files[k].name] && shas[j] === e.fileSha;
+                  }) : -1;
+                  if (i >= 0) {
+                    ownGot[free2[i]] = 1;
+                    return ownTake(free2[i], e.id, ghosts2).then(function(c) {
+                      changed2 = true;
+                    });
+                  }
+                  return hasFile(f, e.file).then(function(there) {
+                    if (there) ownLost.push(e);
+                    else changed2 = true;
+                  });
+                });
+              }, Promise.resolve());
+            }).then(function() {
               var open = free2.filter(function(k) {
                 return !claimed[k];
               });
@@ -16852,6 +16936,26 @@
           }
         });
       });
+    });
+  }
+  function ownTake(k, id, ghosts2) {
+    var r = mine[k];
+    if (!r || r.mapId === id) return Promise.resolve(false);
+    var was = r.mapId, q = Promise.resolve();
+    Object.keys(mine).forEach(function(j) {
+      var o = mine[j];
+      if (j === k || o.mapId !== id || o.site || o.from) return;
+      var t = {};
+      t[id] = 1;
+      q = q.then(function() {
+        return ghosts2 && ghosts2[j] ? dropCopy(j) : minePut(Object.assign({}, o, { mapId: mapIdNew(t) }));
+      });
+    });
+    return q.then(function() {
+      return minePut(Object.assign({}, r, { mapId: id }));
+    }).then(function() {
+      if (was && location.hash.slice(1).toLowerCase() === was) V.go(k);
+      return true;
     });
   }
   function fromAsk(left, open, f) {
@@ -18882,6 +18986,7 @@
         }, "mine").catch(function() {
         });
         folderErase(m.id);
+        fromSoon();
       } else {
         site2.push(m.id);
         if (pageless(m)) gone.push({ id: m.id, path: m.editPath });
