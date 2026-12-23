@@ -2,7 +2,7 @@
 // also joined to a process off the circle, opened by Add map from file:
 //   0. the ring step kept with the circle: an SBGN-ML circle's step attribute and a GraphML circle's word step=N read
 //      back as written, a circle without one written as before (no step);
-//   1. with the grid shown, rings round the circle at the ring step (twice Grid size, 16 at Grid size 8) on the grid's
+//   1. with the grid shown, rings round the circle at the ring step (Grid size, 16 at Grid size 16; twice it before) on the grid's
 //      canvas: drawn at a ring's radius, not between two rings;
 //  16. the square grid left out within 120 of the rail (none 100 out, there 130 out); the rail and rings in its greys;
 //   2. Snap on: MTHFR (joined only to a member, its process) dropped between two rings lands on the nearer ring; while
@@ -15,7 +15,7 @@
 //   (the drops kept clear of the other nodes' gaps from the circle, the equal gap guide, which goes before the grid as every guide)
 //   6. Ring step typed in the circle's Properties: kept with the circle in the file, the rings at that step for a drop,
 //      Cmd+Z takes the drop and then the step back;
-//   6b. no Ring step in Settings: Grid size 16 typed, the rings every 32 for a drop, Cmd+Z back to 8;
+//   6b. no Ring step in Settings: Grid size 32 typed, the rings every 32 for a drop, Cmd+Z back to 16;
 //  17. a light dot every 30 degrees from the top on the outermost ring (R0 + 128), none between;
 //  18. O9 (joined only off the circle, it follows the square grid) dragged into the band: the square grid over the band and the rings faded while it moves, back
 //      out of the band once dropped; THF (a member) slid: no square grid in the band;
@@ -94,7 +94,7 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circle-grid-')), file = path.join(dir, 'circle-grid-test.sbgn');
   fs.writeFileSync(file, src.replace('</map>', add + '</map>'));
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errs = [];
-  await ctx.addInitScript(function () { try { localStorage.setItem('atlas-drag-moves', 'off'); localStorage.setItem('atlas-edit-grid', JSON.stringify({ shown: true, snap: false, step: 8 })); } catch (e) {} });
+  await ctx.addInitScript(function () { try { localStorage.setItem('atlas-drag-moves', 'off'); localStorage.setItem('atlas-edit-grid', JSON.stringify({ shown: true, snap: false, step: 16 })); } catch (e) {} });
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { d.dismiss(); });
   if (local) {   // the editor bundled from the folder's sources, and the page's own changes since HEAD put into the live page
@@ -332,17 +332,17 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   await press('Control+z');
   var c6b = (await page.evaluate(function () { return window.m2EditCircles(); })).filter(function (q) { return q.m.indexOf('p1') >= 0; })[0];
   ok('6. Cmd+Z again: the step back to following Grid size', c6b && !('step' in c6b) && !/<circle id="circle1"[^>]*\sstep=/.test(await edText()), JSON.stringify(c6b));
-  // 6b. no Ring step in Settings: Grid size 16, the rings every 32 for a drop; Cmd+Z the drop, then Grid size back to 8
+  // 6b. no Ring step in Settings: Grid size 32, the rings every 32 for a drop; Cmd+Z the drop, then Grid size back to 16
   var noRow = await page.evaluate(function () { return !document.getElementById('m2-set-cring') && !document.getElementById('m2-set-crdrop'); });
   ok('6b. no Ring step row in Settings', noRow);
   var gsz = async function (v) { await page.fill('#m2-ed-gsize', String(v)); await page.press('#m2-ed-gsize', 'Enter'); await settle(page, 800); };
-  await gsz(16);
+  await gsz(32);
   await drag('mthfr', function () { return at(a0, R0 + 52); });
   var d6c = await dist('mthfr');
-  ok('6b. Grid size 16: MTHFR on the ring at R0 + 64, two steps of 32 (' + d6c.toFixed(2) + ')', near(d6c, R0 + 64), d6c);
+  ok('6b. Grid size 32: MTHFR on the ring at R0 + 64, two steps of 32 (' + d6c.toFixed(2) + ')', near(d6c, R0 + 64), d6c);
   await press('Control+z'); await press('Control+z');
   var gs2 = await page.evaluate(function () { return document.getElementById('m2-ed-gsize').value; });
-  ok('6b. Cmd+Z: the drop, then Grid size back to 8', gs2 === '8' && near(await dist('mthfr'), d5), JSON.stringify([gs2, await dist('mthfr')]));
+  ok('6b. Cmd+Z: the drop, then Grid size back to 16', gs2 === '16' && near(await dist('mthfr'), d5), JSON.stringify([gs2, await dist('mthfr')]));
   // 15. Settings' Angle step: 5 shown under Ring step; 15 picked from its list, a drop between spokes of 5 lands on a spoke of 7.5 (15 halved
   //     where the cells stay near square, 0.7 to 1.4 ring steps along the ring); Cmd+Z back to 5
   var ca = function () { return page.evaluate(function () { var f = document.getElementById('m2-set-cang'); return f ? [f.value, localStorage.getItem('atlas-circle-angle'), f.closest('label').style.display !== 'none'] : null; }); };
@@ -442,7 +442,7 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   var hasAdd = await page.evaluate(function () { return [].slice.call(document.querySelectorAll('.m2-cx button, .m2-cx [role="menuitem"]')).some(function (b) { return b.textContent.trim() === 'Add circle (experimental)'; }); });
   if (hasAdd) { await page.click('.m2-cx >> text="Add circle (experimental)"'); await settle(page, 1500); } else await page.keyboard.press('Escape');
   var L19 = await page.evaluate(function () { return window.m2EditCircles(); }), c19 = L19.length > c19a ? L19[L19.length - 1] : null;
-  ok('19. Add circle with Snap on: its centre on a grid point, its diameter in whole ring steps of 16 (' + (c19 ? [c19.x, c19.y, 2 * c19.r].join(', ') : '-') + ')', c19 && c19.x % 8 === 0 && c19.y % 8 === 0 && (2 * c19.r) % 16 === 0 && 2 * c19.r >= 100, JSON.stringify([hasAdd, c19]));
+  ok('19. Add circle with Snap on: its centre on a grid point, its diameter in whole ring steps of 16 (' + (c19 ? [c19.x, c19.y, 2 * c19.r].join(', ') : '-') + ')', c19 && c19.x % 16 === 0 && c19.y % 16 === 0 && (2 * c19.r) % 16 === 0 && 2 * c19.r >= 100, JSON.stringify([hasAdd, c19]));
   // 20. Settings' Circle grid: one look, Rings, so no drop-down under the tick
   await page.keyboard.press('Escape'); await settle(page, 300);
   if (await page.evaluate(function () { var cv = document.querySelector('#m2-ed-gridcv'); return !cv || cv.style.display === 'none'; })) { await page.click('#m2-ed-grid'); await settle(page, 500); }   // the grid shown again (off since 9)

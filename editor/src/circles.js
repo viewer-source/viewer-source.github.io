@@ -1117,7 +1117,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       resizeTo(sel, [c.x, c.y, Math.max(fl, d / 2)], 'circle resized');
       propsMark(list(), true);
     }
-    function stepTyped() {   // Ring step typed: kept with the circle, one undo step; emptied, it follows twice Grid size again
+    function stepTyped() {   // Ring step typed: kept with the circle, one undo step; emptied, it follows Grid size again
       var L = list(), c = sel >= 0 && L[sel], g = blk && blk.querySelector('#m2-ed-cstep');
       if (!c || !g) return;
       var v = g.value.trim() === '' ? 0 : Math.round(parseFloat(g.value) * 100) / 100;
@@ -1574,7 +1574,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     // inward, and outward the Angle step halved where its spokes would be more than twice that apart. Where circles'
     // bands overlap, the circle worked on is drawn whole and the others only outside its band (frontOf).
     var REACH;   // set in __run1: how far the rings go on each side, in map units
-    function stepOf(c) { return c && c.step > 0 ? Math.max(1, c.step) : 2 * gridSet.step; }   // the circle's own Ring step, else twice Grid size
+    function stepOf(c) { return c && c.step > 0 ? Math.max(1, c.step) : gridSet.step; }   // the circle's own Ring step, else Grid size (was twice it, book/circle-grid-finer.html)
     var angDef;   // Settings' Angle step (atlas-app.html, key atlas-circle-angle: 1 to 90 degrees, 5 until changed), read again on its event
     function angStep() { if (angDef == null) { var v; try { v = +localStorage.getItem('atlas-circle-angle'); } catch (e) {} angDef = v >= 1 && v <= 90 ? Math.round(v) : 5; } return angDef; }
     function spokeA(a) { var s = angStep() * Math.PI / 180; return -Math.PI / 2 + Math.round(wrapUp(a + Math.PI / 2) / s) * s; }   // the spoke nearest angle a: 0 at the top of the circle, every Angle step clockwise
@@ -2218,8 +2218,8 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (ends.length) { setText(endsText(ends)); parse(); }
     }
     // with Snap to grid on (Alt or Ctrl not held): a circle made, added, moved or resized by its handles keeps its centre on
-    // the grid, and made, added or resized its diameter a whole number of ring steps (s: the circle's own, else twice Grid
-    // size), never under floor (stops.md, rule C; book/circle-grid-plan.html: a node at its top, bottom or sides then
+    // the grid, and made, added or resized its diameter a whole number of ring steps (s: the circle's own), else its radius a whole number of grid steps (the default
+    // ring step became Grid size; the radius kept on the grid), never under floor (stops.md, rule C; book/circle-grid-plan.html: a node at its top, bottom or sides then
     // stands in a row or column of the square grid)
     function onGridC(C, floor, free, s) {
       if (!gridSet.snap || free) return C;
