@@ -16,6 +16,7 @@
 //   node tests/delete-group.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
+var shownId = require('./lib/shown-id.js');   // the map shown, as its list id
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), SL = require('./lib/site-list.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -116,7 +117,7 @@ function viewerHunks() {
   var tab = async function (sp) { var t = await page.$('.m2-space-sw button[data-space="' + sp + '"][aria-pressed="false"]'); if (t) { await t.click(); await settle(page, 1000); } };
   var mineTab = function () { return tab('mine'); };
   var openBin = async function () { if (/shut/.test(await head())) { await page.click('#m2-list .m2-bin'); await settle(page, 300); } };
-  var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
+  var hash = function () { return shownId(page); };   // a map of this browser by its list id (its address is its ID)
   var load = async function (h) { await page.goto(await mapAddr.url(base + '#' + (h || 'test-glycolysis-graphml')), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // the same address with its # alone is no reload
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000); };
   var title = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-name', function (x) { return x.textContent; }).catch(function () { return null; }); };

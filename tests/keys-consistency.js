@@ -11,6 +11,7 @@
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), OM = require('./lib/open-map.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
+var shownId = require('./lib/shown-id.js');   // the map shown, as its list id
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
@@ -21,7 +22,7 @@ var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== 
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
   var tf = function () { return page.$eval('#m2-img', function (i) { return i.style.transform + ' ' + i.style.width; }); };
   var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
-  var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
+  var hash = function () { return shownId(page); };   // a map of this browser by its list id (its address is its ID)
   var editing = function () { return page.evaluate(function () { return document.querySelector('.m2').classList.contains('m2-editing'); }); };
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 2000); };

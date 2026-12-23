@@ -56,7 +56,7 @@ var files = args.length ? args : [path.join(maps, 'test-srebp-celldesigner.xml')
     await page.goto(base, { waitUntil: 'networkidle' });
     await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' });
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', copy);
-    await page.waitForFunction(function () { return location.hash.indexOf('#mine') === 0; }, null, { polling: 200 });
+    await page.waitForFunction(function () { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.id || ''); }, null, { polling: 200 });
     await settle(page, 3000);
     var t0 = Date.now();
     await page.keyboard.press('e');

@@ -20,7 +20,7 @@ var out = args.shift(), here = path.join(__dirname, '..');
     await p.goto(base, { waitUntil: 'networkidle' });
     await p.setInputFiles('input[type=file][accept*=".sbml"]', f);
     var t0 = Date.now();
-    await p.waitForFunction(function () { return location.hash.indexOf('#mine') === 0; }, null, { timeout: 120000 });
+    await p.waitForFunction(function () { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.id || ''); }, null, { timeout: 120000 });
     await settle(p, 2500);
     var name = path.basename(f).replace(/\.[^.]+$/, '');
     await p.screenshot({ path: path.join(out, name + '.png') });

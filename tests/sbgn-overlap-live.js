@@ -36,7 +36,7 @@ function off(g, id) {
   }
   await page.goto(base, { waitUntil: 'networkidle' });
   await page.setInputFiles('input[type=file][accept*=".sbgn"]', f);
-  await page.waitForFunction(function () { return location.hash.indexOf('#mine') === 0; });
+  await page.waitForFunction(function () { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.id || ''); });
   await settle(page, 1500); await page.keyboard.press('e');
   await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }); await settle(page, 1500);
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };

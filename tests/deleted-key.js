@@ -8,6 +8,7 @@
 //   No script error.
 //   node tests/deleted-key.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
+var shownId = require('./lib/shown-id.js');   // the map shown, as its list id
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process'), SL = require('./lib/site-list.js');
 require('./lib/show-hidden.js');
@@ -41,7 +42,7 @@ function viewerHunks() {
   }
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 1500); };
-  var hash = function () { return page.evaluate(function () { var h = decodeURIComponent(location.hash.slice(1)); return h.replace(/^[a-z0-9]+\//, ''); }); };
+  var hash = async function () { return decodeURIComponent(await shownId(page)).replace(/^[a-z0-9]+\//, ''); };   // a map of this browser by its list id (its address is its ID)
   var lit = function () { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c ? c.dataset.id + (c.classList.contains('m2-binned') ? ' binned' : '') : ''; }); };
   var head = function () { return page.$eval('#m2-list .m2-bin', function (h) { return h.textContent + (h.classList.contains('m2-shut') ? ' shut' : ' open'); }).catch(function () { return ''; }); };
   var shut = function () { return page.$$eval('#m2-list .m2-group:not(.m2-bin)', function (l) { return l.map(function (h) { return h.dataset.group + (h.classList.contains('m2-shut') ? ':shut' : ':open'); }).join('|'); }); };

@@ -76,7 +76,7 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
       // bytes up to 50 MB only, so every other file by its path)
       await page.setInputFiles('input[type=file][accept*=".sbgn"]', /^[\x00-\x7f]*$/.test(copy) ? copy : { name: path.basename(copy), mimeType: '', buffer: fs.readFileSync(copy) });
       var got = await page.waitForFunction(function (stem) {
-        if (location.hash.indexOf('#mine') === 0) return 'added';
+        if (/^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.id || '')) return 'added';
         // the list marks a refused file (m2-wait-bad) and gives the reason under its name: read the mark, not the wording
         var bad = Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-wait-bad'), function (e) { return e.textContent.indexOf(stem) >= 0; })[0];
         if (bad) { var why = bad.querySelector('.m2-wait-why'); return 'refused: ' + (why ? why.textContent : bad.title); }

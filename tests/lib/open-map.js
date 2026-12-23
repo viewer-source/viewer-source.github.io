@@ -31,7 +31,7 @@ async function byFile(page, base, file) {
   await page.setInputFiles('input[type=file][accept*=".sbgn"]', copy);
   await page.waitForFunction(function (n) {
     var e = document.querySelector('#m2-list .m2-item.m2-on .m2-name');
-    return location.hash.indexOf('#mine') === 0 && e && e.textContent === n;
+    return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.id || '') && e && e.textContent === n;
   }, path.basename(file).replace(/\.[^.]+$/, ''), { timeout: 60000 });
   return shown(page);
 }

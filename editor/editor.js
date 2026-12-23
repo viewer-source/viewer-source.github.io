@@ -11617,18 +11617,34 @@
         }
         if (legacy && mineGroups().indexOf(legacy) < 0) mineGroupsSet(mineGroups().concat([legacy]));
         Object.keys(mine).forEach(function(k) {
-          var r = mine[k];
+          var r = mine[k], had = r.mapId;
           if (r.group === void 0) {
             r.group = legacy || "";
             minePut(r).catch(function() {
             });
+            return;
           }
+          mineId(r);
+          if (r.mapId !== had) V.draftDo("readwrite", function(st) {
+            return st.put(r, r.id);
+          }, "mine").catch(function() {
+          });
         });
       }).catch(function() {
       });
     }();
   }
+  function mineId(r) {
+    if (!V.mapIds || r.site) return;
+    if (r.from) {
+      if (r.from.mapId) r.mapId = r.from.mapId;
+      else delete r.mapId;
+      return;
+    }
+    if (!r.mapId) r.mapId = mapIdNew();
+  }
   function minePut(r) {
+    mineId(r);
     keepAsked();
     var had = mine[r.id] && mine[r.id].from;
     mine[r.id] = r;
@@ -13319,7 +13335,7 @@
       });
       return u.nodes;
     };
-    if (r.site && r.mapId) e.mapId = r.mapId;
+    if (r.mapId) e.mapId = r.mapId;
     if (r.pub) {
       e.tag = "public";
       e.published = true;
@@ -13367,8 +13383,12 @@
         return st.delete(k);
       }, "mine").catch(function() {
       });
-      if (location.hash.slice(1) === k) setTimeout(function() {
-        if (location.hash.slice(1) === k && V.byId[r.site]) V.go(r.site);
+      var shownK = function() {
+        var h = location.hash.slice(1);
+        return h === k || !!r.mapId && h === r.mapId;
+      };
+      if (shownK()) setTimeout(function() {
+        if (shownK() && V.byId[r.site]) V.go(r.site);
       }, 0);
     });
     list3 = siteNamed(list3.filter(function(m) {
@@ -13817,6 +13837,9 @@
     });
     Object.keys(idGiven).forEach(function(k) {
       taken2[idGiven[k].id] = 1;
+    });
+    Object.keys(mine).forEach(function(k) {
+      if (mine[k].mapId) taken2[mine[k].mapId] = 1;
     });
     for (var CROCK = "0123456789abcdefghjkmnpqrstvwxyz"; ; ) {
       var b = new Uint8Array(8), t = "";
@@ -14705,6 +14728,7 @@
       r[k] = old[k];
     });
     if (old && old.from) r.from = old.from;
+    if (old && old.mapId) r.mapId = old.mapId;
     return minePut(r).then(function() {
       return old && old.hidden ? folderMove(r.id, false) : null;
     }).then(function() {
@@ -15878,9 +15902,11 @@
       return "---\ntitle: " + plain(base) + "\ntopic: " + plain(base) + "\ngroup: " + plain(it.group) + "\norder: " + (it.order | 0) + "\n" + (it.mapId ? "map-id: " + plain(it.mapId) + "\n" : "") + "---\n";
     };
     if (V.mapIds) {
-      var mids = {};
+      var mids = {}, held3 = items2.some(function(it) {
+        return it.mapId && !it.ownId;
+      }) ? ghIds() : {};
       items2 = items2.map(function(it) {
-        var mid = it.mapId || mapIdNew(mids);
+        var mid = it.mapId && (it.ownId || !held3[it.mapId]) && !mids[it.mapId] ? it.mapId : mapIdNew(mids);
         mids[mid] = 1;
         return Object.assign({}, it, { mapId: mid });
       });
@@ -15977,6 +16003,33 @@
     };
     return send(items2);
   }
+  function ghIds() {
+    var o = {};
+    if (plc) plc.rows.forEach(function(r) {
+      if (r.kind === "folder") o[r.id] = 1;
+    });
+    (V.siteList || []).concat(V.publicVersions || []).forEach(function(m) {
+      if (m.mapId) o[m.mapId] = 1;
+    });
+    (V.maps || []).forEach(function(m) {
+      var r = m.mine && mine[m.id];
+      if (m.mapId && (!r || r.site)) o[m.mapId] = 1;
+    });
+    Object.keys(idGiven || {}).forEach(function(k) {
+      o[idGiven[k].id] = 1;
+    });
+    return o;
+  }
+  function idSaid(was, n, stored) {
+    if (!was || !n.mapId || was === n.mapId) return stored;
+    warn(n.title + " has a new ID, " + n.mapId + ": " + was + " is taken on this site.");
+    var shown2 = V.current && V.current.id === n.id || location.hash.slice(1).toLowerCase() === was;
+    return stored.then(function(x) {
+      V.refreshMine();
+      if (shown2) V.go(n.id);
+      return x;
+    });
+  }
   function toSite(title, ext2, text, group, order, after2, web) {
     return toSiteMany([{ title, ext: ext2, text, group, order, after: after2, web }]).then(function(a) {
       if (a[0].err) throw a[0].err;
@@ -15996,7 +16049,7 @@
       return V.draftDo("readonly", function(st) {
         return st.get(id);
       }, "mine").then(function(stored) {
-        if (stored && stored.site && mine[id] && !mine[id].site) mine[id] = Object.assign({}, mine[id], ["site", "path", "sha", "saved", "siteTitle"].reduce(function(o, k) {
+        if (stored && stored.site && mine[id] && !mine[id].site) mine[id] = Object.assign({}, mine[id], ["site", "path", "sha", "saved", "siteTitle", "mapId"].reduce(function(o, k) {
           o[k] = stored[k];
           return o;
         }, {}));
@@ -16005,9 +16058,11 @@
         if (r.site) return r;
         var ext2 = siteExt(r.text), title = r.title.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, "");
         if (!ext2) throw new Error(siteWhy(r.text));
-        return toSite(title, ext2, r.text, r.group || "", siteOrder(r.group || "")).then(function(s) {
+        return toSiteMany([{ title, ext: ext2, text: r.text, group: r.group || "", order: siteOrder(r.group || ""), mapId: r.mapId }]).then(function(a) {
+          if (a[0].err) throw a[0].err;
+          var s = a[0];
           if (!mine[id]) return null;
-          var n = onSite(Object.assign({}, mine[id]), s, title);
+          var n = onSite(Object.assign({}, mine[id]), s, title), was = r.mapId;
           if (n.hidden) siteBin(s.id, true).catch(function() {
           });
           if (n.title !== title) {
@@ -16016,7 +16071,7 @@
               delete renamed[s.id];
             });
           }
-          return minePut(n).then(function() {
+          return idSaid(was, n, minePut(n)).then(function() {
             return n;
           });
         });
@@ -16919,11 +16974,11 @@
   }
   function putBack(k, r, fr, t) {
     var ext2 = siteExt(t) || (/\.[^./]+$/.exec(fr.path) || [""])[0];
-    return toSiteMany([{ title: r.title, ext: ext2, text: t, group: r.group || "", order: siteOrder(r.group || ""), mapId: fr.mapId }]).then(function(a) {
+    return toSiteMany([{ title: r.title, ext: ext2, text: t, group: r.group || "", order: siteOrder(r.group || ""), mapId: fr.mapId, ownId: true }]).then(function(a) {
       if (a[0].err) throw a[0].err;
       var n = onSite(Object.assign({}, r), a[0], r.title);
       delete n.from;
-      return minePut(n);
+      return idSaid(fr.mapId, n, minePut(n));
     });
   }
   var BIN_KEY;
@@ -19075,13 +19130,13 @@
     return fwd;
   }
   function listMade(run) {
-    var ks = [], at2 = location.hash.slice(1);
+    var ks = [], at2 = V.current ? V.current.id : location.hash.slice(1);
     var e = {
       undo: function() {
         return fwd.then(function() {
           var on1 = ks.some(function(k) {
             var c = listCur(k.id, k.site);
-            return c && c.id === location.hash.slice(1);
+            return c && V.current && c.id === V.current.id;
           });
           return Promise.resolve(binKeys(ks)).then(function() {
             if (on1 && at2 && V.byId[at2] && !V.byId[at2].binned) V.go(at2);

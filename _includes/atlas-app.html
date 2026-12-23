@@ -2439,6 +2439,7 @@ page, so its styles keep the base they were made on).
   // i and l as 1, o as 0); a .N after it is kept as ver: an ID has no versions, so no map is opened by it and the line
   // under the title says so (a link with .N accepted now could name another state once versions exist); null where it
   // is not one
+  function mineHere() { try { return !!localStorage.getItem('atlas-mine'); } catch (e) { return false; } }   // this browser keeps maps of the reader's own (own.js mineFlag)
   function idAddr(h) {
     var x = /^([0-9A-Za-z]{6,})(?:\.([0-9]+))?$/.exec(h || '');
     if (!x || !MAP_IDS) return null;
@@ -5981,7 +5982,7 @@ page, so its styles keep the base they were made on).
   function named(h) {
     if (!h) return null;
     var m = (spacesFlow() && siteVers[h]) || byId[akaOf[h]] || byId[h] || null;
-    if (m && MAP_IDS && m.mapId) m = null;
+    if (m && MAP_IDS && m.mapId && !/^mine-/.test(h)) m = null;   // a map of this browser by its list id, its address before it had an ID: still read, the address then its ID (route)
     return m || byId[arrived[h]] || null;
   }
   function route(e) {
@@ -6013,7 +6014,7 @@ page, so its styles keep the base they were made on).
     // a reader's own map named in the address after a reload (own.js's ids start mine-): their maps are read first, never
     // the first map shown for a moment meanwhile; the editor may start only once the style is in, after
     // the list, so the address decides; at most 3 s (no editor on this page, or it failed), then the first map
-    if (/^mine-/.test(h0) && !nm0 && !ownIn) {
+    if ((/^mine-/.test(h0) || (ia && !byIdA && mineHere())) && !nm0 && !ownIn) {   // by its list id, or by its ID when this browser keeps maps of its own
       if (editorAfter === 'wait') editorLoad(true);   // the reader's maps come through the editor: no first view to wait for
       if (!ownWait) ownWait = setTimeout(function () { ownIn = true; if (!chosen) route(); }, 3000);
       return buildList(document.getElementById('m2-search').value);

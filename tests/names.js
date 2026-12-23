@@ -13,6 +13,7 @@
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first)
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
+var shownId = require('./lib/shown-id.js');   // the map shown, as its list id
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), SL = require('./lib/site-list.js'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -59,7 +60,7 @@ function viewerHunks() {
     await page.click(sel, { button: 'right' }); await settle(page, 300);
     await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 1500);
   };
-  var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
+  var hash = function () { return shownId(page); };   // a map of this browser by its list id (its address is its ID)
   var row = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { var n = x.querySelector('.m2-name'), f = x.querySelector('.m2-fx'); return [n ? n.textContent : '', f ? '.' + f.textContent : '', x.dataset.group]; }).catch(function () { return null; }); };
   var toList = async function () { await page.keyboard.press('Escape'); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800); if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="edit"]').catch(function () {}); await settle(page, 800); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800); } await list(); };
   await page.goto(await mapAddr.url(base + '#test-acly-graphml'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
