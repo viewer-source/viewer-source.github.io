@@ -21,6 +21,8 @@
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   function reEscape(s) { return String(s).replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&'); }
   function DP(opt) { return (opt && opt.DOMParser) || root.DOMParser; }
+  // a CellDesigner text parsed (cdrender.parse: the notes' XHTML titles renamed first), as it is where a page's cdrender is older
+  function parsed(t, opt) { return cdr.parse ? cdr.parse(t, DP(opt)) : new (DP(opt))().parseFromString(t, 'application/xml'); }
   // a reaction's id: one with a metaid and no id (SBML requires one) is read by its metaid, as the converter reads it;
   // rxOpen finds its start tag in the text by either
   function rxid(rx) { return get(rx, 'id') || get(rx, 'metaid'); }
@@ -980,7 +982,7 @@
     return why;
   }
   function draw(t, gtext, opt) {
-    var p = place(t, gtext, opt), c = p[0], sh = p[1], doc = new (DP(opt))().parseFromString(c, 'application/xml');   // the new text parsed once, for the drawing and the GraphML
+    var p = place(t, gtext, opt), c = p[0], sh = p[1], doc = parsed(c, opt);   // the new text parsed once, for the drawing and the GraphML
     var svg = cdr.render(doc, { classes: true, groups: true, DOMParser: DP(opt), glyph: opt && opt.glyph });   // glyph: MINERVA's pictures (cdrender)
     if (sh[0] !== 0 || sh[1] !== 0) {
       svg = svg.replace('<g transform="translate(0,0)">', '<g transform="translate(' + repr(sh[0]) + ',' + repr(sh[1]) + ')"><g transform="translate(' + repr(-sh[0]) + ',' + repr(-sh[1]) + ')">');
@@ -1005,7 +1007,7 @@
     findall(d.model, 's:listOfReactions/s:reaction').forEach(function (rx) { olds[rxid(rx)] = lines(d, rx); });
     var open = /<sbml\b[^>]*>/.exec(t)[0];
     var first = function (x) {   // a reaction's text as an element, read in the map's namespaces
-      var doc = new (DP(opt))().parseFromString(open + x + '</sbml>', 'application/xml');
+      var doc = parsed(open + x + '</sbml>', opt);
       for (var c = doc.documentElement.firstChild; c; c = c.nextSibling) if (c.nodeType === 1) return c;
       return null;
     };

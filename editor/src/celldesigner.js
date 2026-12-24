@@ -136,7 +136,7 @@ import { cdBreaks, cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCh
     function shownId() { return V.chosen ? V.chosen.id : null; }
     function cdDoc(t, id) {
       if (cdDocNow && cdDocNow.t === t) return cdDocNow.doc;
-      var doc = new DOMParser().parseFromString(t, 'application/xml');
+      var doc = window.cdrender && window.cdrender.parse ? window.cdrender.parse(t) : new DOMParser().parseFromString(t, 'application/xml');   // cdrender.parse: the notes' titles, a minute a parse in Chromium on Recon2
       if (id !== false) cdDocKeep(t, doc, id === undefined ? shownId() : id);
       return doc;
     }

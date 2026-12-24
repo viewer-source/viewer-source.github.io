@@ -15,6 +15,12 @@
   'use strict';
   var VERSION = 'aaeeefb';   // the converter's commit this reader last took a change from
   var SR = typeof module === 'object' && module.exports ? require('./sbgnml_read.js') : root.sbgnml_read;
+  // the text parsed through cdrender.parse where it is loaded (the notes' XHTML titles renamed: Chromium walks the
+  // document at each one, a minute on Recon2), else as it is; the document is only read here
+  function xmlDoc(t, opt) {
+    var C = typeof module === 'object' && module.exports ? require('./cdrender.js') : root.cdrender, DP = (opt && opt.DOMParser) || root.DOMParser;
+    return C && C.parse ? C.parse(t, DP) : new DP().parseFromString(t, 'application/xml');
+  }
   var P = SR.parts, colour = P.colour, urn = P.urn, keptLinks = P.keptLinks, pyFloat = P.pyFloat;
   var RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#', XMLNS = 'http://www.w3.org/2000/xmlns/';
   var BQ = { 'http://biomodels.net/biology-qualifiers/': 'bqbiol', 'http://biomodels.net/model-qualifiers/': 'bqmodel' };
@@ -290,7 +296,7 @@
   }
 
   function read(text, opt) {
-    var doc = new ((opt && opt.DOMParser) || root.DOMParser)().parseFromString(text.replace(/^﻿/, ''), 'application/xml'), msgs = [];
+    var doc = xmlDoc(text.replace(/^﻿/, ''), opt), msgs = [];
     var rootEl = doc.documentElement;
     if (!rootEl || doc.getElementsByTagName('parsererror').length) throw new Error('not an XML file');
     var say = function (kind, t) { msgs.push([kind, t]); };

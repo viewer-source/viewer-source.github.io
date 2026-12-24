@@ -13,6 +13,12 @@
   var NODE = typeof module === 'object' && module.exports;
   var FL = NODE ? require('../layout/first_layout.js') : root.first_layout;
   var LAY = NODE ? require('../layout/layout.js') : root.layout;
+  // the text parsed through cdrender.parse where it is loaded (the notes' XHTML titles renamed: Chromium walks the
+  // document at each one, a minute on Recon2), else as it is; the document is only read here
+  function xmlDoc(t, opt) {
+    var C = typeof module === 'object' && module.exports ? require('./cdrender.js') : root.cdrender, DP = (opt && opt.DOMParser) || root.DOMParser;
+    return C && C.parse ? C.parse(t, DP) : new DP().parseFromString(t, 'application/xml');
+  }
   var L3 = 'http://www.sbml.org/sbml/level3/version1/layout/version1', L2 = 'http://projects.eml.org/bcb/sbml/level2';
   var MAX = 800;   // species and reactions: a first layout of more would hold the page too long (Stanford 2013's 580, with its copies of common molecules: 4 s)
   var SIMPLE = { '0000247': 1, '0000327': 1, '0000299': 1, '0000298': 1 };   // simple chemicals: a smaller box
@@ -46,7 +52,7 @@
     return simple ? { w: Math.max(40, Math.min(240, Math.round(6.5 * n + 18))), h: 26 } : { w: Math.max(60, Math.min(320, Math.round(7 * n + 22))), h: 34 };
   }
   function model(text, opt) {
-    var doc = new ((opt && opt.DOMParser) || root.DOMParser)().parseFromString(text.replace(/^﻿/, ''), 'application/xml');
+    var doc = xmlDoc(text.replace(/^﻿/, ''), opt);
     var sb = doc.documentElement, m = sb ? kid(sb, 'model') : null;
     if (!m) throw new Error('no model in this SBML file');
     var out = { level: +(attr(sb, 'level') || 3), species: [], reactions: [], influences: [], compartments: [], ids: {} };

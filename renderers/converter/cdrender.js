@@ -303,10 +303,19 @@
   }
   function isdigit(s) { return /^[0-9]+$/.test(s); }
 
+  // a CellDesigner text parsed: its notes' XHTML <title> elements renamed first, the text's length kept (<_itle>).
+  // Chromium updates the document's title at every XHTML title it inserts, a walk of the document each time, so a map
+  // with a note on every species took a minute a parse (Recon2: 9,363 notes, 71 s, 1.7 s renamed). No reader reads a
+  // note's title, and the document is only read (the writers write the text, never the document)
+  function parse(src, DP) {
+    var t = src.indexOf('http://www.w3.org/1999/xhtml') >= 0 ? src.replace(/<(\/?)((?:x?html:)?)title(?=[\s\/>])/g, '<$1$2_itle') : src;
+    return new (DP || root.DOMParser)().parseFromString(t, 'application/xml');
+  }
+
   function Drawing(src, opt) {
     opt = opt || {};
     this.CLASSES = !!opt.classes; this.GROUPS = !!opt.groups; this.log = opt.log || function () {};
-    var doc = typeof src === 'string' ? new (opt.DOMParser || root.DOMParser)().parseFromString(src, 'application/xml') : src;
+    var doc = typeof src === 'string' ? parse(src, opt.DOMParser) : src;
     var r = doc.documentElement, self = this;
     var model = find(r, 's:model'), ext = find(model, 's:annotation/cd:extension'), md = find(ext, 'cd:modelDisplay');
     this.W = F(get(md, 'sizeX')); this.H = F(get(md, 'sizeY'));
@@ -1020,7 +1029,7 @@
   }
   function stamp(svg) { return svg.indexOf('<svg data-drawn="') >= 0 ? svg : svg.replace('<svg ', '<svg data-drawn="' + version() + '" '); }
   function drawnBy(svg) { var m = / data-drawn="([^"]*)"/.exec(String(svg || '').slice(0, 400)); return m ? m[1] : null; }
-  var api = { version: version, stamp: stamp, drawnBy: drawnBy, render: render, renderHits: renderHits, elements: elements, one: one, Drawing: Drawing, py: py, xml: xml, FT_KEY: FT_KEY, SQUARE: SQUARE, ANCHOR: ANCHOR, fromFrame: fromFrame, toFrame: toFrame,
+  var api = { version: version, parse: parse, stamp: stamp, drawnBy: drawnBy, render: render, renderHits: renderHits, elements: elements, one: one, Drawing: Drawing, py: py, xml: xml, FT_KEY: FT_KEY, SQUARE: SQUARE, ANCHOR: ANCHOR, fromFrame: fromFrame, toFrame: toFrame,
     editPoints: editPoints, unit: unit, onBorder: onBorder, width: width, target: target, plainName: plainName, NAME: NAME, SUB: SUB, SUP: SUP, GATE: GATE, SYMBOL: SYMBOL, ROLE: ROLE, anchorAt: anchorAt, portClass: portClass, kindOf: kindOf, ionBox: ionBox, PROTEIN_TYPES: PROTEIN_TYPES, frontBox: frontBox, compartmentShape: compartmentShape, nameLeft: nameLeft, NAME_PLACES: NAME_PLACES, namePoint: namePoint, namePlaceOf: namePlaceOf };   // GATE: the editor's palette checks its signs against it   // NAME: cd_make.js writes names
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.cdrender = api;
 

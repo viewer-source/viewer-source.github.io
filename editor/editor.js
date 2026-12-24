@@ -5294,7 +5294,7 @@
   }
   function cdDoc(t, id) {
     if (cdDocNow && cdDocNow.t === t) return cdDocNow.doc;
-    var doc2 = new DOMParser().parseFromString(t, "application/xml");
+    var doc2 = window.cdrender && window.cdrender.parse ? window.cdrender.parse(t) : new DOMParser().parseFromString(t, "application/xml");
     if (id !== false) cdDocKeep(t, doc2, id === void 0 ? shownId() : id);
     return doc2;
   }
