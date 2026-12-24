@@ -2476,14 +2476,35 @@ page, so its styles keep the base they were made on).
       .then(function (o) { return (MOVED = o && typeof o === 'object' ? o : {}); }, function () { return (MOVED = {}); });
     return movedAsk;
   }
+  // With it atlas-data/gone.json, the IDs of maps deleted forever ({ID: date, '' where none is kept}), read in the same
+  // moment (loadLists): an address that names one, or an old ID moved to one, says the map was deleted (goneOf, idLine)
+  var GONE = null, goneAsk = null;
+  function loadLists() {
+    if (!goneAsk) goneAsk = fetch(CLOSED_BASE.slice(0, CLOSED_BASE.length - CLOSED.length - 1) + 'atlas-data/gone.json').then(function (r) { return r.ok ? r.json() : {}; })   // the site's base, as relative_url gives it
+      .then(function (o) { return (GONE = o && typeof o === 'object' ? o : {}); }, function () { return (GONE = {}); });
+    return Promise.all([loadMoved(), goneAsk]);
+  }
+  function dayWords(d) {   // a day written year-month-day, in words (day, month's name, year); anything else as it is
+    var x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || '');
+    return x ? new Date(Date.UTC(+x[1], x[2] - 1, +x[3])).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : d;
+  }
+  function isGone(id) { return !!id && !!GONE && Object.prototype.hasOwnProperty.call(GONE, id); }
+  // an address whose ID is of a map deleted forever, or an old ID moved to one: {id: the ID to say (the site's form of a
+  // gone ID, an old ID as typed), date}; null otherwise, and while the lists are not read
+  function goneOf(h) {
+    if (!MOVED || !GONE || !MAP_IDS || !/^[0-9A-Za-z]{6,}$/.test(h || '')) return null;
+    var lo = h.toLowerCase(), ia = idAddr(h), k = isGone(lo) ? lo : ia && isGone(ia.id) ? ia.id : null, say = k;
+    if (!k) { k = MOVED[lo] || (ia && MOVED[ia.id]) || null; say = h; }
+    return isGone(k) ? { id: say, date: GONE[k] || '' } : null;
+  }
   // the ID an address moved to, as written in the list (the old ID as typed, small letters; then as idAddr reads it, i
   // and l as 1, o as 0); 'wait' while the list is being read (the address routed as it is meanwhile); null when the address names a map or folder, or no ID
   function movedAddr(h) {
     if (!MAP_IDS || !/^[0-9A-Za-z]{6,}$/.test(h || '')) return null;
     var lo = h.toLowerCase(), ia = idAddr(h);
-    if (MOVED) return MOVED[lo] || (ia && MOVED[ia.id]) || null;
+    if (MOVED && GONE) { var to = MOVED[lo] || (ia && MOVED[ia.id]) || null; return isGone(to) ? null : to; }   // moved to a map deleted forever: the address kept as typed, said deleted (goneOf)
     if (named(h) || (ia && byId[idTo(ia.id)]) || folderOf(h) !== null) return null;
-    loadMoved().then(function () { if (movedAddr(location.hash.slice(1))) route(); });   // routed again once the list is in, when the ID moved
+    loadLists().then(function () { var h1 = location.hash.slice(1); if (movedAddr(h1) || goneOf(h1)) route(); });   // routed again once the lists are in, when the ID moved or its map is gone
     return 'wait';
   }
   function setFormats(off) {   // File extensions ticked or not, kept in the browser
@@ -5961,9 +5982,11 @@ page, so its styles keep the base they were made on).
     var p = document.getElementById('m2-mapid'), a = idAsked && idAsked.at === m.id ? idAsked : null;
     p.innerHTML = ''; p.hidden = true;
     var nm = nameMiss && nameMiss.at === m.id ? nameMiss.name : null, fmiss = folderMiss && folderMiss.at === m.id ? folderMiss.name : null;
+    var gn = goneAsked && goneAsked.at === m.id ? goneAsked : null;
     if (!MAP_IDS && !nm && !fmiss) return;
     var tc = getComputedStyle(document.getElementById('m2-title')); p.style.paddingLeft = tc.paddingLeft; p.style.paddingRight = tc.paddingRight;   // under the title's first letter, whatever padding the style gives it
     if (fmiss !== null) { p.textContent = fmiss ? 'No folder named ' + fmiss + '.' : 'No folder named.'; p.hidden = false; return; }
+    if (gn) { p.textContent = 'Map ' + gn.id + ' was deleted' + (gn.date ? ' on ' + dayWords(gn.date) : '') + '.'; p.hidden = false; return; }   // a map deleted forever: said as gone, signed in or out, never as an ID mistyped
     if (nm) { var nmd = nm; try { nmd = decodeURIComponent(nm); } catch (er) {} p.textContent = 'No map named ' + nmd + '.'; p.hidden = false; return; }
     if (a && !a.found) { p.textContent = a.ver ? 'No version ' + a.ver + ' of ID ' + a.id + ': an ID has no versions.' : (editor && editor.hasToken() ? 'No map with ID ' : 'No public map with ID ') + a.id + '.'; p.hidden = false; return; }
     if (!m.mapId) return;
@@ -6115,8 +6138,10 @@ page, so its styles keep the base they were made on).
       if (!privWait) privWait = setTimeout(function () { privIn = true; if (!chosen) route(); }, 10000);
       return buildList(document.getElementById('m2-search').value);
     }
-    idAsked = ia && (byIdA === m || !byIdA && /^[0-9A-Za-z]{6,}$/.test(ia.typed) && !nm0) ? Object.assign({ found: byIdA === m, at: m.id }, ia) : null;   // said under the title: an ID no map has
-    nameMiss = h0 && !idAsked && !byIdA && !nm0 ? { name: h0, at: m.id } : null;   // an address no map has (on a site of short IDs, also a name of a map with an ID): the map shown instead, said under its title
+    var gn0 = !nm0 && !byIdA && h0 ? goneOf(h0) : null;   // an ID of a map deleted forever, or an old one moved to it
+    goneAsked = gn0 ? Object.assign({ at: m.id }, gn0) : null;
+    idAsked = !gn0 && ia && (byIdA === m || !byIdA && /^[0-9A-Za-z]{6,}$/.test(ia.typed) && !nm0) ? Object.assign({ found: byIdA === m, at: m.id }, ia) : null;   // said under the title: an ID no map has
+    nameMiss = h0 && !gn0 && !idAsked && !byIdA && !nm0 ? { name: h0, at: m.id } : null;   // an address no map has (on a site of short IDs, also a name of a map with an ID): the map shown instead, said under its title
     if (byIdA === m && addr(m.id) !== h0) location.replace('#' + addr(m.id));   // the ID as the site writes it (small letters, no .N)
     else if (m === nm0 && MAP_IDS && m.mapId && addr(m.id) !== h0) location.replace('#' + addr(m.id));   // a map of this browser the site now lists (arrived): its ID
     if (e && e.type === 'hashchange' && m === chosen) { if (current === m) idLine(m); return; } // already routed by go() or an arrow key (the line under the title for the address now)
@@ -6157,7 +6182,7 @@ page, so its styles keep the base they were made on).
     for (var d in byId) if (byId[d].mapId === i) return d;   // a map in Deleted, clicked there or kept on screen when deleted: its ID opens it (a map not deleted with that ID first)
     return undefined;
   }
-  var siteList = null, privWait = null, akaOf = {}, idOf = {}, ghOf = {}, publicVersions = [], idAsked = null, nameMiss = null;   // idOf: short ID -> map id; idAsked: the ID address the map shown was opened by
+  var siteList = null, privWait = null, akaOf = {}, idOf = {}, ghOf = {}, publicVersions = [], idAsked = null, nameMiss = null, goneAsked = null;   // idOf: short ID -> map id; idAsked: the ID address the map shown was opened by
   // the data repository's maps the editor read for the site's owner where the build draws only the published maps
   // (_config.yml without publish: all; editor/src/own.js privRead): maps of the site to the owner, beside the built ones
   // privIn: the private maps in (or none to wait for), so the list's records of them are pruned only once they are known

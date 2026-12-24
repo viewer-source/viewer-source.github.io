@@ -183,6 +183,7 @@ make-check-files.js	6	-	{out}
 map-address.js	7	2	
 map-choices.js	8	-	--data={data}
 map-full-height.js	9	-	
+map-ids-gone.js	5	-	
 map-ids-moved.js	2	-	
 map-ids-one-commit.js	4	-	
 map-ids-rows.js	3	-	

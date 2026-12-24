@@ -643,6 +643,28 @@ def moved():
     print('map-ids/moved.tsv: %d old ID(s) published' % len(out))
 
 
+def gone():
+    # the IDs of maps deleted forever (book/map-ids-book/review.md, point 4: a tombstone, as DataCite keeps one for an
+    # identifier withdrawn): places.tsv's rows with deleted forever whose ID no other row holds, published as
+    # atlas-data/gone.json ({ID: date}), which the page reads beside moved.json, only for an address whose ID no map or
+    # folder has, to say the map was deleted. An old ID of moved.tsv that points at one is looked up by its target, so
+    # nothing of moved.tsv is repeated here. No titles: a deleted map's title may be private. The date where the row
+    # keeps one (deleted forever on <date>), else '' (the deletion's date is not in the row, and the build reads no history)
+    got = places()
+    if not got or got.get('form') != 'id':
+        return
+    ms = [r for r in got.get('rows', []) if r['kind'] == 'map' and r.get('mapId')]
+    held = {r['mapId'] for r in ms if not str(r.get('deleted') or '').startswith('forever')}
+    out = {}
+    for r in ms:
+        d = str(r.get('deleted') or '')
+        if d.startswith('forever') and r['mapId'] not in held:
+            x = re.search(r'\d{4}-\d{2}-\d{2}', d)
+            out[r['mapId']] = max(out.get(r['mapId'], ''), x.group(0) if x else '')
+    json.dump(out, open(os.path.join(ROOT, 'atlas-data', 'gone.json'), 'w', encoding='utf-8'), separators=(',', ':'), sort_keys=True)
+    print('places.tsv: %d map ID(s) deleted forever published' % len(out))
+
+
 def by_tab(rows):
     # the map rows, the website's first, so a map with a row in both tabs reads as its github one in a dict made of them
     return sorted((r for r in rows if r['kind'] == 'map'), key=lambda r: r['space'] == 'github')
@@ -1082,6 +1104,7 @@ def main():
     search, sids = [], set()
     places()   # read first: a table that refuses the build stops it before any drawing
     moved()   # the old IDs, refused before any drawing too
+    gone()   # the IDs of maps deleted forever, said as deleted by the page
     data = publish_all()
     if not data:
         print('note: publish: all is not in _config.yml, so only the published maps and the group Tests are drawn')
