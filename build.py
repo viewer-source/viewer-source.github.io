@@ -706,6 +706,9 @@ def place_all(data):
         else:
             at = len(seq) - 1
         seq.insert(at + 1, eid)
+    stage = [eid for eid in left if eid.startswith('sbml-stage')] if got.get('form') == 'id' and space == 'website' else []
+    if stage:   # the groups First layout, stage 0 to 4 have their rows and IDs like every map: one without is refused
+        raise SystemExit('places.tsv: %d map(s) of the groups First layout, stage 0 to 4 with no row in website, refused (tools/map-ids/stage_rows.py in the working repository gives them theirs)' % len(stage))
     if left:
         print('warning: %d map(s) not in places.tsv (%s), each shown at its folder\'s end' % (len(left), space))
     for k, eid in enumerate(seq):
