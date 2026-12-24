@@ -5525,10 +5525,31 @@
       return !out[r];
     })) return false;
     dropCopies();
-    list3.forEach(function(rid) {
-      var f = out[rid], ids = Object.keys(gE).filter(function(id) {
-        return id.indexOf(rid + "|") === 0;
+    var idsOf = /* @__PURE__ */ new Map(), giOf = /* @__PURE__ */ new Map(), docs = null;
+    Object.keys(gE).forEach(function(id) {
+      for (var p = id.indexOf("|"); p > 0; p = id.indexOf("|", p + 1)) {
+        var r = id.slice(0, p);
+        if (rids.has(r)) {
+          if (!idsOf.has(r)) idsOf.set(r, []);
+          idsOf.get(r).push(id);
+        }
+      }
+    });
+    nodes2.forEach(function(n, i) {
+      var m = /^(.*)\|proc$/.exec(n.id);
+      if (m && rids.has(m[1]) && !giOf.has(m[1])) giOf.set(m[1], i);
+    });
+    var all = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">' + list3.map(function(rid) {
+      return "<g><g>" + out[rid].halo + "</g><g>" + out[rid].lines + "</g></g>";
+    }).join("") + "</svg>", "image/svg+xml").documentElement;
+    var kids = function(x) {
+      return Array.prototype.filter.call(x.childNodes, function(c) {
+        return c.nodeType === 1;
       });
+    };
+    if (all.namespaceURI === "http://www.w3.org/2000/svg" && kids(all).length === list3.length) docs = kids(all);
+    list3.forEach(function(rid, ri) {
+      var f = out[rid], ids = idsOf.get(rid) || [];
       if (!ids.length) return;
       var ref = gE[ids[0]], hRef = ref[0], lRef = ref[ref.length - 1], pg = gN[rid + "|proc"];
       ids.forEach(function(id) {
@@ -5537,10 +5558,8 @@
         });
       });
       if (pg) pg.style.display = "none";
-      var doc2 = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg"><g>' + f.halo + "</g><g>" + f.lines + "</g></svg>", "image/svg+xml").documentElement;
-      var parts = Array.prototype.filter.call(doc2.childNodes, function(c) {
-        return c.nodeType === 1;
-      });
+      var doc2 = docs ? docs[ri] : new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg"><g>' + f.halo + "</g><g>" + f.lines + "</g></svg>", "image/svg+xml").documentElement;
+      var parts = kids(doc2);
       [[parts[0], hRef, 0], [parts[1], lRef, 1]].forEach(function(q) {
         Array.prototype.filter.call(q[0].childNodes, function(c) {
           return c.nodeType === 1;
@@ -5554,9 +5573,7 @@
           shared.copies.push([el, orig, id && byE[id] != null ? byE[id] : null]);
         });
       });
-      var gi = nodes2.findIndex(function(n) {
-        return n.id === rid + "|proc";
-      }), r0 = S.rest(rid);
+      var gi = giOf.has(rid) ? giOf.get(rid) : -1, r0 = S.rest(rid);
       if (gi >= 0 && r0 && f.sq) {
         shared.liveG = shared.liveG || {};
         shared.liveG[gi] = [f.sq[0] - r0[0][0], f.sq[1] - r0[0][1], f.ang - r0[1], r0[2] ? f.len / r0[2] : 1, [r0[0][0] + picOff()[0], r0[0][1] + picOff()[1], r0[1], r0[2]]];
@@ -32818,10 +32835,17 @@
       });
     });
     var L = lit(), hlE = L.e, glyphs = L.g;
+    var copiesOf = null;
     var blueG = function(g) {
-      var cs = shared.copies.filter(function(c2) {
-        return c2[1] === g;
-      });
+      if (!copiesOf) {
+        copiesOf = /* @__PURE__ */ new Map();
+        shared.copies.forEach(function(c2) {
+          var l = copiesOf.get(c2[1]);
+          if (l) l.push(c2);
+          else copiesOf.set(c2[1], [c2]);
+        });
+      }
+      var cs = copiesOf.get(g) || [];
       if (cs.length) cs.forEach(function(c2) {
         if (c2[0].classList) c2[0].classList.add("m2-ed-blue");
       });

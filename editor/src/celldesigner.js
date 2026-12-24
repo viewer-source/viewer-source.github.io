@@ -299,14 +299,27 @@ import { cdBreaks, cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCh
       var list = Array.from(rids), out = S.frame(boxes, bends, paths, list, ends);
       if (list.some(function (r) { return !out[r]; })) return false;
       dropCopies();
-      list.forEach(function (rid) {
-        var f = out[rid], ids = Object.keys(gE).filter(function (id) { return id.indexOf(rid + '|') === 0; });
+      // each reaction's groups, the glyph's index and the drawn copies read once for all of them, never per reaction
+      // (a select-all moves every reaction: 5,535 on Recon2, where a scan of gE and nodes2 per reaction froze the page)
+      var idsOf = new Map(), giOf = new Map(), docs = null;
+      Object.keys(gE).forEach(function (id) {   // in gE's order, as the filter by prefix kept it
+        for (var p = id.indexOf('|'); p > 0; p = id.indexOf('|', p + 1)) {
+          var r = id.slice(0, p);
+          if (rids.has(r)) { if (!idsOf.has(r)) idsOf.set(r, []); idsOf.get(r).push(id); }
+        }
+      });
+      nodes2.forEach(function (n, i) { var m = /^(.*)\|proc$/.exec(n.id); if (m && rids.has(m[1]) && !giOf.has(m[1])) giOf.set(m[1], i); });
+      var all = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">' + list.map(function (rid) { return '<g><g>' + out[rid].halo + '</g><g>' + out[rid].lines + '</g></g>'; }).join('') + '</svg>', 'image/svg+xml').documentElement;
+      var kids = function (x) { return Array.prototype.filter.call(x.childNodes, function (c) { return c.nodeType === 1; }); };
+      if (all.namespaceURI === 'http://www.w3.org/2000/svg' && kids(all).length === list.length) docs = kids(all);   // else (a reaction's text not well formed) each parsed alone, as before
+      list.forEach(function (rid, ri) {
+        var f = out[rid], ids = idsOf.get(rid) || [];
         if (!ids.length) return;
         var ref = gE[ids[0]], hRef = ref[0], lRef = ref[ref.length - 1], pg = gN[rid + '|proc'];
         ids.forEach(function (id) { gE[id].forEach(function (g) { g.style.display = 'none'; }); });
         if (pg) pg.style.display = 'none';
-        var doc = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg"><g>' + f.halo + '</g><g>' + f.lines + '</g></svg>', 'image/svg+xml').documentElement;
-        var parts = Array.prototype.filter.call(doc.childNodes, function (c) { return c.nodeType === 1; });
+        var doc = docs ? docs[ri] : new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg"><g>' + f.halo + '</g><g>' + f.lines + '</g></svg>', 'image/svg+xml').documentElement;
+        var parts = kids(doc);
         [[parts[0], hRef, 0], [parts[1], lRef, 1]].forEach(function (q) {
           Array.prototype.filter.call(q[0].childNodes, function (c) { return c.nodeType === 1; }).forEach(function (c) {
             var el = document.importNode(c, true), id = el.getAttribute('data-e'), pn = el.getAttribute('data-n');
@@ -317,7 +330,7 @@ import { cdBreaks, cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCh
           });
         });
         // the glyph where it is drawn now (selection, guides, the ends of the lines at it)
-        var gi = nodes2.findIndex(function (n) { return n.id === rid + '|proc'; }), r0 = S.rest(rid);
+        var gi = giOf.has(rid) ? giOf.get(rid) : -1, r0 = S.rest(rid);
         if (gi >= 0 && r0 && f.sq) {
           shared.liveG = shared.liveG || {};
           shared.liveG[gi] = [f.sq[0] - r0[0][0], f.sq[1] - r0[0][1], f.ang - r0[1], r0[2] ? f.len / r0[2] : 1, [r0[0][0] + picOff()[0], r0[0][1] + picOff()[1], r0[1], r0[2]]];   // the rest place in the editor's frame, as glyphFollow's

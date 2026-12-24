@@ -3492,8 +3492,12 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
       // (no blue band under the line): its
       // own group (a CellDesigner line's, not its white halo's), or the copy following a move; a glyph lit the same.
       // Before the editor's drawing is in the page, a thin blue line over the map
+      // the copies by their original, read once per paint (a select-all on Recon2 lights 5,535 reactions: a scan of
+      // every copy per lit line froze the page)
+      var copiesOf = null;
       var blueG = function (g) {
-        var cs = shared.copies.filter(function (c) { return c[1] === g; });
+        if (!copiesOf) { copiesOf = new Map(); shared.copies.forEach(function (c) { var l = copiesOf.get(c[1]); if (l) l.push(c); else copiesOf.set(c[1], [c]); }); }
+        var cs = copiesOf.get(g) || [];
         if (cs.length) cs.forEach(function (c) { if (c[0].classList) c[0].classList.add('m2-ed-blue'); }); else g.classList.add('m2-ed-blue');   // a line drawn in more pieces: the pieces after the first stand in as empty comments (drawing.js yLines)
       };
       hlE.forEach(function (k) {
