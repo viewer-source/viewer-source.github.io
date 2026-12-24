@@ -1,0 +1,73 @@
+# Map IDs given on GitHub itself, for a site's data repository (copied once from the viewer's data-repo/.github/ into
+# the data repository's .github/; its README says how). A map file pushed into maps/ with no row in places.tsv, or a
+# row with no ID, gets its row and a new ID of eight characters, in the GitHub folder New maps (made once). The groups
+# the site's build makes from examples/*/sources.tsv get theirs too. It only adds: a row that exists keeps every cell,
+# its ID above all (.github/map-ids/give.py --new-maps). The editor gives the maps it saves their rows and IDs itself;
+# this is the net for every other way a map comes in (an upload on GitHub's website, a push from a clone), with the
+# site's build refusing a map shown with no ID behind it.
+# IDs stay with their maps (.github/map-ids/keep_ids.py): first, on every push that changes places.tsv, maps/,
+# moved.tsv or an example's sources.tsv, the editor's included, places.tsv before the push and after are compared row
+# by row; a map's ID gone, changed or moved to another file with no line in map-ids/moved.tsv stops the run red, naming
+# the row, and nothing is given (a row lost in a merge is put back; give.py gives it its old ID from the history).
+# About 20 seconds, one billed minute, a push. Then the rows are given, for a push that changes maps/ or an example's
+# sources.tsv, except the editor's own (its commit messages say ' in the viewer' or ' on the website'), which skip the
+# step. A map file under the name of a map deleted forever is refused there, naming it. A push's file lists are not in
+# the event here (github.event.commits.*.added is empty), so every push in the paths below runs it. Its own commit
+# starts no run (a push with GITHUB_TOKEN never does).
+# Needs Settings, Actions, General, Workflow permissions: Read and write permissions (or the permissions below allowed).
+name: Map IDs
+on:
+  push:
+    branches: [main]
+    paths: ['maps/**', 'examples/*/sources.tsv', 'places.tsv', 'map-ids/moved.tsv']
+concurrency:
+  group: map-ids
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  give:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the whole history: keep_ids.py reads places.tsv at the push's base, give.py a lost row's old ID
+          sparse-checkout: |
+            maps
+            examples
+            map-ids
+            parked
+            test-maps
+            .github/map-ids
+      - name: IDs stay with their maps
+        # every push, the editor's too: places.tsv before the push and after, row by row (keep_ids.py); refused, naming
+        # the row, when a map's ID went, changed or moved to another file with no line in map-ids/moved.tsv. Nothing is
+        # given then: the row is put back (give.py gives a lost row its old ID back from the history)
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then echo 'no commit before this push: nothing to compare'; exit 0; fi
+          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then echo "::warning::$BEFORE is not in main's history (a forced push?): nothing compared"; exit 0; fi
+          python3 -I .github/map-ids/keep_ids.py . "$BEFORE"
+      - name: Give rows and IDs
+        # not for the editor's own pushes (their messages say ' in the viewer' or ' on the website'): it gives its maps their rows itself
+        if: >-
+          !contains(github.event.head_commit.message, ' in the viewer') &&
+          !contains(github.event.head_commit.message, ' on the website')
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # a push in between: start again from GitHub's main and give again, never a merge of places.tsv
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            out=$(python3 -I .github/map-ids/give.py . --new-maps) || { echo "$out"; exit 1; }
+            echo "$out"
+            if git diff --quiet -- places.tsv; then echo 'every map has its row and ID'; exit 0; fi
+            given=$(echo "$out" | grep ' map-id ' | sed 's/ map-id \([0-9a-z]*\).*/ (\1)/' | paste -sd, - | sed 's/,/, /g')
+            git commit -q -m "Map IDs given on GitHub: $given" -m "$out" -- places.tsv
+            if git push -q origin HEAD:main; then echo "pushed: $given"; exit 0; fi
+            sleep $((i * 5))
+          done
+          echo '::error::places.tsv not pushed after 5 tries'; exit 1
