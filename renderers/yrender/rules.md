@@ -399,6 +399,11 @@ the arrow head at tip, pointing away from prev; returns (svg, how far the line s
   outline drawn inside it (INSET by half its width), so its outer size is the filled head's at every line width; the bar
   5 behind the white triangle's base; the line runs through the bar to the head's base, as SBGN draws it
 - `return bar(0, 5), 0`: t_shape
+- white_delta_double and t_shape_double: ER's absolute stimulation and absolute inhibition (SBGN ER 2.2.3.6 and
+  2.2.3.5), heads no yEd palette has, drawn for the ER look's scenes. The white head twice, the second's tip on the
+  first's base, the line stopping inside the second (23 back); the inhibition bar twice, the second 3 px of white behind
+  the first at every width (its back 3 K plus the bar's width), the line running to the first, kept 3 px off the outline
+  as t_shape (AIR). Sized as PD's stimulation and inhibition heads, so they grow with the line on a map from SBGN-ML
 
 ## At the module level
 
