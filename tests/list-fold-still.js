@@ -31,7 +31,7 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
   var n = (await info(0)).n;
   ok('the list scrolls', await page.evaluate(function () { var b = document.getElementById('m2-list'); return b.scrollHeight > b.clientHeight + 50; }));
   var trial = async function (what, i, scroll) {
-    await page.evaluate(function (s) { var b = document.getElementById('m2-list'); b.scrollTop = s === 'end' ? b.scrollHeight : s === 'mid' ? (b.scrollHeight - b.clientHeight) / 2 : 0; }, scroll);
+    await page.evaluate(function (a) { var b = document.getElementById('m2-list'), h = b.querySelectorAll('.m2-group')[a[1]]; b.scrollTop = a[0] === 'end' ? b.scrollHeight : a[0] === 'mid' ? h.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - b.clientHeight / 2 : 0; }, [scroll, i]);   // mid: the heading in the middle of the box, wherever the list's groups put it
     await settle(page, 200);
     var a = await info(i), moved = [], shut = a.shut;
     for (var k = 0; k < 6; k++) {

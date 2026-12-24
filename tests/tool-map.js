@@ -155,7 +155,7 @@ async function browser(b) {
     return P.page.evaluate(function () {
       return new Promise(function (res) {
         var r = indexedDB.open('atlas-edit-drafts');
-        r.onsuccess = function () { var d = r.result; if (!d.objectStoreNames.contains('mine')) { d.close(); return res([]); } var q = d.transaction('mine').objectStore('mine').getAll(); q.onsuccess = function () { d.close(); res(q.result.filter(function (x) { return x && x.text; }).map(function (x) { return { text: x.text, file: x.file, hidden: !!x.hidden, id: x.id }; })); }; q.onerror = function () { d.close(); res([]); }; };
+        r.onsuccess = function () { var d = r.result; if (!d.objectStoreNames.contains('mine')) { d.close(); return res([]); } var q = d.transaction('mine').objectStore('mine').getAll(); q.onsuccess = function () { d.close(); res(q.result.filter(function (x) { return x && x.text; }).map(function (x) { return { text: x.text, file: x.file, hidden: !!x.hidden, id: x.id, mapId: x.mapId || '' }; })); }; q.onerror = function () { d.close(); res([]); }; };
         r.onerror = function () { res([]); };
       });
     });
@@ -169,7 +169,7 @@ async function browser(b) {
   var gone = after.filter(function (x) { return x.hidden; })[0];
   if (gone) {
     await P.page.evaluate(function (id) { location.hash = '#' + id; }, await mapAddr.hash(P.page, gone.id)); await settle(P.page, 1500);
-    var no2 = await P.page.evaluate(function (id) { return window.m2Tools.forMap().length && location.hash === '#' + id ? window.m2Tools.run('to-sbgn').then(function () { return 'made'; }, function (e) { return e.message; }) : 'not shown'; }, gone.id);
+    var no2 = await P.page.evaluate(function (a) { return window.m2Tools.forMap().length && a.indexOf(location.hash.slice(1)) >= 0 ? window.m2Tools.run('to-sbgn').then(function () { return 'made'; }, function (e) { return e.message; }) : 'not shown'; }, [gone.id, gone.mapId].filter(Boolean));   // a map of this browser is addressed by its ID once shown
     ok('a map in Deleted is no tool\'s source', /in Deleted/.test(no2), no2);
   }
   await P.page.click('#m2-list .m2-map[data-id="' + MAP + '"]').catch(function () {}); await settle(P.page, 1000);

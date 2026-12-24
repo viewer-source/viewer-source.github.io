@@ -32,7 +32,10 @@ ok('the build counts maps with no ID unless map_ids: no', /if not \(config_is\('
   .forEach(function (c) { var got = build(c[1]); ok('build, ' + c[0] + ': IDs ' + c[2], got === c[2], 'got ' + got); });
 fs.rmSync(dir, { recursive: true, force: true });
 // the template says it
-var tpl = fs.readFileSync(path.join(V, '..', 'release', 'template', '_config.yml'), 'utf8');
-ok('the template keeps map_ids: yes and says no goes without', /^map_ids: yes$/m.test(tpl) && /Write no in place of yes to go without/.test(tpl));
+var tplAt = path.join(V, '..', 'release', 'template', '_config.yml');   // the working repository's; a checkout of the release has no template
+if (fs.existsSync(tplAt)) {
+  var tpl = fs.readFileSync(tplAt, 'utf8');
+  ok('the template keeps map_ids: yes and says no goes without', /^map_ids: yes$/m.test(tpl) && /Write no in place of yes to go without/.test(tpl));
+} else console.log('--    the template: not in this checkout, not checked');
 console.log(bad ? bad + ' wrong' : 'all ok');
 process.exit(bad ? 1 : 0);

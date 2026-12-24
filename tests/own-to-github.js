@@ -72,6 +72,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     if (listed) list.unshift({ id: listed.id, title: 'Unnamed map', topic: 'Unnamed map', group: '', kind: 'map', draft: false, tag: '', tab: '', page: '',
       image: '/downloads/test-colour-test.svg', width: 1065, height: 738, scale: 1, annotation: '/atlas-data/test-colour-test.json', v: 'test' + listed.src.slice(0, 6), src: listed.src,
       legend: 'sbgn', colours: true, sbgn: null, editPath: 'maps/' + listed.id + '.sbgn', editBase: null, downloads: [] });
+    var lid = listed && /^map-id: "?([0-9a-z]+)"?$/m.exec(files['maps/' + listed.id + '.md'] || '');   // its page's map-id, as build.py lists it (the ID the map took with it)
+    if (lid) list[0].mapId = lid[1];
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
   });
   var status = function () { return M.status(page); };
@@ -120,6 +122,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('2. and goes on saving there', puts.length > n0 && (f2b.match(/class="macromolecule"/g) || []).length === 2 && !/Not saved/.test(await status()), (await status()));
 
   // 3. the build lists it
+  var lid2 = null;   // its address once the site's map is shown: the ID its page carries (the address is the ID alone)
   listed = { id: 'unnamed-map-2', src: gitSha(f2) };   // a build of the earlier save
   await refresh();
   var names = await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); });
@@ -131,7 +134,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await page.click('.m2-ri[data-win="list"]'); await settle(page, 1500);
   await refresh(); await settle(page, 1500);
   names = await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); });
-  ok('3. editing left, the build of the last save: the site\'s map in its place, shown', names.indexOf(id2) < 0 && names.indexOf('unnamed-map-2') >= 0 && (await hash()) === 'unnamed-map-2', (await hash()) + ' | ' + names.slice(0, 4).join(' '));
+  ok('3. editing left, the build of the last save: the site\'s map in its place, shown', names.indexOf(id2) < 0 && names.indexOf('unnamed-map-2') >= 0 && [(lid2 = /^map-id: "?([0-9a-z]+)"?$/m.exec(files['maps/unnamed-map-2.md'] || '')) ? lid2[1] : '', 'unnamed-map-2'].indexOf(await hash()) >= 0, (await hash()) + ' | ' + names.slice(0, 4).join(' '));
 
   // 4. sending refused, then sent after the next change
   refuseBlobs = true; c0 = commits;

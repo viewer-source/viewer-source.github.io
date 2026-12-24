@@ -10,6 +10,7 @@
 // (public versions) offer no Delete map: tests/spaces.js, 6.
 //   node tests/delete-editing.js [base address] [viewer folder: its editor served in place of the page's]
 var mapAddr = require('./lib/map-id.js');
+var shownId = require('./lib/shown-id.js');   // the map shown, as its list id
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -43,7 +44,7 @@ var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
     var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
     var binned = function () { return page.$$eval('#m2-list .m2-binned', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
     var editing = function () { return page.evaluate(function () { return !!document.querySelector('.m2-editing'); }); };
-    var hash = function () { return page.evaluate(function () { return decodeURIComponent(location.hash.slice(1)).replace(/^[a-z0-9]+\//, ''); }); };
+    var hash = async function () { return decodeURIComponent(await shownId(page)).replace(/^[a-z0-9]+\//, ''); };   // a map of this browser by its list id (its address is its ID)
     var list = async function () { if (!(await page.$('#m2-list:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list', { state: 'visible', timeout: 30000 }); await settle(page, 300); };   // a tab emptied by the deletes holds no map, only Deleted
     var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("' + item + '")'); };
     var mineTab = async function () { var t = await page.$('.m2-space-sw button[data-space="mine"][aria-pressed="false"]'); if (t) { await t.click(); await settle(page, 800); } };

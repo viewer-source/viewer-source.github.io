@@ -7175,7 +7175,7 @@ page, so its styles keep the base they were made on).
       if (wasBin && !editing && chosen && !chosen.binned) { var back = siteVerList.filter(function (s) { return ownerOf(s) === chosen; })[0]; if (back) return go(back.id); }
       var h = location.hash.slice(1);
       if (editing) return buildList(document.getElementById('m2-search').value);
-      if (!chosen) return route();   // nothing shown yet (route waited for the reader's maps): the map asked for, else the first
+      if (!chosen) { route(); if (!chosen) buildList(document.getElementById('m2-search').value); return; }   // nothing shown yet (route waited for the reader's maps): the map asked for, else the first; nothing to show (the tab's last map deleted, the view empty): the list drawn again all the same, so the map is in Deleted
       var hi = idAddr(h), ha = byId[h] ? h : byId[arrived[h]] ? arrived[h] : hi && was && !byId[was] && byId[idTo(hi.id)] ? idTo(hi.id) : null;   // an own map's address after a reload, once the reader's maps are in (or the site's map it became); the map shown gone, its ID in the address: the map that has it now (a copy sent to GitHub, its row read back from there)
       if (ha && (!was || was !== ha)) return route();
       if (held && was === held.site && byId[held.own]) return route();   // a map edited in Website, reloaded: shown as edited once its file is read
