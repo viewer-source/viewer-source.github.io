@@ -597,6 +597,19 @@ def ids_from_places():
         print('warning: places.tsv: %d page(s) whose map-id differs from their row, the row\'s kept (pages hold no map-id since piece 4a: tools/map-ids/strip.py in the working repository)' % differ)
 
 
+def every_id():
+    # places.tsv in the newer form: every map shown anywhere has one ID, in its row, given the moment it enters (the
+    # editor's mapIdNew, tools/map-ids/give.py, a group the build makes from its rows): an entry any build makes with no
+    # ID (built groups, examples, twins, pages, published versions) is refused, by name. Kept out: a published Tests
+    # map's own entry on a site of published maps, whose ID goes with its public version (NO_ROW_ID)
+    got = places()
+    if not got or got.get('form') != 'id':
+        return
+    bare = sorted(eid for eid, (e, body) in entries_written().items() if not e.get('map_id') and eid not in NO_ROW_ID)
+    if bare:
+        raise SystemExit('places.tsv: %d map(s) shown with no ID, refused: %s (tools/map-ids/give.py in the working repository gives each its row and ID)' % (len(bare), ', '.join(bare[:20]) + (' ...' if len(bare) > 20 else '')))
+
+
 def moved():
     # map-ids/moved.tsv of the data repository (two columns, old and new; book/map-ids-book/build.md, piece 4c): the IDs
     # maps and folders had before, each to the ID it has now, a frozen list written once and only added to. Published
@@ -706,9 +719,6 @@ def place_all(data):
         else:
             at = len(seq) - 1
         seq.insert(at + 1, eid)
-    stage = [eid for eid in left if eid.startswith('sbml-stage')] if got.get('form') == 'id' and space == 'website' else []
-    if stage:   # the groups First layout, stage 0 to 4 have their rows and IDs like every map: one without is refused
-        raise SystemExit('places.tsv: %d map(s) of the groups First layout, stage 0 to 4 with no row in website, refused (tools/map-ids/stage_rows.py in the working repository gives them theirs)' % len(stage))
     if left:
         print('warning: %d map(s) not in places.tsv (%s), each shown at its folder\'s end' % (len(left), space))
     for k, eid in enumerate(seq):
@@ -1182,6 +1192,7 @@ def main():
     if not data:
         published(search, taken, PUBLIC)
     ids_from_places()   # the public versions, by their maps' rows
+    every_id()
     place_all(data)
     db.save()
     json.dump(search, open(os.path.join(ROOT, 'atlas-data', 'search.json'), 'w', encoding='utf-8'),
