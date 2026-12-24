@@ -495,7 +495,17 @@ page, so its styles keep the base they were made on).
   #m2-editwin svg text { font-family: Arial, sans-serif; fill: currentColor; stroke: currentColor; stroke-width: .28; }
   /* the notation, PD or AF, and with AF its look: sign buttons in the palette's grid, pressed as the tools are
      (like icons: pressed, they stay pressed) */
-  #m2-editwin .m2-ed-pnot { align-items: center; margin: 0 0 6px; }
+  /* PD and AF as tabs on a line, as the map list's Website and GitHub (.m2-space-sw): the line one SVG path (spaceLine,
+     through V.tabLine) rising into the open tab; both names alike, the open tab marked by the line alone; a closed tab
+     under the pointer a soft rounded shade inside its place, 4 px clear of the line. Tabs 44 px, two letters, so more
+     notations add a tab; no dragging, the order fixed */
+  #m2-editwin .m2-ed-pnot { position: relative; display: flex; padding: 0 10px; margin: 0 0 8px; }
+  #m2-editwin .m2-ed-pnot > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  #m2-editwin .m2-ed-pnot > svg path { fill: none; stroke: var(--m2-frame, #ddd); stroke-width: 1; stroke-linejoin: round; shape-rendering: geometricPrecision; }
+  #m2-editwin .m2-ed-palette .m2-ed-pnot button, #m2-editwin .m2-ed-palette .m2-ed-pnot button:hover:not(:disabled), #m2-editwin .m2-ed-palette .m2-ed-pnot button[aria-selected="true"] { position: relative; z-index: 1; display: block; width: 44px; height: auto; padding: 5px 0 7px; border: 0; border-radius: 0; background: none; font: inherit; font-size: 13px; line-height: 20px; text-align: center; color: var(--m2-text); cursor: pointer; }
+  #m2-editwin .m2-ed-pnot button::before { content: ''; position: absolute; z-index: -1; left: 4px; right: 4px; top: 0; bottom: 4px; border-radius: 7px; }
+  #m2-editwin .m2-ed-pnot button[aria-selected="false"]:hover::before { background: var(--m2-soft, #f1f3f4); }
+  #m2-editwin .m2-ed-palette .m2-ed-pnot button[aria-selected="true"] { cursor: default; }
   /* AF's two views (not as icons beside PD and AF, which read as glyphs to drag): two rows of round
      choices under the tabs, the palette's small grey text, the chosen circle filled in the sign grey; no accent */
   #m2-editwin .m2-ed-plook { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 0 0 8px 4px; }
@@ -5280,7 +5290,7 @@ page, so its styles keep the base they were made on).
   // again. One screen pixel wide whatever the page's zoom (the line under the icons is a 1 px border, which the
   // browser draws as one screen pixel), its straight parts centred on whole screen pixels so they stay sharp
   function spaceLine(sw) {
-    var b = sw.querySelector('button[aria-pressed="true"]'), path = sw.querySelector('svg path');
+    var b = sw.querySelector('button[aria-pressed="true"], button[aria-selected="true"]'), path = sw.querySelector('svg path');   // the list's tabs, or the Edit panel's notation tabs (V.tabLine)
     if (!b || !path) return;
     var k = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, px = 1 / k, h = px / 2;
     var snap = function (v) { return Math.round(v * k) / k; };   // a page length on whole screen pixels
@@ -7205,6 +7215,7 @@ page, so its styles keep the base they were made on).
     byId: { get: function () { return byId; } },
     ver: { get: function () { return ver; } },
     notation: { get: function () { return noteNow(); } }, presets: { get: function () { return PRESETS; } },
+    tabLine: { get: function () { return spaceLine; } },   // the Edit panel's notation tabs drawn on the list's line (create.js palTabLine)
     schemeFill: { get: function () { return schemeFill; } },   // the CellDesigner palette's Default colours (cdcreate.js cdColour)
     img: { get: function () { return img; }, set: function (v) { img = v; } },
     fit: { get: function () { return fit; } },

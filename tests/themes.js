@@ -154,7 +154,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   console.log('-- Edit window in Linen');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'linen-blue'); localStorage.setItem('atlas-info-side', 'left'); localStorage.setItem('atlas-edit-level', 'full'); }); await page.reload({ waitUntil: 'load' }); await settle();
   await page.click('.m2-ri[data-win="edit"]'); await idle(page, 3500);
-  var pal = await page.$('#m2-editwin .m2-ed-palette button:not(.m2-ed-pinfo):not([aria-pressed="true"])');
+  var pal = await page.$('#m2-editwin .m2-ed-palette .m2-ed-psigns button:not(.m2-ed-pinfo):not([aria-pressed="true"])');
   if (pal) { await pal.hover(); await idle(page, 200); }
   var sq = pal ? await pal.evaluate(function (e) { return getComputedStyle(e).backgroundColor; }) : null;
   ok('a palette sign under the pointer: a square darker than the panel', sq && sq !== LINEN && sq !== 'rgba(0, 0, 0, 0)' && sq !== 'rgb(241, 243, 244)', sq);

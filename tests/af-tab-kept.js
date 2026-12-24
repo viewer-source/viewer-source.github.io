@@ -23,7 +23,7 @@ var base = args[0] || 'https://viewer-source.github.io/', id = args[1] || 'egfr-
       return ((await (await fetch(im.currentSrc || im.src)).text()).match(/ data-act=/g) || []).length;
     });
   };
-  var tab = function () { return page.evaluate(function () { var x = document.querySelector('#m2-editwin button[data-lang][aria-pressed="true"]'); return x && x.dataset.lang; }); };
+  var tab = function () { return page.evaluate(function () { var x = document.querySelector('#m2-editwin button[data-lang][aria-selected="true"]'); return x && x.dataset.lang; }); };
   var edit = async function () {
     await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, s.id, { timeout: 60000 }); await settle(page, 2000);

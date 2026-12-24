@@ -420,6 +420,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // notation view on one written as Process Description (entities linked directly); a click turns the file (sbLookSet)
     function palLookNow() { return palViews() && sbFormAf() ? 'sbgn' : 'rn'; }
     function palBtn(attr, title, sign) { return '<button type="button" ' + attr + ' title="' + title + '" aria-label="' + title + '" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + sign + '</svg></button>'; }
+    function palTab(lang, title, name) { return '<button type="button" role="tab" data-lang="' + lang + '" title="' + title + '" aria-label="' + title + '" aria-selected="false" tabindex="-1">' + name + '</button>'; }
+    function palTabLine() { var t = pal.querySelector('.m2-ed-pnot'); if (t && V.tabLine && t.offsetWidth) V.tabLine(t); }   // redrawn when the open tab changes or the strip is shown or resized
     function palView(look, name, title) { return '<button type="button" role="radio" data-look="' + look + '" title="' + title + '" aria-label="' + title + '" aria-checked="false"><span class="m2-ed-radio" aria-hidden="true"></span>' + name + '</button>'; }
     // the circled i beside the views and the tick boxes: its text in data-info, shown in the page's info window (.m2-itip, atlas-app.html)
     var INFO;
@@ -442,9 +444,10 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     var palSignsEl;
     function __run6() {   // run at start, in order (__start)
-    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' +
-      palBtn('data-lang="pd"', 'Process Description', '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') +
-      palBtn('data-lang="af"', 'Activity Flow', '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') +
+    // the notation as tabs on a line, drawn as the map list's Website and GitHub tabs (V.tabLine, atlas-app.html spaceLine):
+    // short tabs of two letters, so a third notation (ER) adds a tab; the open one is the tab the line rises into
+    pal.innerHTML = '<div class="m2-ed-pnot" role="tablist" aria-label="Notation"><svg aria-hidden="true"><path/></svg>' +
+      palTab('pd', 'Process Description', 'PD') + palTab('af', 'Activity Flow', 'AF') +
       '</div>' +
       // AF's two views as named round choices under the tabs (icons there would read as
       // glyphs to drag onto the map), shown only where the views apply (palViews)
@@ -487,6 +490,13 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     function __run7() {   // run at start, in order (__start)
     if (window.ResizeObserver) new ResizeObserver(palBlocks).observe(palSignsEl);
+    if (window.ResizeObserver) new ResizeObserver(palTabLine).observe(pal.querySelector('.m2-ed-pnot'));
+    pal.querySelector('.m2-ed-pnot').addEventListener('keydown', function (e) {   // a tab list's keys: Left and Right open the tab beside
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      var l = Array.prototype.filter.call(e.currentTarget.querySelectorAll('button[data-lang]'), function (b) { return !b.disabled; }), i = l.indexOf(document.activeElement);
+      e.preventDefault(); e.stopPropagation();
+      var n = l[(i + (e.key === 'ArrowRight' ? 1 : l.length - 1)) % l.length]; if (n) { n.click(); n.focus(); }
+    });
     }
     function palKey() { return palLangNow() === 'pd' ? 'pd' : palLookNow() + (protOn ? 'P' : ''); }
     // CellDesigner compatible, the palette's tick box above Strict SBGN (an SBGN-ML map's file, cd-compatible, as its other
@@ -727,7 +737,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var pn = pal.querySelector('.m2-ed-pnot'); pn.hidden = false; pn.style.display = '';   // hidden on a CellDesigner map (cdFill)
       styleRow(); sbColsRow();   // the map's choices for new glyphs (pmap); a CellDesigner map shows the same rows with its own (cdFill)
       Array.prototype.forEach.call(pmap.querySelectorAll('tr.m2-ed-pbg'), function (r) { r.remove(); });   // a CellDesigner map's Background rows (cdBgRows)
-      Array.prototype.forEach.call(pal.querySelectorAll('[data-lang]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
+      Array.prototype.forEach.call(pal.querySelectorAll('[data-lang]'), function (b) { var on = b.dataset.lang === lang; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+      palTabLine();
       Array.prototype.forEach.call(pal.querySelectorAll('[data-look]'), function (b) { b.setAttribute('aria-checked', String(b.dataset.look === look)); });
       pal.querySelector('.m2-ed-plook').hidden = !palLooks();
       var hy = pal.querySelector('.m2-ed-pstrict'), hyc = hy.querySelector('input'), sg = pal.querySelector('.m2-ed-psbgn'), sgc = sg.querySelector('input');

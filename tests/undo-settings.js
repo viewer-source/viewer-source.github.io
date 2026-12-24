@@ -182,7 +182,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   await waitEdit();
   var entry = async function (k) { return page.evaluate(function (a) { var o = JSON.parse(localStorage.getItem(a[0]) || '{}'); var ks = Object.keys(o).filter(function (x) { return x.indexOf(a[1]) >= 0; }); return ks.length ? JSON.stringify(o[ks[0]]) : null; }, [k, pm.replace(/-sbgn$/, '')]); };
   var pal0 = await entry('atlas-edit-palette');
-  var lang0 = await page.$eval('.m2-ed-palette button[data-lang="pd"]', function (b) { return b.getAttribute('aria-pressed') || b.className; });
+  var lang0 = await page.$eval('.m2-ed-palette button[data-lang="pd"]', function (b) { return b.getAttribute('aria-selected') || b.className; });
   await page.click('.m2-ed-palette button[data-lang="af"]'); await idle(page, 500);
   ok('AF chosen', (await entry('atlas-edit-palette')) !== pal0 && /"af"/.test(await entry('atlas-edit-palette')), await entry('atlas-edit-palette'));
   await page.mouse.click(700, 880); await idle(page, 200);

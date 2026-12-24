@@ -17,8 +17,14 @@ var WANT = { bg: null, border: 'rgba(0, 0, 0, 0)', color: 'rgb(128, 134, 139)' }
   var sel = '#m2-editwin .m2-ed-tools button, #m2-editwin .m2-ed-palette .m2-ed-psigns button, #m2-editwin .m2-ed-pnot button', n = await page.locator(sel).count(), bad = 0, seen = 0;
   for (var i = 0; i < n; i++) {
     var b = page.locator(sel).nth(i);
-    if (!(await b.isVisible()) || await b.isDisabled() || (await b.getAttribute('aria-pressed')) === 'true') continue;
+    if (!(await b.isVisible()) || await b.isDisabled() || (await b.getAttribute('aria-pressed')) === 'true' || (await b.getAttribute('aria-selected')) === 'true') continue;
     await b.hover(); await settle(page, 50);
+    if ((await b.getAttribute('role')) === 'tab') {   // PD and AF as tabs: the map list's tab hover, a soft shade inside the closed tab (::before), the name in the text colour
+      var tb = await b.evaluate(function (e) { return { name: e.getAttribute('aria-label'), shade: getComputedStyle(e, '::before').backgroundColor, bg: getComputedStyle(e).backgroundColor }; });
+      seen++;
+      if (tb.shade !== WANT.bg || tb.bg !== 'rgba(0, 0, 0, 0)') { bad++; console.log('different tab hover:', JSON.stringify(tb)); }
+      continue;
+    }
     var got = await b.evaluate(function (e) { var c = getComputedStyle(e); return { name: e.getAttribute('aria-label'), bg: c.backgroundColor, border: c.borderTopWidth === '0px' ? 'rgba(0, 0, 0, 0)' : c.borderTopColor, color: c.color }; });
     seen++;
     if (got.bg !== WANT.bg || got.border !== WANT.border || got.color !== WANT.color) { bad++; console.log('different hover:', JSON.stringify(got)); }
