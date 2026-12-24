@@ -25400,8 +25400,8 @@
   function linesVals(sel2) {
     var pl = lineFmt().line, key = sel2.map(function(k) {
       return edges2[k] && edges2[k].id;
-    }).join("\0") + "" + (shared.F.beside() || shared.text) + "" + bendsOn();
-    if (linesMemo && linesMemo[0] === key) return linesMemo[1];
+    }).join("\0"), now = shared.F.beside() || shared.text, bo = bendsOn();
+    if (linesMemo && linesMemo[0] === key && linesMemo[1] === now && linesMemo[2] === bo) return linesMemo[3];
     var ks = sel2.filter(function(k) {
       return edges2[k] && edges2[k].path && (!pl.colour || pl.colour(k) != null);
     }), vals = null;
@@ -25437,7 +25437,7 @@
         return vals[r[0]];
       })) vals = null;
     }
-    linesMemo = [key, vals];
+    linesMemo = [key, now, bo, vals];
     return vals;
   }
   function allSame(vs) {
@@ -25455,8 +25455,8 @@
   function bothNow() {
     var pf = propFmt(), pl = pf && pf.line;
     if (!pf || !pf.widths || !pl || !pl.width || shared.svSel || !shared.selN.length || !shared.selE.length || propRx()) return null;
-    var key = shared.selN.join() + "" + shared.selE.join() + "" + (shared.F.beside() || shared.text);
-    if (bothMemo && bothMemo[0] === key) return bothMemo[1];
+    var key = shared.selN.join() + "" + shared.selE.join(), now = shared.F.beside() || shared.text;
+    if (bothMemo && bothMemo[0] === key && bothMemo[1] === now) return bothMemo[2];
     var ns = [], ks = [], vs = [], wv = function(w) {
       return w == null || !isFinite(w) ? "" : hundredths(w);
     };
@@ -25476,7 +25476,7 @@
       vs.push(wv(w));
     });
     var r = ns.length && ks.length ? { ns, ks, vs } : null;
-    bothMemo = [key, r];
+    bothMemo = [key, now, r];
     return r;
   }
   function bothShow(b, all) {

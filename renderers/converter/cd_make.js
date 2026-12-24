@@ -129,18 +129,18 @@
   function inside(t, attr, v) { return ids(t, '<celldesigner:(?:speciesAlias|complexSpeciesAlias)(?=\\s)[^>]*\\s' + attr + '="' + q(v) + '"'); }   // aliases by attribute
 
   // ---- what the text holds ----
-  // where the first alias, species, reference or compartment with an id opens: one pass over the text once that text is
+  // where the first alias, species, reference, compartment or reaction with an id opens: one pass over the text once that text is
   // read many times over (Properties on a large selection, the hidden elements' check), each tag kept for every id it
   // carries, so the lookup finds the tag the search below would find. A text read a few times only (a chain of edits,
   // each giving a new text) is searched as before, as one pass costs more than a few searches
-  var IXN = 4, IX = { t: null, n: 0, ix: null }, IXRE = /<(celldesigner:(?:speciesAlias|complexSpeciesAlias|compartmentAlias|species|protein|gene|RNA|AntisenseRNA)|species|compartment)(?=\s)[^>]*/g;
+  var IXN = 4, IX = { t: null, n: 0, ix: null }, IXRE = /<(celldesigner:(?:speciesAlias|complexSpeciesAlias|compartmentAlias|species|protein|gene|RNA|AntisenseRNA)|species|compartment|reaction)(?=\s)[^>]*/g;
   var IXKIND = { 'celldesigner:speciesAlias': 'alias', 'celldesigner:complexSpeciesAlias': 'alias', 'celldesigner:compartmentAlias': 'alias', 'celldesigner:species': 'cdspecies',
-    'celldesigner:protein': 'ref', 'celldesigner:gene': 'ref', 'celldesigner:RNA': 'ref', 'celldesigner:AntisenseRNA': 'ref', species: 'species', compartment: 'compartment' };
+    'celldesigner:protein': 'ref', 'celldesigner:gene': 'ref', 'celldesigner:RNA': 'ref', 'celldesigner:AntisenseRNA': 'ref', species: 'species', compartment: 'compartment', reaction: 'reaction' };
   function firstAt(t, kind, id) {   // the place, -1 where none, undefined: search
     if (IX.t !== t) IX = { t: t, n: 0, ix: null };
     if (!IX.ix) {
       if (++IX.n < IXN) return undefined;
-      var ix = { alias: new Map(), cdspecies: new Map(), ref: new Map(), species: new Map(), compartment: new Map() }, m, a, ids = /\sid="([^"]*)"/g;
+      var ix = { alias: new Map(), cdspecies: new Map(), ref: new Map(), species: new Map(), compartment: new Map(), reaction: new Map() }, m, a, ids = /\sid="([^"]*)"/g;
       IXRE.lastIndex = 0;
       while ((m = IXRE.exec(t))) {
         var M = ix[IXKIND[m[1]]];
@@ -181,11 +181,11 @@
   function centre(A) { return [A.box[0] + A.box[2] / 2, A.box[1] + A.box[3] / 2]; }
   // a reaction by its id, else by the metaid of one with no id (SBML requires an id; read so as cd_edit's rxid reads it)
   function rspan(t, rid) {
-    var s = span(t, '<reaction(?=\\s)[^>]*\\sid="' + q(rid) + '"') || span(t, '<reaction(?=\\s)(?![^>]*\\sid=")[^>]*\\smetaid="' + q(rid) + '"');
+    var s = spanAt(t, 'reaction', rid, '<reaction(?=\\s)[^>]*\\sid="' + q(rid) + '"') || span(t, '<reaction(?=\\s)(?![^>]*\\sid=")[^>]*\\smetaid="' + q(rid) + '"');
     if (!s) fail('No reaction ' + rid + ' on the map.');
     return s;
   }
-  function isReaction(t, id) { return !!span(t, '<reaction(?=\\s)[^>]*\\sid="' + q(id) + '"'); }
+  function isReaction(t, id) { return !!spanAt(t, 'reaction', id, '<reaction(?=\\s)[^>]*\\sid="' + q(id) + '"'); }
   function isGate(m) { return /^BOOLEAN_LOGIC_GATE_/.test(at(m.tag, 'type')); }
   function parts(t, rid) {   // a reaction's participants as its text has them, each { sp, tag }
     var rs = rspan(t, rid), x = span(t, '<celldesigner:extension[\\s>]', rs[0], rs[1]) || span(t, '<annotation[\\s>]', rs[0], rs[1]);   // CellDesigner 4.0's layout: the annotation itself

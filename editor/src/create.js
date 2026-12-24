@@ -3550,12 +3550,12 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // place: shown greyed, not editable. Bends: the lines with bend points among them, as the right-click's Make bends.
     // A line with no Properties of its own (a CellDesigner gate's input) keeps no row from the others: it is left out, as
     // a line whose bends cannot be set is from Bends (bentOf).
-    var linesMemo;   // [selection and file, the lines' values]: read once per both, as Properties runs with every paint (linesVals)
+    var linesMemo;   // [selection, file, bends on, the lines' values]: read once per both, as Properties runs with every paint (linesVals); the file compared by ===, never joined into the key
     function bentOf(ks) { return bendsOn() ? ks.filter(function (k) { return lineBendable(k) && hasBends(k); }) : []; }   // the lines among ks whose bends can be set
     function hundredths(v) { return String(Math.round(v * 100) / 100); }
     function linesVals(sel) {   // each row's values over the lines sel that have Properties (ks among the values; null: a row they do not all have); null when fewer than two have
-      var pl = lineFmt().line, key = sel.map(function (k) { return edges2[k] && edges2[k].id; }).join('\u0000') + '\u0001' + (shared.F.beside() || shared.text) + '\u0001' + bendsOn();
-      if (linesMemo && linesMemo[0] === key) return linesMemo[1];
+      var pl = lineFmt().line, key = sel.map(function (k) { return edges2[k] && edges2[k].id; }).join('\u0000'), now = shared.F.beside() || shared.text, bo = bendsOn();
+      if (linesMemo && linesMemo[0] === key && linesMemo[1] === now && linesMemo[2] === bo) return linesMemo[3];
       var ks = sel.filter(function (k) { return edges2[k] && edges2[k].path && (!pl.colour || pl.colour(k) != null); }), vals = null;
       if (ks.length > 1) {
         var bent = bentOf(ks), cards = pl.count ? ks.map(function (k) { return pl.count(k); }) : null;
@@ -3570,7 +3570,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         vals.ks = ks;
         if (!EROWS.some(function (r) { return vals[r[0]]; })) vals = null;   // nothing to show (straight GraphML lines): no panel
       }
-      linesMemo = [key, vals];
+      linesMemo = [key, now, bo, vals];
       return vals;
     }
     function allSame(vs) { return vs.every(function (v) { return v === vs[0]; }); }
@@ -3585,12 +3585,12 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // glyph's border (0.25 to 20) and every line (0.25 to 6, a line's limit) in one undo step; an empty field changes
     // nothing. Glyphs with no border width in the format (a CellDesigner compartment or Unknown, a reaction's square or
     // gate, drawn by its lines) are left out. A format's part gives widths(glyphs, lines, w)
-    var bothMemo;   // [selection and file, the row's values], read once per both (it runs with every paint)
+    var bothMemo;   // [selection, file, the row's values], read once per both (it runs with every paint); the file compared by ===, never joined into the key
     function bothNow() {
       var pf = propFmt(), pl = pf && pf.line;
       if (!pf || !pf.widths || !pl || !pl.width || shared.svSel || !shared.selN.length || !shared.selE.length || propRx()) return null;
-      var key = shared.selN.join() + '\u0001' + shared.selE.join() + '\u0001' + (shared.F.beside() || shared.text);
-      if (bothMemo && bothMemo[0] === key) return bothMemo[1];
+      var key = shared.selN.join() + '\u0001' + shared.selE.join(), now = shared.F.beside() || shared.text;
+      if (bothMemo && bothMemo[0] === key && bothMemo[1] === now) return bothMemo[2];
       var ns = [], ks = [], vs = [], wv = function (w) { return w == null || !isFinite(w) ? '' : hundredths(w); };
       shared.selN.forEach(function (j) {
         var i = pf.node(j), L = i >= 0 && ns.indexOf(i) < 0 ? pf.look(i) : null;
@@ -3606,7 +3606,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         ks.push(k); vs.push(wv(w));
       });
       var r = ns.length && ks.length ? { ns: ns, ks: ks, vs: vs } : null;
-      bothMemo = [key, r];
+      bothMemo = [key, now, r];
       return r;
     }
     function bothShow(b, all) {
