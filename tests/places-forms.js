@@ -28,17 +28,17 @@ function lists(rows) { return ['github', 'website'].map(function (sp) { var t = 
 
 var OLD = [
   'kind\tid\tspace\tfolder\tposition\tname\tdeleted',
-  'folder\tmtkvehkhpj\tgithub\t\t2\tSBGN proposal: circles\t',
-  'folder\tk3v9qa7m\tgithub\tmtkvehkhpj\t1\tCaSQ models\t',
+  'folder\thkfy7pp2\tgithub\t\t2\tSBGN proposal: circles\t',
+  'folder\tk3v9qa7m\tgithub\thkfy7pp2\t1\tCaSQ models\t',
   'folder\tp8w1zd4n\twebsite\t\t1\tSamples\t',
-  'map\tcircle-hp-hb\tgithub\tmtkvehkhpj\t24\t3-Hydroxypropionate/4-hydroxybutyrate cycle\t',
+  'map\tcircle-hp-hb\tgithub\thkfy7pp2\t24\t3-Hydroxypropionate/4-hydroxybutyrate cycle\t',
   'map\tcasq-mtor\tgithub\tk3v9qa7m\t1\tmTOR: CaSQ file\t',
-  'map\ttest-acly-sbgn\tgithub\tmtkvehkhpj\t2.5\tACLY (SBGN-ML)\t',
-  'map\told-draft\tgithub\tmtkvehkhpj\t3\tOld draft\t2026-12-19',
+  'map\ttest-acly-sbgn\tgithub\thkfy7pp2\t2.5\tACLY (SBGN-ML)\t',
+  'map\told-draft\tgithub\thkfy7pp2\t3\tOld draft\t2026-12-19',
   'map\tgone-map\tgithub\t\t9\tGone\tforever',
   'map\tsample-one\twebsite\tp8w1zd4n\t1\tSample one\t',
   ''].join('\n');
-var IDS = { 'circle-hp-hb': 'bsftmjb8h6', 'casq-mtor': 'sz2jxbwnzk', 'test-acly-sbgn': 'rb2wxyxeh5', 'old-draft': 'c4m9q2xw', 'gone-map': 'd7k1p0rz', 'sample-one': 'e2v8n5tq' };
+var IDS = { 'circle-hp-hb': 'cfsyr7a8', 'casq-mtor': 'scba4a1z', 'test-acly-sbgn': 'c9pjkn0s', 'old-draft': 'c4m9q2xw', 'gone-map': 'd7k1p0rz', 'sample-one': 'e2v8n5tq' };
 function toNew(text) {   // the older form's text in the newer form: a map row's id its ID, its file at the end
   var l = text.split('\n');
   return l.map(function (x, i) {
@@ -71,10 +71,10 @@ ok('2 write(rows, file) of the newer rows: the older text', P.write(n.rows, 'fil
 
 // 3. what the newer form refuses
 function withLine(text, i, f) { var l = text.split('\n'); l[i] = f(l[i].split('\t')).join('\t'); return l.join('\n'); }
-var dupMap = withLine(NEW, 5, function (c) { c[1] = 'bsftmjb8h6'; return c; });   // casq-mtor given circle-hp-hb's ID
-ok('3 one ID in two map rows: refused', P.parse(dupMap).problems.some(function (p) { return /ID bsftmjb8h6: in two rows/.test(p); }), P.parse(dupMap).problems.join('; '));
-var dupFolder = withLine(NEW, 5, function (c) { c[1] = 'mtkvehkhpj'; return c; });
-ok('3 a map with a folder\'s ID: refused', P.parse(dupFolder).problems.some(function (p) { return /ID mtkvehkhpj: in two rows/.test(p); }), P.parse(dupFolder).problems.join('; '));
+var dupMap = withLine(NEW, 5, function (c) { c[1] = 'cfsyr7a8'; return c; });   // casq-mtor given circle-hp-hb's ID
+ok('3 one ID in two map rows: refused', P.parse(dupMap).problems.some(function (p) { return /ID cfsyr7a8: in two rows/.test(p); }), P.parse(dupMap).problems.join('; '));
+var dupFolder = withLine(NEW, 5, function (c) { c[1] = 'hkfy7pp2'; return c; });
+ok('3 a map with a folder\'s ID: refused', P.parse(dupFolder).problems.some(function (p) { return /ID hkfy7pp2: in two rows/.test(p); }), P.parse(dupFolder).problems.join('; '));
 var both = NEW + 'map\tf9q3m7kd\twebsite\tp8w1zd4n\t2\t3-Hydroxypropionate\t\tcircle-hp-hb\n';
 ok('3 a map with a row in both tabs: refused', P.parse(both).problems.some(function (p) { return /map circle-hp-hb: in both tabs/.test(p); }), P.parse(both).problems.join('; '));
 var noId = withLine(NEW, 4, function (c) { c[1] = ''; return c; });
@@ -88,25 +88,25 @@ var ninth = withLine(NEW, 4, function (c) { return c.concat(['extra']); });
 ok('3 a line of the newer form with a ninth cell: unread', P.parse(ninth).unread.length === 1);
 
 // 4. actions on the newer form
-var a1 = P.apply(n.rows, [{ do: 'put', kind: 'map', id: 'new-map', space: 'github', folder: 'mtkvehkhpj', before: null, name: 'New map', mapId: 'h3n7w2pa' }]);
+var a1 = P.apply(n.rows, [{ do: 'put', kind: 'map', id: 'new-map', space: 'github', folder: 'hkfy7pp2', before: null, name: 'New map', mapId: 'h3n7w2pa' }]);
 var nr = a1.rows.filter(function (r) { return r.id === 'new-map'; })[0];
 ok('4 a new map\'s row carries the ID given', nr && nr.mapId === 'h3n7w2pa' && nr.file === '');
-ok('4 written in the column id, its file at the end', P.write(a1.rows).split('\n').some(function (l) { return l === 'map\th3n7w2pa\tgithub\tmtkvehkhpj\t25\tNew map\t\tnew-map'; }), P.write(a1.rows));
+ok('4 written in the column id, its file at the end', P.write(a1.rows).split('\n').some(function (l) { return l === 'map\th3n7w2pa\tgithub\thkfy7pp2\t25\tNew map\t\tnew-map'; }), P.write(a1.rows));
 ok('4 undone: the rows as before', P.write(P.apply(a1.rows, a1.back).rows) === NEW);
 var refused = null; try { P.apply(n.rows, [{ do: 'put', kind: 'map', id: 'no-id-map', space: 'github', folder: '', name: 'x' }]); } catch (e) { refused = e; }
 ok('4 a new map row with no ID: refused', refused && /no-id-map: no ID/.test(refused.message), refused && refused.message);
-var taken = null; try { P.apply(n.rows, [{ do: 'put', kind: 'map', id: 'other', space: 'github', folder: '', name: 'x', mapId: 'bsftmjb8h6' }]); } catch (e) { taken = e; }
+var taken = null; try { P.apply(n.rows, [{ do: 'put', kind: 'map', id: 'other', space: 'github', folder: '', name: 'x', mapId: 'cfsyr7a8' }]); } catch (e) { taken = e; }
 ok('4 a new map row with an ID taken: refused', taken && /in two rows/.test(taken.message), taken && taken.message);
 var mv = P.apply(n.rows, [{ do: 'put', kind: 'map', id: 'circle-hp-hb', space: 'website', folder: 'p8w1zd4n', before: null, name: '3-Hydroxypropionate/4-hydroxybutyrate cycle' }, { do: 'drop', kind: 'map', id: 'circle-hp-hb', space: 'github' }]);
 var moved = mv.rows.filter(function (r) { return r.id === 'circle-hp-hb'; });
-ok('4 moved to the other tab: one row, there, with its ID', moved.length === 1 && moved[0].space === 'website' && moved[0].mapId === 'bsftmjb8h6', JSON.stringify(moved));
+ok('4 moved to the other tab: one row, there, with its ID', moved.length === 1 && moved[0].space === 'website' && moved[0].mapId === 'cfsyr7a8', JSON.stringify(moved));
 var sorted = function (t) { return t.split('\n').sort().join('\n'); };   // a row taken out and put back comes at the end
 ok('4 the move undone: the rows as before', sorted(P.write(P.apply(mv.rows, mv.back).rows)) === sorted(NEW));
 var half = null; try { P.apply(n.rows, [{ do: 'put', kind: 'map', id: 'circle-hp-hb', space: 'website', folder: 'p8w1zd4n', name: 'x' }]); } catch (e) { half = e; }
 ok('4 put in the other tab and not dropped here: refused (a map in one tab only)', half && /in both tabs|in two rows/.test(half.message), half && half.message);
 var rn = P.apply(n.rows, [{ do: 'put', kind: 'map', id: 'casq-mtor', space: 'github', name: 'Renamed' }, { do: 'mark', kind: 'map', id: 'sample-one', deleted: '2026-12-24' }]).rows;
 ok('4 a rename and a delete keep the IDs', rn.filter(function (r) { return r.kind === 'map'; }).every(function (r) { return r.mapId === IDS[r.id]; }));
-var ao = P.apply(o.rows, [{ do: 'put', kind: 'map', id: 'new-map', space: 'github', folder: 'mtkvehkhpj', name: 'New map', mapId: 'h3n7w2pa' }]).rows;
+var ao = P.apply(o.rows, [{ do: 'put', kind: 'map', id: 'new-map', space: 'github', folder: 'hkfy7pp2', name: 'New map', mapId: 'h3n7w2pa' }]).rows;
 ok('4 on the older form: the older form written, no ID in it', P.write(ao).split('\n')[0] === P.COLUMNS.join('\t') && P.write(ao).indexOf('h3n7w2pa') < 0 && ao.every(function (r) { return r.mapId === undefined; }));
 
 // 5. the command line

@@ -65,9 +65,9 @@ function viewerHunks() {
   var state = function () { return page.evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'), h = document.querySelector('#m2-list .m2-group.m2-on'), r = document.querySelectorAll('#m2-list .m2-map.m2-on'); return { hash: location.hash, tab: t && t.getAttribute('data-space'), head: h && h.getAttribute('data-group'), rows: r.length }; }); };
   var heading = function (n) { return page.evaluate(function (n) { return [].slice.call(document.querySelectorAll('#m2-list .m2-group')).some(function (g) { return g.getAttribute('data-group') === n && g.getBoundingClientRect().height > 0; }); }, n); };
   var st = function () { return page.evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'), r = document.querySelector('#m2-list .m2-map.m2-on'); return { hash: location.hash, tab: t && t.getAttribute('data-space'), row: r && r.textContent }; }); };
-  await page.goto(base + '#hw4gvp3eh1');
+  await page.goto(base + '#qye2y2w7');
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
-  await page.goto(base + '#hw4gvp3eh1'); await page.reload(); await page.waitForTimeout(12000); await settle(page, 3000);
+  await page.goto(base + '#qye2y2w7'); await page.reload(); await page.waitForTimeout(12000); await settle(page, 3000);
   if ((await st()).tab !== 'site') { await page.click('.m2-space-sw [data-space="site"]'); await settle(page, 3000); }
   await page.evaluate(function () { location.hash = 'zzzzzzzzq1'; }); await settle(page, 3000);
   var s1 = await st();
