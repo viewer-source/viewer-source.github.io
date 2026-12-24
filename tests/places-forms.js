@@ -17,7 +17,8 @@
 //   7. The build (build.py's places, ids_from_places, place_all on a site of three maps, no drawing): the same order
 //      and folders from either form; in the newer form an entry with no ID takes its row's; refused in the newer form
 //      and warned in the older: a map in both tabs, a row whose map is gone; refused in the newer form: one ID in two
-//      rows, a page whose map-id differs from its row.
+//      rows; a page whose map-id differs from its row warns and the row's is kept (piece 4a: the table the ID's one
+//      home, a page's line read for one release); with no ID in any page every entry takes its row's.
 //   node tests/places-forms.js [places.tsv]
 var P = require('../places.js'), fs = require('fs'), path = require('path'), cp = require('child_process'), bad = 0;
 function ok(what, v, more) { console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); if (!v) bad++; }
@@ -178,7 +179,9 @@ else {
   var dup = run(newT(T, { b: 'ma1aaaaaaa' }), 'github');
   ok('7 one ID in two rows: refused', dup.refused && /problem\(s\) of map IDs/.test(dup.refused), JSON.stringify(dup));
   var differ = run(newT(T, { a: 'mz9zzzzzzz' }), 'github');
-  ok('7 a page whose map-id differs from its row: refused', differ.refused && /differs from their row/.test(differ.refused), JSON.stringify(differ));
+  ok('7 a page whose map-id differs from its row: built, its row\'s kept, warned (piece 4a: one release reading the pages)', differ.entries && differ.entries.a.map_id === 'mz9zzzzzzz' && /1 page\(s\) whose map-id differs from their row/.test(differ.log), JSON.stringify(differ));
+  var bare = run(newT(T), 'github', [['a', '', 'Other'], ['b', '', 'Other'], ['c', '', 'Other']]);
+  ok('7 no ID in any page (piece 4a): each entry takes its row\'s', bare.entries && ['a', 'b', 'c'].every(function (k) { return bare.entries[k].map_id === MID[k]; }) && !/differs/.test(bare.log), JSON.stringify(bare));
   var goneRows = T.concat([['map', 'gone', 'github', 'f1aaaaaa', 3, 'Gone', '']]);
   var og2 = run(oldT(goneRows), 'github'), ng2 = run(newT(goneRows, { gone: 'mg1aaaaaaa' }), 'github');
   ok('7 a row whose map is gone: the older form builds, with a warning', og2.entries && /1 row\(s\) of github whose map is gone/.test(og2.log), og2.error || og2.log);

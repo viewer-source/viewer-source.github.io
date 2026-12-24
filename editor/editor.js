@@ -14171,7 +14171,7 @@
         var id = gave = mapIdNew(given);
         given[id] = 1;
         idGiven[m.id] = { id };
-        set["map-id"] = JSON.stringify(id);
+        if (!plIdForm()) set["map-id"] = JSON.stringify(id);
       }
       return more(it, { id: m.id, spec: { set, drop: ["map-id-trial"] }, pub: name2, at: "live", gave });
     });
@@ -16005,7 +16005,7 @@
   }
   function toSiteMany(items2, extra) {
     if (!(repo() && token())) return Promise.reject(new Error("not connected to GitHub"));
-    var j = ghJson, post = ghPost, used = {}, more = extra ? extra.blobs() : Promise.resolve(null);
+    var j = ghJson, post = ghPost, used = {}, more = extra ? extra.blobs() : Promise.resolve(null), rowIds = plIdForm();
     more.catch(function() {
     });
     var slugOf = function(base) {
@@ -16017,7 +16017,7 @@
       return JSON.stringify(String(v || "").replace(/["\\]/g, ""));
     };
     var mdOf = function(base, it) {
-      return "---\ntitle: " + plain(base) + "\ntopic: " + plain(base) + "\ngroup: " + plain(it.group) + "\norder: " + (it.order | 0) + "\n" + (it.mapId ? "map-id: " + plain(it.mapId) + "\n" : "") + "---\n";
+      return "---\ntitle: " + plain(base) + "\ntopic: " + plain(base) + "\ngroup: " + plain(it.group) + "\norder: " + (it.order | 0) + "\n" + (it.mapId && !rowIds ? "map-id: " + plain(it.mapId) + "\n" : "") + "---\n";
     };
     if (V.mapIds) {
       var mids = {}, held3 = items2.some(function(it) {
@@ -18092,6 +18092,16 @@
     var h = m ? idNow(m) : idGiven && idGiven[id];
     return h ? h.id : void 0;
   }
+  function plIdForm() {
+    return placesOn() && import_places.default.newer(plc.rows);
+  }
+  function plRowMid(id) {
+    if (!plIdForm()) return void 0;
+    var r = plc.rows.filter(function(x) {
+      return x.kind === "map" && x.id === id && x.mapId && x.deleted !== "forever";
+    })[0];
+    return r ? r.mapId : void 0;
+  }
   function placesHas(id) {
     return !!id && placesOn() && plc.rows.some(function(r) {
       return r.kind === "map" && r.id === id;
@@ -18119,7 +18129,8 @@
     return list3.map(function(m) {
       if (m.mine || !m.priv) return m;
       var pg = m.pageGroup !== void 0 ? m.pageGroup : m.group || "", po = m.pageGroup !== void 0 ? m.pageOrder : m.order, p = at2[m.id];
-      return Object.assign({}, m, p ? { group: p.path, order: p.i } : { group: pg, order: 1e6 + (po || 0) }, { placed: true, pageGroup: pg, pageOrder: po });
+      var rid = plRowMid(m.id);
+      return Object.assign({}, m, p ? { group: p.path, order: p.i } : { group: pg, order: 1e6 + (po || 0) }, { placed: true, pageGroup: pg, pageOrder: po }, rid ? { mapId: rid } : {});
     });
   }
   var plNew;
@@ -19791,7 +19802,9 @@
       e.publishedAt = meta.published;
       e.tag = "public";
     }
-    if (/^[0-9a-hjkmnp-tv-z]{6,}$/.test(meta["map-id"] || "")) e.mapId = meta["map-id"];
+    var rowId = plRowMid(id);
+    if (rowId) e.mapId = rowId;
+    else if (/^[0-9a-hjkmnp-tv-z]{6,}$/.test(meta["map-id"] || "")) e.mapId = meta["map-id"];
     if (sbOwnKind(c.text)) sbOwnEntry(e, function() {
       return c.text;
     }, "maps/" + id + ext2);

@@ -562,26 +562,39 @@ def entry_rewrite(eid, e, body):
         f.write('---\n' + ''.join('%s: %s\n' % (k, json.dumps(v, ensure_ascii=False)) for k, v in e.items()) + '---\n' + body)
 
 
+NO_ROW_ID = set()   # entries that show no ID by design (shown_ids: a published Tests map's own entry on a site of published maps)
+
+
+def row_map_id(fid):
+    # the ID places.tsv's newer form holds in the row of the map of file name fid (book/map-ids-book/build.md, piece 4a:
+    # the table the only home of a map's ID); None in the older form, or where the row has none
+    got = places()
+    if not got or got.get('form') != 'id':
+        return None
+    if 'row_id' not in got:
+        got['row_id'] = {r['id']: r.get('mapId') for r in got['rows'] if r['kind'] == 'map' and r.get('mapId') and r.get('deleted') != 'forever'}
+    return got['row_id'].get(fid)
+
+
 def ids_from_places():
-    # places.tsv in the newer form holds every map's ID in its row (book/map-ids-book/build.md): an entry with no ID of its
-    # own (a twin, an example, a map whose page has none) takes its row's; a page whose map-id differs from its row
-    # refuses the build. A public version is matched by its map's row (PLACE_OF). The older form: nothing done
+    # places.tsv in the newer form holds every map's ID in its row (book/map-ids-book/build.md, piece 4a): every entry
+    # takes its row's ID; a page that still holds a map-id (data written before piece 4a) is read for one release: where
+    # it differs from its row the row's is kept and the build warns by count. A public version is matched by its map's
+    # row (PLACE_OF). The older form: nothing done, the pages' IDs as they are
     got = places()
     if not got or got.get('form') != 'id':
         return
-    rid = {r['id']: r.get('mapId') for r in got['rows'] if r['kind'] == 'map' and r.get('mapId') and r.get('deleted') != 'forever'}
     differ = 0
     for eid, (e, body) in entries_written().items():
-        m = rid.get(PLACE_OF.get(eid, eid))
-        if not m:
+        m = row_map_id(PLACE_OF.get(eid, eid))
+        if not m or eid in NO_ROW_ID:
             continue
-        if not e.get('map_id'):
+        if e.get('map_id') != m:
+            differ += 1 if e.get('map_id') else 0
             e['map_id'] = m
             entry_rewrite(eid, e, body)
-        elif e['map_id'] != m:
-            differ += 1
     if differ:
-        raise SystemExit('places.tsv refused: %d page(s) whose map-id differs from their row (node places.js read places.tsv and the pages in the working repository say which)' % differ)
+        print('warning: places.tsv: %d page(s) whose map-id differs from their row, the row\'s kept (pages hold no map-id since piece 4a: tools/map-ids/strip.py in the working repository)' % differ)
 
 
 def by_tab(rows):
@@ -830,9 +843,9 @@ def stage_public(data):
         q = lambda v: json.dumps(str(v).replace('"', '').replace('\\', ''), ensure_ascii=False)
         # its short ID (map_ids: yes; book File names and map IDs), read from the page as it is
         # now
-        ids = ''
-        if re.match(ID_FORM, meta.get('map-id', '')):
-            ids = 'map-id: %s\n' % q(meta['map-id'])
+        ids, i = '', row_map_id(mid) or meta.get('map-id', '')   # its row's in places.tsv's newer form, else its page's
+        if re.match(ID_FORM, i):
+            ids = 'map-id: %s\n' % q(i)
         open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)
         # the pictures a CellDesigner map names in its notes ('Glyph: glyphs/x.png', render.js glyphs()), each with the SVG
         # kept beside it, from the same commit, so the public version is drawn with them
@@ -873,18 +886,23 @@ ID_FORM = r'^[0-9a-hjkmnp-tv-z]{6,}$'   # six or more characters of Crockford's 
 
 
 def ids_of(meta):
-    # a map's short ID from its page (map-id), as an entry field;
-    # nothing where it has none. Every map shown on a site with map_ids: yes has one, given when it is first shown there
-    # (own.js tabGo, or tools/map-ids/give.py)
+    # a map's short ID from its page (map-id), as an entry field; nothing where it has none. In places.tsv's newer form
+    # the pages hold none: ids_from_places gives every entry its row's (piece 4a). Every map shown on a site with
+    # map_ids: yes has one, given when it is first shown there (own.js tabGo, or tools/map-ids/give.py)
     if not re.match(ID_FORM, meta.get('map-id') or ''):   # a table row's empty cell reads as None
         return {}
     return {'map_id': meta['map-id']}
 
 
-def shown_ids(meta, data):
+def shown_ids(meta, data, mid=None):
     # the ID of a map drawn from its page in maps/: on a site that shows only published maps and the group Tests, a
-    # published Tests map's ID goes with its public version (stage_public), so one ID never names two entries
-    return {} if not data and meta.get('public') and meta.get('published') else ids_of(meta)
+    # published Tests map's ID goes with its public version (stage_public), so one ID never names two entries (its own
+    # entry kept out of ids_from_places too: NO_ROW_ID)
+    if not data and meta.get('public') and meta.get('published'):
+        if mid:
+            NO_ROW_ID.add(mid)
+        return {}
+    return ids_of(meta)
 
 
 def published(search, taken, folder='published'):
@@ -1058,7 +1076,7 @@ def main():
             fm['deleted'] = dl
         if meta.get('example') == 'true':
             fm['example'] = True
-        fm.update(shown_ids(meta, data))
+        fm.update(shown_ids(meta, data, mid))
         fm['downloads'] += extra(mid, meta)
         sb = sorted(glob.glob(os.path.join(ROOT, 'maps', 'extra', mid, '*.sbgn')))
         if sb:
@@ -1079,7 +1097,7 @@ def main():
             sids.add(sid)
             own, found = sbgn_map(src, mid, fm, body)
             if own:
-                own[1].update(ids_of({'map-id': meta.get('twin-map-id', '')}))   # the twin is a map of its own: its ID kept in the GraphML map's page
+                own[1].update(ids_of({'map-id': meta.get('twin-map-id', '')}))   # the twin is a map of its own: its ID in its row (places.tsv's newer form, ids_from_places), in the older form in the GraphML map's page
                 entries.append((own[0], binned(own[0], own[1]), own[2]))
                 search += found
         for eid, e, text in entries:
@@ -1104,7 +1122,7 @@ def main():
         search += search_entries(mid, nodes)
         title = meta.get('title', mid)
         e = entry_of(title, group_of(mid, meta), int(meta.get('order', 0)), d, topic=meta.get('topic', title), written=meta.get('written', ''),
-                     **({'deleted': dl} if (dl := deleted_of(mid, meta)) else {}), **({} if data else {'tag': 'public'}), **shown_ids(meta, data))
+                     **({'deleted': dl} if (dl := deleted_of(mid, meta)) else {}), **({} if data else {'tag': 'public'}), **shown_ids(meta, data, mid))
         write_entry(mid, sbml_entry(e) if ext == '.sbml' else e, body)
         print('%s: %s, %d clickable' % (mid, 'SBML' if ext == '.sbml' else 'SBGN-ML', len(nodes)))
     for f in sorted(glob.glob(os.path.join(ROOT, 'maps', 'sbgn-ml', '*.sbgn'))) if data else []:   # an edited copy whose GraphML map went

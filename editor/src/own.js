@@ -1395,7 +1395,7 @@ import Places from '../../places.js';
     }
     // Short IDs (on unless map_ids: no in _config.yml; book File names and map IDs): a map is given one when it comes into
     // this browser's record or into GitHub, eight characters of Crockford's base32 (digits and small letters without i, l, o, u), free
-    // among every ID this site's list knows. Written into the map's page (map-id), never into its file or its name; kept
+    // among every ID this site's list knows. Written into its row of places.tsv in the newer form (piece 4a), else into the map's page (map-id); never into its file or its name; kept
     // through every move, so an ID is never given to another map
     var idGiven;   // idGiven: map ID -> { id } written from this page, before the list reads them back
     function idNow(m) { idGiven = idGiven || {}; return idGiven[m.id] || (m.mapId ? { id: m.mapId } : null); }
@@ -1555,7 +1555,7 @@ import Places from '../../places.js';
         names[m.id] = name;
         if (!web) return more(it, { id: m.id, spec: { drop: ['public', 'published'] }, pub: null, at: '', was: name });
         pubGiven[m.id] = name;   // taken for the maps after it
-        if (V.mapIds && !idNow(m)) { var id = gave = mapIdNew(given); given[id] = 1; idGiven[m.id] = { id: id }; set['map-id'] = JSON.stringify(id); }
+        if (V.mapIds && !idNow(m)) { var id = gave = mapIdNew(given); given[id] = 1; idGiven[m.id] = { id: id }; if (!plIdForm()) set['map-id'] = JSON.stringify(id); }   // in the newer form its row alone holds it (acts, below)
         return more(it, { id: m.id, spec: { set: set, drop: ['map-id-trial'] }, pub: name, at: 'live', gave: gave });
       });
       var back = its.map(function (it) {
@@ -2556,11 +2556,11 @@ import Places from '../../places.js';
     }
     function toSiteMany(items, extra) {   // extra: a MINERVA project's files and record (siteProject), in the same commit, never split
       if (!(repo() && token())) return Promise.reject(new Error('not connected to GitHub'));
-      var j = ghJson, post = ghPost, used = {}, more = extra ? extra.blobs() : Promise.resolve(null);
+      var j = ghJson, post = ghPost, used = {}, more = extra ? extra.blobs() : Promise.resolve(null), rowIds = plIdForm();
       more.catch(function () {});   // a failure is said by the commit that waits for it
       var slugOf = function (base) { return (base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'map').replace(/-(sbgn|sbgnml)$|^external-/, function (x) { return x === 'external-' ? 'map-external-' : x + '-map'; }); };   // the build's own ids end or start so
       var plain = function (v) { return JSON.stringify(String(v || '').replace(/["\\]/g, '')); };   // the build reads the front matter's quotes plainly: none inside
-      var mdOf = function (base, it) { return '---\ntitle: ' + plain(base) + '\ntopic: ' + plain(base) + '\ngroup: ' + plain(it.group) + '\norder: ' + (it.order | 0) + '\n' + (it.mapId ? 'map-id: ' + plain(it.mapId) + '\n' : '') + '---\n'; };
+      var mdOf = function (base, it) { return '---\ntitle: ' + plain(base) + '\ntopic: ' + plain(base) + '\ngroup: ' + plain(it.group) + '\norder: ' + (it.order | 0) + '\n' + (it.mapId && !rowIds ? 'map-id: ' + plain(it.mapId) + '\n' : '') + '---\n'; };   // in places.tsv's newer form the ID goes into its row alone (placesMade)
       if (V.mapIds) { var mids = {}, held = items.some(function (it) { return it.mapId && !it.ownId; }) ? ghIds() : {}; items = items.map(function (it) { var mid = it.mapId && (it.ownId || !held[it.mapId]) && !mids[it.mapId] ? it.mapId : mapIdNew(mids); mids[mid] = 1; return Object.assign({}, it, { mapId: mid }); }); }   // every map that comes into GitHub has its ID from then on, given once, kept through the tries and halves; a map of this browser keeps the ID it had here unless the site holds it already (book/map-identity-2.md, With it)
       var halves = function (part) {
         var h = Math.ceil(part.length / 2);
@@ -3738,6 +3738,14 @@ import Places from '../../places.js';
       var h = m ? idNow(m) : idGiven && idGiven[id];
       return h ? h.id : undefined;
     }
+    // places.tsv's newer form, the register of maps: a map's ID in its row alone, its page holding none (book/map-ids-book/build.md,
+    // piece 4a); a site without the file, or with the older form, keeps the ID in the map's page (map-id) as before
+    function plIdForm() { return placesOn() && Places.newer(plc.rows); }
+    function plRowMid(id) {   // the ID of the map of file name id in its row of the newer form, undefined where none
+      if (!plIdForm()) return undefined;
+      var r = plc.rows.filter(function (x) { return x.kind === 'map' && x.id === id && x.mapId && x.deleted !== 'forever'; })[0];
+      return r ? r.mapId : undefined;
+    }
     function placesHas(id) { return !!id && placesOn() && plc.rows.some(function (r) { return r.kind === 'map' && r.id === id; }); }   // a map the file places, in either tab
     function placesDeleted() {   // the maps' deleted column, of the row in GitHub where there is one, else of the one in Website (id -> '', a date or forever), null without the file: Deleted read from it (withMine)
       if (!placesOn()) return null;
@@ -3755,7 +3763,8 @@ import Places from '../../places.js';
       return list.map(function (m) {
         if (m.mine || !m.priv) return m;   // the GitHub tab's maps (the Website tab's are the website's: its pages, 2d)
         var pg = m.pageGroup !== undefined ? m.pageGroup : m.group || '', po = m.pageGroup !== undefined ? m.pageOrder : m.order, p = at[m.id];
-        return Object.assign({}, m, p ? { group: p.path, order: p.i } : { group: pg, order: 1e6 + (po || 0) }, { placed: true, pageGroup: pg, pageOrder: po });
+        var rid = plRowMid(m.id);   // its ID from its row in the newer form, where its page holds none
+        return Object.assign({}, m, p ? { group: p.path, order: p.i } : { group: pg, order: 1e6 + (po || 0) }, { placed: true, pageGroup: pg, pageOrder: po }, rid ? { mapId: rid } : {});
       });
     }
     // the GitHub tab's folders the list draws when empty: places.tsv's (with a new one being named, plNew, in its place), else
@@ -4668,7 +4677,8 @@ import Places from '../../places.js';
       if (meta.example === 'true') e.example = true;
       e.drawnText = function () { return c.text; };   // the text drawn, sha c.sha
       if (meta.public && (meta.published === 'live' || /^[0-9a-f]{40}$/.test(meta.published || ''))) { e.publicName = meta.public; e.publishedAt = meta.published; e.tag = 'public'; }   // on the website (tabGo): its public name, and live or the commit drawn for visitors
-      if (/^[0-9a-hjkmnp-tv-z]{6,}$/.test(meta['map-id'] || '')) e.mapId = meta['map-id'];   // its short ID, kept through every move
+      var rowId = plRowMid(id);   // its short ID, kept through every move: its row's in places.tsv's newer form, else its page's
+      if (rowId) e.mapId = rowId; else if (/^[0-9a-hjkmnp-tv-z]{6,}$/.test(meta['map-id'] || '')) e.mapId = meta['map-id'];
       if (sbOwnKind(c.text)) sbOwnEntry(e, function () { return c.text; }, 'maps/' + id + ext);   // edited from the GraphML of its own text, saved into its file (sbgn.js)
       return e;
     }
