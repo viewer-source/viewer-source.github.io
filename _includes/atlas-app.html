@@ -5944,7 +5944,7 @@ page, so its styles keep the base they were made on).
     var tc = getComputedStyle(document.getElementById('m2-title')); p.style.paddingLeft = tc.paddingLeft; p.style.paddingRight = tc.paddingRight;   // under the title's first letter, whatever padding the style gives it
     if (fmiss !== null) { p.textContent = fmiss ? 'No folder named ' + fmiss + '.' : 'No folder named.'; p.hidden = false; return; }
     if (nm) { var nmd = nm; try { nmd = decodeURIComponent(nm); } catch (er) {} p.textContent = 'No map named ' + nmd + '.'; p.hidden = false; return; }
-    if (a && !a.found) { p.textContent = a.ver ? 'No version ' + a.ver + ' of ID ' + a.id + ': an ID has no versions.' : 'No map with ID ' + a.id + '.'; p.hidden = false; return; }
+    if (a && !a.found) { p.textContent = a.ver ? 'No version ' + a.ver + ' of ID ' + a.id + ': an ID has no versions.' : (editor && editor.hasToken() ? 'No map with ID ' : 'No public map with ID ') + a.id + '.'; p.hidden = false; return; }
     if (!m.mapId) return;
     p.appendChild(document.createTextNode('ID ')); p.appendChild(el('b', null, m.mapId));
     var b = p.appendChild(el('button', null, 'Copy'));

@@ -3,12 +3,17 @@
 // earlier viewer may still hold a github row beside a map's website one: the map is in Website, that row is not drawn,
 // and it goes with the map's next move between the tabs):
 //   kind      folder or map
-//   id        a folder's ID (eight characters, a letter first, given when it is made; ten or six in older files); a map's file name (its id)
+//   id        a folder's ID (eight characters, a letter first, given when it is made; ten or six in older files); a map's
+//             ID in the form with the column file, else the map's file name
 //   space     github or website
 //   folder    the folder it is in (that folder's ID; empty at the top)
 //   position  its order in that folder (a number; a decimal between two neighbours when dropped between them)
 //   name      for people reading the file (a folder's name; a map's title); the list names a map from the map itself
 //   deleted   empty, a date (in Deleted, Restore clears it) or forever (gone, the build does not bring it back)
+//   file      (the newer form, book/map-ids-book/build.md) a map's file name, or the build's own name for a map with no
+//             page; empty on a folder's row. The older form has the first seven columns alone
+// Either form read to the same rows, a map keyed by its file name as before ({id: the file name}), its ID in mapId (and
+// file: '' on every row) in the newer form; the rows written back in the form they came in (write).
 // This module is the one reader and writer of the file, for the viewer (in the browser: window.Places) and for
 // build.py and tools/maps/write_places.py (through Node: node places.js read FILE, node places.js write < rows.json).
 (function (root, make) {
@@ -17,51 +22,82 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var COLUMNS = ['kind', 'id', 'space', 'folder', 'position', 'name', 'deleted'];
+  var COLUMNS_ID = COLUMNS.concat(['file']);   // the newer form: a map row's id its map ID, its file name at the end
   var SPACES = ['github', 'website'];
   var FOLDER_ID = /^[0-9a-hjkmnp-tv-z]{6,}$/;   // six or more characters of Crockford's base32, small letters (as a map's short ID; eight given)
 
   function clean(v) { return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim(); }
 
-  // The file's text to rows ({kind, id, space, folder, position (a number), name, deleted}); a line that cannot be read
-  // is said in problems with its line number and left out, never guessed. unread: those lines alone (a header other
-  // than the seven columns, a line not read, a line with more cells than the columns): the rows then miss part of the
-  // file, so a writer refuses to write them back (it would drop what it could not read)
+  // The file's text to rows ({kind, id, space, folder, position (a number), name, deleted}; in the newer form a map's
+  // mapId too, and file '' on every row, marking the form); a line that cannot be read is said in problems with its line
+  // number and left out, never guessed. unread: those lines alone (a header of neither form, a line not read, a line
+  // with more cells than the columns): the rows then miss part of the file, so a writer refuses to write them back (it
+  // would drop what it could not read). form: 'id' for the newer form, 'file' for the older. warnings: what the older
+  // form still allows that the newer refuses (a map in both tabs)
+  function headOf(head, cols) { return head.length === cols.length && cols.every(function (c, i) { return head[i] === c; }); }
   function parse(text) {
     var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n'), rows = [], unread = [];
-    var head = (lines[0] || '').split('\t');
-    if (head.length !== COLUMNS.length || COLUMNS.some(function (c, i) { return head[i] !== c; })) {
-      unread.push('line 1: the header is not ' + COLUMNS.join(', '));
-      return { rows: rows, problems: unread.slice(), unread: unread };
+    var head = (lines[0] || '').split('\t'), byId = headOf(head, COLUMNS_ID), cols = byId ? COLUMNS_ID : COLUMNS;
+    if (!byId && !headOf(head, COLUMNS)) {
+      unread.push('line 1: the header is not ' + COLUMNS.join(', ') + ' (and file)');
+      return { rows: rows, problems: unread.slice(), warnings: [], unread: unread, form: null };
     }
     for (var i = 1; i < lines.length; i++) {
       if (!lines[i].trim()) continue;
       var c = lines[i].split('\t');
-      if (c.length > COLUMNS.length) { unread.push('line ' + (i + 1) + ': more than ' + COLUMNS.length + ' columns'); continue; }
-      while (c.length < COLUMNS.length) c.push('');
+      if (c.length > cols.length) { unread.push('line ' + (i + 1) + ': more than ' + cols.length + ' columns'); continue; }
+      while (c.length < cols.length) c.push('');
       var r = { kind: c[0], id: c[1], space: c[2], folder: c[3], position: Number(c[4]), name: c[5], deleted: c[6] };
+      if (byId) {
+        if (r.kind === 'map') { r.mapId = c[1]; r.id = c[7]; }
+        else if (c[7]) { unread.push('line ' + (i + 1) + ': a file on a folder\'s row'); continue; }
+        r.file = '';
+      }
       if ((r.kind !== 'folder' && r.kind !== 'map') || !r.id || SPACES.indexOf(r.space) < 0 || c[4] === '' || !isFinite(r.position)) {
         unread.push('line ' + (i + 1) + ': not read (kind, id, space or position)');
         continue;
       }
       rows.push(r);
     }
-    return { rows: rows, problems: unread.concat(check(rows)), unread: unread };
+    return { rows: rows, problems: unread.concat(check(rows)), warnings: warnings(rows), unread: unread, form: byId ? 'id' : 'file' };
   }
+  function newer(rows) { return rows.some(function (r) { return r.file !== undefined; }); }   // rows read from the newer form (or made by apply from them)
 
   function num(n) { return String(Math.round(n * 1e6) / 1e6); }   // 2.5, 3, -1: no float noise, no trailing zeros
 
   // Rows to the file's text: the header, then the rows as given (the writer keeps their order: folders and maps of one
-  // space together reads best on GitHub's table)
-  function write(rows) {
-    return COLUMNS.join('\t') + '\n' + rows.map(function (r) {
-      return [r.kind, r.id, r.space, r.folder || '', num(Number(r.position)), clean(r.name), r.deleted || ''].map(clean).join('\t');
+  // space together reads best on GitHub's table). form: 'id' the newer form, 'file' the older; left out: the form the
+  // rows were read in (the newer when any row carries file, as parse gives them)
+  function write(rows, form) {
+    var byId = form ? form === 'id' : newer(rows);
+    return (byId ? COLUMNS_ID : COLUMNS).join('\t') + '\n' + rows.map(function (r) {
+      var map = r.kind === 'map', c = [r.kind, byId && map ? r.mapId || '' : r.id, r.space, r.folder || '', num(Number(r.position)), clean(r.name), r.deleted || ''];
+      if (byId) c.push(map ? r.id : '');
+      return c.map(clean).join('\t');
     }).join('\n') + (rows.length ? '\n' : '');
   }
 
   // What would make the list wrong: a map twice in one tab, a row in a folder that is not there or of the other tab,
-  // a folder inside itself, an ID twice, a position twice in one folder. [] when the file is sound
+  // a folder inside itself, an ID twice, a position twice in one folder; in the newer form also a map row without an ID
+  // of the form, one ID in two rows (maps and folders share one space of IDs) and a map in both tabs (a map is in one
+  // tab only). [] when the file is sound
   function check(rows) {
     var out = [], folders = {}, maps = {}, at = {};
+    if (newer(rows)) {
+      var ids = {}, files = {};
+      rows.forEach(function (r) {
+        if (r.kind !== 'map') return;
+        if (!FOLDER_ID.test(r.mapId || '')) out.push('map ' + r.id + ': no ID of six or more characters');
+        if (files[r.id]) out.push('map ' + r.id + ': in both tabs');
+        files[r.id] = 1;
+      });
+      rows.forEach(function (r) {
+        var i = r.kind === 'map' ? r.mapId : r.id;
+        if (!i) return;
+        if (ids[i]) out.push('ID ' + i + ': in two rows (' + ids[i] + ', ' + r.kind + ' ' + r.id + ')');
+        else ids[i] = r.kind + ' ' + r.id;
+      });
+    }
     rows.forEach(function (r) {
       if (r.kind !== 'folder') return;
       if (!FOLDER_ID.test(r.id)) out.push('folder ' + r.id + ': not an ID of six or more characters');
@@ -84,6 +120,19 @@
     Object.keys(folders).forEach(function (id) {
       var seen = {}, f = folders[id];
       while (f && f.folder) { if (seen[f.id]) { out.push('folder ' + id + ': inside itself'); break; } seen[f.id] = 1; f = folders[f.folder]; }
+    });
+    return out;
+  }
+
+  // What the older form allows and the newer refuses, said as warnings until the table moves over: a map with a row in
+  // both tabs (one map, one tab: book/map-ids-book/build.md, piece 0). [] in the newer form (check has them)
+  function warnings(rows) {
+    if (newer(rows)) return [];
+    var seen = {}, out = [];
+    rows.forEach(function (r) {
+      if (r.kind !== 'map') return;
+      if (seen[r.id] && seen[r.id] !== r.space) out.push('map ' + r.id + ': in both tabs');
+      seen[r.id] = r.space;
     });
     return out;
   }
@@ -131,9 +180,10 @@
   // The list's changes as actions on the rows, so a write refused because the file changed meanwhile is made again on
   // the file as it is then (the same actions), and undone by the actions apply gives back. An action names its row by
   // kind, id and space:
-  //   { do: 'put', kind, id, space, folder, before, name }  the row made or moved: into folder (its ID, '' the top), before
-  //       the row of that kind there named by before (an id), at the end (before null or left out), first (before '^');
-  //       folder left out: it stays where it is; name left out: kept
+  //   { do: 'put', kind, id, space, folder, before, name, mapId }  the row made or moved: into folder (its ID, '' the top),
+  //       before the row of that kind there named by before (an id), at the end (before null or left out), first (before
+  //       '^'); folder left out: it stays where it is; name left out: kept; mapId: a new map row's ID in the newer form
+  //       (left out: the ID of the map's row in the other tab, a move)
   //   { do: 'name', kind, id, space, name }                 a folder renamed
   //   { do: 'mark', kind, id, space, deleted }              deleted set ('' restored, a date, forever); space left out:
   //       every row of that id
@@ -166,7 +216,7 @@
     sib.forEach(function (x, i) { back.push({ do: 'row', row: Object.assign({}, x) }); x.position = from + i; });
   }
   function apply(rows, acts) {
-    var out = rows.map(function (r) { return Object.assign({}, r); }), back = [], before = check(rows);
+    var out = rows.map(function (r) { return Object.assign({}, r); }), back = [], before = check(rows), byId = newer(rows);
     var find = function (k) { return out.filter(function (r) { return key(r) === k; })[0]; };
     (acts || []).forEach(function (a) {
       if (a.do === 'row') {
@@ -182,7 +232,14 @@
       many.forEach(function (r) { back.push({ do: 'row', row: Object.assign({}, r) }); });
       if (a.do === 'put') {
         var r = many[0];
-        if (!r) { r = { kind: a.kind, id: a.id, space: a.space, folder: '', position: 0, name: '', deleted: '' }; out.push(r); back.push({ do: 'row', was: key(r) }); }
+        if (!r) {
+          r = { kind: a.kind, id: a.id, space: a.space, folder: '', position: 0, name: '', deleted: '' };
+          if (byId) {   // the newer form: the row's ID, the action's, else the one this map has in its other tab's row (a move between the tabs)
+            r.file = '';
+            if (a.kind === 'map') r.mapId = a.mapId || (out.filter(function (x) { return x.kind === 'map' && x.id === a.id && x.mapId; })[0] || {}).mapId || '';
+          }
+          out.push(r); back.push({ do: 'row', was: key(r) });
+        } else if (a.mapId && r.kind === 'map' && byId && !r.mapId) r.mapId = a.mapId;
         var f = a.folder !== undefined ? a.folder || '' : r.folder || '';
         room(out, r, f, a.before, back);
         r.position = posBefore(out, r, f, a.before);
@@ -201,11 +258,12 @@
     return { rows: out, back: back.reverse() };
   }
 
-  return { COLUMNS: COLUMNS, SPACES: SPACES, parse: parse, write: write, check: check, tree: tree, folderId: folderId, apply: apply };
+  return { COLUMNS: COLUMNS, COLUMNS_ID: COLUMNS_ID, SPACES: SPACES, parse: parse, write: write, check: check, warnings: warnings, newer: newer, tree: tree, folderId: folderId, apply: apply };
 }));
 
-// node places.js read FILE: {rows, problems, trees: {github, website}} as JSON (the trees with deleted maps in place); node places.js write: the file's text
-// from rows given as JSON on stdin ([{kind, id, space, folder, position, name, deleted}])
+// node places.js read FILE: {rows, problems, warnings, form, trees: {github, website}} as JSON (the trees with deleted maps in
+// place); node places.js write: the file's text from rows given as JSON on stdin ([{kind, id, space, folder, position,
+// name, deleted}], the newer form when they carry file and a map's mapId, as read gives them)
 if (typeof require !== 'undefined' && typeof module === 'object' && require.main === module) {
   var FS = 'fs', P = module.exports, fs = require(FS), what = process.argv[2];   // by a name held in a variable: a bundler for the browser (the editor's) leaves it to Node
   if (what === 'read') {
@@ -213,7 +271,7 @@ if (typeof require !== 'undefined' && typeof module === 'object' && require.main
     got.trees = { github: P.tree(got.rows, 'github', true), website: P.tree(got.rows, 'website', true) };   // with Deleted's maps, where the build still shows them
     process.stdout.write(JSON.stringify(got));
   } else if (what === 'write') {
-    var rows = JSON.parse(fs.readFileSync(0, 'utf8')), problems = P.check(rows);
+    var rows = JSON.parse(fs.readFileSync(0, 'utf8')), problems = P.check(rows);   // rows with file (and a map's mapId): the newer form
     if (problems.length) { process.stderr.write(problems.join('\n') + '\n'); process.exit(1); }
     process.stdout.write(P.write(rows));
   } else {

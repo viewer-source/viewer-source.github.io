@@ -117,6 +117,7 @@ t 6 node tests/gradients.js
 t 6 node tests/hidden.js
 t 6 node tests/molecule-circle.js
 t 6 node tests/places-file.js
+t 6 node tests/places-forms.js
 t 6 node tests/sbgn-af-unit-look.js
 t 6 node tests/sbgn-background.js
 t 6 node tests/sbgn-delete-ids.js

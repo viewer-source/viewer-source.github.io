@@ -754,7 +754,7 @@ import Places from '../../places.js';
     function cutTo(c, ms, g) {   // the maps ms of a cut c into group g, a Website row's working map then followed by its public version (goLive)
       if (webCut(c)) {
         var rs = webCutRows(c, g), f = rs.length && placesFolder(g || '', 'website'); if (!f) return;
-        placesStep(f.acts.concat(rs.map(function (m) { return { do: 'put', kind: 'map', id: webRowId(m), space: 'website', folder: f.id, before: null }; })), 'Moved on the website in the viewer: ' + rs.map(webRowId).join(', '));
+        placesStep(f.acts.concat(rs.map(function (m) { return { do: 'put', kind: 'map', id: webRowId(m), space: 'website', folder: f.id, before: null, mapId: plMid(webRowId(m)) }; })), 'Moved on the website in the viewer: ' + rs.map(webRowId).join(', '));
         return Promise.resolve();
       }
       var go = ms.filter(function (m) { return movable(m) && (m.group || '') !== g; }), live = go.filter(function (m) { return c.live.indexOf(m.id) >= 0; });
@@ -767,7 +767,7 @@ import Places from '../../places.js';
       var m = V.byId[id];
       if (webOn()) {   // places.tsv: its website row into the folder, at its end; its working map stays where it is in GitHub
         var f = m && placesFolder(g || '', 'website'); if (!f) return;
-        placesStep(f.acts.concat([{ do: 'put', kind: 'map', id: webRowId(m), space: 'website', folder: f.id, before: null }]), 'Map moved on the website in the viewer: ' + webRowId(m));
+        placesStep(f.acts.concat([{ do: 'put', kind: 'map', id: webRowId(m), space: 'website', folder: f.id, before: null, mapId: plMid(webRowId(m)) }]), 'Map moved on the website in the viewer: ' + webRowId(m));
         return Promise.resolve();
       }
       var c = m && clipOf([m], true); if (!c || !webMoveCan(id, g)) return; return cutTo(c, c.ids.map(function (x) { return V.byId[x]; }).filter(Boolean), g || ''); }
@@ -1529,7 +1529,7 @@ import Places from '../../places.js';
       its.forEach(function (it) {
         var id = it.m.id, there = plRow('map', id, to);
         if (into || !(to === 'website' && there && !there.deleted)) {   // in Website already (published at a commit by an earlier viewer): its place there kept, unless put in one
-          acts.push({ do: 'put', kind: 'map', id: id, space: to, folder: folder(path(it.g)), before: first, name: it.name || mapName(it.m) });
+          acts.push({ do: 'put', kind: 'map', id: id, space: to, folder: folder(path(it.g)), before: first, name: it.name || mapName(it.m), mapId: plMid(id) });
           if (there && there.deleted) acts.push({ do: 'mark', kind: 'map', id: id, space: to, deleted: '' });   // the row of an ID deleted forever and taken again
         }
         if (plRow('map', id, from)) end.push({ do: 'drop', kind: 'map', id: id, space: from });
@@ -1562,6 +1562,7 @@ import Places from '../../places.js';
         var m = it.m, was = m.publishedAt || (liveNow[m.id] ? 'live' : '');
         return more(it, was ? { id: m.id, spec: { set: { public: JSON.stringify(names[m.id]), published: JSON.stringify(was) } }, pub: names[m.id], at: was } : { id: m.id, spec: { drop: ['public', 'published'] }, pub: null, at: '', was: names[m.id] }, true);
       });
+      acts.forEach(function (a) { if (a.do === 'put' && a.kind === 'map' && !a.mapId && idGiven[a.id]) a.mapId = idGiven[a.id].id; });   // an ID this move gave: its row's in places.tsv's newer form
       var what = g ? 'folder ' + g : its.map(function (it) { return it.m.id; }).join(', '), e;
       var say = function (there) { return 'Moved to ' + (there ? 'the website' : 'GitHub') + ' in the viewer: ' + what; };
       var said = function (w) { return function (err) { warn(pubSay(err, w, true)); throw err; }; };
@@ -1786,7 +1787,7 @@ import Places from '../../places.js';
     function webOrder(ids, moved) {   // ids: the group's Website rows in their new order, moved: the row dragged
       if (webOn()) {   // places.tsv: the row dragged put before the row after it there, one write
         var m = V.byId[moved], k = ids.indexOf(moved), nx = k >= 0 && k < ids.length - 1 ? webRowId(V.byId[ids[k + 1]]) : null, f = m && placesFolder(m.group || '', 'website');
-        if (f) placesStep(f.acts.concat([{ do: 'put', kind: 'map', id: webRowId(m), space: 'website', folder: f.id, before: nx }]), 'Map moved on the website in the viewer: ' + webRowId(m));
+        if (f) placesStep(f.acts.concat([{ do: 'put', kind: 'map', id: webRowId(m), space: 'website', folder: f.id, before: nx, mapId: plMid(webRowId(m)) }]), 'Map moved on the website in the viewer: ' + webRowId(m));
         return Promise.resolve();
       }
       if (!webOrderCan(ids)) return Promise.resolve();
@@ -3729,6 +3730,14 @@ import Places from '../../places.js';
       for (var i = 0; i < ids.length; i++) if (t.path[ids[i]] === path) return ids[i];
       return null;
     }
+    // the ID a map row of places.tsv's newer form carries, for the map of row id (its file name): the one this page gave
+    // it, else the list's; undefined where none is known (a map moved between the tabs then keeps its other row's, apply)
+    function plMid(id) {
+      var m = V.byId && V.byId[id];
+      if (!m) (V.siteList || []).some(function (x) { return (x.id === id || webRowId(x) === id) && (m = x); });
+      var h = m ? idNow(m) : idGiven && idGiven[id];
+      return h ? h.id : undefined;
+    }
     function placesHas(id) { return !!id && placesOn() && plc.rows.some(function (r) { return r.kind === 'map' && r.id === id; }); }   // a map the file places, in either tab
     function placesDeleted() {   // the maps' deleted column, of the row in GitHub where there is one, else of the one in Website (id -> '', a date or forever), null without the file: Deleted read from it (withMine)
       if (!placesOn()) return null;
@@ -3787,7 +3796,7 @@ import Places from '../../places.js';
     }
     function placesTaken() {   // IDs a new folder may not take: every folder's and every map's short ID
       var o = {};
-      if (plc) plc.rows.forEach(function (r) { if (r.kind === 'folder') o[r.id] = 1; });
+      if (plc) plc.rows.forEach(function (r) { if (r.kind === 'folder') o[r.id] = 1; else if (r.mapId) o[r.mapId] = 1; });   // a map's ID in its row: places.tsv's newer form
       (V.maps || []).forEach(function (m) { if (m.mapId) o[m.mapId] = 1; });
       (V.siteList || []).forEach(function (m) { if (m.mapId) o[m.mapId] = 1; });
       return o;
@@ -4554,7 +4563,7 @@ import Places from '../../places.js';
             before = sib.length ? sib[0].id : null;
           }
         }
-        acts.push({ do: 'put', kind: 'map', id: ids[i], space: sp, folder: f.id, before: before, name: it.title || '' }, { do: 'mark', kind: 'map', id: ids[i], space: sp, deleted: '' });   // an ID deleted forever and taken again: its row live again
+        acts.push({ do: 'put', kind: 'map', id: ids[i], space: sp, folder: f.id, before: before, name: it.title || '', mapId: it.mapId || undefined }, { do: 'mark', kind: 'map', id: ids[i], space: sp, deleted: '' });   // an ID deleted forever and taken again: its row live again
       });
       placesDo(acts, ids.length === 1 ? 'Map added in the viewer: ' + ids[0] : ids.length + ' maps added in the viewer');
     }
@@ -4569,7 +4578,7 @@ import Places from '../../places.js';
       var acts = f.acts.concat(w ? w.acts : []), b = before === true ? '^' : before ? (mine[before] ? mine[before].site || null : before) : null;   // a reader's own map by its id on GitHub
       var put = function (l, sp, folder) {   // the last first, each before the one after it
         var b0 = b && b !== '^' && !plRow('map', b, sp) ? null : b;
-        for (var i = l.length - 1; i >= 0; i--) acts.push({ do: 'put', kind: 'map', id: l[i], space: sp, folder: folder, before: i === l.length - 1 ? b0 : l[i + 1] });
+        for (var i = l.length - 1; i >= 0; i--) acts.push({ do: 'put', kind: 'map', id: l[i], space: sp, folder: folder, before: i === l.length - 1 ? b0 : l[i + 1], mapId: plMid(l[i]) });
       };
       put(ps, 'github', f.id); if (w) put(webs, 'website', w.id);
       return acts;

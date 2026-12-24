@@ -537,9 +537,51 @@ def places():
                 print('warning: places.tsv not read (places.js exit %d)' % r.returncode)
             else:
                 PLACES = json.loads(r.stdout)
+                if PLACES.get('form') == 'id':   # the newer form, keyed by map ID: an ID in two rows, a map in both tabs or a map row with no ID refuse the build
+                    bad = [p for p in PLACES['problems'] if re.search(r'in two rows|in both tabs|no ID of', p)]
+                    if bad:
+                        raise SystemExit('places.tsv refused: %d problem(s) of map IDs (node places.js read places.tsv in the working repository says which)' % len(bad))
                 if PLACES['problems']:
                     print('warning: places.tsv: %d problem(s) (node places.js read places.tsv in the working repository says which)' % len(PLACES['problems']))
+                if PLACES.get('warnings'):   # what the older form still allows (a map with a row in both tabs), refused once the table is in the newer form
+                    print('warning: places.tsv: %d map(s) with a row in both tabs' % len(PLACES['warnings']))
     return PLACES
+
+
+def entries_written():
+    # the entries in _maps/ as write_entry wrote them: {id: (fields, text)} (---, key: JSON lines, ---, the text)
+    out = {}
+    for f in glob.glob(os.path.join(ROOT, '_maps', '*.md')):
+        head, body = open(f, encoding='utf-8').read()[4:].split('\n---\n', 1)
+        out[os.path.basename(f)[:-3]] = (collections.OrderedDict((k, json.loads(v)) for k, _, v in (l.partition(': ') for l in head.split('\n') if l)), body)
+    return out
+
+
+def entry_rewrite(eid, e, body):
+    with open(os.path.join(ROOT, '_maps', eid + '.md'), 'w', encoding='utf-8') as f:
+        f.write('---\n' + ''.join('%s: %s\n' % (k, json.dumps(v, ensure_ascii=False)) for k, v in e.items()) + '---\n' + body)
+
+
+def ids_from_places():
+    # places.tsv in the newer form holds every map's ID in its row (book/map-ids-book/build.md): an entry with no ID of its
+    # own (a twin, an example, a map whose page has none) takes its row's; a page whose map-id differs from its row
+    # refuses the build. A public version is matched by its map's row (PLACE_OF). The older form: nothing done
+    got = places()
+    if not got or got.get('form') != 'id':
+        return
+    rid = {r['id']: r.get('mapId') for r in got['rows'] if r['kind'] == 'map' and r.get('mapId') and r.get('deleted') != 'forever'}
+    differ = 0
+    for eid, (e, body) in entries_written().items():
+        m = rid.get(PLACE_OF.get(eid, eid))
+        if not m:
+            continue
+        if not e.get('map_id'):
+            e['map_id'] = m
+            entry_rewrite(eid, e, body)
+        elif e['map_id'] != m:
+            differ += 1
+    if differ:
+        raise SystemExit('places.tsv refused: %d page(s) whose map-id differs from their row (node places.js read places.tsv and the pages in the working repository say which)' % differ)
 
 
 def by_tab(rows):
@@ -592,12 +634,15 @@ def place_all(data):
     tree = got['trees'][space]
     row = {m['id']: m for m in tree['maps']}
     rank = {m['id']: k for k, m in enumerate(tree['maps'])}
-    entries = {}
-    for f in glob.glob(os.path.join(ROOT, '_maps', '*.md')):   # as write_entry wrote it: ---, key: JSON lines, ---, the text
-        head, body = open(f, encoding='utf-8').read()[4:].split('\n---\n', 1)
-        e = collections.OrderedDict((k, json.loads(v)) for k, _, v in (l.partition(': ') for l in head.split('\n') if l))
-        entries[os.path.basename(f)[:-3]] = (e, body)
+    entries = entries_written()
     mid = lambda eid: PLACE_OF.get(eid, eid)
+    shown = {mid(eid) for eid in entries}
+    gone = [m for m in row if m not in shown and not glob.glob(os.path.join(ROOT, 'maps', glob.escape(m) + '.*'))]   # a row of this tab whose map is neither built nor a file in maps/
+    if gone:
+        say = 'places.tsv: %d row(s) of %s whose map is gone' % (len(gone), space)
+        if got.get('form') == 'id':
+            raise SystemExit(say + ', refused (node places.js read places.tsv in the working repository says which)')
+        print('warning: ' + say)
     seq = sorted((eid for eid in entries if mid(eid) in row), key=lambda eid: rank[mid(eid)])
     pid = {p: i for i, p in tree['path'].items()}   # a folder's path -> its ID
     for eid in seq:   # each placed map in its row's folder, with the IDs of its folder and those above it (folder links by ID)
@@ -620,8 +665,7 @@ def place_all(data):
     for k, eid in enumerate(seq):
         e, body = entries[eid]
         e['order'] = k
-        with open(os.path.join(ROOT, '_maps', eid + '.md'), 'w', encoding='utf-8') as f:
-            f.write('---\n' + ''.join('%s: %s\n' % (k2, json.dumps(v, ensure_ascii=False)) for k2, v in e.items()) + '---\n' + body)
+        entry_rewrite(eid, e, body)
     print('places.tsv: %d map(s) placed (%s)' % (len(seq) - len(left), space))
 
 
@@ -972,6 +1016,7 @@ def main():
         shutil.rmtree(os.path.join(ROOT, d), ignore_errors=True)
         os.makedirs(os.path.join(ROOT, d))
     search, sids = [], set()
+    places()   # read first: a table that refuses the build stops it before any drawing
     data = publish_all()
     if not data:
         print('note: publish: all is not in _config.yml, so only the published maps and the group Tests are drawn')
@@ -1073,6 +1118,7 @@ def main():
         write_entry(sid, e, body)
         print('%s: %s' % (sid, e['group']))
     taken = {os.path.basename(f)[:-3] for f in glob.glob(os.path.join(ROOT, '_maps', '*.md'))}
+    ids_from_places()   # places.tsv in the newer form: an entry with no ID of its own takes its row's
     if not (config_is('map_ids', 'no') or config_is('map_ids', 'false')):   # IDs on unless map_ids: no; every map shown has an ID: one without is said by count (the run's log is public); before the published maps, whose IDs are in their pages
         bare = [f for f in glob.glob(os.path.join(ROOT, '_maps', '*.md')) if '\nmap_id: ' not in open(f, encoding='utf-8').read().split('\n---\n')[0]]
         if bare:
@@ -1080,7 +1126,7 @@ def main():
     published(search, taken)
     if not data:
         published(search, taken, PUBLIC)
-    places()
+    ids_from_places()   # the public versions, by their maps' rows
     place_all(data)
     db.save()
     json.dump(search, open(os.path.join(ROOT, 'atlas-data', 'search.json'), 'w', encoding='utf-8'),

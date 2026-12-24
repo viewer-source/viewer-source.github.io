@@ -1722,47 +1722,84 @@
       })(typeof self !== "undefined" ? self : exports, function() {
         "use strict";
         var COLUMNS = ["kind", "id", "space", "folder", "position", "name", "deleted"];
+        var COLUMNS_ID = COLUMNS.concat(["file"]);
         var SPACES = ["github", "website"];
         var FOLDER_ID = /^[0-9a-hjkmnp-tv-z]{6,}$/;
         function clean(v) {
           return String(v == null ? "" : v).replace(/[\t\r\n]+/g, " ").trim();
         }
+        function headOf(head, cols) {
+          return head.length === cols.length && cols.every(function(c, i) {
+            return head[i] === c;
+          });
+        }
         function parse2(text) {
           var lines2 = String(text || "").replace(/\r\n?/g, "\n").split("\n"), rows2 = [], unread = [];
-          var head = (lines2[0] || "").split("	");
-          if (head.length !== COLUMNS.length || COLUMNS.some(function(c2, i2) {
-            return head[i2] !== c2;
-          })) {
-            unread.push("line 1: the header is not " + COLUMNS.join(", "));
-            return { rows: rows2, problems: unread.slice(), unread };
+          var head = (lines2[0] || "").split("	"), byId = headOf(head, COLUMNS_ID), cols = byId ? COLUMNS_ID : COLUMNS;
+          if (!byId && !headOf(head, COLUMNS)) {
+            unread.push("line 1: the header is not " + COLUMNS.join(", ") + " (and file)");
+            return { rows: rows2, problems: unread.slice(), warnings: [], unread, form: null };
           }
           for (var i = 1; i < lines2.length; i++) {
             if (!lines2[i].trim()) continue;
             var c = lines2[i].split("	");
-            if (c.length > COLUMNS.length) {
-              unread.push("line " + (i + 1) + ": more than " + COLUMNS.length + " columns");
+            if (c.length > cols.length) {
+              unread.push("line " + (i + 1) + ": more than " + cols.length + " columns");
               continue;
             }
-            while (c.length < COLUMNS.length) c.push("");
+            while (c.length < cols.length) c.push("");
             var r = { kind: c[0], id: c[1], space: c[2], folder: c[3], position: Number(c[4]), name: c[5], deleted: c[6] };
+            if (byId) {
+              if (r.kind === "map") {
+                r.mapId = c[1];
+                r.id = c[7];
+              } else if (c[7]) {
+                unread.push("line " + (i + 1) + ": a file on a folder's row");
+                continue;
+              }
+              r.file = "";
+            }
             if (r.kind !== "folder" && r.kind !== "map" || !r.id || SPACES.indexOf(r.space) < 0 || c[4] === "" || !isFinite(r.position)) {
               unread.push("line " + (i + 1) + ": not read (kind, id, space or position)");
               continue;
             }
             rows2.push(r);
           }
-          return { rows: rows2, problems: unread.concat(check(rows2)), unread };
+          return { rows: rows2, problems: unread.concat(check(rows2)), warnings: warnings(rows2), unread, form: byId ? "id" : "file" };
+        }
+        function newer(rows2) {
+          return rows2.some(function(r) {
+            return r.file !== void 0;
+          });
         }
         function num2(n) {
           return String(Math.round(n * 1e6) / 1e6);
         }
-        function write2(rows2) {
-          return COLUMNS.join("	") + "\n" + rows2.map(function(r) {
-            return [r.kind, r.id, r.space, r.folder || "", num2(Number(r.position)), clean(r.name), r.deleted || ""].map(clean).join("	");
+        function write2(rows2, form) {
+          var byId = form ? form === "id" : newer(rows2);
+          return (byId ? COLUMNS_ID : COLUMNS).join("	") + "\n" + rows2.map(function(r) {
+            var map2 = r.kind === "map", c = [r.kind, byId && map2 ? r.mapId || "" : r.id, r.space, r.folder || "", num2(Number(r.position)), clean(r.name), r.deleted || ""];
+            if (byId) c.push(map2 ? r.id : "");
+            return c.map(clean).join("	");
           }).join("\n") + (rows2.length ? "\n" : "");
         }
         function check(rows2) {
           var out = [], folders = {}, maps = {}, at2 = {};
+          if (newer(rows2)) {
+            var ids = {}, files = {};
+            rows2.forEach(function(r) {
+              if (r.kind !== "map") return;
+              if (!FOLDER_ID.test(r.mapId || "")) out.push("map " + r.id + ": no ID of six or more characters");
+              if (files[r.id]) out.push("map " + r.id + ": in both tabs");
+              files[r.id] = 1;
+            });
+            rows2.forEach(function(r) {
+              var i = r.kind === "map" ? r.mapId : r.id;
+              if (!i) return;
+              if (ids[i]) out.push("ID " + i + ": in two rows (" + ids[i] + ", " + r.kind + " " + r.id + ")");
+              else ids[i] = r.kind + " " + r.id;
+            });
+          }
           rows2.forEach(function(r) {
             if (r.kind !== "folder") return;
             if (!FOLDER_ID.test(r.id)) out.push("folder " + r.id + ": not an ID of six or more characters");
@@ -1795,6 +1832,16 @@
               seen2[f.id] = 1;
               f = folders[f.folder];
             }
+          });
+          return out;
+        }
+        function warnings(rows2) {
+          if (newer(rows2)) return [];
+          var seen2 = {}, out = [];
+          rows2.forEach(function(r) {
+            if (r.kind !== "map") return;
+            if (seen2[r.id] && seen2[r.id] !== r.space) out.push("map " + r.id + ": in both tabs");
+            seen2[r.id] = r.space;
           });
           return out;
         }
@@ -1884,7 +1931,7 @@
         function apply(rows2, acts) {
           var out = rows2.map(function(r) {
             return Object.assign({}, r);
-          }), back2 = [], before = check(rows2);
+          }), back2 = [], before = check(rows2), byId = newer(rows2);
           var find = function(k) {
             return out.filter(function(r) {
               return key(r) === k;
@@ -1916,9 +1963,15 @@
               var r = many[0];
               if (!r) {
                 r = { kind: a.kind, id: a.id, space: a.space, folder: "", position: 0, name: "", deleted: "" };
+                if (byId) {
+                  r.file = "";
+                  if (a.kind === "map") r.mapId = a.mapId || (out.filter(function(x) {
+                    return x.kind === "map" && x.id === a.id && x.mapId;
+                  })[0] || {}).mapId || "";
+                }
                 out.push(r);
                 back2.push({ do: "row", was: key(r) });
-              }
+              } else if (a.mapId && r.kind === "map" && byId && !r.mapId) r.mapId = a.mapId;
               var f = a.folder !== void 0 ? a.folder || "" : r.folder || "";
               room2(out, r, f, a.before, back2);
               r.position = posBefore(out, r, f, a.before);
@@ -1948,7 +2001,7 @@
           }
           return { rows: out, back: back2.reverse() };
         }
-        return { COLUMNS, SPACES, parse: parse2, write: write2, check, tree, folderId, apply };
+        return { COLUMNS, COLUMNS_ID, SPACES, parse: parse2, write: write2, check, warnings, newer, tree, folderId, apply };
       });
       if (typeof __require !== "undefined" && typeof module === "object" && __require.main === module) {
         FS = "fs", P = module.exports, fs = __require(FS), what = process.argv[2];
@@ -12851,7 +12904,7 @@
       var rs = webCutRows(c, g), f = rs.length && placesFolder(g || "", "website");
       if (!f) return;
       placesStep(f.acts.concat(rs.map(function(m) {
-        return { do: "put", kind: "map", id: webRowId(m), space: "website", folder: f.id, before: null };
+        return { do: "put", kind: "map", id: webRowId(m), space: "website", folder: f.id, before: null, mapId: plMid(webRowId(m)) };
       })), "Moved on the website in the viewer: " + rs.map(webRowId).join(", "));
       return Promise.resolve();
     }
@@ -12883,7 +12936,7 @@
     if (webOn()) {
       var f = m && placesFolder(g || "", "website");
       if (!f) return;
-      placesStep(f.acts.concat([{ do: "put", kind: "map", id: webRowId(m), space: "website", folder: f.id, before: null }]), "Map moved on the website in the viewer: " + webRowId(m));
+      placesStep(f.acts.concat([{ do: "put", kind: "map", id: webRowId(m), space: "website", folder: f.id, before: null, mapId: plMid(webRowId(m)) }]), "Map moved on the website in the viewer: " + webRowId(m));
       return Promise.resolve();
     }
     var c = m && clipOf([m], true);
@@ -14060,7 +14113,7 @@
     its.forEach(function(it) {
       var id = it.m.id, there = plRow("map", id, to);
       if (into || !(to === "website" && there && !there.deleted)) {
-        acts.push({ do: "put", kind: "map", id, space: to, folder: folder2(path(it.g)), before: first, name: it.name || mapName(it.m) });
+        acts.push({ do: "put", kind: "map", id, space: to, folder: folder2(path(it.g)), before: first, name: it.name || mapName(it.m), mapId: plMid(id) });
         if (there && there.deleted) acts.push({ do: "mark", kind: "map", id, space: to, deleted: "" });
       }
       if (plRow("map", id, from)) end.push({ do: "drop", kind: "map", id, space: from });
@@ -14108,6 +14161,9 @@
     var back2 = its.map(function(it) {
       var m = it.m, was = m.publishedAt || (liveNow[m.id] ? "live" : "");
       return more(it, was ? { id: m.id, spec: { set: { public: JSON.stringify(names[m.id]), published: JSON.stringify(was) } }, pub: names[m.id], at: was } : { id: m.id, spec: { drop: ["public", "published"] }, pub: null, at: "", was: names[m.id] }, true);
+    });
+    acts.forEach(function(a) {
+      if (a.do === "put" && a.kind === "map" && !a.mapId && idGiven[a.id]) a.mapId = idGiven[a.id].id;
     });
     var what = g ? "folder " + g : its.map(function(it) {
       return it.m.id;
@@ -14533,7 +14589,7 @@
   function webOrder(ids, moved) {
     if (webOn()) {
       var m = V.byId[moved], k = ids.indexOf(moved), nx = k >= 0 && k < ids.length - 1 ? webRowId(V.byId[ids[k + 1]]) : null, f = m && placesFolder(m.group || "", "website");
-      if (f) placesStep(f.acts.concat([{ do: "put", kind: "map", id: webRowId(m), space: "website", folder: f.id, before: nx }]), "Map moved on the website in the viewer: " + webRowId(m));
+      if (f) placesStep(f.acts.concat([{ do: "put", kind: "map", id: webRowId(m), space: "website", folder: f.id, before: nx, mapId: plMid(webRowId(m)) }]), "Map moved on the website in the viewer: " + webRowId(m));
       return Promise.resolve();
     }
     if (!webOrderCan(ids)) return Promise.resolve();
@@ -18011,6 +18067,14 @@
     for (var i = 0; i < ids.length; i++) if (t.path[ids[i]] === path) return ids[i];
     return null;
   }
+  function plMid(id) {
+    var m = V.byId && V.byId[id];
+    if (!m) (V.siteList || []).some(function(x) {
+      return (x.id === id || webRowId(x) === id) && (m = x);
+    });
+    var h = m ? idNow(m) : idGiven && idGiven[id];
+    return h ? h.id : void 0;
+  }
   function placesHas(id) {
     return !!id && placesOn() && plc.rows.some(function(r) {
       return r.kind === "map" && r.id === id;
@@ -18111,6 +18175,7 @@
     var o = {};
     if (plc) plc.rows.forEach(function(r) {
       if (r.kind === "folder") o[r.id] = 1;
+      else if (r.mapId) o[r.mapId] = 1;
     });
     (V.maps || []).forEach(function(m) {
       if (m.mapId) o[m.mapId] = 1;
@@ -19551,7 +19616,7 @@
           before = sib.length ? sib[0].id : null;
         }
       }
-      acts.push({ do: "put", kind: "map", id: ids[i], space: sp, folder: f.id, before, name: it.title || "" }, { do: "mark", kind: "map", id: ids[i], space: sp, deleted: "" });
+      acts.push({ do: "put", kind: "map", id: ids[i], space: sp, folder: f.id, before, name: it.title || "", mapId: it.mapId || void 0 }, { do: "mark", kind: "map", id: ids[i], space: sp, deleted: "" });
     });
     placesDo(acts, ids.length === 1 ? "Map added in the viewer: " + ids[0] : ids.length + " maps added in the viewer");
   }
@@ -19572,7 +19637,7 @@
     var acts = f.acts.concat(w ? w.acts : []), b = before === true ? "^" : before ? mine[before] ? mine[before].site || null : before : null;
     var put2 = function(l, sp, folder2) {
       var b0 = b && b !== "^" && !plRow("map", b, sp) ? null : b;
-      for (var i = l.length - 1; i >= 0; i--) acts.push({ do: "put", kind: "map", id: l[i], space: sp, folder: folder2, before: i === l.length - 1 ? b0 : l[i + 1] });
+      for (var i = l.length - 1; i >= 0; i--) acts.push({ do: "put", kind: "map", id: l[i], space: sp, folder: folder2, before: i === l.length - 1 ? b0 : l[i + 1], mapId: plMid(l[i]) });
     };
     put2(ps, "github", f.id);
     if (w) put2(webs, "website", w.id);

@@ -189,7 +189,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   ok('6. #<ID>.1: an ID has no versions, so the map is not opened by it and that is said', (await on(page)) !== pn && (await under(page)) === 'No version 1 of ID ' + MID + ': an ID has no versions.', (await on(page)) + ' ' + (await hash(page)) + ' ' + (await under(page)));
   var none = MID === 'zzzzzzzzzz' ? 'yyyyyyyyyy' : 'zzzzzzzzzz';
   await load(page, none);
-  ok('6. an ID no map has: said', (await under(page)) === 'No map with ID ' + none + '.', await under(page));
+  ok('6. an ID no map has: said', (await under(page)) === 'No public map with ID ' + none + '.', await under(page));
   // 7. one form: no Settings choice
   await load(page, MID);
   ok('7. no Address in Settings', !(await page.$('#m2-set-addr')));
