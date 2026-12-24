@@ -185,8 +185,11 @@
   //       '^'); folder left out: it stays where it is; name left out: kept; mapId: a new map row's ID in the newer form
   //       (left out: the ID of the map's row in the other tab, a move)
   //   { do: 'name', kind, id, space, name }                 a folder renamed
-  //   { do: 'mark', kind, id, space, deleted }              deleted set ('' restored, a date, forever); space left out:
-  //       every row of that id
+  //   { do: 'mark', kind, id, space, deleted, unerase }     deleted set ('' restored, a date, forever); space left out:
+  //       every row of that id. A map row deleted forever stays so (its ID and file name are never given again): only
+  //       unerase (Delete forever refused by GitHub, its files still there) puts it back, at the date given
+  //   A put onto a map row deleted forever is refused (review of 24 December 2026, point 1: a new map with that file
+  //   name took the gone map's ID)
   //   { do: 'drop', kind, id, space }                       the row taken out (a folder deleted while empty)
   //   { do: 'row', row, was }                               the row set back as it was (undo); was: the key of a row that
   //       was not there before (kind, id, space), taken out
@@ -232,6 +235,7 @@
       many.forEach(function (r) { back.push({ do: 'row', row: Object.assign({}, r) }); });
       if (a.do === 'put') {
         var r = many[0];
+        if (r && r.kind === 'map' && r.deleted === 'forever') { var ef = new Error('refused: ' + a.id + ' was deleted forever, its name is not given again'); ef.places = ['map ' + a.id + ' deleted forever']; throw ef; }
         if (!r) {
           r = { kind: a.kind, id: a.id, space: a.space, folder: '', position: 0, name: '', deleted: '' };
           if (byId) {   // the newer form: the row's ID, the action's, else the one this map has in its other tab's row (a move between the tabs)
@@ -247,6 +251,7 @@
         if (a.name !== undefined) r.name = a.name;
       } else if (a.do === 'name') many.forEach(function (r) { r.name = a.name; });
       else if (a.do === 'mark') many.forEach(function (r) {
+        if (r.kind === 'map' && r.deleted === 'forever' && !(a.unerase && a.deleted && a.deleted !== 'forever')) return;   // deleted forever stays so
         r.deleted = a.deleted || '';
         if (!r.deleted && siblings(out, r, r.folder || '').some(function (x) { return x.position === r.position; })) r.position = posBefore(out, r, r.folder || '', null);   // restored where another came meanwhile: its folder's end
       });

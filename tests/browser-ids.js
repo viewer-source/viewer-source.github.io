@@ -126,7 +126,7 @@ function pageHunks() {   // the working tree's changes to atlas-app.html, put in
   ok('6. an ID the site holds: a new one', a3 && FORM.test(a3.mapId || '') && a3.mapId !== TAKEN && md(TAKEN).length === 0 && md(a3.mapId).length === 1, JSON.stringify(a3 && a3.mapId));
   var said = (await M.list(page)).map(function (x) { return x.text; }).join(' | ');
   ok('6. said in one line', a3 && said.indexOf('has a new ID, ' + a3.mapId) >= 0 && said.indexOf(TAKEN + ' is taken on this site') >= 0, said);
-  ok('6. the address follows it', a3 && (await hash()) === a3.mapId, await hash());
+  ok('6. the address follows it', a3 && (await hash()) === a3.mapId, (await hash()) + ' (the three: ' + [a1 && a1.mapId, a2 && a2.mapId, a3 && a3.mapId].join(' ') + ', shown ' + (await lit()) + ', the copy ' + r3.id + ')');
   ok('no script errors', errs.length === 0, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');

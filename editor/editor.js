@@ -1961,6 +1961,11 @@
             });
             if (a.do === "put") {
               var r = many[0];
+              if (r && r.kind === "map" && r.deleted === "forever") {
+                var ef = new Error("refused: " + a.id + " was deleted forever, its name is not given again");
+                ef.places = ["map " + a.id + " deleted forever"];
+                throw ef;
+              }
               if (!r) {
                 r = { kind: a.kind, id: a.id, space: a.space, folder: "", position: 0, name: "", deleted: "" };
                 if (byId) {
@@ -1981,6 +1986,7 @@
               r2.name = a.name;
             });
             else if (a.do === "mark") many.forEach(function(r2) {
+              if (r2.kind === "map" && r2.deleted === "forever" && !(a.unerase && a.deleted && a.deleted !== "forever")) return;
               r2.deleted = a.deleted || "";
               if (!r2.deleted && siblings(out, r2, r2.folder || "").some(function(x) {
                 return x.position === r2.position;
@@ -11757,8 +11763,18 @@
     if (!r.mapId) r.mapId = mapIdNew();
   }
   function movedMap(ids) {
+    var held3 = {};
+    if (plc) plc.rows.forEach(function(r) {
+      if (r.kind === "folder") held3[r.id] = 1;
+      else if (r.mapId && r.deleted !== "forever") held3[r.mapId] = 1;
+    });
+    (V.siteList || []).concat((V.maps || []).filter(function(m) {
+      return !m.mine;
+    })).forEach(function(m) {
+      if (m.mapId) held3[m.mapId] = 1;
+    });
     if (!V.loadMoved || !ids.some(function(i) {
-      return i && !/^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{7}$/.test(i);
+      return i && !held3[i];
     })) return Promise.resolve({});
     return V.loadMoved().then(function(m) {
       var o = {};
@@ -16090,12 +16106,19 @@
       texts.catch(function() {
       });
       var go = function() {
-        var ids;
-        return api("/contents/maps?ref=main").then(j).then(function(d) {
-          return dirWhole("maps", d).then(function(y) {
-            return y || d;
-          });
-        }).then(function(d) {
+        var ids, h, acts = null, rows = null, text = null, late = null;
+        return api("/git/ref/heads/main").then(j).then(function(ref) {
+          h = ref.object.sha;
+          var pl = placesOn() ? api("/contents/places.tsv?ref=" + h).then(function(r) {
+            return r.status === 404 ? null : j(r);
+          }) : Promise.resolve(null);
+          return Promise.all([api("/contents/maps?ref=" + h).then(j).then(function(d) {
+            return dirWhole("maps", d).then(function(y) {
+              return y || d;
+            });
+          }), pl, api("/git/commits/" + h).then(j), more, texts]);
+        }).then(function(cm) {
+          var d = cm[0], got = cm[1] ? import_places.default.parse(textOf(cm[1].content || "")) : null;
           var taken2 = Object.assign({}, used);
           d.forEach(function(f) {
             taken2[f.name.replace(/\.[^.]+$/, "")] = 1;
@@ -16103,34 +16126,55 @@
           (V.maps || []).forEach(function(m) {
             if (m.publicName) taken2[m.publicName] = 1;
           });
+          (got && got.rows || []).concat(plc ? plc.rows : []).forEach(function(r) {
+            if (r.kind === "map") taken2[r.id] = 1;
+          });
           ids = part.map(function(it) {
             var s = slugOf(it.title), id = s;
             for (var k = 2; taken2[id]; k++) id = s + "-" + k;
             taken2[id] = 1;
             return id;
           });
-          return api("/git/ref/heads/main").then(j);
-        }).then(function(ref) {
-          return Promise.all([api("/git/commits/" + ref.object.sha).then(j), more, texts]).then(function(cm) {
-            var c = cm[0], t = cm[1] ? cm[1].concat([extra.record(ids)]) : [];
-            part.forEach(function(it, i) {
-              var base = it.title.replace(/["\\]/g, "");
-              t.push(Object.assign({ path: "maps/" + ids[i] + it.ext, mode: "100644", type: "blob" }, cm[2] ? { sha: cm[2][i] } : { content: it.text }), { path: "maps/" + ids[i] + ".md", mode: "100644", type: "blob", content: mdOf(base, it) });
-            });
-            return post("/git/trees", { base_tree: c.tree.sha, tree: t }).catch(function(e) {
-              e.tree = true;
-              throw e;
-            });
-          }).then(function(t) {
-            return post("/git/commits", { message: part.length === 1 ? "Map added in the viewer: " + ids[0] + part[0].ext : part.length + " maps added in the viewer", tree: t.sha, parents: [ref.object.sha] });
-          }).then(function(c) {
-            return post("/git/refs/heads/main", { sha: c.sha }, "PATCH");
+          if (got && got.unread.length) placesUnread(got.unread);
+          else if (got) {
+            acts = placesMadeActs(part, ids);
+            try {
+              rows = import_places.default.apply(got.rows, acts).rows;
+              text = import_places.default.write(rows);
+            } catch (e) {
+              late = acts;
+              acts = null;
+              rows = null;
+              text = null;
+            }
+          }
+          var c = cm[2], t = cm[3] ? cm[3].concat([extra.record(ids)]) : [];
+          part.forEach(function(it, i) {
+            var base = it.title.replace(/["\\]/g, "");
+            t.push(Object.assign({ path: "maps/" + ids[i] + it.ext, mode: "100644", type: "blob" }, cm[4] ? { sha: cm[4][i] } : { content: it.text }), { path: "maps/" + ids[i] + ".md", mode: "100644", type: "blob", content: mdOf(base, it) });
           });
+          if (text !== null) t.push({ path: "places.tsv", mode: "100644", type: "blob", content: text });
+          return post("/git/trees", { base_tree: c.tree.sha, tree: t }).catch(function(e) {
+            e.tree = true;
+            throw e;
+          });
+        }).then(function(t) {
+          return post("/git/commits", { message: part.length === 1 ? "Map added in the viewer: " + ids[0] + part[0].ext : part.length + " maps added in the viewer", tree: t.sha, parents: [h] });
+        }).then(function(c) {
+          return post("/git/refs/heads/main", { sha: c.sha }, "PATCH");
         }).then(function() {
-          return ids;
+          if (late) placesDo(late, ids.length === 1 ? "Map added in the viewer: " + ids[0] : ids.length + " maps added in the viewer");
+          if (!acts) return ids;
+          placesHere(acts);
+          return blobSha(text).then(function(sha) {
+            placesSent(rows, sha, acts);
+            return ids;
+          });
         }).catch(function(e) {
           if (e.tree && !extra && part.length > 1 && e.status !== 401 && e.status !== 403) throw Object.assign(e, { split: true });
-          if (e.status === 422 && ++tries < 3) return go();
+          if ((e.status === 409 || e.status === 422) && ++tries < 3) return new Promise(function(ok) {
+            setTimeout(ok, 500 * tries);
+          }).then(go);
           throw e;
         });
       };
@@ -16139,7 +16183,6 @@
       })).then(function(shas) {
         return go().then(function(ids) {
           shared.ghDir = null;
-          placesMade(part, ids);
           return ids.map(function(id, i) {
             used[id] = 1;
             delete hiddenGone[id];
@@ -19189,7 +19232,7 @@
     opSend("erase", { ids: site2, gone }, site2).catch(function(e) {
       site2.forEach(function(id) {
         delete hiddenGone[id];
-        if (pdWas[id] !== void 0) placesMark(id, pdWas[id] && pdWas[id] !== "forever" ? pdWas[id] : (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+        if (pdWas[id] !== void 0) placesMark(id, pdWas[id] && pdWas[id] !== "forever" ? pdWas[id] : (/* @__PURE__ */ new Date()).toISOString().slice(0, 10), true);
       });
       V.refreshMine();
       warn("Not deleted forever (" + (e && e.message ? e.message : e) + "). The map stays in Deleted.");
@@ -19585,7 +19628,7 @@
     return back2 ? { fwd, back: back2 } : null;
   }
   var plSend;
-  function placesMark(id, deleted) {
+  function placesMark(id, deleted, unerase) {
     if (!placesOn()) return;
     var acts = [];
     [id, twinOf(id)].forEach(function(x, i) {
@@ -19594,7 +19637,7 @@
       })[0]))) return;
       if (plc.rows.some(function(r) {
         return r.kind === "map" && r.id === x;
-      })) acts.push({ do: "mark", kind: "map", id: x, deleted });
+      })) acts.push(Object.assign({ do: "mark", kind: "map", id: x, deleted }, unerase ? { unerase: true } : {}));
     });
     if (!acts.length) return;
     if (deleted && deleted !== "forever") {
@@ -19666,8 +19709,7 @@
     });
     return acts;
   }
-  function placesMade(items2, ids) {
-    if (!placesOn()) return;
+  function placesMadeActs(items2, ids) {
     var acts = [], folders = {};
     items2.forEach(function(it, i) {
       var g = it.group || "", sp = it.web ? "website" : "github";
@@ -19692,9 +19734,9 @@
           before = sib.length ? sib[0].id : null;
         }
       }
-      acts.push({ do: "put", kind: "map", id: ids[i], space: sp, folder: f.id, before, name: it.title || "", mapId: it.mapId || void 0 }, { do: "mark", kind: "map", id: ids[i], space: sp, deleted: "" });
+      acts.push({ do: "put", kind: "map", id: ids[i], space: sp, folder: f.id, before, name: it.title || "", mapId: it.mapId || void 0 });
     });
-    placesDo(acts, ids.length === 1 ? "Map added in the viewer: " + ids[0] : ids.length + " maps added in the viewer");
+    return acts;
   }
   function placesMove(ids, g, before) {
     if (!placesOn() || plWeb() || ownGroup2(g || "")) return null;

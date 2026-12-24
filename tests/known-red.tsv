@@ -3,3 +3,4 @@
 # the date written. The release check warns when a line is older than two days; the oldest line is taken first.
 # until (from 21 December, C6 of the test files; the test files' notes/test-files-book/strategy.md, rule 5): the date by which the line is fixed or looked at again; every line has one (the older lines given 2026-12-28 at the test files' phase-end review).
 test	since	kind	seen	written	until
+browser-ids.js	2026-12-24	fault	flaky: step 6 "the address follows it" red 3 of 8 runs on the editor before the map IDs fixes A (and about as often after): the page shows another of the three maps at an ID none of them has when read, the records' IDs read later differing from those read at the check; not traced	2026-12-25	2026-12-28

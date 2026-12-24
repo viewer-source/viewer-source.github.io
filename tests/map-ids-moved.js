@@ -9,7 +9,9 @@
 //   4. Make a copy still gives the copy an ID of eight characters, a letter first.
 //   5. Signed out, the live site's maps: the three kinds of old ID each open their map, the address its ID now.
 //   6. An ID no map has and the list does not name: said under the title, as before.
-//   7. A map kept in this browser (IndexedDB) under an old ID: its record holds the ID now, and that ID opens it.
+//   7. A map kept in this browser (IndexedDB) under an old ID: its record holds the ID now, and that ID opens it; the
+//      same for an old ID of today's form, eight characters (review of 24 December 2026, point 5: the list asked for any
+//      ID the register does not hold, whatever its form).
 //   No script error.
 //   node tests/map-ids-moved.js [base address] [--local]
 require('./lib/side-left.js');
@@ -173,7 +175,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   // 7.
   var sb = idx.filter(function (m) { return /\.sbgn$/.test(m.editPath || m.edit_path || '') || (m.sbgn && typeof m.sbgn === 'string'); })[0];
   var sbText = await (await fetch(new URL('/downloads/' + (sb ? sb.id : 'sbgn-glycolysis-lines-2') + '.sbgn', base).href)).text();
-  MOVED['c4d5e6f7g8'] = 'kn0waaa1';
+  MOVED['c4d5e6f7g8'] = 'kn0waaa1'; MOVED['m8aaq8xd'] = 'kn1waaa2';
   await vp.goto(base, { waitUntil: 'load' }); await idle(vp, 3000);
   await vp.evaluate(function (t) {
     return new Promise(function (res, rej) {
@@ -194,6 +196,23 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
     });
   });
   ok('7. a map kept in this browser under an old ID: its record holds its ID now, which opens it', v7[0] === 'kn0waaa1' && v7[1] === 'kn0waaa1' && v7[2].indexOf('kn0waaa1') >= 0, v7.join(' | '));
+  // a second map kept under an old ID of eight characters, every ID this browser holds now of that form
+  await vp.evaluate(function (t) {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open('atlas-edit-drafts', 3);
+      r.onsuccess = function () { var tx = r.result.transaction('mine', 'readwrite'); tx.objectStore('mine').put({ id: 'mine-kept8', title: 'Kept here too', file: 'kept-here-too.sbgn', text: t, group: '', at: Date.now(), mapId: 'm8aaq8xd' }, 'mine-kept8'); tx.oncomplete = function () { r.result.close(); res(); }; tx.onerror = function () { rej(tx.error); }; };
+      r.onerror = function () { rej(r.error); };
+    });
+  }, sbText);
+  await vp.goto(base, { waitUntil: 'load' });
+  await vp.waitForFunction(function () { return !!window.m2Editor; }, null, { timeout: 30000 }).catch(function () {}); await idle(vp, 6000);
+  var v8 = await vp.evaluate(function () {
+    return new Promise(function (res) {
+      var r = indexedDB.open('atlas-edit-drafts', 3);
+      r.onsuccess = function () { var st = r.result.transaction('mine').objectStore('mine'), q = st.get('mine-kept'), q8 = st.get('mine-kept8'); q8.onsuccess = function () { res([q.result && q.result.mapId, q8.result && q8.result.mapId]); r.result.close(); }; };
+    });
+  });
+  ok('7. the same for an old ID of eight characters, the form of today', v8[0] === 'kn0waaa1' && v8[1] === 'kn1waaa2', v8.join(' | '));
   ok('no script error', !errs.length, errs.slice(0, 3).join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');

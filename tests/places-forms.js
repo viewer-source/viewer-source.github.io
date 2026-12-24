@@ -19,6 +19,9 @@
 //      and warned in the older: a map in both tabs, a row whose map is gone; refused in the newer form: one ID in two
 //      rows; a page whose map-id differs from its row warns and the row's is kept (piece 4a: the table the ID's one
 //      home, a page's line read for one release); with no ID in any page every entry takes its row's.
+//   8. A map deleted forever keeps its ID (review of 24 December 2026, point 1): a put of a new map onto its row (its
+//      file name taken again) is refused, the table unchanged; a mark never clears forever (restored, dated), on its row
+//      alone or by a mark of every row of that name; only unerase (Delete forever refused, its files still there) dates it.
 //   node tests/places-forms.js [places.tsv]
 var P = require('../places.js'), fs = require('fs'), path = require('path'), cp = require('child_process'), bad = 0;
 function ok(what, v, more) { console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); if (!v) bad++; }
@@ -191,6 +194,26 @@ else {
   var forever = T.concat([['map', 'gone', 'github', 'f1aaaaaa', 3, 'Gone', 'forever']]);
   ok('7 a row deleted forever whose map is gone: built', run(newT(forever, { gone: 'mg1aaaaaaa' }), 'github').entries);
   fs.rmSync(dir, { recursive: true, force: true });
+}());
+// 8. a map deleted forever keeps its ID
+(function () {
+  var T8 = ['kind\tid\tspace\tfolder\tposition\tname\tdeleted\tfile',
+    'map\taaaaaaaa\tgithub\t\t1\tGlycolysis\tforever\tglycolysis',
+    'map\tbbbbbbbb\tgithub\t\t2\tOther\t\tother', ''].join('\n');
+  var rows = P.parse(T8).rows, err = null, got = null;
+  try { got = P.apply(rows, [{ do: 'put', kind: 'map', id: 'glycolysis', space: 'github', folder: '', before: null, name: 'New glycolysis', mapId: 'cccccccc' }, { do: 'mark', kind: 'map', id: 'glycolysis', space: 'github', deleted: '' }]); } catch (e) { err = e; }
+  ok('8 a new map onto a row deleted forever: refused', err && /deleted forever/.test(err.message) && !got, err ? err.message : JSON.stringify(got && got.rows));
+  ok('8 the table unchanged by the refusal', P.write(rows) === T8);
+  var r1 = P.apply(rows, [{ do: 'mark', kind: 'map', id: 'glycolysis', space: 'github', deleted: '' }]).rows;
+  ok('8 a mark restoring it leaves it deleted forever, its ID kept', r1[0].deleted === 'forever' && r1[0].mapId === 'aaaaaaaa', JSON.stringify(r1[0]));
+  var r2 = P.apply(rows, [{ do: 'mark', kind: 'map', id: 'glycolysis', deleted: '2026-12-24' }]).rows;
+  ok('8 a mark of every row of its name (a date) leaves it deleted forever', r2[0].deleted === 'forever', JSON.stringify(r2[0]));
+  var r3 = P.apply(rows, [{ do: 'mark', kind: 'map', id: 'glycolysis', space: 'github', deleted: '2026-12-24', unerase: true }]).rows;
+  ok('8 unerase (Delete forever refused): in Deleted at its date, its ID kept', r3[0].deleted === '2026-12-24' && r3[0].mapId === 'aaaaaaaa', JSON.stringify(r3[0]));
+  var r4 = P.apply(rows, [{ do: 'mark', kind: 'map', id: 'glycolysis', space: 'github', deleted: '', unerase: true }]).rows;
+  ok('8 unerase restores no further than Deleted', r4[0].deleted === 'forever', JSON.stringify(r4[0]));
+  var r5 = P.apply(rows, [{ do: 'put', kind: 'map', id: 'glycolysis-2', space: 'github', folder: '', before: null, name: 'New glycolysis', mapId: 'cccccccc' }]).rows;
+  ok('8 a new map under another name: a row of its own beside the forever one', r5.length === 3 && r5[0].deleted === 'forever' && r5[2].mapId === 'cccccccc' && !r5[2].deleted, JSON.stringify(r5));
 }());
 console.log(bad ? bad + ' WRONG' : 'all ok');
 process.exit(bad ? 1 : 0);
