@@ -5,7 +5,8 @@
 //   1. Save changes is the right-click's first item, a line under it.
 //   2. Cmd+S asks: Chrome (folder picker): Work from a folder, Work on GitHub, Work in this browser, in that order; a
 //      browser without the folder picker: this browser, GitHub, the folder greyed. No token field.
-//   3. GitHub leads to the token step; Back returns; Esc closes; Cmd+S asks again; this browser chosen, Cmd+S offers
+//   3. GitHub leads to the token step, which says the token's kind (a link to GitHub's page that makes one), the
+//      repositories and permissions, and warns of a classic token under the field; Back returns; Esc closes; Cmd+S asks again; this browser chosen, Cmd+S offers
 //      Switch where maps are saved.
 //   4. Ten minutes of editing (the count set just under it): the next change brings the bar.
 //   node tests/first-visit.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
@@ -52,7 +53,15 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
     ok(t + ': 2. no token field', !(await page.isVisible('#m2-ed-gh')));
     await page.click('.m2-ask-gh'); await settle(page, 200);
     ok(t + ': 3. GitHub: the token step', await page.isVisible('.m2-ask-tok .m2-ask-tin') && !(await page.isVisible('.m2-ask-pick')));
-    ok(t + ': 3. the token step says nothing more', (await page.$eval('.m2-ask-tok', function (k) { return k.innerText.replace(/\s+/g, ' ').trim(); })) === 'Work on GitHub Connect Back');
+    var o = new URL(base).hostname.split('.')[0], HOW = 'A fine-grained token for ' + o + '/' + o + '-data and ' + o + '/' + o + '.github.io, with Contents and Actions read and write. It stays in this browser.';
+    var tokText = function () { return page.$eval('.m2-ask-tok', function (k) { return k.innerText.replace(/\s+/g, ' ').trim(); }); };
+    ok(t + ': 3. the token step says the token\'s kind, its repositories and permissions, and nothing more', (await tokText()) === 'Work on GitHub ' + HOW + ' Connect Back', await tokText());
+    ok(t + ': 3. its kind links to GitHub\'s page that makes one', (await page.$eval('.m2-ask-tok .m2-ask-how a', function (a) { return a.href + ' ' + a.target; })) === 'https://github.com/settings/personal-access-tokens/new _blank');
+    await page.fill('.m2-ask-tok .m2-ask-tin', 'ghp_' + 'x'.repeat(36));
+    ok(t + ': 3. a classic token is warned of under the field', await page.isVisible('.m2-ask-tok .m2-tok-classic') && /classic token/.test(await tokText()));
+    await page.fill('.m2-ask-tok .m2-ask-tin', 'github_pat_' + 'x'.repeat(30));
+    ok(t + ': 3. a fine-grained one is not', !(await page.isVisible('.m2-ask-tok .m2-tok-classic')));
+    await page.fill('.m2-ask-tok .m2-ask-tin', '');
     await page.click('.m2-ask-tok .m2-ask-no'); await settle(page, 200);
     ok(t + ': 3. Back returns to the choices', await page.isVisible('.m2-ask-pick') && !(await page.isVisible('.m2-ask-tok')));
     await page.keyboard.press('Escape'); await settle(page, 300);

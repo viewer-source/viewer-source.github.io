@@ -1368,6 +1368,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     };
     }
     function kindKey(i) { return nodes2[i] ? shared.F.kind(nodes2[i]) : null; }   // the node's kind, its format's (F.kind)
+    // node k is one of several selected: its menu's changing items act on every selected node they fit, in one undo step,
+    // or are not offered (an item that types in place or places something at the pointer)
+    function selMany(k) { return k >= 0 && shared.selN.length > 1 && shared.selN.indexOf(k) >= 0; }
     function selectKind(i) {
       var key = kindKey(i);
       if (key == null) return;
@@ -1389,7 +1392,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (ii.length && svAt(rclick)) { ii.late = true; return ii; }   // its own menu alone
       // an SBGN-ML glyph's: its own, then its image's (sbcreate.js sbPicItems), rarely used: after the common items; over
       // an Activity Flow activity's unit (SBGN AF view) the unit's image items after the activity's
-      var it = sbNodeItems(), h = rclick && palOn() && !svAt(rclick) ? hit(rclick) : null, pi = ii.length ? ii : h && h.n != null && h.p == null ? sbPicItems(h.n) : [];
+      var it = sbNodeItems(), h = rclick && palOn() && !svAt(rclick) ? hit(rclick) : null, pi = ii.length ? ii : h && h.n != null && h.p == null && !selMany(h.n) ? sbPicItems(h.n) : [];   // an image is set on one glyph at a time
       if (!pi.length) return it;
       var out = (it || []).concat(pi); out.late = it ? !!it.late : true;
       return out;
@@ -1415,6 +1418,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var au = k >= 0 && afMap() ? sbJs.activities(shared.text)[nodes2[k].id] : null;
       if (au == null && k >= 0 && afMap() && palKind() === 'af' && !nodes2[k].kids.length) au = sbJs.unitFor(nodes2[k].shape.kind);   // a plain entity of an AF map: written as its activity (an AF file's turned so, toAf; a reduced-notation file keeps the entity's class, sbgn_edit write0)
       if (au === undefined) au = null;
+      if (au != null && selMany(k)) return null;   // its unit typed in place: one activity at a time
       if (au != null) {
         var aid = nodes2[k].id, setU = function (u) { return function () { commit(sbJs.activity(shared.text, aid, u), { name: 'activity unit', sel: [aid], quiet: true }); }; };
         // its unit's text (free text, not restricted to a vocabulary): typed, or
@@ -1436,6 +1440,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
           .concat(au ? [['Remove unit of information', setU('')]] : []).concat(texts);
       }
       var gc = k >= 0 && nodes2[k].shape.kind === 'Operator' ? sbJs.classOf(srcEd(), nodes2[k].id) : '';
+      if (/^(and|or|not)$/.test(gc) && selMany(k)) return null;   // a gate's kind rests on its own inputs: one gate at a time
       if (/^(and|or|not)$/.test(gc)) {   // the other gates; an equivalence keeps its own rules (entities only)
         var gid = nodes2[k].id;
         var gins = edges2.filter(function (q) { return q.t === k; }).length;
@@ -1449,6 +1454,18 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var ec = k >= 0 && !afKind() && !svAt(P) ? (sbJs.classOf(srcEd(), nodes2[k].id) || '') : '', eb = ec.replace(/ multimer$/, '');
       if (sbJs.ENTITIES.indexOf(eb) >= 0) {
         var eid = nodes2[k].id, eout = [], emulti = isMulti(k), ek = k;
+        if (selMany(k)) {   // several selected: Change identity for every selected entity, one step; the items placing or typing something not offered
+          var base = function (i) { return (sbJs.classOf(srcEd(), nodes2[i].id) || '').replace(/ multimer$/, ''); };
+          var eids = shared.selN.filter(function (i) { return sbJs.ENTITIES.indexOf(base(i)) >= 0; }).map(function (i) { return nodes2[i].id; });
+          var same = eids.every(function (x) { return base(nodes2.findIndex(function (n) { return n.id === x; })) === eb; });
+          eout.push(['Change identity', subItem(function (r, done) {
+            return kindWindow(r, sbJs.ENTITIES.map(function (c) {
+              return { name: c[0].toUpperCase() + c.slice(1), own: same && c === eb, go: function () { var t2 = shared.text; eids.forEach(function (x) { t2 = sbJs.entityKind(t2, x, c); }); commit(t2, { name: 'entity kind', sel: eids, quiet: true }); } };
+            }), done);
+          })]);
+          eout.late = true;
+          return eout;
+        }
         if (eb === 'macromolecule') eout.push(['Add state variable', function () { makeState(P); }], ['Add unit of information', function () { makeUnit(eid); }]);
         if (eb === 'nucleic acid feature' && !cdcNo('state-variable-nucleic-acid')) eout.push(['Add state variable', function () { makeState(P, ek); }]);   // SBGN's, not CellDesigner's (its gene and RNA keep none)
         if (eb === 'nucleic acid feature') eout.push(['Add unit of information', function () { makeUnit(eid); }],   // the conceptual types offered
@@ -1463,8 +1480,10 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         eout.late = true;   // rarely used: after the common items, above Delete
         return eout;
       }
+      if (ec === 'perturbing agent' && selMany(k)) return null;
       if (ec === 'perturbing agent') { var paid = nodes2[k].id, pa = [['Add unit of information', function () { makeUnit(paid); }]]; pa.late = true; return pa; }   // CellDesigner's phenotype draws one too
       var cx = k < 0 && P && palOn() && !afKind() && !shared.afSbgn && !lineAt(P) ? complexAt(P) : -1;   // a line entering the complex there: the line's menu alone
+      if (cx >= 0 && selMany(cx)) return null;   // its items place a state variable or unit, or type one in: one complex at a time
       if (cx >= 0) {   // a complex off its members: its icons as a macromolecule's (SBGN PD allows them, Newt writes them)
         var cxid = nodes2[cx].id, cxm = isMulti(cx), cxo = (cdcNo('state-variable-complex') ? [] : [['Add state variable', function () { makeState(P); }]]).concat([['Add unit of information', function () { makeUnit(cxid); }]]);   // CellDesigner's complex keeps no SBGN state variable
         if (multiOk(cx)) cxo.push([cxm ? 'Make complex' : 'Make multimer', function () { makeMulti(cxid, !cxm); }]);   // a complex multimer: CellDesigner's complex homodimer too
@@ -1476,7 +1495,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         var pit = lateItem(['Change identity', subItem(function (r, done) {
           return kindWindow(r, sbJs.PROCESSES.map(function (c) {
             var q = psigns.filter(function (s) { return s[0] === c; })[0];
-            return q && { name: q[1], own: c === pc, go: function () { commit(sbJs.kind(shared.text, pid, c), { name: 'process kind', sel: [pid], quiet: true }); } };
+            var pids = selMany(k) ? shared.selN.filter(function (i) { return nodes2[i].shape.kind === 'Process' && sbJs.PROCESSES.indexOf(sbJs.classOf(srcEd(), nodes2[i].id)) >= 0; }).map(function (i) { return nodes2[i].id; }) : [pid];   // several processes selected: all of them, one step
+            var pown = pids.every(function (x) { return sbJs.classOf(srcEd(), x) === pc; });
+            return q && { name: q[1], own: pown && c === pc, go: function () { var t2 = shared.text; pids.forEach(function (x) { t2 = sbJs.kind(t2, x, c); }); commit(t2, { name: 'process kind', sel: pids, quiet: true }); } };
           }).filter(Boolean), done);
         })]);
         // Make reversible or Make irreversible, after Change identity, as on CellDesigner reactions: its consumptions
@@ -1937,7 +1958,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     window.m2EditLabel = function () {
       if (!on || V.current !== map || !rclick || cdPal() || tool || (palOn() && svAt(rclick))) return null;   // a state variable or unit: its own menu
       var i = labelAt(rclick);
-      if (i < 0) return null;
+      if (i < 0 || selMany(i)) return null;   // one label typed at a time: not offered with several selected
       var id = nodes2[i].id;
       return function () { typeIn(id, null); };
     };

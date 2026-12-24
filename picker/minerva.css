@@ -3,7 +3,7 @@
    grey sidebar joined to it by one line, the panel opens joined on the right; white bar on top with a line under it;
    blue #106ad7 filled buttons, the chosen map in the buttons' blue; zoom buttons float over the map, square;
    a grey round search field in the top bar; Manrope. The maps stay on white. */
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;600&display=swap');
+@import url('/fonts/manrope.css');
 :root {
   --m2-row-pad: 4px;   /* the list's rows as this style had them */
   --m2-accent: #106ad7;

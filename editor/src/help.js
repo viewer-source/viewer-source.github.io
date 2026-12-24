@@ -27,7 +27,8 @@ import { box, on } from './core.js';
           [MOD + ' + C, ' + MOD + ' + X, ' + MOD + ' + V', 'copy, cut, paste what is selected, also into another map of the same format'],
           ['Esc', 'clears the selection'],
           ['Delete', 'remove what is selected, where it can be removed'],
-          ['E, or ' + MOD + ' + E', 'switch between editing and viewing']]],
+          ['E, or ' + MOD + ' + E', 'switch between editing and viewing'],
+          ['Right click in the list, Add map from file; or a file dropped on the list', 'opens your own map file in the list']]],
         ['Less obvious', ['Gesture', 'What it does', 'Maps'], [
           ['Double click a palette sign', 'keeps it in hand for several uses, Esc lets go', 'SBGN-ML, CellDesigner'],
           ['Drag between two entities with Consumption or Production', 'makes the process between them, with both arcs', 'SBGN-ML'],

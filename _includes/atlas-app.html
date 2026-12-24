@@ -432,7 +432,7 @@ page, so its styles keep the base they were made on).
   #m2-editwin button[hidden] { display: none; }
   #m2-ed-this, #m2-ed-back, #m2-ed-stop { display: none !important; }   /* silent editing: the tab is the switch */
   #m2-editwin input[type="password"] { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 4px 8px; margin: 0 0 8px; border: 1px solid var(--m2-button, #777); border-radius: var(--m2-radius-button, 4px); }
-  #m2-ed-gh[hidden] { display: none; }
+  #m2-ed-gh[hidden], #m2-ed-gh .m2-tok-classic[hidden], .m2-ask-how[hidden] { display: none; }
   /* the Edit window's text in two colours, on every format: names, headings and tick boxes' labels in one grey, a value
      in a field or a dropdown darker */
   #m2-editwin, #m2-setwin { --m2-ed-name: #5f6368; --m2-ed-value: #202124; }   /* Settings in the same two colours, one place for both */
@@ -1145,6 +1145,7 @@ page, so its styles keep the base they were made on).
   .m2-ask-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
   .m2-ask-say { color: var(--m2-muted, inherit); }   /* the copy's progress (Copy to a folder, then disconnect) */
   .m2-ask-say.m2-ask-bad { color: var(--m2-error); }
+  .m2-ask-how { margin: 2px 0 8px; font-size: 13px; text-align: left; color: var(--m2-muted, inherit); }   /* the token's kind, repositories and permissions (core.js tokHow), a classic token's warning */
   .m2-ask-row button:disabled { opacity: .5; cursor: default; }
   .m2-ask-row button { font: inherit; font-size: 14px; line-height: 20px; padding: 5px 14px; border: 1px solid var(--m2-line); border-radius: 4px; background: var(--m2-bg); color: var(--m2-text); cursor: pointer; }
   .m2-ask-row button:hover, .m2-ask-row button:focus-visible { background: var(--m2-soft); }
@@ -1440,7 +1441,10 @@ page, so its styles keep the base they were made on).
   var FORMATS = { 'CellDesigner': '.xml', 'SBGN-ML': '.sbgn', 'GraphML': '.graphml', 'SBML': '.sbml' };
   // a map's own file: its first download (build.py, own.js; shown from its SBGN-ML, that file), when it is a map format
   function ownFile(m) { var d = (m.downloads || [])[0]; return d && /^(GraphML|CellDesigner|SBGN-ML|SBML)$/.test(d.label) ? d : null; }
-  function formatOf(m) { return FORMATS[(((m.site || m).downloads || [])[0] || {}).label]; }   // its own file's, also while Source shows its SBGN-ML
+  function formatOf(m) {   // its own file's, also while Source shows its SBGN-ML; a Newt file (SBGN-ML) by its own ending
+    var f = FORMATS[(((m.site || m).downloads || [])[0] || {}).label], n = (m.site || m).file || m.file || m.editPath || '';
+    return f === '.sbgn' && /\.nwt$/i.test(n) ? '.nwt' : f;
+  }
   // Settings' File extensions, Shown (the default: the extension tells same-named maps apart) or Hidden, kept in the browser
   var FORMATS_OFF = (function () { try { localStorage.removeItem('atlas-format-tags'); return localStorage.getItem('atlas-format-ext') === 'hidden'; } catch (e) { return false; } })();
   // a red tag when the map's images could not be drawn from its current GraphML (a site's image build)
@@ -3170,7 +3174,8 @@ page, so its styles keep the base they were made on).
         ['Select an item', 'Click', 'Click', 'Tap'],
         ['Select an area', GRAB ? 'Shift + drag' : 'Drag', GRAB ? 'Shift + drag' : 'Drag', '-'],
         ['Open the menu', 'Two-finger click', 'Right click', '-'],
-        ['Scroll the page', 'Space + two fingers', 'Space + wheel', 'One finger outside the map']]) +
+      ].concat(ed ? [['Open your own file', 'Two-finger click in the list, Add map from file; or drop the file on the list', 'Right click in the list, Add map from file; or drop the file on the list', '-']] : [], [   // where the page has the Edit tab, as the list's menu offers it
+        ['Scroll the page', 'Space + two fingers', 'Space + wheel', 'One finger outside the map']])) +
       '<h4>More</h4>' + table(null, [
         ['Click on a line', 'lights that line alone, to follow it; click it again, Esc or empty space to let go'],
         ['Click on a process', 'lights the process and all its lines'],
@@ -5655,7 +5660,7 @@ page, so its styles keep the base they were made on).
       var tag = (!/^public/.test(m.tag || '') || (owner && !namesOnly)) && TAG_ICONS[m.tag];
       if (tag) { b.insertAdjacentHTML('beforeend', tag[0]); tips.push(tag[1]); }
       if (edited) tips.push(folderName() ? 'Edited, kept in the folder ' + folderName() + '. The website keeps its version.' : 'Edited, kept in this browser only. The website keeps its version.');
-      if (namesOnly && FORMATS_OFF && formatOf(m)) tips.push({ '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.graphml': 'GraphML', '.sbml': 'SBML' }[formatOf(m)]);
+      if (namesOnly && FORMATS_OFF && formatOf(m)) tips.push({ '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.nwt': 'SBGN-ML', '.graphml': 'GraphML', '.sbml': 'SBML' }[formatOf(m)]);
       if (m.imageError) { b.insertAdjacentHTML('beforeend', ERROR_ICON); tips.push('Images not made from the current GraphML'); }
       if (offKept && !m.mine && !m.priv && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js); the reader's maps and the data repository's are kept in this browser (own.js), not by the worker
       b.setAttribute('data-tip', tips.join(', '));

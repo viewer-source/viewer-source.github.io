@@ -1071,7 +1071,8 @@
             return /<graphml[\s>]/.test(t.slice(0, 3e3)) && !/yworks\.com/.test(t.slice(0, 5e3)) ? "a GraphML file with no layout" : null;
           },
           erMap: function(t) {
-            return /<([\w.-]+:)?map\s[^>]*language\s*=\s*["']entity relationship/.test(t.slice(0, 5e3)) ? "an Entity Relationship map, not read yet" : null;
+            var h = t.slice(0, 5e3);
+            return /<([\w.-]+:)?map\s[^>]*language\s*=\s*["']entity relationship/.test(h) || /<([\w.-]+:)?map\s[^>]*version\s*=\s*["'][^"']*sbgn\.er\./.test(h) ? "Entity Relationship maps are not read; Process Description and Activity Flow are" : null;
           },
           sbgnml: function(m) {
             m = String(m);
@@ -7118,6 +7119,9 @@
     }
     return null;
   }
+  function cdMany(k) {
+    return k >= 0 && shared.selN.length > 1 && shared.selN.indexOf(k) >= 0;
+  }
   function cdItems() {
     if (!rclick) return null;
     if (cdBgOwn(rclick)) return cdBgOwnItems();
@@ -7127,6 +7131,7 @@
     var h = hit(rclick), out = [];
     if (h && h.n != null) {
       var i = h.n, r = cdRole(i), id = nodes2[i].id;
+      if (r === "gate" && cdMany(i)) return null;
       if (r === "gate") {
         var g = cdMk.about(shared.cd.now, cdRid(i)), m = id.match(/\|g(\d+)$/), now = m ? g.gates[+m[1]] : g.gate;
         if (!now) return null;
@@ -7140,12 +7145,28 @@
         });
         return out;
       }
-      if (r === "proc") return cdRxItems(cdRid(i));
+      if (r === "proc") return cdRxItems(cdRid(i), cdMany(i) ? shared.selN.filter(function(k) {
+        return cdRole(k) === "proc";
+      }).map(cdRid) : null);
       var A = cdMk.aliasInfo(shared.cd.now, id);
       if (!A.cls) {
         var cp = cdPicItems(i);
         cp.late = true;
         return cp.length ? cp : null;
+      }
+      if (cdMany(i)) {
+        if (A.cls === "COMPLEX") return null;
+        var ids = shared.selN.map(function(k) {
+          return nodes2[k].id;
+        }).filter(function(x) {
+          var B = cdMk.aliasInfo(shared.cd.now, x);
+          return B.cls && B.cls !== "COMPLEX";
+        });
+        out.push(["Change identity", subItem(function(r2, done) {
+          return cdIdentity(ids, r2, done);
+        })]);
+        out.late = true;
+        return out;
       }
       out = cdSvItems(id, A);
       if (A.cls === "COMPLEX") {
@@ -7197,16 +7218,29 @@
     }
     return null;
   }
-  function cdIdentity(id, r, done) {
-    var A = cdMk.aliasInfo(shared.cd.now, id);
-    if (!A.cls) return null;
+  function cdIdentity(ids, r, done) {
+    ids = [].concat(ids);
+    var As = ids.map(function(x) {
+      return cdMk.aliasInfo(shared.cd.now, x);
+    });
+    if (!As.length || As.some(function(A) {
+      return !A.cls;
+    })) return null;
+    var member = As.some(function(A) {
+      return A.complex;
+    });
     return kindWindow(r, CD_SP.filter(function(q) {
-      return q[0] !== "COMPLEX" && !cdComp(q[0]) && !(A.complex && /^(PHENOTYPE|DEGRADED)$/.test(q[0]));
+      return q[0] !== "COMPLEX" && !cdComp(q[0]) && !(member && /^(PHENOTYPE|DEGRADED)$/.test(q[0]));
     }).map(function(q) {
-      return { name: q[1], own: q[0] === A.cls && !(A.ptype && A.ptype !== "GENERIC"), go: function() {
+      return { name: q[1], own: As.every(function(A) {
+        return q[0] === A.cls && !(A.ptype && A.ptype !== "GENERIC");
+      }), go: function() {
         cdApply(function(t) {
-          return cdMk.retype(t, id, q[0], { from: cdColour(t, A.cls), to: cdColour(t, q[0]) });
-        }, [id]);
+          ids.forEach(function(x, j) {
+            t = cdMk.retype(t, x, q[0], { from: cdColour(t, As[j].cls), to: cdColour(t, q[0]) });
+          });
+          return t;
+        }, ids);
       } };
     }), done);
   }
@@ -7234,8 +7268,11 @@
       return [q[0], q[0]];
     });
   }
-  function cdRxItems(rid) {
+  function cdRxItems(rid, many) {
     var ab = cdMk.about(shared.cd.now, rid), set = cdMk.PROCESS.indexOf(ab.type) >= 0 ? CD_RX : null;
+    var rx2 = many ? many.filter(function(x) {
+      return cdMk.PROCESS.indexOf(cdMk.about(shared.cd.now, x).type) >= 0;
+    }) : [rid];
     if (cdMk.REDUCED.indexOf(ab.type) >= 0) return cdModIdentity(CD_RED, ab.type, function(k) {
       cdApply(function(t) {
         return cdMk.reactionType(t, rid, k);
@@ -7244,10 +7281,15 @@
     if (ab.reversible === null) return null;
     var out = set ? [["Change identity", subItem(function(r, done) {
       return kindWindow(r, set.map(function(q) {
-        return { name: q[1], own: q[0] === ab.type, go: function() {
+        return { name: q[1], own: rx2.every(function(x) {
+          return cdMk.about(shared.cd.now, x).type === q[0];
+        }), go: function() {
           cdApply(function(t) {
-            return cdMk.reactionType(t, rid, q[0]);
-          }, [], [rid]);
+            rx2.forEach(function(x) {
+              t = cdMk.reactionType(t, x, q[0]);
+            });
+            return t;
+          }, [], rx2);
         } };
       }), done);
     })]] : [];
@@ -7534,7 +7576,7 @@
     window.m2EditLabelCd = function() {
       if (!rclick || !cdPal() || tool || svAt(rclick) || cdFtOwn(rclick) || cdBgOwn(rclick)) return null;
       var i = cdLabelAt(rclick);
-      if (i < 0) return null;
+      if (i < 0 || cdMany(i)) return null;
       var id = nodes2[i].id;
       return function() {
         typeIn(id, null);
@@ -22118,6 +22160,9 @@
   function kindKey(i) {
     return nodes2[i] ? shared.F.kind(nodes2[i]) : null;
   }
+  function selMany(k) {
+    return k >= 0 && shared.selN.length > 1 && shared.selN.indexOf(k) >= 0;
+  }
   function selectKind(i) {
     var key = kindKey(i);
     if (key == null) return;
@@ -22153,7 +22198,7 @@
       ii.late = true;
       return ii;
     }
-    var it = sbNodeItems(), h = rclick && palOn() && !svAt(rclick) ? hit(rclick) : null, pi = ii.length ? ii : h && h.n != null && h.p == null ? sbPicItems(h.n) : [];
+    var it = sbNodeItems(), h = rclick && palOn() && !svAt(rclick) ? hit(rclick) : null, pi = ii.length ? ii : h && h.n != null && h.p == null && !selMany(h.n) ? sbPicItems(h.n) : [];
     if (!pi.length) return it;
     var out = (it || []).concat(pi);
     out.late = it ? !!it.late : true;
@@ -22182,6 +22227,7 @@
     var au = k >= 0 && afMap() ? sbJs.activities(shared.text)[nodes2[k].id] : null;
     if (au == null && k >= 0 && afMap() && palKind() === "af" && !nodes2[k].kids.length) au = sbJs.unitFor(nodes2[k].shape.kind);
     if (au === void 0) au = null;
+    if (au != null && selMany(k)) return null;
     if (au != null) {
       var aid = nodes2[k].id, setU = function(u) {
         return function() {
@@ -22218,6 +22264,7 @@
       }).concat(au ? [["Remove unit of information", setU("")]] : []).concat(texts);
     }
     var gc = k >= 0 && nodes2[k].shape.kind === "Operator" ? sbJs.classOf(srcEd(), nodes2[k].id) : "";
+    if (/^(and|or|not)$/.test(gc) && selMany(k)) return null;
     if (/^(and|or|not)$/.test(gc)) {
       var gid = nodes2[k].id;
       var gins = edges2.filter(function(q) {
@@ -22234,6 +22281,34 @@
     var ec = k >= 0 && !afKind() && !svAt(P) ? sbJs.classOf(srcEd(), nodes2[k].id) || "" : "", eb = ec.replace(/ multimer$/, "");
     if (sbJs.ENTITIES.indexOf(eb) >= 0) {
       var eid = nodes2[k].id, eout = [], emulti = isMulti(k), ek = k;
+      if (selMany(k)) {
+        var base = function(i) {
+          return (sbJs.classOf(srcEd(), nodes2[i].id) || "").replace(/ multimer$/, "");
+        };
+        var eids = shared.selN.filter(function(i) {
+          return sbJs.ENTITIES.indexOf(base(i)) >= 0;
+        }).map(function(i) {
+          return nodes2[i].id;
+        });
+        var same2 = eids.every(function(x) {
+          return base(nodes2.findIndex(function(n) {
+            return n.id === x;
+          })) === eb;
+        });
+        eout.push(["Change identity", subItem(function(r, done) {
+          return kindWindow(r, sbJs.ENTITIES.map(function(c) {
+            return { name: c[0].toUpperCase() + c.slice(1), own: same2 && c === eb, go: function() {
+              var t2 = shared.text;
+              eids.forEach(function(x) {
+                t2 = sbJs.entityKind(t2, x, c);
+              });
+              commit(t2, { name: "entity kind", sel: eids, quiet: true });
+            } };
+          }), done);
+        })]);
+        eout.late = true;
+        return eout;
+      }
       if (eb === "macromolecule") eout.push(["Add state variable", function() {
         makeState(P);
       }], ["Add unit of information", function() {
@@ -22270,6 +22345,7 @@
       eout.late = true;
       return eout;
     }
+    if (ec === "perturbing agent" && selMany(k)) return null;
     if (ec === "perturbing agent") {
       var paid = nodes2[k].id, pa = [["Add unit of information", function() {
         makeUnit(paid);
@@ -22278,6 +22354,7 @@
       return pa;
     }
     var cx = k < 0 && P && palOn() && !afKind() && !shared.afSbgn && !lineAt2(P) ? complexAt(P) : -1;
+    if (cx >= 0 && selMany(cx)) return null;
     if (cx >= 0) {
       var cxid = nodes2[cx].id, cxm = isMulti(cx), cxo = (cdcNo("state-variable-complex") ? [] : [["Add state variable", function() {
         makeState(P);
@@ -22299,8 +22376,20 @@
           var q = psigns.filter(function(s) {
             return s[0] === c;
           })[0];
-          return q && { name: q[1], own: c === pc, go: function() {
-            commit(sbJs.kind(shared.text, pid, c), { name: "process kind", sel: [pid], quiet: true });
+          var pids = selMany(k) ? shared.selN.filter(function(i) {
+            return nodes2[i].shape.kind === "Process" && sbJs.PROCESSES.indexOf(sbJs.classOf(srcEd(), nodes2[i].id)) >= 0;
+          }).map(function(i) {
+            return nodes2[i].id;
+          }) : [pid];
+          var pown = pids.every(function(x) {
+            return sbJs.classOf(srcEd(), x) === pc;
+          });
+          return q && { name: q[1], own: pown && c === pc, go: function() {
+            var t2 = shared.text;
+            pids.forEach(function(x) {
+              t2 = sbJs.kind(t2, x, c);
+            });
+            commit(t2, { name: "process kind", sel: pids, quiet: true });
           } };
         }).filter(Boolean), done);
       })]);
@@ -23027,7 +23116,7 @@
     window.m2EditLabel = function() {
       if (!on || V.current !== map || !rclick || cdPal() || tool || palOn() && svAt(rclick)) return null;
       var i = labelAt(rclick);
-      if (i < 0) return null;
+      if (i < 0 || selMany(i)) return null;
       var id = nodes2[i].id;
       return function() {
         typeIn(id, null);
@@ -26560,7 +26649,8 @@
         [MOD + " + C, " + MOD + " + X, " + MOD + " + V", "copy, cut, paste what is selected, also into another map of the same format"],
         ["Esc", "clears the selection"],
         ["Delete", "remove what is selected, where it can be removed"],
-        ["E, or " + MOD + " + E", "switch between editing and viewing"]
+        ["E, or " + MOD + " + E", "switch between editing and viewing"],
+        ["Right click in the list, Add map from file; or a file dropped on the list", "opens your own map file in the list"]
       ]],
       ["Less obvious", ["Gesture", "What it does", "Maps"], [
         ["Double click a palette sign", "keeps it in hand for several uses, Esc lets go", "SBGN-ML, CellDesigner"],
@@ -28924,9 +29014,10 @@
       } catch (e) {
       }
     }
+    var inner = /^[A-Z]\w*Error: |^Error constructing the DOM|^NamespaceError/.test(msg) || /^(TypeError|ReferenceError|RangeError|SyntaxError|InternalError)$/.test(err && err.name || "");
     var say2 = function(at2) {
-      if (at2) console.warn("Editor error at " + at2 + ": " + msg.split("\n")[0]);
-      if (on) warn("Something went wrong (" + msg.split("\n")[0] + ")" + (back2 ? ". The map is back to your last change." : "."));
+      console.warn("Editor error" + (at2 ? " at " + at2 : "") + ": " + msg.split("\n")[0]);
+      if (on) warn("Something went wrong" + (inner ? ": the editor could not make this change" : " (" + msg.split("\n")[0] + ")") + (back2 ? ". The map is back to your last change." : "."));
     };
     where(stack).then(say2, function() {
       say2("");
@@ -28992,6 +29083,27 @@
     } catch (e) {
     }
   }
+  function tokHow() {
+    var r = [repo(), siteRepo()].filter(function(x, k, a) {
+      return x && a.indexOf(x) === k;
+    });
+    return 'A <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a>' + (r.length ? " for " + r.map(function(x) {
+      return escTok(x);
+    }).join(" and ") : "") + ", with Contents and Actions read and write. It stays in this browser.";
+  }
+  function escTok(t) {
+    return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  }
+  function tokWatch(input, note4) {
+    var f = function() {
+      note4.hidden = !/^ghp_/.test(input.value.trim());
+    };
+    input.addEventListener("input", f);
+    f();
+  }
+  function tokClassic() {
+    return "This is a classic token: it can reach every repository of your account. A fine-grained token for these repositories alone is safer.";
+  }
   function ghAgain() {
     ghWant = true;
     ghForm(true);
@@ -28999,6 +29111,7 @@
   function ghForm(show) {
     var f = box2.querySelector("#m2-ed-gh");
     f.hidden = !show;
+    if (show) f.querySelector(".m2-set-note").innerHTML = tokHow();
     box2.querySelector("#m2-ed-gh-off").hidden = show || !repo();
   }
   function warn(t) {
@@ -30963,6 +31076,11 @@
     });
   }
   function __run245() {
+    var ghc = document.createElement("p");
+    ghc.className = "m2-set-note m2-tok-classic";
+    ghc.textContent = tokClassic();
+    box2.querySelector("#m2-ed-gh-go").before(ghc);
+    tokWatch(box2.querySelector("#m2-ed-gh-token"), ghc);
     box2.querySelector("#m2-ed-gh-go").addEventListener("click", function() {
       var v = box2.querySelector("#m2-ed-gh-token").value.trim();
       if (!v) return;
@@ -31102,7 +31220,7 @@
     var now = (from === "gh" ? "GitHub" + (repo() ? " (" + esc2(repo()) + ")" : "") : from === "folder" ? "Folder (" + esc2(V.folderName()) + ")" : "This browser") + '<button type="button" class="m2-ask-i m2-ask-nowi m2-itip" aria-label="About where maps are saved now" data-info="' + esc2(about[from]) + '" aria-expanded="false">' + info + "</button>";
     var cards = first ? canFolder ? cFolder + cGh + cBrowser : cBrowser + cGh + cFolder : from === "gh" ? (canFolder && !n ? "" : cFolder) + cBrowser : from === "folder" ? cGh + cBrowser : cFolder + cGh;
     var head = first ? "Where should your maps be saved?" : "Switch where maps are saved", nowP = first ? "" : '<p class="m2-ask-now">Now: ' + now + "</p>";
-    w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + "</h3>" + nowP + cards + '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-tok" hidden><h3 id="m2-ask-th">Work on GitHub</h3><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Back</button></div><div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div><div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder. GitHub is unchanged.</p><button type="button" class="m2-ask-ok">OK</button></div>';
+    w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + "</h3>" + nowP + cards + '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-tok" hidden><h3 id="m2-ask-th">Work on GitHub</h3><p class="m2-ask-how">' + tokHow() + '</p><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><p class="m2-ask-how m2-tok-classic" hidden>' + tokClassic() + '</p><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Back</button></div><div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div><div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder. GitHub is unchanged.</p><button type="button" class="m2-ask-ok">OK</button></div>';
     veil.appendChild(w);
     document.body.appendChild(veil);
     var busy2 = false, cardOpen = false;
@@ -31159,6 +31277,7 @@
       } : null);
     });
     var tsay = tok.querySelector(".m2-ask-say"), tin = tok.querySelector(".m2-ask-tin"), tgo = tok.querySelector(".m2-ask-go");
+    tokWatch(tin, tok.querySelector(".m2-tok-classic"));
     if (gh2) gh2.addEventListener("click", function() {
       pick.hidden = true;
       tok.hidden = false;

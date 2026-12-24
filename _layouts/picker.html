@@ -3,7 +3,7 @@
   <head>
     <title>{{ site.name }}{% if site.description != "" and site.description %} – {{ site.description }}{% endif %}</title>
     {% include meta.html %}
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@300&display=swap" />
+    <link rel="stylesheet" href="/fonts/comfortaa.css" />
     <link rel="stylesheet" href="/style.css?v={{ site.time | date: '%s' }}" />
     <!-- the chosen style, written here before the first paint so the page never shows the base look first (else the
          page jumps on a reload); the picker (style-picker.html) changes it later. The list is built in

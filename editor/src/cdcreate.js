@@ -848,6 +848,9 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
       return null;
     }
     // the right-click menu over a species, a line or a gate: its other kinds within the palette's
+    // node k is one of several selected: its menu's changing items act on every selected node they fit, in one undo step,
+    // or are not offered (an item that types in place or places something at the pointer), as on SBGN-ML maps (create.js selMany)
+    function cdMany(k) { return k >= 0 && shared.selN.length > 1 && shared.selN.indexOf(k) >= 0; }
     function cdItems() {
       if (!rclick) return null;
       if (cdBgOwn(rclick)) return cdBgOwnItems();   // the background selected, where nothing else is: its own items
@@ -857,6 +860,7 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
       var h = hit(rclick), out = [];
       if (h && h.n != null) {
         var i = h.n, r = cdRole(i), id = nodes2[i].id;
+        if (r === 'gate' && cdMany(i)) return null;   // a gate's kind rests on its own inputs: one gate at a time
         if (r === 'gate') {
           var g = cdMk.about(shared.cd.now, cdRid(i)), m = id.match(/\|g(\d+)$/), now = m ? g.gates[+m[1]] : g.gate;
           if (!now) return null;
@@ -866,9 +870,16 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
           });
           return out;
         }
-        if (r === 'proc') return cdRxItems(cdRid(i));
+        if (r === 'proc') return cdRxItems(cdRid(i), cdMany(i) ? shared.selN.filter(function (k) { return cdRole(k) === 'proc'; }).map(cdRid) : null);
         var A = cdMk.aliasInfo(shared.cd.now, id);
         if (!A.cls) { var cp = cdPicItems(i); cp.late = true; return cp.length ? cp : null; }   // a compartment: its picture's items
+        if (cdMany(i)) {   // several selected: Change identity for every selected species but complexes, one step; the items placing or typing something not offered
+          if (A.cls === 'COMPLEX') return null;
+          var ids = shared.selN.map(function (k) { return nodes2[k].id; }).filter(function (x) { var B = cdMk.aliasInfo(shared.cd.now, x); return B.cls && B.cls !== 'COMPLEX'; });
+          out.push(['Change identity', subItem(function (r, done) { return cdIdentity(ids, r, done); })]);
+          out.late = true;
+          return out;
+        }
         out = cdSvItems(id, A);   // first, as on SBGN-ML maps: Add state variable, Add structural state, Add unit of information
         if (A.cls === 'COMPLEX') { out = out.concat(cdPicItems(i)); return out.length ? out : null; }
         out.push(['Change identity', subItem(function (r, done) { return cdIdentity(id, r, done); })]);
@@ -902,11 +913,14 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
     // Change identity (core.js kindWindow): a species' kinds, the palette's names, no complex or compartment (a
     // complex and a single species are not changed into one another), none a complex cannot hold for its member (phenotype,
     // degraded); a click retypes it (cd_make.retype, its colour following the scheme), one undo step
-    function cdIdentity(id, r, done) {
-      var A = cdMk.aliasInfo(shared.cd.now, id);
-      if (!A.cls) return null;
-      return kindWindow(r, CD_SP.filter(function (q) { return q[0] !== 'COMPLEX' && !cdComp(q[0]) && !(A.complex && /^(PHENOTYPE|DEGRADED)$/.test(q[0])); }).map(function (q) {
-        return { name: q[1], own: q[0] === A.cls && !(A.ptype && A.ptype !== 'GENERIC'), go: function () { cdApply(function (t) { return cdMk.retype(t, id, q[0], { from: cdColour(t, A.cls), to: cdColour(t, q[0]) }); }, [id]); } };   // a receptor, ion channel or truncated protein: Protein offered, made a plain one
+    // ids: one species, or several (every one retyped in the same step; a kind shown as its own when all have it)
+    function cdIdentity(ids, r, done) {
+      ids = [].concat(ids);
+      var As = ids.map(function (x) { return cdMk.aliasInfo(shared.cd.now, x); });
+      if (!As.length || As.some(function (A) { return !A.cls; })) return null;
+      var member = As.some(function (A) { return A.complex; });
+      return kindWindow(r, CD_SP.filter(function (q) { return q[0] !== 'COMPLEX' && !cdComp(q[0]) && !(member && /^(PHENOTYPE|DEGRADED)$/.test(q[0])); }).map(function (q) {
+        return { name: q[1], own: As.every(function (A) { return q[0] === A.cls && !(A.ptype && A.ptype !== 'GENERIC'); }), go: function () { cdApply(function (t) { ids.forEach(function (x, j) { t = cdMk.retype(t, x, q[0], { from: cdColour(t, As[j].cls), to: cdColour(t, q[0]) }); }); return t; }, ids); } };   // a receptor, ion channel or truncated protein: Protein offered, made a plain one
       }), done);
     }
     // a modulation's kinds (a modifier on a reaction: the five; reduced notation between species: its four, no catalysis),
@@ -928,13 +942,14 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
     function __run19() {   // run at start, in order (__start)
     CD_MODS = CD_MOD.map(function (q) { return [q[0], q[0]]; });
     }   // a modifier's types, each its own sign
-    function cdRxItems(rid) {   // a reaction's other types: a process's among the three; reduced notation (a modulation) by Change identity
+    function cdRxItems(rid, many) {   // a reaction's other types: a process's among the three; reduced notation (a modulation) by Change identity; many: the reactions of several selected squares, retyped together
       var ab = cdMk.about(shared.cd.now, rid), set = cdMk.PROCESS.indexOf(ab.type) >= 0 ? CD_RX : null;
+      var rx = many ? many.filter(function (x) { return cdMk.PROCESS.indexOf(cdMk.about(shared.cd.now, x).type) >= 0; }) : [rid];
       if (cdMk.REDUCED.indexOf(ab.type) >= 0) return cdModIdentity(CD_RED, ab.type, function (k) { cdApply(function (t) { return cdMk.reactionType(t, rid, k); }, [], [rid]); });
       if (ab.reversible === null) return null;   // no other type offered
       // its other types by Change identity (core.js kindWindow), as a species' and a modifier's; then reversible or not
       var out = set ? [['Change identity', subItem(function (r, done) {
-        return kindWindow(r, set.map(function (q) { return { name: q[1], own: q[0] === ab.type, go: function () { cdApply(function (t) { return cdMk.reactionType(t, rid, q[0]); }, [], [rid]); } }; }), done);
+        return kindWindow(r, set.map(function (q) { return { name: q[1], own: rx.every(function (x) { return cdMk.about(shared.cd.now, x).type === q[0]; }), go: function () { cdApply(function (t) { rx.forEach(function (x) { t = cdMk.reactionType(t, x, q[0]); }); return t; }, [], rx); } }; }), done);
       })]] : [];
       var all = cdRxAll(), rids = all && all.some(function (q) { return q.rid === rid; }) ? all.map(function (q) { return q.rid; }) : null;   // a reaction among several selected: all of them, one step
       out.push([ab.reversible ? 'Make irreversible' : 'Make reversible', function () { if (rids) PF_CD.rx.setAll(rids, !ab.reversible); else cdReversible(rid, !ab.reversible); }]);
@@ -1105,7 +1120,7 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
     window.m2EditLabelCd = function () {
       if (!rclick || !cdPal() || tool || svAt(rclick) || cdFtOwn(rclick) || cdBgOwn(rclick)) return null;   // a residue, a unit, a free text or the background: their own menus
       var i = cdLabelAt(rclick);
-      if (i < 0) return null;
+      if (i < 0 || cdMany(i)) return null;   // one label typed at a time: not offered with several selected
       var id = nodes2[i].id;
       return function () { typeIn(id, null); };
     };

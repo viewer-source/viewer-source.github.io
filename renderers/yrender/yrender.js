@@ -1095,7 +1095,7 @@
     if (this.groups) s = '<g data-n="' + esc(nid) + '"' + (act ? ' data-act=""' : '') + '>' + s + '</g>';   // data-act: drawn in SBGN's look, so the editor's plain look does not take the picture as its own
     var eq = k === 'Operator' && kids(r, Y, 'NodeLabel').some(function (lb) { return pyStrip(itertext(lb)) === EQUIV; });
     this.els[nid] = [node, parent];
-    this.nodes[nid] = { geo: [x, y, w, h], polys: outlines.map(function (c) { return polygon(c); }), aux: aux, svg: s, kind: k, stroke: stroke, eq: eq, bead: k === 'Process' && !!pget(props, 'bead', '') };
+    this.nodes[nid] = { name: main ? (pyStrip(itertext(main)) || '').replace(/\s+/g, ' ') : '', geo: [x, y, w, h], polys: outlines.map(function (c) { return polygon(c); }), aux: aux, svg: s, kind: k, stroke: stroke, eq: eq, bead: k === 'Process' && !!pget(props, 'bead', '') };
     this.boxes.push([x, y, w, h]);
     this.order.push(['n', nid]);
     var sub = !alone && kid(node, G, 'graph');
@@ -1104,7 +1104,9 @@
     }
   };
   YMap.prototype.edgeSvg = function (e, parent) {
-    var where = 'edge ' + get(e, 'id'), pl = null, self = this;
+    // a warning names the line by its ends as a reader sees them (their names, else their kinds), the id only when neither has one
+    var ends = [get(e, 'source'), get(e, 'target')].map(function (n) { var d = this.nodes[n]; return d ? (d.name ? '"' + d.name + '"' : '') || (d.kind ? 'a ' + String(d.kind).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() : '') : ''; }, this);
+    var where = ends[0] || ends[1] ? 'the line from ' + (ends[0] || 'a node') + ' to ' + (ends[1] || 'a node') : 'edge ' + get(e, 'id'), pl = null, self = this;
     kids(e, G, 'data').forEach(function (dd) {
       elems(dd).forEach(function (c) {
         if (c.namespaceURI !== Y) return;

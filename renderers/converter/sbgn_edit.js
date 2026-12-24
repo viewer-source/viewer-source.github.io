@@ -1522,7 +1522,7 @@
   // what the palette makes: SBGN class -> yEd's configuration (a compartment is yEd's GroupNode, which has none: cfgOf);
   // the perturbing agent, phenotype, nucleic acid feature, empty set, complex, submap, compartment (2 px border) and
   // unspecified entity as graphml.write writes
-  // each from its template in the converter's mapconv/yed.graphml (the master; the realizers below copy it): a complex made empty is the
+  // each from yEd's template of the kind (the realizers below copy it): a complex made empty is the
   // plain Complex (a group only once it has members), a compartment the template's GroupNode with its 2 px border
   var MAKE = { macromolecule: 'Macromolecule', 'simple chemical': 'SimpleChemical', 'nucleic acid feature': 'NucleicAcidFeature',
                'unspecified entity': 'UnspecifiedEntity', complex: 'Complex', 'perturbing agent': 'PerturbingAgent', 'source and sink': 'EmptySet',
@@ -5318,7 +5318,7 @@
     return any ? T.text() : t;
   }
   // ---- a yEd GraphML map's sites (notes/sites-per-map.md): drawn, a state variable's label P@S1177; hidden, the label P
-  // and the site in the node's property PTM, where the converter reads it back (mapconv annotation.sites: a label of a
+  // and the site in the node's property PTM, where the converter reads it back (a label of a
   // value alone takes the first unused site of that value). A node whose PTM holds more than sites (free text) is left as
   // it is; a value or site with a space inside stays drawn (the property's sites are split at spaces). A label with no
   // value (" @T456") keeps "@T456", which the converter, matching by value, leaves in PTM

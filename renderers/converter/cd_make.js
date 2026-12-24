@@ -2513,6 +2513,24 @@
     var f = api[k];
     if (typeof f === 'function' && !/^[A-Z]/.test(k)) api[k] = function (t) { var r = f.apply(this, arguments); return typeof t === 'string' && older(t) ? bare(r) : r; };
   });
+  // a file that declares the celldesigner prefix on each annotation and not on <sbml> (COPASI's saves, BioModels): what is
+  // written here uses the prefix anywhere, so a call that writes is made again on the file with the prefix declared on
+  // <sbml>; a call that reads, or changes nothing, gives what it gives on the file as it came
+  var CDNS = ' xmlns:celldesigner="http://www.sbml.org/2001/ns/celldesigner"';
+  function rootTag(t) { var m = /<sbml(?=[\s>])[^>]*>/.exec(t); return m && m.index < 2000 ? m : null; }
+  function undeclared(t) { var m = rootTag(t); return !!m && m[0].indexOf('xmlns:celldesigner=') < 0 && t.indexOf('<celldesigner:') >= 0; }
+  function declared(t) { var m = rootTag(t), at = m.index + 5; return t.slice(0, at) + CDNS + t.slice(at); }
+  Object.keys(api).forEach(function (k) {
+    var f = api[k];
+    if (typeof f !== 'function' || /^[A-Z]/.test(k)) return;
+    api[k] = function (t) {
+      var r = f.apply(this, arguments);
+      if (typeof t !== 'string' || !undeclared(t)) return r;
+      var text = typeof r === 'string' ? r : r && typeof r === 'object' && !Array.isArray(r) && typeof r.text === 'string' ? r.text : null;
+      if (text === null || text === t) return r;
+      return f.apply(this, [declared(t)].concat([].slice.call(arguments, 1)));
+    };
+  });
   api.lawGaps = lawGaps; api.lawSays = lawSays;   // past the wrapper: they write nothing, and older() would read both texts again
   if (node) module.exports = api; else root.cd_make = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -24,6 +24,7 @@ bend-delete.js	10	-
 bend-merge.js	1	-	
 bg-drift-live.js	2	-	
 both-widths.js	3	-	
+browser-ids.js	3	-	
 build-lag.js	4	-	
 cardinality-drag.js	5	-	
 cardinality.js	6	-	
@@ -43,6 +44,7 @@ cd-rules.js	9	-
 cd-shift-reload.js	10	-	--data={data}
 cd-shift-switch.js	1	-	--data={data}
 cd-states.js	2	-	
+cd-undeclared-prefix.js	5	-	
 circle-angle.js	3	-	
 circle-clear.js	4	-	
 circle-clip.js	5	-	--data={data}
@@ -110,7 +112,9 @@ first-layout-look.js	manual	-	needs <files ...>
 first-visit.js	10	2	
 folder-click-tab.js	1	-	
 folder-groups.js	2	-	
+folder-ids.js	6	-	
 folder-link.js	3	3	
+font-self.js	8	-	
 free-text-clip.js	4	-	
 free-text-group-other.js	5	-	
 free-text-group.js	6	-	
@@ -198,6 +202,7 @@ minerva-pic-live.js	2	-	--data={data}
 minerva-zip-live.js	manual	-	needs <folder of the zips>
 mirror-guides.js	3	-	--data={data}
 modifier-ends.js	4	-	--data={data}
+multi-menu.js	7	-	
 names.js	5	-	
 nested-groups.js	6	-	
 nested-pad.js	7	-	
@@ -206,6 +211,7 @@ notation-allowed.js	9	-
 notation-fold-name.js	10	-	
 notation-settings.js	1	-	
 notation-ticks.js	2	-	{base} {data}
+nwt-tag.js	1	-	
 offline-edit.js	3	-	
 offline-every-kind.js	4	-	
 offline-firefox.js	manual	-	Firefox only: Other browsers, browser firefox

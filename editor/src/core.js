@@ -963,7 +963,10 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
         keptFrame = g;
         try { parse(); render(); paint(); } catch (e) {}
       }
-      var say = function (at) { if (at) console.warn('Editor error at ' + at + ': ' + msg.split('\n')[0]); if (on) warn('Something went wrong (' + msg.split('\n')[0] + ')' + (back ? '. The map is back to your last change.' : '.')); };
+      // a fault inside the code (a reader's Python-like words, the script engine's own errors) is said in plain words, its
+      // own words in the console only; a message written for the person (a refusal, a thrown text) is shown as it is
+      var inner = /^[A-Z]\w*Error: |^Error constructing the DOM|^NamespaceError/.test(msg) || /^(TypeError|ReferenceError|RangeError|SyntaxError|InternalError)$/.test(err && err.name || '');
+      var say = function (at) { console.warn('Editor error' + (at ? ' at ' + at : '') + ': ' + msg.split('\n')[0]); if (on) warn('Something went wrong' + (inner ? ': the editor could not make this change' : ' (' + msg.split('\n')[0] + ')') + (back ? '. The map is back to your last change.' : '.')); };
       where(stack).then(say, function () { say(''); });   // its place in the sources goes to the console, the person reads the message alone
     }
     function where(stack) {   // the first line of the stack in the editor's or a renderer's code, as file:line of its sources
@@ -992,10 +995,24 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
       try { return !!localStorage.getItem('atlas-where-asked') || (navigator.webdriver && !localStorage.getItem('atlas-where-test')); } catch (e) { return true; }
     }
     function markAsked() { try { localStorage.setItem('atlas-where-asked', '1'); } catch (e) {} }
+    // what the token field says: the token's kind, with GitHub's page that makes one, the repositories and the permissions
+    // the editor uses (saving into the data, starting the site's build); a classic token (ghp_) is warned of, not refused,
+    // as it reaches every repository of its owner
+    function tokHow() {
+      var r = [repo(), siteRepo()].filter(function (x, k, a) { return x && a.indexOf(x) === k; });
+      return 'A <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a>' + (r.length ? ' for ' + r.map(function (x) { return escTok(x); }).join(' and ') : '') + ', with Contents and Actions read and write. It stays in this browser.';
+    }
+    function escTok(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+    function tokWatch(input, note) {   // the warning under a field while a classic token is in it
+      var f = function () { note.hidden = !/^ghp_/.test(input.value.trim()); };
+      input.addEventListener('input', f); f();
+    }
+    function tokClassic() { return 'This is a classic token: it can reach every repository of your account. A fine-grained token for these repositories alone is safer.'; }
     function ghAgain() { ghWant = true; ghForm(true); }   // direct: the refused token may still be stored, so buttons() would not count this a visitor
     function ghForm(show) {   // the token field: shown while editing a map of this site with no token
       var f = box.querySelector('#m2-ed-gh');
       f.hidden = !show;
+      if (show) f.querySelector('.m2-set-note').innerHTML = tokHow();
       box.querySelector('#m2-ed-gh-off').hidden = show || !repo();   // from every place (GitHub, a folder, this browser), but not beside the token field, the way to GitHub there
     }
 
@@ -2309,9 +2326,11 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
     }
     // the token: pasted once, checked against the repository, kept in this browser only (localStorage)
     function __run24() {   // run at start, in order (__start)
+    var ghc = document.createElement('p'); ghc.className = 'm2-set-note m2-tok-classic'; ghc.textContent = tokClassic(); box.querySelector('#m2-ed-gh-go').before(ghc);
+    tokWatch(box.querySelector('#m2-ed-gh-token'), ghc);
     box.querySelector('#m2-ed-gh-go').addEventListener('click', function () {
       var v = box.querySelector('#m2-ed-gh-token').value.trim();
-      if (!v) return;
+      if (!v) return;   // a classic token is said under the field (tokWatch), and taken
       connect(v).catch(function (e) { warn(e === 'keep' ? 'This browser cannot store the token.' : /^The token/.test(e) ? e : 'The token was not accepted (' + e + ').'); ghAgain(); });
     });
     }
@@ -2405,10 +2424,10 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
         '<button type="button" class="m2-ask-i m2-ask-nowi m2-itip" aria-label="About where maps are saved now" data-info="' + esc(about[from]) + '" aria-expanded="false">' + info + '</button>';
       var cards = first ? (canFolder ? cFolder + cGh + cBrowser : cBrowser + cGh + cFolder) : from === 'gh' ? (canFolder && !n ? '' : cFolder) + cBrowser : from === 'folder' ? cGh + cBrowser : cFolder + cGh;
       var head = first ? 'Where should your maps be saved?' : 'Switch where maps are saved', nowP = first ? '' : '<p class="m2-ask-now">Now: ' + now + '</p>';
-      // GitHub from a folder or this browser: a second step asking for the token, with nothing else said
+      // GitHub from a folder or this browser: a second step asking for the token, with its kind, repositories and permissions
       w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + '</h3>' + nowP + cards +
         '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div>' +
-        '<div class="m2-ask-tok" hidden><h3 id="m2-ask-th">Work on GitHub</h3><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Back</button></div>' +
+        '<div class="m2-ask-tok" hidden><h3 id="m2-ask-th">Work on GitHub</h3><p class="m2-ask-how">' + tokHow() + '</p><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><p class="m2-ask-how m2-tok-classic" hidden>' + tokClassic() + '</p><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Back</button></div>' +
         '<div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div>' +
         '<div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder. GitHub is unchanged.</p><button type="button" class="m2-ask-ok">OK</button></div>';
       veil.appendChild(w); document.body.appendChild(veil);
@@ -2441,6 +2460,7 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
         close(from === 'folder' ? function () { folderForget().then(function () { folderOk = null; buttons(); localBox(); V.refreshMine(); }); } : null);
       });
       var tsay = tok.querySelector('.m2-ask-say'), tin = tok.querySelector('.m2-ask-tin'), tgo = tok.querySelector('.m2-ask-go');
+      tokWatch(tin, tok.querySelector('.m2-tok-classic'));
       if (gh) gh.addEventListener('click', function () { pick.hidden = true; tok.hidden = false; w.setAttribute('aria-labelledby', 'm2-ask-th'); tin.focus(); });
       tok.querySelector('.m2-ask-no').addEventListener('click', function () { tok.hidden = true; tsay.hidden = true; pick.hidden = false; w.setAttribute('aria-labelledby', 'm2-ask-h'); gh.focus(); });   // Back: to the choices
       var go = function () {   // the Edit window's own connect; refused, said here and the window stays

@@ -557,6 +557,22 @@ var landChecks = 0;
   landChecks += 18;
 })();
 console.log(landChecks + ' landing checks');
+// 4. A file that declares the celldesigner prefix on each annotation, not on <sbml> (BioModels' Ota 2015, saved by COPASI):
+// a species, a reaction, a rename and a removal written there are drawn and read with no new broken reference, and the
+// file itself still read; files that declare it on <sbml> are untouched by this (part 2's demo maps)
+(function () {
+  var data = process.env.VIEWER_DATA || path.join(here, '..', '..', path.basename(path.resolve(here, '..')) + '-data'), f = path.join(data, 'test-maps/sbml/biomodels-BIOMD0000000899-ota2015.xml');
+  if (!fs.existsSync(f)) { console.log('part 4 skipped: no ' + f); return; }
+  var o = fs.readFileSync(f, 'utf8'), n = 0, chk = function (what, x) { n++; try { cdr.render(x, { DOMParser: DP }); ed.graphml(x, null, opt); var b = refs(x).filter(function (l) { return refs(o).indexOf(l) < 0; }); if (b.length) fault('undeclared prefix: ' + what + ': ' + b[0]); } catch (e) { fault('undeclared prefix: ' + what + ': ' + e.message); } };
+  if (/<sbml[^>]*xmlns:celldesigner/.test(o)) { fault('undeclared prefix: the file now declares it on <sbml>'); return; }
+  var s1 = mk.species(o, { cls: 'PROTEIN', name: 'added one', box: [100, 100] }); chk('species added', s1.text);
+  var al = /<celldesigner:speciesAlias[^>]*id="([^"]+)"/.exec(o)[1];
+  var s2 = mk.reaction(s1.text, { from: al, to: s1.alias }); chk('reaction to it', s2.text || s2);
+  var s3 = mk.rename(o, al, 'renamed one'); chk('existing species renamed', s3.text || s3);
+  var s4 = mk.remove(s1.text, [s1.alias]); chk('the added species removed', s4.text || s4);
+  n++; var info = mk.aliasInfo(o, al); if (!info || typeof info !== 'object') fault('undeclared prefix: aliasInfo read nothing');
+  console.log(n + ' checks on a file with the prefix declared per annotation');
+})();
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(reads.length + ' steps read by cdrender, cd_edit and the converter; ' + maps.length + ' demo maps: ' + (bad ? bad + ' failures' : 'all right'));
 process.exit(bad ? 1 : 0);
