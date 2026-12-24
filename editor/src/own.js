@@ -79,6 +79,7 @@ import Places from '../../places.js';
           mineId(r);
           if (r.mapId !== had) V.draftDo('readwrite', function (st) { return st.put(r, r.id); }, 'mine').catch(function () {});   // a map kept here before IDs in the browser: its ID now
         });
+        return movedMine();
       }).catch(function () {});
     })();
     }
@@ -89,6 +90,25 @@ import Places from '../../places.js';
       if (!V.mapIds || r.site) return;
       if (r.from) { if (r.from.mapId) r.mapId = r.from.mapId; else delete r.mapId; return; }   // a copy: the GitHub map's ID, or none where it has none
       if (!r.mapId) r.mapId = mapIdNew();
+    }
+    // an ID kept from before 24 December 2026 (book/map-ids-book/build.md, piece 4c: every map and folder ID since of
+    // eight characters), in this browser's record or a folder's: the ID that map has now, by the page's list of old IDs
+    // (atlas-app.html loadMoved), read only when an ID is not of today's form; ids: [ID], gives {old: new} for those moved
+    function movedMap(ids) {
+      if (!V.loadMoved || !ids.some(function (i) { return i && !/^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{7}$/.test(i); })) return Promise.resolve({});
+      return V.loadMoved().then(function (m) { var o = {}; ids.forEach(function (i) { if (i && m[i]) o[i] = m[i]; }); return o; }, function () { return {}; });
+    }
+    function movedMine() {   // the browser's records: a map's ID, and a copy's GitHub map's ID, each its ID now
+      var ks = Object.keys(mine), ids = [];
+      ks.forEach(function (k) { ids.push(mine[k].mapId, mine[k].from && mine[k].from.mapId); });
+      return movedMap(ids).then(function (to) {
+        ks.forEach(function (k) {
+          var r = mine[k], ch = false;
+          if (r.mapId && to[r.mapId]) { r.mapId = to[r.mapId]; ch = true; }
+          if (r.from && r.from.mapId && to[r.from.mapId]) { r.from.mapId = to[r.from.mapId]; ch = true; }
+          if (ch) V.draftDo('readwrite', function (st) { return st.put(r, r.id); }, 'mine').catch(function () {});
+        });
+      });
     }
     function minePut(r) {
       mineId(r);
@@ -3029,7 +3049,11 @@ import Places from '../../places.js';
     }
     function fromRead(f) {   // the folder's record, or null (none, not allowed, not a record)
       return f.dir.getDirectoryHandle(FROM_DIR).then(function (v) { return v.getFileHandle(FROM_FILE); }).then(function (h) { return h.getFile(); })
-        .then(function (fl) { return fl.text(); }).then(function (t) { var o = JSON.parse(t); return o && Array.isArray(o.maps) ? o : null; }, function () { return null; });
+        .then(function (fl) { return fl.text(); }).then(function (t) { var o = JSON.parse(t); return o && Array.isArray(o.maps) ? o : null; }, function () { return null; })
+        .then(function (o) {   // an ID of before 24 December 2026 read as the ID that map has now (movedMap); written so at the record's next write
+          if (!o) return o;
+          return movedMap(o.maps.map(function (e) { return e && e.id; })).then(function (to) { o.maps.forEach(function (e) { if (e && to[e.id]) e.id = to[e.id]; }); return o; });
+        });
     }
     function fromCopy(site) { return Object.keys(mine).filter(function (k) { return mine[k].from && mine[k].from.site === site; })[0] || null; }   // this browser's copy of a site map
     // a file of the folder taken as the copy of entry e: its record given e's link (the text as copied kept where this

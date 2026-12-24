@@ -2465,6 +2465,27 @@ page, so its styles keep the base they were made on).
     var b = x[1].toLowerCase().replace(/[il]/g, '1').replace(/o/g, '0');
     return /u/.test(b) ? null : { id: b, typed: x[1], ver: x[2] || null };
   }
+  // the IDs maps and folders had before (book/map-ids-book/build.md, piece 4c: every ID of eight characters since
+  // 24 December 2026), each to the ID it has now: atlas-data/moved.json, written by the build from the data
+  // repository's map-ids/moved.tsv, a frozen list that holds no ID in use. Read only for an address whose ID no map or
+  // folder has (route), and by the editor for an ID kept in this browser or a folder's record (own.js movedMap); {}
+  // where a site has none
+  var MOVED = null, movedAsk = null;
+  function loadMoved() {
+    if (!movedAsk) movedAsk = fetch("{{ '/atlas-data/moved.json' | relative_url }}").then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (o) { return (MOVED = o && typeof o === 'object' ? o : {}); }, function () { return (MOVED = {}); });
+    return movedAsk;
+  }
+  // the ID an address moved to, as written in the list (the old ID as typed, small letters; then as idAddr reads it, i
+  // and l as 1, o as 0); 'wait' while the list is being read (the address routed as it is meanwhile); null when the address names a map or folder, or no ID
+  function movedAddr(h) {
+    if (!MAP_IDS || !/^[0-9A-Za-z]{6,}$/.test(h || '')) return null;
+    var lo = h.toLowerCase(), ia = idAddr(h);
+    if (MOVED) return MOVED[lo] || (ia && MOVED[ia.id]) || null;
+    if (named(h) || (ia && byId[idTo(ia.id)]) || folderOf(h) !== null) return null;
+    loadMoved().then(function () { if (movedAddr(location.hash.slice(1))) route(); });   // routed again once the list is in, when the ID moved
+    return 'wait';
+  }
   function setFormats(off) {   // File extensions ticked or not, kept in the browser
     setDid(setFormats, FORMATS_OFF, off);
     FORMATS_OFF = off;
@@ -6057,6 +6078,8 @@ page, so its styles keep the base they were made on).
   function route(e) {
     // no map named: the first map; in development mode the first map of an open group, so a group closed at first
     // stays closed
+    var mv = movedAddr(location.hash.slice(1));   // an old ID: the map or folder under its ID now, the address replaced (a link kept from before is never broken)
+    if (mv && mv !== 'wait') { history.replaceState(history.state, '', '#' + mv); return route(e); }
     var fq = folderOf(location.hash.slice(1));
     if (fq !== null) {   // a link to a folder: its first map shown at that map's own address, the folder open and the others closed
       var fm = fq && folderFirst(fq);
@@ -7283,7 +7306,8 @@ page, so its styles keep the base they were made on).
     siteList: { get: function () { return siteList; } },
     publishAll: { get: function () { return PUBLISH_ALL; } },
     oneRepo: { get: function () { return ONE_REPO; } },
-    mapIds: { get: function () { return MAP_IDS; } },   // on unless map_ids: no: every map entering GitHub has a short ID (own.js toSiteMany, tabGo)
+    mapIds: { get: function () { return MAP_IDS; } },
+    loadMoved: { get: function () { return loadMoved; } },   // the old IDs and the new ({old: new}), for the IDs kept in this browser and a folder's record (own.js movedMap)   // on unless map_ids: no: every map entering GitHub has a short ID (own.js toSiteMany, tabGo)
     setPrivate: { get: function () { return setPrivate; } },
     liveOnSave: { get: function () { return liveOnSave; } },
     publicVersions: { get: function () { return publicVersions; } },   // the build's public versions of the owner's published maps, left out of the list

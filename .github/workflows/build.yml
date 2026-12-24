@@ -60,6 +60,7 @@ jobs:
           t=; python3 build.py --publish-all && t=test-maps
           for d in maps $t cache; do [ -d .data/$d ] && cp -r .data/$d .; done
           if [ -f .data/places.tsv ]; then cp .data/places.tsv .; fi   # where each folder and map sits (build.py places), never published (_config.yml exclude)
+          if [ -f .data/map-ids/moved.tsv ]; then mkdir -p map-ids && cp .data/map-ids/moved.tsv map-ids/; fi   # the old IDs and the new (build.py moved), published as atlas-data/moved.json only
           # the demo's SBML examples (sbml_group.py, the groups SBML and CaSQ models), drawn on every site
           for g in sbml sbml-no-layout casq; do if [ -d .data/examples/$g ]; then mkdir -p examples && cp -r .data/examples/$g examples/; fi; done
           # the maps their owner published, each as it was at its published commit (build.py stage_public)

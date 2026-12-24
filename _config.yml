@@ -46,6 +46,7 @@ exclude:
   - published   # the examples kept in this repository: the build draws them, their files are downloaded from downloads/
   - public-maps   # the published maps as staged by the build (build.py stage_public), never committed
   - places.tsv   # the data repository's folders and order of the maps (places.js), read by the build, never published
+  - map-ids   # the data repository's old IDs (build.py moved): only atlas-data/moved.json is published
   - places.js   # its reader and writer, run by the build through Node
   # renderers/ is published for its JavaScript, which the editor runs in the browser and the build through Node; the
   # rules pages are for reading the code

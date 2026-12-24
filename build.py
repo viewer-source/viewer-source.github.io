@@ -597,6 +597,39 @@ def ids_from_places():
         print('warning: places.tsv: %d page(s) whose map-id differs from their row, the row\'s kept (pages hold no map-id since piece 4a: tools/map-ids/strip.py in the working repository)' % differ)
 
 
+def moved():
+    # map-ids/moved.tsv of the data repository (two columns, old and new; book/map-ids-book/build.md, piece 4c): the IDs
+    # maps and folders had before, each to the ID it has now, a frozen list written once and only added to. Published
+    # as atlas-data/moved.json ({old: new}), which the page reads only for an address whose ID no map or folder has.
+    # Refused: an old ID that a row of places.tsv holds now (it would name two things), a new ID no row holds (each
+    # line points straight at today's ID, no chains), an old ID given twice. A row deleted forever still counts as
+    # holding its ID, so Delete forever never refuses the build; its old links then say the ID has no map
+    f = os.path.join(ROOT, 'map-ids', 'moved.tsv')
+    if not os.path.exists(f):
+        return
+    got = places()
+    live = {r.get('mapId') if r['kind'] == 'map' else r['id'] for r in (got or {}).get('rows', [])} - {None, ''}
+    out, bad = {}, []
+    for k, l in enumerate(open(f, encoding='utf-8').read().splitlines()[1:], 2):
+        if not l.strip():
+            continue
+        c = l.split('\t')
+        if len(c) < 2 or not re.match(r'^[0-9a-z]{6,}$', c[0]) or not re.match(ID_FORM, c[1]):
+            bad.append('line %d: not an old and a new ID' % k)
+        elif c[0] in live:
+            bad.append('line %d: %s is a map or folder ID today' % (k, c[0]))
+        elif live and c[1] not in live:
+            bad.append('line %d: %s is held by no row of places.tsv (point it at the ID that map has now)' % (k, c[1]))
+        elif c[0] in out and out[c[0]] != c[1]:
+            bad.append('line %d: %s given twice' % (k, c[0]))
+        else:
+            out[c[0]] = c[1]
+    if bad:
+        raise SystemExit('map-ids/moved.tsv refused: ' + '; '.join(bad[:5]) + (' and %d more' % (len(bad) - 5) if len(bad) > 5 else ''))
+    json.dump(out, open(os.path.join(ROOT, 'atlas-data', 'moved.json'), 'w', encoding='utf-8'), separators=(',', ':'), sort_keys=True)
+    print('map-ids/moved.tsv: %d old ID(s) published' % len(out))
+
+
 def by_tab(rows):
     # the map rows, the website's first, so a map with a row in both tabs reads as its github one in a dict made of them
     return sorted((r for r in rows if r['kind'] == 'map'), key=lambda r: r['space'] == 'github')
@@ -1035,6 +1068,7 @@ def main():
         os.makedirs(os.path.join(ROOT, d))
     search, sids = [], set()
     places()   # read first: a table that refuses the build stops it before any drawing
+    moved()   # the old IDs, refused before any drawing too
     data = publish_all()
     if not data:
         print('note: publish: all is not in _config.yml, so only the published maps and the group Tests are drawn')

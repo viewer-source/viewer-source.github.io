@@ -11742,6 +11742,7 @@
           }, "mine").catch(function() {
           });
         });
+        return movedMine();
       }).catch(function() {
       });
     }();
@@ -11754,6 +11755,43 @@
       return;
     }
     if (!r.mapId) r.mapId = mapIdNew();
+  }
+  function movedMap(ids) {
+    if (!V.loadMoved || !ids.some(function(i) {
+      return i && !/^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{7}$/.test(i);
+    })) return Promise.resolve({});
+    return V.loadMoved().then(function(m) {
+      var o = {};
+      ids.forEach(function(i) {
+        if (i && m[i]) o[i] = m[i];
+      });
+      return o;
+    }, function() {
+      return {};
+    });
+  }
+  function movedMine() {
+    var ks = Object.keys(mine), ids = [];
+    ks.forEach(function(k) {
+      ids.push(mine[k].mapId, mine[k].from && mine[k].from.mapId);
+    });
+    return movedMap(ids).then(function(to) {
+      ks.forEach(function(k) {
+        var r = mine[k], ch = false;
+        if (r.mapId && to[r.mapId]) {
+          r.mapId = to[r.mapId];
+          ch = true;
+        }
+        if (r.from && r.from.mapId && to[r.from.mapId]) {
+          r.from.mapId = to[r.from.mapId];
+          ch = true;
+        }
+        if (ch) V.draftDo("readwrite", function(st) {
+          return st.put(r, r.id);
+        }, "mine").catch(function() {
+        });
+      });
+    });
   }
   function minePut(r) {
     mineId(r);
@@ -16840,6 +16878,16 @@
       return o && Array.isArray(o.maps) ? o : null;
     }, function() {
       return null;
+    }).then(function(o) {
+      if (!o) return o;
+      return movedMap(o.maps.map(function(e) {
+        return e && e.id;
+      })).then(function(to) {
+        o.maps.forEach(function(e) {
+          if (e && to[e.id]) e.id = to[e.id];
+        });
+        return o;
+      });
     });
   }
   function fromCopy(site2) {
