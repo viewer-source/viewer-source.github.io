@@ -3,7 +3,6 @@
 # (colours, an older file of the same map). A map of the group Tests not listed here is left off the site and the
 # build says how many were; a new one is listed here on purpose, with where it comes from in the commit message.
 # Not read on a site made from the template (it has no tests/).
-test-acly-celldesigner
 test-acly-graphml
 test-aspirin-celldesigner
 test-aspirin-graphml
