@@ -1368,7 +1368,8 @@
       if (!o || !G.node[gid]) return;
       var ps = kids(g.el, 'port').map(function (p) { return portAt[p.getAttribute('id')] || (map[gid] ? map[gid](xy(p)) : xy(p)); });   // a free port where its glyph's move put it (compared with moved ones, a process can flip)
       if (ps.length < 2) return;
-      var want = Math.abs(ps[1][0] - ps[0][0]) >= Math.abs(ps[1][1] - ps[0][1]) ? 'horizontal' : 'vertical';
+      var ax = Math.abs(ps[1][0] - ps[0][0]), ay = Math.abs(ps[1][1] - ps[0][1]), want = ax >= ay ? 'horizontal' : 'vertical';
+      if (Math.abs(ax - ay) <= 0.01 * Math.max(ax, ay)) return;   // a process on a diagonal (a circle's step at 45 degrees): either way reads true, the file's kept
       if (want !== o) T.set(g.el, 'orientation', want);
     });
     // an arc's end moved onto a glyph made in this editing (a bare process and its first arc): that glyph is in the file
