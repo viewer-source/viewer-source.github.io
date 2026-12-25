@@ -13767,7 +13767,7 @@
     list3 = list3.filter(function(m) {
       if (moved[m.id]) return false;
       if (hiddenGone[m.id]) return false;
-      var tb = twinBase(m), tp = tb && (stems[tb + "-graphml"] || stems[tb]), d = pd && m.id in pd ? pd[m.id] : pd && tp && tp.id in pd ? pd[tp.id] : tp && m.deleted && m.deleted === tp.deleted ? binState(tp, pend) : tp && binState(tp, pend) || binState(m, pend);
+      var tb = twinBase(m), tp = tb && (stems[tb + "-graphml"] || stems[tb]), ms = stemOf(m), ts = tp && stemOf(tp), d = pd && ms in pd ? pd[ms] : pd && tp && ts in pd ? pd[ts] : tp && m.deleted && m.deleted === tp.deleted ? binState(tp, pend) : tp && binState(tp, pend) || binState(m, pend);
       if (d === "forever") return false;
       if (!d && (!gh2 || hid.indexOf(m.id) < 0)) return true;
       if (gh2) binned.push(Object.assign({}, m, { binned: d ? Date.parse(d) || Date.now() : Date.now() }));
@@ -14395,7 +14395,7 @@
       if (keep3[p] || dated[placesFid(p, from)]) folder2(path(p));
     });
     its.forEach(function(it) {
-      var id = it.m.id, there = plRow("map", id, to);
+      var id = stemOf(it.m), there = plRow("map", id, to);
       if (into || !(to === "website" && there && !there.deleted)) {
         acts.push({ do: "put", kind: "map", id, space: to, folder: folder2(path(it.g)), before: first, name: it.name || mapName(it.m), mapId: plMid(id) });
         if (there && there.deleted) acts.push({ do: "mark", kind: "map", id, space: to, deleted: "" });
@@ -18408,8 +18408,8 @@
   }
   function plMid(id) {
     var m = V.byId && V.byId[id];
-    if (!m) (V.siteList || []).some(function(x) {
-      return (x.id === id || webRowId(x) === id) && (m = x);
+    if (!m || stemOf(m) !== id) (V.siteList || []).some(function(x) {
+      return (stemOf(x) === id || webRowId(x) === id) && (m = x);
     });
     var h = m ? idNow(m) : idGiven && idGiven[id];
     return h ? h.id : void 0;
@@ -18450,8 +18450,8 @@
     });
     return list3.map(function(m) {
       if (m.mine || !m.priv) return m;
-      var pg = m.pageGroup !== void 0 ? m.pageGroup : m.group || "", po = m.pageGroup !== void 0 ? m.pageOrder : m.order, p = at2[m.id];
-      var rid = plRowMid(m.id);
+      var pg = m.pageGroup !== void 0 ? m.pageGroup : m.group || "", po = m.pageGroup !== void 0 ? m.pageOrder : m.order, p = at2[stemOf(m)];
+      var rid = plRowMid(stemOf(m));
       return Object.assign({}, m, p ? { group: p.path, order: p.i } : { group: pg, order: 1e6 + (po || 0) }, { placed: true, pageGroup: pg, pageOrder: po }, rid ? { mapId: rid } : {});
     });
   }
@@ -18470,7 +18470,7 @@
   function webRowId(m) {
     if (!m) return null;
     var w = siteWork(m);
-    return (w || m).id.replace(/@site$/, "");
+    return stemOf(w || m);
   }
   var webTreeMemo;
   function webTree() {
@@ -18490,7 +18490,7 @@
     if (!webOn()) return list3;
     return list3.map(function(m) {
       if (m.priv || m.mine) return m;
-      var a = webAt(m.id);
+      var a = webAt(stemOf(m));
       return a ? Object.assign({}, m, a) : m;
     });
   }

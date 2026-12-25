@@ -6375,8 +6375,8 @@ page, so its styles keep the base they were made on).
     // it no longer lists
     publicVersions = pv.concat(publicVersions.filter(function (m) { return privPub[m.id] && !inPv[m.id] && !(fresh && pv.length && !inList[m.id]); }));
     list = list.filter(function (m) { return m.priv || !(m.publicAt && privPub[m.id]); });
-    var built = {}; list = list.filter(function (m) { if (!m.priv) built[m.id] = 1; return !m.priv; });   // siteList given back (refreshMine) holds the private ones of the last call
-    list = list.concat(privList.filter(function (m) { return !built[m.id]; }));   // a map the build drew stays the build's
+    var built = {}; list = list.filter(function (m) { if (!m.priv) built[m.stem || m.id] = 1; return !m.priv; });   // siteList given back (refreshMine) holds the private ones of the last call
+    list = list.concat(privList.filter(function (m) { return !built[m.stem || m.id]; }));   // a map the build drew stays the build's
     if (own && own.placed) list = own.placed(list);   // the GitHub tab's folders and order from places.tsv
     if (own && own.webPlaced) list = own.webPlaced(list);   // the maps the build makes alone (CaSQ models): the website's rows of places.tsv (2d)
     if (privList.length) list = list.map(function (m, i) { return [m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });   // in the pages' order, as index.json gives the built ones (privRead reads them by file name)
@@ -6416,7 +6416,7 @@ page, so its styles keep the base they were made on).
         var owG = ow && ow.placed ? ow.pageGroup || '' : ow ? ow.group || '' : '', owO = ow && ow.placed ? ow.pageOrder || 0 : ow ? ow.order || 0 : 0;   // a map placed by places.tsv: the website still follows its page (2d)
         if (follows(ow)) s = Object.assign({}, s, { group: owG, order: owO }, ow.topic && ow.topic !== s.topic ? { topic: ow.topic, title: s.title === s.topic ? ow.topic : s.title } : {});   // following its map (own.js goLive): the map's name, group and place, the build's to come
         else if (ow) s = Object.assign({}, s, { group: owG, order: owO });   // a version kept at a commit: its group and its place still the map's, as the build gives it (build.py stage_public), so a group renamed or moved takes it along at once
-        s = webRowAt(s, ow ? ow.id : m.id);
+        s = webRowAt(s, ow ? ow.stem || ow.id : m.id);
         put(s, m.id);
       });
       // a map following its map with no public version yet (a copy made in Website, own.js webCopy): its row now, drawn
@@ -6425,7 +6425,7 @@ page, so its styles keep the base they were made on).
       Object.keys(ownerByPn).forEach(function (pn) {
         var ow = ownerByPn[pn];
         if (built[pn] || !follows(ow)) return;
-        put(webRowAt(Object.assign({}, ow, ow.placed ? { group: ow.pageGroup || '', order: ow.pageOrder || 0, placed: false } : {}, { id: byId[pn] ? pn + '@site' : pn, stem: pn, priv: false, mine: false, publicName: undefined, publishedAt: undefined, tag: 'public' }), ow.id), pn);
+        put(webRowAt(Object.assign({}, ow, ow.placed ? { group: ow.pageGroup || '', order: ow.pageOrder || 0, placed: false } : {}, { id: byId[pn] ? pn + '@site' : pn, stem: pn, priv: false, mine: false, publicName: undefined, publishedAt: undefined, tag: 'public' }), ow.stem || ow.id), pn);
       });
     }
     keyLearn(maps.concat(siteVerList));   // and the maps of this browser, the public versions

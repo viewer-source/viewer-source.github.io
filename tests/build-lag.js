@@ -91,7 +91,7 @@ function viewerHunks() {
   await page.route('**/index.json*', async function (route) {
     var res = await route.fetch(), list = JSON.parse(await res.text());
     list.forEach(function (m) { m.deleted = ''; if (m.id === SID) Object.assign(m, built); });
-    if (!list.some(function (m) { return m.id === SID; })) { var g = list.filter(function (m) { return /graphml$/.test(m.id); })[0]; list.push(Object.assign({}, g, { id: SID, stem: SID, title: 'Copy of Glycolysis', topic: 'Copy of Glycolysis', example: false }, built)); }
+    if (!list.some(function (m) { return m.id === SID; })) { var g = list.filter(function (m) { return /graphml$/.test(m.id); })[0]; list.push(Object.assign({}, g, { id: SID, stem: SID, mapId: 'tbdxag0k', title: 'Copy of Glycolysis', topic: 'Copy of Glycolysis', example: false }, built)); }
     served = list;
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
   });

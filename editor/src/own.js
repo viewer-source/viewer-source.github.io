@@ -1127,7 +1127,7 @@ import Places from '../../places.js';
       list = list.filter(function (m) {
         if (moved[m.id]) return false;   // copied to the folder and not back yet: its copy stands in its place (moveOut, moveBack)
         if (hiddenGone[m.id]) return false;   // deleted forever here, the build not run since
-        var tb = twinBase(m), tp = tb && (stems[tb + '-graphml'] || stems[tb]), d = pd && m.id in pd ? pd[m.id] : pd && tp && tp.id in pd ? pd[tp.id]   // places.tsv's deleted column, the map's own row (a twin's is marked with its GraphML map's), else its GraphML map's
+        var tb = twinBase(m), tp = tb && (stems[tb + '-graphml'] || stems[tb]), ms = stemOf(m), ts = tp && stemOf(tp), d = pd && ms in pd ? pd[ms] : pd && tp && ts in pd ? pd[ts]   // places.tsv's deleted column, the map's own row (a twin's is marked with its GraphML map's), else its GraphML map's
           : tp && m.deleted && m.deleted === tp.deleted ? binState(tp, pend) : (tp && binState(tp, pend)) || binState(m, pend);   // a twin in Deleted with its GraphML map (the build gives it the same date), or on its own
         if (d === 'forever') return false;   // deleted forever, the build not run since
         if (!d && (!gh || hid.indexOf(m.id) < 0)) return true;   // an older version's hiding: without a token no longer hides (a map is kept or deleted), with one it is in Deleted until moved there (binMigrate)
@@ -1553,7 +1553,7 @@ import Places from '../../places.js';
       };
       moved.forEach(function (p) { if (keep[p] || dated[placesFid(p, from)]) folder(path(p)); });   // the empty ones too
       its.forEach(function (it) {
-        var id = it.m.id, there = plRow('map', id, to);
+        var id = stemOf(it.m), there = plRow('map', id, to);   // the rows by file name
         if (into || !(to === 'website' && there && !there.deleted)) {   // in Website already (published at a commit by an earlier viewer): its place there kept, unless put in one
           acts.push({ do: 'put', kind: 'map', id: id, space: to, folder: folder(path(it.g)), before: first, name: it.name || mapName(it.m), mapId: plMid(id) });
           if (there && there.deleted) acts.push({ do: 'mark', kind: 'map', id: id, space: to, deleted: '' });   // its row there in Deleted: live again (a row deleted forever is never reused: places.js refuses the put)
@@ -3792,7 +3792,7 @@ import Places from '../../places.js';
     // it, else the list's; undefined where none is known (a map moved between the tabs then keeps its other row's, apply)
     function plMid(id) {
       var m = V.byId && V.byId[id];
-      if (!m) (V.siteList || []).some(function (x) { return (x.id === id || webRowId(x) === id) && (m = x); });
+      if (!m || stemOf(m) !== id) (V.siteList || []).some(function (x) { return (stemOf(x) === id || webRowId(x) === id) && (m = x); });   // id: a file name
       var h = m ? idNow(m) : idGiven && idGiven[id];
       return h ? h.id : undefined;
     }
@@ -3820,8 +3820,8 @@ import Places from '../../places.js';
       ['website', 'github'].forEach(function (sp) { Places.tree(plc.rows, sp, true).maps.forEach(function (x, i) { at[x.id] = { path: x.path, i: i }; }); });   // a map in Website alone has its row there
       return list.map(function (m) {
         if (m.mine || !m.priv) return m;   // the GitHub tab's maps (the Website tab's are the website's: its pages, 2d)
-        var pg = m.pageGroup !== undefined ? m.pageGroup : m.group || '', po = m.pageGroup !== undefined ? m.pageOrder : m.order, p = at[m.id];
-        var rid = plRowMid(m.id);   // its ID from its row in the newer form, where its page holds none
+        var pg = m.pageGroup !== undefined ? m.pageGroup : m.group || '', po = m.pageGroup !== undefined ? m.pageOrder : m.order, p = at[stemOf(m)];   // rows by file name
+        var rid = plRowMid(stemOf(m));   // its ID from its row in the newer form, where its page holds none
         return Object.assign({}, m, p ? { group: p.path, order: p.i } : { group: pg, order: 1e6 + (po || 0) }, { placed: true, pageGroup: pg, pageOrder: po }, rid ? { mapId: rid } : {});
       });
     }
@@ -3838,7 +3838,7 @@ import Places from '../../places.js';
     // its map's file name (a public version by its working map's, a map the build makes alone by its own); the build
     // gives visitors the same (build.py place_all). webOn: the file holds the website's rows
     function webOn() { return placesOn() && plc.rows.some(function (r) { return r.space === 'website'; }); }
-    function webRowId(m) { if (!m) return null; var w = siteWork(m); return (w || m).id.replace(/@site$/, ''); }
+    function webRowId(m) { if (!m) return null; var w = siteWork(m); return stemOf(w || m); }   // a row's id is its map's file name (a public version's: its working map's, else its public name)
     var webTreeMemo;   // set in __run35
     function webTree() { if (webTreeMemo.rows !== plc.rows) webTreeMemo = { rows: plc.rows, t: Places.tree(plc.rows, 'website') }; return webTreeMemo.t; }
     function webAt(id) {   // { group, order } of a Website row by its row's id, or null (no row: its folder's end, as the build)
@@ -3849,7 +3849,7 @@ import Places from '../../places.js';
     }
     function webPlaced(list) {   // the maps the build makes alone (CaSQ models, the Tests maps): their website rows' folders and order
       if (!webOn()) return list;
-      return list.map(function (m) { if (m.priv || m.mine) return m; var a = webAt(m.id); return a ? Object.assign({}, m, a) : m; });
+      return list.map(function (m) { if (m.priv || m.mine) return m; var a = webAt(stemOf(m)); return a ? Object.assign({}, m, a) : m; });
     }
     var webNewAt;   // a new Website folder while its name is typed (places.tsv); set in __run35
     function webKept() { if (!webOn()) return ghWebList(); var f = webTree().folders.slice(); if (webNewAt && f.indexOf(webNewAt) < 0) f.push(webNewAt); return f; }   // the Website tab's folders drawn when empty

@@ -115,9 +115,10 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
       if (/^\/git\/commits\/\w+$/.test(rest)) return json(200, { tree: { sha: 't' + rest.split('/').pop() } });   // a commit of many files (Make a copy: the map and its page), as places-github.js
       if (rest === '/git/blobs' && meth === 'POST') { var bt = Buffer.from(JSON.parse(r.postData()).content, 'base64').toString('utf8'), bs = gitSha(bt); D.blobs[bs] = bt; return json(201, { sha: bs }); }
       if (rest === '/git/trees' && meth === 'POST') { var tid = 'tr' + Object.keys(D.trees).length; D.trees[tid] = JSON.parse(r.postData()).tree; return json(201, { sha: tid }); }
-      if (rest === '/git/commits' && meth === 'POST') { var cd0 = JSON.parse(r.postData()), cs = crypto.createHash('sha1').update('g' + Object.keys(D.trees).length + cd0.message).digest('hex'); D.trees['c:' + cs] = { tree: D.trees[cd0.tree], message: cd0.message }; return json(201, { sha: cs }); }
+      if (rest === '/git/commits' && meth === 'POST') { var cd0 = JSON.parse(r.postData()), cs = crypto.createHash('sha1').update('g' + Object.keys(D.trees).length + cd0.message).digest('hex'); D.trees['c:' + cs] = { tree: D.trees[cd0.tree], message: cd0.message, parents: cd0.parents || [] }; return json(201, { sha: cs }); }
       if (rest === '/git/refs/heads/main' && meth === 'PATCH') {
         var cr = D.trees['c:' + JSON.parse(r.postData()).sha]; if (!cr) return json(422, { message: 'no commit' });
+        if (cr.parents.length && cr.parents[0] !== head() && !JSON.parse(r.postData()).force) return json(422, { message: 'Update is not a fast forward' });   // as GitHub: the branch moved since the commit's parent was read
         cr.tree.forEach(function (e) { D.puts.push('TREE ' + e.path); if (e.sha === null) delete D.files[e.path]; else D.files[e.path] = e.content != null ? e.content : D.blobs[e.sha]; });
         commit(cr.message); return json(200, { object: { sha: head() } });
       }
