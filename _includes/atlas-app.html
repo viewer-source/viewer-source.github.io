@@ -107,7 +107,7 @@ page, so its styles keep the base they were made on).
   window.m2Shown = function () { document.documentElement.classList.remove('m2-hold'); };
   setTimeout(window.m2Shown, 1000);
   // the theme (Settings, Display) set before anything is painted, so the page never shows another theme's colours first
-  try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'fog-new') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Linen and grey, gone: Linen and blue */ if (m2Th === 'linen') { m2Th = 'linen-blue'; localStorage.setItem('atlas-theme', m2Th); }   /* the blue and the light top bar, gone: Fog, whose top bar is its panels' grey */ if (m2Th === 'fog-blue' || m2Th === 'fog-light') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* the second Fog is Fog */ if (m2Th === 'neutral' || m2Th === 'pathwaydesigner') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* themes no longer offered: Default */ if (m2Th === 'white') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* White and blue, the default, keeps no key */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) {}
+  try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'fog-new') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Linen and grey, gone: Linen and blue */ if (m2Th === 'linen') { m2Th = 'linen-blue'; localStorage.setItem('atlas-theme', m2Th); }   /* the blue and the light top bar, gone: Fog, whose top bar is its panels' grey */ if (m2Th === 'fog-blue' || m2Th === 'fog-light') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* the second Fog is Fog */ if (m2Th === 'neutral' || m2Th === 'pathwaydesigner') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* themes no longer offered: Default */ if (m2Th === 'white') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* White and blue, the default, keeps no key */ if (m2Th === 'cast-iron-brushed') { document.documentElement.setAttribute('data-brush', ''); m2Th = 'cast-iron'; }   /* Cast iron, brushed: Cast iron with the brush on */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) {}
   // --zoom (style.scss) undoes the page's zoom for window-based sizes (calc(100vw / var(--zoom))). Engines differ: Chrome
   // draws 100vw zoomed like everything else, so the stylesheet's 0.9 is right; Safari draws it at the window's full
   // width, where 0.9 made the page a ninth wider than the window. Measured here against the page's own width, both in
@@ -217,6 +217,8 @@ page, so its styles keep the base they were made on).
   html[data-theme="washi"] #m2-view { background: var(--m2-view-bg, #fff) var(--m2-fibre-view); }
   /* Washi, plain map (owner: the fibres under the map look like glass the map moves behind when zooming): Washi with the map window plain white. */
   html[data-theme="washi-plain"] #m2-view { background: var(--m2-view-bg, #fff); }
+  :is(html[data-theme="washi"], html[data-theme="washi-plain"]) #m2-list { background: var(--m2-side) var(--m2-fibre-side); background-attachment: local; }
+  :is(html[data-theme="washi"], html[data-theme="washi-plain"]) .m2-spaces.m2-space-sw { background: var(--m2-sw-bg) var(--m2-fibre-side); box-shadow: none; border-top: 12px solid transparent; border-bottom: 6px solid transparent; margin-top: -12px; margin-bottom: 2px; top: -12px; }   /* the tabs on the paper too, as Cast iron's on its grain */   /* the list's paper moves with its rows when it scrolls; the panel's own fibres stay under the search and the tabs */
   /* the top bar in its own colour (--m2-top), for the themes that give one: on a dark one the name and the pages light; the
      drop-down menus of a site header keep their white */
   :is(html[data-theme="linen-blue"], html[data-theme="fog"], html[data-theme="fog-grey"], html[data-theme="fog-dark"]) .wrapper-masthead { background: var(--m2-top); }
@@ -241,13 +243,23 @@ page, so its styles keep the base they were made on).
      overlay), a cast rim on the top bar and the panels, the map window sunk as a well. Fonts and icons as everywhere. */
   html[data-theme="cast-iron"] { --m2-accent: #55595f; --m2-on-accent: #eceef0; --m2-side: #2a2c2f; --m2-sw-bg: #2a2c2f; --m2-soft: #3d4044; --m2-pop: #313337; --m2-sign: #d0d2d5; --m2-sign-hover: #d0d2d5; --m2-sign-on: #d0d2d5; --m2-sign-edge: #a7aaae; --m2-sign-strong: #d0d2d5; --m2-tip: #313337; --m2-tip-edge: #46494e; --m2-tip-text: #eceded; --m2-tip-shadow: none;
     --m2-text: #eceded; --m2-text-soft: #e2e3e4; --m2-muted: #c0c2c5; --m2-faint: #a7aaae; --m2-button: #cfd1d4; --m2-line: #4a4d52;
-    --m2-frame: #222427; --m2-bg: #313337; --m2-view-bg: #232528; --m2-control-bg: #3a3d41; --m2-link: #a8cbee; color-scheme: dark;
-    --m2-grain: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%22160%22%3E%3Cfilter%20id%3D%22g%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20color-interpolation-filters%3D%22sRGB%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.95%22%20numOctaves%3D%224%22%20seed%3D%227%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20values%3D%220%200%200%200%200%200%200%200%200%200%200%200%200%200%200%201%200%200%200%200%22%2F%3E%3CfeDiffuseLighting%20surfaceScale%3D%221.9%22%20diffuseConstant%3D%22.62%22%20lighting-color%3D%22%23fff%22%3E%3CfeDistantLight%20azimuth%3D%22225%22%20elevation%3D%2255%22%2F%3E%3C%2FfeDiffuseLighting%3E%3C%2Ffilter%3E%3Crect%20width%3D%22160%22%20height%3D%22160%22%20filter%3D%22url%28%23g%29%22%2F%3E%3C%2Fsvg%3E"); --m2-rim-hi: rgba(255,255,255,.07); --m2-rim-lo: rgba(0,0,0,.16); }
+    --m2-frame: #1d1f22; --m2-bg: #313337; --m2-view-bg: #232528; --m2-control-bg: #3a3d41; --m2-link: #a8cbee; color-scheme: dark;
+    --m2-grain: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%22160%22%3E%3Cfilter%20id%3D%22g%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20color-interpolation-filters%3D%22sRGB%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.95%22%20numOctaves%3D%224%22%20seed%3D%227%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20values%3D%220%200%200%200%200%200%200%200%200%200%200%200%200%200%200%201%200%200%200%200%22%2F%3E%3CfeDiffuseLighting%20surfaceScale%3D%221.9%22%20diffuseConstant%3D%22.62%22%20lighting-color%3D%22%23fff%22%3E%3CfeDistantLight%20azimuth%3D%22225%22%20elevation%3D%2255%22%2F%3E%3C%2FfeDiffuseLighting%3E%3C%2Ffilter%3E%3Crect%20width%3D%22160%22%20height%3D%22160%22%20filter%3D%22url%28%23g%29%22%2F%3E%3C%2Fsvg%3E"); --m2-rim-hi: rgba(255,255,255,.08); --m2-rim-lo: rgba(0,0,0,.2); }
   html[data-theme="cast-iron"] body { background: var(--m2-side) var(--m2-grain); background-blend-mode: overlay; }
   html[data-theme="cast-iron"] input[type="checkbox"]:not(:checked) { background: var(--m2-soft); } html[data-theme="cast-iron"] #m2-set-size { --m2-track: var(--m2-soft); } html[data-theme="cast-iron"] .m2-ctrl button { border-color: var(--m2-accent); }   /* its own greys, not Dark's */
   html[data-theme="cast-iron"] .wrapper-masthead { box-shadow: inset 0 2px 0 var(--m2-rim-hi), inset 0 -2px 0 var(--m2-rim-lo); }
   html[data-theme="cast-iron"] .m2-nav, html[data-theme="cast-iron"] #m2-epanel, html[data-theme="cast-iron"] .m2-info:not(.m2-over) { background: var(--m2-side) var(--m2-grain); background-blend-mode: overlay; box-shadow: inset 2px 2px 0 var(--m2-rim-hi), inset -2px -2px 0 var(--m2-rim-lo); }
-  html[data-theme="cast-iron"] #m2-view { background: var(--m2-view-bg) var(--m2-grain); background-blend-mode: overlay; box-shadow: inset 1px 1px 3px rgba(0,0,0,.16); }
+  html[data-theme="cast-iron"] #m2-view { background: var(--m2-view-bg) var(--m2-grain); background-blend-mode: overlay; box-shadow: inset 1px 1px 3px rgba(0,0,0,.2); }   /* edges at level C (book Cast iron themes, step 6) */
+  /* the list's tabs on the grain as the panel round them: their band and the two bands above and under it (borders, not shadows, so the background runs under them) */
+  html[data-theme="cast-iron"] .m2-spaces.m2-space-sw { background: var(--m2-sw-bg) var(--m2-grain); background-blend-mode: overlay; box-shadow: none; border-top: 12px solid transparent; border-bottom: 6px solid transparent; margin-top: -12px; margin-bottom: 2px; top: -12px; }
+  /* the separation lines cut in: the dark line with a light edge under it, a groove */
+  html[data-theme="cast-iron"] .m2-item.m2-on { background: var(--m2-accent) var(--m2-grain); background-blend-mode: overlay; box-shadow: inset 1px 1px 0 rgba(255,255,255,.12), inset -1px -1px 0 rgba(0,0,0,.3); }   /* the chosen map a cast plate, grain and rim as the panels */
+  /* Cast iron, brushed (book Cast iron themes, step 5, E2): Cast iron
+     with the map's lines and names, the list's names, the top bar, the icons and the zoom through one displacement filter (#m2-brush);
+     measured on the large CaSQ mTOR map, a pan took twice as long (notes/themes.md). An experiment, not for a published site. */
+  html[data-brush][data-theme="cast-iron"] :is(#m2-img, .m2-item, .m2-group, .wrapper-masthead, #m2-rail svg, .m2-ctrl, .m2-space-sw) { filter: url(#m2-brush); }
+  html[data-theme="cast-iron"] .m2-space-sw > svg path { filter: drop-shadow(0 1px 0 rgba(255,255,255,.1)); }
+  html[data-theme="cast-iron"] :is(.m2-icon-row #m2-rail, #m2-editwin .m2-ed-tools, #m2-setwin .m2-set-tools, #m2-editwin .m2-ed-palette, #m2-editwin .m2-ed-pmap, #m2-editwin .m2-ed-props) { box-shadow: 0 1px 0 rgba(255,255,255,.1); }
 
   /* as on the Colours page: the list on the left, the map and its text in
      the middle, and an empty column of the list's width on the right, so the
@@ -1570,11 +1582,12 @@ page, so its styles keep the base they were made on).
     document.head.appendChild(st);
     var d = document.createElementNS(SVGNS, 'svg');   // the pattern the editor's drawing points to, once in the page
     d.setAttribute('width', '0'); d.setAttribute('height', '0'); d.setAttribute('aria-hidden', 'true'); d.style.position = 'absolute';
-    d.appendChild(document.createElementNS(SVGNS, 'defs')).appendChild(ironPattern(document));
+    var defs = d.appendChild(document.createElementNS(SVGNS, 'defs')); defs.appendChild(ironPattern(document));
+    defs.insertAdjacentHTML('beforeend', '<filter id="m2-brush" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="3"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter>');   // Cast iron, brushed: book Cast iron themes, step 5, E2
     (document.body ? Promise.resolve() : new Promise(function (r) { document.addEventListener('DOMContentLoaded', r); })).then(function () { document.body.appendChild(d); });
   })();
   function darkMap() { return isDarkTheme(document.documentElement.getAttribute('data-theme')); }
-  function isDarkTheme(v) { return v === 'dark' || v === 'cast-iron'; }   // the themes with a dark map window
+  function isDarkTheme(v) { return v === 'dark' || v === 'cast-iron' || v === 'cast-iron-brushed'; }   // the themes with a dark map window
   function dkCls(c, fill) {   // 'w' white, 'k' black or a dark grey (for a fill near black only), 'c' any other colour (kept), '' none
     if (!c) return '';
     c = c.trim().toLowerCase();
@@ -2091,14 +2104,15 @@ page, so its styles keep the base they were made on).
   });
   // Theme (Settings, Display): the colours of the panels and buttons (the html[data-theme] blocks in the style above),
   // kept in the browser (atlas-theme, none for Default) and set in the page's head before it is painted
-  var THEMES = [['white', 'White and blue (default)'], ['fog', 'Fog'], ['grey', 'White and grey'], ['linen-blue', 'Linen and blue'], ['fog-grey', 'Fog, grey top bar'], ['fog-dark', 'Fog, dark top bar'], ['washi', 'Washi (paper fibres)'], ['washi-plain', 'Washi, plain map'], ['dark', 'Dark (experimental)'], ['cast-iron', 'Cast iron']];
+  var THEMES = [['white', 'White and blue (default)'], ['fog', 'Fog'], ['grey', 'White and grey'], ['linen-blue', 'Linen and blue'], ['fog-grey', 'Fog, grey top bar'], ['fog-dark', 'Fog, dark top bar'], ['washi', 'Washi (paper fibres)'], ['washi-plain', 'Washi, plain map'], ['dark', 'Dark (experimental)'], ['cast-iron', 'Cast iron'], ['cast-iron-brushed', 'Cast iron, brushed']];
   // White and blue is the default: the page with no theme attribute, no key kept; an old key 'white' is dropped
-  function themeNow() { var v = document.documentElement.getAttribute('data-theme'); if (v === null) return 'white'; return THEMES.some(function (x) { return x[0] === v; }) ? v : 'white'; }
+  function themeNow() { var v = document.documentElement.getAttribute('data-theme'); if (v === null) return 'white'; if (v === 'cast-iron' && document.documentElement.hasAttribute('data-brush')) return 'cast-iron-brushed'; return THEMES.some(function (x) { return x[0] === v; }) ? v : 'white'; }
   function setTheme(v) {
     var was = themeNow();
     if (v === was) return;
     setDid(setTheme, was, v);
-    if (v === 'white') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', v);
+    if (v === 'white') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', v === 'cast-iron-brushed' ? 'cast-iron' : v);
+    if (v === 'cast-iron-brushed') document.documentElement.setAttribute('data-brush', ''); else document.documentElement.removeAttribute('data-brush');   // Cast iron, brushed: Cast iron with the brush
     try { if (v === 'white') localStorage.removeItem('atlas-theme'); else localStorage.setItem('atlas-theme', v); } catch (e) {}
     if (isDarkTheme(was) !== isDarkTheme(v) || isDarkTheme(v) && was !== v) darkSwitched();   // Dark and Cast iron draw the nodes apart
     showSettings();
