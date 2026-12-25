@@ -212,17 +212,29 @@ page, so its styles keep the base they were made on).
   html[data-theme="dark"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #3c3f44; --m2-sw-bg: #3c3f44; --m2-soft: #52555a; --m2-pop: #474a4f; --m2-sign: #d0d2d5; --m2-sign-hover: #d0d2d5; --m2-sign-on: #d0d2d5; --m2-sign-edge: #a7aaae; --m2-sign-strong: #d0d2d5; --m2-tip: #474a4f; --m2-tip-edge: #5b5e63; --m2-tip-text: #eceded; --m2-tip-shadow: none;   /* Dark: the colours of the style Default Panel Dark, a mid grey page; the map window stays white (--m2-view-bg), as maps are drawn for a white ground */
     --m2-text: #eceded; --m2-text-soft: #e2e3e4; --m2-muted: #c0c2c5; --m2-faint: #a7aaae; --m2-button: #cfd1d4; --m2-line: #64676c;
     --m2-frame: #52555a; --m2-bg: #474a4f; --m2-view-bg: #2b2d31; --m2-control-bg: #52555a; --m2-link: #a8cbee; color-scheme: dark; }
-  html[data-theme="dark"] body { background: #3c3f44; color: var(--m2-text-soft); }   /* the page itself, top bar included; a smaller step above the map window (#2b2d31) */
-  html[data-theme="dark"] h1, html[data-theme="dark"] h2, html[data-theme="dark"] h3, html[data-theme="dark"] .site-name a { color: var(--m2-text); }
-  html[data-theme="dark"] #m2-editwin, html[data-theme="dark"] #m2-setwin { --m2-ed-name: #c0c2c5; --m2-ed-value: #eceded; }
+  :is(html[data-theme="dark"], html[data-theme="cast-iron"]) body { background: #3c3f44; color: var(--m2-text-soft); }   /* the page itself, top bar included; a smaller step above the map window (#2b2d31) */
+  :is(html[data-theme="dark"], html[data-theme="cast-iron"]) h1, :is(html[data-theme="dark"], html[data-theme="cast-iron"]) h2, :is(html[data-theme="dark"], html[data-theme="cast-iron"]) h3, :is(html[data-theme="dark"], html[data-theme="cast-iron"]) .site-name a { color: var(--m2-text); }
+  :is(html[data-theme="dark"], html[data-theme="cast-iron"]) #m2-editwin, :is(html[data-theme="dark"], html[data-theme="cast-iron"]) #m2-setwin { --m2-ed-name: #c0c2c5; --m2-ed-value: #eceded; }
   /* the info window's greys, written in the look for a white panel */
-  html[data-theme="dark"] #m2-infowin, html[data-theme="dark"] #m2-infowin .m2-pi-name { color: var(--m2-muted); }
-  html[data-theme="dark"] .m2-item:not(.m2-on) { color: var(--m2-text); } html[data-theme="dark"] .m2-group { color: var(--m2-faint); }   /* the look writes the list's names dark */
-  html[data-theme="dark"] input[type="checkbox"]:not(:checked) { background: #52555a; }
-  html[data-theme="dark"] #m2-set-size { --m2-track: #52555a; }   /* Map size's empty part in the controls' grey, as an unticked box */   /* an unticked box in the controls' grey, not white */
-  html[data-theme="dark"] #m2-zoom { color: #c0c2c5; }   /* the zoom value and buttons sit on the dark map window */
-  html[data-theme="dark"] .m2-ctrl button { border-color: #6b6e74; }
+  :is(html[data-theme="dark"], html[data-theme="cast-iron"]) #m2-infowin, :is(html[data-theme="dark"], html[data-theme="cast-iron"]) #m2-infowin .m2-pi-name { color: var(--m2-muted); }
+  :is(html[data-theme="dark"], html[data-theme="cast-iron"]) .m2-item:not(.m2-on) { color: var(--m2-text); } :is(html[data-theme="dark"], html[data-theme="cast-iron"]) .m2-group { color: var(--m2-faint); }   /* the look writes the list's names dark */
+  :is(html[data-theme="dark"], html[data-theme="cast-iron"]) input[type="checkbox"]:not(:checked) { background: #52555a; }
+  :is(html[data-theme="dark"], html[data-theme="cast-iron"]) #m2-set-size { --m2-track: #52555a; }   /* Map size's empty part in the controls' grey, as an unticked box */   /* an unticked box in the controls' grey, not white */
+  :is(html[data-theme="dark"], html[data-theme="cast-iron"]) #m2-zoom { color: #c0c2c5; }   /* the zoom value and buttons sit on the dark map window */
+  :is(html[data-theme="dark"], html[data-theme="cast-iron"]) .m2-ctrl button { border-color: #6b6e74; }
   .m2-nav, #m2-epanel, .m2-info:not(.m2-over) { background: var(--m2-side); }
+  /* Cast iron: a dark theme (the rules above for the dark ground hold for it), matte black iron: one flat colour per part,
+     a sand-cast grain over the page, the panels and the map window (--m2-grain, a noise tile laid with blend mode
+     overlay), a cast rim on the top bar and the panels, the map window sunk as a well. Fonts and icons as everywhere. */
+  html[data-theme="cast-iron"] { --m2-accent: #55595f; --m2-on-accent: #eceef0; --m2-side: #2a2c2f; --m2-sw-bg: #2a2c2f; --m2-soft: #3d4044; --m2-pop: #313337; --m2-sign: #d0d2d5; --m2-sign-hover: #d0d2d5; --m2-sign-on: #d0d2d5; --m2-sign-edge: #a7aaae; --m2-sign-strong: #d0d2d5; --m2-tip: #313337; --m2-tip-edge: #46494e; --m2-tip-text: #eceded; --m2-tip-shadow: none;
+    --m2-text: #eceded; --m2-text-soft: #e2e3e4; --m2-muted: #c0c2c5; --m2-faint: #a7aaae; --m2-button: #cfd1d4; --m2-line: #4a4d52;
+    --m2-frame: #151618; --m2-bg: #313337; --m2-view-bg: #232528; --m2-control-bg: #3a3d41; --m2-link: #a8cbee; color-scheme: dark;
+    --m2-grain: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%22160%22%3E%3Cfilter%20id%3D%22g%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20color-interpolation-filters%3D%22sRGB%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.95%22%20numOctaves%3D%224%22%20seed%3D%227%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20values%3D%220%200%200%200%200%200%200%200%200%200%200%200%200%200%200%201%200%200%200%200%22%2F%3E%3CfeDiffuseLighting%20surfaceScale%3D%221.9%22%20diffuseConstant%3D%22.62%22%20lighting-color%3D%22%23fff%22%3E%3CfeDistantLight%20azimuth%3D%22225%22%20elevation%3D%2255%22%2F%3E%3C%2FfeDiffuseLighting%3E%3C%2Ffilter%3E%3Crect%20width%3D%22160%22%20height%3D%22160%22%20filter%3D%22url%28%23g%29%22%2F%3E%3C%2Fsvg%3E"); --m2-rim-hi: rgba(255,255,255,.11); --m2-rim-lo: rgba(0,0,0,.7); }
+  html[data-theme="cast-iron"] body { background: #2a2c2f var(--m2-grain); background-blend-mode: overlay; }
+  html[data-theme="cast-iron"] .wrapper-masthead { box-shadow: inset 0 2px 0 var(--m2-rim-hi), inset 0 -2px 0 var(--m2-rim-lo); }
+  html[data-theme="cast-iron"] .m2-nav, html[data-theme="cast-iron"] #m2-epanel, html[data-theme="cast-iron"] .m2-info:not(.m2-over) { background: var(--m2-side) var(--m2-grain); background-blend-mode: overlay; box-shadow: inset 2px 2px 0 var(--m2-rim-hi), inset -2px -2px 0 var(--m2-rim-lo); }
+  html[data-theme="cast-iron"] #m2-view { background: var(--m2-view-bg) var(--m2-grain); background-blend-mode: overlay; box-shadow: inset 4px 4px 7px rgba(0,0,0,.7), inset -1px -1px 0 var(--m2-rim-hi); }
+
   /* as on the Colours page: the list on the left, the map and its text in
      the middle, and an empty column of the list's width on the right, so the
      middle stays centred under the header. The middle takes all the room
@@ -709,7 +721,7 @@ page, so its styles keep the base they were made on).
   #m2-img .m2-ed-ringgap { fill: none; stroke: #a9aeb4; pointer-events: none; }   /* drawn, never in an image: a grey dashed ring, the space members go on, where its own lines and members leave it uncovered; seen on the grid; in the drawing under every node and line (circles.js putUnder), its width and dashes (1.5 px, 5 4) given in map units */
   #m2-img .m2-ed-ringsel { fill: none; stroke: #9aa0a6; stroke-opacity: .3; pointer-events: none; }   /* the selected circle: grey at 30 %, quiet beside the lines (book circle-grid-ring-looks, D) */
   #m2-edit-layer .m2-ed-ringlit { fill: none; stroke: #9aa0a6; stroke-opacity: .55; pointer-events: none; }   /* the loop Make a circle would take, while the pointer is on the item (circles.js) */
-  html[data-theme="dark"] #m2-img .m2-ed-ringsel { stroke-opacity: .36; }   /* Dark: a little brighter on the dark ground, in the same ratio as before */
+  :is(html[data-theme="dark"], html[data-theme="cast-iron"]) #m2-img .m2-ed-ringsel { stroke-opacity: .36; }   /* Dark: a little brighter on the dark ground, in the same ratio as before */
   #m2-img .m2-ed-ringhov { fill: none; stroke: #9aa0a6; stroke-opacity: .15; pointer-events: none; }   /* the pointer inside a circle not selected */
   #m2-edit-layer .m2-ed-cdiam { font: 12px Arial, sans-serif; fill: #5f6368; pointer-events: none; }   /* a circle's diameter by the pointer while its handle is dragged (circles.js) */
   #m2-edit-layer .m2-ed-band { fill: none; stroke: #9aa0a6; stroke-width: 1.5; }   /* the area being selected: a solid grey outline, no fill */
@@ -1524,10 +1536,11 @@ page, so its styles keep the base they were made on).
     '[data-dkt="i"]{fill:' + DK_I + '}[data-dkt="h"]{stroke:var(--dkh);stroke-width:.3em;paint-order:stroke;stroke-linejoin:round}';
   (function () {   // the same rules for the editor's drawing, under the theme and below its selection's blue
     var st = document.createElement('style');
-    st.textContent = DK_RULES.replace(/\[data-dk/g, ':where(html[data-theme="dark"]) #m2-img [data-dk');
+    st.textContent = DK_RULES.replace(/\[data-dk/g, ':where(html[data-theme="dark"], html[data-theme="cast-iron"]) #m2-img [data-dk');
     document.head.appendChild(st);
   })();
-  function darkMap() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
+  function darkMap() { return isDarkTheme(document.documentElement.getAttribute('data-theme')); }
+  function isDarkTheme(v) { return v === 'dark' || v === 'cast-iron'; }   // the themes with a dark map window
   function dkCls(c, fill) {   // 'w' white, 'k' black or a dark grey (for a fill near black only), 'c' any other colour (kept), '' none
     if (!c) return '';
     c = c.trim().toLowerCase();
@@ -2043,7 +2056,7 @@ page, so its styles keep the base they were made on).
   });
   // Theme (Settings, Display): the colours of the panels and buttons (the html[data-theme] blocks in the style above),
   // kept in the browser (atlas-theme, none for Default) and set in the page's head before it is painted
-  var THEMES = [['white', 'White and blue (default)'], ['fog', 'Fog'], ['grey', 'White and grey'], ['linen-blue', 'Linen and blue'], ['fog-grey', 'Fog, grey top bar'], ['fog-dark', 'Fog, dark top bar'], ['dark', 'Dark (experimental)']];
+  var THEMES = [['white', 'White and blue (default)'], ['fog', 'Fog'], ['grey', 'White and grey'], ['linen-blue', 'Linen and blue'], ['fog-grey', 'Fog, grey top bar'], ['fog-dark', 'Fog, dark top bar'], ['dark', 'Dark (experimental)'], ['cast-iron', 'Cast iron']];
   // White and blue is the default: the page with no theme attribute, no key kept; an old key 'white' is dropped
   function themeNow() { var v = document.documentElement.getAttribute('data-theme'); if (v === null) return 'white'; return THEMES.some(function (x) { return x[0] === v; }) ? v : 'white'; }
   function setTheme(v) {
@@ -2052,7 +2065,7 @@ page, so its styles keep the base they were made on).
     setDid(setTheme, was, v);
     if (v === 'white') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', v);
     try { if (v === 'white') localStorage.removeItem('atlas-theme'); else localStorage.setItem('atlas-theme', v); } catch (e) {}
-    if ((was === 'dark') !== (v === 'dark')) darkSwitched();
+    if (isDarkTheme(was) !== isDarkTheme(v)) darkSwitched();
     showSettings();
   }
   (function () {

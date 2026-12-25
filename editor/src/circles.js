@@ -1610,7 +1610,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     function ringsOfC(c) { var s = stepOf(c), n = ringsN(s), o = []; for (var k = -Math.floor(c.r / s); k <= n; k++) if (k && c.r + k * s >= s) o.push([c.r + k * s, k]); return o; }   // out to REACH, and inside all the way in
     function ringPaint(cx, scr, z) {   // in the square grid's own greys, which is not drawn within the band (look B of book/circle-grid-looks.html); the rail a step stronger, behind the drawing
       if (!active() || !ringsOn()) return;
-      var dk = document.documentElement.getAttribute('data-theme') === 'dark', rgb = dk ? '255,255,255' : '0,0,0', A = dk ? [0.09, 0.16, 0.26, 0.36] : [0.07, 0.13, 0.22, 0.32];   // the grid's finer and stronger lines, the rail, the dragged node's ring
+      var dk = /^(dark|cast-iron)$/.test(document.documentElement.getAttribute('data-theme')), rgb = dk ? '255,255,255' : '0,0,0', A = dk ? [0.09, 0.16, 0.26, 0.36] : [0.07, 0.13, 0.22, 0.32];   // the grid's finer and stronger lines, the rail, the dragged node's ring
       var L = list(), nd = nDrag && nDrag.n != null && !nDrag.ringFree && mv && mv.n && mv.n.size === 1 && gridSet.snap && snapAt < 0 ? nDrag : null, kd = nd ? ringOwner(nd.n, L) : -1;   // a node that follows a circle's rings, being dragged (not with Shift, Alt or Ctrl, nor coming onto a circle)
       if (!L.length) return;   // no circle: nothing to draw (frontOf answers 0 for an empty list)
       var sq = squareDrag(L), fa = sq ? 0.35 : 1;   // a node that follows the square grid being dragged: the square grid over the bands, the rings faded

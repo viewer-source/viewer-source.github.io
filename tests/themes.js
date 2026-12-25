@@ -75,9 +75,10 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, Fog second, then White and grey, Linen and blue, Fog, grey top bar, Fog, dark top bar, Dark (experimental)', opts.join() === 'White and blue (default),Fog,White and grey,Linen and blue,Fog, grey top bar,Fog, dark top bar,Dark (experimental)', opts.join());
+  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, Fog second, then White and grey, Linen and blue, Fog, grey top bar, Fog, dark top bar, Dark (experimental), Cast iron', opts.join() === 'White and blue (default),Fog,White and grey,Linen and blue,Fog, grey top bar,Fog, dark top bar,Dark (experimental),Cast iron', opts.join());
   ok('White and blue by default: chosen with nothing kept, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white' && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
+  var __fontsWhite = await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); });
   ok('White and blue chosen: no theme on the page, no key kept', (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   ok('White and blue: the chosen map in the accent blue', (await chosenBg()) === BLUE, await chosenBg());
   ok('White and blue: the list\'s column the page\'s own white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0, await bg('.m2-nav'));
@@ -132,6 +133,14 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   console.log('-- Dark');
   await page.selectOption('#m2-set-theme', 'dark'); await idle(page, 400);
   ok('Dark: the panels and the page dark grey, the map window darker (tests/dark-map.js), the list\'s names light', (await theme()) === 'dark' && (await bg('.m2-nav')) === 'rgb(60, 63, 68)' && (await bg('body')) === 'rgb(60, 63, 68)' && (await bg('#m2-view')) === 'rgb(43, 45, 49)' && (await page.$eval('.m2-item:not(.m2-on)', function (e) { return getComputedStyle(e).color; })) === 'rgb(236, 237, 237)', await bg('.m2-nav') + ' ' + await bg('#m2-view'));
+  console.log('-- Cast iron');
+  await page.selectOption('#m2-set-theme', 'cast-iron'); await idle(page, 400);
+  var iron = function (sel) { return page.$eval(sel, function (e) { var c = getComputedStyle(e); return [c.backgroundColor, /^url\(/.test(c.backgroundImage), c.backgroundBlendMode]; }); };
+  var ir = { nav: await iron('.m2-nav'), body: await iron('body'), view: await iron('#m2-view') };
+  ok('Cast iron: the panels and the page iron #2a2c2f, the map window #232528, each with the grain laid over (overlay)', (await theme()) === 'cast-iron' && ir.nav[0] === 'rgb(42, 44, 47)' && ir.body[0] === 'rgb(42, 44, 47)' && ir.view[0] === 'rgb(35, 37, 40)' && ir.nav[1] && ir.body[1] && ir.view[1] && /overlay/.test(ir.nav[2] + ir.body[2] + ir.view[2]), JSON.stringify(ir));
+  ok('Cast iron: the chosen map a lighter iron with light text, the other names light', (await chosenBg()) === 'rgb(85, 89, 95)' && (await page.$eval('.m2-item:not(.m2-on)', function (e) { return getComputedStyle(e).color; })) === 'rgb(236, 237, 237)');
+  ok('Cast iron: the map drawn for a dark ground, as in Dark (the dark map rules)', await page.evaluate(function () { return document.querySelectorAll('#m2-img [data-dkf], #m2-img [data-dks], #m2-img [data-dkt]').length > 0 || (document.getElementById('m2-img') || {}).tagName === 'IMG' && !!document.getElementById('m2-img').dataset.dkBase; }));
+  ok('Cast iron: fonts as in White and blue (the list\'s and the top bar\'s family, size and weight)', await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); }) === __fontsWhite);
   await page.selectOption('#m2-set-theme', 'linen-blue'); await idle(page, 300);
 
   console.log('-- reload, undo, redo');
