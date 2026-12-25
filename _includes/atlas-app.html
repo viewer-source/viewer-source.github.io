@@ -5581,7 +5581,7 @@ page, so its styles keep the base they were made on).
       if (!m || !m.id) return;
       var k = recKeyM(m, by);
       if (m.stem && m.stem !== m.id && m.stem !== k && !byId[m.stem] && !(m.stem in keyTo)) keyTo[m.stem] = m.id;   // a record still under its file name (kept before the list was keyed by ID)
-      if (k === m.id) return;
+      if (k === m.id) { if (!seen[k] && Object.prototype.hasOwnProperty.call(keyTo, k) && keyTo[k] !== k) delete keyTo[k]; return; }   // listed under its own ID: the ID's records are its own again, not those of a map that held it before (a copy out of GitHub gone home, moveBack)
       if (seen[k] && !(seen[k].binned && !m.binned)) return;   // one ID on two maps: the one not in Deleted
       seen[k] = m; keyTo[k] = m.id; keyWas[m.id] = k;
     });

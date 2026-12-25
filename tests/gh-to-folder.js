@@ -26,7 +26,19 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     ed = require('./editor-now.js')(local);
     await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); });
   }
-  // PAGE=<a built page with the working tree's atlas-app.html>: that page in place of the site's own
+  // PAGE=<a built page with the working tree's atlas-app.html>: that page in place of the site's own; without it, with the
+  // viewer folder, the working tree's changes to atlas-app.html put into the live page (as tests/add-files.js), so the
+  // quick check tests the page it would release
+  if (local && !process.env.PAGE) {
+    var here = path.resolve(local), d = require('child_process').execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
+    var hunks = d.split(/\n(?=@@ )/).slice(1).map(function (h) { var o = [], n = []; h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); }); return [o.join('\n'), n.join('\n')]; });
+    if (hunks.length) await ctx.route(function (u) { return u.origin + u.pathname === base.split('#')[0].replace(/\/$/, '') + '/'; }, async function (r) {
+      var res = await r.fetch(), t = await res.text(), miss = 0;
+      hunks.forEach(function (h) { if (t.indexOf(h[0]) < 0) miss++; else t = t.replace(h[0], function () { return h[1]; }); });
+      if (miss) ok('the viewer\'s changes applied to the page', false, miss + ' of ' + hunks.length);
+      r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
+    });
+  }
   if (process.env.PAGE) await ctx.route(function (u) { return u.origin + u.pathname === base.split('#')[0].replace(/\/$/, '') + '/'; }, function (r) { r.fulfill({ status: 200, contentType: 'text/html', body: require('fs').readFileSync(process.env.PAGE, 'utf8') }); });
   await page.addInitScript(function () { window.showDirectoryPicker = function () { return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps', { create: true }); }); }; });
   page.on('pageerror', function (e) { errs.push(e.message); });
