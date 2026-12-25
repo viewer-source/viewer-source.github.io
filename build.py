@@ -612,7 +612,7 @@ def every_id():
 
 def moved():
     # map-ids/moved.tsv of the data repository (two columns, old and new; book/map-ids-book/build.md, piece 4c): the IDs
-    # maps and folders had before, each to the ID it has now, a frozen list written once and only added to. Published
+    # maps and folders had before, each to the ID it has now, a list no line is ever taken out of; each line points at today's ID and is pointed again by script when that ID moves. Published
     # as atlas-data/moved.json ({old: new}), which the page reads only for an address whose ID no map or folder has.
     # Refused: an old ID that a row of places.tsv holds now (it would name two things), a new ID no row holds (each
     # line points straight at today's ID, no chains), an old ID given twice. A row deleted forever still counts as

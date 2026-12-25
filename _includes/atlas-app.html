@@ -2467,7 +2467,7 @@ page, so its styles keep the base they were made on).
   }
   // the IDs maps and folders had before (book/map-ids-book/build.md, piece 4c: every ID of eight characters since
   // 24 December 2026), each to the ID it has now: atlas-data/moved.json, written by the build from the data
-  // repository's map-ids/moved.tsv, a frozen list that holds no ID in use. Read only for an address whose ID no map or
+  // repository's map-ids/moved.tsv, a list no line is ever taken out of, each line pointing at today's ID (pointed again by script when that ID moves); no map or folder uses its old IDs. Read only for an address whose ID no map or
   // folder has (route), and by the editor for an ID kept in this browser or a folder's record (own.js movedMap); {}
   // where a site has none
   var MOVED = null, movedAsk = null;
