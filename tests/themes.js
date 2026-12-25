@@ -75,7 +75,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, Fog - light grey and blue second, then White and grey, Linen and blue, Washi - paper fibers, Washi, plain map, Dark (experimental), Cast iron, Cast iron, brushed', opts.join() === 'White and blue (default),Fog - light grey and blue,White and grey,Linen and blue,Washi - paper fibers,Washi, plain map,Dark (experimental),Cast iron,Cast iron, brushed', opts.join());
+  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, Fog - light grey and blue second, then White and grey, Linen and blue, Washi - paper fibers, Washi, plain map, Dark (experimental), Cast iron', opts.join() === 'White and blue (default),Fog - light grey and blue,White and grey,Linen and blue,Washi - paper fibers,Washi, plain map,Dark (experimental),Cast iron', opts.join());
   ok('White and blue by default: chosen with nothing kept, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white' && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
   var __fontsWhite = await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); });
@@ -140,14 +140,6 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Cast iron: the map drawn for a dark ground, as in Dark (the dark map rules)', await page.evaluate(function () { return document.querySelectorAll('#m2-img [data-dkf], #m2-img [data-dks], #m2-img [data-dkt]').length > 0 || (document.getElementById('m2-img') || {}).tagName === 'IMG' && !!document.getElementById('m2-img').dataset.dkBase; }));
   ok('Cast iron: fonts as in White and blue (the list\'s and the top bar\'s family, size and weight)', await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); }) === __fontsWhite);
   await idle(page, 1500); ok('Cast iron: the nodes filled with the cast grain (the picture carries its pattern; switched from Dark, drawn again)', (await ironNodes()) === true);
-  ok('Cast iron: no brush (the map and the list unfiltered)', await page.evaluate(function () { return !document.documentElement.hasAttribute('data-brush') && getComputedStyle(document.getElementById('m2-img')).filter === 'none' && getComputedStyle(document.querySelector('.m2-item')).filter === 'none'; }));
-  console.log('-- Cast iron, brushed');
-  await page.selectOption('#m2-set-theme', 'cast-iron-brushed'); await idle(page, 400);
-  ok('Cast iron, brushed: Cast iron with the brush on the map, the list, the top bar and the icons (one filter, #m2-brush)', await page.evaluate(function () { var h = document.documentElement, f = function (s) { return getComputedStyle(document.querySelector(s)).filter; }; return h.getAttribute('data-theme') === 'cast-iron' && h.hasAttribute('data-brush') && !!document.getElementById('m2-brush') && f('#m2-img') === 'url("#m2-brush")' && f('.m2-item') === 'url("#m2-brush")' && f('.wrapper-masthead') === 'url("#m2-brush")' && document.getElementById('m2-set-theme').value === 'cast-iron-brushed'; }));
-  ok('Cast iron, brushed: the panels as Cast iron\'s', (await iron('.m2-nav'))[0] === 'rgb(42, 44, 47)');
-  await page.reload({ waitUntil: 'load' }); await settle();
-  ok('Cast iron, brushed: kept over a reload, set before the viewer is in the page', await page.evaluate(function () { return document.documentElement.hasAttribute('data-brush') && document.documentElement.getAttribute('data-theme') === 'cast-iron'; }) && (await page.evaluate(function () { return window.__th0; })) === 'cast-iron');
-  await openSet();
   console.log('-- Washi');
   await page.selectOption('#m2-set-theme', 'washi'); await idle(page, 400);
   var wa = { top: await iron('.wrapper-masthead'), nav: await iron('.m2-nav'), view: await iron('#m2-view') };
