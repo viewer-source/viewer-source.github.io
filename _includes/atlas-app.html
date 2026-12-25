@@ -245,7 +245,7 @@ page, so its styles keep the base they were made on).
   html[data-theme="cast-iron"] .m2-spaces.m2-space-sw { background: var(--m2-sw-bg) var(--m2-grain); background-blend-mode: overlay; box-shadow: none; border-top: 12px solid transparent; border-bottom: 6px solid transparent; margin-top: -12px; margin-bottom: 2px; top: -12px; }
   /* the separation lines cut in: the dark line with a light edge under it, a groove */
   html[data-theme="cast-iron"] .m2-item.m2-on { background: var(--m2-accent) var(--m2-grain); background-blend-mode: overlay; box-shadow: inset 1px 1px 0 rgba(255,255,255,.12), inset -1px -1px 0 rgba(0,0,0,.3); }   /* the chosen map a cast plate, grain and rim as the panels */
-  html[data-theme="cast-iron"] .m2-space-sw > svg path { filter: drop-shadow(0 1px 0 rgba(255,255,255,.1)); }
+  html[data-theme="cast-iron"] :is(.m2-space-sw, #m2-editwin .m2-ed-pnot) > svg path { stroke: #6b6f76; }   /* the tabs' line, both pairs, a step lighter than the frame so the open tab reads on the iron */
   html[data-theme="cast-iron"] :is(.m2-icon-row #m2-rail, #m2-editwin .m2-ed-tools, #m2-setwin .m2-set-tools, #m2-editwin .m2-ed-palette, #m2-editwin .m2-ed-pmap, #m2-editwin .m2-ed-props) { box-shadow: 0 1px 0 rgba(255,255,255,.1); }
 
   /* as on the Colours page: the list on the left, the map and its text in
