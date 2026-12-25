@@ -107,7 +107,7 @@ page, so its styles keep the base they were made on).
   window.m2Shown = function () { document.documentElement.classList.remove('m2-hold'); };
   setTimeout(window.m2Shown, 1000);
   // the theme (Settings, Display) set before anything is painted, so the page never shows another theme's colours first
-  try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'fog-new') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Linen and grey, gone: Linen and blue */ if (m2Th === 'linen') { m2Th = 'linen-blue'; localStorage.setItem('atlas-theme', m2Th); }   /* the blue and the light top bar, gone: Fog, whose top bar is its panels' grey */ if (m2Th === 'fog-blue' || m2Th === 'fog-light') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* the second Fog is Fog */ if (m2Th === 'neutral' || m2Th === 'pathwaydesigner') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* themes no longer offered: Default */ if (!m2Th) m2Th = 'fog';   /* no choice kept: Fog, the default */ if (m2Th !== 'white') document.documentElement.setAttribute('data-theme', m2Th); } catch (e) {}
+  try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'fog-new') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Linen and grey, gone: Linen and blue */ if (m2Th === 'linen') { m2Th = 'linen-blue'; localStorage.setItem('atlas-theme', m2Th); }   /* the blue and the light top bar, gone: Fog, whose top bar is its panels' grey */ if (m2Th === 'fog-blue' || m2Th === 'fog-light') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* the second Fog is Fog */ if (m2Th === 'neutral' || m2Th === 'pathwaydesigner') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* themes no longer offered: Default */ if (m2Th === 'white') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* White and blue, the default, keeps no key */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) {}
   // --zoom (style.scss) undoes the page's zoom for window-based sizes (calc(100vw / var(--zoom))). Engines differ: Chrome
   // draws 100vw zoomed like everything else, so the stylesheet's 0.9 is right; Safari draws it at the window's full
   // width, where 0.9 made the page a ninth wider than the window. Measured here against the page's own width, both in
@@ -2042,15 +2042,15 @@ page, so its styles keep the base they were made on).
   });
   // Theme (Settings, Display): the colours of the panels and buttons (the html[data-theme] blocks in the style above),
   // kept in the browser (atlas-theme, none for Default) and set in the page's head before it is painted
-  var THEMES = [['fog', 'Fog (default)'], ['white', 'White and blue'], ['grey', 'White and grey'], ['linen-blue', 'Linen and blue'], ['fog-grey', 'Fog, grey top bar'], ['fog-dark', 'Fog, dark top bar'], ['dark', 'Dark (experimental)']];
-  // Fog is the default (no key kept); White and blue is the page with no theme attribute, kept as the key 'white'
-  function themeNow() { var v = document.documentElement.getAttribute('data-theme'); if (v === null) return 'white'; return THEMES.some(function (x) { return x[0] === v; }) ? v : 'fog'; }
+  var THEMES = [['white', 'White and blue (default)'], ['fog', 'Fog'], ['grey', 'White and grey'], ['linen-blue', 'Linen and blue'], ['fog-grey', 'Fog, grey top bar'], ['fog-dark', 'Fog, dark top bar'], ['dark', 'Dark (experimental)']];
+  // White and blue is the default: the page with no theme attribute, no key kept; an old key 'white' is dropped
+  function themeNow() { var v = document.documentElement.getAttribute('data-theme'); if (v === null) return 'white'; return THEMES.some(function (x) { return x[0] === v; }) ? v : 'white'; }
   function setTheme(v) {
     var was = themeNow();
     if (v === was) return;
     setDid(setTheme, was, v);
     if (v === 'white') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', v);
-    try { if (v === 'fog') localStorage.removeItem('atlas-theme'); else localStorage.setItem('atlas-theme', v); } catch (e) {}
+    try { if (v === 'white') localStorage.removeItem('atlas-theme'); else localStorage.setItem('atlas-theme', v); } catch (e) {}
     if ((was === 'dark') !== (v === 'dark')) darkSwitched();
     showSettings();
   }
@@ -2058,8 +2058,8 @@ page, so its styles keep the base they were made on).
     var s = document.getElementById('m2-set-theme');
     THEMES.forEach(function (x) { var o = document.createElement('option'); o.value = x[0]; o.textContent = x[1]; s.appendChild(o); });
     var v = document.documentElement.getAttribute('data-theme');
-    if (v !== null && !THEMES.some(function (x) { return x[0] === v; })) {   // a theme no longer offered: Fog, the default, no key
-      document.documentElement.setAttribute('data-theme', 'fog');
+    if (v !== null && !THEMES.some(function (x) { return x[0] === v; })) {   // a theme no longer offered: White and blue, the default, no key
+      document.documentElement.removeAttribute('data-theme');
       try { localStorage.removeItem('atlas-theme'); } catch (e) {}
     }
     s.addEventListener('change', function () { if (pressedOn === s) s.blur(); setTheme(s.value); });   // chosen by the pointer: the keys go back to the map (chosen by the keys, they stay to choose on)

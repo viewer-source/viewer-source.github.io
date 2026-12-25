@@ -75,10 +75,10 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with Fog (default) first, White and blue second, then White and grey, Linen and blue, Fog, grey top bar, Fog, dark top bar, Dark (experimental)', opts.join() === 'Fog (default),White and blue,White and grey,Linen and blue,Fog, grey top bar,Fog, dark top bar,Dark (experimental)', opts.join());
-  ok('Fog by default: chosen with nothing kept, Fog on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'fog' && (await theme()) === 'fog' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
+  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, Fog second, then White and grey, Linen and blue, Fog, grey top bar, Fog, dark top bar, Dark (experimental)', opts.join() === 'White and blue (default),Fog,White and grey,Linen and blue,Fog, grey top bar,Fog, dark top bar,Dark (experimental)', opts.join());
+  ok('White and blue by default: chosen with nothing kept, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white' && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
-  ok('White and blue chosen: no theme on the page, kept as white', (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'white');
+  ok('White and blue chosen: no theme on the page, no key kept', (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   ok('White and blue: the chosen map in the accent blue', (await chosenBg()) === BLUE, await chosenBg());
   ok('White and blue: the list\'s column the page\'s own white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0, await bg('.m2-nav'));
   var svgD = await svg();
@@ -116,7 +116,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
 
   console.log('-- Fog');
   await page.selectOption('#m2-set-theme', 'fog'); await idle(page, 400);
-  ok('Fog: the chosen map in the accent blue', (await theme()) === 'fog' && (await chosenBg()) === BLUE, await chosenBg());
+  ok('Fog: the chosen map in the accent blue, kept as fog', (await theme()) === 'fog' && (await chosenBg()) === BLUE && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'fog', await chosenBg());
   ok('Fog: the map window white', (await bg('#m2-view')) === WHITE, await bg('#m2-view'));
   ok('Fog: the Theme drop-down white on the panel', (await bg('#m2-set-theme')) === WHITE, await bg('#m2-set-theme'));
   console.log('-- Fog, the panels neutral');
@@ -139,15 +139,15 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('a reload keeps Linen and blue', (await theme()) === 'linen-blue' && (await bg('.m2-nav')) === LINEN);
   ok('Linen and blue set before the viewer is in the page', (await page.evaluate(function () { return window.__th0; })) === 'linen-blue');
   await openSet(); await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
-  ok('White and blue again: the blue back', (await chosenBg()) === BLUE && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'white');
+  ok('White and blue again: the blue back, no key kept', (await chosenBg()) === BLUE && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.mouse.click(5, 880); await page.keyboard.press('Control+KeyZ'); await idle(page, 400);
   ok('Cmd+Z: Linen and blue back, the drop-down with it', (await theme()) === 'linen-blue' && (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'linen-blue');
   await page.keyboard.press('Control+Shift+KeyZ'); await idle(page, 400);
   ok('Cmd+Shift+Z: White and blue again', (await theme()) === null && (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'gone'); }); await page.reload({ waitUntil: 'load' }); await settle();
-  ok('a theme no longer offered falls back to Fog, the default, its key dropped', (await theme()) === 'fog' && (await chosenBg()) === BLUE && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
+  ok('a theme no longer offered falls back to White and blue, the default, its key dropped', (await theme()) === null && (await chosenBg()) === BLUE && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'pathwaydesigner'); }); await page.reload({ waitUntil: 'load' }); await settle();
-  ok('PathwayDesigner, no longer offered: Fog, the default, its key dropped', (await theme()) === 'fog' && (await chosenBg()) === BLUE && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
+  ok('PathwayDesigner, no longer offered: White and blue, the default, its key dropped', (await theme()) === null && (await chosenBg()) === BLUE && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
 
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'linen'); }); await page.reload({ waitUntil: 'load' }); await settle();
   ok('Linen and grey, no longer offered: Linen and blue', (await theme()) === 'linen-blue' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'linen-blue');
