@@ -217,7 +217,8 @@ page, so its styles keep the base they were made on).
   html[data-theme="washi"] #m2-view { background: var(--m2-view-bg, #fff) var(--m2-fibre-view); }
   /* Washi, plain map (owner: the fibres under the map look like glass the map moves behind when zooming): Washi with the map window plain white. */
   html[data-theme="washi-plain"] #m2-view { background: var(--m2-view-bg, #fff); }
-  :is(html[data-theme="washi"], html[data-theme="washi-plain"]) #m2-list { background: var(--m2-side) var(--m2-fibre-side); background-attachment: local; }
+  :is(html[data-theme="washi"], html[data-theme="washi-plain"]) :is(#m2-list, #m2-setwin, #m2-editwin, #m2-infowin, #m2-epanel-in) { background: var(--m2-side) var(--m2-fibre-side); background-attachment: local; }   /* every panel that scrolls, left and right: its paper moves with what it holds */
+  :is(html[data-theme="washi"], html[data-theme="washi-plain"]) .m2-info:not(.m2-over) { background-attachment: local; }
   :is(html[data-theme="washi"], html[data-theme="washi-plain"]) .m2-spaces.m2-space-sw { background: var(--m2-sw-bg) var(--m2-fibre-side); box-shadow: none; border-top: 12px solid transparent; border-bottom: 6px solid transparent; margin-top: -12px; margin-bottom: 2px; top: -12px; }   /* the tabs on the paper too, as Cast iron's on its grain */   /* the list's paper moves with its rows when it scrolls; the panel's own fibres stay under the search and the tabs */
   /* the top bar in its own colour (--m2-top), for the themes that give one: on a dark one the name and the pages light; the
      drop-down menus of a site header keep their white */
@@ -2104,7 +2105,7 @@ page, so its styles keep the base they were made on).
   });
   // Theme (Settings, Display): the colours of the panels and buttons (the html[data-theme] blocks in the style above),
   // kept in the browser (atlas-theme, none for Default) and set in the page's head before it is painted
-  var THEMES = [['white', 'White and blue (default)'], ['fog', 'Fog'], ['grey', 'White and grey'], ['linen-blue', 'Linen and blue'], ['fog-grey', 'Fog, grey top bar'], ['fog-dark', 'Fog, dark top bar'], ['washi', 'Washi (paper fibres)'], ['washi-plain', 'Washi, plain map'], ['dark', 'Dark (experimental)'], ['cast-iron', 'Cast iron'], ['cast-iron-brushed', 'Cast iron, brushed']];
+  var THEMES = [['white', 'White and blue (default)'], ['fog', 'Fog'], ['grey', 'White and grey'], ['linen-blue', 'Linen and blue'], ['fog-grey', 'Fog, grey top bar'], ['fog-dark', 'Fog, dark top bar'], ['washi', 'Washi - paper fibers'], ['washi-plain', 'Washi, plain map'], ['dark', 'Dark (experimental)'], ['cast-iron', 'Cast iron'], ['cast-iron-brushed', 'Cast iron, brushed']];
   // White and blue is the default: the page with no theme attribute, no key kept; an old key 'white' is dropped
   function themeNow() { var v = document.documentElement.getAttribute('data-theme'); if (v === null) return 'white'; if (v === 'cast-iron' && document.documentElement.hasAttribute('data-brush')) return 'cast-iron-brushed'; return THEMES.some(function (x) { return x[0] === v; }) ? v : 'white'; }
   function setTheme(v) {
