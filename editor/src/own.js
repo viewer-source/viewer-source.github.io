@@ -2568,9 +2568,9 @@ import Places from '../../places.js';
     // another page or tab meanwhile: done again on the newest main, three tries). More than BULK of text, or a tree
     // GitHub refuses (too large), is sent as two halves, one after the other. Gives per map the id, the file's path, its
     // blob sha (the build's src once it has drawn this very file) and the text, or { err } for a part not sent
-    var BULK;
+    var BULK, BLOB_AT;
     function __run17() {   // run at start, in order (__start)
-    BULK = 20e6;
+    BULK = 20e6; BLOB_AT = 1e6;
     }
     function toSiteMany(items, extra) {   // extra: a MINERVA project's files and record (siteProject), in the same commit, never split
       if (!(repo() && token())) return Promise.reject(new Error('not connected to GitHub'));
@@ -2586,7 +2586,10 @@ import Places from '../../places.js';
       };
       var send = function (part) {
         if (!extra && part.length > 1 && part.reduce(function (n, it) { return n + it.text.length; }, 0) > BULK) return halves(part);
-        var tries = 0, texts = extra ? part.reduce(function (q, it) {   // a project's maps as blobs too: the tree then holds shas only, small however large the project
+        // a project's maps as blobs too, and any map's file over BLOB_AT: the tree then holds shas only, small however large
+        // the files (GitHub refuses a tree whose files are given inline past some size, 422 "your input was too large to
+        // process", which kept a large CellDesigner map in this browser for good; a blob may be up to 100 MB)
+        var tries = 0, texts = extra || part.some(function (it) { return it.text.length > BLOB_AT; }) ? part.reduce(function (q, it) {
           return q.then(function (out) { return post('/git/blobs', { content: it.text, encoding: 'utf-8' }).then(function (b) { out.push(b.sha); return out; }); });
         }, Promise.resolve([])) : Promise.resolve(null);
         texts.catch(function () {});
@@ -2737,7 +2740,7 @@ import Places from '../../places.js';
       }).then(function () {
         upRun = null;
         if (went.length || failed.length) V.refreshMine();
-        if (stuck) sendFailed(stuck);   // the red dot and the clouds (core.js, msgs.js), never red for a lost connection
+        if (stuck) sendFailed(stuck);   // the Edit window's line and the clouds (core.js, msgs.js), never red for a lost connection
         if (failed.length) warn('Not on GitHub, kept in this browser only: ' + failed.join(', ') + '.');
         else if (went.length && !stuck) note();
       }));
@@ -3323,7 +3326,7 @@ import Places from '../../places.js';
     // sent with every change kept before it, in the order kept (opsRound: one round at a time in this tab, the lock
     // atlas-ops across tabs, so order holds across tabs and visits), and let go once GitHub has it. A send that fails for
     // want of a connection, with GitHub's 5xx or the token refused ends the round: it and every change after it stay,
-    // nothing is said per action (core.js sendFailed: the red dot and the cloud, or the token's window) and the
+    // nothing is said per action (core.js sendFailed: the Edit window's line and the cloud, or the token's window) and the
     // caller gets WAIT, so the list keeps showing the change; the next round is core.js sendWaiting's (the connection
     // back, every 30 s, the page opened, the next save) or the next change's. GitHub refusing a change for another
     // reason lets it go: its caller, when it is this tab's, gets the refusal and puts the list back; else opUndone does.

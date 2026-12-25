@@ -322,7 +322,7 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
     // GitHub has it. A send that fails for want of a connection (or GitHub not answering) is said by no message: the map
     // waits in the outbox and is sent again when the browser says the connection is back, at the next move, when the page
     // opens, and every half minute while anything waits. Said as states, not messages: once a send has failed and changes
-    // still wait, the red dot on the Edit button (msgs.js; its window says "Offline: changes to 2 maps kept in this browser,
+    // still wait, the line in the Edit window (msgs.js; its window says "Offline: changes to 2 maps kept in this browser,
     // sent to GitHub when the connection is back.") and a crossed-out cloud by each map waiting; nothing online, nothing
     // once all is sent. A file changed on GitHub meanwhile (another tab, another device): the versions joined by element
     // (sendOne, merge.js), the other side's kept as a copy where both changed one item. A token refused: kept, said once.
@@ -407,7 +407,7 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
     }
     function waitShow() {
       var t = waitText();
-      sayWait(t);   // offline: the dot on the Edit button; a passing line: a note (msgs.js)
+      sayWait(t);   // offline: the Edit window's line; a passing line: a note (msgs.js)
       var l = document.getElementById('m2-list');
       if (!l) return;
       var w = l.querySelector(':scope > p.m2-wait');
@@ -827,13 +827,13 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
     window.m2EditSave = function () { return keptHereOnly() && V.current === map ? function () { save(); } : null; };   // the map's right-click, first (atlas-app.html)
     }
     // the folder maps are saved to named in Settings; a map of the site edited with no token, once a move is made, its
-    // folder to allow again: a window with Allow (once a visit) and the dot until it is allowed (msgs.js). Kept in this browser only
+    // folder to allow again: a window with Allow (once a visit) and the Edit window's line until it is allowed (msgs.js). Kept in this browser only
     // is said by the bar at the map's top after about ten minutes of editing (atlas-app.html keepBar); nothing is asked at
     // the first change: where to keep the maps is asked when the person saves (save, m2EditSave)
     function localBox() {
       var show = !!(on && site && site.pending && (undo.length || site.fromDraft) && !(repo() && token())), fn = canFolder ? V.folderName() : '';
       sayFolder(fn && folderOk !== false ? fn : '');
-      if (!fn || folderOk !== false) markOff('folder');   // the dot lasts while the folder is not allowed, editing or not
+      if (!fn || folderOk !== false) markOff('folder');   // the line lasts while the folder is not allowed, editing or not
       else if (show) markOn('folder', 'Saving to ' + fn + ' paused. Press Allow, then Allow on every visit.', true);
     }
     // changes to the map being edited kept in this browser only (no token, no folder; a website map's draft or a map of
@@ -1018,7 +1018,7 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
 
     // only what went wrong is said: nothing while things work (no save messages, no save time or mark by the title: when
     // and how a map is saved is the system's concern). A trouble lasts until the next thing that works (quiet).
-    function warn(t) { say(t); }   // said in its place (msgs.js): a window, the dot on the Edit button, a note by the pointer, or nothing
+    function warn(t) { say(t); }   // said in its place (msgs.js): a window, the Edit window's line, a note by the pointer, or nothing
     function note() { if (buildRefused) { msgSettle(); return warn(buildNote()); } quiet(); }   // a step that worked: nothing said, a warning before it cleared; a build refused stays said
     function quiet() {   // while disconnected with the map's moves kept in this browser only, that stays said in place of nothing
       msgSettle();

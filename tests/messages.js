@@ -1,7 +1,8 @@
 // The editor's messages out of the Edit window (editor/src/msgs.js): each text in its place by the one table, a window
-// where work is in danger or the person must act (once per cause), the red dot on the Edit button while a trouble lasts
-// (a press opens a window with the state now), a note by the pointer for one action not done, nothing for a refusal or
-// a cancel; every message of the first three in the one list (the red dot's window, All messages; none in Settings). On the root page, Glycolysis
+// where work is in danger or the person must act (once per cause), a line in the Edit window while a trouble lasts
+// (red for a fault, a press opens a window with the state now; no dot on the Edit button), a note by
+// the pointer for one action not done, nothing for a refusal or a cancel; every message of the first three in the one
+// list (the line's window, All messages; none in Settings). On the root page, Glycolysis
 // (GraphML, drawn partly at negative places: the move to zero is by design and said nowhere), no token. Nothing is saved.
 //   node tests/messages.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
 // --local: the editor of the working tree routed into the live page, to check before a release.
@@ -21,7 +22,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     var built = require(path.join(here, 'editor', 'build.js')).files(require(require.resolve('esbuild', { paths: [here] })));
     await ctx.route(/\/editor\/editor\.js(\?|$)/, function (r) { r.fulfill({ contentType: 'application/javascript', body: built.js }); });
     // the page's styles of the messages, from the working tree (the live page may be older)
-    var css = require('fs').readFileSync(path.join(here, '_includes', 'atlas-app.html'), 'utf8').split('\n').filter(function (x) { return /^  \.(m2-mdot|m2-mnote|m2-say \{|m2-ri\[data-win="edit"\] \{)|^  \.m2-mnote\[hidden\]/.test(x); }).join('\n');
+    var css = require('fs').readFileSync(path.join(here, '_includes', 'atlas-app.html'), 'utf8').split('\n').filter(function (x) { return /^  (\.(m2-mnote|m2-say \{|m2-ri\[data-win="edit"\] \{)|#m2-editwin \.m2-ed-trouble)|^  \.m2-mnote\[hidden\]/.test(x); }).join('\n');
     await ctx.addInitScript(function (css) { document.addEventListener('DOMContentLoaded', function () { var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); }); }, css);
   }
   await page.goto(base, { waitUntil: 'load' });
@@ -35,7 +36,8 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   var letGo = function () { return page.evaluate(function () { window.m2Messages.letGo(); }); };
   var win = function () { return page.$eval('.m2-say', function (w) { return w.innerText; }).catch(function () { return ''; }); };
   var closeWin = async function () { if (await page.$('.m2-say')) { await page.keyboard.press('Escape'); await settle(page, 200); } };
-  var dot = function () { return page.$eval('#m2-rail .m2-ri[data-win="edit"] .m2-mdot', function (d) { return !d.hidden && !!d.offsetParent; }).catch(function () { return false; }); };
+  var line = function () { return page.$eval('#m2-editwin .m2-ed-trouble', function (d) { return d.hidden || !d.offsetParent ? null : { text: d.textContent, red: d.classList.contains('m2-ed-trouble-fault'), under: !!d.previousElementSibling && d.previousElementSibling.classList.contains('m2-ed-tools') }; }).catch(function () { return null; }); };
+  var dot = function () { return page.$('#m2-rail .m2-ri[data-win="edit"] .m2-mdot, #m2-rail .m2-ri[data-win="edit"] [class*="dot"]').then(function (d) { return !!d; }); };
   var note = function () { return page.$eval('.m2-mnote', function (n) { var r = n.getBoundingClientRect(); return n.hidden ? null : { text: n.textContent, x: r.left, y: r.top, red: getComputedStyle(n).color }; }).catch(function () { return null; }); };
   var panel = function () { return page.$eval('#m2-editwin', function (w) { return Array.from(w.querySelectorAll('p')).filter(function (p) { return p.offsetParent && /Everything moved|Not saved|kept in this browser|Saving to the folder/.test(p.textContent); }).length; }); };
 
@@ -54,25 +56,37 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   await settle(page, 9000);
   ok('the note gone after a few seconds', !(await note()));
 
-  // a save failing: the dot, no window; gone with the next thing that works
+  // a save failing: a line in the Edit window under its tools, in red, no window, no dot on the Edit button; gone with the next thing that works
+  ok('no line while nothing is wrong', !(await line()));
   await say('Not saved to the folder (the disk is full).');
-  ok('a save failing: the dot on the Edit button', await dot());
+  var ln = await line();
+  ok('a save failing: a line in the Edit window', !!ln && /disk is full/.test(ln.text), JSON.stringify(ln));
+  ok('the line under the tools, in red', !!ln && ln.under && ln.red, JSON.stringify(ln));
+  ok('no dot on the Edit button', !(await dot()));
   ok('no window for it', !(await win()));
-  ok('the trouble in the dot', /disk is full/.test((await M.marks(page)).save || ''));
-  await page.click('#m2-rail .m2-ri[data-win="edit"] .m2-mdot');
+  ok('the trouble kept', /disk is full/.test((await M.marks(page)).save || ''));
+  await page.click('#m2-editwin .m2-ed-trouble');
   await settle(page, 300);
-  ok('a press on the dot: a window with the state now', /disk is full/.test(await win()), await win());
-  ok('the Edit window not toggled by that press', await page.$eval('#m2-editwin', function (w) { return !!w.offsetParent; }));
+  ok('a press on the line: a window with the state now', /disk is full/.test(await win()), await win());
+  ok('the Edit window still open', await page.$eval('#m2-editwin', function (w) { return !!w.offsetParent; }));
   await closeWin();
   await letGo();
-  ok('the next thing that works: the dot gone', !(await dot()));
+  ok('the next thing that works: the line gone', !(await line()));
 
-  // work in danger: a window, once per cause, the dot while it lasts
+  // offline with changes waiting: the line in grey
+  await page.evaluate(function () { window.m2Messages.wait('Offline: changes to 1 map kept in this browser, sent to GitHub when the connection is back.'); });
+  var lo = await line();
+  ok('offline: the line, grey', !!lo && /^Offline/.test(lo.text) && !lo.red, JSON.stringify(lo));
+  await page.evaluate(function () { window.m2Messages.wait(''); });
+  ok('back online: the line gone', !(await line()));
+
+  // work in danger: a window, once per cause, the line while it lasts
   await say('GitHub refused the token. Changes are kept in this browser. Connect with a new token.');
   ok('the token refused: a window', /GitHub refused the token/.test(await win()));
   ok('with All messages', !!(await page.$('.m2-say button:has-text("All messages")')));
   await closeWin();
-  ok('the dot while it lasts', await dot());
+  ok('the line while it lasts', /GitHub refused the token/.test(((await line()) || {}).text || ''));
+  ok('still no dot on the Edit button', !(await dot()));
   await say('Not saved (x).'); await say('GitHub refused the token. Changes are kept in this browser. Connect with a new token.');
   ok('said again: no second window', !(await win()));
   await letGo();
@@ -88,9 +102,9 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   // a refusal or a cancel: nothing, not listed
   var c0 = (await M.list(page)).length;
   await say('No folder chosen (the user aborted a request).');
-  ok('a cancel: nothing said, not listed', !(await win()) && !(await dot()) && (await M.list(page)).length === c0 && !(await note()) || ((await note()) || {}).text !== 'No folder chosen (the user aborted a request).');
+  ok('a cancel: nothing said, not listed', !(await win()) && !(await line()) && (await M.list(page)).length === c0 && !(await note()) || ((await note()) || {}).text !== 'No folder chosen (the user aborted a request).');
 
-  // no list in Settings: the list is opened from the red dot's window only
+  // no list in Settings: the list is opened from the line's window only
   await page.click('.m2-ri[data-win="set"]'); await settle(page, 300);
   ok('Settings: no Messages section', !(await page.$('#m2-setwin .m2-set-msgs')) && !(await page.$('#m2-setwin .m2-set-msgs-go')));
   ok('no script error', errs.length === 0, errs.join(' | '));

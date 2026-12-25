@@ -1,14 +1,14 @@
-// Where the editor's messages are said, by what each does for the person (the Edit window says none of them):
+// Where the editor's messages are said, by what each does for the person:
 // 1. a window (say.js), only where work is in danger or the person must act, once per cause while the cause lasts;
-// 2. a red dot on the Edit button while a trouble lasts (a save failing, offline with changes waiting, the folder to
-//    allow again); a press on the dot opens a window with the state now;
+// 2. a line in the Edit window while a trouble lasts (a save failing, offline with changes waiting, the folder to allow
+//    again), grey for offline alone, red for a fault; a press on the line opens a window with the state now (no dot on the Edit button);
 // 3. a short note by the pointer, gone in a few seconds, for one action not done;
 // 4. nothing, for the routine and for refusals and cancels.
-// Every message of 1 to 3 is kept in one list (the red dot's window, All messages), with its time and map. The editor's warn() and
+// Every message of 1 to 3 is kept in one list (the line's window, All messages), with its time and map. The editor's warn() and
 // quiet() (core.js) come here; the place of a text is found in PLACES, the one table.
 import { choose } from './say.js';
 
-// [the text's start or kind, place, cause]: a cause is the trouble a window or a dot stands for; the first match wins
+// [the text's start or kind, place, cause]: a cause is the trouble a window or the Edit window's line stands for; the first match wins
 function places() { return [
   // the person's own choice (Disconnect, a place chosen) or a cancel: nothing
   [/^No folder chosen|^Line not moved: |^Disconnected: /, 'none'],
@@ -31,12 +31,12 @@ function passing(k) { return k === 'save' || k === 'changed' || k === 'kept' || 
 function oneWin(k) { return k === 'kept' || k === 'build' || k === 'folder' || k === 'token' || k === 'fault'; }
 // the list's length; a text said again within AGAIN ms (a redraw saying it again) is not shown or listed again
 var MAX, AGAIN, PLACES;
-var ctx, log, causes, shownWin, once, current, waitNow, seen, dot, noteEl, noteTimer, px, py;
+var ctx, log, causes, shownWin, once, current, waitNow, seen, line, noteEl, noteTimer, px, py;
 function ready() {
   if (ctx) return;
   MAX = 200; AGAIN = 3000; PLACES = places();
   ctx = { map: function () { return ''; }, allow: null, editing: function () { return false; } };
-  log = []; causes = {}; shownWin = {}; once = {}; current = ''; waitNow = ''; seen = {}; dot = null; noteEl = null; px = py = null;
+  log = []; causes = {}; shownWin = {}; once = {}; current = ''; waitNow = ''; seen = {}; line = null; noteEl = null; px = py = null;
 }
 
 function place(t) { for (var i = 0; i < PLACES.length; i++) if (PLACES[i][0].test(t)) return { at: PLACES[i][1], cause: PLACES[i][2] }; }
@@ -58,12 +58,14 @@ export function msgSetup(c) {
   document.addEventListener('pointermove', function (e) { px = e.clientX; py = e.clientY; }, true);
   document.addEventListener('pointerdown', function (e) { px = e.clientX; py = e.clientY; }, true);
   settingsRow();
+  lineShow();
   window.m2Messages = {   // read by the tests (tests/lib/messages.js), whatever place a message is shown in
     now: function () { return current; }, waiting: function () { return waitNow; },
     marks: function () { return Object.assign({}, causes); },
     list: function () { return log.map(function (e) { return { text: e.text, where: e.where, map: e.map }; }); },
     letGo: settle,
-    say: say   // a text put through the table, as the editor's warn() does (tests/messages.js)
+    say: say,   // a text put through the table, as the editor's warn() does (tests/messages.js)
+    wait: sayWait   // the changes waiting said, as core.js waitShow does (tests/messages.js)
   };
 }
 
@@ -84,28 +86,28 @@ export function settle() {
   current = '';
   var gone = false;
   for (var k in causes) if (passing(k)) { delete causes[k]; delete shownWin[k]; gone = true; }
-  if (gone) dotShow();
+  if (gone) lineShow();
 }
 export function msgNow() { ready(); return current; }
-// a trouble that lasts (cause), with its text: the dot while it lasts; asWin: its window once, the first time
+// a trouble that lasts (cause), with its text: the Edit window's line while it lasts; asWin: its window once, the first time
 export function markOn(cause, t, asWin) {
   ready();
   var was = causes[cause];
   causes[cause] = t;
-  if (was !== t) keep(t, asWin ? 'window' : 'dot');
+  if (was !== t) keep(t, asWin ? 'window' : 'line');
   if (asWin && !shownWin[cause] && !(oneWin(cause) && once[cause])) {
     shownWin[cause] = once[cause] = true;
     win(t, cause === 'folder');
   }
-  dotShow();
+  lineShow();
 }
 export function markOff(cause) {
   ready();
   if (!(cause in causes)) return;
   delete causes[cause]; delete shownWin[cause];
-  dotShow();
+  lineShow();
 }
-// the changes waiting and the passing lines (core.js waitShow): offline is a dot; a passing line a note while editing
+// the changes waiting and the passing lines (core.js waitShow): offline is the Edit window's line; a passing line a note while editing
 export function sayWait(t) {
   ready();
   if (t === waitNow) return;
@@ -133,22 +135,24 @@ function answer(k) {
   else if (k === 'list') showList();
 }
 
-// 2. the dot on the Edit button
-function dotShow() {
-  var ks = Object.keys(causes), eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
-  if (!eb) return;
-  if (!dot || !dot.isConnected) {
-    dot = document.createElement('span');
-    dot.className = 'm2-mdot'; dot.setAttribute('role', 'button'); dot.tabIndex = 0;
-    dot.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); state(); });
-    dot.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); e.preventDefault(); state(); } });
-    eb.appendChild(dot);
+// 2. the line in the Edit window, under its tools, while a trouble lasts (none on the Edit button)
+function lineShow() {
+  var ks = Object.keys(causes), ew = document.getElementById('m2-editwin');
+  if (!ew) return;
+  if (!line || !line.isConnected) {
+    line = document.createElement('p');
+    line.className = 'm2-ed-trouble'; line.setAttribute('role', 'button'); line.tabIndex = 0;
+    line.addEventListener('click', function (e) { e.stopPropagation(); state(); });
+    line.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); e.preventDefault(); state(); } });
   }
-  dot.hidden = !ks.length;
-  dot.title = ks.length ? (ks.length > 1 ? ks.length + ' problems: ' : '') + ks.map(function (k) { return causes[k]; }).join(' ') : '';
-  dot.setAttribute('aria-label', 'Messages: ' + dot.title);
+  var tools = ew.querySelector('.m2-ed-tools');   // right under the tools each time it shows (the palette goes in after them later, create.js)
+  if (ks.length && line.previousElementSibling !== tools) { if (tools) tools.insertAdjacentElement('afterend', line); else ew.insertBefore(line, ew.firstChild); }
+  line.hidden = !ks.length;
+  line.textContent = ks.map(function (k) { return causes[k]; }).join(' ');
+  line.classList.toggle('m2-ed-trouble-fault', ks.some(function (k) { return k !== 'offline'; }));   // offline alone grey, as the list's line; a fault red
+  line.title = ks.length ? 'The state now, and all messages' : '';
 }
-function state() {   // the window of the dot: every trouble now
+function state() {   // the window of the line: every trouble now
   var ks = Object.keys(causes);
   if (!ks.length) return;
   var extra = [];
@@ -178,7 +182,7 @@ function note(t, plain) {
   noteTimer = setTimeout(function () { if (noteEl) noteEl.hidden = true; }, Math.min(8000, 4000 + 40 * t.length));
 }
 
-// where changes are saved, said under Settings, Editing (the list itself is opened from the red dot's window, All messages)
+// where changes are saved, said under Settings, Editing (the list itself is opened from the line's window, All messages)
 function settingsRow() {
   var sw = document.getElementById('m2-setwin');
   if (!sw || sw.querySelector('.m2-set-folder')) return;

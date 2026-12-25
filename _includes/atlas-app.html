@@ -1130,11 +1130,13 @@ page, so its styles keep the base they were made on).
   .m2-me-veil.m2-say-free { pointer-events: none; }   /* a message that opened by itself: the page behind stays in use */
   .m2-me-veil.m2-say-free > .m2-say { pointer-events: auto; }
   .m2-say p { overflow-wrap: anywhere; }   /* a long address breaks */
-  /* the editor's messages (editor/src/msgs.js): the dot on the Edit button while a trouble lasts, the note by the pointer, the list */
+  /* the editor's messages (editor/src/msgs.js): a line in the Edit window under its tools while a trouble lasts (no dot on
+     the Edit button), grey for offline alone, red for a fault, a press on it the state now; the note by
+     the pointer; the list. Quiet text: no button look, no hover */
   .m2-ri[data-win="edit"] { position: relative; }
-  .m2-mdot { position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; }   /* at the corner, clear of the icon's middle: a press on Edit stays Edit */
-  .m2-mdot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--m2-error); box-shadow: 0 0 0 2px var(--m2-bg); }
-  .m2-mdot[hidden] { display: none; }
+  #m2-editwin .m2-ed-trouble { font-size: 12px; line-height: 1.4; color: var(--m2-muted); margin: 2px 0 10px; cursor: pointer; overflow-wrap: anywhere; }
+  #m2-editwin .m2-ed-trouble.m2-ed-trouble-fault { color: var(--m2-error); }
+  #m2-editwin .m2-ed-trouble[hidden] { display: none; }
   .m2-mnote { position: fixed; z-index: 1001; max-width: 320px; padding: 5px 9px; font-size: 13px; line-height: 1.4; color: var(--m2-error); background: var(--m2-pop); border: 1px solid var(--m2-line); border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); pointer-events: none; overflow-wrap: anywhere; }
   .m2-mnote.m2-mnote-plain { color: var(--m2-text); }
   .m2-mnote[hidden], .m2-set-folder[hidden] { display: none; }
@@ -5003,8 +5005,11 @@ page, so its styles keep the base they were made on).
   // Paste there). A site map dragged where the Edit tab is not moves only among the maps of its group, a group only among the groups
   // beside it; the reader's own map (moving.any) goes to any group of theirs or of the site's
   function dropRows() { return Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-group:not(.m2-link-group):not(.m2-bin), #m2-list .m2-map:not(.m2-binned), #m2-list .m2-empty[data-group]')); }
-  function holdsGroup(g) {   // a group a reader's map can be moved into: theirs, the site's (maps of the site somewhere inside it), or an empty one places.tsv holds
-    return !g || (!!own && (own.isGroup(g) || !!own.folderId && !!own.folderId(g))) || maps.some(function (m) { return !m.mine && !m.binned && gIn(m.group || '', g); });
+  // a group a reader's map can be moved into: theirs, the site's (maps of the site somewhere inside it), or an empty one
+  // the data repository keeps: places.tsv's, or on a site without it maps/groups.json's (own.kept: New folder there,
+  // whose maps of the website stay in this browser where the build gives the folders)
+  function holdsGroup(g) {
+    return !g || (!!own && (own.isGroup(g) || !!own.folderId && !!own.folderId(g) || !!own.kept && own.kept().some(function (k) { return gIn(k, g); }))) || maps.some(function (m) { return !m.mine && !m.binned && gIn(m.group || '', g); });
   }
   function dropPlace(y) {
     var rows = dropRows(), at = null, zone = 0;

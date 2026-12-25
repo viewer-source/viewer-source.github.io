@@ -92,6 +92,7 @@ delete-group.js	1	-
 delete-next.js	2	-	
 deleted-key.js	3	-	
 deleted.js	4	2	
+drag-new-folder.js	6	-	
 drag-preview.js	5	-	LIVE=1 --data={data}
 drop-group.js	6	-	
 edge-shift.js	7	-	
@@ -313,6 +314,8 @@ undo-per-map.js	5	-	{base} {data}
 undo-place.js	6	-	
 undo-select.js	7	3	--data={data}
 undo-settings.js	8	-	--data={data}
+upload-large.js	7	-	
+sent-map-moves.js	7	-	
 view-after-edit.js	9	-	--data={data}
 website-delete-all.js	1	-	
 website-delete-next.js	10	-	

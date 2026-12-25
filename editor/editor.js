@@ -4227,13 +4227,13 @@
   }
   function sbRefsOf() {
     if (!sbJs || !sbJs.refsOf || shared.selP.length || shared.svSel) return null;
-    var pid = null, line2 = false;
+    var pid = null, line3 = false;
     if (shared.selN.length === 1 && !shared.selE.length && sbIsProc(shared.selN[0])) pid = nodes2[shared.selN[0]].id;
     else if (shared.selE.length === 1 && !shared.selN.length && edges2[shared.selE[0]]) {
       var e = edges2[shared.selE[0]], n = sbIsProc(e.t) ? e.t : sbIsProc(e.s) ? e.s : null;
       if (n != null) {
         pid = nodes2[n].id;
-        line2 = true;
+        line3 = true;
       }
     }
     if (!pid) return null;
@@ -4251,7 +4251,7 @@
     }
     if (!sbRefsMemo[3]) return null;
     var ab = sbRefsMemo[4];
-    return { id: pid, title: line2 ? "References of its process" : "References", items: sbRefsMemo[3].map(function(k) {
+    return { id: pid, title: line3 ? "References of its process" : "References", items: sbRefsMemo[3].map(function(k) {
       var c = k.indexOf(":"), db2 = k.slice(0, c);
       return { key: k, db: db2, val: k.slice(c + 1), q: ab.indexOf(k) >= 0 ? "bqmodel:isDescribedBy" : "bqbiol:isDescribedBy", own: ab.indexOf(k) < 0 && /^(pubmed|doi)$/.test(db2), about: ab.indexOf(k) >= 0 };
     }) };
@@ -7082,7 +7082,7 @@
   }
   function cdKind0(a, b, P, want) {
     if (b < 0) return null;
-    var ra = cdRole(a), rb = cdRole(b), line2 = !want;
+    var ra = cdRole(a), rb = cdRole(b), line3 = !want;
     var isRx = want && CD_RX.some(function(q) {
       return q[0] === want;
     }), isMod = want && cdMk.MODS.indexOf(want) >= 0;
@@ -7091,13 +7091,13 @@
     if (ra === "gate") return { no: "A logic gate has one line out, made with the gate." };
     if (rb === "gate") {
       if (ra !== "epn") return { no: "A logic gate\u2019s inputs are species." };
-      return add2 === "r" || line2 ? { gate: true } : { no: "A new input of a logic gate is drawn with Add reactant." };
+      return add2 === "r" || line3 ? { gate: true } : { no: "A new input of a logic gate is drawn with Add reactant." };
     }
     if (ra === "proc" && rb === "proc") return { no: "A line does not join two reactions." };
     if (add2 === "r") return ra === "epn" && rb === "proc" ? { part: "reactant" } : { no: "Add reactant goes from a species onto a reaction (its square or its main line) or onto a logic gate." };
     if (add2 === "p") return ra === "proc" && rb === "epn" ? { part: "product" } : { no: "Add product goes from a reaction (its square or its main line) to a species." };
-    if (line2 && ra === "proc") return { part: "product" };
-    if (line2 && rb === "proc") return onSquare(b, P) ? { mod: cdUsual(b) } : { part: "reactant" };
+    if (line3 && ra === "proc") return { part: "product" };
+    if (line3 && rb === "proc") return onSquare(b, P) ? { mod: cdUsual(b) } : { part: "reactant" };
     if (ra === "proc") return isMod ? { no: "A " + CD_NAME[want].toLowerCase() + " goes from a species." } : { no: "A product added to a reaction is drawn with Add product." };
     if (rb === "proc") {
       return isRx ? { no: "A reactant added to a reaction is drawn with Add reactant; a reaction\u2019s sign makes a new reaction between two species." } : { mod: want || "CATALYSIS" };
@@ -7150,34 +7150,34 @@
       cdGateMake(how.gk, [nodes2[a].id], b, how.land || {});
       return;
     }
-    var ia = nodes2[a].id, ib = nodes2[b].id, line2 = null;
+    var ia = nodes2[a].id, ib = nodes2[b].id, line3 = null;
     cdApply(function(t) {
       var q;
       var L = how.land || {};
       if (how.rx) {
         q = cdMk.reaction(t, { type: how.rx, from: ia, to: ib, toAt: L.at });
-        line2 = q.reaction;
+        line3 = q.reaction;
       } else if (how.red) {
         q = cdMk.reduced(t, { type: how.red, from: ia, to: ib, toAt: L.at });
-        line2 = q.reaction;
+        line3 = q.reaction;
       } else if (how.gate) q = cdMk.gateInput(t, cdGateRef(b), ia);
       else if (how.mod) {
         q = cdMk.modifier(t, cdRid(b), ia, how.mod, L.spot);
-        line2 = cdRid(b) + "|" + q.part;
+        line3 = cdRid(b) + "|" + q.part;
       } else {
         q = how.part === "reactant" ? cdMk.reactant(t, cdRid(b), ia) : cdMk.product(t, cdRid(a), ib, L.at);
-        line2 = cdRid(how.part === "reactant" ? b : a) + "|" + q.part;
+        line3 = cdRid(how.part === "reactant" ? b : a) + "|" + q.part;
       }
-      if (line2 && cdCols() === "confetti") {
+      if (line3 && cdCols() === "confetti") {
         try {
-          return cdMk.recolourLine(q.text, /\|/.test(line2) ? line2 : line2 + "|a", confettiLine(confettiHues(q.text)));
+          return cdMk.recolourLine(q.text, /\|/.test(line3) ? line3 : line3 + "|a", confettiLine(confettiHues(q.text)));
         } catch (e) {
           if (!(e && e.refused)) throw e;
         }
       }
       return q.text;
     }, [], function() {
-      return line2 ? [line2] : [];
+      return line3 ? [line3] : [];
     });
   }
   function cdDelete(nodes, lines2, texts) {
@@ -8685,8 +8685,8 @@
       cdRefsMemo = [rid, shared.cd.now, L];
     }
     if (!cdRefsMemo[2]) return null;
-    var line2 = shared.selE.length === 1 && !shared.selN.length && /\|m\d+$/.test(edges2[shared.selE[0]].id);
-    return { id: rid, title: line2 ? "References of its reaction" : "References", items: cdRefsMemo[2].map(function(r) {
+    var line3 = shared.selE.length === 1 && !shared.selN.length && /\|m\d+$/.test(edges2[shared.selE[0]].id);
+    return { id: rid, title: line3 ? "References of its reaction" : "References", items: cdRefsMemo[2].map(function(r) {
       var c = r.key ? r.key.indexOf(":") : -1, db2 = c > 0 ? r.key.slice(0, c) : "", v = c > 0 ? r.key.slice(c + 1) : r.link;
       return { key: r.key || r.link, db: db2, val: v, q: r.q, own: r.q === "bqbiol:isDescribedBy" && /^(pubmed|doi)$/.test(db2), about: /^bqmodel:/.test(r.q) };
     }) };
@@ -8761,9 +8761,9 @@
         // several reactions at once, one step
         counts: cdParts,
         // its reactants' and products' numbers by name (rxCounts)
-        setCount: function(rid, line2, v) {
+        setCount: function(rid, line3, v) {
           return cdApply(function(t) {
-            return cdMk.restoich(t, line2, v);
+            return cdMk.restoich(t, line3, v);
           }, [], [rid]);
         }
       },
@@ -11583,12 +11583,12 @@
     return mediaUri({ png: "image/png", svg: "image/svg+xml", jpg: "image/jpeg", jpeg: "image/jpeg", json: "application/json", xml: "application/xml", rdf: "application/rdf+xml", txt: "text/plain", csv: "text/csv", sbgn: "application/xml" }[ext2] || "application/octet-stream");
   }
   function manifestXml(entries, top) {
-    var line2 = function(loc, f, master) {
+    var line3 = function(loc, f, master) {
       return '  <content location="' + xmlEsc(loc) + '" format="' + f + '"' + (master ? ' master="true"' : "") + "/>\n";
     };
-    return '<?xml version="1.0" encoding="UTF-8"?>\n<omexManifest xmlns="' + combineUri("omex-manifest") + '">\n' + line2(".", combineUri("omex")) + line2("./manifest.xml", combineUri("omex-manifest")) + entries.map(function(e) {
-      return line2("./" + e.name, formatUri(e.name, e.data), e.name === top);
-    }).join("") + line2("./.minervaignore", mediaUri("text/plain")) + "</omexManifest>\n";
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<omexManifest xmlns="' + combineUri("omex-manifest") + '">\n' + line3(".", combineUri("omex")) + line3("./manifest.xml", combineUri("omex-manifest")) + entries.map(function(e) {
+      return line3("./" + e.name, formatUri(e.name, e.data), e.name === top);
+    }).join("") + line3("./.minervaignore", mediaUri("text/plain")) + "</omexManifest>\n";
   }
   function packEntries(maps, pics, kept, missing) {
     var z = [], gone = [], entries = [];
@@ -13182,8 +13182,8 @@
     if (typeof DOMParser === "undefined" || !/^\s*(\ufeff)?</.test(t || "")) return null;
     var pe = new DOMParser().parseFromString(t, "application/xml").getElementsByTagName("parsererror")[0];
     if (!pe) return null;
-    var line2 = /line (\d+)/.exec(pe.textContent || "");
-    return "not well-formed XML" + (line2 ? " (line " + line2[1] + ")" : "") + ": the file cannot be read";
+    var line3 = /line (\d+)/.exec(pe.textContent || "");
+    return "not well-formed XML" + (line3 ? " (line " + line3[1] + ")" : "") + ": the file cannot be read";
   }
   function fmtOfText(t) {
     return isCd(t) ? "CellDesigner" : (sbOwnKind(t) || { label: "GraphML" }).label;
@@ -14344,18 +14344,18 @@
       (called[k] = called[k] || []).push(v);
       if (v !== n) it.name = v;
     });
-    var acts = tabActs(its, to, g, into), line2 = function(v) {
+    var acts = tabActs(its, to, g, into), line3 = function(v) {
       return JSON.stringify(bare(v));
     };
     var more = function(it, p, back3) {
       var n = back3 ? mapName(it.m) : it.name, q = back3 ? it.m.group || "" : path(it.g);
       if (it.name) {
         p.spec.follow = true;
-        p.spec.set = Object.assign({ topic: line2(n) }, p.spec.set);
+        p.spec.set = Object.assign({ topic: line3(n) }, p.spec.set);
         p.name = n;
       }
       if (page) {
-        p.spec.set = Object.assign({ group: line2(q) }, p.spec.set);
+        p.spec.set = Object.assign({ group: line3(q) }, p.spec.set);
         p.group = q;
       }
       return p;
@@ -16200,8 +16200,10 @@
     return r;
   }
   var BULK;
+  var BLOB_AT;
   function __run172() {
     BULK = 2e7;
+    BLOB_AT = 1e6;
   }
   function toSiteMany(items2, extra) {
     if (!(repo() && token())) return Promise.reject(new Error("not connected to GitHub"));
@@ -16241,7 +16243,9 @@
       if (!extra && part.length > 1 && part.reduce(function(n, it) {
         return n + it.text.length;
       }, 0) > BULK) return halves(part);
-      var tries = 0, texts = extra ? part.reduce(function(q, it) {
+      var tries = 0, texts = extra || part.some(function(it) {
+        return it.text.length > BLOB_AT;
+      }) ? part.reduce(function(q, it) {
         return q.then(function(out) {
           return post("/git/blobs", { content: it.text, encoding: "utf-8" }).then(function(b) {
             out.push(b.sha);
@@ -21078,9 +21082,9 @@
       cdc: "The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags, submap terminals, demerging arcs and, on an Activity Flow map, delays. What the map holds is not changed."
     };
   }
-  function palTip(line2, name2, t) {
+  function palTip(line3, name2, t) {
     t = t.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-    return '<div class="m2-ed-pline">' + line2 + '<button type="button" class="m2-ed-pinfo m2-ed-ptip m2-itip" aria-label="About ' + name2 + '" data-info="' + t + '" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="7.2" stroke-width="1.1"/><path d="M8 7.3v4.2" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="4.6" r="1.2" fill="currentColor" stroke="none"/></svg></button></div>';
+    return '<div class="m2-ed-pline">' + line3 + '<button type="button" class="m2-ed-pinfo m2-ed-ptip m2-itip" aria-label="About ' + name2 + '" data-info="' + t + '" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="7.2" stroke-width="1.1"/><path d="M8 7.3v4.2" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="4.6" r="1.2" fill="currentColor" stroke="none"/></svg></button></div>';
   }
   var palSignsEl;
   function __run67() {
@@ -23757,8 +23761,8 @@
     }
     return c;
   }
-  function cardLen(line2) {
-    return sbJs.countLens(line2).reduce(function(t, v) {
+  function cardLen(line3) {
+    return sbJs.countLens(line3).reduce(function(t, v) {
       return t + v;
     }, 0);
   }
@@ -27624,7 +27628,7 @@
   var current;
   var waitNow;
   var seen;
-  var dot;
+  var line2;
   var noteEl;
   var noteTimer;
   var px;
@@ -27646,7 +27650,7 @@
     current = "";
     waitNow = "";
     seen = {};
-    dot = null;
+    line2 = null;
     noteEl = null;
     px = py = null;
   }
@@ -27677,6 +27681,7 @@
       py = e.clientY;
     }, true);
     settingsRow();
+    lineShow();
     window.m2Messages = {
       // read by the tests (tests/lib/messages.js), whatever place a message is shown in
       now: function() {
@@ -27694,8 +27699,10 @@
         });
       },
       letGo: settle2,
-      say
+      say,
       // a text put through the table, as the editor's warn() does (tests/messages.js)
+      wait: sayWait
+      // the changes waiting said, as core.js waitShow does (tests/messages.js)
     };
   }
   function say(t) {
@@ -27727,7 +27734,7 @@
       delete shownWin[k];
       gone = true;
     }
-    if (gone) dotShow();
+    if (gone) lineShow();
   }
   function msgNow() {
     ready();
@@ -27737,19 +27744,19 @@
     ready();
     var was = causes[cause];
     causes[cause] = t;
-    if (was !== t) keep(t, asWin ? "window" : "dot");
+    if (was !== t) keep(t, asWin ? "window" : "line");
     if (asWin && !shownWin[cause] && !(oneWin(cause) && once[cause])) {
       shownWin[cause] = once[cause] = true;
       win2(t, cause === "folder");
     }
-    dotShow();
+    lineShow();
   }
   function markOff(cause) {
     ready();
     if (!(cause in causes)) return;
     delete causes[cause];
     delete shownWin[cause];
-    dotShow();
+    lineShow();
   }
   function sayWait(t) {
     ready();
@@ -27786,33 +27793,39 @@
     if (k === "allow" && ctx.allow) ctx.allow();
     else if (k === "list") showList();
   }
-  function dotShow() {
-    var ks = Object.keys(causes), eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
-    if (!eb) return;
-    if (!dot || !dot.isConnected) {
-      dot = document.createElement("span");
-      dot.className = "m2-mdot";
-      dot.setAttribute("role", "button");
-      dot.tabIndex = 0;
-      dot.addEventListener("click", function(e) {
+  function lineShow() {
+    var ks = Object.keys(causes), ew = document.getElementById("m2-editwin");
+    if (!ew) return;
+    if (!line2 || !line2.isConnected) {
+      line2 = document.createElement("p");
+      line2.className = "m2-ed-trouble";
+      line2.setAttribute("role", "button");
+      line2.tabIndex = 0;
+      line2.addEventListener("click", function(e) {
         e.stopPropagation();
-        e.preventDefault();
         state();
       });
-      dot.addEventListener("keydown", function(e) {
+      line2.addEventListener("keydown", function(e) {
         if (e.key === "Enter" || e.key === " ") {
           e.stopPropagation();
           e.preventDefault();
           state();
         }
       });
-      eb.appendChild(dot);
     }
-    dot.hidden = !ks.length;
-    dot.title = ks.length ? (ks.length > 1 ? ks.length + " problems: " : "") + ks.map(function(k) {
+    var tools = ew.querySelector(".m2-ed-tools");
+    if (ks.length && line2.previousElementSibling !== tools) {
+      if (tools) tools.insertAdjacentElement("afterend", line2);
+      else ew.insertBefore(line2, ew.firstChild);
+    }
+    line2.hidden = !ks.length;
+    line2.textContent = ks.map(function(k) {
       return causes[k];
-    }).join(" ") : "";
-    dot.setAttribute("aria-label", "Messages: " + dot.title);
+    }).join(" ");
+    line2.classList.toggle("m2-ed-trouble-fault", ks.some(function(k) {
+      return k !== "offline";
+    }));
+    line2.title = ks.length ? "The state now, and all messages" : "";
   }
   function state() {
     var ks = Object.keys(causes);
@@ -29274,12 +29287,12 @@
     return { text: m.text, real: !!m.broken || m.clashes > 0, broken: m.broken };
   }
   function otherKept(id, n, j, other) {
-    var line2 = function(title) {
+    var line3 = function(title) {
       var kept = title ? "saved as " + title + "." : "in the map\u2019s history.";
       return j.broken ? n + " also changed elsewhere and could not be joined. Yours is saved, the other is " + kept : n + " also changed elsewhere. Joined, yours kept where they differ. The other version is " + kept;
     };
-    return keepOther(id, other).then(line2, function() {
-      return line2(null);
+    return keepOther(id, other).then(line3, function() {
+      return line3(null);
     });
   }
   var good;
@@ -29370,9 +29383,9 @@
       return "editor.js:" + m[3];
     });
   }
-  function mapped(sm, line2, col) {
+  function mapped(sm, line3, col) {
     var B = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", lines2 = sm.mappings.split(";"), f = 0, l = 0, best = null;
-    for (var i = 0; i < line2 && i < lines2.length; i++) {
+    for (var i = 0; i < line3 && i < lines2.length; i++) {
       var c = 0;
       lines2[i].split(",").forEach(function(seg) {
         if (!seg) return;
@@ -29391,7 +29404,7 @@
         if (d.length > 3) {
           f += d[1];
           l += d[2];
-          if (i === line2 - 1 && c <= col - 1) best = [f, l];
+          if (i === line3 - 1 && c <= col - 1) best = [f, l];
         }
       });
     }
@@ -31533,8 +31546,8 @@
       return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
     };
     var info = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="7.2" stroke-width="1.1"/><path d="M8 7.3v4.2" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="4.6" r="1.2" fill="currentColor" stroke="none"/></svg>';
-    var card = function(cls, name2, line2, text, off2) {
-      return '<div class="m2-ask-opt m2-ipop-row"><button type="button" class="' + cls + '"' + (off2 ? " disabled" : "") + "><b>" + name2 + "</b><span>" + line2 + '</span></button><button type="button" class="m2-ask-i m2-itip" aria-label="About ' + name2 + '" data-info="' + esc2(text) + '" aria-expanded="false">' + info + "</button></div>";
+    var card = function(cls, name2, line3, text, off2) {
+      return '<div class="m2-ask-opt m2-ipop-row"><button type="button" class="' + cls + '"' + (off2 ? " disabled" : "") + "><b>" + name2 + "</b><span>" + line3 + '</span></button><button type="button" class="m2-ask-i m2-itip" aria-label="About ' + name2 + '" data-info="' + esc2(text) + '" aria-expanded="false">' + info + "</button></div>";
     };
     var from = repo() && token() ? "gh" : canFolder && V.folderName() ? "folder" : "browser";
     var about = {
@@ -31661,17 +31674,17 @@
       pick.hidden = true;
       wait.hidden = false;
       wait.querySelector("h3").textContent = "Copying to " + where2;
-      var bar = wait.querySelector(".m2-ask-bar i"), line2 = wait.querySelector(".m2-ask-say");
+      var bar = wait.querySelector(".m2-ask-bar i"), line3 = wait.querySelector(".m2-ask-say");
       bar.style.width = "0";
-      line2.textContent = "";
+      line3.textContent = "";
       var tell = function(t) {
         var m = /^Copying (\d+) of (\d+)/.exec(t);
         if (m) {
           bar.style.width = 100 * (+m[1] - 1) / +m[2] + "%";
-          line2.textContent = m[1] + " of " + m[2] + " maps";
+          line3.textContent = m[1] + " of " + m[2] + " maps";
         } else {
           bar.style.width = "100%";
-          line2.textContent = t.replace(/^Copying images: .*/, "The images");
+          line3.textContent = t.replace(/^Copying images: .*/, "The images");
         }
       };
       var cur = (on ? V.chosen : V.current || V.chosen) || null;
@@ -33924,10 +33937,10 @@
     procsOf(i).forEach(function(j) {
       var F = procFrame(j);
       if (!F || !levelFrame(F) || onCircleN(j)) return;
-      var line2 = lineOfReactions(j, F);
-      if (line2.length < 2) return;
+      var line3 = lineOfReactions(j, F);
+      if (line3.length < 2) return;
       var cnt = {};
-      line2.forEach(function(o) {
+      line3.forEach(function(o) {
         partnersOf(o.j).forEach(function(m) {
           cnt[m] = (cnt[m] || 0) + 1;
         });
@@ -33942,7 +33955,7 @@
       };
       var ax = Math.abs(F.u[0]) > 0.5 ? "x" : "y", h = ax === "x" ? 0 : 1;
       [-1, 1].forEach(function(sd) {
-        var near2 = line2.filter(function(o) {
+        var near2 = line3.filter(function(o) {
           return o.a * sd > 0 && sides(o).length;
         }).sort(function(p, q) {
           return Math.abs(p.a) - Math.abs(q.a);
@@ -37631,13 +37644,13 @@
     var c = L[k], b = boxOf(d.n), base = [b[0] + b[2] / 2, b[1] + b[3] / 2], P = at(e), rad = d.ringHold === "radial", p = null;
     var ownC = !!d.ringC && Math.abs(d.ringC[0] - c.x) <= 0.01 && Math.abs(d.ringC[1] - c.y) <= 0.01;
     if (!(d.ringHold === "mirror" && d.ringFull) && !(rad && d.ringC && !ownC)) {
-      var pr = [base[0] + P[0] - d.x, base[1] + P[1] - d.y], dot2 = ringDot(c, d.n, onRing(c, pr));
-      if (dot2) {
+      var pr = [base[0] + P[0] - d.x, base[1] + P[1] - d.y], dot = ringDot(c, d.n, onRing(c, pr));
+      if (dot) {
         clearGuides(d);
-        d.ringDot = dot2.at;
-        d.guides = [[dot2.P, dot2.at]];
-        d.dx = Math.round((dot2.at[0] - base[0]) * 100) / 100;
-        d.dy = Math.round((dot2.at[1] - base[1]) * 100) / 100;
+        d.ringDot = dot.at;
+        d.guides = [[dot.P, dot.at]];
+        d.dx = Math.round((dot.at[0] - base[0]) * 100) / 100;
+        d.dy = Math.round((dot.at[1] - base[1]) * 100) / 100;
         return;
       }
     }
