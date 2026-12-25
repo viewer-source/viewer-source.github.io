@@ -15,7 +15,8 @@
 # so a row lost in a merge is never silently given a new ID.
 import os, subprocess, sys
 
-NEW = ['kind', 'id', 'space', 'folder', 'position', 'name', 'deleted', 'file']
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import register   # noqa: E402  rows_of_text(): a commit's table read by places.js, the one reader
 
 
 def show(data, commit, path):   # the file's text at a commit, None where it has none
@@ -23,13 +24,8 @@ def show(data, commit, path):   # the file's text at a commit, None where it has
     return r.stdout.decode('utf-8') if r.returncode == 0 else None
 
 
-def rows_of(text):   # (the rows in the register's form, or None for another form or no table)
-    if text is None:
-        return None
-    lines = text.replace('\r\n', '\n').split('\n')
-    if lines[0].split('\t') != NEW:
-        return None
-    return [c + [''] * (8 - len(c)) for c in (l.split('\t') for l in lines[1:] if l.strip())]
+def rows_of(text):   # (the rows in the register's form as cells, or None for another form, a table not read whole or none)
+    return register.rows_of_text(text)
 
 
 def moved_of(text):

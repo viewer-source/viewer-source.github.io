@@ -7332,6 +7332,7 @@ page, so its styles keep the base they were made on).
     publishAll: { get: function () { return PUBLISH_ALL; } },
     oneRepo: { get: function () { return ONE_REPO; } },
     mapIds: { get: function () { return MAP_IDS; } },
+    moved: { get: function () { return MOVED; } },   // the list loadMoved read ({old: new}), null until it is read: the editor's IDs are made free of both columns (own.js idsTaken)
     loadMoved: { get: function () { return loadMoved; } },   // the old IDs and the new ({old: new}), for the IDs kept in this browser and a folder's record (own.js movedMap)   // on unless map_ids: no: every map entering GitHub has a short ID (own.js toSiteMany, tabGo)
     setPrivate: { get: function () { return setPrivate; } },
     liveOnSave: { get: function () { return liveOnSave; } },

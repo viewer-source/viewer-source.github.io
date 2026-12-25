@@ -14,6 +14,8 @@
 # step. A map file under the name of a map deleted forever is refused there, naming it. A push's file lists are not in
 # the event here (github.event.commits.*.added is empty), so every push in the paths below runs it. Its own commit
 # starts no run (a push with GITHUB_TOKEN never does).
+# The scripts read, write and give IDs through .github/map-ids/places.js, the viewer's own code for places.tsv, run by
+# the runner's Node.
 # Needs Settings, Actions, General, Workflow permissions: Read and write permissions (or the permissions below allowed).
 name: Map IDs
 on:

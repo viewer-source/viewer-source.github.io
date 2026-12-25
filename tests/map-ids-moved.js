@@ -6,7 +6,9 @@
 //      one and one of the IDs typed by hand that piece 3 replaced each open their map, the address its ID now.
 //   2. An old folder ID opens the folder (its first map, at that map's address).
 //   3. A map's own ID opens it without reading the list.
-//   4. Make a copy still gives the copy an ID of eight characters, a letter first.
+//   4. Make a copy still gives the copy an ID of eight characters, a letter first; 4b. a generator that offers an ID held
+//      only as an old ID in the list gets another (book Map IDs, step 4, the one list of taken IDs: the editor counts
+//      both columns of moved.tsv, as the Python tools did).
 //   5. Signed out, the live site's maps: the three kinds of old ID each open their map, the address its ID now.
 //   6. An ID no map has and the list does not name: said under the title, as before.
 //   7. A map kept in this browser (IndexedDB) under an old ID: its record holds the ID now, and that ID opens it; the
@@ -102,6 +104,8 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   var noLine = function (id) { return files['maps/' + id + '.md'] != null && !/^(twin-)?map-id:/m.test(files['maps/' + id + '.md']); };
   var bad5 = 0, writes = 0, lastText = files['places.tsv'];
   var watch = function () { if (files['places.tsv'] !== lastText) { lastText = files['places.tsv']; writes++; var g = rows(); if (g.problems.length || g.form !== 'id') bad5++; } };
+  // the list before the page opens: the editor reads it once, at its start (own.js placesTaken), and the page keeps it
+  MOVED = { 'a1b2c3d4e5': ID['priv-one'], 'q6old0': ID['priv-two'], 'pi29732a': ID['priv-three'], 'gyza88621i': F.pw, 'kq3m7v2x': ID['priv-one'] };
   var page = await mk();
   var wait = function (t) { return idle(page, t || 800); }, settle = function () { return wait(2500); };
   var menu = async function (sel, names) {
@@ -126,7 +130,6 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   };
   var open = async function (h) { await page.keyboard.press('Escape'); await page.evaluate(function (h) { location.hash = h; }, h); await wait(2500); return shown(); };
   var opens = function (s, id, mid) { return s[1] === mid && s[2].indexOf(mid) >= 0 && (!s[0] || s[0] === id); };
-  MOVED = { 'a1b2c3d4e5': ID['priv-one'], 'q6old0': ID['priv-two'], 'pi29732a': ID['priv-three'], 'gyza88621i': F.pw };
   // 1.
   var s1 = await open('a1b2c3d4e5');
   ok('1. an old ten-character ID opens Private one, the address its ID now', opens(s1, 'priv-one', ID['priv-one']), s1.join(' | '));
@@ -145,6 +148,24 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('4. Make a copy of Private two', await menu(M('priv-two'), ['Make a copy'])); await wait(4000);
   var cp4 = rows().rows.filter(function (r) { return r.kind === 'map' && before.indexOf(r.id) < 0; })[0];
   ok('4. the copy has an ID of eight characters, a letter first', !!cp4 && /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{7}$/.test(cp4.mapId || ''), files['places.tsv']);
+  // 4b. the next random draw spelled as kq3m7v2x, an ID only moved.json holds (the bytes as the maker reads them: eight
+  // a draw in the releases before the one port, sixteen since)
+  await page.evaluate(function () {
+    var C = '0123456789abcdefghjkmnpqrstvwxyz', real = crypto.getRandomValues.bind(crypto);
+    window.__offer = 'kq3m7v2x'; window.__offered = 0;
+    crypto.getRandomValues = function (b) {
+      if (window.__offer && b instanceof Uint8Array && (b.length === 8 || b.length === 16)) {
+        var id = window.__offer; window.__offer = null; window.__offered++;
+        for (var i = 0; i < b.length; i++) b[i] = i >= 8 ? 0 : i === 0 && b.length === 8 ? C.indexOf(id[0]) - 10 : C.indexOf(id[i]);
+        return b;
+      }
+      return real(b);
+    };
+  });
+  before = rows().rows.map(function (r) { return r.id; });
+  ok('4b. Make a copy of Private two again', await menu(M('priv-two'), ['Make a copy'])); await wait(4000);
+  var cp4b = rows().rows.filter(function (r) { return r.kind === 'map' && before.indexOf(r.id) < 0; })[0], offered = await page.evaluate(function () { return window.__offered; });
+  ok('4b. an ID held only as an old ID in moved.json is never given (offered ' + offered + ' time)', offered === 1 && !!cp4b && cp4b.mapId !== 'kq3m7v2x' && /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{7}$/.test(cp4b.mapId || ''), cp4b && cp4b.mapId);
   await page.context().close();
   // 5.
   var idx = await (await fetch(new URL('/index.json', base).href)).json();

@@ -44,7 +44,7 @@ def no_layout(build, stage=None):
     # by node) and drawn from it; what is downloaded and edited is the file with that layout, as the editor saves it.
     # The group is drawn by stage 4, the opening drawing. With a stage (book/first-layout-stages.md, 0 to 4), the same
     # models drawn by that stage of the first layout as a group of its own, to compare by eye; each map's ID in its row of
-    # places.tsv's Website tab, as every map's (book/map-ids-book/build.md, piece 4c; tools/map-ids/stage_rows.py)
+    # places.tsv's Website tab, as every map's (book/map-ids-book/build.md, piece 4c; tools/map-ids/done/stage_rows.py)
     import subprocess
     def laid(src, out):
         try:

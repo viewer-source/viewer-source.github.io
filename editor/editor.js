@@ -1729,121 +1729,121 @@
           return String(v == null ? "" : v).replace(/[\t\r\n]+/g, " ").trim();
         }
         function headOf(head, cols) {
-          return head.length === cols.length && cols.every(function(c, i) {
-            return head[i] === c;
+          return head.length === cols.length && cols.every(function(c, i2) {
+            return head[i2] === c;
           });
         }
         function parse2(text) {
           var lines2 = String(text || "").replace(/\r\n?/g, "\n").split("\n"), rows2 = [], unread = [];
-          var head = (lines2[0] || "").split("	"), byId = headOf(head, COLUMNS_ID), cols = byId ? COLUMNS_ID : COLUMNS;
-          if (!byId && !headOf(head, COLUMNS)) {
+          var head = (lines2[0] || "").split("	"), byId2 = headOf(head, COLUMNS_ID), cols = byId2 ? COLUMNS_ID : COLUMNS;
+          if (!byId2 && !headOf(head, COLUMNS)) {
             unread.push("line 1: the header is not " + COLUMNS.join(", ") + " (and file)");
             return { rows: rows2, problems: unread.slice(), warnings: [], unread, form: null };
           }
-          for (var i = 1; i < lines2.length; i++) {
-            if (!lines2[i].trim()) continue;
-            var c = lines2[i].split("	");
+          for (var i2 = 1; i2 < lines2.length; i2++) {
+            if (!lines2[i2].trim()) continue;
+            var c = lines2[i2].split("	");
             if (c.length > cols.length) {
-              unread.push("line " + (i + 1) + ": more than " + cols.length + " columns");
+              unread.push("line " + (i2 + 1) + ": more than " + cols.length + " columns");
               continue;
             }
             while (c.length < cols.length) c.push("");
             var r = { kind: c[0], id: c[1], space: c[2], folder: c[3], position: Number(c[4]), name: c[5], deleted: c[6] };
-            if (byId) {
+            if (byId2) {
               if (r.kind === "map") {
                 r.mapId = c[1];
                 r.id = c[7];
               } else if (c[7]) {
-                unread.push("line " + (i + 1) + ": a file on a folder's row");
+                unread.push("line " + (i2 + 1) + ": a file on a folder's row");
                 continue;
               }
               r.file = "";
             }
             if (r.kind !== "folder" && r.kind !== "map" || !r.id || SPACES.indexOf(r.space) < 0 || c[4] === "" || !isFinite(r.position)) {
-              unread.push("line " + (i + 1) + ": not read (kind, id, space or position)");
+              unread.push("line " + (i2 + 1) + ": not read (kind, id, space or position)");
               continue;
             }
             rows2.push(r);
           }
-          return { rows: rows2, problems: unread.concat(check(rows2)), warnings: warnings(rows2), unread, form: byId ? "id" : "file" };
+          return { rows: rows2, problems: unread.concat(check(rows2)), warnings: warnings(rows2), unread, form: byId2 ? "id" : "file" };
         }
         function newer(rows2) {
-          return rows2.some(function(r) {
+          return !rows2.length || rows2.some(function(r) {
             return r.file !== void 0;
           });
         }
-        function num2(n) {
-          return String(Math.round(n * 1e6) / 1e6);
+        function num2(n2) {
+          return String(Math.round(n2 * 1e6) / 1e6);
         }
         function write2(rows2, form) {
-          var byId = form ? form === "id" : newer(rows2);
-          return (byId ? COLUMNS_ID : COLUMNS).join("	") + "\n" + rows2.map(function(r) {
-            var map2 = r.kind === "map", c = [r.kind, byId && map2 ? r.mapId || "" : r.id, r.space, r.folder || "", num2(Number(r.position)), clean(r.name), r.deleted || ""];
-            if (byId) c.push(map2 ? r.id : "");
+          var byId2 = form ? form === "id" : newer(rows2);
+          return (byId2 ? COLUMNS_ID : COLUMNS).join("	") + "\n" + rows2.map(function(r) {
+            var map2 = r.kind === "map", c = [r.kind, byId2 && map2 ? r.mapId || "" : r.id, r.space, r.folder || "", num2(Number(r.position)), clean(r.name), r.deleted || ""];
+            if (byId2) c.push(map2 ? r.id : "");
             return c.map(clean).join("	");
           }).join("\n") + (rows2.length ? "\n" : "");
         }
         function check(rows2) {
-          var out = [], folders = {}, maps = {}, at2 = {};
+          var out2 = [], folders = {}, maps = {}, at3 = {};
           if (newer(rows2)) {
             var ids = {}, files = {};
             rows2.forEach(function(r) {
               if (r.kind !== "map") return;
-              if (!FOLDER_ID.test(r.mapId || "")) out.push("map " + r.id + ": no ID of six or more characters");
-              if (files[r.id]) out.push("map " + r.id + ": in both tabs");
+              if (!FOLDER_ID.test(r.mapId || "")) out2.push("map " + r.id + ": no ID of six or more characters");
+              if (files[r.id]) out2.push("map " + r.id + ": in both tabs");
               files[r.id] = 1;
             });
             rows2.forEach(function(r) {
-              var i = r.kind === "map" ? r.mapId : r.id;
-              if (!i) return;
-              if (ids[i]) out.push("ID " + i + ": in two rows (" + ids[i] + ", " + r.kind + " " + r.id + ")");
-              else ids[i] = r.kind + " " + r.id;
+              var i2 = r.kind === "map" ? r.mapId : r.id;
+              if (!i2) return;
+              if (ids[i2]) out2.push("ID " + i2 + ": in two rows (" + ids[i2] + ", " + r.kind + " " + r.id + ")");
+              else ids[i2] = r.kind + " " + r.id;
             });
           }
           rows2.forEach(function(r) {
             if (r.kind !== "folder") return;
-            if (!FOLDER_ID.test(r.id)) out.push("folder " + r.id + ": not an ID of six or more characters");
-            if (folders[r.id]) out.push("folder " + r.id + ": twice");
+            if (!FOLDER_ID.test(r.id)) out2.push("folder " + r.id + ": not an ID of six or more characters");
+            if (folders[r.id]) out2.push("folder " + r.id + ": twice");
             folders[r.id] = r;
           });
           rows2.forEach(function(r) {
             var key2 = r.kind + " " + r.id + " " + r.space;
             if (r.kind === "map") {
-              if (maps[key2]) out.push("map " + r.id + ": twice in " + r.space);
+              if (maps[key2]) out2.push("map " + r.id + ": twice in " + r.space);
               maps[key2] = r;
             }
             if (r.folder) {
               var f = folders[r.folder];
-              if (!f) out.push(r.kind + " " + r.id + ": in folder " + r.folder + ", which is not in the file");
-              else if (f.space !== r.space) out.push(r.kind + " " + r.id + ": in a folder of the other tab");
+              if (!f) out2.push(r.kind + " " + r.id + ": in folder " + r.folder + ", which is not in the file");
+              else if (f.space !== r.space) out2.push(r.kind + " " + r.id + ": in a folder of the other tab");
             }
             if (r.deleted) return;
             var p = r.space + " " + (r.folder || "") + " " + r.kind + " " + num2(r.position);
-            if (at2[p]) out.push(r.kind + " " + r.id + ": position " + num2(r.position) + " taken by " + at2[p]);
-            at2[p] = r.id;
+            if (at3[p]) out2.push(r.kind + " " + r.id + ": position " + num2(r.position) + " taken by " + at3[p]);
+            at3[p] = r.id;
           });
-          Object.keys(folders).forEach(function(id) {
-            var seen2 = {}, f = folders[id];
+          Object.keys(folders).forEach(function(id2) {
+            var seen2 = {}, f = folders[id2];
             while (f && f.folder) {
               if (seen2[f.id]) {
-                out.push("folder " + id + ": inside itself");
+                out2.push("folder " + id2 + ": inside itself");
                 break;
               }
               seen2[f.id] = 1;
               f = folders[f.folder];
             }
           });
-          return out;
+          return out2;
         }
         function warnings(rows2) {
           if (newer(rows2)) return [];
-          var seen2 = {}, out = [];
+          var seen2 = {}, out2 = [];
           rows2.forEach(function(r) {
             if (r.kind !== "map") return;
-            if (seen2[r.id] && seen2[r.id] !== r.space) out.push("map " + r.id + ": in both tabs");
+            if (seen2[r.id] && seen2[r.id] !== r.space) out2.push("map " + r.id + ": in both tabs");
             seen2[r.id] = r.space;
           });
-          return out;
+          return out2;
         }
         function tree(rows2, space, withDeleted) {
           var fs2 = rows2.filter(function(r) {
@@ -1852,16 +1852,16 @@
           var ms = rows2.filter(function(r) {
             return r.kind === "map" && r.space === space && (!r.deleted || withDeleted && r.deleted !== "forever");
           });
-          var byId = {}, path = {};
+          var byId2 = {}, path = {};
           fs2.forEach(function(f) {
-            byId[f.id] = f;
+            byId2[f.id] = f;
           });
-          function pathOf(id, depth) {
-            if (path[id] != null) return path[id];
-            var f = byId[id];
+          function pathOf(id2, depth) {
+            if (path[id2] != null) return path[id2];
+            var f = byId2[id2];
             if (!f || depth > 64) return null;
             var up2 = f.folder ? pathOf(f.folder, depth + 1) : "";
-            return path[id] = up2 === null ? null : (up2 ? up2 + "/" : "") + f.name.replace(/\//g, "-");
+            return path[id2] = up2 === null ? null : (up2 ? up2 + "/" : "") + f.name.replace(/\//g, "-");
           }
           fs2.forEach(function(f) {
             pathOf(f.id, 0);
@@ -1869,30 +1869,69 @@
           var by = function(a, b) {
             return a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
           };
-          var out = { folders: [], path, maps: [] };
+          var out2 = { folders: [], path, maps: [] };
           (function walk2(folder2) {
             ms.filter(function(m) {
               return (m.folder || "") === folder2;
             }).sort(by).forEach(function(m) {
-              out.maps.push({ id: m.id, path: folder2 ? path[folder2] : "", row: m });
+              out2.maps.push({ id: m.id, path: folder2 ? path[folder2] : "", row: m });
             });
             fs2.filter(function(f) {
               return (f.folder || "") === folder2 && path[f.id] != null;
             }).sort(by).forEach(function(f) {
-              out.folders.push(path[f.id]);
+              out2.folders.push(path[f.id]);
               walk2(f.id);
             });
           })("");
-          return out;
+          return out2;
         }
-        function folderId(taken2, rnd) {
-          var abc = "0123456789abcdefghjkmnpqrstvwxyz", id;
-          rnd = rnd || Math.random;
-          do {
-            id = abc[10 + Math.floor(rnd() * 22)];
-            for (var i = 1; i < 8; i++) id += abc[Math.floor(rnd() * 32)];
-          } while (taken2 && taken2[id]);
-          return id;
+        var CROCK = "0123456789abcdefghjkmnpqrstvwxyz", CRYPTO = "crypto";
+        function rand32(n2) {
+          var b = new Uint8Array(n2), c = typeof crypto !== "undefined" && crypto.getRandomValues ? crypto : null;
+          if (c) c.getRandomValues(b);
+          else __require(CRYPTO).randomFillSync(b);
+          return Array.prototype.map.call(b, function(x) {
+            return x & 31;
+          });
+        }
+        function newId2(taken3, rnd) {
+          for (; ; ) {
+            var t;
+            if (rnd) {
+              t = CROCK[10 + Math.floor(rnd() * 22)];
+              for (var i2 = 1; i2 < 8; i2++) t += CROCK[Math.floor(rnd() * 32)];
+            } else {
+              var v = rand32(16), k = 0;
+              while (k < 8 && v[k] < 10) k++;
+              if (v[k] < 10) continue;
+              t = v.slice(k, k + 8).map(function(x) {
+                return CROCK[x];
+              }).join("");
+            }
+            if (!taken3 || !taken3[t]) return t;
+          }
+        }
+        function taken2(rows2, moved, extra2) {
+          var o = {};
+          (rows2 || []).forEach(function(r) {
+            if (r.kind === "folder" && r.id) o[r.id] = 1;
+            else if (r.kind === "map" && r.mapId) o[r.mapId] = 1;
+          });
+          if (Array.isArray(moved)) moved.forEach(function(p) {
+            if (p && p[0]) o[p[0]] = 1;
+            if (p && p[1]) o[p[1]] = 1;
+          });
+          else if (moved) Object.keys(moved).forEach(function(k) {
+            o[k] = 1;
+            if (moved[k]) o[moved[k]] = 1;
+          });
+          if (Array.isArray(extra2)) extra2.forEach(function(i2) {
+            if (i2) o[i2] = 1;
+          });
+          else if (extra2) Object.keys(extra2).forEach(function(i2) {
+            if (extra2[i2]) o[i2] = 1;
+          });
+          return o;
         }
         function key(r) {
           return r.kind + " " + r.id + " " + r.space;
@@ -1923,37 +1962,37 @@
             return x.kind === r.kind && x.space === r.space && (x.folder || "") === folder2 ? Math.max(m, x.position) : m;
           }, 0);
           var from = Math.floor(top) + 1;
-          sib.forEach(function(x, i) {
+          sib.forEach(function(x, i2) {
             back2.push({ do: "row", row: Object.assign({}, x) });
-            x.position = from + i;
+            x.position = from + i2;
           });
         }
-        function apply(rows2, acts) {
-          var out = rows2.map(function(r) {
+        function apply(rows2, acts2) {
+          var out2 = rows2.map(function(r) {
             return Object.assign({}, r);
-          }), back2 = [], before = check(rows2), byId = newer(rows2);
+          }), back2 = [], before = check(rows2), byId2 = newer(rows2);
           var find = function(k) {
-            return out.filter(function(r) {
+            return out2.filter(function(r) {
               return key(r) === k;
             })[0];
           };
-          (acts || []).forEach(function(a) {
+          (acts2 || []).forEach(function(a) {
             if (a.do === "row") {
               var k = a.row ? key(a.row) : a.was, cur = find(k);
               back2.push(cur ? { do: "row", row: Object.assign({}, cur) } : { do: "row", was: k });
               if (!a.row) {
-                if (cur) out.splice(out.indexOf(cur), 1);
+                if (cur) out2.splice(out2.indexOf(cur), 1);
                 return;
               }
               var nr = Object.assign({}, a.row);
-              if (cur) out[out.indexOf(cur)] = nr;
-              else out.push(nr);
-              if (!nr.deleted && siblings(out, nr, nr.folder || "").some(function(x) {
+              if (cur) out2[out2.indexOf(cur)] = nr;
+              else out2.push(nr);
+              if (!nr.deleted && siblings(out2, nr, nr.folder || "").some(function(x) {
                 return x.position === nr.position;
-              })) nr.position = posBefore(out, nr, nr.folder || "", null);
+              })) nr.position = posBefore(out2, nr, nr.folder || "", null);
               return;
             }
-            var many = a.do === "mark" && !a.space ? out.filter(function(r2) {
+            var many = a.do === "mark" && !a.space ? out2.filter(function(r2) {
               return r2.kind === a.kind && r2.id === a.id;
             }) : [find(key(a))].filter(Boolean);
             many.forEach(function(r2) {
@@ -1968,18 +2007,18 @@
               }
               if (!r) {
                 r = { kind: a.kind, id: a.id, space: a.space, folder: "", position: 0, name: "", deleted: "" };
-                if (byId) {
+                if (byId2) {
                   r.file = "";
-                  if (a.kind === "map") r.mapId = a.mapId || (out.filter(function(x) {
+                  if (a.kind === "map") r.mapId = a.mapId || (out2.filter(function(x) {
                     return x.kind === "map" && x.id === a.id && x.mapId;
                   })[0] || {}).mapId || "";
                 }
-                out.push(r);
+                out2.push(r);
                 back2.push({ do: "row", was: key(r) });
-              } else if (a.mapId && r.kind === "map" && byId && !r.mapId) r.mapId = a.mapId;
+              } else if (a.mapId && r.kind === "map" && byId2 && !r.mapId) r.mapId = a.mapId;
               var f = a.folder !== void 0 ? a.folder || "" : r.folder || "";
-              room2(out, r, f, a.before, back2);
-              r.position = posBefore(out, r, f, a.before);
+              room2(out2, r, f, a.before, back2);
+              r.position = posBefore(out2, r, f, a.before);
               r.folder = f;
               if (a.name !== void 0) r.name = a.name;
             } else if (a.do === "name") many.forEach(function(r2) {
@@ -1988,16 +2027,20 @@
             else if (a.do === "mark") many.forEach(function(r2) {
               if (r2.kind === "map" && r2.deleted === "forever" && !(a.unerase && a.deleted && a.deleted !== "forever")) return;
               r2.deleted = a.deleted || "";
-              if (!r2.deleted && siblings(out, r2, r2.folder || "").some(function(x) {
+              if (!r2.deleted && siblings(out2, r2, r2.folder || "").some(function(x) {
                 return x.position === r2.position;
-              })) r2.position = posBefore(out, r2, r2.folder || "", null);
+              })) r2.position = posBefore(out2, r2, r2.folder || "", null);
             });
-            else if (a.do === "drop") many.forEach(function(r2) {
-              out.splice(out.indexOf(r2), 1);
+            else if (a.do === "id") {
+              var ri = many[0];
+              if (!ri || ri.kind !== "map" || !byId2 || ri.mapId || !a.mapId) throw new Error("places: no map row without an ID for " + key(a) + (ri && ri.mapId ? " (it has " + ri.mapId + ")" : ""));
+              ri.mapId = a.mapId;
+            } else if (a.do === "drop") many.forEach(function(r2) {
+              out2.splice(out2.indexOf(r2), 1);
             });
             else throw new Error("places: no action " + a.do);
           });
-          var now = check(out).filter(function(p) {
+          var now = check(out2).filter(function(p) {
             return before.indexOf(p) < 0;
           });
           if (now.length) {
@@ -2005,35 +2048,139 @@
             e.places = now;
             throw e;
           }
-          return { rows: out, back: back2.reverse() };
+          return { rows: out2, back: back2.reverse() };
         }
-        return { COLUMNS, COLUMNS_ID, SPACES, parse: parse2, write: write2, check, warnings, newer, tree, folderId, apply };
+        return { COLUMNS, COLUMNS_ID, SPACES, parse: parse2, write: write2, check, warnings, newer, tree, newId: newId2, folderId: newId2, taken: taken2, apply };
       });
       if (typeof __require !== "undefined" && typeof module === "object" && __require.main === module) {
-        FS = "fs", P = module.exports, fs = __require(FS), what = process.argv[2];
-        if (what === "read") {
-          got = P.parse(fs.readFileSync(process.argv[3], "utf8"));
+        FS = "fs", PATH = "path", P = module.exports, fs = __require(FS), pth = __require(PATH), argv = process.argv.slice(2), what = argv[0];
+        flags = argv.filter(function(a) {
+          return /^--/.test(a);
+        }), args = argv.filter(function(a) {
+          return !/^--/.test(a);
+        });
+        stdin = function() {
+          try {
+            return fs.readFileSync(0, "utf8");
+          } catch (e) {
+            return "";
+          }
+        };
+        movedOf = function(file2, given2) {
+          var p = given2 || pth.join(pth.dirname(file2), "map-ids", "moved.tsv"), o = {};
+          if (!fs.existsSync(p)) {
+            if (given2) {
+              process.stderr.write(p + ": no such file\n");
+              process.exit(2);
+            }
+            return o;
+          }
+          fs.readFileSync(p, "utf8").replace(/\r\n?/g, "\n").split("\n").slice(1).forEach(function(l) {
+            var c = l.split("	");
+            if (c[0]) o[c[0]] = c[1] || "";
+          });
+          return o;
+        };
+        tableOf = function(file2) {
+          return fs.existsSync(file2) ? P.parse(fs.readFileSync(file2, "utf8")) : { rows: [], problems: [], warnings: [], unread: [], form: "id" };
+        };
+        if (what === "read" && args[1]) {
+          got = P.parse(args[1] === "-" ? stdin() : fs.readFileSync(args[1], "utf8"));
           got.trees = { github: P.tree(got.rows, "github", true), website: P.tree(got.rows, "website", true) };
           process.stdout.write(JSON.stringify(got));
         } else if (what === "write") {
-          rows = JSON.parse(fs.readFileSync(0, "utf8")), problems = P.check(rows);
+          rows = JSON.parse(stdin()), problems = P.check(rows);
           if (problems.length) {
             process.stderr.write(problems.join("\n") + "\n");
             process.exit(1);
           }
           process.stdout.write(P.write(rows));
+        } else if (what === "newid" && args[1]) {
+          t0 = tableOf(args[1]), n = Number(args[3] || (/^\d+$/.test(args[2] || "") ? args[2] : 1)), mv2 = args[2] && !/^\d+$/.test(args[2]) ? args[2] : null;
+          extra = process.stdin.isTTY ? [] : JSON.parse(stdin().trim() || "[]"), tk = P.taken(t0.rows, movedOf(args[1], mv2), extra), out = [];
+          for (i = 0; i < n; i++) {
+            id = P.newId(tk);
+            tk[id] = 1;
+            out.push(id);
+          }
+          process.stdout.write(out.join("\n") + "\n");
+        } else if (what === "apply" && args[1]) {
+          file = args[1], tb = tableOf(file), inp = JSON.parse(stdin()), acts = Array.isArray(inp) ? inp : inp.acts || [];
+          if (tb.unread.length) {
+            process.stderr.write("places.tsv not read whole, not written: " + tb.unread.join("; ") + "\n");
+            process.exit(1);
+          }
+          tk2 = P.taken(tb.rows, movedOf(file, args[2]), Array.isArray(inp) ? [] : inp.taken), given = {}, has = {};
+          tb.rows.forEach(function(r) {
+            if (r.kind === "map") has[r.id] = 1;
+          });
+          fresh2 = function() {
+            var id2 = P.newId(tk2);
+            tk2[id2] = 1;
+            return id2;
+          };
+          at2 = function(v) {
+            if (typeof v !== "string" || v[0] !== "@") return v;
+            return given[v] || (given[v] = fresh2());
+          };
+          byId = tb.form === "id" || tb.form === null && !tb.rows.length;
+          acts = acts.map(function(a) {
+            var b = Object.assign({}, a);
+            ["id", "folder", "before", "mapId"].forEach(function(k) {
+              if (k in b) b[k] = at2(b[k]);
+            });
+            if (byId && b.kind === "map" && (b.do === "put" && !b.mapId && !has[b.id] || b.do === "id" && !b.mapId)) given["map " + b.id] = b.mapId = fresh2();
+            else if (byId && b.kind === "map" && b.mapId && (b.do === "put" && !has[b.id] || b.do === "id")) given["map " + b.id] = b.mapId;
+            if (b.kind === "map" && b.do === "put") has[b.id] = 1;
+            return b;
+          });
+          try {
+            res = P.apply(tb.rows, acts);
+          } catch (e) {
+            process.stderr.write((e.places ? "refused: " + e.places.join("; ") : e.message) + "\n");
+            process.exit(1);
+          }
+          if (flags.indexOf("--dry") < 0) fs.writeFileSync(file, P.write(res.rows, tb.form === "file" ? "file" : "id"));
+          process.stdout.write(JSON.stringify({ given, form: tb.form === "file" ? "file" : "id", rows: res.rows }));
         } else {
-          process.stderr.write("node places.js read FILE | node places.js write < rows.json\n");
+          process.stderr.write("node places.js read FILE|- | write < rows.json | newid FILE [MOVED] [N] | apply FILE [MOVED] [--dry] < actions.json\n");
           process.exit(2);
         }
       }
       var FS;
+      var PATH;
       var P;
       var fs;
+      var pth;
+      var argv;
       var what;
+      var flags;
+      var args;
+      var stdin;
+      var movedOf;
+      var tableOf;
       var got;
       var rows;
       var problems;
+      var t0;
+      var n;
+      var mv2;
+      var extra;
+      var tk;
+      var out;
+      var id;
+      var i;
+      var file;
+      var tb;
+      var inp;
+      var acts;
+      var tk2;
+      var given;
+      var has;
+      var fresh2;
+      var at2;
+      var byId;
+      var res;
     }
   });
 
@@ -11645,6 +11792,10 @@
   var dirP;
   function __run110() {
     dirP = null;
+    try {
+      if (V.mapIds && V.loadMoved) V.loadMoved();
+    } catch (e) {
+    }
   }
   function folder() {
     if (!V.folderName() || !window.indexedDB) return Promise.resolve(null);
@@ -14010,12 +14161,7 @@
     Object.keys(recIds || {}).forEach(function(k) {
       taken2[k] = 1;
     });
-    for (var CROCK = "0123456789abcdefghjkmnpqrstvwxyz"; ; ) {
-      var b = new Uint8Array(8), t = "";
-      crypto.getRandomValues(b);
-      for (var i = 0; i < 8; i++) t += CROCK[i ? b[i] & 31 : 10 + b[i] % 22];
-      if (!taken2[t]) return t;
-    }
+    return import_places.default.newId(taken2);
   }
   var tabNow;
   var tabN;
@@ -18291,11 +18437,8 @@
     return back2;
   }
   function placesTaken() {
-    var o = {};
-    if (plc) plc.rows.forEach(function(r) {
-      if (r.kind === "folder") o[r.id] = 1;
-      else if (r.mapId) o[r.mapId] = 1;
-    });
+    if (V.mapIds && !V.moved && V.loadMoved) V.loadMoved();
+    var o = import_places.default.taken(plc ? plc.rows : [], V.moved || {});
     (V.maps || []).forEach(function(m) {
       if (m.mapId) o[m.mapId] = 1;
     });

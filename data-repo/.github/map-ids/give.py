@@ -23,7 +23,7 @@
 import csv, glob, os, re, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import register   # noqa: E402  table(), file_of(): the two forms of places.tsv
+import register   # noqa: E402  table(), newids(), apply(): places.tsv read, given IDs and written through places.js
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VIEWER = os.path.join(HERE, '..', '..', 'viewer')   # run from a viewer's own tools: its tests/public-maps.txt, the maps
@@ -86,10 +86,10 @@ def back_id(data, file, taken):
             t = subprocess.run(['git', '-C', data, 'show', rev + ':places.tsv'], capture_output=True)
             if t.returncode:
                 continue
-            lines = t.stdout.decode('utf-8', 'replace').replace('\r\n', '\n').split('\n')
-            if lines[0].split('\t') != register.NEW:
+            rows = register.rows_of_text(t.stdout.decode('utf-8', 'replace'))   # read by places.js, as every table
+            if rows is None:
                 continue
-            had = [x[1] for x in (l.split('\t') for l in lines[1:]) if len(x) >= 8 and x[0] == 'map' and x[7] == file and FORM.match(x[1])]
+            had = [x[1] for x in rows if x[0] == 'map' and x[7] == file and FORM.match(x[1])]
             if had:
                 return None if had[0] in taken else (had[0], rev)
     return None
@@ -127,10 +127,16 @@ def main():
 
     taken |= set(register.moved_ids(data)) | set(register.moved_ids(data).values())   # the IDs maps and folders had before (map-ids/moved.tsv) stay out of use
 
+    pool = []
+
     def new(key=None):   # key: the map's file, as places.tsv names it; its row's ID where it has one
         if key in row_id:
             return row_id[key]
-        return register.new_id(taken)   # the one ID maker (register.new_id)
+        if not pool:   # the one ID maker, places.js newid, a batch at a time
+            pool.extend(register.newids(data, taken, 32))
+        i = pool.pop(0)
+        taken.add(i)
+        return i
 
     given = []
     if form == 'old' and '--new-maps' in sys.argv:
@@ -204,16 +210,12 @@ def main():
 
 
 def rows_only(data, prow, taken, new, dry, gh, skip, forever, pages, tables):
-    # the register's form: a map row with no ID gets one in its cell, every other byte of places.tsv kept; the maps shown
-    # with no row are listed
-    p = os.path.join(data, 'places.tsv')
-    text = open(p, encoding='utf-8', newline='').read() if os.path.exists(p) else '\t'.join(register.NEW) + '\n'
-    nl = '\r\n' if '\r\n' in text else '\n'
-    lines = text.split(nl)
-    given, files = [], set()
-    for k in range(1, len(lines)):
-        c = lines[k].split('\t')
-        if len(c) < 8 or c[0] != 'map':
+    # the register's form: a map row with no ID gets one in its cell, every map shown with no row its row, as actions
+    # made on the table by places.js (register.apply: one reader, maker and writer for every channel), every other byte
+    # of places.tsv kept. A table not there yet is started in the register's form
+    acts, files, given_back = [], set(), {}
+    for c in prow:
+        if c[0] != 'map':
             continue
         files.add(c[7])
         if c[6] == 'forever' or FORM.match(c[1]):
@@ -221,9 +223,8 @@ def rows_only(data, prow, taken, new, dry, gh, skip, forever, pages, tables):
         b = back_id(data, c[7], taken)
         if b:
             taken.add(b[0])
-        c[1] = b[0] if b else new()
-        lines[k] = '\t'.join(c)
-        given.append('%s map-id %s (its row%s)' % (c[7], c[1], ', given back: the ID its row held at %s' % b[1][:12] if b else ''))
+            given_back[c[7]] = b[1]
+        acts.append(dict({'do': 'id', 'kind': 'map', 'id': c[7], 'space': c[2]}, **({'mapId': b[0]} if b else {})))
     has_file = lambda m: any(os.path.exists(os.path.join(data, 'maps', m + e)) for e in ENDINGS)
     wanted = []   # (file, space, where to look for its folder, its name): every map shown that has no row
     nm = '--new-maps' in sys.argv
@@ -243,59 +244,64 @@ def rows_only(data, prow, taken, new, dry, gh, skip, forever, pages, tables):
     t = os.path.join(data, 'examples', 'sbml-no-layout', 'sources.tsv')
     for n in range(5):   # the groups the build makes, First layout, stage 0 to 4 (the build's sbml_group.py no_layout)
         wanted += [('sbml-stage%d-' % n + re.sub(r'[^a-z0-9]+', '-', os.path.splitext(r['file'])[0].lower()).strip('-'), 'website', ('group', 'First layout, stage %d' % n), r.get('title') or r['file']) for r in tables.get(t, [])]
-    live = {l.split('\t')[7] for l in lines[1:] if len(l.split('\t')) >= 8 and l.split('\t')[0] == 'map' and l.split('\t')[6] != 'forever'}
+    live = {c[7] for c in prow if c[0] == 'map' and c[6] != 'forever'}
     reused = sorted({w[0] for w in wanted if w[0] in forever and w[0] not in live and has_file(w[0])})
     if reused:   # a map file in maps/ under the name of a map deleted forever: a new map, never given the old one's row
         # or ID; nothing written
         sys.exit('Refused: a file name a map deleted forever holds is never given again (its row keeps that map\'s ID, '
                  'for its old links). Rename the file and push again:\n' + '\n'.join(
-                     '  maps/%s (deleted forever: %s)' % (m, ', '.join(l.split('\t')[1] for l in lines[1:] if len(l.split('\t')) >= 8 and l.split('\t')[0] == 'map' and l.split('\t')[7] == m)) for m in reused))
-    if given and not dry:
-        open(p, 'w', encoding='utf-8', newline='').write(nl.join(lines))
-    rowless = [w for w in wanted if w[0] not in files and w[0] not in forever]
-    made = []
-    if rowless:   # each gets its row, with its ID, at the end of the folder the build would show it in (build.py place_all,
-        # a map with no row: its group's folder, its end); every map shown has its ID from the moment it is shown
-        rows = [l.split('\t') for l in lines[1:] if l]
-        path = {}   # (space, folder ID) -> its path
-        def path_of(sp, fid, seen=()):
-            r = next((r for r in rows if r[0] == 'folder' and r[1] == fid and r[2] == sp), None)
-            if not r or fid in seen:
-                return ''
-            up = path_of(sp, r[3], seen + (fid,)) if r[3] else ''
-            return (up + '/' if up else '') + r[5]
-        for r in rows:
-            if r[0] == 'folder' and len(r) >= 8 and r[6] != 'forever':
-                path[(r[2], r[1])] = path_of(r[2], r[1])
-        for file, sp, (how, key), name in rowless:
-            if file in files:
-                continue
-            fid = ''
-            if how == 'group' and key:
-                fid = next((f for (s2, f), pth in path.items() if s2 == sp and pth == key), '') or next((f for (s2, f), pth in path.items() if s2 == sp and pth.split('/')[-1] == key.split('/')[-1]), '')
-            elif how == 'new':
-                fid = next((r[1] for r in rows if r[0] == 'folder' and r[2] == 'github' and not r[3] and r[5] == NEW_MAPS and r[6] != 'forever'), '')
-                if not fid:   # the folder New maps, made once, at the GitHub tab's top level's end
-                    at = max([int(r[4] or 0) for r in rows if len(r) >= 8 and r[2] == 'github' and not r[3] and r[4].isdigit()] or [0]) + 1
-                    fid = new()
-                    rows.append(['folder', fid, 'github', '', str(at), NEW_MAPS, '', ''])
-                    path[('github', fid)] = NEW_MAPS
-                    made.append('folder %s %s (made, at the GitHub tab\'s top level)' % (NEW_MAPS, fid))
-            elif how == 'prefix':
-                fid = next((r[3] for r in rows if r[0] == 'map' and len(r) >= 8 and r[2] == sp and r[7].startswith(key) and r[6] != 'forever'), '')
-            at = max([int(r[4] or 0) for r in rows if len(r) >= 8 and r[2] == sp and r[3] == fid and r[4].isdigit()] or [0]) + 1
-            b = back_id(data, file, taken)
-            if b:
-                taken.add(b[0])
-            r = ['map', b[0] if b else new(), sp, fid, str(at), name.replace('\t', ' '), '', file]
-            rows.append(r)
-            files.add(file)
-            made.append('%s map-id %s (a new row in %s%s%s)' % (file, r[1], sp, ', ' + path.get((sp, fid), '') if fid else ', at the top',
-                                                             ', given back: the ID its row held at %s' % b[1][:12] if b else ''))
-        if not dry:
-            open(p, 'w', encoding='utf-8', newline='').write(nl.join([lines[0]] + ['\t'.join(r) for r in rows]) + nl)
-    print('\n'.join(given + made) or 'every map row already has an ID, every map shown a row')
-    print('%d ID(s) %s, in rows' % (len(given) + len(made), 'would be given' if dry else 'given'))
+                     '  maps/%s (deleted forever: %s)' % (m, ', '.join(c[1] for c in prow if c[0] == 'map' and c[7] == m)) for m in reused))
+    path = {}   # (space, folder ID) -> its path
+
+    def path_of(sp, fid, seen=()):
+        r = next((r for r in prow if r[0] == 'folder' and r[1] == fid and r[2] == sp), None)
+        if not r or fid in seen:
+            return ''
+        up = path_of(sp, r[3], seen + (fid,)) if r[3] else ''
+        return (up + '/' if up else '') + r[5]
+    for r in prow:
+        if r[0] == 'folder' and r[6] != 'forever':
+            path[(r[2], r[1])] = path_of(r[2], r[1])
+    where = {}   # a new row's file -> (space, its folder's path, said)
+    for file, sp, (how, key), name in [w for w in wanted if w[0] not in files and w[0] not in forever]:
+        # each gets its row, with its ID, at the end of the folder the build would show it in (build.py place_all, a map
+        # with no row: its group's folder, its end); every map shown has its ID from the moment it is shown
+        if file in files:
+            continue
+        fid = ''
+        if how == 'group' and key:
+            fid = next((f for (s2, f), pth in path.items() if s2 == sp and pth == key), '') or next((f for (s2, f), pth in path.items() if s2 == sp and pth.split('/')[-1] == key.split('/')[-1]), '')
+        elif how == 'new':
+            fid = next((r[1] for r in prow if r[0] == 'folder' and r[2] == 'github' and not r[3] and r[5] == NEW_MAPS and r[6] != 'forever'), '')
+            if not fid:   # the folder New maps, made once, at the GitHub tab's top level's end
+                fid = '@new-maps'
+                acts.append({'do': 'put', 'kind': 'folder', 'id': fid, 'space': 'github', 'folder': '', 'name': NEW_MAPS})
+                path[('github', fid)] = NEW_MAPS
+        elif how == 'prefix':
+            fid = next((r[3] for r in prow if r[0] == 'map' and r[2] == sp and r[7].startswith(key) and r[6] != 'forever'), '')
+        b = back_id(data, file, taken)
+        if b:
+            taken.add(b[0])
+            given_back[file] = b[1]
+        acts.append(dict({'do': 'put', 'kind': 'map', 'id': file, 'space': sp, 'folder': fid, 'name': name.replace('\t', ' ')}, **({'mapId': b[0]} if b else {})))
+        where[file] = (sp, path.get((sp, fid), '') if fid else '')
+        files.add(file)
+    said = []
+    if acts:
+        got, refused = register.apply(data, acts, taken, dry)
+        if refused:
+            sys.exit('places.tsv not written: ' + refused)
+        g = got['given']
+        back = lambda f: ', given back: the ID its row held at %s' % given_back[f][:12] if f in given_back else ''
+        said = ['%s map-id %s (its row%s)' % (a['id'], g.get('map ' + a['id'], ''), back(a['id'])) for a in acts if a['do'] == 'id']
+        if '@new-maps' in g:
+            said.append('folder %s %s (made, at the GitHub tab\'s top level)' % (NEW_MAPS, g['@new-maps']))
+        for a in acts:
+            if a['do'] == 'put' and a['kind'] == 'map':
+                sp, pth = where[a['id']]
+                said.append('%s map-id %s (a new row in %s%s%s)' % (a['id'], g.get('map ' + a['id'], ''), sp, ', ' + pth if pth else ', at the top', back(a['id'])))
+    print('\n'.join(said) or 'every map row already has an ID, every map shown a row')
+    print('%d ID(s) %s, in rows' % (len(said), 'would be given' if dry else 'given'))
 
 
 if __name__ == '__main__':

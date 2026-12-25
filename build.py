@@ -540,9 +540,9 @@ def places():
                 if PLACES.get('form') == 'id':   # the newer form, keyed by map ID: an ID in two rows, a map in both tabs or a map row with no ID refuse the build
                     bad = [p for p in PLACES['problems'] if re.search(r'in two rows|in both tabs|no ID of', p)]
                     if bad:
-                        raise SystemExit('places.tsv refused: %d problem(s) of map IDs (node places.js read places.tsv in the working repository says which)' % len(bad))
+                        raise SystemExit('places.tsv refused: %d problem(s) of map IDs (node .github/map-ids/places.js read places.tsv names each; the editor and the Map IDs Action, .github/workflows/ids.yml, write the table without them)' % len(bad))
                 if PLACES['problems']:
-                    print('warning: places.tsv: %d problem(s) (node places.js read places.tsv in the working repository says which)' % len(PLACES['problems']))
+                    print('warning: places.tsv: %d problem(s) (node .github/map-ids/places.js read places.tsv names each; the editor and the Map IDs Action, .github/workflows/ids.yml, write the table without them)' % len(PLACES['problems']))
                 if PLACES.get('warnings'):   # what the older form still allows (a map with a row in both tabs), refused once the table is in the newer form
                     print('warning: places.tsv: %d map(s) with a row in both tabs' % len(PLACES['warnings']))
     return PLACES
@@ -594,7 +594,7 @@ def ids_from_places():
             e['map_id'] = m
             entry_rewrite(eid, e, body)
     if differ:
-        print('warning: places.tsv: %d page(s) whose map-id differs from their row, the row\'s kept (pages hold no map-id since piece 4a: tools/map-ids/strip.py in the working repository)' % differ)
+        print('warning: places.tsv: %d page(s) whose map-id differs from their row, the row\'s kept (the row holds the ID: the page\'s map-id line can be taken out)' % differ)
 
 
 def every_id():
@@ -607,7 +607,7 @@ def every_id():
         return
     bare = sorted(eid for eid, (e, body) in entries_written().items() if not e.get('map_id') and eid not in NO_ROW_ID)
     if bare:
-        raise SystemExit('places.tsv: %d map(s) shown with no ID, refused: %s (tools/map-ids/give.py in the working repository gives each its row and ID)' % (len(bare), ', '.join(bare[:20]) + (' ...' if len(bare) > 20 else '')))
+        raise SystemExit('places.tsv: %d map(s) shown with no ID, refused: %s (python3 .github/map-ids/give.py . gives each its row and ID; the Map IDs Action, .github/workflows/ids.yml, does so on each push, and the editor for the maps it saves)' % (len(bare), ', '.join(bare[:20]) + (' ...' if len(bare) > 20 else '')))
 
 
 def moved():
@@ -722,7 +722,7 @@ def place_all(data):
     if gone:
         say = 'places.tsv: %d row(s) of %s whose map is gone' % (len(gone), space)
         if got.get('form') == 'id':
-            raise SystemExit(say + ', refused (node places.js read places.tsv in the working repository says which)')
+            raise SystemExit(say + ', refused (node .github/map-ids/places.js read places.tsv names each; the editor and the Map IDs Action, .github/workflows/ids.yml, write the table without them)')
         print('warning: ' + say)
     seq = sorted((eid for eid in entries if mid(eid) in row), key=lambda eid: rank[mid(eid)])
     pid = {p: i for i, p in tree['path'].items()}   # a folder's path -> its ID
@@ -950,13 +950,13 @@ def number(v):
         return 0
 
 
-ID_FORM = r'^[0-9a-hjkmnp-tv-z]{6,}$'   # six or more characters of Crockford's base32, small letters (eight given, own.js mapIdNew)
+ID_FORM = r'^[0-9a-hjkmnp-tv-z]{6,}$'   # six or more characters of Crockford's base32, small letters (eight given, places.js newId)
 
 
 def ids_of(meta):
     # a map's short ID from its page (map-id), as an entry field; nothing where it has none. In places.tsv's newer form
     # the pages hold none: ids_from_places gives every entry its row's (piece 4a). Every map shown on a site with
-    # map_ids: yes has one, given when it is first shown there (own.js tabGo, or tools/map-ids/give.py)
+    # map_ids: yes has one, given when it is first shown there (places.js newId, through the editor or give.py)
     if not re.match(ID_FORM, meta.get('map-id') or ''):   # a table row's empty cell reads as None
         return {}
     return {'map_id': meta['map-id']}
@@ -1210,7 +1210,7 @@ def main():
     if not (config_is('map_ids', 'no') or config_is('map_ids', 'false')):   # IDs on unless map_ids: no; every map shown has an ID: one without is said by count (the run's log is public); before the published maps, whose IDs are in their pages
         bare = [f for f in glob.glob(os.path.join(ROOT, '_maps', '*.md')) if '\nmap_id: ' not in open(f, encoding='utf-8').read().split('\n---\n')[0]]
         if bare:
-            print('warning: %d map(s) shown with no ID; tools/map-ids/give.py in the working repository gives them one' % len(bare))
+            print('warning: %d map(s) shown with no ID; python3 .github/map-ids/give.py . gives them one, as the Map IDs Action, .github/workflows/ids.yml, does on each push' % len(bare))
     published(search, taken)
     if not data:
         published(search, taken, PUBLIC)

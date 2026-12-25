@@ -14,8 +14,10 @@
 //             page; empty on a folder's row. The older form has the first seven columns alone
 // Either form read to the same rows, a map keyed by its file name as before ({id: the file name}), its ID in mapId (and
 // file: '' on every row) in the newer form; the rows written back in the form they came in (write).
-// This module is the one reader and writer of the file, for the viewer (in the browser: window.Places) and for
-// build.py and tools/maps/write_places.py (through Node: node places.js read FILE, node places.js write < rows.json).
+// This module is the one reader and writer of the file and the one maker and judge of IDs (newId, taken, apply), for
+// the viewer (in the browser: window.Places) and, through Node, for build.py and the data repository's ID scripts
+// (.github/map-ids/, a copy of this file beside them): node places.js read FILE, write < rows.json, newid FILE, and
+// apply FILE < actions.json (the verbs at the end of this file). A new table is started in the newer form.
 (function (root, make) {
   if (typeof module === 'object' && module.exports) module.exports = make();
   else root.Places = make();
@@ -61,7 +63,9 @@
     }
     return { rows: rows, problems: unread.concat(check(rows)), warnings: warnings(rows), unread: unread, form: byId ? 'id' : 'file' };
   }
-  function newer(rows) { return rows.some(function (r) { return r.file !== undefined; }); }   // rows read from the newer form (or made by apply from them)
+  // rows read from the newer form (or made by apply from them); an empty table too, so a new table is written in the
+  // register's form from its first row (a table read in the older form is written so when its form is given: write)
+  function newer(rows) { return !rows.length || rows.some(function (r) { return r.file !== undefined; }); }
 
   function num(n) { return String(Math.round(n * 1e6) / 1e6); }   // 2.5, 3, -1: no float noise, no trailing zeros
 
@@ -168,13 +172,42 @@
     return out;
   }
 
-  // A new folder's ID: eight characters of Crockford's base32, a letter first (as a map's), not one of taken ({id: 1});
-  // rnd() in [0, 1)
-  function folderId(taken, rnd) {
-    var abc = '0123456789abcdefghjkmnpqrstvwxyz', id;
-    rnd = rnd || Math.random;
-    do { id = abc[10 + Math.floor(rnd() * 22)]; for (var i = 1; i < 8; i++) id += abc[Math.floor(rnd() * 32)]; } while (taken && taken[id]);
-    return id;
+  // A new ID, for a map or a folder alike (they share one space of IDs): eight characters of Crockford's base32 in small
+  // letters, a letter first (an ID inside SBGN-ML, SBML or CellDesigner may not begin with a digit; book/map-identity.md,
+  // The form of an ID), not one of taken ({id: 1}, as taken() gives it). From a secure generator, the browser's
+  // crypto.getRandomValues or Node's crypto.randomFillSync; rnd() in [0, 1) in its place for a test
+  var CROCK = '0123456789abcdefghjkmnpqrstvwxyz', CRYPTO = 'crypto';   // by a name held in a variable: a bundler for the browser leaves it to Node
+  function rand32(n) {   // n values in [0, 32), each from one byte's five low bits (256 is a multiple of 32: no bias)
+    var b = new Uint8Array(n), c = typeof crypto !== 'undefined' && crypto.getRandomValues ? crypto : null;
+    if (c) c.getRandomValues(b); else require(CRYPTO).randomFillSync(b);
+    return Array.prototype.map.call(b, function (x) { return x & 31; });
+  }
+  function newId(taken, rnd) {
+    for (;;) {
+      var t;
+      if (rnd) { t = CROCK[10 + Math.floor(rnd() * 22)]; for (var i = 1; i < 8; i++) t += CROCK[Math.floor(rnd() * 32)]; }
+      else {
+        var v = rand32(16), k = 0;
+        while (k < 8 && v[k] < 10) k++;   // the first a letter: a digit drawn first is passed over
+        if (v[k] < 10) continue;
+        t = v.slice(k, k + 8).map(function (x) { return CROCK[x]; }).join('');
+      }
+      if (!taken || !taken[t]) return t;
+    }
+  }
+
+  // Every ID not to give again ({id: 1}): each row's (a folder's id, a map's ID in the newer form; deleted, deleted
+  // forever included: a row keeps its ID out of use), both columns of the redirect list moved (map-ids/moved.tsv, as
+  // {old: new} or [[old, new]]: an ID a map or folder had is never given to another), and extra ({id: 1} or [id]: what
+  // the caller knows besides, a browser's own maps, a page's front matter)
+  function taken(rows, moved, extra) {
+    var o = {};
+    (rows || []).forEach(function (r) { if (r.kind === 'folder' && r.id) o[r.id] = 1; else if (r.kind === 'map' && r.mapId) o[r.mapId] = 1; });
+    if (Array.isArray(moved)) moved.forEach(function (p) { if (p && p[0]) o[p[0]] = 1; if (p && p[1]) o[p[1]] = 1; });
+    else if (moved) Object.keys(moved).forEach(function (k) { o[k] = 1; if (moved[k]) o[moved[k]] = 1; });
+    if (Array.isArray(extra)) extra.forEach(function (i) { if (i) o[i] = 1; });
+    else if (extra) Object.keys(extra).forEach(function (i) { if (extra[i]) o[i] = 1; });
+    return o;
   }
 
   // The list's changes as actions on the rows, so a write refused because the file changed meanwhile is made again on
@@ -190,6 +223,8 @@
   //       unerase (Delete forever refused by GitHub, its files still there) puts it back, at the date given
   //   A put onto a map row deleted forever is refused (review of 24 December 2026, point 1: a new map with that file
   //   name took the gone map's ID)
+  //   { do: 'id', kind: 'map', id, space, mapId }          a map row of the newer form with no ID given mapId, in place
+  //       (nothing else of the row changes); refused on a row that has one
   //   { do: 'drop', kind, id, space }                       the row taken out (a folder deleted while empty)
   //   { do: 'row', row, was }                               the row set back as it was (undo); was: the key of a row that
   //       was not there before (kind, id, space), taken out
@@ -255,6 +290,11 @@
         r.deleted = a.deleted || '';
         if (!r.deleted && siblings(out, r, r.folder || '').some(function (x) { return x.position === r.position; })) r.position = posBefore(out, r, r.folder || '', null);   // restored where another came meanwhile: its folder's end
       });
+      else if (a.do === 'id') {
+        var ri = many[0];
+        if (!ri || ri.kind !== 'map' || !byId || ri.mapId || !a.mapId) throw new Error('places: no map row without an ID for ' + key(a) + (ri && ri.mapId ? ' (it has ' + ri.mapId + ')' : ''));
+        ri.mapId = a.mapId;
+      }
       else if (a.do === 'drop') many.forEach(function (r) { out.splice(out.indexOf(r), 1); });
       else throw new Error('places: no action ' + a.do);
     });
@@ -263,24 +303,73 @@
     return { rows: out, back: back.reverse() };
   }
 
-  return { COLUMNS: COLUMNS, COLUMNS_ID: COLUMNS_ID, SPACES: SPACES, parse: parse, write: write, check: check, warnings: warnings, newer: newer, tree: tree, folderId: folderId, apply: apply };
+  return { COLUMNS: COLUMNS, COLUMNS_ID: COLUMNS_ID, SPACES: SPACES, parse: parse, write: write, check: check, warnings: warnings, newer: newer, tree: tree, newId: newId, folderId: newId, taken: taken, apply: apply };
 }));
 
-// node places.js read FILE: {rows, problems, warnings, form, trees: {github, website}} as JSON (the trees with deleted maps in
-// place); node places.js write: the file's text from rows given as JSON on stdin ([{kind, id, space, folder, position,
-// name, deleted}], the newer form when they carry file and a map's mapId, as read gives them)
+// The Node verbs, for build.py and the Python tools of the data repository (give.py, new_map.py, register.py,
+// keep_ids.py), so every channel reads, gives IDs and writes through this one module:
+//   node places.js read FILE|-       {rows, problems, warnings, unread, form, trees: {github, website}} as JSON (the
+//                                    trees with deleted maps in place); - reads the table from stdin
+//   node places.js write             the file's text from rows given as JSON on stdin ([{kind, id, space, folder,
+//                                    position, name, deleted}], the newer form when they carry file and a map's mapId,
+//                                    as read gives them)
+//   node places.js newid FILE [MOVED] [N]   N new IDs (1 when left out), one a line, none of taken(): the table's rows,
+//                                    MOVED's both columns and the IDs given as a JSON array on stdin, when there is one
+//   node places.js apply FILE [MOVED] [--dry] < actions   the actions (a JSON array, or {acts, taken: [IDs]}) made on
+//                                    the table and the table written back, only when they leave no problem it had not
+//                                    (else exit 1, the file unchanged, the problems on stderr). Before: a value of id,
+//                                    folder, before or mapId that starts with @ is one new ID for each such name (a new
+//                                    folder and the maps put into it), a put of a map that has no row in either tab and
+//                                    no mapId gets a new ID, and an id action with no mapId one. A FILE not there is
+//                                    started in the register's form. Prints {given: {'@name' or 'map <file>': ID},
+//                                    form, rows} as JSON; --dry writes nothing.
+//   MOVED: the redirect list (old<TAB>new, a header first); left out, map-ids/moved.tsv beside FILE where there is one
 if (typeof require !== 'undefined' && typeof module === 'object' && require.main === module) {
-  var FS = 'fs', P = module.exports, fs = require(FS), what = process.argv[2];   // by a name held in a variable: a bundler for the browser (the editor's) leaves it to Node
-  if (what === 'read') {
-    var got = P.parse(fs.readFileSync(process.argv[3], 'utf8'));
+  var FS = 'fs', PATH = 'path', P = module.exports, fs = require(FS), pth = require(PATH), argv = process.argv.slice(2), what = argv[0];   // by a name held in a variable: a bundler for the browser (the editor's) leaves it to Node
+  var flags = argv.filter(function (a) { return /^--/.test(a); }), args = argv.filter(function (a) { return !/^--/.test(a); });
+  var stdin = function () { try { return fs.readFileSync(0, 'utf8'); } catch (e) { return ''; } };
+  var movedOf = function (file, given) {   // {old: new} of the redirect list
+    var p = given || pth.join(pth.dirname(file), 'map-ids', 'moved.tsv'), o = {};
+    if (!fs.existsSync(p)) { if (given) { process.stderr.write(p + ': no such file\n'); process.exit(2); } return o; }
+    fs.readFileSync(p, 'utf8').replace(/\r\n?/g, '\n').split('\n').slice(1).forEach(function (l) { var c = l.split('\t'); if (c[0]) o[c[0]] = c[1] || ''; });
+    return o;
+  };
+  var tableOf = function (file) { return fs.existsSync(file) ? P.parse(fs.readFileSync(file, 'utf8')) : { rows: [], problems: [], warnings: [], unread: [], form: 'id' }; };
+  if (what === 'read' && args[1]) {
+    var got = P.parse(args[1] === '-' ? stdin() : fs.readFileSync(args[1], 'utf8'));
     got.trees = { github: P.tree(got.rows, 'github', true), website: P.tree(got.rows, 'website', true) };   // with Deleted's maps, where the build still shows them
     process.stdout.write(JSON.stringify(got));
   } else if (what === 'write') {
-    var rows = JSON.parse(fs.readFileSync(0, 'utf8')), problems = P.check(rows);   // rows with file (and a map's mapId): the newer form
+    var rows = JSON.parse(stdin()), problems = P.check(rows);   // rows with file (and a map's mapId): the newer form
     if (problems.length) { process.stderr.write(problems.join('\n') + '\n'); process.exit(1); }
     process.stdout.write(P.write(rows));
+  } else if (what === 'newid' && args[1]) {
+    var t0 = tableOf(args[1]), n = Number(args[3] || (/^\d+$/.test(args[2] || '') ? args[2] : 1)), mv = args[2] && !/^\d+$/.test(args[2]) ? args[2] : null;
+    var extra = process.stdin.isTTY ? [] : JSON.parse(stdin().trim() || '[]'), tk = P.taken(t0.rows, movedOf(args[1], mv), extra), out = [];
+    for (var i = 0; i < n; i++) { var id = P.newId(tk); tk[id] = 1; out.push(id); }
+    process.stdout.write(out.join('\n') + '\n');
+  } else if (what === 'apply' && args[1]) {
+    var file = args[1], tb = tableOf(file), inp = JSON.parse(stdin()), acts = Array.isArray(inp) ? inp : inp.acts || [];
+    if (tb.unread.length) { process.stderr.write('places.tsv not read whole, not written: ' + tb.unread.join('; ') + '\n'); process.exit(1); }
+    var tk2 = P.taken(tb.rows, movedOf(file, args[2]), Array.isArray(inp) ? [] : inp.taken), given = {}, has = {};
+    tb.rows.forEach(function (r) { if (r.kind === 'map') has[r.id] = 1; });
+    var fresh = function () { var id = P.newId(tk2); tk2[id] = 1; return id; };
+    var at = function (v) { if (typeof v !== 'string' || v[0] !== '@') return v; return given[v] || (given[v] = fresh()); };
+    var byId = tb.form === 'id' || (tb.form === null && !tb.rows.length);
+    acts = acts.map(function (a) {
+      var b = Object.assign({}, a);
+      ['id', 'folder', 'before', 'mapId'].forEach(function (k) { if (k in b) b[k] = at(b[k]); });
+      if (byId && b.kind === 'map' && ((b.do === 'put' && !b.mapId && !has[b.id]) || (b.do === 'id' && !b.mapId))) given['map ' + b.id] = b.mapId = fresh();
+      else if (byId && b.kind === 'map' && b.mapId && (b.do === 'put' && !has[b.id] || b.do === 'id')) given['map ' + b.id] = b.mapId;
+      if (b.kind === 'map' && b.do === 'put') has[b.id] = 1;
+      return b;
+    });
+    var res;
+    try { res = P.apply(tb.rows, acts); } catch (e) { process.stderr.write((e.places ? 'refused: ' + e.places.join('; ') : e.message) + '\n'); process.exit(1); }
+    if (flags.indexOf('--dry') < 0) fs.writeFileSync(file, P.write(res.rows, tb.form === 'file' ? 'file' : 'id'));
+    process.stdout.write(JSON.stringify({ given: given, form: tb.form === 'file' ? 'file' : 'id', rows: res.rows }));
   } else {
-    process.stderr.write('node places.js read FILE | node places.js write < rows.json\n');
+    process.stderr.write('node places.js read FILE|- | write < rows.json | newid FILE [MOVED] [N] | apply FILE [MOVED] [--dry] < actions.json\n');
     process.exit(2);
   }
 }

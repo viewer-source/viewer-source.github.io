@@ -14,37 +14,90 @@
 # folder ID not of the form (given a new one with --give, in its row and the folder column of every row in it, listed).
 # Every other cell is kept as written. A table already in the register's form is left as it is.
 #   python3 .github/map-ids/register.py <data clone> [--dry] [--give]
-# --dry: says what it would write, writes nothing. give.py and keep_ids.py read the two forms through table() here.
-import csv, glob, os, re, secrets, sys
+# --dry: says what it would write, writes nothing.
+# The table is read, given IDs and written through places.js beside this file (node places.js read, newid, apply,
+# write), the module the viewer's editor and the site's build use, so every channel shares one reader, one ID maker,
+# one list of IDs not to give and one writer; give.py and new_map.py read the table and give IDs through table(),
+# newids() and apply() here.
+import csv, glob, json, os, re, subprocess, sys
 
 OLD = ['kind', 'id', 'space', 'folder', 'position', 'name', 'deleted']
 NEW = OLD + ['file']
 FORM = re.compile(r'^[0-9a-hjkmnp-tv-z]{6,}$')   # six or more read (places.js, build.py ID_FORM); eight given, a letter first
-CROCK = '0123456789abcdefghjkmnpqrstvwxyz'
 EXAMPLES = (('casq', 'casq-'), ('sbml', 'sbml-'), ('sbml-no-layout', 'sbml-first-'))   # sbml_group.py: folder, prefix
+PLACES = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'places.js')   # beside this file, in the kit and in its copies
+
+
+def node(args, given=None):
+    # node places.js with args, given on stdin (a text as it is, anything else as JSON): (exit code, stdout, stderr)
+    if not os.path.exists(PLACES):
+        sys.exit('%s: missing; copy places.js beside this script (the viewer\'s data-repo/.github/map-ids/ has it)' % PLACES)
+    try:
+        r = subprocess.run(['node', PLACES] + list(args), input='' if given is None else given if isinstance(given, str) else json.dumps(given), capture_output=True, text=True, encoding='utf-8')
+    except FileNotFoundError:
+        sys.exit('node not found: these scripts read and write places.tsv through places.js, which runs on Node')
+    return r.returncode, r.stdout, r.stderr
+
+
+def num(p):   # a position as places.js writes it (six decimals at most, no trailing zeros)
+    s = ('%.6f' % round(float(p), 6)).rstrip('0').rstrip('.')
+    return '0' if s in ('-0', '') else s
+
+
+def cells(form, r):   # a row as places.js read gives it, as the file's cells
+    c = [r['kind'], r.get('mapId', '') if form == 'new' and r['kind'] == 'map' else r['id'], r['space'], r.get('folder') or '',
+         num(r['position']), r.get('name') or '', r.get('deleted') or '']
+    return c + [r['id'] if r['kind'] == 'map' else ''] if form == 'new' else c
+
+
+def read(data):
+    # places.tsv of a data clone through places.js: (form 'old', 'new' or None when there is none, the parsed table: rows,
+    # problems, unread, ...). A line places.js cannot read stops the caller: what it cannot read it must not write back
+    p = os.path.join(data, 'places.tsv')
+    if not os.path.exists(p):
+        return None, None
+    code, out, err = node(['read', p])
+    if code:
+        sys.exit('places.tsv not read: ' + err.strip())
+    t = json.loads(out)
+    if t['unread']:
+        sys.exit('places.tsv: ' + '; '.join(t['unread']) + '; nothing read')
+    return ('new' if t['form'] == 'id' else 'old'), t
+
+
+def rows_of_text(text):
+    # a places.tsv's text (another commit's) read by places.js: its rows as cells in the register's form, or None for
+    # the older form, a table not read whole or no text
+    if text is None:
+        return None
+    code, out, err = node(['read', '-'], text)
+    t = json.loads(out) if code == 0 else None
+    if not t or t['form'] != 'id' or t['unread']:
+        return None
+    return [cells('new', r) for r in t['rows']]
 
 
 def table(data):
-    # places.tsv of a data clone: (form 'old', 'new' or None when there is none, its rows as lists of cells, padded to the
-    # header). A header of neither form stops the caller: what it cannot read it must not write back
-    p = os.path.join(data, 'places.tsv')
-    if not os.path.exists(p):
-        return None, []
-    lines = open(p, encoding='utf-8', newline='').read().replace('\r\n', '\n').split('\n')
-    head = lines[0].split('\t')
-    form = 'old' if head == OLD else 'new' if head == NEW else None
-    if form is None:
-        sys.exit('places.tsv: the header is neither %s nor %s; nothing read' % (', '.join(OLD), ', '.join(NEW)))
-    n = len(head)
-    rows = []
-    for k, l in enumerate(lines[1:], 2):
-        if not l.strip():
-            continue
-        c = l.split('\t')
-        if len(c) > n:
-            sys.exit('places.tsv line %d: more than %d columns; nothing read' % (k, n))
-        rows.append(c + [''] * (n - len(c)))
-    return form, rows
+    # places.tsv of a data clone: (form 'old', 'new' or None when there is none, its rows as lists of cells, as the file
+    # has them)
+    form, t = read(data)
+    return (None, []) if form is None else (form, [cells(form, r) for r in t['rows']])
+
+
+def newids(data, taken=(), n=1):
+    # n new IDs (places.js newid), none of the table's rows, map-ids/moved.tsv's two columns and taken
+    code, out, err = node(['newid', os.path.join(data, 'places.tsv'), str(n)], sorted(taken))
+    if code:
+        sys.exit('no new ID: ' + err.strip())
+    return out.split()
+
+
+def apply(data, acts, taken=(), dry=False):
+    # the actions (as the editor's Places.apply: put, name, mark, id, drop) made on places.tsv by places.js and the table
+    # written back, only when they leave no problem it had not; '@name' values one new ID each, a new map's row and an id
+    # action without one given a new ID. (the result {given, form, rows}, None) or (None, the refusal in words)
+    code, out, err = node(['apply', os.path.join(data, 'places.tsv')] + (['--dry'] if dry else []), {'acts': acts, 'taken': sorted(taken)})
+    return (json.loads(out), None) if code == 0 else (None, err.strip())
 
 
 def file_of(form, r):   # a map row's file name (the key the build and the list give it), in either form
@@ -132,14 +185,6 @@ def moved_ids(data):   # map-ids/moved.tsv: {old: new}, the IDs maps and folders
     return {c[0]: c[1] for c in (l.split('\t') for l in open(p, encoding='utf-8').read().splitlines()[1:]) if len(c) >= 2}
 
 
-def new_id(taken):
-    while True:
-        t = CROCK[10 + secrets.randbelow(22)] + ''.join(CROCK[secrets.randbelow(32)] for _ in range(7))
-        if t not in taken:
-            taken.add(t)
-            return t
-
-
 def twice(form, rows):
     # one ID on two rows, or one map's file on two rows (a map is in one tab only), said in words
     out, ids, files = [], {}, {}
@@ -171,6 +216,14 @@ def convert(data, give=False):
     stop = twice(form, rows)
     bad = [r for r in rows if r[0] == 'folder' and not FORM.match(r[1])]   # a folder ID not of the form (written by hand)
     taken = all_ids(data, form, rows)
+    pool = []
+
+    def new_id(taken):   # from places.js newid, a batch at a time
+        if not pool:
+            pool.extend(newids(data, taken, 32))
+        i = pool.pop(0)
+        taken.add(i)
+        return i
     renamed = {}
     for r in bad:
         if give:
@@ -221,8 +274,12 @@ def convert(data, give=False):
     return (out if ok else None), report, ok
 
 
-def text_of(rows):
-    return '\t'.join(NEW) + '\n' + ''.join('\t'.join(r) + '\n' for r in rows)
+def text_of(rows):   # the rows (cells in the register's form) as places.js writes them
+    code, out, err = node(['write'], [dict(zip(['kind', 'mapId' if r[0] == 'map' else 'id', 'space', 'folder', 'position', 'name', 'deleted'], r[:7]),
+                                           position=float(r[4]), id=r[7] if r[0] == 'map' else r[1], file='') for r in rows])
+    if code:
+        sys.exit('places.tsv not written: ' + err.strip())
+    return out
 
 
 def main():

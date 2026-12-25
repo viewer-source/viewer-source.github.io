@@ -12,4 +12,5 @@ Every map gets a short map ID, its lasting address on the site. The editor gives
 reaches the data repository another way (uploaded on GitHub's website, pushed from a clone) gets its ID from a
 workflow kept in `data-repo/.github/`: copy that folder once into the root of the data repository and allow the
 workflow to write (Settings, Actions, General, Workflow permissions: Read and write permissions). What it does and how
-to take a newer copy: `data-repo/.github/map-ids/README.md`.
+to take a newer copy: `data-repo/.github/map-ids/README.md`. Its scripts give IDs through `places.js`, the editor's
+own code for `places.tsv`, run with Node; `node places.js read places.tsv` prints a table's rows.

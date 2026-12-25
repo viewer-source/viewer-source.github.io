@@ -28,6 +28,7 @@ import Places from '../../places.js';
     var dirP;
     function __run1() {   // run at start, in order (__start)
     dirP = null;
+    try { if (V.mapIds && V.loadMoved) V.loadMoved(); } catch (e) {}   // the site's old IDs, read ahead: the first ID made here is free of them (placesTaken)
     }
     function folder() {
       if (!V.folderName() || !window.indexedDB) return Promise.resolve(null);
@@ -1431,14 +1432,7 @@ import Places from '../../places.js';
       Object.keys(idGiven).forEach(function (k) { taken[idGiven[k].id] = 1; });
       Object.keys(mine).forEach(function (k) { if (mine[k].mapId) taken[mine[k].mapId] = 1; });
       Object.keys(recIds || {}).forEach(function (k) { taken[k] = 1; });   // the folder's record: an ID it names stays that map's
-      // eight characters of Crockford's base32 in small letters, a letter first (an ID inside SBGN-ML, SBML or
-      // CellDesigner may not begin with a digit), no dot, dash or colon: book/map-identity.md, The form of an ID
-      for (var CROCK = '0123456789abcdefghjkmnpqrstvwxyz'; ;) {
-        var b = new Uint8Array(8), t = '';
-        crypto.getRandomValues(b);
-        for (var i = 0; i < 8; i++) t += CROCK[i ? b[i] & 31 : 10 + b[i] % 22];
-        if (!taken[t]) return t;
-      }
+      return Places.newId(taken);   // the one maker (places.js newId): eight characters, a letter first, from crypto
     }
     // Moving between the tabs (book/website-editing.md): a map is in GitHub or in Website, one file with one ID in one
     // place. Move to website makes its page say public (public: <name>, published: live, so visitors see it as last
@@ -3847,9 +3841,12 @@ import Places from '../../places.js';
         function () { var b = placesDo(acts, message); if (b) back = b; V.refreshMine(); return Promise.resolve(); });
       return back;
     }
-    function placesTaken() {   // IDs a new folder may not take: every folder's and every map's short ID
-      var o = {};
-      if (plc) plc.rows.forEach(function (r) { if (r.kind === 'folder') o[r.id] = 1; else if (r.mapId) o[r.mapId] = 1; });   // a map's ID in its row: places.tsv's newer form
+    // IDs a new map or folder may not take (places.js taken): every row's, a map's or folder's old and new ID in the
+    // site's redirect list (atlas-data/moved.json, read once: an ID given before is never given again), and every
+    // map's this page lists
+    function placesTaken() {
+      if (V.mapIds && !V.moved && V.loadMoved) V.loadMoved();   // read for the next ID made, if not yet
+      var o = Places.taken(plc ? plc.rows : [], V.moved || {});
       (V.maps || []).forEach(function (m) { if (m.mapId) o[m.mapId] = 1; });
       (V.siteList || []).forEach(function (m) { if (m.mapId) o[m.mapId] = 1; });
       return o;
