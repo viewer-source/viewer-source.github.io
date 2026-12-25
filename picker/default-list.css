@@ -78,12 +78,11 @@ html .m2-empty { margin-left: calc(var(--m2-lv, 0) * 12px); }
    so the groups read as blocks (a flat list runs together; bold at 14 px looks smaller than the maps and too heavy).
    Half bold is Semibold (600) in the system font (San Francisco on a Mac, Segoe UI on Windows): Helvetica Neue, the
    page's font, has Medium (500), almost no bolder than regular on a Mac, and no Semibold (600 shows Bold).
-   The name's text still where the maps' text starts (5 px), the arrow on the name's line.
+   The name's text still where the maps' text starts (5 px), the arrow just after the name, on its line.
    Spacing: under the name the same as between two maps (3 px as a map's 1 px edge and 2 px
    padding, then the list's 2 px gap); above the line 6 px, under it 6 px, in place of 14 and 10 */
 html .m2-group { font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif; font-size: 15px; font-weight: 600; border-top: 1px solid #e2e2e2; padding: 6px 30px 3px 5px; margin: 6px 0 0 calc(var(--m2-lv, 0) * 12px); }
 html .m2-group:first-child { margin-top: 0; border-top: 0; padding-top: 3px; }
-html .m2-group .m2-gx { margin-top: -8.5px; }   /* the arrow on the name's middle: 1.5 px below the row's, as the name sits 6 px down and 3 px up */
 
 /* the list's bottom edge fades too, over 10 px as under the search, with 6 px of room under the last item so it shows
    whole once the list is scrolled to its end */

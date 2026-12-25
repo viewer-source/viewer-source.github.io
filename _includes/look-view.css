@@ -14,8 +14,8 @@ html .m2-icons-on .m2-ri[data-win="info"], html .m2-icons-on .m2-ri[data-win="le
    tabs 12 px apart, the bar 24 px tall with 6 px under the signs */
 html .m2-icons-on .m2-ri, html .m2-icons-on .m2-ri.m2-open, html .m2-icons-on .m2-ri:hover { background: none; color: var(--m2-sign, #80868b); }
 html .m2-icons-on .m2-ri:hover { color: var(--m2-sign-hover, #80868b); }
-/* the map list and its group names dark grey, stronger than the icons; the chosen map keeps its colours */
-html .m2-item:not(.m2-on), html .m2-group { color: #1e2022; }
+/* the map list dark grey, stronger than the icons; the chosen map keeps its colours; the group names small and grey, as headings */
+html .m2-item:not(.m2-on) { color: #1e2022; } html .m2-group { color: var(--m2-faint, #888); }
 html .m2-icons-on .m2-ri { width: 24px; height: 24px; border-radius: 0; }
 html .m2-icons-on .m2-ri svg { width: 21px; height: 21px; }
 html .m2-icon-row #m2-rail { height: 31px; column-gap: 12px; }
