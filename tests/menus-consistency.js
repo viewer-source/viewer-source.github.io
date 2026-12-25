@@ -55,13 +55,13 @@ function pageHunks() {   // [old, new] pieces of the page's include changed sinc
   var mc = await rclickEl(page, '#m2-list .m2-group[data-group="CellDesigner"]');
   if (mc) ok('1. group CellDesigner: MINERVA zip offered', zip(mc), JSON.stringify(mc));
   await page.keyboard.press('Escape');
-  var rows = await page.$$eval('#m2-list .m2-map[data-group="Tests"]', function (l) { return l.map(function (x) { return [x.dataset.id, (x.querySelector('.m2-fx') || {}).textContent || '']; }); });
+  var rows = await page.$$eval('#m2-list .m2-map[data-group="Tests"]', function (l) { return l.map(function (x) { return [x.dataset.stem, (x.querySelector('.m2-fx') || {}).textContent || '']; }); });
   var cd = rows.filter(function (r) { return /xml/.test(r[1]); })[0], gm = rows.filter(function (r) { return /graphml/.test(r[1]); })[0];
   if (cd && gm) {
     var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
-    await page.click('#m2-list .m2-map[data-id="' + cd[0] + '"]'); await settle(page, 1500);
-    await page.keyboard.down(mod); await page.click('#m2-list .m2-map[data-id="' + gm[0] + '"]'); await page.keyboard.up(mod); await settle(page, 500);
-    var ms = await rclickEl(page, '#m2-list .m2-map[data-id="' + gm[0] + '"]');
+    await page.click('#m2-list .m2-map[data-key~="' + cd[0] + '"]'); await settle(page, 1500);
+    await page.keyboard.down(mod); await page.click('#m2-list .m2-map[data-key~="' + gm[0] + '"]'); await page.keyboard.up(mod); await settle(page, 500);
+    var ms = await rclickEl(page, '#m2-list .m2-map[data-key~="' + gm[0] + '"]');
     ok('1. a CellDesigner and a GraphML map selected: no MINERVA zip', ms && !zip(ms), JSON.stringify(ms));
     await page.keyboard.press('Escape');
   } else ok('1. a CellDesigner and a GraphML map in Tests', false);
@@ -76,7 +76,7 @@ function pageHunks() {   // [old, new] pieces of the page's include changed sinc
   var mm = await rclick(page, vr[0], vr[1]);
   ok('3. CellDesigner, the map\'s menu: Download as MINERVA zip', count(mm) === 1, JSON.stringify(mm));
   await page.keyboard.press('Escape');
-  var ml = await rclickEl(page, '#m2-list .m2-map[data-id="test-glycolysis-celldesigner"]');
+  var ml = await rclickEl(page, '#m2-list .m2-map[data-key~="test-glycolysis-celldesigner"]');
   ok('3. the list\'s one-map menu: it once', count(ml) === 1, JSON.stringify(ml));
   await page.keyboard.press('Escape');
   var dz = await page.$$eval('#m2-downloads a, #m2-dlwin a', function (l) { return l.filter(function (a) { return /MINERVA zip/.test(a.textContent); }).length; });

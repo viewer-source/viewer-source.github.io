@@ -70,12 +70,12 @@ var FIREFOX = 'Changes kept in this browser only. Download the map to keep them.
     return { text: x.querySelector('.m2-kb-say').textContent, buttons: [].filter.call(x.querySelectorAll('.m2-kb-do button'), function (y) { return !y.hidden; }).map(function (y) { return y.textContent; }) };
   }); };
   // the row's tag: '' for none, null when the row is not in the list (so no check passes on a list not drawn)
-  var tag = function (p, id) { return p.evaluate(function (id) { var r = document.querySelector('#m2-list .m2-map[data-id="' + id + '"]'); return r ? [].map.call(r.querySelectorAll('.m2-edited'), function (x) { return x.textContent; }).join() : null; }, id); };
+  var tag = function (p, id) { return p.evaluate(function (id) { var r = document.querySelector('#m2-list .m2-map[data-key~="' + id + '"]'); return r ? [].map.call(r.querySelectorAll('.m2-edited'), function (x) { return x.textContent; }).join() : null; }, id); };
   var listOn = async function (p) { if (!(await p.isVisible('#m2-list'))) { await p.click('.m2-ri[data-win="list"]'); await settle(p, 800); } };
   var tabs = async function (p) { await listOn(p); return p.$$eval('#m2-list .m2-spaces button', function (l) { return l.map(function (x) { return x.textContent.trim(); }).join('|'); }); };
   var wins = function (p) { return p.evaluate(function () { return +(localStorage.getItem('routes-wins') || 0); }); };
   var token = function (p) { return p.evaluate(function () { return localStorage.getItem('atlas-edit-token'); }); };
-  var rows = function (p) { return p.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
+  var rows = function (p) { return p.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.stem; }); }); };
   // Switch where maps are saved (the Edit window's last link): the window, its cards' words
   var switchWin = async function (p) {
     if (!(await p.isVisible('#m2-editwin'))) { await p.click('.m2-ri[data-win="edit"]'); await settle(p, 800); }
@@ -95,7 +95,7 @@ var FIREFOX = 'Changes kept in this browser only. Download the map to keep them.
   var toFolderFile = function (p, name, t) { return p.evaluate(async function (a) { var d = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps', { create: true }), h = await d.getFileHandle(a[0], { create: true }), w = await h.createWritable(); await w.write(a[1]); await w.close(); }, [name, t]); };
   var menu = async function (p, id, item) {
     await listOn(p);
-    var r = await p.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { var b = x.getBoundingClientRect(); return [b.left + 20, b.top + b.height / 2]; });
+    var r = await p.$eval('#m2-list .m2-map[data-key~="' + id + '"]', function (x) { var b = x.getBoundingClientRect(); return [b.left + 20, b.top + b.height / 2]; });
     await p.mouse.click(r[0], r[1], { button: 'right' }); await settle(p, 400);
     var it = await p.$('.m2-cx button:has-text("' + item + '")');
     if (it) { await it.click(); await settle(p, 3500); } else await p.keyboard.press('Escape');

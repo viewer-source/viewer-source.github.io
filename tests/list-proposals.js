@@ -78,10 +78,10 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   var tCd = tplOf('test-glycolysis-celldesigner'), tSb = tplOf('test-glycolysis-sbgn') || tCd, tCq = idx.filter(function (x) { return /^casq-/.test(x.id) && x.editPath; })[0] || tSb;
   var bare = { mapId: undefined, folderIds: undefined };
   var extra = [
-    Object.assign({}, tCd, bare, { id: PUB, title: 'List CD', topic: 'List CD', group: 'Folder A', tag: 'public', published: true, publicAt: c1, editPath: '', order: 1 }),
-    Object.assign({}, tCq, bare, { id: CASQ, title: 'List CaSQ', topic: 'List CaSQ', group: 'CaSQ models', pageless: true, tag: undefined, order: 2 }),
-    Object.assign({}, tSb, bare, { id: SB, title: 'List GM', topic: 'List GM', group: 'Folder A', pageless: true, editPath: 'maps/sbgn-ml/' + SB + '.sbgn', tag: undefined, order: 3 }),
-    Object.assign({}, tSb, bare, { id: OUT, title: 'List outside', topic: 'List outside', group: 'Second', pageless: true, editPath: 'test-maps/sbgn-ml/lp-out.sbgn', tag: undefined, order: 4 })];
+    Object.assign({}, tCd, bare, { id: PUB, stem: PUB, title: 'List CD', topic: 'List CD', group: 'Folder A', tag: 'public', published: true, publicAt: c1, editPath: '', order: 1 }),
+    Object.assign({}, tCq, bare, { id: CASQ, stem: CASQ, title: 'List CaSQ', topic: 'List CaSQ', group: 'CaSQ models', pageless: true, tag: undefined, order: 2 }),
+    Object.assign({}, tSb, bare, { id: SB, stem: SB, title: 'List GM', topic: 'List GM', group: 'Folder A', pageless: true, editPath: 'maps/sbgn-ml/' + SB + '.sbgn', tag: undefined, order: 3 }),
+    Object.assign({}, tSb, bare, { id: OUT, stem: OUT, title: 'List outside', topic: 'List outside', group: 'Second', pageless: true, editPath: 'test-maps/sbgn-ml/lp-out.sbgn', tag: undefined, order: 4 })];
   var mk = async function (visitor) {   // visitor: no token, the live site's own list
     var ctx = await b.newContext({ viewport: { width: 1500, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
@@ -155,9 +155,9 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
     var r = await clip.pick(p, item); await settle(p, 600); return r === true;
   };
   var H = function (g) { return '#m2-list .m2-group:not(.m2-bin)[data-group=' + JSON.stringify(g) + ']'; };
-  var R = function (id) { return '#m2-list .m2-map:not(.m2-binned)[data-id="' + id + '"]'; };
+  var R = function (id) { return '#m2-list .m2-map:not(.m2-binned)[data-key~="' + id + '"]'; };
   var heads = function () { return page.$$eval('#m2-list .m2-group:not(.m2-bin):not(.m2-link-group)', function (l) { return l.map(function (x) { return x.getAttribute('data-group'); }); }); };
-  var drawn = function (g, p) { return (p || page).$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (x) { return (x.getAttribute('data-group') || '') === g; }).map(function (x) { return x.getAttribute('data-id'); }); }, g); };
+  var drawn = function (g, p) { return (p || page).$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (x) { return (x.getAttribute('data-group') || '') === g; }).map(function (x) { return x.getAttribute('data-stem'); }); }, g); };
   var undo = async function () { await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await settle(page, 3500); };
   var rows = function () { return PL.parse(D.files['places.tsv'] || ''); };
   var row = function (space, kind, id) { return rows().rows.filter(function (r) { return r.kind === kind && r.id === id && r.space === space; })[0] || null; };
@@ -180,14 +180,14 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   var moreItems = async function (sel) { await page.click(sel); await settle(page, 400); var r = await page.evaluate(function () { var box = document.querySelector('.m2-cx[role="menu"]'); return box ? Array.prototype.map.call(box.querySelectorAll('button'), function (x) { return x.firstChild ? x.firstChild.textContent.trim() : ''; }) : []; }); return r; };
   var field = function () { return page.evaluate(function () { var f = document.querySelector('#m2-list input'); return !f ? '' : f.classList.contains('m2-map-edit') ? 'map:' + f.value : 'folder:' + f.value; }); };
   var readClip = function (p) { return (p || page).evaluate(function () { return navigator.clipboard.readText(); }); };
-  var lit = function (p) { return (p || page).evaluate(function () { var r = document.querySelectorAll('#m2-list .m2-map.m2-on'); return r.length === 1 ? r[0].dataset.id : ''; }); };
+  var lit = function (p) { return (p || page).evaluate(function () { var r = document.querySelectorAll('#m2-list .m2-map.m2-on'); return r.length === 1 ? r[0].dataset.stem : ''; }); };
   var folderRow = function (space, name) { return rows().rows.filter(function (r) { return r.kind === 'folder' && r.space === space && r.name === name; }); };
 
   // P4.
   ok('P4. Delete map on List GM', await choose(R(GM), 'Delete map')); await settle(page, 3000);
   var binH = '#m2-list .m2-bin';
   if (await page.$eval(binH, function (x) { return x.classList.contains('m2-shut'); })) { await page.$eval(binH + ' .m2-gx', function (a) { a.click(); }); await settle(page, 800); }
-  var binRow = '#m2-list .m2-map.m2-binned[data-id="' + GM + '"]';
+  var binRow = '#m2-list .m2-map.m2-binned[data-key~="' + GM + '"]';
   ok('P4. its row in Deleted has the ···', !!(await page.$(binRow + ' .m2-more')));
   var it4 = await moreItems(binRow + ' .m2-more');
   ok('P4. the row\'s ···: Restore, Delete forever', JSON.stringify(it4) === '["Restore","Delete forever"]', JSON.stringify(it4));
@@ -294,7 +294,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   // visitor: P2 and P3
   var vp = await mk(true);
   await settle(vp, 5000); if (!(await vp.$('#m2-list .m2-map:visible'))) await vp.click('.m2-ri[data-win="list"]'); await vp.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); await settle(vp, 1000);
-  var vrow = await vp.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return [x.dataset.id, x.getAttribute('data-group') || '']; }); });
+  var vrow = await vp.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return [x.dataset.stem, x.getAttribute('data-group') || '']; }); });
   var vlast = vrow[vrow.length - 1];
   var vl = await linkOf(R(vlast[0]), vp);
   var fresh = await mk(true); await fresh.goto('about:blank'); await fresh.goto(await mapAddr.url(vl), { waitUntil: 'load' }); await settle(fresh, 6000);

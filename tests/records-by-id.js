@@ -127,7 +127,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('drafts: the database still at version 3', s1.$version === 3, s1.$version);
   // 3. found
   var row = await page.evaluate(function (id) {
-    var r = document.querySelector('#m2-list [data-id="' + id + '"]'); if (!r) return null;
+    var r = document.querySelector('#m2-list [data-key~="' + id + '"]'); if (!r) return null;
     var g = r; while (g && !(g.classList && g.classList.contains('m2-group'))) g = g.previousElementSibling;   // its folder's head, the first above it
     return { text: r.textContent, group: (g && g.getAttribute('data-group')) || '' };
   }, A.id);

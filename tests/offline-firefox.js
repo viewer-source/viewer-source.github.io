@@ -58,7 +58,7 @@ async function run(how, onLine, after) {
   await page.waitForFunction(function () { return navigator.serviceWorker && navigator.serviceWorker.controller; }, null, { timeout: 30000 }).catch(function () {});
   ok(name + ': a worker controls the page', await page.evaluate(function () { return !!(navigator.serviceWorker && navigator.serviceWorker.controller); }));
   if (how === 'list') {
-    var row = '#m2-list .m2-map[data-id="' + ID + '"]';
+    var row = '#m2-list .m2-map[data-key~="' + ID + '"]';
     await page.waitForSelector('#m2-list .m2-group', { timeout: 30000 });
     if (!(await page.isVisible(row))) {   // in a closed folder (the list opens the first map's alone, a shut one holds no rows): its arrow pressed, as a person opens it
       var g = await page.evaluate(function (id) { return fetch('/index.json').then(function (r) { return r.json(); }).then(function (l) { var m = l.filter(function (x) { return x.id === id; })[0]; return m ? m.group : ''; }); }, ID);

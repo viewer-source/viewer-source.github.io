@@ -50,9 +50,9 @@ async function common(P, kept, label) {   // kept(): { texts: [text], files: [na
   var page = P.page;
   var tools = await page.evaluate(function () { return window.m2Tools.forMap().map(function (t) { return t.id; }).join(','); });
   ok('the tools for a GraphML map listed, the CellDesigner one left out', tools === 'mark,to-sbgn,other', tools);
-  var src = await page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map[data-id="test-glycolysis-graphml"]'); return r ? r.querySelector('.m2-name').textContent : ''; });   // the name alone, not a tag after it
-  await page.waitForSelector('#m2-list .m2-map[data-id="' + MAP + '"]', { state: 'attached', timeout: 120000 }).catch(function () {});   // with a token the list waits for the owner's private maps (setPrivate)
-  var srcGroup = await page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map[data-id="test-glycolysis-graphml"]'); return r ? r.dataset.group || '' : null; });
+  var src = await page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map[data-key~="test-glycolysis-graphml"]'); return r ? r.querySelector('.m2-name').textContent : ''; });   // the name alone, not a tag after it
+  await page.waitForSelector('#m2-list .m2-map[data-key~="' + MAP + '"]', { state: 'attached', timeout: 120000 }).catch(function () {});   // with a token the list waits for the owner's private maps (setPrivate)
+  var srcGroup = await page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map[data-key~="test-glycolysis-graphml"]'); return r ? r.dataset.group || '' : null; });
   var made = await page.evaluate(function () { return window.m2Tools.run('mark').then(function (r) { return r; }, function (e) { return { err: e.message }; }); });
   await settle(page, label === 'on GitHub' ? 3000 : 1500);
   ok('the tool\'s map made', made && made.id && !made.err, JSON.stringify(made));
@@ -60,19 +60,19 @@ async function common(P, kept, label) {   // kept(): { texts: [text], files: [na
   var k = await kept();
   ok('kept ' + label + ' with the tool\'s text', k.texts.filter(function (t) { return t.indexOf(MARK) >= 0; }).length === 1, k.files.join(','));
   var near = await page.evaluate(function (id) {
-    var rows = Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map')), i = rows.findIndex(function (r) { return r.dataset.id === 'test-glycolysis-graphml'; });
-    var j = rows.findIndex(function (r) { return r.dataset.id === id || (r.textContent || '').indexOf('(Marked)') >= 0; });
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map')), i = rows.findIndex(function (r) { return r.dataset.stem === 'test-glycolysis-graphml'; });
+    var j = rows.findIndex(function (r) { return r.dataset.stem === id || (r.textContent || '').indexOf('(Marked)') >= 0; });
     return [i, j, location.hash];
   }, made && made.id);
   var tabsNow = await page.$$eval('button[data-space]', function (l) { return l.map(function (x) { return x.getAttribute('data-space') + ':' + x.getAttribute('aria-pressed'); }).join(' '); });
   if (tabsNow) {   // the owner on GitHub: the Website and GitHub tabs; the new map is one's own, under GitHub, in its source's group, shown
-    var mg = await page.evaluate(function (id) { var r = document.querySelector('#m2-list .m2-map[data-id="' + id + '"]'); return r ? r.dataset.group || '' : null; }, made && made.id);
+    var mg = await page.evaluate(function (id) { var r = document.querySelector('#m2-list .m2-map[data-key~="' + id + '"]'); return r ? r.dataset.group || '' : null; }, made && made.id);
     var mid = await page.evaluate(function (id) { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { try { var g = q.result.transaction('mine').objectStore('mine').get(id); g.onsuccess = function () { res(g.result && g.result.mapId || null); }; } catch (e) { res(null); } }; q.onerror = function () { res(null); }; }); }, made && made.id);   // on GitHub it is addressed by its ID (map identity)
     ok('under the GitHub tab, in its source\'s group, shown', /mine:true/.test(tabsNow) && mg === srcGroup && (near[2] === '#' + (made && made.id) || (!!mid && near[2] === '#' + mid)), tabsNow + ' | ' + mg + ' / ' + srcGroup + ' ' + near[2]);
   } else ok('right under its source in the list', near[0] >= 0 && near[1] === near[0] + 1, near.join(' '));
   ok('opened', near[2] !== '#' + MAP, near[2]);
   if (tabsNow) { await page.click('button[data-space="site"]'); await settle(page, 800); }   // the source is under Website
-  await page.click('#m2-list .m2-map[data-id="' + MAP + '"]'); await settle(page, 1500);   // the source shown again: its tools
+  await page.click('#m2-list .m2-map[data-key~="' + MAP + '"]'); await settle(page, 1500);   // the source shown again: its tools
   var sb = await page.evaluate(function () { return window.m2Tools.run('to-sbgn').then(function (r) { return r; }, function (e) { return { err: e.message }; }); });
   await settle(page, label === 'on GitHub' ? 3000 : 1500);
   k = await kept();
@@ -162,7 +162,7 @@ async function browser(b) {
   };
   var kept = function () { return recs().then(function (l) { l = l.filter(function (x) { return !x.hidden; }); return { texts: l.map(function (x) { return x.text; }), files: l.map(function (x) { return x.file; }) }; }); };
   await common(P, kept, 'in this browser');
-  await P.page.click('#m2-list .m2-map[data-id="' + MAP + '"]').catch(function () {}); await settle(P.page, 800);
+  await P.page.click('#m2-list .m2-map[data-key~="' + MAP + '"]').catch(function () {}); await settle(P.page, 800);
   await P.page.keyboard.press('Control+z'); await settle(P.page, 1500);
   var after = await recs();
   ok('Cmd+Z in the list: the last map made (the other editor\'s SBGN-ML) goes to Deleted, the others stay', after.some(function (x) { return /-other\.sbgn$/.test(x.file) && x.hidden; }) && after.every(function (x) { return /-other\.sbgn$/.test(x.file) || !x.hidden; }) && after.some(function (x) { return x.text.indexOf(MARK) >= 0; }), JSON.stringify(after.map(function (x) { return x.file + (x.hidden ? ' hidden' : ''); })));
@@ -172,7 +172,7 @@ async function browser(b) {
     var no2 = await P.page.evaluate(function (a) { return window.m2Tools.forMap().length && a.indexOf(location.hash.slice(1)) >= 0 ? window.m2Tools.run('to-sbgn').then(function () { return 'made'; }, function (e) { return e.message; }) : 'not shown'; }, [gone.id, gone.mapId].filter(Boolean));   // a map of this browser is addressed by its ID once shown
     ok('a map in Deleted is no tool\'s source', /in Deleted/.test(no2), no2);
   }
-  await P.page.click('#m2-list .m2-map[data-id="' + MAP + '"]').catch(function () {}); await settle(P.page, 1000);
+  await P.page.click('#m2-list .m2-map[data-key~="' + MAP + '"]').catch(function () {}); await settle(P.page, 1000);
   var two = await P.page.evaluate(function (a) {
     window.m2Tools.register({ id: 'twice', label: 'Twice', kinds: ['*'], run: function (ctx) { return Promise.all([ctx.add(a + '<!--1-->'), ctx.add(a + '<!--2-->'), ctx.add(a + '<!--3-->', '***')]); } });
     return window.m2Tools.run('twice').then(function (r) { return r.map(function (x) { return x.name; }); }, function (e) { return [e.message]; });

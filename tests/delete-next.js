@@ -47,13 +47,13 @@ function viewerHunks() {
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 1500); };
   var hash = async function () { return decodeURIComponent(await shownId(page)).replace(/^[a-z0-9]+\//, ''); };   // a map of this browser by its list id (its address is its ID)
-  var lit = function () { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c ? c.dataset.id + (c.classList.contains('m2-binned') ? ' binned' : '') : ''; }); };
+  var lit = function () { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c ? c.dataset.stem + (c.classList.contains('m2-binned') ? ' binned' : '') : ''; }); };
   var head = function () { return page.$eval('#m2-list .m2-bin', function (h) { return h.textContent + (h.classList.contains('m2-shut') ? ' shut' : ' open'); }).catch(function () { return ''; }); };
   var shut = function () { return page.$$eval('#m2-list .m2-group:not(.m2-bin)', function (l) { return l.map(function (h) { return h.dataset.group + (h.classList.contains('m2-shut') ? ':shut' : ':open'); }).join('|'); }); };
-  var rowsOf = function (g) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (b) { return (b.getAttribute('data-group') || '') === g; }).map(function (b) { return b.dataset.id; }); }, g); };
-  var groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (b) { return b.getAttribute('data-group') || ''; }); };
+  var rowsOf = function (g) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (b) { return (b.getAttribute('data-group') || '') === g; }).map(function (b) { return b.dataset.stem; }); }, g); };
+  var groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-key~="' + id + '"]', function (b) { return b.getAttribute('data-group') || ''; }); };
   var fold = async function (g) { await page.$eval('#m2-list .m2-group[data-group="' + g + '"] .m2-gx', function (a) { a.click(); }); await settle(page, 500); };
-  var choose = async function (id) { if (!(await page.$('#m2-list .m2-map.m2-on[data-id="' + id + '"]'))) await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await settle(page, 1500); };   // a click on the map already shown would open its name field
+  var choose = async function (id) { if (!(await page.$('#m2-list .m2-map.m2-on[data-key~="' + id + '"]'))) await page.click('#m2-list .m2-map[data-key~="' + id + '"]'); await settle(page, 1500); };   // a click on the map already shown would open its name field
   var made = async function () { await page.keyboard.press('Escape'); await settle(page, 300); if (await page.$('.m2-editing')) { await page.keyboard.press('e'); await settle(page, 1500); } await list(); return hash(); };
 
   await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
@@ -75,7 +75,7 @@ function viewerHunks() {
 
   // 2. a map alone outside any group, another group open
   await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); var k2 = await made();
-  await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-id="' + k2 + '"]', '');   // Cut, Paste on the list's empty space: the top level
+  await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-key~="' + k2 + '"]', '');   // Cut, Paste on the list's empty space: the top level
   var top = await rowsOf('');
   ok('2. the map alone outside any group', top.length === 1 && top[0] === k2, top.join(','));
   await choose(k2);

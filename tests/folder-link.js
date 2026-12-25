@@ -52,16 +52,16 @@ function viewerHunks() {
   var P = 'Link test', sub = P + '/Inner', OTHER = 'Link other';
   var L0 = await (await fetch(base + 'index.json')).json(), tpl = L0.filter(function (m) { return !m.deleted && m.group !== 'Tests' && m.downloads && m.downloads.length && m.image; })[0];
   var made = [['lt-own', P], ['lt-inner-a', sub], ['lt-inner-b', sub], ['lt-other', OTHER]].map(function (x, i) {
-    var m = Object.assign({}, tpl, { id: x[0], title: 'Link ' + x[0].slice(3), topic: 'Link ' + x[0].slice(3), group: x[1], order: -1000 + i, published: false, example: false });
+    var m = Object.assign({}, tpl, { id: x[0], stem: x[0], title: 'Link ' + x[0].slice(3), topic: 'Link ' + x[0].slice(3), group: x[1], order: -1000 + i, published: false, example: false });
     delete m.mapId; delete m.folderIds;   // the test's folders have no website ID: path links
     return m;
   });
   await page.route('**/index.json*', async function (r) { var x = await r.fetch(), l = await x.json(); r.fulfill({ response: x, contentType: 'application/json', body: JSON.stringify(made.concat(l)) }); });
   var state = function () {
     return page.evaluate(function () {
-      var lb = document.getElementById('m2-list'), lk = lb.querySelector('.m2-group.m2-on'), on = lb.querySelector('.m2-map.m2-on'), h = decodeURIComponent(location.hash.slice(1)), sh = h && lb.querySelector('.m2-map[data-id="' + CSS.escape(h) + '"]');
+      var lb = document.getElementById('m2-list'), lk = lb.querySelector('.m2-group.m2-on'), on = lb.querySelector('.m2-map.m2-on'), h = decodeURIComponent(location.hash.slice(1)), sh = h && lb.querySelector('.m2-map[data-key~="' + CSS.escape(h) + '"]');
       var shut = {}; Array.prototype.forEach.call(lb.querySelectorAll('.m2-group[data-group]'), function (g) { shut[g.dataset.group] = g.classList.contains('m2-shut'); });
-      return { hash: location.hash, on: on ? on.dataset.group : null, onId: on && on.dataset.id, shown: sh ? sh.dataset.group : null, shownId: sh && sh.dataset.id, linked: lk ? lk.dataset.group : null,
+      return { hash: location.hash, on: on ? on.dataset.group : null, onId: on && on.dataset.stem, shown: sh ? sh.dataset.group : null, shownId: sh && sh.dataset.stem, linked: lk ? lk.dataset.group : null,
         linkedTop: lk ? Math.round(lk.getBoundingClientRect().top - lb.getBoundingClientRect().top) : null, atEnd: lb.scrollTop >= lb.scrollHeight - lb.clientHeight - 1, shut: shut,
         line: document.getElementById('m2-mapid').hidden ? '' : document.getElementById('m2-mapid').textContent,
         tests: lb.querySelectorAll('.m2-group[data-group="Tests"], .m2-map[data-group="Tests"]').length, title: document.title };
@@ -84,7 +84,7 @@ function viewerHunks() {
   s = await state();
   ok('3. a map outside opened: lit, no heading lit', s.on === OTHER && !s.linked, s);
   var was = s.hash, wasShut = s.shut, wasOn = s.onId;
-  var order = function () { return page.$$eval('#m2-list .m2-group[data-group], #m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.group + ':' + (x.dataset.id || ''); }).join('|'); }); };
+  var order = function () { return page.$$eval('#m2-list .m2-group[data-group], #m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.group + ':' + (x.dataset.stem || ''); }).join('|'); }); };
   var o7 = await order();
   await page.click(head(P), { position: { x: 20, y: 8 } }); await settle(page, 1500); await page.waitForTimeout(450);   // time must pass: a second press on a folder's name within 400 ms of the last counts as the same one (atlas-app.html, foldLast)
   s = await state();
@@ -121,7 +121,7 @@ function viewerHunks() {
   await page.$eval(head(sub) + ' .m2-gx', function (a) { a.click(); }); await settle(page, 600);
   s = await state();
   ok('10. its folder closed afterwards stays closed, nothing lit', s.shut[sub] === true && !s.onId && !s.linked && s.hash === '#lt-inner-a', s);
-  await page.click('#m2-list .m2-map[data-id="lt-own"]'); await settle(page, 2500);
+  await page.click('#m2-list .m2-map[data-key~="lt-own"]'); await settle(page, 2500);
   await page.keyboard.press('ArrowDown'); await settle(page, 2500);
   s = await state();
   ok('10. the down arrow from a map: the next map shown, lit, no heading lit', s.onId && s.onId !== 'lt-own' && s.onId === s.shownId && !s.linked, s);

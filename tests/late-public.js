@@ -20,7 +20,7 @@ var IDS = ['latetest-a', 'latetest-b', 'latetest-c'], PNS = ['latetest-pub-a', '
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
   var F = {};
   IDS.forEach(function (id, i) { F['maps/' + id + '.xml'] = text; F['maps/' + id + '.md'] = page0('Late test ' + i, i < 2 ? 'public: "' + PNS[i] + '"\npublished: "' + C0 + '"\n' : ''); });
-  var extra = PNS.map(function (pn, i) { return Object.assign({}, tpl, { id: pn, title: 'Late test ' + i, topic: 'Late test ' + i, group: 'Late test', tag: 'public', published: true, publicAt: C0, editPath: '', order: i + 1 }); });
+  var extra = PNS.map(function (pn, i) { return Object.assign({}, tpl, { id: pn, stem: pn, title: 'Late test ' + i, topic: 'Late test ' + i, group: 'Late test', tag: 'public', published: true, publicAt: C0, editPath: '', order: i + 1 }); });
   var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
   page.on('pageerror', function (e) { errs.push(e.message); });
   await page.addInitScript(function () {   // the viewer's names, as the editor gets them
@@ -46,7 +46,7 @@ var IDS = ['latetest-a', 'latetest-b', 'latetest-c'], PNS = ['latetest-pub-a', '
   await page.waitForFunction(function () { return window.__V && (window.__V.publicVersions || []).length >= 2; }, null, { timeout: 30000 }).catch(function () {});
   await settle(page, 2000);
   var pvs = function () { return page.evaluate(function () { return (window.__V.publicVersions || []).map(function (m) { return m.id; }).filter(function (id) { return /^latetest/.test(id); }).sort().join(' '); }); };
-  var rows = function () { return page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }).filter(function (id) { return /^latetest-pub/.test(id); }).sort().join(' '); }); };
+  var rows = function () { return page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.stem; }).filter(function (id) { return /^latetest-pub/.test(id); }).sort().join(' '); }); };
   ok('1. two public versions', (await pvs()) === PNS.slice(0, 2).join(' '), await pvs());
   // 2. the third map's page marked, as the private maps read again after its publish give it (own.js privShow, setPrivate)
   await page.evaluate(function (a) {

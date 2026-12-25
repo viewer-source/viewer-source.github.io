@@ -97,7 +97,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   };
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var load = async function (page, h) { await page.goto(base + Q + (h ? '#' + h : ''), { waitUntil: 'load' }); await idle(page, 6000); };
-  var row = async function (page, id) { await list(page); return page.$('#m2-list .m2-map[data-id="' + id + '"]'); };
+  var row = async function (page, id) { await list(page); return page.$('#m2-list .m2-map[data-key~="' + id + '"]'); };
   var menuOf = async function (page, id) {
     var x = await row(page, id); if (!x) return ['(no row)'];
     await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await idle(page, 300);
@@ -110,16 +110,16 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
     for (var i = 0; i < bs.length; i++) if ((await bs[i].textContent()).trim() === item) { await bs[i].click(); return true; }
     await page.keyboard.press('Escape'); return false;
   };
-  var tags0 = function (page, id) { return page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-draft', function (l) { return l.map(function (x) { return x.textContent.trim(); }).join(' '); }); };
+  var tags0 = function (page, id) { return page.$$eval('#m2-list .m2-map[data-key~="' + id + '"] .m2-draft', function (l) { return l.map(function (x) { return x.textContent.trim(); }).join(' '); }); };
   var tags = tags0, eq = function (t, want) { return t === want; };
-  var count = function (page, id) { return page.$$eval('#m2-list .m2-map', function (l, id) { return l.filter(function (x) { return x.dataset.id === id; }).length; }, id); };
+  var count = function (page, id) { return page.$$eval('#m2-list .m2-map', function (l, id) { return l.filter(function (x) { return x.dataset.stem === id; }).length; }, id); };
   var line = function (k, id) { var x = (D.files['maps/' + (id || ID) + '.md'] || '').match(new RegExp('^' + k + ': "([^"]*)"', 'm')); return x ? x[1] : null; };
   var settle = async function (page) { await idle(page, 5000); };
 
   var bare = function (k, id) { var x = (D.files['maps/' + (id || ID) + '.md'] || '').match(new RegExp('^' + k + ': "?([^"\\r\\n]*)"?$', 'm')); return x ? x[1] : null; };
   var hash = function (page) { return page.evaluate(function () { return location.hash; }); };
   var under = function (page) { return page.evaluate(function () { var p = document.getElementById('m2-mapid'); return p && !p.hidden ? p.textContent : ''; }); };
-  var on = function (page) { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; }); };
+  var on = function (page) { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.stem; }); };
 
   var page = await mk(true);
   await load(page);
@@ -173,7 +173,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   // 6. a visitor
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
   var pn = bare('public');
-  extra = [Object.assign({}, tpl, { id: pn, title: 'Publish test map', topic: 'Publish test map', group: 'Publish test', tag: 'public', published: true, publicAt: bare('published'), editPath: '', mapId: MID })];
+  extra = [Object.assign({}, tpl, { id: pn, stem: pn, title: 'Publish test map', topic: 'Publish test map', group: 'Publish test', tag: 'public', published: true, publicAt: bare('published'), editPath: '', mapId: MID })];
   page = await mk(false);
   await load(page, MID);
   ok('6. #<ID> opens it', (await on(page)) === pn, await on(page));
@@ -201,7 +201,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   ok('8. Default style: the public name not read', (await on(page)) !== pn && (await under(page)) === 'No map named ' + pn + '.', (await on(page)) + ' ' + (await under(page)));
   Q = Q0;
   // 9. a visitor: a map shown without Publish
-  extra = [Object.assign({}, tpl, { id: 'shown-test', title: 'Shown map', topic: 'Shown map', group: 'Publish test', tag: 'public', editPath: '', mapId: SID })];
+  extra = [Object.assign({}, tpl, { id: 'shown-test', stem: 'shown-test', title: 'Shown map', topic: 'Shown map', group: 'Publish test', tag: 'public', editPath: '', mapId: SID })];
   await load(page, SID);
   ok('9. a visitor: #<ID> opens it, the address the ID alone', (await on(page)) === 'shown-test' && (await hash(page)) === '#' + SID, (await on(page)) + ' ' + (await hash(page)));
   ok('9. a visitor: the ID alone under the title', (await under(page)) === 'ID ' + SID + 'Copy', await under(page));

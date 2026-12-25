@@ -49,7 +49,7 @@ var files = args.length ? args : [path.join(data, 'maps', 'test-srebp-celldesign
     await page.goto(base, { waitUntil: 'networkidle' });
     await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' });
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', copy);
-    await page.waitForFunction(function () { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.id || ''); }, null, { polling: 200 });
+    await page.waitForFunction(function () { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.stem || ''); }, null, { polling: 200 });
     await settle(page, 3000);
     await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') !== null; }, null, { polling: 100 });

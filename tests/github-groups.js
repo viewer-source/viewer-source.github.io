@@ -121,7 +121,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
     }
     await wait(2500); return true;
   };
-  var M = function (id) { return '#m2-list .m2-map[data-id="' + id + '"]'; }, G0 = '#m2-list .m2-group:not(.m2-link-group) >> nth=0';   // New folder: on a heading
+  var M = function (id) { return '#m2-list .m2-map[data-key~="' + id + '"]'; }, G0 = '#m2-list .m2-group:not(.m2-link-group) >> nth=0';   // New folder: on a heading
   ok('setup: the GitHub tab with the two groups', (await heads()).join() === ['Private work', 'Other'].join() || ((await heads()).indexOf('Other') >= 0 && (await heads()).indexOf('Private work') >= 0), (await heads()).join());
 
   // 1.
@@ -138,7 +138,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('2. Delete map on Private two', await menu(M('priv-two'), ['Delete map']));
   ok('2. Private work stays, empty', (await heads()).indexOf('Private work') >= 0 && await emptyIn('Private work'), (await heads()).join());
   // 3.
-  await page.click('#m2-list .m2-map[data-id="priv-three"]'); await wait(300);
+  await page.click('#m2-list .m2-map[data-key~="priv-three"]'); await wait(300);
   await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+z'); await wait(3000);
   ok('3. undo: Private two back in Private work', groupOf('priv-two') === 'Private work' && !!(await page.$(M('priv-two'))), files['maps/priv-two.md']);
 

@@ -132,7 +132,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
     }
     await wait(2500); return true;
   };
-  var M = function (id) { return '#m2-list .m2-map[data-id="' + id + '"]'; }, G0 = '#m2-list .m2-group:not(.m2-link-group) >> nth=0';   // New folder: on a heading
+  var M = function (id) { return '#m2-list .m2-map[data-key~="' + id + '"]'; }, G0 = '#m2-list .m2-group:not(.m2-link-group) >> nth=0';   // New folder: on a heading
   var undo = async function () { await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+z'); await wait(3500); };
   var settle = function () { return wait(2500); };
 
@@ -158,14 +158,14 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   // 4.
   await page.click(M('priv-two')); await wait(1500);
   await page.evaluate(function () { location.hash = 'priv-one'; }); await wait(2500);
-  var on4 = await page.$eval('#m2-list .m2-map.m2-on', function (x) { return x.getAttribute('data-id'); }).catch(function () { return null; });
+  var on4 = await page.$eval('#m2-list .m2-map.m2-on', function (x) { return x.getAttribute('data-stem'); }).catch(function () { return null; });
   ok('4. #priv-one does not open Private one', on4 !== 'priv-one', on4);
   var said4 = await page.$eval('#m2-mapid', function (x) { return x.hidden ? '' : x.textContent; }).catch(function () { return ''; });
   ok('4. "No map named priv-one." under the title', said4 === 'No map named priv-one.', said4);
   // 5.
   await page.evaluate(function () { location.hash = ''; }); await page.reload({ waitUntil: 'load' });
   await page.goto(base + '#' + MID, { waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-map', { state: 'attached', timeout: 30000 }); await wait(6000);
-  var on5 = await page.$eval('#m2-list .m2-map.m2-on', function (x) { return x.getAttribute('data-id'); }).catch(function () { return null; });
+  var on5 = await page.$eval('#m2-list .m2-map.m2-on', function (x) { return x.getAttribute('data-stem'); }).catch(function () { return null; });
   ok('5. #<its ID> afresh: Private one', on5 === 'priv-one' && (await page.$eval('#m2-title', function (t) { return t.textContent; })) === 'Renamed one', on5);
   ok('5. the GitHub tab', !!(await page.$('.m2-space-sw button[data-space="mine"][aria-pressed="true"]')));
   // 6.

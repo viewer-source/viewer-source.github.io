@@ -61,7 +61,7 @@ function viewerHunks() {
     await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 1500);
   };
   var hash = function () { return shownId(page); };   // a map of this browser by its list id (its address is its ID)
-  var row = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { var n = x.querySelector('.m2-name'), f = x.querySelector('.m2-fx'); return [n ? n.textContent : '', f ? '.' + f.textContent : '', x.dataset.group]; }).catch(function () { return null; }); };
+  var row = function (id) { return page.$eval('#m2-list .m2-map[data-key~="' + id + '"]', function (x) { var n = x.querySelector('.m2-name'), f = x.querySelector('.m2-fx'); return [n ? n.textContent : '', f ? '.' + f.textContent : '', x.dataset.group]; }).catch(function () { return null; }); };
   var toList = async function () { await page.keyboard.press('Escape'); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800); if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="edit"]').catch(function () {}); await settle(page, 800); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800); } await list(); };
   await page.goto(await mapAddr.url(base + '#test-acly-graphml'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000);
@@ -80,53 +80,53 @@ function viewerHunks() {
   await page.evaluate(function () { var c = document.getElementById('m2-set-formats'); c.checked = true; c.dispatchEvent(new Event('change')); });   // Settings' File extensions (no longer in the list's menu)
 
   // 3. rename refused
-  await menu('#m2-list .m2-map[data-id="' + a2 + '"]', 'Rename map');
+  await menu('#m2-list .m2-map[data-key~="' + a2 + '"]', 'Rename map');
   await page.fill('#m2-list input.m2-map-edit', 'Unnamed map'); await page.keyboard.press('Enter'); await settle(page, 400);
   var red = await page.$eval('#m2-list input.m2-map-edit', function (f) { return f.classList.contains('m2-bad'); }).catch(function () { return false; });
   ok('3. Rename map to a name its group has in its format: the field red', red);
   await page.keyboard.press('Escape'); await settle(page, 500);
   ok('3. the name kept', ((await row(a2)) || [])[0] === 'Unnamed map 2');
-  await menu('#m2-list .m2-map[data-id="' + c + '"]', 'Rename map');   // the same name in another format: taken
+  await menu('#m2-list .m2-map[data-key~="' + c + '"]', 'Rename map');   // the same name in another format: taken
   await page.fill('#m2-list input.m2-map-edit', 'Unnamed map 2'); await page.keyboard.press('Enter'); await settle(page, 800);
   ok('3. the same name in another format: renamed', ((await row(c)) || [])[0] === 'Unnamed map 2');
 
   // 4. move into a group holding the name
   await menu('#m2-list .m2-group[data-group="AsthmaMap"]', 'New SBGN-ML map'); var g1 = await hash(); await toList();
   ok('4. a new map in AsthmaMap: Unnamed map (free there)', ((await row(g1)) || [])[0] === 'Unnamed map' && ((await row(g1)) || [])[2] === 'AsthmaMap', JSON.stringify(await row(g1)));
-  await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-id="' + a + '"]', 'AsthmaMap', 1500);   // Cut, Paste on AsthmaMap's heading
+  await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-key~="' + a + '"]', 'AsthmaMap', 1500);   // Cut, Paste on AsthmaMap's heading
   ok('4. moved into AsthmaMap, where its name was taken: Unnamed map (1)', JSON.stringify(await row(a)) === JSON.stringify(['Unnamed map (1)', '.sbgn', 'AsthmaMap']), JSON.stringify(await row(a)));
 
   // 5. restore and copies
-  await menu('#m2-list .m2-map[data-id="' + g1 + '"]', 'Delete map');
-  await menu('#m2-list .m2-map[data-id="' + a + '"]', 'Rename map');
+  await menu('#m2-list .m2-map[data-key~="' + g1 + '"]', 'Delete map');
+  await menu('#m2-list .m2-map[data-key~="' + a + '"]', 'Rename map');
   await page.fill('#m2-list input.m2-map-edit', 'Unnamed map'); await page.keyboard.press('Enter'); await settle(page, 800);
   ok('5. the name free again once the other is in Deleted', ((await row(a)) || [])[0] === 'Unnamed map');
   if (/shut/.test(await page.$eval('#m2-list .m2-bin', function (h) { return h.className; }))) { await page.click('#m2-list .m2-bin'); await settle(page, 300); }
-  await menu('#m2-list .m2-binned[data-id="' + g1 + '"]', 'Restore');
+  await menu('#m2-list .m2-binned[data-key~="' + g1 + '"]', 'Restore');
   ok('5. Restore where the group has the name in its format: Unnamed map (1)', ((await row(g1)) || [])[0] === 'Unnamed map (1)', JSON.stringify(await row(g1)));
-  await menu('#m2-list .m2-map[data-id="' + a2 + '"]', 'Make a copy'); await page.keyboard.press('Escape'); await settle(page, 500);
-  await menu('#m2-list .m2-map[data-id="' + a2 + '"]', 'Make a copy'); await page.keyboard.press('Escape'); await settle(page, 500);
+  await menu('#m2-list .m2-map[data-key~="' + a2 + '"]', 'Make a copy'); await page.keyboard.press('Escape'); await settle(page, 500);
+  await menu('#m2-list .m2-map[data-key~="' + a2 + '"]', 'Make a copy'); await page.keyboard.press('Escape'); await settle(page, 500);
   var copies = await page.$$eval('#m2-list .m2-map:not(.m2-binned) .m2-name', function (l) { return l.map(function (x) { return x.textContent; }).filter(function (t) { return /^Copy of Unnamed map 2/.test(t); }); });
   ok('5. Make a copy twice: Copy of <name>, Copy of <name> (1)', copies.indexOf('Copy of Unnamed map 2') >= 0 && copies.indexOf('Copy of Unnamed map 2 (1)') >= 0, copies.join(' | '));
 
   // 6. a site map, no token
-  await menu('#m2-list .m2-map[data-id="test-acly-graphml"]', 'Make a copy'); await page.keyboard.press('Escape'); await settle(page, 800);
-  var cp6 = await page.evaluate(function () { var b = Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map')).filter(function (x) { return /^Copy of Acetyl-CoA synthesis/.test(x.querySelector('.m2-name').textContent); })[0]; return b && b.dataset.id; });
-  await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-id="' + cp6 + '"]', 'AsthmaMap', 1500);   // Cut, Paste on AsthmaMap's heading
-  await menu('#m2-list .m2-map[data-id="' + cp6 + '"]', 'Rename map');
+  await menu('#m2-list .m2-map[data-key~="test-acly-graphml"]', 'Make a copy'); await page.keyboard.press('Escape'); await settle(page, 800);
+  var cp6 = await page.evaluate(function () { var b = Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map')).filter(function (x) { return /^Copy of Acetyl-CoA synthesis/.test(x.querySelector('.m2-name').textContent); })[0]; return b && b.dataset.stem; });
+  await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-key~="' + cp6 + '"]', 'AsthmaMap', 1500);   // Cut, Paste on AsthmaMap's heading
+  await menu('#m2-list .m2-map[data-key~="' + cp6 + '"]', 'Rename map');
   await page.fill('#m2-list input.m2-map-edit', 'Acetyl-CoA synthesis'); await page.keyboard.press('Enter'); await settle(page, 800);
   ok('6. a map of the reader\'s named Acetyl-CoA synthesis (GraphML) in AsthmaMap', JSON.stringify(await row(cp6)) === JSON.stringify(['Acetyl-CoA synthesis', '.graphml', 'AsthmaMap']), JSON.stringify(await row(cp6)));
-  await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-id="test-acly-graphml"]', 'AsthmaMap', 1500);   // Cut, Paste on AsthmaMap's heading
+  await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-key~="test-acly-graphml"]', 'AsthmaMap', 1500);   // Cut, Paste on AsthmaMap's heading
   ok('6. the site map moved there without a token: Acetyl-CoA synthesis (1)', JSON.stringify(await row('test-acly-graphml')) === JSON.stringify(['Acetyl-CoA synthesis (1)', '.graphml', 'AsthmaMap']), JSON.stringify(await row('test-acly-graphml')));
   await page.reload({ waitUntil: 'load' }); await settle(page, 4000); await list();
   ok('6. after a reload too', JSON.stringify(await row('test-acly-graphml')) === JSON.stringify(['Acetyl-CoA synthesis (1)', '.graphml', 'AsthmaMap']), JSON.stringify(await row('test-acly-graphml')));
 
   // 7. case
-  await menu('#m2-list .m2-map[data-id="' + cp6 + '"]', 'Rename map');
+  await menu('#m2-list .m2-map[data-key~="' + cp6 + '"]', 'Rename map');
   await page.fill('#m2-list input.m2-map-edit', 'ACETYL-COA SYNTHESIS (1)'); await page.keyboard.press('Enter'); await settle(page, 400);
   ok('7. a name taken in other case: refused', await page.$eval('#m2-list input.m2-map-edit', function (f) { return f.classList.contains('m2-bad'); }).catch(function () { return false; }));
   await page.keyboard.press('Escape'); await settle(page, 400);
-  await menu('#m2-list .m2-map[data-id="' + cp6 + '"]', 'Rename map');
+  await menu('#m2-list .m2-map[data-key~="' + cp6 + '"]', 'Rename map');
   await page.fill('#m2-list input.m2-map-edit', 'acetyl-CoA synthesis'); await page.keyboard.press('Enter'); await settle(page, 800);
   ok('7. its own name in other case: kept as typed', ((await row(cp6)) || [])[0] === 'acetyl-CoA synthesis', JSON.stringify(await row(cp6)));
 

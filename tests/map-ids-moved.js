@@ -121,11 +121,11 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
     }
     await wait(2500); return true;
   };
-  var M = function (id) { return '#m2-list .m2-map[data-id="' + id + '"]'; };
+  var M = function (id) { return '#m2-list .m2-map[data-key~="' + id + '"]'; };
   var shown = async function () {   // [the map shown (its list id), the address, the line under its title]
     return page.evaluate(function () {
       var cur = document.querySelector('#m2-list .m2-map.m2-on, #m2-list .m2-map[aria-current]'), l = document.getElementById('m2-mapid');
-      return [cur ? cur.getAttribute('data-id') : '', location.hash.slice(1), l && !l.hidden ? l.textContent : ''];
+      return [cur ? cur.getAttribute('data-stem') : '', location.hash.slice(1), l && !l.hidden ? l.textContent : ''];
     });
   };
   var open = async function (h) { await page.keyboard.press('Escape'); await page.evaluate(function (h) { location.hash = h; }, h); await wait(2500); return shown(); };

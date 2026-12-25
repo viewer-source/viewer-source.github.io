@@ -79,7 +79,7 @@ async function resolve(page, base, ref) {
   var ctx = page.context(), got = added.get(ctx) || {};
   if (got[ref]) {
     var gone = await page.evaluate(function (id) {   // a list in sight without it (the browser's storage cleared): added again
-      return !!document.querySelector('#m2-list .m2-map') && !document.querySelector('#m2-list .m2-map[data-id="' + id + '"]'); }, got[ref]).catch(function () { return false; });
+      return !!document.querySelector('#m2-list .m2-map') && !document.querySelector('#m2-list .m2-map[data-key~="' + id + '"]'); }, got[ref]).catch(function () { return false; });
     if (!gone) return got[ref];
   }
   var s = await byFile(page, base, require('./forge.js')(dataDir(), TESTSET[ref]));   // a file the editor's test files keep, read there with --forge=

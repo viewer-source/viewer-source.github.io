@@ -74,7 +74,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       var lb = document.getElementById('m2-list'), sp = document.querySelector('#m2-list .m2-spaces button[aria-pressed="true"]');
       return {
         hash: location.hash.slice(1), title: (document.getElementById('m2-title') || {}).textContent || '',
-        on: Array.prototype.map.call(lb.querySelectorAll('.m2-map.m2-on'), function (r) { return r.dataset.id; }),
+        on: Array.prototype.map.call(lb.querySelectorAll('.m2-map.m2-on'), function (r) { return r.dataset.stem; }),
         tests: lb.querySelectorAll('.m2-group[data-group="Tests"], .m2-map[data-group="Tests"], .m2-hid').length,
         tab: sp ? sp.dataset.space : null
       };

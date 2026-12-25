@@ -53,7 +53,7 @@ function isXml(t) { var e = null; try { new DP({ onError: function (l, m) { if (
     var was = await page.evaluate(function () { return location.hash; });
     if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await settle(page, 1200); }
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', f);
-    await page.waitForFunction(function (was) { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.id || '') && location.hash !== was; }, was, { polling: 200 });
+    await page.waitForFunction(function (was) { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.stem || '') && location.hash !== was; }, was, { polling: 200 });
     await settle(page, 1500);
     await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });

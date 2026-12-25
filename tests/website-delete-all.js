@@ -38,7 +38,7 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   };
   var c1 = start(), head = function () { return D.commits[D.commits.length - 1]; };
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
-  var extra = P.map(function (p, i) { return Object.assign({}, tpl, { id: p, title: N[i], topic: N[i], group: G[i], tag: 'public', published: true, publicAt: c1, editPath: '', order: O[i], mapId: undefined }); });   // no short ID: the template's would give the three rows one address
+  var extra = P.map(function (p, i) { return Object.assign({}, tpl, { id: p, stem: p, title: N[i], topic: N[i], group: G[i], tag: 'public', published: true, publicAt: c1, editPath: '', order: O[i], mapId: undefined }); });   // no short ID: the template's would give the three rows one address
   var mk = async function () {
     var ctx = await b.newContext({ viewport: { width: 1500, height: 900 } }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
@@ -86,11 +86,11 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   };
   var page = await mk();
   var load = async function (h) { start(); await page.evaluate(function () { localStorage.removeItem('atlas-bin-pending'); }).catch(function () {}); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await settle(page, 6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
-  var on = function () { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c ? c.dataset.id : ''; }); };
+  var on = function () { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c ? c.dataset.stem : ''; }); };
   var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
   var shown = function () { return page.evaluate(function () { var t = document.getElementById('m2-title'); return t ? t.textContent : ''; }); };
   var editing = function () { return page.evaluate(function () { return !!document.querySelector('.m2-editing'); }); };
-  var rowThere = function (id) { return page.$('#m2-list .m2-map:not(.m2-binned)[data-id="' + id + '"]').then(function (x) { return !!x; }); };
+  var rowThere = function (id) { return page.$('#m2-list .m2-map:not(.m2-binned)[data-key~="' + id + '"]').then(function (x) { return !!x; }); };
   var gone = function (i) { return /deleted: /.test(D.files['maps/' + W[i] + '.md'] || ''); };
   var watch = async function (ms) {   // the state sampled for a while: every sample must hold
     var seen = [];
@@ -98,7 +98,7 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
     return seen.filter(function (s, i) { return seen.indexOf(s) === i; });
   };
   var menuDelete = async function (id) {
-    var x = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); if (!x) return false;
+    var x = await page.$('#m2-list .m2-map[data-key~="' + id + '"]'); if (!x) return false;
     await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300);
     var d = await page.$('.m2-cx[role="menu"] > button:text-is("Delete map")'); if (!d) { await page.keyboard.press('Escape'); return false; }
     await d.click(); return true;

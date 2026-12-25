@@ -113,7 +113,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   };
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var load = async function (page, h) { await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + (h ? '#' + h : '')), { waitUntil: 'load' }); await settle(page, 6000); };   // a full load each time: an address differing by its # alone would not reload the page
-  var row = async function (page, id) { await list(page); return page.$('#m2-list .m2-map[data-id="' + id + '"]'); };
+  var row = async function (page, id) { await list(page); return page.$('#m2-list .m2-map[data-key~="' + id + '"]'); };
   var menuOf = async function (page, id) {
     var x = await row(page, id); if (!x) return ['(no row)'];
     await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300);
@@ -132,23 +132,23 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var on = function (page) { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; }); };
   var exts = function (page) { return page.$$eval('#m2-list .m2-map', function (l) { return l.filter(function (r) { return !r.querySelector('.m2-fx'); }).length; }); };   // rows without their extension
   var marks = function (page) { return page.$$eval('#m2-list .m2-map .m2-draft', function (l) { return l.length; }); };
-  var dot = function (page, id) { return page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-draft', function (l) { return l.length; }); };
+  var dot = function (page, id) { return page.$$eval('#m2-list .m2-map[data-key~="' + id + '"] .m2-draft', function (l) { return l.length; }); };
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
   sbTpl = idx.filter(function (x) { return /\.sbgn$/.test(((x.downloads || [])[0] || {}).url || '') && x.publicAt; })[0];
   if (sbTpl) {
     sbText = await (await fetch(new URL(sbTpl.downloads[0].url, base).href)).text();
     D.files['maps/' + ID4 + '.sbgn'] = sbText; D.files['maps/' + ID4 + '.md'] = page0('Space test SBGN', 'public: "' + PN4 + '"\npublished: "' + head() + '"\n'); commit('sbgn');
   }
-  extra = [Object.assign({}, tpl, { id: PN, title: 'Space test map', topic: 'Space test map', group: 'Space test', tag: 'public', published: true, publicAt: c0, editPath: '', order: 1, mapId: '' }),
-    Object.assign({}, tpl, { id: ID3, title: 'Space test same', topic: 'Space test same', group: 'Space test', tag: 'public', published: true, publicAt: c0, editPath: '', order: 2, mapId: '' })];
-  if (sbTpl) extra.push(Object.assign({}, sbTpl, { id: PN4, title: 'Space test SBGN', topic: 'Space test SBGN', group: 'Space test', tag: 'public', published: true, publicAt: head(), editPath: '', order: 3, mapId: '' }));   // no short ID of its own: the copied one would open the map it was copied from
+  extra = [Object.assign({}, tpl, { id: PN, stem: PN, title: 'Space test map', topic: 'Space test map', group: 'Space test', tag: 'public', published: true, publicAt: c0, editPath: '', order: 1, mapId: '' }),
+    Object.assign({}, tpl, { id: ID3, stem: ID3, title: 'Space test same', topic: 'Space test same', group: 'Space test', tag: 'public', published: true, publicAt: c0, editPath: '', order: 2, mapId: '' })];
+  if (sbTpl) extra.push(Object.assign({}, sbTpl, { id: PN4, stem: PN4, title: 'Space test SBGN', topic: 'Space test SBGN', group: 'Space test', tag: 'public', published: true, publicAt: head(), editPath: '', order: 3, mapId: '' }));   // no short ID of its own: the copied one would open the map it was copied from
 
   // 1. a visitor
   var page = await mk(false);
   await load(page);
   ok('1. a visitor: no switch', (await sw(page)) === '', await sw(page));
   ok('1. a visitor: the public version listed', (await count(page, PN)) === 1);
-  var tip1 = await page.$eval('#m2-list .m2-map[data-id="' + PN + '"]', function (x) { return x.getAttribute('data-tip') || ''; }).catch(function () { return ''; });
+  var tip1 = await page.$eval('#m2-list .m2-map[data-key~="' + PN + '"]', function (x) { return x.getAttribute('data-tip') || ''; }).catch(function () { return ''; });
   ok('1. a visitor: no rename on it', !/Double-click to rename/.test(tip1), tip1);
   await page.context().close();
 
@@ -316,12 +316,12 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await page.evaluate(function () { sessionStorage.removeItem('atlas-site-held'); });
   // 17. a Website row renamed: ID3 (published at a commit, under its own ID) by a click on it shown
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control', NEW3 = 'Space test same renamed', front3 = function () { return D.files['maps/' + ID3 + '.md']; };
-  var name = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-name', function (x) { return x.textContent; }).catch(function () { return '(no row)'; }); };
+  var name = function (id) { return page.$eval('#m2-list .m2-map[data-key~="' + id + '"] .m2-name', function (x) { return x.textContent; }).catch(function () { return '(no row)'; }); };
   await load(page, ID3 + '@site');
-  tip17 = await page.$eval('#m2-list .m2-map[data-id="' + ID3 + '@site"]', function (x) { return x.getAttribute('data-tip') || ''; });
+  tip17 = await page.$eval('#m2-list .m2-map[data-key~="' + ID3 + '@site"]', function (x) { return x.getAttribute('data-tip') || ''; });
   ok('17. the Website row\'s hover tells no gesture', !/click/i.test(tip17), tip17);
   var w0 = puts.length;
-  var nm17 = '#m2-list .m2-map[data-id="' + ID3 + '@site"] .m2-name';   // the map shown: Rename map on its menu (renaming by the menu only)
+  var nm17 = '#m2-list .m2-map[data-key~="' + ID3 + '@site"] .m2-name';   // the map shown: Rename map on its menu (renaming by the menu only)
   await page.click(nm17, { button: 'right' }); await settle(page, 300);
   await page.click('.m2-cx button:text-is("Rename map")'); await settle(page, 800);
   var field = await page.$eval('#m2-list input.m2-map-edit', function (f) { return f.value; }).catch(function () { return null; });
@@ -378,28 +378,28 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('18. Cmd+Z: the copy in Deleted (off the website), its row gone', /deleted: /.test(cfront()) && !(await rowOf('Copy of ' + NAME1)), cfront() + ' | ' + JSON.stringify(await rowOf('Copy of ' + NAME1)));
   // Cut, then Paste on a Website group's heading
   await load(page, PN); await list(page);
-  var cut18 = await clip.cut(page, '#m2-list .m2-map[data-id="' + PN + '"]');
+  var cut18 = await clip.cut(page, '#m2-list .m2-map[data-key~="' + PN + '"]');
   var paste18 = cut18 === true && await clip.paste(page, 'SBGN samples - Website examples', 300);
   ok('18. Cut on the Website row, Paste on a Website group\'s heading', cut18 === true && paste18 === true, cut18 + ' ' + paste18);
   await settle(page, 6000);
-  var g18 = await page.$eval('#m2-list .m2-map[data-id="' + PN + '"]', function (x) { return x.getAttribute('data-group'); }).catch(function () { return '(no row)'; });
+  var g18 = await page.$eval('#m2-list .m2-map[data-key~="' + PN + '"]', function (x) { return x.getAttribute('data-group'); }).catch(function () { return '(no row)'; });
   ok('18. moved: its page in the new group, following its map, the row there at once', /group: "SBGN samples - Website examples"/.test(front1()) && /published: "live"/.test(front1()) && g18 === 'SBGN samples - Website examples', front1() + ' | ' + g18);
   await page.mouse.click(700, 450); await page.keyboard.press(mod + '+z'); await settle(page, 6000);
-  g18 = await page.$eval('#m2-list .m2-map[data-id="' + PN + '"]', function (x) { return x.getAttribute('data-group'); }).catch(function () { return '(no row)'; });
+  g18 = await page.$eval('#m2-list .m2-map[data-key~="' + PN + '"]', function (x) { return x.getAttribute('data-group'); }).catch(function () { return '(no row)'; });
   ok('18. Cmd+Z: back in its group, page and row', /group: "Space test"/.test(front1()) && g18 === 'Space test', front1() + ' | ' + g18);
   // Delete map
   await load(page, PN);
   ok('18. Delete map', await pick(page, PN, 'Delete map'));
   await settle(page, 6000);
-  ok('18. deleted: its working map in Deleted (off the website once built), its Website row gone, still in Website', /deleted: /.test(front1()) && !(await page.$('#m2-list .m2-map:not(.m2-binned)[data-id="' + PN + '"]')) && (await sw(page)) === 'Website* GitHub', front1() + ' | ' + (await sw(page)));
+  ok('18. deleted: its working map in Deleted (off the website once built), its Website row gone, still in Website', /deleted: /.test(front1()) && !(await page.$('#m2-list .m2-map:not(.m2-binned)[data-key~="' + PN + '"]')) && (await sw(page)) === 'Website* GitHub', front1() + ' | ' + (await sw(page)));
   await page.mouse.click(700, 450); await page.keyboard.press(mod + '+z'); await settle(page, 6000);
-  ok('18. Cmd+Z: the map back, its row too', !/deleted: /.test(front1()) && !!(await page.$('#m2-list .m2-map:not(.m2-binned)[data-id="' + PN + '"]')), front1());
+  ok('18. Cmd+Z: the map back, its row too', !/deleted: /.test(front1()) && !!(await page.$('#m2-list .m2-map:not(.m2-binned)[data-key~="' + PN + '"]')), front1());
   // Cmd+Delete on the Website row shown, as its Delete map
   await load(page, PN); await list(page);
   await page.mouse.click(700, 450); await page.keyboard.press(mod + '+Backspace'); await settle(page, 6000);
-  ok('18. ' + (mod === 'Meta' ? 'Cmd' : 'Ctrl') + '+Delete on the Website row shown: its map in Deleted, the row gone', /deleted: /.test(front1()) && !(await page.$('#m2-list .m2-map:not(.m2-binned)[data-id="' + PN + '"]')), front1());
+  ok('18. ' + (mod === 'Meta' ? 'Cmd' : 'Ctrl') + '+Delete on the Website row shown: its map in Deleted, the row gone', /deleted: /.test(front1()) && !(await page.$('#m2-list .m2-map:not(.m2-binned)[data-key~="' + PN + '"]')), front1());
   await page.keyboard.press(mod + '+z'); await settle(page, 6000);
-  ok('18. Cmd+Z: back again', !/deleted: /.test(front1()) && !!(await page.$('#m2-list .m2-map:not(.m2-binned)[data-id="' + PN + '"]')), front1());
+  ok('18. Cmd+Z: back again', !/deleted: /.test(front1()) && !!(await page.$('#m2-list .m2-map:not(.m2-binned)[data-key~="' + PN + '"]')), front1());
   ok('18. nothing written to the site repository', !S.writes, S.writes);
 
   // 20. the website window (book/website-editing.md, A window each time)
@@ -443,9 +443,9 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('16. one private map: GitHub chosen', (await sw(p16)) === 'Website GitHub*' && (await count(p16, ID2)) === 1, await sw(p16));
   var r16 = await row(p16, ID2); await r16.click({ button: 'right' }); await settle(p16, 300);
   await p16.click('.m2-cx[role="menu"] > button:text-is("Delete map")'); await settle(p16, 3000);
-  ok('16. its only map deleted: the tabs stay, GitHub chosen, Deleted (1) in sight', (await sw(p16)) === 'Website GitHub*' && /^Deleted \(1\)/.test(await bin16()) && !(await p16.$('#m2-list .m2-map:not(.m2-binned)[data-id="' + ID2 + '"]')), (await sw(p16)) + ' | ' + await bin16());
+  ok('16. its only map deleted: the tabs stay, GitHub chosen, Deleted (1) in sight', (await sw(p16)) === 'Website GitHub*' && /^Deleted \(1\)/.test(await bin16()) && !(await p16.$('#m2-list .m2-map:not(.m2-binned)[data-key~="' + ID2 + '"]')), (await sw(p16)) + ' | ' + await bin16());
   await p16.keyboard.press(mod16 + '+z'); await settle(p16, 3000);
-  ok('16. Cmd+Z: the map back in sight, GitHub still chosen', (await sw(p16)) === 'Website GitHub*' && !!(await p16.$('#m2-list .m2-map:not(.m2-binned)[data-id="' + ID2 + '"]')), await sw(p16));
+  ok('16. Cmd+Z: the map back in sight, GitHub still chosen', (await sw(p16)) === 'Website GitHub*' && !!(await p16.$('#m2-list .m2-map:not(.m2-binned)[data-key~="' + ID2 + '"]')), await sw(p16));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');

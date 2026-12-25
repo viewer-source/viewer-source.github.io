@@ -81,8 +81,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await page.goto(await mapAddr.url(base + Q + '#' + MAP), { waitUntil: 'load' });
   await page.waitForSelector('#m2-list .m2-map', { timeout: 30000 }); await settle(page, 3000);
   ok('one list, no tabs', !(await page.$('.m2-space-sw')));
-  var groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (e) { return e.getAttribute('data-group') || ''; }).catch(function () { return null; }); };
-  var lit = await page.$eval('#m2-list .m2-map.m2-on', function (e) { return e.dataset.id; }).catch(function () { return null; });
+  var groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-key~="' + id + '"]', function (e) { return e.getAttribute('data-group') || ''; }).catch(function () { return null; }); };
+  var lit = await page.$eval('#m2-list .m2-map.m2-on', function (e) { return e.dataset.stem; }).catch(function () { return null; });
   var F = lit && await groupOf(lit);
   ok('the map shown lit, in a folder', !!F, String(lit) + ' ' + F);
   if (!F) { await b.close(); console.log('1 wrong'); process.exit(1); }
@@ -97,12 +97,12 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); }); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-map'); await settle(page, 8000);
   var md = Object.keys(files).filter(function (p) { return /^maps\/sent-map.*\.md$/.test(p); })[0];
   ok('on GitHub, its page', !!md, Object.keys(files).join(' '));
-  var MAP = await page.$$eval('#m2-list .m2-map', function (es) { var e = es.filter(function (e) { return /^Sent map/.test(e.textContent.trim()); })[0]; return e ? e.dataset.id : null; }).catch(function () { return null; });
+  var MAP = await page.$$eval('#m2-list .m2-map', function (es) { var e = es.filter(function (e) { return /^Sent map/.test(e.textContent.trim()); })[0]; return e ? e.dataset.stem : null; }).catch(function () { return null; });
   ok('its row at the top', !!MAP && (await groupOf(MAP)) === '', String(MAP) + ' [' + (MAP && await groupOf(MAP)) + ']');
   if (!md || !MAP) { await b.close(); console.log('wrong'); process.exit(1); }
   var pageGroup = function () { var g = (files[md] || '').match(/^group:\s*(.*)$/m); return g ? JSON.parse(g[1]) : ''; };
   // 2. dragged onto the folder's heading
-  var row = await page.$('#m2-list .m2-map[data-id="' + MAP + '"]'); await row.scrollIntoViewIfNeeded();
+  var row = await page.$('#m2-list .m2-map[data-key~="' + MAP + '"]'); await row.scrollIntoViewIfNeeded();
   var rb = await (await row.$('.m2-name')).boundingBox(), x = rb.x + 10;
   await page.mouse.move(x, rb.y + rb.height / 2); await page.mouse.down();
   await page.mouse.move(x, rb.y + rb.height / 2 + 8, { steps: 3 });

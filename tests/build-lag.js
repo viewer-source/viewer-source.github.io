@@ -91,24 +91,24 @@ function viewerHunks() {
   await page.route('**/index.json*', async function (route) {
     var res = await route.fetch(), list = JSON.parse(await res.text());
     list.forEach(function (m) { m.deleted = ''; if (m.id === SID) Object.assign(m, built); });
-    if (!list.some(function (m) { return m.id === SID; })) { var g = list.filter(function (m) { return /graphml$/.test(m.id); })[0]; list.push(Object.assign({}, g, { id: SID, title: 'Copy of Glycolysis', topic: 'Copy of Glycolysis', example: false }, built)); }
+    if (!list.some(function (m) { return m.id === SID; })) { var g = list.filter(function (m) { return /graphml$/.test(m.id); })[0]; list.push(Object.assign({}, g, { id: SID, stem: SID, title: 'Copy of Glycolysis', topic: 'Copy of Glycolysis', example: false }, built)); }
     served = list;
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
   });
-  var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
+  var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.stem; }); }); };
   // Deleted is under the GitHub tab (the owner connected has the Website and GitHub tabs): read there, then back to Website
   var tab = async function (s) { var t = await page.$('button[data-space="' + s + '"][aria-pressed="false"]'); if (t) { await t.click(); await settle(page, 500); } };
   var binned = async function () {
     await tab('mine');
     var h = await page.$('#m2-list .m2-bin.m2-shut'); if (h) { await h.click(); await settle(page, 300); }
-    var l = await page.$$eval('#m2-list .m2-binned', function (l) { return l.map(function (x) { return x.dataset.id; }); });
+    var l = await page.$$eval('#m2-list .m2-binned', function (l) { return l.map(function (x) { return x.dataset.stem; }); });
     await tab('site'); return l;
   };
-  var groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { return x.dataset.group; }).catch(function () { return null; }); };
+  var groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-key~="' + id + '"]', function (x) { return x.dataset.group; }).catch(function () { return null; }); };
   var sent = function () { return page.evaluate(function () { return localStorage.getItem('atlas-page-sent:' + location.pathname); }); };
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 2000); };
-  var moveTo = async function (g) { await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-id="' + SID + '"]', g); };   // Cut, then Paste on the group's heading
+  var moveTo = async function (g) { await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-key~="' + SID + '"]', g); };   // Cut, then Paste on the group's heading
   var load = async function () { await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000); await list(); };
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -116,7 +116,7 @@ function viewerHunks() {
   await load();
   var b0 = Object.assign({}, built);
   // 1.
-  await menu('#m2-list .m2-map[data-id="' + SID + '"]', 'Delete map');
+  await menu('#m2-list .m2-map[data-key~="' + SID + '"]', 'Delete map');
   var b1 = snap();
   ok('1. deleted: its page has deleted:', !!b1.deleted && (await binned()).indexOf(SID) >= 0);
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await settle(page, 500);
@@ -135,7 +135,7 @@ function viewerHunks() {
   ok('2. a folder of the site to move to', !!TO, TO);
   await moveTo('Tests');
   var b3 = snap();
-  var gl = await page.$$eval('#m2-list .m2-map[data-group="Tests"]', function (l) { return l.map(function (x) { return x.dataset.id; }); });
+  var gl = await page.$$eval('#m2-list .m2-map[data-group="Tests"]', function (l) { return l.map(function (x) { return x.dataset.stem; }); });
   ok('3. Paste: first in the group', gl[0] === SID, gl.slice(0, 3).join());
   var o3 = +files['maps/' + SID + '.md'].match(/^order: (-?\d+)$/m)[1];
   var min3 = Math.min.apply(null, served.filter(function (m) { return m.group === 'Tests' && m.id !== SID; }).map(function (m) { return m.order || 0; }));
@@ -160,7 +160,7 @@ function viewerHunks() {
   built = b6; await load();
   ok('5. the undo\'s build: in the second folder, nothing held', (await groupOf(SID)) === TO && !(await sent()), await sent());
   // 4.
-  await menu('#m2-list .m2-map[data-id="' + SID + '"]', 'Make a copy'); await settle(page, 1500);
+  await menu('#m2-list .m2-map[data-key~="' + SID + '"]', 'Make a copy'); await settle(page, 1500);
   ok('4. Make a copy: no name field open', !(await page.$('#m2-list input')));
   ok('no script errors', !errs.length, errs.join(' | '));
   await b.close();

@@ -61,10 +61,10 @@ var FILES = { 'Own A.sbgn': sbgn('Protein A'), 'Inside/Own B.sbgn': sbgn('Protei
   var idOf = {}; Object.keys(FILES).forEach(function (f) { var e = byFile(rec, f); idOf[f] = e && e.id; });
   var rA = rs.filter(function (r) { return r.mapId === idOf['Own A.sbgn']; })[0];
   // 2. shown
-  await list(); await page.click('#m2-list .m2-map[data-id="' + (rA && rA.id) + '"]'); await settle(page, 1500);
+  await list(); await page.click('#m2-list .m2-map[data-key~="' + (rA && rA.id) + '"]'); await settle(page, 1500);
   ok('2. a map shown: its address #<ID>', (await hash()) === idOf['Own A.sbgn'], await hash());
   // 3. renamed in the editor
-  await menu('#m2-list .m2-map[data-id="' + (rA && rA.id) + '"]', 'Rename map');
+  await menu('#m2-list .m2-map[data-key~="' + (rA && rA.id) + '"]', 'Rename map');
   await page.fill('#m2-list input.m2-map-edit', 'Renamed here'); await page.keyboard.press('Enter'); await settle(page, 2500);
   var rA2 = (await recs()).filter(function (r) { return r.id === (rA && rA.id); })[0], rec3 = await recRead();
   var withA = ((rec3 && rec3.maps) || []).filter(function (e) { return e.id === idOf['Own A.sbgn']; });

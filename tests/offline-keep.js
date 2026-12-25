@@ -54,7 +54,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   if (await page.$eval(heading, function (h) { return h.classList.contains('m2-shut'); }).catch(function () { return false; })) { await page.click(heading); await wait(500); }
 
   // A one map
-  var m1 = groups[other][0], row = '#m2-list .m2-map[data-id="' + m1.id + '"]';
+  var m1 = groups[other][0], row = '#m2-list .m2-map[data-key~="' + m1.id + '"]';
   var it = offItem(await menu(row));
   ok('A a map of a group not opened: Keep for offline (<size>)', it.length === 1 && /^Keep for offline \(\d+(\.\d)? (KB|MB)\)$/.test(it[0]), it.join(' | '));
   var dls = await menu(row);

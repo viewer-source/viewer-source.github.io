@@ -50,9 +50,9 @@ function viewerHunks() {   // the working tree's changes to the viewer, laid ove
     return l;
   };
   var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 2500); };
-  var row = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { return [x.querySelector('.m2-name').textContent, x.dataset.group || '', getComputedStyle(x).opacity]; }).catch(function () { return null; }); };
+  var row = function (id) { return page.$eval('#m2-list .m2-map[data-key~="' + id + '"]', function (x) { return [x.querySelector('.m2-name').textContent, x.dataset.group || '', getComputedStyle(x).opacity]; }).catch(function () { return null; }); };
   var head = function (g) { return '#m2-list .m2-group[data-group="' + g + '"]'; };
-  var named = function (n, g) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, a) { return l.filter(function (x) { return x.querySelector('.m2-name').textContent === a[0] && (x.dataset.group || '') === a[1]; }).map(function (x) { return x.dataset.id; }); }, [n, g]); };
+  var named = function (n, g) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, a) { return l.filter(function (x) { return x.querySelector('.m2-name').textContent === a[0] && (x.dataset.group || '') === a[1]; }).map(function (x) { return x.dataset.stem; }); }, [n, g]); };
   var key = async function (k) { await page.keyboard.press(MOD + '+' + k); await settle(page, 2500); };
   var A = 'test-acly-graphml';
   await page.goto(await mapAddr.url(base + '#' + A), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000); await list();
@@ -60,12 +60,12 @@ function viewerHunks() {   // the working tree's changes to the viewer, laid ove
   var gB = await page.$$eval('#m2-list .m2-group:not(.m2-link-group)', function (l, a) { var x = l.find(function (h) { return h.dataset.group && h.dataset.group !== a && h.dataset.group.indexOf('/') < 0; }); return x ? x.dataset.group : ''; }, gA);
   ok('0. the map in a group, another group to paste into', !!gA && !!gB, gA + ' / ' + gB);
   // 1
-  var M = await menuOf('#m2-list .m2-map[data-id="' + A + '"]');
+  var M = await menuOf('#m2-list .m2-map[data-key~="' + A + '"]');
   var at = function (p) { return M.findIndex(function (x) { return x.indexOf(p) === 0; }); };
   ok('1. Cut and Copy with their keys, then Make a copy', at('Cut [') >= 0 && at('Copy [') === at('Cut [') + 1 && at('Make a copy') > at('Copy ['), M.join(' / '));
   ok('1. no Move to, no Paste yet', at('Move to') < 0 && at('Paste') < 0, M.join(' / '));
   // 2
-  await menu('#m2-list .m2-map[data-id="' + A + '"]', 'Cut');
+  await menu('#m2-list .m2-map[data-key~="' + A + '"]', 'Cut');
   ok('2. the cut row greyed', +((await row(A)) || [])[2] < 0.9, JSON.stringify(await row(A)));
   var H = await menuOf(head(gB));
   ok('2. Paste map on the other heading', H.some(function (x) { return /^Paste map \[/.test(x); }), H.join(' / '));
@@ -74,11 +74,11 @@ function viewerHunks() {   // the working tree's changes to the viewer, laid ove
   ok('2. pasted: the map in the other group', r2 && r2[1] === gB, JSON.stringify(r2));
   ok('2. no longer greyed', r2 && +r2[2] > 0.9, JSON.stringify(r2));
   // 3
-  await page.click('#m2-list .m2-map[data-id="' + A + '"] .m2-name'); await settle(page, 1500);
+  await page.click('#m2-list .m2-map[data-key~="' + A + '"] .m2-name'); await settle(page, 1500);
   await key('z');
   ok('3. Cmd+Z: back in its group', ((await row(A)) || [])[1] === gA, JSON.stringify(await row(A)));
   // 4
-  await page.click('#m2-list .m2-map[data-id="' + A + '"] .m2-name'); await settle(page, 1500);
+  await page.click('#m2-list .m2-map[data-key~="' + A + '"] .m2-name'); await settle(page, 1500);
   await key('c');
   await menu(head(gB), 'Paste map'); await settle(page, 2000);
   var cps = await named(name, gB);
@@ -87,15 +87,15 @@ function viewerHunks() {   // the working tree's changes to the viewer, laid ove
   var H4 = await menuOf(head(gB));
   ok('4. Paste map offered again', H4.some(function (x) { return /^Paste map \[/.test(x) && !/grey/.test(x); }), H4.join(' / '));
   // 5
-  var B1 = await page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { var x = l.find(function (r) { return (r.dataset.group || '') === g; }); return x && x.dataset.id; }, gB);
-  await page.click('#m2-list .m2-map[data-id="' + A + '"] .m2-name'); await settle(page, 1500);
+  var B1 = await page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { var x = l.find(function (r) { return (r.dataset.group || '') === g; }); return x && x.dataset.stem; }, gB);
+  await page.click('#m2-list .m2-map[data-key~="' + A + '"] .m2-name'); await settle(page, 1500);
   await key('x');
   ok('5. Cmd+X: the row greyed', +((await row(A)) || [])[2] < 0.9, JSON.stringify(await row(A)));
-  await page.click('#m2-list .m2-map[data-id="' + B1 + '"] .m2-name'); await settle(page, 1500);
+  await page.click('#m2-list .m2-map[data-key~="' + B1 + '"] .m2-name'); await settle(page, 1500);
   await key('v');
   ok('5. Cmd+V with a map of the other group shown: moved there', ((await row(A)) || [])[1] === gB, JSON.stringify(await row(A)));
   // 6
-  await page.click('#m2-list .m2-map[data-id="' + A + '"]', { button: 'right' }); await settle(page, 300);
+  await page.click('#m2-list .m2-map[data-key~="' + A + '"]', { button: 'right' }); await settle(page, 300);
   var hasAdd = await page.$('.m2-cx button:text-is("New folder")'); await page.keyboard.press('Escape');
   await page.click(head(gB), { button: 'right' }); await settle(page, 300);
   var addB = await page.$('.m2-cx button:text-is("New folder")');

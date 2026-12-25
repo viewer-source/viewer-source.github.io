@@ -43,20 +43,20 @@ function viewerHunks() {
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 1500); };
   var hash = async function () { return decodeURIComponent(await shownId(page)).replace(/^[a-z0-9]+\//, ''); };   // a map of this browser by its list id (its address is its ID)
-  var lit = function () { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c ? c.dataset.id + (c.classList.contains('m2-binned') ? ' binned' : '') : ''; }); };
+  var lit = function () { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c ? c.dataset.stem + (c.classList.contains('m2-binned') ? ' binned' : '') : ''; }); };
   var head = function () { return page.$eval('#m2-list .m2-bin', function (h) { return h.textContent + (h.classList.contains('m2-shut') ? ' shut' : ' open'); }).catch(function () { return ''; }); };
   var shut = function () { return page.$$eval('#m2-list .m2-group:not(.m2-bin)', function (l) { return l.map(function (h) { return h.dataset.group + (h.classList.contains('m2-shut') ? ':shut' : ':open'); }).join('|'); }); };
-  var rowsOf = function (g) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (b) { return (b.getAttribute('data-group') || '') === g; }).map(function (b) { return b.dataset.id; }); }, g); };
-  var groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (b) { return b.getAttribute('data-group') || ''; }); };
+  var rowsOf = function (g) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (b) { return (b.getAttribute('data-group') || '') === g; }).map(function (b) { return b.dataset.stem; }); }, g); };
+  var groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-key~="' + id + '"]', function (b) { return b.getAttribute('data-group') || ''; }); };
   var fold = async function (g) { await page.$eval('#m2-list .m2-group[data-group="' + g + '"] .m2-gx', function (a) { a.click(); }); await settle(page, 500); };
-  var choose = async function (id) { if (!(await page.$('#m2-list .m2-map.m2-on[data-id="' + id + '"]'))) await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await settle(page, 1500); };   // a click on the map already shown would open its name field
+  var choose = async function (id) { if (!(await page.$('#m2-list .m2-map.m2-on[data-key~="' + id + '"]'))) await page.click('#m2-list .m2-map[data-key~="' + id + '"]'); await settle(page, 1500); };   // a click on the map already shown would open its name field
   var made = async function () { await page.keyboard.press('Escape'); await settle(page, 300); if (await page.$('.m2-editing')) { await page.keyboard.press('e'); await settle(page, 1500); } await list(); return hash(); };
 
   await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000);
   await list();
 
-  var binRows = function () { return page.$$eval('#m2-list .m2-map.m2-binned', function (l) { return l.map(function (b) { return b.dataset.id; }); }); };
+  var binRows = function () { return page.$$eval('#m2-list .m2-map.m2-binned', function (l) { return l.map(function (b) { return b.dataset.stem; }); }); };
   var openBin = async function () { if (/shut$/.test(await head())) { await page.$eval('#m2-list .m2-bin .m2-gx', function (a) { a.click(); }); await settle(page, 500); } };
   await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); var a = await made();
   await choose(a); await page.keyboard.press(mod + '+Delete'); await settle(page, 2500);
@@ -67,16 +67,16 @@ function viewerHunks() {
   ok('1. both maps in Deleted', bins.indexOf(a) >= 0 && bins.indexOf(c) >= 0, bins.join(','));
   var first = bins.indexOf(a) < bins.indexOf(c) ? a : c, second = first === a ? c : a;
   // 3 first, on the row's menu
-  await page.click('#m2-list .m2-map[data-id="' + first + '"]', { button: 'right' }); await settle(page, 300);
+  await page.click('#m2-list .m2-map[data-key~="' + first + '"]', { button: 'right' }); await settle(page, 300);
   var item = await page.$eval('.m2-cx', function (x) { return Array.prototype.map.call(x.querySelectorAll('button'), function (b) { return b.textContent + ' ' + (b.dataset.key || ''); }).filter(function (t) { return /^Delete forever/.test(t); })[0] || ''; }).catch(function () { return ''; });
   ok('3. Delete forever shows the key', /Delete forever/.test(item) && (mod === 'Meta' ? /\u2318\u232B/ : /Ctrl\+Del/).test(item), JSON.stringify(item));
   await page.keyboard.press('Escape'); await settle(page, 300);
   await choose(first);
   ok('1. the first deleted map shown', (await lit()) === first + ' binned', await lit());
   await page.keyboard.press('Delete'); await settle(page, 2000);   // Delete alone never deletes forever (off a Mac it puts a map in Deleted)
-  ok('4. Delete alone on a deleted map: kept', !!(await page.$('#m2-list .m2-map[data-id="' + first + '"]')), (await binRows()).join(','));
+  ok('4. Delete alone on a deleted map: kept', !!(await page.$('#m2-list .m2-map[data-key~="' + first + '"]')), (await binRows()).join(','));
   await page.keyboard.press(mod + '+Delete'); await settle(page, 2500);
-  ok('1. gone from the list', !(await page.$('#m2-list .m2-map[data-id="' + first + '"]')), (await binRows()).join(','));
+  ok('1. gone from the list', !(await page.$('#m2-list .m2-map[data-key~="' + first + '"]')), (await binRows()).join(','));
   ok('1. the next map in Deleted shown', (await lit()) === second + ' binned' && (await hash()) === second, (await lit()) + ' ' + (await hash()));
   await page.keyboard.press(mod + '+Delete'); await settle(page, 2500);
   bins = await binRows();

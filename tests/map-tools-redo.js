@@ -46,7 +46,7 @@ var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points
     var was = await page.evaluate(function () { return location.hash; });
     if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await idle(page, 1200); }
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', f);
-    await page.waitForFunction(function (was) { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.id || '') && location.hash !== was; }, was, { polling: 200 });
+    await page.waitForFunction(function (was) { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.stem || '') && location.hash !== was; }, was, { polling: 200 });
     await idle(page, 1500); await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
     var vr = await page.evaluate(function () { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
@@ -78,7 +78,7 @@ var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points
     var was2 = await page.evaluate(function () { return location.hash; });
     if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await idle(page, 1200); }
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', gf);
-    await page.waitForFunction(function (was) { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.id || '') && location.hash !== was; }, was2, { polling: 200 });
+    await page.waitForFunction(function (was) { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.stem || '') && location.hash !== was; }, was2, { polling: 200 });
     await idle(page, 1500); await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
     var vr2 = await page.evaluate(function () { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }), spots = [];
@@ -140,7 +140,7 @@ var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points
     var was3 = await page.evaluate(function () { return location.hash; });
     if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await idle(page, 1200); }
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', f3);
-    await page.waitForFunction(function (was) { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.id || '') && location.hash !== was; }, was3, { polling: 200 });
+    await page.waitForFunction(function (was) { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.stem || '') && location.hash !== was; }, was3, { polling: 200 });
     await idle(page, 1500); await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
     var ids = await page.evaluate(function () {   // species at a reaction's ends, seen on screen, a few
@@ -186,7 +186,7 @@ var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points
       var was4 = await page.evaluate(function () { return location.hash; });
       if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await idle(page, 1200); }
       await page.setInputFiles('input[type=file][accept*=".sbgn"]', f4);
-      await page.waitForFunction(function (was) { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.id || '') && location.hash !== was; }, was4, { polling: 200 });
+      await page.waitForFunction(function (was) { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.stem || '') && location.hash !== was; }, was4, { polling: 200 });
       await idle(page, 1500); await page.keyboard.press('e');
       await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
       var vr4 = await page.evaluate(function () { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }), P4 = null;

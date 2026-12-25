@@ -83,7 +83,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   var nudge = async function () { for (var i = 0; i < 3; i++) { await page.keyboard.press('Shift+ArrowRight'); await idle(page, 120); } await idle(page, 500); };
 
   var undoKey = async function (redo) { await page.keyboard.press(redo ? 'Control+Shift+KeyZ' : 'Control+KeyZ'); await idle(page, 1500); };
-  var choose = async function (id) { await page.click('.m2-map[data-id="' + id + '"]'); await idle(page, 500); await waitEdit(); };
+  var choose = async function (id) { await page.click('.m2-map[data-key~="' + id + '"]'); await idle(page, 500); await waitEdit(); };
   var editNode = async function () { await page.keyboard.press('Escape'); await idle(page, 200); await pickNode(); await nudge(); };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-info-side'); });
@@ -147,8 +147,8 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   var l0 = await now(); await editNode(); var l1 = await now();
   await idle(page, 5000);
   await page.click('.m2-ri[data-win="list"]'); await idle(page, 800);
-  await page.click('.m2-map[data-id="' + other + '"]'); await idle(page, 1500);
-  await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.click('.m2-map[data-id="' + id2 + '"]'); await idle(page, 1500);
+  await page.click('.m2-map[data-key~="' + other + '"]'); await idle(page, 1500);
+  await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.click('.m2-map[data-key~="' + id2 + '"]'); await idle(page, 1500);
   await page.click('.m2-ri[data-win="edit"]'); await waitEdit();
   ok('editing again, the change there', (await now()) === l1 && l1 !== l0);
   await undoKey();

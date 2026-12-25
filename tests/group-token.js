@@ -69,7 +69,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   await tab('site');
 
   // 3
-  var row = '#m2-list .m2-map[data-id="test-colour-test"]';
+  var row = '#m2-list .m2-map[data-key~="test-colour-test"]';
   var m3 = await across(row, 'Project');
   await list();
   var g3 = await page.$eval(row, function (x) { return x.dataset.group; }).catch(function () { return null; }), p3 = pages();

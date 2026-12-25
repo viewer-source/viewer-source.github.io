@@ -45,9 +45,9 @@ function viewerHunks() {
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   var menu = function () { return page.$$eval('.m2-cx > button, .m2-cx > a, .m2-cx > .m2-sep, .m2-cx > .m2-cx-sub > button', function (l) { return l.map(function (x) { return x.classList.contains('m2-sep') ? '|' : x.textContent; }); }); };
   // a map not shown: a CellDesigner one
-  var row = '#m2-list .m2-map[data-id$="-celldesigner"]:not(.m2-on):not(.m2-binned) >> nth=0';
+  var row = '#m2-list .m2-map[data-stem$="-celldesigner"]:not(.m2-on):not(.m2-binned) >> nth=0';
   if (!(await page.$(row))) row = '#m2-list .m2-map:not(.m2-on):not(.m2-binned) >> nth=0';
-  var id = await page.$eval(row.split(' >> ')[0], function (r) { return r.dataset.id; });
+  var id = await page.$eval(row.split(' >> ')[0], function (r) { return r.dataset.stem; });
   await page.click(row, { button: 'right' }); await settle(page, 300);
   var m1 = await menu(), dl = m1.filter(function (t) { return /^Download /.test(t) && !/\(CSV\)$/.test(t); }), tail1 = m1.filter(function (t) { return /^Download .*\(CSV\)$|^Open in (Newt|MINERVA)$|^Copy link$/.test(t); }), zip = /^Download (CellDesigner XML|SBGN-ML)$/.test(dl[0]) ? 2 : 0;   // a CellDesigner or SBGN-ML map: its MINERVA zip and COMBINE archive after the three
   ok('1. ' + id + ': three downloads' + (zip ? ', then Download as MINERVA zip and as COMBINE archive' : ''), dl.length === 3 + zip && /^Download (CellDesigner XML|GraphML|SBGN-ML)$/.test(dl[0]) && dl[1] === 'Download PNG' && dl[2] === 'Download SVG' && (!zip || dl[3] === 'Download as MINERVA zip' && dl[4] === 'Download as COMBINE archive'), m1.join(' / '));
@@ -97,8 +97,8 @@ function viewerHunks() {
   await page.keyboard.press(mod6 + '+a'); await settle(page, 300);
   await page.keyboard.press('ArrowRight'); await settle(page, 3000);
   await page.click('.m2-ri[data-win="list"]'); await settle(page, 1500);
-  await page.click('#m2-list .m2-map:not(.m2-binned):not([data-id="test-glycolysis-graphml"]) >> nth=0'); await settle(page, 2000);
-  await page.click('#m2-list .m2-map[data-id="test-glycolysis-graphml"]', { button: 'right' }); await settle(page, 300);
+  await page.click('#m2-list .m2-map:not(.m2-binned):not([data-key~="test-glycolysis-graphml"]) >> nth=0'); await settle(page, 2000);
+  await page.click('#m2-list .m2-map[data-key~="test-glycolysis-graphml"]', { button: 'right' }); await settle(page, 300);
   var w6 = page.waitForEvent('download', { timeout: 20000 }).catch(function () { return null; });
   await page.click('.m2-cx button:text-is("Download GraphML")').catch(function () {});
   var d6 = await w6, p6 = d6 && await d6.path().catch(function () { return null; }), t6 = p6 ? fs.readFileSync(p6, 'utf8') : '';

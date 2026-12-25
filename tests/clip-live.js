@@ -166,7 +166,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
   var id2 = await OM.resolve(page, base, MAP2);
   var go = async function (id) {   // another map in the same page (its address in the list's link), the clipboard kept
     await page.evaluate(function (id) { location.hash = '#' + id; }, await mapAddr.hash(page, id)); await settle(page, 3000);
-    var on = await page.evaluate(function () { var e = document.querySelector('#m2-list .m2-item.m2-on'); return e && e.getAttribute('data-id'); });
+    var on = await page.evaluate(function () { var e = document.querySelector('#m2-list .m2-item.m2-on'); return e && e.getAttribute('data-stem'); });
     if (on !== id) return false;
     await edit(); return true;
   };

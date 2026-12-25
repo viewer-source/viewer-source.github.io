@@ -4,7 +4,7 @@
 // so its heading is in the list. Resolves true when both items were found and chosen, false when one is missing, 'off'
 // when the Paste item is greyed (nothing can go there); the menu is closed in both of these cases.
 //   var clip = require('./lib/clip.js');
-//   await clip.cutPaste(page, '#m2-list .m2-map[data-id="x"]', 'Outer/Mid');
+//   await clip.cutPaste(page, '#m2-list .m2-map[data-key~="x"]', 'Outer/Mid');
 var settle = require('./settle.js');   // waits for the page's pending work, the fixed time its limit
 async function pick(page, label) {   // the open menu's item whose name is label (or starts with label + ' ', e.g. Cut 3 maps)
   var hit = await page.evaluateHandle(function (n) {

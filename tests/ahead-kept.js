@@ -64,8 +64,8 @@ if (!data) { console.log('usage: node tests/ahead-kept.js <clone of the data rep
     if (c && !noCopy) { await page.mouse.click(c[0], c[1]); await settle(page, 400); await page.keyboard.press('Shift+ArrowRight'); await settle(page, 800); }
     await page.evaluate(function () { var st = document.querySelector('#m2-ed-stop'); if (st && !st.hidden) st.click(); }); await settle(page, 1000);   // editing left with a move: its entry kept (keepAhead); the list's icon alone no longer ends editing
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await settle(page, 1500);
-    await page.click('#m2-list .m2-map[data-id="' + other + '"]'); await settle(page, 6000);
-    await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await settle(page, 8000);   // the sweep reads the kept entry ahead
+    await page.click('#m2-list .m2-map[data-key~="' + other + '"]'); await settle(page, 6000);
+    await page.click('#m2-list .m2-map[data-key~="' + id + '"]'); await settle(page, 8000);   // the sweep reads the kept entry ahead
     await page.click('.m2-ri[data-win="edit"]');
     var again = await editing(), st = await M.status(page);
     ok(kind + ': edited again after leaving and coming back', again, again ? '' : st);

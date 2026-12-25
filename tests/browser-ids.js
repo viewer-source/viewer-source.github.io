@@ -81,7 +81,7 @@ function pageHunks() {   // the working tree's changes to atlas-app.html, put in
   var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 2000); };
-  var lit = function () { return page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map.m2-on'); return r ? r.dataset.id : ''; }); };
+  var lit = function () { return page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map.m2-on'); return r ? r.dataset.stem : ''; }); };
   var open = async function (h) { await page.goto(base.split('#')[0] + '#' + h, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 4000); await list(); await settle(page, 500); };
 
   await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 2000);
@@ -92,7 +92,7 @@ function pageHunks() {   // the working tree's changes to atlas-app.html, put in
   ok('1. its address is #<ID>', (await hash()) === (r1 && r1.mapId), await hash());
   var id1 = r1.id, mid1 = r1.mapId;
   // 2. renamed
-  await menu('#m2-list .m2-map[data-id="' + id1 + '"]', 'Rename map');
+  await menu('#m2-list .m2-map[data-key~="' + id1 + '"]', 'Rename map');
   await page.fill('#m2-list input.m2-map-edit', 'Browser ID test'); await page.keyboard.press('Enter'); await settle(page, 1200);
   r1 = await rec(id1);
   ok('2. Rename map: the same ID', r1 && r1.title === 'Browser ID test' && r1.mapId === mid1, JSON.stringify(r1 && [r1.title, r1.mapId]));
@@ -105,7 +105,7 @@ function pageHunks() {   // the working tree's changes to atlas-app.html, put in
   ok('3. Add map from file: an ID of its own', r2 && FORM.test(r2.mapId || '') && r2.mapId !== mid1, JSON.stringify(r2 && [r2.id, r2.mapId]));
   ok('3. the file as it came, no ID written into it', r2 && r2.text === sbgn, r2 && r2.text.slice(0, 200));
   // 4. Make a copy
-  await menu('#m2-list .m2-map[data-id="' + id1 + '"]', 'Make a copy'); await settle(page, 1500);
+  await menu('#m2-list .m2-map[data-key~="' + id1 + '"]', 'Make a copy'); await settle(page, 1500);
   var r3 = (await recs()).filter(function (r) { return r.id !== id1 && r.id !== (r2 && r2.id); })[0];
   ok('4. Make a copy: an ID of its own', r3 && FORM.test(r3.mapId || '') && r3.mapId !== mid1 && r3.mapId !== (r2 && r2.mapId), JSON.stringify(r3 && [r3.id, r3.mapId]));
   // 5. reload, the old address

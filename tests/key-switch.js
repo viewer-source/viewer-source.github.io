@@ -20,17 +20,17 @@ var local = process.argv.indexOf('--local') > 0, base = 'https://viewer-source.g
   var txt = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]'); await settle(page, 2500);
   await page.click('.m2-ri[data-win="edit"]'); await on('test-glycolysis-graphml');
-  await page.click('.m2-map[data-id="test-glycogen-muscle-graphml"]'); await on('test-glycogen-muscle-graphml');
+  await page.click('.m2-map[data-key~="test-glycogen-muscle-graphml"]'); await on('test-glycogen-muscle-graphml');
   var b0 = await txt();
-  await page.click('.m2-map[data-id="test-glycolysis-graphml"]'); await on('test-glycolysis-graphml');
+  await page.click('.m2-map[data-key~="test-glycolysis-graphml"]'); await on('test-glycolysis-graphml');
   var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1350 && r.bottom < 850) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });
   await page.mouse.click(c[0], c[1]); await settle(page, 400);
   var a0 = await txt();
   await page.keyboard.press('Shift+ArrowRight');
-  await page.click('.m2-map[data-id="test-glycogen-muscle-graphml"]');   // at once, before the keys' 150 ms settle
+  await page.click('.m2-map[data-key~="test-glycogen-muscle-graphml"]');   // at once, before the keys' 150 ms settle
   await on('test-glycogen-muscle-graphml'); await settle(page, 1500);
   var b1 = await txt();
-  await page.click('.m2-map[data-id="test-glycolysis-graphml"]'); await on('test-glycolysis-graphml');
+  await page.click('.m2-map[data-key~="test-glycolysis-graphml"]'); await on('test-glycolysis-graphml');
   var a1 = await txt();
   console.log((b1 === b0 ? 'ok    ' : 'WRONG ') + 'the second map untouched by the first map\'s keys');
   console.log((a1 !== a0 ? 'ok    ' : 'WRONG ') + 'the first map keeps its move');

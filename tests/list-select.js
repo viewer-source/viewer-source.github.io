@@ -79,7 +79,7 @@ function viewerHunks() {
   await page.click('.m2-cx button:text-is("Delete 3 maps")'); await settle(page, 1500);
   var bin = await page.$eval('#m2-list .m2-bin', function (h) { return h.textContent; }).catch(function () { return ''; });
   ok('4. Delete 3 maps: in Deleted', /Deleted \(3\)/.test(bin) && !(await page.$(row('sel-b'))), bin);
-  var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
+  var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.stem; }); }); };
   var names = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned) .m2-name', function (l) { return l.map(function (x) { return x.textContent; }).join(','); }); };
   // 8. Cmd with Z: Delete 3 maps undone, the three back; Shift too: deleted again; Z: back
   await page.click(row('sel-a')); await settle(page, 500);
@@ -115,23 +115,23 @@ function viewerHunks() {
   ok('7. Cmd+Z: back in its place', (await ids()).join() === before7.join());
   await page.keyboard.press('Escape'); await settle(page, 300);
   // 10. a site map not selected, dragged by its name onto a map of another group: in that group
-  var site = await page.$$eval('#m2-list .m2-map:not(.m2-binned):not(.m2-mine)', function (l) { return l.map(function (x) { return [x.dataset.id, x.dataset.group]; }); });
+  var site = await page.$$eval('#m2-list .m2-map:not(.m2-binned):not(.m2-mine)', function (l) { return l.map(function (x) { return [x.dataset.stem, x.dataset.group]; }); });
   // the mover not a published copy (setup 2: the site's first groups hold them), which moves only with a token (own.js movable)
   var pub = await page.evaluate(function () { return fetch('index.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (l) { return l.filter(function (m) { return m.published; }).map(function (m) { return m.id; }); }); });
   var g0 = site[0][1], other = site.filter(function (x) { return x[1] && x[1] !== g0 && pub.indexOf(x[0]) < 0; }), mover = other[0];
   // the target: the nearest map above the mover in another group, so both are in the window (the list is longer than it)
   var mi = site.findIndex(function (x) { return x[0] === mover[0]; }), onto = site.slice(0, mi).reverse().filter(function (x) { return x[1] && x[1] !== mover[1]; })[0] || site[1];
-  var src = await page.$('#m2-list .m2-map[data-id="' + mover[0] + '"] .m2-name'); await src.scrollIntoViewIfNeeded();
-  await (await page.$('#m2-list .m2-map[data-id="' + onto[0] + '"]')).scrollIntoViewIfNeeded(); await settle(page, 200);
-  var sb = await src.boundingBox(), tgt = await (await page.$('#m2-list .m2-map[data-id="' + onto[0] + '"]')).boundingBox();
-  if (sb.y + sb.height > 880) { await page.$eval('#m2-list', function (x, d) { x.scrollTop += d; }, Math.round(sb.y - 700)); await settle(page, 200); sb = await src.boundingBox(); tgt = await (await page.$('#m2-list .m2-map[data-id="' + onto[0] + '"]')).boundingBox(); }
+  var src = await page.$('#m2-list .m2-map[data-key~="' + mover[0] + '"] .m2-name'); await src.scrollIntoViewIfNeeded();
+  await (await page.$('#m2-list .m2-map[data-key~="' + onto[0] + '"]')).scrollIntoViewIfNeeded(); await settle(page, 200);
+  var sb = await src.boundingBox(), tgt = await (await page.$('#m2-list .m2-map[data-key~="' + onto[0] + '"]')).boundingBox();
+  if (sb.y + sb.height > 880) { await page.$eval('#m2-list', function (x, d) { x.scrollTop += d; }, Math.round(sb.y - 700)); await settle(page, 200); sb = await src.boundingBox(); tgt = await (await page.$('#m2-list .m2-map[data-key~="' + onto[0] + '"]')).boundingBox(); }
   if (tgt && tgt.y > 0) {
     await page.mouse.move(sb.x + 5, sb.y + sb.height / 2); await page.mouse.down();
     await page.mouse.move(sb.x + 5, tgt.y + tgt.height * 0.3, { steps: 12 }); await page.mouse.up(); await settle(page, 1500);
-    var g10 = await page.$eval('#m2-list .m2-map[data-id="' + mover[0] + '"]', function (x) { return x.dataset.group; });
+    var g10 = await page.$eval('#m2-list .m2-map[data-key~="' + mover[0] + '"]', function (x) { return x.dataset.group; });
     ok('10. a site map dragged by its name into another group', g10 === onto[1], mover[1] + ' -> ' + g10);
     await page.keyboard.press(mod + '+z'); await settle(page, 1500);
-    ok('10. Cmd+Z: back in its group', (await page.$eval('#m2-list .m2-map[data-id="' + mover[0] + '"]', function (x) { return x.dataset.group; })) === mover[1]);
+    ok('10. Cmd+Z: back in its group', (await page.$eval('#m2-list .m2-map[data-key~="' + mover[0] + '"]', function (x) { return x.dataset.group; })) === mover[1]);
   } else ok('10. the two groups in sight together', false);
   // 6. a selected map dragged, no Shift: sel-a below the next map
   await page.click(row('sel-a')); await settle(page, 800);
@@ -141,7 +141,7 @@ function viewerHunks() {
   var line = await page.evaluate(function () { var d = document.querySelector('.m2-drop, .m2-drop-after'); if (!d) return null; var s = getComputedStyle(d, d.classList.contains('m2-drop') ? '::before' : '::after'); return s.height + ' ' + getComputedStyle(d).boxShadow; });
   await page.mouse.up(); await settle(page, 800);
   var after = await ids();
-  var ia = await page.$eval(row('sel-a'), function (x) { return x.dataset.id; });
+  var ia = await page.$eval(row('sel-a'), function (x) { return x.dataset.stem; });
   ok('6. selected, dragged without Shift: moved', after.indexOf(ia) !== before.indexOf(ia) && after.length === before.length, before.slice(0, 3).join() + ' -> ' + after.slice(0, 3).join());
   ok('6. the drop line straight (2px, no shadow)', !!line && Math.abs(parseFloat(line) - 2) < 0.05 && / none$/.test(line), line);
   ok('no script errors', !errs.length, errs.join(' | '));

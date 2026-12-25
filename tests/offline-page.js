@@ -25,7 +25,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
       return caches.open('offline-1:' + scope).then(function (c) { return c.keys(); }).then(function (ks) { return ks.map(function (k) { return new URL(k.url).pathname; }); });
     }, scope);
   };
-  var rows = function () { return page.$$eval('#m2-list .m2-map', function (bs) { return bs.map(function (x) { return { id: x.dataset.id, off: x.classList.contains('m2-off'), tip: x.getAttribute('data-tip') || '' }; }); }); };
+  var rows = function () { return page.$$eval('#m2-list .m2-map', function (bs) { return bs.map(function (x) { return { id: x.dataset.stem, off: x.classList.contains('m2-off'), tip: x.getAttribute('data-tip') || '' }; }); }); };
   var shown = function () { return page.evaluate(function () { var i = document.getElementById('m2-img'); return !!i && i.style.visibility !== 'hidden' && (i.naturalWidth > 0 || i.tagName.toLowerCase() === 'svg'); }); };
 
   // A: the first visit
@@ -89,11 +89,11 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   ok('C the map not kept is grey', g && g.off, gone);
   ok('C its tip says Not available offline', g && /Not available offline/.test(g.tip));
   ok('C the kept map is not grey', r.filter(function (x) { return x.id === 'test-glycolysis-graphml'; }).every(function (x) { return !x.off; }));
-  await page.click('#m2-list .m2-map[data-id="' + gone + '"]');
+  await page.click('#m2-list .m2-map[data-key~="' + gone + '"]');
   await page.waitForSelector('#m2-offnote', { timeout: 8000 }).catch(function () {});
   var note = await page.evaluate(function () { var n = document.getElementById('m2-offnote'); return !!n && /Not available offline/.test(n.textContent); });
   ok('C chosen, the view says Not available offline (or the browser\'s own cache still had the picture)', note || await shown(), note ? 'the note' : 'the picture');
-  await page.click('#m2-list .m2-map[data-id="test-glycolysis-graphml"]');
+  await page.click('#m2-list .m2-map[data-key~="test-glycolysis-graphml"]');
   await wait(1500);
   ok('C the note goes with a kept map', !(await page.$('#m2-offnote')));
 

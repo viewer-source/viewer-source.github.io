@@ -148,7 +148,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
     if (ext) {
       await ext.click(); await idle(page, 500);
       await page.click('.m2-ri[data-win="list"]'); await idle(page, 800);
-      await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await idle(page, 800);
+      await page.click('#m2-list .m2-map[data-key~="' + id + '"]'); await idle(page, 800);
       await key(); ok('Cmd+Z after a list change and a setting: the setting first', (await ls('atlas-format-ext')) === e0 && (await groups()).indexOf('Undo test group') >= 0);
       await key(); await idle(page, 1500); ok('Cmd+Z again: the group undone', (await groups()) === gr0);
     } else ok('Settings offers File extensions', false);

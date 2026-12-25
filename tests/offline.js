@@ -94,7 +94,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   var status = function () { return M.status(page); };
   var edLine = function () { return M.waiting(page); };
   var listLine = function () { return page.$eval('#m2-list > .m2-wait', function (s) { return s.textContent; }).catch(function () { return ''; }); };
-  var cloud = function () { return page.$('#m2-list .m2-map[data-id="' + ID + '"] .m2-cloud').then(function (x) { return !!x; }); };
+  var cloud = function () { return page.$('#m2-list .m2-map[data-key~="' + ID + '"] .m2-cloud').then(function (x) { return !!x; }); };
   var box = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-outbox'); q.onupgradeneeded = function () { q.result.createObjectStore('saves'); }; q.onsuccess = function () { var g = q.result.transaction('saves').objectStore('saves').getAll(); g.onsuccess = function () { var o = {}; g.result.forEach(function (r) { o[r.id] = r; }); q.result.close(); res(o); }; }; q.onerror = function () { res({}); }; }); }); };
   var load = async function () {
     await page.goto(await mapAddr.url(base + '#' + ID), { waitUntil: 'load' }).catch(function () {});
@@ -166,7 +166,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   console.log('# D: the file changed on GitHub while offline');
   var copies = function () { return Object.keys(f).filter(function (p) { return /^maps\/.+\.md$/.test(p) && /other version/.test(f[p]); }); };
   var rename = function (t, add, id) { var i = t.indexOf('<y:NodeLabel', id ? t.indexOf('<node id="' + id + '"') : 0), j = t.indexOf('<', t.indexOf('>', i) + 1); return t.slice(0, j) + add + t.slice(j); };   // a node's label (id's, else the first)
-  await page.click('#m2-list .m2-map[data-id="' + ID + '"]').catch(function () {}); await settle(page, 1500);
+  await page.click('#m2-list .m2-map[data-key~="' + ID + '"]').catch(function () {}); await settle(page, 1500);
   S.net = 'down'; await edit(); await settle(page, 5000);
   var mine = (await box())[ID], KEY = mine && mine.key;
   await reload();   // the page left: the outbox's text is all that holds the reader's move
@@ -176,7 +176,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   ok('D1 changed elsewhere, something else: both joined', !!mine && f[FILE] === mine.text.replace('</graphml>', '<!-- changed elsewhere -->\n</graphml>'));
   ok('D1 silent: no clash said, no copy', !/changed elsewhere/.test(await listLine()) && !copies().length, await listLine());
   ok('D1 nothing waits', !Object.keys(await box()).length);
-  await page.click('#m2-list .m2-map[data-id="' + ID + '"]').catch(function () {}); await settle(page, 1500);
+  await page.click('#m2-list .m2-map[data-key~="' + ID + '"]').catch(function () {}); await settle(page, 1500);
   S.net = 'down'; var nX = await edit1(); await settle(page, 5000);
   var mine2 = (await box())[ID];
   await reload(); await toList();
@@ -202,7 +202,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   };
   ok('D2 the copy in the list', (await otherRows()) === 1);
   ok('D2 no red, no pop-up', !(await status()) && !S.dialogs.filter(function (d) { return !/^beforeunload/.test(d); }).length, (await status()) + ' ' + S.dialogs.join(' | '));
-  await page.click('#m2-list .m2-map[data-id="' + ID + '"]').catch(function () {}); await settle(page, 1500);
+  await page.click('#m2-list .m2-map[data-key~="' + ID + '"]').catch(function () {}); await settle(page, 1500);
   await edit(); await settle(page, 5000);
   ok('D2 the line gone with the next move, which is saved', !(await edLine()) && f[FILE] !== mine2.text, await edLine());
   cp2.forEach(function (p) { delete f[p]; delete f[p.replace(/\.md$/, '.graphml')]; });
@@ -224,7 +224,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   ok('K1 the node both changed: the large edit\'s; the small edit kept as the copy', k1.length === 1 && f[k1[0].replace(/\.md$/, '.graphml')] === small(v0) && f[FILE].indexOf('(small edit)') < 0, k1.join(','));
   k1.forEach(function (p) { delete f[p]; delete f[p.replace(/\.md$/, '.graphml')]; });
   // order 2: the large edit saved here first; the small one, waiting on another machine (a second browser), sent after
-  await page.click('#m2-list .m2-map[data-id="' + ID + '"]').catch(function () {}); await settle(page, 1500);
+  await page.click('#m2-list .m2-map[data-key~="' + ID + '"]').catch(function () {}); await settle(page, 1500);
   var w0 = f[FILE];
   await edit(); nK = await edit1(); await settle(page, 5000);
   var big = f[FILE];
@@ -245,7 +245,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   await ctx2.close();
 
   console.log('# E: the token refused');
-  await page.click('#m2-list .m2-map[data-id="' + ID + '"]').catch(function () {}); await settle(page, 1500);
+  await page.click('#m2-list .m2-map[data-key~="' + ID + '"]').catch(function () {}); await settle(page, 1500);
   await edit(); await settle(page, 5000);   // editing started while GitHub answers
   S.net = 'refused'; var p0 = f[FILE];
   await edit(); await settle(page, 5000);
@@ -257,7 +257,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   console.log('# F: reloaded with GitHub answering again');
   S.net = 'up'; await reload();
   ok('F sent at once on opening', !Object.keys(await box()).length && !!ke && f[FILE] === ke.text);
-  await page.click('#m2-list .m2-map[data-id="' + ID + '"]').catch(function () {}); await settle(page, 1500);
+  await page.click('#m2-list .m2-map[data-key~="' + ID + '"]').catch(function () {}); await settle(page, 1500);
   var p1 = f[FILE];
   await edit(); await settle(page, 5000);
   ok('F editing goes on from GitHub\'s version: the next move saved, no clash', f[FILE] !== p1 && !(await status()) && !(await listLine()), (await status()) + ' ' + (await listLine()));
@@ -279,7 +279,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   ok('I nothing waits', !Object.keys(await box()).length);
 
   console.log('# J: the token refused, then pasted again in the Edit window');
-  await page.click('#m2-list .m2-map[data-id="' + ID + '"]').catch(function () {}); await settle(page, 1500);
+  await page.click('#m2-list .m2-map[data-key~="' + ID + '"]').catch(function () {}); await settle(page, 1500);
   await edit(); await settle(page, 4000);
   S.net = 'refused'; await edit(); await settle(page, 5000);
   var kj = (await box())[ID];
@@ -292,7 +292,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   var puts0 = S.puts;
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-token'); });
   await reload();
-  await page.click('#m2-list .m2-map[data-id="' + ID + '"]').catch(function () {}); await settle(page, 1500);
+  await page.click('#m2-list .m2-map[data-key~="' + ID + '"]').catch(function () {}); await settle(page, 1500);
   S.net = 'down'; await edit(); await settle(page, 3000);
   S.net = 'up'; await online(); await settle(page, 3000);
   ok('H nothing sent to GitHub, no file named null, no red line', S.puts === puts0 && !('maps/null' in f) && !(await status()), (S.puts - puts0) + ' saves; ' + (await status()));

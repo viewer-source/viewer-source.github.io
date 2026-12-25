@@ -71,7 +71,7 @@ var FLAG = 'var ONE_REPO = !CLOSED && null === \'one\'';
   };
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var menuOf = async function (page, id) {
-    await list(page); var row = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await settle(page, 300);
+    await list(page); var row = await page.$('#m2-list .m2-map[data-key~="' + id + '"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await settle(page, 300);
     var l = await page.$$eval('.m2-cx[role="menu"] > *', function (l) { return l.map(function (x) { return x.tagName === 'BUTTON' ? x.textContent.trim() : x.classList.contains('m2-cx-sub') ? x.firstChild.textContent.trim() : '|'; }); });
     await page.keyboard.press('Escape'); await settle(page, 200); return l;
   };
@@ -89,7 +89,7 @@ var FLAG = 'var ONE_REPO = !CLOSED && null === \'one\'';
   ok('2. Rename map and Delete map on a map', ['Rename map', 'Delete map'].every(function (x) { return M.indexOf(x) >= 0; }), M.join(' / '));
   ok('2. no Move to website or to GitHub', !M.some(function (x) { return /^Move |publish/i.test(x); }), M.join(' / '));
   // 3. edited: saved into maps/test-acly-graphml.graphml of the site repository
-  await page.click('#m2-list .m2-map[data-id="test-acly-graphml"] .m2-name'); await settle(page, 2000);
+  await page.click('#m2-list .m2-map[data-key~="test-acly-graphml"] .m2-name'); await settle(page, 2000);
   await page.click('.m2-ri[data-win="edit"]'); await settle(page, 5000);
   puts = [];
   var cv = await page.$('#m2-stage svg, #m2-stage canvas, #m2-map svg'), bb = cv && await cv.boundingBox();

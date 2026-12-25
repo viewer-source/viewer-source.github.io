@@ -41,7 +41,7 @@ var page0 = function (title, order, extra) { return '---\ntitle: "' + title + '"
   };
   var c1 = start(), head = function () { return D.commits[D.commits.length - 1]; };
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
-  var extra = P.map(function (p, i) { return Object.assign({}, tpl, { id: p, title: N[i], topic: N[i], group: 'Order test', tag: 'public', published: true, publicAt: c1, editPath: '', order: i + 1 }); });
+  var extra = P.map(function (p, i) { return Object.assign({}, tpl, { id: p, stem: p, title: N[i], topic: N[i], group: 'Order test', tag: 'public', published: true, publicAt: c1, editPath: '', order: i + 1 }); });
   var mk = async function () {
     var ctx = await b.newContext({ viewport: { width: 1500, height: 900 } }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
@@ -88,12 +88,12 @@ var page0 = function (title, order, extra) { return '---\ntitle: "' + title + '"
     return page;
   };
   var page = await mk();
-  var load = async function (h, keep) { if (!keep) start(); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await idle(page, 6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map[data-id="' + P[0] + '"]', { state: 'visible', timeout: 30000 }); };
-  var rows = function () { return page.$$eval('#m2-list .m2-map[data-group="Order test"]', function (l) { return l.map(function (b) { return b.dataset.id; }); }); };
+  var load = async function (h, keep) { if (!keep) start(); await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + h), { waitUntil: 'load' }); await idle(page, 6000); if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map[data-key~="' + P[0] + '"]', { state: 'visible', timeout: 30000 }); };
+  var rows = function () { return page.$$eval('#m2-list .m2-map[data-group="Order test"]', function (l) { return l.map(function (b) { return b.dataset.stem; }); }); };
   var want = function (ix) { return ix.map(function (i) { return P[i]; }).join(); };
   var ord = function (i) { var x = (D.files['maps/' + W[i] + '.md'] || '').match(/^order: *(-?\d+)/m); return x ? +x[1] : null; };
   var drag = async function (from, to, below) {   // the row from pressed on its name, dropped on the upper (or lower) part of the row to
-    var a = await page.$('#m2-list .m2-map[data-id="' + from + '"] .m2-name'), z = await page.$('#m2-list .m2-map[data-id="' + to + '"]');
+    var a = await page.$('#m2-list .m2-map[data-key~="' + from + '"] .m2-name'), z = await page.$('#m2-list .m2-map[data-key~="' + to + '"]');
     await z.evaluate(function (e) { e.scrollIntoView({ block: 'center' }); }); await a.scrollIntoViewIfNeeded(); await idle(page, 200);   // away from the list's edges, where a drag scrolls the list under the pointer
     var s = await a.boundingBox(), d = await z.boundingBox(), y = d.y + d.height * (below ? 0.8 : 0.2);
     await page.mouse.move(s.x + 8, s.y + s.height / 2); await page.mouse.down();
@@ -129,13 +129,13 @@ var page0 = function (title, order, extra) { return '---\ntitle: "' + title + '"
   ok('4. the pages B 1, A 2, C 3', ord(1) === 1 && ord(0) === 2 && ord(2) === 3, [ord(0), ord(1), ord(2)].join());
   // 5
   await load(P[0]);
-  await (await page.$('#m2-list .m2-map[data-id="' + P[2] + '"]')).evaluate(function (x) { x.scrollIntoView({ block: 'center' }); });
+  await (await page.$('#m2-list .m2-map[data-key~="' + P[2] + '"]')).evaluate(function (x) { x.scrollIntoView({ block: 'center' }); });
   var other = await page.$$eval('#m2-list .m2-group[data-group]:not(.m2-link-group):not(.m2-bin)', function (l) {   // a heading of another group in sight, away from the list's edges
     var box = document.getElementById('m2-list').getBoundingClientRect();
     var h = l.filter(function (x) { var r = x.getBoundingClientRect(), g = x.getAttribute('data-group'); return g !== 'Order test' && g.indexOf('/') < 0 && x.offsetParent && r.top > box.top + 40 && r.bottom < box.bottom - 40; })[0];
     return h ? h.getAttribute('data-group') : null;
   });
-  var a5 = await page.$('#m2-list .m2-map[data-id="' + P[2] + '"] .m2-name'), h5 = await page.$('#m2-list .m2-group[data-group=' + JSON.stringify(other) + ']');
+  var a5 = await page.$('#m2-list .m2-map[data-key~="' + P[2] + '"] .m2-name'), h5 = await page.$('#m2-list .m2-group[data-group=' + JSON.stringify(other) + ']');
   await a5.scrollIntoViewIfNeeded();
   var s5 = await a5.boundingBox(), d5 = await h5.boundingBox(), y5 = d5.y + d5.height / 2;
   await page.mouse.move(s5.x + 8, s5.y + s5.height / 2); await page.mouse.down();

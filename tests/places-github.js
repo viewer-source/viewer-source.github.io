@@ -139,7 +139,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
     }
     await wait(2500); return true;
   };
-  var M = function (id) { return '#m2-list .m2-map[data-id="' + id + '"]'; }, G0 = '#m2-list .m2-group:not(.m2-link-group) >> nth=0';   // New folder: on a heading
+  var M = function (id) { return '#m2-list .m2-map[data-key~="' + id + '"]'; }, G0 = '#m2-list .m2-group:not(.m2-link-group) >> nth=0';   // New folder: on a heading
   var undo = async function () { await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+z'); await wait(3500); };
   var settle = function () { return wait(2500); };
 
@@ -180,7 +180,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   await undo();
   ok('7. undo: back with its ID', !!fr && (row('folder', fr.id) || {}).name === 'Renamed', files['places.tsv']);
   // 9.
-  var listed = function () { return page.$$eval('#m2-list .m2-map[data-id]', function (l) { return l.map(function (x) { return [x.getAttribute('data-id'), x.getAttribute('data-group') || '']; }); }); };
+  var listed = function () { return page.$$eval('#m2-list .m2-map[data-stem]', function (l) { return l.map(function (x) { return [x.getAttribute('data-stem'), x.getAttribute('data-group') || '']; }); }); };
   var inList = function (g) { return listed().then(function (l) { return l.filter(function (x) { return x[1] === g; }).map(function (x) { return x[0]; }); }); };
   var pw = await inList('Private work');
   ok('9. Private three drawn first in Private work', pw[0] === 'priv-three', pw.join());
@@ -212,7 +212,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('12. Copy link on Private work', await menu(G('Private work'), ['Copy link'])); await wait(500);
   var link = await page.evaluate(function () { return navigator.clipboard.readText(); }).catch(function () { return ''; });
   ok('12. #<its ID> alone', /#pw0000$/.test(link), link);
-  var shown = async function () { var h = await page.evaluate(function () { return location.hash.slice(1); }); var g = await page.$eval('#m2-list .m2-map[data-id="' + h + '"]', function (x) { return x.getAttribute('data-group') || ''; }).catch(function () { return null; }); return [h, g]; };
+  var shown = async function () { var h = await page.evaluate(function () { return location.hash.slice(1); }); var g = await page.$eval('#m2-list .m2-map[data-key~="' + h + '"]', function (x) { return x.getAttribute('data-group') || ''; }).catch(function () { return null; }); return [h, g]; };
   var openLink = async function (h) { await page.keyboard.press('Escape'); await page.evaluate(function (h) { location.hash = h; }, h); await wait(2500); return shown(); };
   // 13.
   ok('13. Rename folder', await menu(G('Private work'), ['Rename folder']));

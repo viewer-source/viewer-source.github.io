@@ -125,15 +125,15 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var lid2 = null;   // its address once the site's map is shown: the ID its page carries (the address is the ID alone)
   listed = { id: 'unnamed-map-2', src: gitSha(f2) };   // a build of the earlier save
   await refresh();
-  var names = await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); });
+  var names = await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.stem; }); });
   ok('3. a build of an older save: still the reader\'s, the site\'s entry not shown', names.indexOf(id2) >= 0 && names.indexOf('unnamed-map-2') < 0, names.slice(0, 4).join(' '));
   listed = { id: 'unnamed-map-2', src: gitSha(f2b) };   // the build of the last save, while it is edited
   await refresh();
-  names = await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); });
+  names = await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.stem; }); });
   ok('3. while edited: still the reader\'s', names.indexOf(id2) >= 0 && names.indexOf('unnamed-map-2') < 0, names.slice(0, 4).join(' '));
   await page.click('.m2-ri[data-win="list"]'); await settle(page, 1500);
   await refresh(); await settle(page, 1500);
-  names = await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); });
+  names = await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.stem; }); });
   ok('3. editing left, the build of the last save: the site\'s map in its place, shown', names.indexOf(id2) < 0 && names.indexOf('unnamed-map-2') >= 0 && [(lid2 = /^map-id: "?([0-9a-z]+)"?$/m.exec(files['maps/unnamed-map-2.md'] || '')) ? lid2[1] : '', 'unnamed-map-2'].indexOf(await hash()) >= 0, (await hash()) + ' | ' + names.slice(0, 4).join(' '));
 
   // 4. sending refused, then sent after the next change
@@ -162,7 +162,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // 5b. Make a copy of it with a token: the copy committed at once
   await page.click('.m2-ri[data-win="list"]'); await settle(page, 800);
   c0 = commits;
-  await page.click('#m2-list .m2-map[data-id="' + id5 + '"]', { button: 'right' }); await settle(page, 300);
+  await page.click('#m2-list .m2-map[data-key~="' + id5 + '"]', { button: 'right' }); await settle(page, 300);
   await page.click('.m2-cx button:text-is("Make a copy")'); await settle(page, 3000);
   var id5c = await shown(), r5c = (await recs()).filter(function (r) { return r.id === id5c; })[0];
   ok('5b. Make a copy with a token: the copy committed at once, as the original is now', id5c !== id5 && commits > c0 && r5c && r5c.site && /\.xml$/.test(r5c.path || '') && /PROTEIN/.test(files[r5c.path] || ''), id5c + ' ' + JSON.stringify(r5c && [r5c.site, r5c.path]));

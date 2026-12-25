@@ -94,7 +94,7 @@ fs.writeFileSync(file, sbgn);
 
   var was = await page.evaluate(function () { return location.hash; });
   await page.setInputFiles('input[type=file][accept*=".sbgn"]', file);
-  await page.waitForFunction(function (w) { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.id || '') && location.hash !== w; }, was, { polling: 200 });
+  await page.waitForFunction(function (w) { return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.stem || '') && location.hash !== w; }, was, { polling: 200 });
   await settle(page, 3000);
   var s2 = await shown();
   ok('2. the name not in the drawing', !!s2 && !s2.named && !s2.old, JSON.stringify(s2));

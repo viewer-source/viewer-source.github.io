@@ -24,7 +24,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-say-test', '1'); });
   var win = function () { return page.evaluate(function () { var v = document.querySelector('.m2-me-veil.m2-say-free .m2-say'); return v ? { text: v.textContent, focused: v.contains(document.activeElement) } : null; }); };
-  var chosen = function () { return page.evaluate(function () { var e = document.querySelector('#m2-list .m2-map.m2-on'); return e ? e.getAttribute('data-id') : null; }); };
+  var chosen = function () { return page.evaluate(function () { var e = document.querySelector('#m2-list .m2-map.m2-on'); return e ? e.getAttribute('data-stem') : null; }); };
   var id = await OM.resolve(page, base, 'aspirin-stacked-celldesigner');
   var edit = async function () {
     await page.goto('about:blank'); await OM.byAddress(page, base, id);

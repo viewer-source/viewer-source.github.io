@@ -47,7 +47,7 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   };
   var c1 = start(), head = function () { return D.commits[D.commits.length - 1]; };
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
-  var extra = P.map(function (p, i) { return Object.assign({}, tpl, { id: p, title: N[i], topic: N[i], group: 'Folder A', tag: 'public', published: true, publicAt: c1, editPath: '', order: O[i], mapId: undefined }); });
+  var extra = P.map(function (p, i) { return Object.assign({}, tpl, { id: p, stem: p, title: N[i], topic: N[i], group: 'Folder A', tag: 'public', published: true, publicAt: c1, editPath: '', order: O[i], mapId: undefined }); });
   var mk = async function () {
     var ctx = await b.newContext({ viewport: { width: 1500, height: 900 } }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
@@ -109,7 +109,7 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
     var r = await clip.pick(page, item); await settle(page, 600); return r === true;
   };
   var H = function (g) { return '#m2-list .m2-group:not(.m2-bin)[data-group=' + JSON.stringify(g) + ']'; };
-  var R = function (id) { return '#m2-list .m2-map:not(.m2-binned)[data-id="' + id + '"]'; };
+  var R = function (id) { return '#m2-list .m2-map:not(.m2-binned)[data-key~="' + id + '"]'; };
   var heads = function () { return page.$$eval('#m2-list .m2-group:not(.m2-bin):not(.m2-link-group), #m2-list input.m2-group-edit', function (l) { return l.map(function (x) { return x.tagName === 'INPUT' ? '[' + x.value + ']' : x.getAttribute('data-group'); }); }); };
   var topHeads = async function () { return (await heads()).filter(function (h) { return h.indexOf('/') < 0; }); };
   var field = function () { return page.evaluate(function () { var f = document.querySelector('#m2-list input.m2-group-edit'), box = document.getElementById('m2-list'); if (!f) return null; var r = f.getBoundingClientRect(), q = box.getBoundingClientRect(); return { value: f.value, seen: r.top >= q.top - 1 && r.bottom <= q.bottom + 1 }; }); };
@@ -140,9 +140,9 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   if (bh && await bh.evaluate(function (x) { return x.classList.contains('m2-shut'); })) { var ar = await bh.$('.m2-gx'); await (ar || bh).click(); await settle(page, 500); }
   m = await menuOf('#m2-list .m2-group.m2-bin');
   ok('1. Deleted\'s heading: no New folder', !!m && !has(m, 'New folder'), String(m));
-  m = await menuOf('#m2-list .m2-map.m2-binned[data-id="' + W[2] + '"]');
+  m = await menuOf('#m2-list .m2-map.m2-binned[data-key~="' + W[2] + '"]');
   ok('1. a map in Deleted: no New folder', !!m && !has(m, 'New folder'), String(m));
-  ok('1. setup: C restored', await choose('#m2-list .m2-map.m2-binned[data-id="' + W[2] + '"]', 'Restore')); await settle(page, 5000);
+  ok('1. setup: C restored', await choose('#m2-list .m2-map.m2-binned[data-key~="' + W[2] + '"]', 'Restore')); await settle(page, 5000);
 
   // 2. GitHub tab, from a map row
   await load(W[2]); await toTab('mine');
@@ -178,7 +178,7 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   // 4. B cut and pasted into Web new
   ok('4. Cut B, Paste on Web new', (await clip.cutPaste(page, R(P[1]), 'Web new', 6000)) === true);
   ok('4. B\'s page: group Web new, its number above every other', /\ngroup: "Web new"/.test(mdOf(1)) && orderOf(1) > 3, mdOf(1));
-  var bg = await page.evaluate(function (id) { var r = document.querySelector('#m2-list .m2-map:not(.m2-binned)[data-id="' + id + '"]'); return r ? r.getAttribute('data-group') : null; }, P[1]);
+  var bg = await page.evaluate(function (id) { var r = document.querySelector('#m2-list .m2-map:not(.m2-binned)[data-key~="' + id + '"]'); return r ? r.getAttribute('data-group') : null; }, P[1]);
   th = await topHeads();
   ok('4. the row under Web new, still the last folder', bg === 'Web new' && th[th.length - 1] === 'Web new', bg + ' ' + th.join(' / '));
 

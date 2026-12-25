@@ -25,7 +25,7 @@ var G0;   // the folder of the first three, read from the site's list (its name 
   await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 4000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await settle(page, 800);
-  var list = function () { return page.$$eval('#m2-list .m2-group, #m2-list .m2-map', function (l) { return l.map(function (x) { return x.classList.contains('m2-group') ? '#' + x.dataset.group : x.dataset.id; }); }); };
+  var list = function () { return page.$$eval('#m2-list .m2-group, #m2-list .m2-map', function (l) { return l.map(function (x) { return x.classList.contains('m2-group') ? '#' + x.dataset.group : x.dataset.stem; }); }); };
   var rename = async function (from, to) {
     var sel = '#m2-list .m2-group[data-group="' + from + '"]', h = await page.$(sel + ' .m2-gname') || await page.$(sel);
     if (!h) return false;

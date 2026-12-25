@@ -44,7 +44,7 @@ async function add(p, f) {   // through the picker, as a person does; 'added' or
   await p.setInputFiles('input[type=file][accept*=".sbml"]', f);
   var stem = path.basename(f).replace(/\.[^.]+$/, '');
   return (await p.waitForFunction(function (stem) {
-    if (/^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.id || '')) return 'added';   // this browser's map
+    if (/^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.stem || '')) return 'added';   // this browser's map
     var on = document.querySelector('#m2-list .m2-map.m2-on'), nm = on && on.querySelector('.m2-name');
     if (on && nm && nm.textContent === stem && on.classList.contains('m2-mine') && location.hash.length > 1) return 'added';   // a GitHub map: shown at its ID (the address is the ID alone)
     var bad = Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-wait-bad'), function (e) { return e.textContent.indexOf(stem) >= 0; })[0];

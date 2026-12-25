@@ -21,7 +21,7 @@ var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== 
   page.on('dialog', function (d) { d.accept().catch(function () {}); });
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
   var tf = function () { return page.$eval('#m2-img', function (i) { return i.style.transform + ' ' + i.style.width; }); };
-  var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
+  var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.stem; }); }); };
   var hash = function () { return shownId(page); };   // a map of this browser by its list id (its address is its ID)
   var editing = function () { return page.evaluate(function () { return document.querySelector('.m2').classList.contains('m2-editing'); }); };
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
@@ -39,7 +39,7 @@ var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== 
 
   // 1. zoom keys after a pick in the list
   await list();
-  await page.click('#m2-list .m2-map[data-id="' + GLY + '"]'); await settle(page, 2500);
+  await page.click('#m2-list .m2-map[data-key~="' + GLY + '"]'); await settle(page, 2500);
   var z0 = await tf();
   await page.keyboard.press('+'); await settle(page, 400);
   var z1 = await tf();
@@ -51,11 +51,11 @@ var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== 
   var MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   var copy, B;
   var copied = async function () {   // a copy of the CellDesigner map, shown in view mode, an area selected on it
-    await menu('#m2-list .m2-map[data-id="' + ACLY + '"]', 'Make a copy'); await settle(page, 1500);
+    await menu('#m2-list .m2-map[data-key~="' + ACLY + '"]', 'Make a copy'); await settle(page, 1500);
     copy = await hash();
     ok('2. Make a copy made one', copy !== ACLY && (await ids()).indexOf(copy) >= 0, copy);
     await view(); await list();
-    await page.click('#m2-list .m2-map[data-id="' + copy + '"]'); await settle(page, 2500);
+    await page.click('#m2-list .m2-map[data-key~="' + copy + '"]'); await settle(page, 2500);
     B = await mapBox();
     await shiftDrag(B[0] + 40, B[1] + 40, B[0] + 300, B[1] + 260);
     ok('2. an area is selected', await page.$eval('#m2-area', function (e) { return e.style.display === 'block'; }));
@@ -71,7 +71,7 @@ var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== 
   ok('2. after Esc, ' + MOD + '+Delete puts it in Deleted', (await ids()).indexOf(copy) < 0, await hash());
 
   // 3 and 4. edit mode on the test set's SBGN-ML map (its edits kept in this browser only, cleared at the end)
-  await page.click('#m2-list .m2-map[data-id="' + GLY + '"]'); await settle(page, 2500);
+  await page.click('#m2-list .m2-map[data-key~="' + GLY + '"]'); await settle(page, 2500);
   if (!(await editing())) { await page.keyboard.press('e'); await settle(page, 2500); }
   await page.waitForSelector('#m2-editwin button[data-make="macromolecule"]', { state: 'visible', timeout: 30000 }); await settle(page, 1500);
   var n0 = await glyphs();

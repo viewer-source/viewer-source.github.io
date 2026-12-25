@@ -102,8 +102,8 @@ function viewerHunks() {
     list.forEach(function (m) { var t = files['maps/' + m.id + '.md'], w = t && t.match(/^written: "(.*)"$/m); if (t != null) m.written = w ? w[1] : ''; });   // as build.py: the page's written: (the viewer waits for a build that new)
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
   });
-  var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
-  var binned = function () { return page.$$eval('#m2-list .m2-binned', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
+  var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.stem; }); }); };
+  var binned = function () { return page.$$eval('#m2-list .m2-binned', function (l) { return l.map(function (x) { return x.dataset.stem; }); }); };
   var head = function () { return page.$eval('#m2-list .m2-bin', function (h) { return h.textContent + (h.classList.contains('m2-shut') ? ' shut' : ' open'); }).catch(function () { return ''; }); };
   var recs = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { try { var g = q.result.transaction('mine').objectStore('mine').getAll(); g.onsuccess = function () { res(g.result); }; } catch (e) { res([]); } }; q.onerror = function () { res([]); }; }); }); };
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
@@ -120,7 +120,7 @@ function viewerHunks() {
   var hash = function () { return shownId(page); };   // a map of this browser by its list id (its address is its ID)
   var load = async function (h) { await page.goto(await mapAddr.url(base + '#' + (h || 'test-glycolysis-graphml')), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // the same address with its # alone is no reload
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000); };
-  var title = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-name', function (x) { return x.textContent; }).catch(function () { return null; }); };
+  var title = function (id) { return page.$eval('#m2-list .m2-map[data-key~="' + id + '"] .m2-name', function (x) { return x.textContent; }).catch(function () { return null; }); };
 
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   var groups = function () { return page.$$eval('#m2-list .m2-group:not(.m2-bin)', function (l) { return l.map(function (x) { return x.dataset.group; }); }); };
@@ -134,9 +134,9 @@ function viewerHunks() {
 
   // 2. a twin alone
   var T = 'test-glycolysis-sbgn';
-  var t2 = await menuItems('#m2-list .m2-map[data-id="' + T + '"]');
+  var t2 = await menuItems('#m2-list .m2-map[data-key~="' + T + '"]');
   ok('2. Delete map offered on an SBGN-ML twin', t2.indexOf('Delete map') >= 0, t2.join(', '));
-  await menu('#m2-list .m2-map[data-id="' + T + '"]', 'Delete map');
+  await menu('#m2-list .m2-map[data-key~="' + T + '"]', 'Delete map');
   var tint2 = await page.$eval('#m2-list .m2-bin', function (h) { return getComputedStyle(h).animationName; }).catch(function () { return 'none'; });
   ok('2. the first delete brings Deleted (1) in, closed, its heading not tinted', (await head()) === 'Deleted (1) shut' && tint2 === 'none', (await head()) + ' animation ' + tint2);
   ok('2. maps/deleted.json: the twin in Deleted', !!(binFile()[T] && binFile()[T].deleted && binFile()[T].written), files['maps/deleted.json']);
@@ -145,13 +145,13 @@ function viewerHunks() {
   built[T] = binFile()[T].deleted;
   await load(); await list(); await openBin();
   ok('2. the build listing it: still in Deleted', (await binned()).indexOf(T) >= 0);
-  await menu('#m2-list .m2-binned[data-id="' + T + '"]', 'Restore');
+  await menu('#m2-list .m2-binned[data-key~="' + T + '"]', 'Restore');
   ok('2. Restore: its line gone from maps/deleted.json, back in SBGN-ML', !binFile()[T] && (await ids()).indexOf(T) >= 0, files['maps/deleted.json']);
   delete built[T];
-  await menu('#m2-list .m2-map[data-id="' + T + '"]', 'Delete map');
+  await menu('#m2-list .m2-map[data-key~="' + T + '"]', 'Delete map');
   await openBin();
   var c2 = commits;
-  await menu('#m2-list .m2-binned[data-id="' + T + '"]', 'Delete forever'); await settle(page, 1500);
+  await menu('#m2-list .m2-binned[data-key~="' + T + '"]', 'Delete forever'); await settle(page, 1500);
   ok('2. Delete forever: one commit, maps/deleted.json says forever, its GraphML map kept', commits === c2 + 1 && binFile()[T] && binFile()[T].deleted === 'forever' && files['maps/test-glycolysis-graphml.md'] != null && (await binned()).indexOf(T) < 0, commits - c2 + ' ' + files['maps/deleted.json']);
 
   // 3. a site group
@@ -165,17 +165,17 @@ function viewerHunks() {
   // the GraphML map's SBGN-ML twin goes with it (part 6), so three
   ok('3. the group gone from the list, Deleted (3): its two maps and the GraphML map\'s twin', (await groups()).indexOf('AsthmaMap') < 0 && /^Deleted \(3\)/.test(await head()), (await groups()).join(', ') + ' | ' + await head());
   await openBin();
-  await menu('#m2-list .m2-binned[data-id="test-asthmamap-mast-cell-graphml"]', 'Restore');
-  ok('3. Restore: back in AsthmaMap', (await groups()).indexOf('AsthmaMap') >= 0 && (await page.$('#m2-list .m2-map[data-id="test-asthmamap-mast-cell-graphml"][data-group="AsthmaMap"]')) !== null, (await groups()).join(', '));
-  await menu('#m2-list .m2-binned[data-id="test-asthmamap-mast-cell-celldesigner"]', 'Restore');
+  await menu('#m2-list .m2-binned[data-key~="test-asthmamap-mast-cell-graphml"]', 'Restore');
+  ok('3. Restore: back in AsthmaMap', (await groups()).indexOf('AsthmaMap') >= 0 && (await page.$('#m2-list .m2-map[data-key~="test-asthmamap-mast-cell-graphml"][data-group="AsthmaMap"]')) !== null, (await groups()).join(', '));
+  await menu('#m2-list .m2-binned[data-key~="test-asthmamap-mast-cell-celldesigner"]', 'Restore');
 
   // 4. a group of the reader's
   await page.evaluate(function () { localStorage.setItem('atlas-mine-groups', JSON.stringify(['Mine'])); });
   await load(); await list();
   await menu('#m2-list .m2-empty[data-group="Mine"]', 'New SBGN-ML map'); await settle(page, 1500);
   await page.click('.m2-ri[data-win="list"]'); await settle(page, 800);
-  var id4 = await page.$eval('#m2-list .m2-map[data-group="Mine"]', function (x) { return x.getAttribute('data-id'); }).catch(function () { return null; });   // its list id (the address is its ID, a map in GitHub)
-  ok('4. a map of the reader\'s in Mine', (await page.$('#m2-list .m2-map[data-id="' + id4 + '"][data-group="Mine"]')) !== null);
+  var id4 = await page.$eval('#m2-list .m2-map[data-group="Mine"]', function (x) { return x.getAttribute('data-stem'); }).catch(function () { return null; });   // its list id (the address is its ID, a map in GitHub)
+  ok('4. a map of the reader\'s in Mine', (await page.$('#m2-list .m2-map[data-key~="' + id4 + '"][data-group="Mine"]')) !== null);
   var t4 = await menuItems('#m2-list .m2-group[data-group="Mine"]');
   ok('4. Delete folder offered, no Remove group', t4.indexOf('Remove group') < 0 && t4.indexOf('Delete folder') >= 0, t4.join(', '));
   await menu('#m2-list .m2-group[data-group="Mine"]', 'Delete folder');
@@ -183,17 +183,17 @@ function viewerHunks() {
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await settle(page, 500);
   await page.keyboard.press(mod + '+z'); await settle(page, 2500);
   await mineTab();
-  ok('4. Cmd+Z: Mine back with its map', (await groups()).indexOf('Mine') >= 0 && (await page.$('#m2-list .m2-map[data-id="' + id4 + '"][data-group="Mine"]')) !== null, (await groups()).join(', '));
+  ok('4. Cmd+Z: Mine back with its map', (await groups()).indexOf('Mine') >= 0 && (await page.$('#m2-list .m2-map[data-key~="' + id4 + '"][data-group="Mine"]')) !== null, (await groups()).join(', '));
   await menu('#m2-list .m2-group[data-group="Mine"]', 'Delete folder');
   await page.reload({ waitUntil: 'load' }); await settle(page, 4000); await list(); await openBin();
   ok('4. after a reload: Mine still gone, the map in Deleted', (await groups()).indexOf('Mine') < 0 && (await binned()).indexOf(id4) >= 0);
-  await menu('#m2-list .m2-binned[data-id="' + id4 + '"]', 'Restore');
+  await menu('#m2-list .m2-binned[data-key~="' + id4 + '"]', 'Restore');
   await mineTab();
-  ok('4. Restore: Mine back with the map in it', (await groups()).indexOf('Mine') >= 0 && (await page.$('#m2-list .m2-map[data-id="' + id4 + '"][data-group="Mine"]')) !== null, (await groups()).join(', '));
+  ok('4. Restore: Mine back with the map in it', (await groups()).indexOf('Mine') >= 0 && (await page.$('#m2-list .m2-map[data-key~="' + id4 + '"][data-group="Mine"]')) !== null, (await groups()).join(', '));
 
   // 5. a whole group of the build's own maps: one write, and one for its undo
   await tab('site');   // the site's maps (part 4 left the list on GitHub, the reader's map there)
-  var G = G5, inG = await page.$$eval('#m2-list .m2-map[data-group="' + G + '"]', function (l) { return l.map(function (x) { return x.dataset.id; }); });
+  var G = G5, inG = await page.$$eval('#m2-list .m2-map[data-group="' + G + '"]', function (l) { return l.map(function (x) { return x.dataset.stem; }); });
   var p0 = puts.length;
   await menu('#m2-list .m2-group[data-group="' + G + '"]', 'Delete folder'); await settle(page, 2000);
   var bf = binFile(), w5 = puts.slice(p0).filter(function (p) { return p === 'maps/deleted.json'; }).length;
@@ -206,9 +206,9 @@ function viewerHunks() {
 
   // 6. a GraphML map and its twin selected together: the twin goes with it (no line of its own)
   var GT = 'test-pdh-sbgn';
-  await page.click('#m2-list .m2-map[data-id="test-pdh-graphml"]'); await settle(page, 500);
-  await page.click('#m2-list .m2-map[data-id="' + GT + '"]', { modifiers: [mod] }); await settle(page, 300);
-  await page.click('#m2-list .m2-map[data-id="' + GT + '"]', { button: 'right' }); await settle(page, 300);
+  await page.click('#m2-list .m2-map[data-key~="test-pdh-graphml"]'); await settle(page, 500);
+  await page.click('#m2-list .m2-map[data-key~="' + GT + '"]', { modifiers: [mod] }); await settle(page, 300);
+  await page.click('#m2-list .m2-map[data-key~="' + GT + '"]', { button: 'right' }); await settle(page, 300);
   await page.evaluate(function () { Array.prototype.filter.call(document.querySelectorAll('.m2-cx button'), function (x) { return /^Delete \d+ maps$/.test(x.textContent); })[0].click(); }); await settle(page, 2500);
   ok('6. the twin not written on its own, the GraphML map\'s page deleted', !binFile()[GT] && /deleted:/.test(files['maps/test-pdh-graphml.md'] || ''), files['maps/deleted.json']);
   await page.keyboard.press(mod + '+z'); await settle(page, 2500);
@@ -217,13 +217,13 @@ function viewerHunks() {
   // a click with Shift does nothing; Cmd+Delete then deletes the map shown, never the folder,
   // Cmd+Z brings it back
   // the reader's map of part 4 let go, so the list has no tabs and Deleted is in sight with the site's maps
-  await tab('mine'); await menu('#m2-list .m2-map[data-id="' + id4 + '"]', 'Delete map'); await openBin();
-  await menu('#m2-list .m2-binned[data-id="' + id4 + '"]', 'Delete forever');
+  await tab('mine'); await menu('#m2-list .m2-map[data-key~="' + id4 + '"]', 'Delete map'); await openBin();
+  await menu('#m2-list .m2-binned[data-key~="' + id4 + '"]', 'Delete forever');
   var AM = ['test-asthmamap-mast-cell-celldesigner', 'test-asthmamap-mast-cell-graphml'], AH = '#m2-list .m2-group[data-group="AsthmaMap"]';
   await load(); await list();
   await page.click('#m2-list .m2-map[data-group="GraphML"]:not(.m2-on) >> nth=0'); await settle(page, 2500);   // not the map shown: a click on its lit row opens its name field
   var lit = function () { return page.$eval(AH, function (h) { return h.classList.contains('m2-on') + ' ' + h.classList.contains('m2-shut'); }).catch(function () { return 'none'; }); };
-  var shownLit = function () { return page.$$eval('#m2-list .m2-map.m2-on', function (l) { return l.map(function (x) { return x.dataset.id; }).join(','); }); };
+  var shownLit = function () { return page.$$eval('#m2-list .m2-map.m2-on', function (l) { return l.map(function (x) { return x.dataset.stem; }).join(','); }); };
   var anyHead = function () { return page.$$eval('#m2-list .m2-group.m2-on', function (l) { return l.length; }); };
   var was7 = await lit(), s7 = await shownLit(), h7 = await page.evaluate(function () { return location.hash; });
   await page.click(AH); await settle(page, 600);

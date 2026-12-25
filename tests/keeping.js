@@ -57,7 +57,7 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
     return { text: x.querySelector('.m2-kb-say').textContent, bg: getComputedStyle(x).backgroundColor, under: c.top >= r.bottom,
       buttons: [].filter.call(x.querySelectorAll('.m2-kb-do button'), function (y) { return !y.hidden; }).map(function (y) { return y.textContent; }) };
   }); };
-  var tag = function (p, id) { return p.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-edited', function (l) { return l.map(function (x) { return x.textContent; }).join(); }); };
+  var tag = function (p, id) { return p.$$eval('#m2-list .m2-map[data-key~="' + id + '"] .m2-edited', function (l) { return l.map(function (x) { return x.textContent; }).join(); }); };
   var tabs = function (p) { return p.$$eval('#m2-list .m2-spaces button', function (l) { return l.length; }); };
   var win = function (p) { return p.$('.m2-me-veil'); };
   var binned = function (p) { return p.evaluate(function () { var h = document.querySelector('#m2-list .m2-bin'); if (h && h.classList.contains('m2-shut')) h.click(); return [].map.call(document.querySelectorAll('#m2-list .m2-binned .m2-name'), function (x) { return x.textContent; }); }); };
@@ -118,7 +118,7 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   ok('6. its changes in Deleted', bn.some(function (n) { return / \(your changes\)$/.test(n); }), bn.join(' / '));
   // 6c. one step of the list's undo: Cmd+Z brings the changes back (tag, bar) and takes the copy out of Deleted; redo lets them go again
   var copies = function (l) { return l.filter(function (n) { return / \(your changes\)$/.test(n); }).length; }, n6 = copies(bn);
-  await p2.click('#m2-list .m2-map[data-id="' + A + '"]'); await settle(p2, 800);
+  await p2.click('#m2-list .m2-map[data-key~="' + A + '"]'); await settle(p2, 800);
   await p2.keyboard.press('ControlOrMeta+z'); await settle(p2, 3500);
   ok('6c. Cmd+Z: tagged edited again, the bar back', (await tag(p2, A)) === 'edited' && !!(await bar(p2)), await tag(p2, A));
   ok('6c. ... the copy out of Deleted', copies(await binned(p2)) === n6 - 1, (await binned(p2)).join(' / '));
@@ -143,7 +143,7 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   p = await pageOf(ctx);
   await open(p, A); await editOn(p); await move(p); await open(p, B); await editOn(p); await move(p); await editOff(p);
   ok('7. two maps tagged', (await tag(p, A)) === 'edited' && (await tag(p, B)) === 'edited');
-  var did = await menu(p, '#m2-list .m2-map[data-id="' + B + '"]', "Back to the website's versions");
+  var did = await menu(p, '#m2-list .m2-map[data-key~="' + B + '"]', "Back to the website's versions");
   if (!did) did = await menu(p, '#m2-list .m2-group', "Back to the website's versions");
   ok('7. Back to the website\'s versions in the list\'s menu', did);
   ok('7. both back', (await tag(p, A)) === '' && (await tag(p, B)) === '', (await tag(p, A)) + '|' + (await tag(p, B)));

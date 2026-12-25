@@ -16,7 +16,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   });
   var page = await ctx.newPage(), errs = [];
   page.on('pageerror', function (e) { errs.push(e.message); });
-  var rows = function () { return page.$$eval('#m2-list .m2-map', function (bs) { return bs.map(function (x) { return { id: x.dataset.id, off: x.classList.contains('m2-off') }; }); }); };
+  var rows = function () { return page.$$eval('#m2-list .m2-map', function (bs) { return bs.map(function (x) { return { id: x.dataset.stem, off: x.classList.contains('m2-off') }; }); }); };
   await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(function () { return navigator.serviceWorker && navigator.serviceWorker.controller; }, null, { timeout: 30000 }).catch(function () {});
   ok('a worker controls the page', await page.evaluate(function () { return !!navigator.serviceWorker.controller; }));
@@ -44,7 +44,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   ok('the map taken out of the copies is grey', !!gone && r.some(function (x) { return x.id === gone.id && x.off; }), gone && gone.id);
   var g = r.filter(function (x) { return gone && x.id === gone.id && x.off; })[0];
   if (g) {
-    await page.click('#m2-list .m2-map[data-id="' + g.id + '"]');
+    await page.click('#m2-list .m2-map[data-key~="' + g.id + '"]');
     await page.waitForSelector('#m2-offnote', { timeout: 8000 }).catch(function () {});
     ok('a grey map chosen says Not available offline', await page.evaluate(function () { var n = document.getElementById('m2-offnote'); return !!n && /Not available offline/.test(n.textContent); }));
   }

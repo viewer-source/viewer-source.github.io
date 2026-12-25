@@ -121,7 +121,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
     }
     await wait(2500); return true;
   };
-  var M = function (id) { return '#m2-list .m2-map[data-id="' + id + '"]'; };
+  var M = function (id) { return '#m2-list .m2-map[data-key~="' + id + '"]'; };
   var FORM = /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{7}$/;
   var probs = 0, seen = files['places.tsv'];
   var watch = function () { if (files['places.tsv'] !== seen) { seen = files['places.tsv']; var g = rows(); if (g.problems.length || g.form !== 'id') probs++; } };
@@ -154,7 +154,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('4. the other commit\'s row kept', rows().rows.some(function (r) { return r.kind === 'folder' && r.id === 'w4qthr11'; }), files['places.tsv']);
   ok('4. the copy\'s row with an ID of its own', made4[0] && FORM.test(made4[0].mapId || '') && !made4[0].deleted, JSON.stringify(made4));
   // 5.
-  await page.keyboard.press('Escape'); await page.click('#m2-list .m2-map[data-id="priv-three"]').catch(function () {}); await wait(800);
+  await page.keyboard.press('Escape'); await page.click('#m2-list .m2-map[data-key~="priv-three"]').catch(function () {}); await wait(800);
   await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+z'); await wait(5000);
   var u5 = made4[0] && row(made4[0].id);
   ok('5. Cmd+Z: the last copy in Deleted', u5 && u5.deleted && u5.deleted !== 'forever', JSON.stringify(u5));

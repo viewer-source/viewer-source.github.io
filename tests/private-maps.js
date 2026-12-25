@@ -98,12 +98,12 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var load = async function (page, h) { await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000); await list(page); };
   var menuOf = async function (page, id) {
-    await list(page); var row = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await settle(page, 300);
+    await list(page); var row = await page.$('#m2-list .m2-map[data-key~="' + id + '"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await settle(page, 300);
     var l = await page.$$eval('.m2-cx[role="menu"] > *', function (l) { return l.map(function (x) { return x.tagName === 'BUTTON' ? x.textContent.trim() : x.classList.contains('m2-cx-sub') ? x.firstChild.textContent.trim() : '|'; }); });
     await page.keyboard.press('Escape'); await settle(page, 200); return l;
   };
-  var pick = async function (page, id, item) { await list(page); var row = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 3000); };
-  var rows = function (page) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { var t = x.querySelector('.m2-draft'); return { id: x.dataset.id, group: x.dataset.group || '', name: x.querySelector('.m2-name').textContent, tag: t ? t.textContent : '' }; }); }); };
+  var pick = async function (page, id, item) { await list(page); var row = await page.$('#m2-list .m2-map[data-key~="' + id + '"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 3000); };
+  var rows = function (page) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { var t = x.querySelector('.m2-draft'); return { id: x.dataset.stem, group: x.dataset.group || '', name: x.querySelector('.m2-name').textContent, tag: t ? t.textContent : '' }; }); }); };
   // the page opened afresh (a goto to its own address with a hash only would not load it again)
   load = async function (page) { await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000); await list(page); };
   var D = function () { return R('data').files; };
@@ -137,7 +137,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('2. the three private maps in the list', L.map(function (x) { return x.id; }).sort().join() === ids.slice().sort().join(), JSON.stringify(L));
   ok('2. their names and group from their pages, untagged', L.every(function (x) { return x.group === 'Private work' && /^Private (one|two|three)$/.test(x.name) && !x.tag; }), JSON.stringify(L));
   for (var i = 0; i < ids.length; i++) {
-    await page.click('#m2-list .m2-map[data-id="' + ids[i] + '"] .m2-name'); await settle(page, 2500);
+    await page.click('#m2-list .m2-map[data-key~="' + ids[i] + '"] .m2-name'); await settle(page, 2500);
     var pic = await page.evaluate(function () { var i = Array.prototype.filter.call(document.querySelectorAll('#m2-stage img, #m2-map img, img'), function (x) { return x.src.indexOf('blob:') === 0 && x.naturalWidth > 0 && x.getBoundingClientRect().width > 200; })[0]; return i ? i.naturalWidth : 0; });
     ok('2. ' + ids[i] + ' drawn when chosen', pic > 0);
     var tx = await page.evaluate(function () { var b = document.getElementById('m2-text'); return { t: b.textContent, a: (b.querySelector('a') || {}).href || '', ol: Array.prototype.map.call(b.querySelectorAll('ol > li'), function (x) { return x.textContent; }).join('|') }; });
@@ -158,7 +158,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await page11.context().close(); running = false;
   // 10. click data: a molecule of the map shown clicked at its box's centre, the panel read
   var clickNode = async function (page, id) {
-    await page.click('#m2-list .m2-map[data-id="' + id + '"] .m2-name'); await settle(page, 2500);
+    await page.click('#m2-list .m2-map[data-key~="' + id + '"] .m2-name'); await settle(page, 2500);
     var n = JSON.parse(clickOf[id]).nodes.filter(function (x) { return x.label && x.class !== 'Process' && x.box[2] > 20 && !/</.test(x.label); })[0];
     await page.evaluate(function () { var s = document.querySelector('.m2-zoom-fit, [data-act="fit"]'); if (s) s.click(); });
     var at = await page.evaluate(function (b) {
@@ -187,7 +187,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var M = await menuOf(page, 'priv-one');
   ok('4. Rename map, Delete map, Move to website on a private map', ['Rename map', 'Delete map', 'Move to website'].every(function (x) { return M.indexOf(x) >= 0; }), M.join(' / '));
   // 5. edited: saved into maps/priv-one.graphml
-  await page.click('#m2-list .m2-map[data-id="priv-one"] .m2-name'); await settle(page, 2000);
+  await page.click('#m2-list .m2-map[data-key~="priv-one"] .m2-name'); await settle(page, 2000);
   await page.click('.m2-ri[data-win="edit"]'); await settle(page, 5000);
   var svgOf = function () { return page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { var m = q.result && q.result.maps && q.result.maps['priv-one']; res(m ? m.svg : null); }; }; }); }); };
   var svg0 = await svgOf();
@@ -210,7 +210,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('10. after the save the click data of the file before let go, the other map\'s kept', ck5 && !ck5[0] && ck5[1], JSON.stringify(ck5));
   if (sbx) {   // an SBGN-ML map of the owner's: its editing starts after a moment between view and editing, the editor's map already current
     await page.click('.m2-ri[data-win="list"]'); await settle(page, 1500);
-    await page.click('#m2-list .m2-map[data-id="priv-three"] .m2-name'); await settle(page, 2500);
+    await page.click('#m2-list .m2-map[data-key~="priv-three"] .m2-name'); await settle(page, 2500);
     if (!(await page.$('.m2-editing'))) await page.click('.m2-ri[data-win="edit"]');
     await settle(page, 5000);
   }

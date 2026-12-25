@@ -119,9 +119,9 @@ var SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBo
   var svgNamed = await page.evaluate(function () { var m = /href="(glyphs\/green-box[^"]*)"/.exec(window.m2EditNow().text); return m ? m[1] : null; });
   ok('6. the SVG put on, the map naming it as PNG', svgNamed === 'glyphs/green-box.png', svgNamed);
   await page.keyboard.press('Escape');
-  if (!(await page.$('#m2-list .m2-map[data-id="test-srebp-sbgn"]:visible'))) { await page.click('.m2-ri[data-win="list"]'); await idle(page, 800); }   // the list back in the Edit window's place
-  await page.$eval('#m2-list .m2-map[data-id="test-srebp-sbgn"]', function (x) { x.scrollIntoView({ block: 'center' }); });
-  var sv = await download('#m2-list .m2-map[data-id="test-srebp-sbgn"]', 'Download as COMBINE archive');
+  if (!(await page.$('#m2-list .m2-map[data-key~="test-srebp-sbgn"]:visible'))) { await page.click('.m2-ri[data-win="list"]'); await idle(page, 800); }   // the list back in the Edit window's place
+  await page.$eval('#m2-list .m2-map[data-key~="test-srebp-sbgn"]', function (x) { x.scrollIntoView({ block: 'center' }); });
+  var sv = await download('#m2-list .m2-map[data-key~="test-srebp-sbgn"]', 'Download as COMBINE archive');
   var pngB = sv.file && names(sv.file).indexOf('glyphs/green-box.png') >= 0 ? member(sv.file, 'glyphs/green-box.png') : null;
   ok('6. its archive holds glyphs/green-box.png, a PNG made at pack', !!pngB && pngB[0] === 0x89 && pngB[1] === 0x50 && pngB[2] === 0x4e, sv.file ? names(sv.file).join(', ') : sv.items.join(' | '));
   var svgB = sv.file && names(sv.file).indexOf('glyphs/green-box.svg') >= 0 ? member(sv.file, 'glyphs/green-box.svg').toString('utf8') : null;
@@ -129,7 +129,7 @@ var SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBo
   ok('6. the manifest lists both', sv.file && /glyphs\/green-box\.svg" format="[^"]*image\/svg\+xml"/.test(member(sv.file, 'manifest.xml').toString()) && /glyphs\/green-box\.png" format="[^"]*image\/png"/.test(member(sv.file, 'manifest.xml').toString()));
   var lc6 = sv.file ? cp.spawnSync('python3', ['-I', path.join(__dirname, 'combine-check.py'), sv.file], { encoding: 'utf8' }) : { status: 1 };
   ok('6. read by libcombine', lc6.status === 0, (lc6.stdout || '') + (lc6.stderr || ''));
-  var sz = await download('#m2-list .m2-map[data-id="test-srebp-sbgn"]', 'Download as MINERVA zip');
+  var sz = await download('#m2-list .m2-map[data-key~="test-srebp-sbgn"]', 'Download as MINERVA zip');
   ok('6. its MINERVA zip: the PNG, no SVG (MINERVA refuses a zip holding one)', sz.file && names(sz.file).indexOf('glyphs/green-box.png') >= 0 && !names(sz.file).some(function (n) { return /\.svg$/i.test(n); }), sz.file ? names(sz.file).join(', ') : sz.items.join(' | '));
   ok('6. no error on the page', !errs.length, errs.join(' | '));
   await b.close();

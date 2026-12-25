@@ -25,7 +25,7 @@ var page0 = function (title, g, pn) { return '---\ntitle: "' + title + '"\ntopic
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
   var F = {}, head = C0, n = 0, trees = {};
   IDS.forEach(function (id, i) { F['maps/' + id + '.xml'] = text; F['maps/' + id + '.md'] = page0('Case test ' + i, G0, PNS[i]); });
-  var extra = PNS.map(function (pn, i) { return Object.assign({}, tpl, { id: pn, title: 'Case test ' + i, topic: 'Case test ' + i, group: G0, tag: 'public', published: true, publicAt: C0, editPath: '', order: i + 1 }); });
+  var extra = PNS.map(function (pn, i) { return Object.assign({}, tpl, { id: pn, stem: pn, title: 'Case test ' + i, topic: 'Case test ' + i, group: G0, tag: 'public', published: true, publicAt: C0, editPath: '', order: i + 1 }); });
   var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
   page.on('pageerror', function (e) { errs.push(e.message); });
   if (process.env.PAGE) await page.route(function (u) { return u.origin + u.pathname === base.replace(/\/$/, '') + '/'; }, function (r) { r.fulfill({ status: 200, contentType: 'text/html', body: fs.readFileSync(process.env.PAGE, 'utf8') }); });
@@ -50,11 +50,11 @@ var page0 = function (title, g, pn) { return '---\ntitle: "' + title + '"\ntopic
   await page.goto(base + Q, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-space', 'site'); localStorage.setItem('atlas-show-hidden', '1'); });
   await page.goto('about:blank'); await page.goto(await mapAddr.url(base + Q + '#' + PNS[0]), { waitUntil: 'load' });
-  await page.waitForSelector('#m2-list .m2-map[data-id="' + PNS[1] + '"]', { state: 'attached', timeout: 30000 }).catch(function () {});
+  await page.waitForSelector('#m2-list .m2-map[data-key~="' + PNS[1] + '"]', { state: 'attached', timeout: 30000 }).catch(function () {});
   await settle(page, 3000);
-  if (!(await page.$('#m2-list .m2-map[data-id="' + PNS[1] + '"]:visible'))) { await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800); }
+  if (!(await page.$('#m2-list .m2-map[data-key~="' + PNS[1] + '"]:visible'))) { await page.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(page, 800); }
   var H = function (g) { return '#m2-list .m2-group[data-group="' + g + '"]'; };
-  var rows = function () { return page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id + '@' + x.dataset.group; }).filter(function (s) { return /^casetest-pub/.test(s); }).join(' '); }); };
+  var rows = function () { return page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.stem + '@' + x.dataset.group; }).filter(function (s) { return /^casetest-pub/.test(s); }).join(' '); }); };
   var heads = function () { return page.$$eval('#m2-list .m2-group[data-group]', function (l) { return l.map(function (x) { return x.dataset.group; }).filter(function (g) { return /^case test$/i.test(g); }).join(' | '); }); };
   var under = function (g) { return PNS.map(function (pn) { return pn + '@' + g; }).join(' '); };
   var order = function () { return page.$$eval('#m2-list .m2-group[data-group]', function (l) { return l.map(function (x) { return x.dataset.group.toLowerCase(); }).join(' | '); }); };
@@ -69,7 +69,7 @@ var page0 = function (title, g, pn) { return '---\ntitle: "' + title + '"\ntopic
   var f = await name(G0);
   ok('2. the name field open', !!f);
   if (f) { await page.keyboard.press('Meta+A'); await page.keyboard.press('Control+A'); await page.keyboard.type(G1); }
-  await page.click('#m2-list .m2-map[data-id="' + PNS[1] + '"]'); await settle(page, 3000);
+  await page.click('#m2-list .m2-map[data-key~="' + PNS[1] + '"]'); await settle(page, 3000);
   var after = await rows();
   ok('2. one heading ' + G1, (await heads()) === G1, await heads());
   ok('2. the three rows under it', after === under(G1), after);

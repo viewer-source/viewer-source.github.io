@@ -26,11 +26,11 @@ var data = (process.argv.filter(function (x) { return /^--data=/.test(x); })[0] 
   }
   var groups = function () { return page.$$eval('#m2-list > .m2-group:not(.m2-bin)', function (l) { return l.map(function (e) { return e.getAttribute('data-group'); }).join(', '); }); };
   var moveTo = async function (id, g) {
-    var e = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); await e.scrollIntoViewIfNeeded(); var r = await e.boundingBox();
+    var e = await page.$('#m2-list .m2-map[data-key~="' + id + '"]'); await e.scrollIntoViewIfNeeded(); var r = await e.boundingBox();
     await page.mouse.click(r.x + 30, r.y + r.height / 2, { button: 'right' }); await settle(page, 300);
     await clip.pick(page, 'Cut'); await settle(page, 300);
     await clip.paste(page, g, 1200);   // Paste on the group's heading
-    var now = await page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { return x.dataset.group || ''; }).catch(function () { return null; });
+    var now = await page.$eval('#m2-list .m2-map[data-key~="' + id + '"]', function (x) { return x.dataset.group || ''; }).catch(function () { return null; });
     ok('moved into ' + g, now === g, id + ' in ' + now);
   };
   // the site's own folders and a map of the first, read from the site (its folders are renamed and its maps deleted by the owner)

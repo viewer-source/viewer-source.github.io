@@ -60,7 +60,7 @@ Object.keys(files).forEach(function (k) { blobs[gitSha(files[k])] = files[k]; })
   });
   var open = async function () {
     await page.goto(await mapAddr.url(base + '#' + ID), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
-    await page.waitForSelector('#m2-list .m2-item.m2-on[data-id="' + ID + '"]', { state: 'attached', timeout: 60000 }); await settle(page, 4000);
+    await page.waitForSelector('#m2-list .m2-item.m2-on[data-key~="' + ID + '"]', { state: 'attached', timeout: 60000 }); await settle(page, 4000);
   };
   // what view mode shows: the compartments of the picture on screen (an inline drawing or the image's file), and where the
   // mitochondrion is on screen

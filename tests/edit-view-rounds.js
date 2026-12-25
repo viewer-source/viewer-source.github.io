@@ -94,7 +94,7 @@ var COMP = comps.filter(function (c) { return c[0] !== 'ca_n0'; }).sort(function
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); });
   await page.goto(await mapAddr.url(base + '#' + ID), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
-  await page.waitForSelector('#m2-list .m2-item.m2-on[data-id="' + ID + '"]', { state: 'attached', timeout: 60000 }); await settle(page, 4000);
+  await page.waitForSelector('#m2-list .m2-item.m2-on[data-key~="' + ID + '"]', { state: 'attached', timeout: 60000 }); await settle(page, 4000);
   var moves = [[-40, 0], [90, -60], [-50, 50]], lastText = null, leftAt = null, viewShot = await shot();
   for (var k = 0; k < moves.length; k++) {
     var R0 = 'round ' + (k + 1) + ': ', t0 = Date.now();

@@ -41,8 +41,8 @@ var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
       }
       await page.addInitScript(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
     }
-    var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
-    var binned = function () { return page.$$eval('#m2-list .m2-binned', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
+    var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.stem; }); }); };
+    var binned = function () { return page.$$eval('#m2-list .m2-binned', function (l) { return l.map(function (x) { return x.dataset.stem; }); }); };
     var editing = function () { return page.evaluate(function () { return !!document.querySelector('.m2-editing'); }); };
     var hash = async function () { return decodeURIComponent(await shownId(page)).replace(/^[a-z0-9]+\//, ''); };   // a map of this browser by its list id (its address is its ID)
     var list = async function () { if (!(await page.$('#m2-list:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list', { state: 'visible', timeout: 30000 }); await settle(page, 300); };   // a tab emptied by the deletes holds no map, only Deleted
@@ -66,13 +66,13 @@ var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
       if (how === 'github') {   // the owner's own map, opened from the GitHub tab
         id = had.filter(function (x) { return /del-edit-/.test(x) && x.indexOf(fmt.toLowerCase()) >= 0; })[0];
         if (!id) { ok(t + 'the owner\'s own map listed', false, had.join(',')); continue; }
-        await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await settle(page, 2500);
+        await page.click('#m2-list .m2-map[data-key~="' + id + '"]'); await settle(page, 2500);
       } else {
-      await menu('#m2-list .m2-map[data-id="' + src + '"]', 'Make a copy'); await settle(page, how === 'github' ? 5000 : 2500);
+      await menu('#m2-list .m2-map[data-key~="' + src + '"]', 'Make a copy'); await settle(page, how === 'github' ? 5000 : 2500);
       await mineTab();
       id = (await ids()).filter(function (x) { return had.indexOf(x) < 0; })[0] || await hash();
       if (!id || id === src) { ok(t + 'a copy made', false, String(id)); continue; }
-      if ((await hash()) !== id) { await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await settle(page, 2000); }
+      if ((await hash()) !== id) { await page.click('#m2-list .m2-map[data-key~="' + id + '"]'); await settle(page, 2000); }
       }
       await editOn();
       await move();
@@ -82,7 +82,7 @@ var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
         await page.keyboard.press('Escape'); await settle(page, 200);
         await list();
         await page.keyboard.press(mod + '+Delete');
-      } else { await page.click('.m2-ri[data-win="list"]'); await menu('#m2-list .m2-map[data-id="' + id + '"]', 'Delete map'); }
+      } else { await page.click('.m2-ri[data-win="list"]'); await menu('#m2-list .m2-map[data-key~="' + id + '"]', 'Delete map'); }
       await settle(page, 4000); await list(); await mineTab(); await openBin();
       ok(t + 'editing ended, in Deleted, out of the list', !(await editing()) && (await ids()).indexOf(id) < 0 && (await binned()).indexOf(id) >= 0, (await editing()) + ' ' + (await binned()).join(','));
       made.push([id, fmt]);

@@ -83,14 +83,14 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   var before = await page.evaluate(function () { return window.m2EditNow().text; });
   if (process.env.SLOW) { var cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 }); }
   await page.keyboard.press('Shift+ArrowRight');
-  await page.click('.m2-map[data-id="' + next + '"]');   // at once, while the move is still being drawn
+  await page.click('.m2-map[data-key~="' + next + '"]');   // at once, while the move is still being drawn
   await settle(page, process.env.SLOW ? 25000 : 9000);
   var mine = puts.filter(function (p) { return p.indexOf(process.env.FILE || 'glycolysis') >= 0; });
   console.log('saves: ' + JSON.stringify(puts));
   var status = await M.status(page);
   console.log('status on the next map: ' + JSON.stringify(status));
   ok('the move of the map left reached GitHub', mine.length > 0);
-  await page.click('.m2-map[data-id="' + id + '"]'); await settle(page, process.env.SLOW ? 15000 : 6000);
+  await page.click('.m2-map[data-key~="' + id + '"]'); await settle(page, process.env.SLOW ? 15000 : 6000);
   var back = await page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : null; });
   ok('going back: the move is there', back && back !== before);
   console.log('saves after going back: ' + JSON.stringify(puts));

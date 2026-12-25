@@ -187,14 +187,15 @@ async function browser(b) {
     var put = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function () { if (window.__full && this.name === 'maps') throw new DOMException('test: full', 'QuotaExceededError'); return put.apply(this, arguments); };
   });
-  var draft = function () {
-    return page.evaluate(function (id) {
+  var draft = async function () {   // kept under the map's ID (book/map-ids-book/key.md, 4b-2), under its list id before
+    var ids = [await mapAddr.hash(page, MAP), MAP];
+    return page.evaluate(function (ids) {
       return new Promise(function (res) {
         var r = indexedDB.open('atlas-edit-drafts');
-        r.onsuccess = function () { var d = r.result; if (!d.objectStoreNames.contains('maps')) { d.close(); return res(null); } var q = d.transaction('maps').objectStore('maps').get(id); q.onsuccess = function () { d.close(); res(q.result ? q.result.text : null); }; q.onerror = function () { d.close(); res(null); }; };
+        r.onsuccess = function () { var d = r.result; if (!d.objectStoreNames.contains('maps')) { d.close(); return res(null); } var st = d.transaction('maps').objectStore('maps'), q = st.get(ids[0]); q.onsuccess = function () { if (q.result || ids[0] === ids[1]) { d.close(); return res(q.result ? q.result.text : null); } var q2 = st.get(ids[1]); q2.onsuccess = function () { d.close(); res(q2.result ? q2.result.text : null); }; q2.onerror = function () { d.close(); res(null); }; }; q.onerror = function () { d.close(); res(null); }; };
         r.onerror = function () { res(null); };
       });
-    }, MAP);
+    }, ids);
   };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-keep-active', '{"ms":600000}'); });   // the bar's ten minutes reached (first-visit.js checks the count)

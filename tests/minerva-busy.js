@@ -15,7 +15,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   await page.goto(await mapAddr.url(base + '#test-colour-test'), { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="list"]', { timeout: 30000 }); await settle(page, 3000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
-  var row = '#m2-list .m2-map[data-id="test-colour-test"]';
+  var row = '#m2-list .m2-map[data-key~="test-colour-test"]';
   await page.waitForSelector(row, { state: 'visible', timeout: 30000 });
   var menu = async function () { await page.click(row, { button: 'right' }); await page.waitForSelector('.m2-cx', { timeout: 5000 }); return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return [x.textContent, x.disabled]; }); }); };
   var it0 = await menu();

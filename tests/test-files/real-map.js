@@ -85,7 +85,7 @@ var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
     await page.keyboard.press(mod + '+Shift+z'); await settle(page, 2000);
     ok('3. Cmd+Shift+Z: the dragged file again', (await now()) === T1);
     await page.click('.m2-ri[data-win="list"]'); await settle(page, 1500);   // edit mode left, as a person downloads
-    await page.click('#m2-list .m2-item[data-id="' + s.id + '"]', { button: 'right' }); await settle(page, 400);
+    await page.click('#m2-list .m2-item[data-key~="' + s.id + '"]', { button: 'right' }); await settle(page, 400);
     var item = await page.$('.m2-cx button:text-matches("^Download (CellDesigner XML|SBGN-ML|GraphML)$")');
     var dl = page.waitForEvent('download', { timeout: 10000 }).catch(function () { return null; });
     if (item) await item.click();

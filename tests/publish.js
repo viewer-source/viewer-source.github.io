@@ -101,7 +101,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   };
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var load = async function (page, h) { await page.goto(await mapAddr.url(base + Q + (h ? '#' + h : '')), { waitUntil: 'load' }); await idle(page, 6000); };
-  var row = async function (page, id) { await list(page); return page.$('#m2-list .m2-map[data-id="' + id + '"]'); };
+  var row = async function (page, id) { await list(page); return page.$('#m2-list .m2-map[data-key~="' + id + '"]'); };
   var menuOf = async function (page, id) {
     var x = await row(page, id); if (!x) return ['(no row)'];
     await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await idle(page, 300);
@@ -114,9 +114,9 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
     for (var i = 0; i < bs.length; i++) if ((await bs[i].textContent()).trim() === item) { await bs[i].click(); return true; }
     await page.keyboard.press('Escape'); return false;
   };
-  var tags0 = function (page, id) { return page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-draft', function (l) { return l.map(function (x) { return x.textContent.trim(); }).join(' '); }); };
+  var tags0 = function (page, id) { return page.$$eval('#m2-list .m2-map[data-key~="' + id + '"] .m2-draft', function (l) { return l.map(function (x) { return x.textContent.trim(); }).join(' '); }); };
   var tags = tags0, eq = function (t, want) { return t === want; };
-  var count = function (page, id) { return page.$$eval('#m2-list .m2-map', function (l, id) { return l.filter(function (x) { return x.dataset.id === id; }).length; }, id); };
+  var count = function (page, id) { return page.$$eval('#m2-list .m2-map', function (l, id) { return l.filter(function (x) { return x.dataset.stem === id; }).length; }, id); };
   var line = function (k, id) { var x = (D.files['maps/' + (id || ID) + '.md'] || '').match(new RegExp('^' + k + ': "([^"]*)"', 'm')); return x ? x[1] : null; };
   var settle = async function (page) { await idle(page, 5000); };
   // 1. without a token
@@ -152,7 +152,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   var mid = line('map-id');
   ok('4. opened, the address is its ID', !!mid && (await page.evaluate(function () { return location.hash; })) === '#' + mid, mid + ' ' + await page.evaluate(function () { return location.hash; }));
   await load(page, mid);
-  ok('4. its ID opens the map after a reload', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; })) === ID);
+  ok('4. its ID opens the map after a reload', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.stem; })) === ID);
 
   // 5. the file changed on GitHub (a save elsewhere)
   D.files['maps/' + ID + '.xml'] = text.replace('</sbml>', '</sbml>\n<!-- edited -->'); commit('Moved in the viewer');
@@ -223,16 +223,16 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   await page.context().close();
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
   var pn = line('public');
-  extra = [Object.assign({}, tpl, { id: pn, title: 'Publish test map', topic: 'Publish test map', group: 'Publish test', tag: 'public', published: true, publicAt: line('published'), editPath: '', mapId: line('map-id') })];
+  extra = [Object.assign({}, tpl, { id: pn, stem: pn, title: 'Publish test map', topic: 'Publish test map', group: 'Publish test', tag: 'public', published: true, publicAt: line('published'), editPath: '', mapId: line('map-id') })];
   page = await mk(true);
   await load(page);
   ok('12. the owner: one row, the map\'s own', (await count(page, ID)) === 1 && (await count(page, pn)) === 0, (await count(page, ID)) + ' ' + (await count(page, pn)));
   await load(page, line('map-id'));
-  ok('12. its ID opens the owner\'s map', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; })) === ID);
+  ok('12. its ID opens the owner\'s map', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.stem; })) === ID);
   await page.context().close();
   page = await mk(false);
   await load(page, line('map-id'));
-  ok('12. a visitor: its ID opens the public version', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; })) === pn);
+  ok('12. a visitor: its ID opens the public version', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.stem; })) === pn);
   ok('12. a visitor sees no tag on it', eq(await tags(page, pn), ''), await tags(page, pn));
   extra = [];
 

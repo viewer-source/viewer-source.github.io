@@ -65,7 +65,7 @@ var SITE = 'CellDesigner samples';   // a site group
   var one = 'casq-hemedan2023-mtor-casq-file-no-lines';   // a map of the website, in a group of several
   await page.route(/\/index\.json/, async function (r) { var d = await (await r.fetch()).json(); d.forEach(function (m) { if (m.id === one) m.group = '/Slash//X/'; }); r.fulfill({ contentType: 'application/json', body: JSON.stringify(d) }); });
   await start(page, { 'atlas-mine-groups': JSON.stringify(['Empty', 'Holder/In', 'Mine', 'Project/Sub']) });
-  var r1 = await page.evaluate(function (id) { var x = document.querySelector('#m2-list .m2-map[data-id="' + id + '"]'); return [!!document.querySelector('#m2-list .m2-group[data-group="Slash"]'), !!document.querySelector('#m2-list .m2-group[data-group="Slash/X"]'), x ? x.getAttribute('data-group') : null]; }, one);
+  var r1 = await page.evaluate(function (id) { var x = document.querySelector('#m2-list .m2-map[data-key~="' + id + '"]'); return [!!document.querySelector('#m2-list .m2-group[data-group="Slash"]'), !!document.querySelector('#m2-list .m2-group[data-group="Slash/X"]'), x ? x.getAttribute('data-group') : null]; }, one);
   ok('1. "/Slash//X/" read as Slash/X, the map under it', r1[0] && r1[1] && r1[2] === 'Slash/X', JSON.stringify(r1));
 
   // 2. a group holding only a group of the reader's

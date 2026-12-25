@@ -106,7 +106,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
     list.forEach(function (m) { m.example = EX.test(m.id); if (built[m.id]) m.deleted = built[m.id]; });
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
   });
-  var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
+  var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.stem; }); }); };
   var list = async function () { if (await page.$('.m2-me-veil')) { await page.keyboard.press('Escape'); await settle(page, 400); }   // the website window shown on editing a website map, closed
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var items = async function (sel) { await list(); await page.click(sel, { button: 'right' }); await settle(page, 300); var t = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); await page.keyboard.press('Escape'); await settle(page, 200); return t; };
@@ -162,7 +162,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   ok('4. editing, the list in sight', await page.evaluate(function () { return !!document.querySelector('.m2-editing') && !!document.querySelector('#m2-list .m2-map:not([hidden])'); }));
   var t4 = await items('#m2-list .m2-group:not(.m2-link-group) >> nth=0');
   ok('4. editing an example: Restore example maps not offered', t4.length > 0 && t4.indexOf('Restore example maps') < 0, t4.join(' | '));
-  var t5 = await items('#m2-list .m2-map[data-id="test-acly-graphml"]');
+  var t5 = await items('#m2-list .m2-map[data-key~="test-acly-graphml"]');
   ok('4. the map edited offers Delete map (editing ends first)', t5.indexOf('Delete map') >= 0, t5.join(' | '));
 
   // 5. at once, and back on a refusal
@@ -184,7 +184,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   // 6. a site group renamed, then the examples restored
   await page.evaluate(function () { localStorage.setItem('atlas-info-side', 'left'); });
   await load(); await list();
-  var inG = await page.evaluate(function () { return Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map[data-group="Tests"]')).map(function (b) { return b.dataset.id; }); });
+  var inG = await page.evaluate(function () { return Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map[data-group="Tests"]')).map(function (b) { return b.dataset.stem; }); });
   inG.forEach(function (id) { if (!files['maps/' + id + '.md'] || id === 'test-glycolysis-graphml') put('maps/' + id + '.md', '---\ntitle: "' + id + '"\ngroup: "Tests"\norder: 1\n' + (EX.test(id) ? 'example: true\n' : '') + '---\nText.\n'); });
   put('maps/test-glycolysis-graphml.graphml', '<graphml mine/>'); put('maps/extra/test-glycolysis-graphml/test-glycolysis-graphml.png', 'my png');
   put('maps/sbgn-ml/test-glycolysis-sbgn.sbgn', '<sbgn my twin/>'); put('maps/colours/test-glycolysis-graphml.json', '{"mine":1}');
@@ -192,7 +192,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   var t6 = await items('#m2-list .m2-group[data-group="Tests"]');
   ok('6. Rename folder offered on a site group', t6[0] === 'Rename folder', t6.join(' | '));
   var c6 = commits;
-  await menu('#m2-list .m2-map[data-id="test-glycolysis-graphml"]', 'Rename map');   // a name field open, then Rename folder
+  await menu('#m2-list .m2-map[data-key~="test-glycolysis-graphml"]', 'Rename map');   // a name field open, then Rename folder
   await page.click('#m2-list .m2-group[data-group="Tests"]', { button: 'right' }); await settle(page, 300);
   await page.click('.m2-cx button:text-is("Rename folder")'); await settle(page, 500);
   ok('6. Rename folder with another name field open: its own field', (await page.$$('#m2-list input')).length === 1 && !!(await page.$('#m2-list input.m2-group-edit')));

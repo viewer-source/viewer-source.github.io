@@ -61,7 +61,7 @@ var OPENED = ['text', 'F', 'cd', 'sb', 'sbLast', 'procs', 'cdBase'];   // F: the
       await OM.byAddress(page, base, A);
       await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 2500);
       await page.click('.m2-ri[data-win="edit"]'); first = false;
-    } else await page.click('.m2-map[data-id="' + A + '"]');
+    } else await page.click('.m2-map[data-key~="' + A + '"]');
     await editingOn(A);
     // the first map left busy: a node selected and moved by the keys (dirty, an undo step, the keys' run)
     var picked = await pickNode();
@@ -72,7 +72,7 @@ var OPENED = ['text', 'F', 'cd', 'sb', 'sbLast', 'procs', 'cdBase'];   // F: the
     var a = await state();
     ok(kinds[i] + ': a node selected and moved before leaving, fields planted', picked && a && a.map.selN.list > 0 && a.map.dirty === true && a.map.svSel && a.gesture.cdPend, a ? 'selected ' + a.map.selN.list + ', dirty ' + a.map.dirty : 'no state');
     var page0 = a && a.page;
-    await page.click('.m2-map[data-id="' + B + '"]');
+    await page.click('.m2-map[data-key~="' + B + '"]');
     await editingOn(B);
     var s = await state();
     if (!s) { ok(kinds[j] + ': editing state read', false); continue; }

@@ -76,14 +76,14 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await page.goto(await mapAddr.url(base + Q + '#paged-one'), { waitUntil: 'load' }); await settle(page, 7000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
-  var row = function (id, binned) { return page.$('#m2-list .m2-map' + (binned ? '.m2-binned' : ':not(.m2-binned)') + '[data-id="' + id + '"]').then(function (x) { return !!x; }); };
+  var row = function (id, binned) { return page.$('#m2-list .m2-map' + (binned ? '.m2-binned' : ':not(.m2-binned)') + '[data-key~="' + id + '"]').then(function (x) { return !!x; }); };
   var said = function () { return page.evaluate(function () { return (window.m2Messages ? window.m2Messages.list() : []).map(function (e) { return e.text; }).join(' / '); }); };   // every message, wherever shown (msgs.js)
 
   // 1. (the list's rows come in as GitHub's listing answers: waited for, not read at once)
-  await page.waitForSelector('#m2-list .m2-map[data-id="bare-one"]', { state: 'attached', timeout: 20000 }).catch(function () {});
+  await page.waitForSelector('#m2-list .m2-map[data-key~="bare-one"]', { state: 'attached', timeout: 20000 }).catch(function () {});
   ok('1. the file with no page in the list', await row('bare-one'));
   // 2.
-  var x = await page.$('#m2-list .m2-map[data-id="bare-one"]'); await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300);
+  var x = await page.$('#m2-list .m2-map[data-key~="bare-one"]'); await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await settle(page, 300);
   await page.click('.m2-cx[role="menu"] > button:text-is("Delete map")'); await settle(page, 5000);
   var s = await said();
   ok('2. no "not deleted" message', !/not deleted/.test(s + dialogs.join(' ')), s + dialogs.join(' '));
@@ -95,7 +95,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // 3.
   var deleted = await page.$('#m2-list .m2-group[data-group="Deleted"], #m2-list [data-bin], #m2-list .m2-gh-bin');
   if (deleted) { await deleted.click(); await settle(page, 500); }
-  var br = await page.$('#m2-list .m2-map.m2-binned[data-id="bare-one"]');
+  var br = await page.$('#m2-list .m2-map.m2-binned[data-key~="bare-one"]');
   if (br) {
     await br.scrollIntoViewIfNeeded(); await br.click({ button: 'right' }); await settle(page, 300);
     var rb = await page.$('.m2-cx[role="menu"] > button:text-is("Restore")');

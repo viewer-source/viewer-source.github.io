@@ -80,7 +80,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
     list.forEach(function (m) { m.deleted = ''; if (/^maps\/.+\//.test(m.editPath || '')) m.pageless = true; if (/^test-(tag|srebp)-(graphml|celldesigner|sbgn)$/.test(m.id)) m.example = true; });
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
   });
-  var listSel = function (id) { return '#m2-list .m2-map[data-id="' + id + '"]'; };
+  var listSel = function (id) { return '#m2-list .m2-map[data-key~="' + id + '"]'; };
   var toList = async function () { if (!(await page.$('#m2-list .m2-map:visible, #m2-list .m2-bin:visible, #m2-list .m2-spaces button:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map, #m2-list .m2-bin, #m2-list .m2-spaces button', { state: 'visible', timeout: 30000 }); };   // the GitHub tab may hold Deleted alone, or nothing but the tabs
   // with the Website and GitHub tabs (the owner connected) a row is under one of them, Deleted under GitHub: the other tab
   // chosen when the row is not in the one shown (Deleted opened there)
@@ -98,8 +98,8 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
     await btn.click(); await settle(page, 400);
   };
   var typeIn = async function (v) { await settle(page, 300); await page.keyboard.press('Control+A'); await page.keyboard.type(v); await page.keyboard.press('Enter'); await settle(page, 1500); };
-  var nameOf = async function (id) { await reach(listSel(id)); return page.$eval(listSel(id) + ' .m2-name', function (x) { return x.textContent.trim(); }).catch(function () { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { return x.textContent.trim(); }).catch(function () { return '(gone)'; }); }); };
-  var binned = async function (id) { await reach('#m2-list .m2-binned[data-id="' + id + '"]'); return page.$('#m2-list .m2-binned[data-id="' + id + '"]').then(function (x) { return !!x; }); };
+  var nameOf = async function (id) { await reach(listSel(id)); return page.$eval(listSel(id) + ' .m2-name', function (x) { return x.textContent.trim(); }).catch(function () { return page.$eval('#m2-list .m2-map[data-key~="' + id + '"]', function (x) { return x.textContent.trim(); }).catch(function () { return '(gone)'; }); }); };
+  var binned = async function (id) { await reach('#m2-list .m2-binned[data-key~="' + id + '"]'); return page.$('#m2-list .m2-binned[data-key~="' + id + '"]').then(function (x) { return !!x; }); };
   var shown = async function (id) { await reach(listSel(id)); return page.$(listSel(id)).then(function (x) { return !!x; }); };
   var groupOf = async function (id) { await reach(listSel(id) + ':not(.m2-binned)'); return page.$eval(listSel(id) + ':not(.m2-binned)', function (x) { var g = x.previousElementSibling; while (g && !g.classList.contains('m2-group') && !g.classList.contains('m2-bin')) g = g.previousElementSibling; return g ? (g.getAttribute('data-group') || g.textContent.trim()) : '(top)'; }).catch(function () { return '(gone)'; }); };
   var cloud = async function (id) { await reach(listSel(id)); return page.$(listSel(id) + ' .m2-cloud').then(function (x) { return !!x; }); };
@@ -189,7 +189,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   await openBin();
   if (!(await binned(LIV))) { await menu(listSel(LIV), 'Delete map'); await settle(page, 2500); await openBin(); }   // into Deleted while up
   S.net = 'down'; S.dialogs.length = 0;
-  await menu('#m2-list .m2-binned[data-id="' + LIV + '"]', 'Delete forever'); await settle(page, 2500);
+  await menu('#m2-list .m2-binned[data-key~="' + LIV + '"]', 'Delete forever'); await settle(page, 2500);
   ok('E no pop-up', !S.dialogs.length, S.dialogs.join(' || '));
   ok('E gone from the list', !(await shown(LIV)));
   ok('E kept', (await ops()).some(function (x) { return x === 'erase:' + LIV; }), (await ops()).join(' '));
@@ -229,7 +229,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   await fresh(); S.net = 'up'; await load(); await toList(); await openBin();
   if (!(await binned(LIV))) { await menu(listSel(LIV), 'Delete map'); await settle(page, 2500); await openBin(); }   // into Deleted while up
   S.net = 'down'; S.dialogs.length = 0;
-  await menu('#m2-list .m2-binned[data-id="' + LIV + '"]', 'Restore'); await settle(page, 2500);
+  await menu('#m2-list .m2-binned[data-key~="' + LIV + '"]', 'Restore'); await settle(page, 2500);
   ok('I no pop-up', !S.dialogs.length, S.dialogs.join(' || '));
   ok('I back in the list', (await shown(LIV)) && !(await binned(LIV)));
   ok('I kept', (await ops()).length >= 1, (await ops()).join(' '));
@@ -242,10 +242,10 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   console.log('# J: a new map of the reader\'s made and renamed offline');
   await fresh(); await load(); await toList();
   S.net = 'down'; S.dialogs.length = 0; S.writes.length = 0;
-  var before = await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); });
+  var before = await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.stem; }); });
   await page.click('#m2-list .m2-group:not(.m2-link-group) >> nth=0', { button: 'right' }); await settle(page, 300);   // a heading: a map's menu has its own items only
   await page.click('.m2-cx button:has-text("New SBGN-ML map")'); await settle(page, 3000);
-  var made = (await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); })).filter(function (x) { return before.indexOf(x) < 0; })[0];
+  var made = (await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.stem; }); })).filter(function (x) { return before.indexOf(x) < 0; })[0];
   ok('J the new map in the list', !!made, made);
   ok('J no pop-up', !S.dialogs.length, S.dialogs.join(' || '));
   ok('J no red line', !(await red()), await red());

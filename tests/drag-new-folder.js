@@ -68,9 +68,9 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await page.goto(await mapAddr.url(base + Q + '#' + MAP), { waitUntil: 'load' });
   await page.waitForSelector('#m2-list .m2-map', { timeout: 30000 }); await settle(page, 3000);
   ok('one list, no tabs', !(await page.$('.m2-space-sw')));
-  var groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (e) { return e.getAttribute('data-group'); }).catch(function () { return null; }); };
+  var groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-key~="' + id + '"]', function (e) { return e.getAttribute('data-group'); }).catch(function () { return null; }); };
   var head = function () { return page.$('#m2-list .m2-group[data-group="' + F + '"]'); };
-  var lit = await page.$eval('#m2-list .m2-map.m2-on', function (e) { return e.dataset.id; }).catch(function () { return null; });
+  var lit = await page.$eval('#m2-list .m2-map.m2-on', function (e) { return e.dataset.stem; }).catch(function () { return null; });
   ok('the map shown lit in the list', !!lit, String(lit));
   if (!lit) { await b.close(); console.log('1 wrong'); process.exit(1); }
   MAP = lit;
@@ -87,7 +87,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('written to maps/groups.json', /Drop here/.test(files['maps/groups.json'] || ''), files['maps/groups.json']);
 
   // 2. the map dragged onto the heading's middle
-  var row = await page.$('#m2-list .m2-map[data-id="' + MAP + '"]'); await row.scrollIntoViewIfNeeded();
+  var row = await page.$('#m2-list .m2-map[data-key~="' + MAP + '"]'); await row.scrollIntoViewIfNeeded();
   var rb = await (await row.$('.m2-name')).boundingBox(), x = rb.x + 10;
   await page.mouse.move(x, rb.y + rb.height / 2); await page.mouse.down();
   await page.mouse.move(x, rb.y + rb.height / 2 + 8, { steps: 3 });

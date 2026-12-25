@@ -64,7 +64,7 @@ var LIVE = ['tm-w1', 'tm-w2'], GA = 'ga2d00', GI = 'gb2d00', GE = 'gc2d00', GZ =
   };
   start();
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
-  var extra = LIVE.map(function (id) { return Object.assign({}, tpl, { id: id + '-pub', title: NAME(id), topic: NAME(id), group: 'Alpha', tag: 'public', published: true, publicAt: 'live', editPath: '', mapId: IDS[id] }); });
+  var extra = LIVE.map(function (id) { return Object.assign({}, tpl, { id: id + '-pub', stem: id + '-pub', title: NAME(id), topic: NAME(id), group: 'Alpha', tag: 'public', published: true, publicAt: 'live', editPath: '', mapId: IDS[id] }); });
   var ctx = await b.newContext({ viewport: { width: 1500, height: 900 } }), page = await ctx.newPage();
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { asked.push(d.message()); (answer ? d.accept() : d.dismiss()).catch(function () {}); });
@@ -111,12 +111,12 @@ var LIVE = ['tm-w1', 'tm-w2'], GA = 'ga2d00', GI = 'gb2d00', GE = 'gc2d00', GZ =
   };
   var tab = function () { return page.evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'); return t ? t.getAttribute('data-space') : ''; }); };
   var toTab = async function (s) { if ((await tab()) !== s) { await page.click('.m2-space-sw [data-space="' + s + '"]'); await settle(page, 2000); } };
-  var R = function (id) { return '#m2-list .m2-map:not(.m2-binned)[data-id="' + id + '"]'; }, H = clip.headSel;
+  var R = function (id) { return '#m2-list .m2-map:not(.m2-binned)[data-key~="' + id + '"]'; }, H = clip.headSel;
   var menu = async function (sel) { await page.locator(sel).scrollIntoViewIfNeeded(); await page.click(sel, { button: 'right' }); await settle(page, 300); return page.$$eval('.m2-cx[role="menu"] > button', function (l) { return l.map(function (x) { return x.firstChild ? x.firstChild.textContent.trim() : ''; }); }); };
   var labels = async function (sel) { var l = await menu(sel); await page.keyboard.press('Escape'); await settle(page, 200); return l; };
   var choose = async function (sel, item) { await menu(sel); var r = await clip.pick(page, item); await settle(page, 3000); return r === true; };
   var undo = async function () { await page.keyboard.press(mod + '+z'); await settle(page, 3000); }, redo = async function () { await page.keyboard.press(mod + '+Shift+z'); await settle(page, 3000); };
-  var drawn = function (g) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (x) { return (x.getAttribute('data-group') || '') === g; }).map(function (x) { return x.getAttribute('data-id'); }).join(); }, g); };
+  var drawn = function (g) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (x) { return (x.getAttribute('data-group') || '') === g; }).map(function (x) { return x.getAttribute('data-stem'); }).join(); }, g); };
   var rows = function (id) { return PL.parse(D.files['places.tsv']).rows.filter(function (r) { return r.id === id; }); };
   var at = function (id) { return rows(id).map(function (r) { return r.space + ':' + r.folder; }).join(); };   // where its rows are
   var line = function (id, k) { var x = D.files['maps/' + id + '.md'].match(new RegExp('^' + k + ': *"?([^"\\n]*)"?$', 'm')); return x ? x[1] : null; };
@@ -339,7 +339,7 @@ var LIVE = ['tm-w1', 'tm-w2'], GA = 'ga2d00', GI = 'gb2d00', GE = 'gc2d00', GZ =
   ok('9. made again: asked once, public with an ID, no address promised before it has one', !!line('tm-b', 'public') && !!line('tm-b', 'map-id') && asked.length === 1 && asked[0].indexOf('#') < 0, asked.join() + D.files['maps/tm-b.md']);
 
   await load(IDS['tm-a']); was = bare();
-  var picks = function () { return page.$$eval('#m2-list .m2-map.m2-on', function (l) { return l.map(function (x) { return x.getAttribute('data-id'); }).join(); }); };
+  var picks = function () { return page.$$eval('#m2-list .m2-map.m2-on', function (l) { return l.map(function (x) { return x.getAttribute('data-stem'); }).join(); }); };
   await page.click(R('tm-c'), { modifiers: [mod] }); await settle(page, 300); var had = await picks();
   await pick8(R('tm-c') + ' .m2-name'); await over('site', 700); await page.keyboard.press('Escape'); await up8();
   ok('9. Escape in the other tab: the selection as it was', !!had && (await picks()) === had && bare() === was, had + ' / ' + await picks());

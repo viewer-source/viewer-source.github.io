@@ -36,7 +36,7 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
     box.querySelectorAll('.m2-group').forEach(function (g, i) {
       var rows = [], n = g.nextElementSibling;
       while (n && !n.classList.contains('m2-group')) { if (n.classList.contains('m2-map')) rows.push(n); n = n.nextElementSibling; }
-      if (rows.length >= 4 && rel(g) + 3 * g.offsetHeight > box.clientHeight + 20 && (!best || rows.length > best.n)) best = { i: i, n: rows.length, id: rows[rows.length - 1].getAttribute('data-id') };
+      if (rows.length >= 4 && rel(g) + 3 * g.offsetHeight > box.clientHeight + 20 && (!best || rows.length > best.n)) best = { i: i, n: rows.length, id: rows[rows.length - 1].getAttribute('data-stem') };
     });
     return best;
   });

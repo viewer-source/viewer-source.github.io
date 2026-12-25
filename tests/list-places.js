@@ -85,10 +85,10 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   var tCd = tplOf('test-glycolysis-celldesigner'), tSb = tplOf('test-glycolysis-sbgn') || tCd, tCq = idx.filter(function (x) { return /^casq-/.test(x.id) && x.editPath; })[0] || tSb;
   var bare = { mapId: undefined, folderIds: undefined };
   var extra = [
-    Object.assign({}, tCd, bare, { id: PUB, title: 'List CD', topic: 'List CD', group: 'Folder A', tag: 'public', published: true, publicAt: c1, editPath: '', order: 1 }),
-    Object.assign({}, tCq, bare, { id: CASQ, title: 'List CaSQ', topic: 'List CaSQ', group: 'CaSQ models', pageless: true, tag: undefined, order: 2 }),
-    Object.assign({}, tSb, bare, { id: SB, title: 'List GM', topic: 'List GM', group: 'Folder A', pageless: true, editPath: 'maps/sbgn-ml/' + SB + '.sbgn', tag: undefined, order: 3 }),
-    Object.assign({}, tSb, bare, { id: OUT, title: 'List outside', topic: 'List outside', group: 'Second', pageless: true, editPath: 'test-maps/sbgn-ml/lp-out.sbgn', tag: undefined, order: 4 })];
+    Object.assign({}, tCd, bare, { id: PUB, stem: PUB, title: 'List CD', topic: 'List CD', group: 'Folder A', tag: 'public', published: true, publicAt: c1, editPath: '', order: 1 }),
+    Object.assign({}, tCq, bare, { id: CASQ, stem: CASQ, title: 'List CaSQ', topic: 'List CaSQ', group: 'CaSQ models', pageless: true, tag: undefined, order: 2 }),
+    Object.assign({}, tSb, bare, { id: SB, stem: SB, title: 'List GM', topic: 'List GM', group: 'Folder A', pageless: true, editPath: 'maps/sbgn-ml/' + SB + '.sbgn', tag: undefined, order: 3 }),
+    Object.assign({}, tSb, bare, { id: OUT, stem: OUT, title: 'List outside', topic: 'List outside', group: 'Second', pageless: true, editPath: 'test-maps/sbgn-ml/lp-out.sbgn', tag: undefined, order: 4 })];
   var mk = async function () {
     var ctx = await b.newContext({ viewport: { width: 1500, height: 900 } }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
@@ -153,9 +153,9 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
     var r = await clip.pick(p, item); await settle(p, 600); return r === true;
   };
   var H = function (g) { return '#m2-list .m2-group:not(.m2-bin)[data-group=' + JSON.stringify(g) + ']'; };
-  var R = function (id) { return '#m2-list .m2-map:not(.m2-binned)[data-id="' + id + '"]'; };
+  var R = function (id) { return '#m2-list .m2-map:not(.m2-binned)[data-key~="' + id + '"]'; };
   var heads = function () { return page.$$eval('#m2-list .m2-group:not(.m2-bin):not(.m2-link-group)', function (l) { return l.map(function (x) { return x.getAttribute('data-group'); }); }); };
-  var drawn = function (g, p) { return (p || page).$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (x) { return (x.getAttribute('data-group') || '') === g; }).map(function (x) { return x.getAttribute('data-id'); }); }, g); };
+  var drawn = function (g, p) { return (p || page).$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (x) { return (x.getAttribute('data-group') || '') === g; }).map(function (x) { return x.getAttribute('data-stem'); }); }, g); };
   var undo = async function () { await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await settle(page, 3500); };
   var rows = function () { return PL.parse(D.files['places.tsv'] || ''); };
   var row = function (space, kind, id) { return rows().rows.filter(function (r) { return r.kind === kind && r.id === id && r.space === space; })[0] || null; };
@@ -274,17 +274,17 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
 
   // 12. Deleted read from places.tsv's deleted column: kept after a reload, Restore, Delete forever (no page, no maps/deleted.json)
   await reload(CD); await toTab('mine');
-  var bins = function () { return page.$$eval('#m2-list .m2-binned', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
+  var bins = function () { return page.$$eval('#m2-list .m2-binned', function (l) { return l.map(function (x) { return x.dataset.stem; }); }); };
   var binOpen = async function () { var h = await page.$('#m2-list .m2-bin.m2-shut'); if (h) { await h.click(); await settle(page, 400); } };
   ok('12. Delete map on lp-c2 and on the SBGN-ML copy', (await choose(R(C2), 'Delete map')) && (await toTab('site'), await choose(R(SB), 'Delete map'))); await settle(page, 4000);
   await reload(CD); await toTab('mine'); await binOpen();
   var bn = await bins();
   ok('12. after a reload: both in Deleted, from the file', !!G(C2).deleted && !!G(SB).deleted && bn.indexOf(C2) >= 0 && bn.indexOf(SB) >= 0 && !(await page.$(R(C2))), bn.join(','));
-  ok('12. Restore on lp-c2', await choose('#m2-list .m2-binned[data-id="' + C2 + '"]', 'Restore')); await settle(page, 3000);
+  ok('12. Restore on lp-c2', await choose('#m2-list .m2-binned[data-key~="' + C2 + '"]', 'Restore')); await settle(page, 3000);
   await reload(CD); await toTab('mine');
   ok('12. after a reload: lp-c2 listed again, its row clear', !G(C2).deleted && !!(await page.$(R(C2))), at(G(C2)));
   await binOpen();
-  ok('12. Delete forever on the SBGN-ML copy', await choose('#m2-list .m2-binned[data-id="' + SB + '"]', 'Delete forever')); await settle(page, 4000);
+  ok('12. Delete forever on the SBGN-ML copy', await choose('#m2-list .m2-binned[data-key~="' + SB + '"]', 'Delete forever')); await settle(page, 4000);
   ok('12. its rows say forever', G(SB).deleted === 'forever', at(G(SB)));
   await reload(CD); await toTab('mine'); await binOpen();
   var gone = (await bins()).indexOf(SB) < 0 && !(await page.$(R(SB)));

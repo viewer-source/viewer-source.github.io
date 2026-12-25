@@ -65,7 +65,7 @@ function viewerHunks() {
         top: Array.prototype.map.call(document.querySelectorAll('#m2-list .m2-file-top'), function (x) { return x === document.querySelector('#m2-list .m2-group, #m2-list .m2-item'); }) };
     });
   };
-  var rowOf = function (n) { return page.waitForFunction(function (n) { var x = Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-map'), function (b) { return b.querySelector('.m2-name').textContent === n; })[0]; return x ? { group: x.dataset.group, id: x.dataset.id } : null; }, n, { timeout: 30000 }).then(function (h) { return h.jsonValue(); }).catch(function () { return null; }); };
+  var rowOf = function (n) { return page.waitForFunction(function (n) { var x = Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-map'), function (b) { return b.querySelector('.m2-name').textContent === n; })[0]; return x ? { group: x.dataset.group, id: x.dataset.stem } : null; }, n, { timeout: 30000 }).then(function (h) { return h.jsonValue(); }).catch(function () { return null; }); };
   var groupNames = function (g) { return page.$$eval('#m2-list .m2-map', function (l, g) { return l.filter(function (x) { return x.dataset.group === g; }).map(function (x) { return x.querySelector('.m2-name').textContent; }); }, g); };
 
   await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' });

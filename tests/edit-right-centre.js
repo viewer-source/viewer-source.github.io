@@ -85,7 +85,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   ok('panel open: the map window narrower', b.vw < a.vw - 100, a.vw + ' to ' + b.vw);
   ok('panel open: the map on screen not moved', Math.abs((b.d - (a.vw - b.vw) / 2) - a.d) < 2 && Math.abs(b.w - a.w) < 1, 'offset ' + a.d.toFixed(1) + ' then ' + b.d.toFixed(1));
   for (var i = 0; i < others.length; i++) {
-    await page.click('.m2-map[data-id="' + others[i] + '"]'); await settle(page, 4000);
+    await page.click('.m2-map[data-key~="' + others[i] + '"]'); await settle(page, 4000);
     var n = await off();
     ok('next map ' + others[i] + ' centred between the panels', Math.abs(n.d) < 2, 'offset ' + n.d.toFixed(1) + ', window ' + n.vw + ', map ' + n.w.toFixed(0));
   }

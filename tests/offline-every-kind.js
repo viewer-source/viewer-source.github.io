@@ -53,12 +53,12 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var helpers = function (page) {
     var h = {};
     h.list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
-    h.rows = function () { return page.$$eval('#m2-list .m2-map', function (bs) { return bs.map(function (x) { return { id: x.dataset.id, off: x.classList.contains('m2-off'), tip: x.getAttribute('data-tip') || '' }; }); }); };
+    h.rows = function () { return page.$$eval('#m2-list .m2-map', function (bs) { return bs.map(function (x) { return { id: x.dataset.stem, off: x.classList.contains('m2-off'), tip: x.getAttribute('data-tip') || '' }; }); }); };
     h.drawn = async function () {
       await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.visibility !== 'hidden' && (i.naturalWidth > 0 || i.tagName.toLowerCase() === 'svg'); }, null, { timeout: 30000 }).catch(function () {});
       return page.evaluate(function () { var i = document.getElementById('m2-img'), n = document.getElementById('m2-offnote'); return !!i && i.style.visibility !== 'hidden' && (i.naturalWidth > 0 || i.tagName.toLowerCase() === 'svg') && !(n && /Not available/.test(n.textContent)); });
     };
-    h.open = async function (id) { await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await wait(1500); return page.evaluate(function () { return location.hash; }); };
+    h.open = async function (id) { await page.click('#m2-list .m2-map[data-key~="' + id + '"]'); await wait(1500); return page.evaluate(function () { return location.hash; }); };
     h.edit = async function () {   // editing started, everything selected and stepped right
       await page.click('.m2-ri[data-win="edit"]');
       await page.waitForFunction(function () { return document.querySelector('.m2-editing'); }, null, { timeout: 30000 }).catch(function () {});
