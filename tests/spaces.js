@@ -61,9 +61,8 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
     if (process.env.PAGE) await page.route(function (u) { return u.origin + u.pathname === base.replace(/\/$/, '') + '/'; }, function (r) { r.fulfill({ status: 200, contentType: 'text/html', body: fs.readFileSync(process.env.PAGE, 'utf8') }); });   // PAGE: a built page with the working tree's atlas-app.html
     if (local) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'editor/editor.js'), 'utf8') }); });
     page.on('dialog', function (d) { dialogs.push((sayWin ? 'browser: ' : '') + d.message()); d.accept().catch(function () {}); });
-    await page.route('**/index.json*', async function (route) {
-      if (!extra.length) return route.continue();
-      var r = await route.fetch(), l = await r.json();
+    await page.route('**/index.json*', async function (route) {   // the site's maps without those it has in Deleted, which the test's GitHub does not hold
+      var r = await route.fetch(), l = (await r.json()).filter(function (m) { return !m.deleted; });
       return route.fulfill({ response: r, contentType: 'application/json', body: JSON.stringify(l.concat(extra)) });
     });
     await page.route('https://api.github.com/**', async function (route) {

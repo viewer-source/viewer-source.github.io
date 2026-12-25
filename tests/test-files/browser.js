@@ -179,6 +179,8 @@ async function closeEditor(page) {   // the reset between cases: the Edit window
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errs = [];
   page.on('pageerror', function (e) { errs.push(e.message || String(e)); });
   page.on('dialog', function (d) { d.accept().catch(function () {}); });
+  // PAGE=<a built page with the working tree's atlas-app.html>: that page in place of the site's own
+  if (process.env.PAGE) await ctx.route(function (u) { return u.origin + u.pathname === base.split('#')[0].replace(/\/$/, '') + '/'; }, function (r) { r.fulfill({ status: 200, contentType: 'text/html', body: fs.readFileSync(process.env.PAGE, 'utf8') }); });
   if (local) {
     var ed = require('../editor-now.js')(here);
     await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });

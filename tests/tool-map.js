@@ -9,7 +9,7 @@
 // In each: a tool's text of the map's own format (GraphML), a text of another format (an SBGN-ML made here) kept as
 // that format, and another editor's SBGN-ML added as an SBGN-ML map too (read by sbgnml_read). On the root page,
 // Glycolysis (GraphML).
-//   node tests/tool-map.js <base address> <clone of the site's data repository> [--local]
+//   [PAGE=<a built page with the working tree's atlas-app.html>] node tests/tool-map.js <base address> <clone of the site's data repository> [--local]
 // --local: the editor of the working tree routed into the live page, to check before a release.
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
@@ -27,6 +27,7 @@ var SB_HERE = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.
 var SB_OTHER = SB_HERE.replace('viewer-new-map', 'from-another-editor');
 
 async function open(ctx, setup) {
+  if (process.env.PAGE) await ctx.route(function (u) { return u.origin + u.pathname === base.replace(/\/$/, '') + '/'; }, function (r) { r.fulfill({ status: 200, contentType: 'text/html', body: fs.readFileSync(process.env.PAGE, 'utf8') }); });   // PAGE: a built page with the working tree's atlas-app.html
   if (ED) await ctx.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ED }); });
   if (ED) await ctx.route(/\/renderers\/(converter|yrender|layout)\/[a-z_]+\.js/, function (r) { var f = path.join(__dirname, '..', 'renderers', /\/renderers\/(.+\.js)/.exec(new URL(r.request().url()).pathname)[1]); if (fs.existsSync(f)) r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(f, 'utf8') }); else r.continue(); });
   var page = await ctx.newPage(), errs = [];

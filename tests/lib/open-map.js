@@ -5,20 +5,21 @@
 var mapAddr = require('./map-id.js');
 var path = require('path'), fs = require('fs'), os = require('os');
 var FORMAT = { '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.graphml': 'GraphML' };
-// the map the list shows as chosen: { id, name, ext, format }
+// the map the list shows as chosen: { id, name, ext, format, keys } (keys: every name its row goes by, data-key)
 async function shown(page) {
   return page.evaluate(function () {
     var e = document.querySelector('#m2-list .m2-item.m2-on'); if (!e) return null;
     var fx = e.querySelector('.m2-fx'), nm = e.querySelector('.m2-name');
-    return { id: e.getAttribute('data-id'), name: nm ? nm.textContent : e.textContent, ext: fx ? '.' + fx.textContent.trim().replace(/^\./, '') : '' };   // the list shows the kind without its dot
+    return { id: e.getAttribute('data-id'), keys: (e.getAttribute('data-key') || '').split(/\s+/).filter(Boolean), name: nm ? nm.textContent : e.textContent, ext: fx ? '.' + fx.textContent.trim().replace(/^\./, '') : '' };   // the list shows the kind without its dot
   }).then(function (s) { if (s) s.format = FORMAT[s.ext] || null; return s; });
 }
-// a site map by its address; throws when the list shows another map
+// a site map by its address (its file name, its ID or its key); throws when the list shows another map
 async function byAddress(page, base, id) {
-  await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' });
+  var u = await mapAddr.url(base + '#' + id), to = u.slice(u.indexOf('#') + 1);
+  await page.goto(u, { waitUntil: 'load' });
   await page.waitForSelector('#m2-list .m2-item.m2-on', { state: 'attached', timeout: 30000 });   // the list may be behind the Edit window
   var s = await shown(page);
-  if (!s || s.id !== id) throw new Error('asked for the map ' + id + ', the list shows ' + (s ? s.id + ' (' + s.name + s.ext + ')' : 'none') + ': not listed any more?');
+  if (!s || (s.id !== id && s.id !== to && s.keys.indexOf(id) < 0)) throw new Error('asked for the map ' + id + ', the list shows ' + (s ? s.id + ' (' + s.name + s.ext + ')' : 'none') + ': not listed any more?');
   return s;
 }
 // a file added by Add map from file (no token: kept in this browser); throws when it is not added and shown
@@ -31,7 +32,7 @@ async function byFile(page, base, file) {
   await page.setInputFiles('input[type=file][accept*=".sbgn"]', copy);
   await page.waitForFunction(function (n) {
     var e = document.querySelector('#m2-list .m2-item.m2-on .m2-name');
-    return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.id || '') && e && e.textContent === n;
+    return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.stem || '') && e && e.textContent === n;   // this browser's map: its record id is its stem
   }, path.basename(file).replace(/\.[^.]+$/, ''), { timeout: 60000 });
   return shown(page);
 }

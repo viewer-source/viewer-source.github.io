@@ -4775,7 +4775,8 @@ page, so its styles keep the base they were made on).
   function orderNow() { return JSON.stringify(order); }
   function orderPut(t) { order = JSON.parse(t); saveOrder(); maps = arrange(maps); buildList(document.getElementById('m2-search').value); }   // an order taken back (the list's undo)
   function orderSwap(from, to) {   // a reader's map now on the site under another id (own.js withMine): the site's entry takes the record's place in the order
-    var hit = false; to = keyOf(to);   // given its file name: its key
+    var hit = false; to = keyOf(to); from = keyOf(from);   // given its file name or record id: its key
+    if (from === to) return;
     Object.keys(order.maps || {}).forEach(function (g) {
       var ids = order.maps[g]; if (ids.indexOf(from) < 0) return;
       ids = ids.filter(function (x) { return x !== to; }); ids[ids.indexOf(from)] = to; order.maps[g] = ids; hit = true;
@@ -5536,7 +5537,7 @@ page, so its styles keep the base they were made on).
   // which writes it back under the IDs, the old keys going in the same write as the new ones
   var keyTo = {}, keyWas = {}, keyFns = keyFns || [];   // keyFns: given before this line too (recWhen, the stores read at the start)
   // a list entry under its key (setMaps): its ID on a site of IDs, its file name kept as its stem; the file name where it
-  // has no ID or another entry has that ID already; a map of this browser keeps its record id (own.js mineEntry)
+  // has no ID or another entry has that ID already; a map of this browser is keyed by own.js withMine (its ID where it is its own)
   function keyAs(seen) {
     return function (m) {
       if (m.stem === undefined) m = Object.assign({}, m, { stem: m.id });
@@ -6246,6 +6247,7 @@ page, so its styles keep the base they were made on).
   }   // a published map's address: its public name, which opens the owner's map (akaOf); in Website and GitHub its own ID, the public name being the site's state
   var goneTo = null;   // the map a click opened and its address: that address opens that map, however else it would be read (a Website row and its GitHub map share an ID)
   function go(id) {
+    id = keyOf(id);   // a map of this browser by its record id: its key
     picked = []; pickFrom = id;   // a map opened: the list's selection is that map again (also when it is shown already)
     var h = addr(id);
     goneTo = { id: id, h: h };
@@ -6259,7 +6261,8 @@ page, so its styles keep the base they were made on).
   function named(h) {
     if (!h) return null;
     var m = (spacesFlow() && siteVers[h]) || byId[akaOf[h]] || byId[h] || null;
-    if (m && MAP_IDS && m.mapId && (h !== m.id || h === m.mapId)) m = null;   // a map with an ID is not opened by its file name or public name; a map of this browser by its record id (its address before it had an ID) still is, the address then its ID (route)
+    if (m && MAP_IDS && m.mapId && (h !== m.id || h === m.mapId)) m = null;   // a map with an ID is not opened by its file name or public name
+    if (!m && /^mine-/.test(h) && byId[keyOf(h)] && byId[keyOf(h)].mine) m = byId[keyOf(h)];   // a map of this browser by its record id (its address before it had an ID) still is, the address then its ID (route)
     return m || byId[arrived[h]] || null;
   }
   function route(e) {
@@ -6413,6 +6416,7 @@ page, so its styles keep the base they were made on).
     var rank = function (m) { return m.group ? gh.indexOf(m.group) + 1 : 0; }, first = function (m) { return m.group ? rank(m) > 0 : !!m.mine || m.siteGroup != null; };   // the reader's groups (a site map moved into one too) and the ungrouped maps they made or moved there
     maps = treeSort(a.filter(first).sort(function (x, y) { return rank(x) - rank(y); })
       .concat(a.filter(function (m) { return !first(m); }))).concat(bin);   // the reader's maps first: those in no group at the top, then their groups in the order made; one in a site group (added there, or their group the site has now) stands in it, after its maps
+    var stem0 = stemKey || {};   // the keys before: a map of this browser whose key changed (its ID given anew) followed as an arrived one
     byId = {}; topics = []; akaOf = {}; stemKey = {};
     railMark(); // the map count in the Info window
     maps.forEach(function (m) {
@@ -6425,6 +6429,7 @@ page, so its styles keep the base they were made on).
       if (m.publicName) akaOf[m.publicName] = m.id;   // the public name opens the owner's map, before any map of that ID (route)
       var st = m.stem !== undefined ? m.stem : m.id; if (st && (!(st in stemKey) || (byId[stemKey[st]].binned && !m.binned))) stemKey[st] = m.id;   // the key of a file name (keyOf), the map not in Deleted first
     });
+    maps.forEach(function (m) { var k0 = m.mine && stem0[m.stem]; if (k0 && k0 !== m.id && !byId[k0] && arrived) arrived[k0] = m.id; });
     // Website and GitHub: the public versions in byId, each at its public name (at <name>@site where the owner's map has
     // that ID); in the other ways they stay out of the list
     siteVers = {}; siteVerList = []; pnOf = {}; ownerByPn = {};

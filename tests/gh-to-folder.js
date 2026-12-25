@@ -26,6 +26,8 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     ed = require('./editor-now.js')(local);
     await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); });
   }
+  // PAGE=<a built page with the working tree's atlas-app.html>: that page in place of the site's own
+  if (process.env.PAGE) await ctx.route(function (u) { return u.origin + u.pathname === base.split('#')[0].replace(/\/$/, '') + '/'; }, function (r) { r.fulfill({ status: 200, contentType: 'text/html', body: require('fs').readFileSync(process.env.PAGE, 'utf8') }); });
   await page.addInitScript(function () { window.showDirectoryPicker = function () { return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps', { create: true }); }); }; });
   page.on('pageerror', function (e) { errs.push(e.message); });
   var S = await require('./lib/gh-mock.js')(page, ctx, base, KEEP), files = S.files, gitSha = S.gitSha;   // GitHub played here

@@ -32,7 +32,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var idx = await (await fetch(base + 'index.json?t=' + Date.now())).json();
   var ms = (Array.isArray(idx) ? idx : idx.maps).filter(function (m) { return m.mapId && m.kind !== 'link' && !m.deleted && m.group && !/^Tests/.test(m.group); });
-  var first = ms[0], A = ms[10], B = ms[11], C = ms[12], D = ms[13];
+  var at = Math.max(1, Math.min(10, ms.length - 4)), first = ms[0], A = ms[at], B = ms[at + 1], C = ms[at + 2], D = ms[at + 3];   // four maps past the first, as many as the site lists
   var page0 = new URL(base).pathname;
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
   page.on('pageerror', function (e) { errs.push(e.message); });
