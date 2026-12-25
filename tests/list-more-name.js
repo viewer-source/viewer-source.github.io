@@ -4,9 +4,9 @@
 //   2. The pointer on a long name's end: nothing shown, the name as at rest.
 //   3. The right-click on that row opens its menu; Escape closes it.
 //   4. Extensions shown: the ··· in the extension's place under the pointer, the name unchanged by it.
-//   5. Extensions hidden: no ··· on any folder's heading either, every heading's arrow at the row's end and its name
+//   5. Extensions hidden: no ··· on any folder's heading either, every heading's arrow right after its name (look H) and its name
 //      cut only before the arrow; the right-click on a heading opens its menu.
-//   6. Extensions shown: every folder's heading but a group of links has its ···, every arrow at the row's end (step 7);
+//   6. Extensions shown: every folder's heading but a group of links has its ···, every arrow right after its name (look H; at the row's end in step 7);
 //      the pointer on a heading's arrow: its ··· shown there, the arrow hidden.
 //   No script error.
 //   node tests/list-more-name.js [base address]   PAGE=<built page> serves a page with the working tree's atlas-app.html
@@ -44,10 +44,10 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
   await page.keyboard.press('Escape'); await settle(page, 200);
   ok('3. the right-click opens the row\'s menu; Escape closes it', !!menu && !(await page.$('.m2-cx')));
   var heads = function (page) {
-    return page.$$eval('#m2-list .m2-group', function (l) { return l.filter(function (g) { return g.offsetParent && g.querySelector('.m2-gx'); }).map(function (g) { var r = g.getBoundingClientRect(), a = g.querySelector('.m2-gx').getBoundingClientRect(); return { name: g.getAttribute('data-group') || g.textContent, dots: !!g.querySelector('.m2-more'), link: g.classList.contains('m2-link-group'), gap: Math.round(r.right - a.right), pad: parseFloat(getComputedStyle(g).paddingRight) }; }); });
+    return page.$$eval('#m2-list .m2-group', function (l) { return l.filter(function (g) { return g.offsetParent && g.querySelector('.m2-gx'); }).map(function (g) { var r = g.getBoundingClientRect(), a = g.querySelector('.m2-gx').getBoundingClientRect(); return { name: g.getAttribute('data-group') || g.textContent, dots: !!g.querySelector('.m2-more'), link: g.classList.contains('m2-link-group'), gap: Math.round(a.left - (g.querySelector('.m2-gn') || g).getBoundingClientRect().right), pad: parseFloat(getComputedStyle(g).paddingRight) }; }); });
   };
   var h5 = await heads(page);
-  ok('5. extensions hidden: no ··· on a folder\'s heading, the arrow at the row\'s end, the name up to it', h5.length > 0 && h5.every(function (h) { return !h.dots && h.gap < 8 && h.pad === 30; }), JSON.stringify(h5.filter(function (h) { return h.dots || h.gap >= 8 || h.pad !== 30; }).slice(0, 3)));
+  ok('5. extensions hidden: no ··· on a folder\'s heading, the arrow right after its name (look H)', h5.length > 0 && h5.every(function (h) { return !h.dots && h.gap >= 0 && h.gap < 10 && h.pad === 30; }), JSON.stringify(h5.filter(function (h) { return h.dots || h.gap < 0 || h.gap >= 10 || h.pad !== 30; }).slice(0, 3)));
   var gh = await page.$('#m2-list .m2-group[data-group]:not(.m2-link-group)');
   if (gh) { await gh.scrollIntoViewIfNeeded(); await gh.click({ button: 'right' }); await settle(page, 250); }
   var gm = await page.$('.m2-cx');
@@ -65,7 +65,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
     ok('4. extensions shown: ··· in the extension\'s place, the name unchanged', op === '1' && Math.abs(w1.name - w0.name) < 0.5, JSON.stringify([w0, w1, op]));
   }
   var h6 = await heads(page);
-  ok('6. extensions shown: every folder\'s heading but a group of links has its ···, every arrow just before the ··· column, all in one line', h6.length > 0 && h6.every(function (h) { return h.dots === !h.link && h.gap === h6[0].gap && h.gap >= 24 && h.gap <= 34 && h.pad === 54; }), JSON.stringify(h6.slice(0, 4)));
+  ok('6. extensions shown: every folder\'s heading but a group of links has its ···, every arrow right after its name (look H), all in one line', h6.length > 0 && h6.every(function (h) { return h.dots === !h.link && h.gap >= 0 && h.gap < 10 && h.pad === 30; }), JSON.stringify(h6.slice(0, 4)));
   var gx = await page.$('#m2-list .m2-group.m2-has-more[data-group] .m2-gx');
   if (gx) { await gx.scrollIntoViewIfNeeded(); var gb = await gx.boundingBox(); await page.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2); await settle(page, 200); }
   var hv0 = gx && await page.evaluate(function (a) { var g = a.closest('.m2-group'); return { dots: getComputedStyle(g.querySelector(':scope > .m2-more')).opacity, arrow: getComputedStyle(a).visibility }; }, gx);
