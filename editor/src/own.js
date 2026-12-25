@@ -1110,23 +1110,24 @@ import Places from '../../places.js';
     // blob sha) and nothing of it waits: not while it is edited, not with moves GitHub does not have yet (then
     // the site's entry is left out meanwhile); an hour on, the build is taken as it is
     function withMine(list) {
-      var ids = {}, held = {}; list.forEach(function (m) { ids[m.id] = m; });
+      var ids = {}, held = {}, stems = {}; list.forEach(function (m) { ids[m.id] = m; if (!m.mine && !(stemOf(m) in stems)) stems[stemOf(m)] = m; });   // stems: the site's maps by the name their files have (a twin's GraphML map, a sent map's r.site)
       Object.keys(mine).forEach(function (k) {
-        var r = mine[k], s = r.site && ids[r.site];
+        var r = mine[k], s = r.site && stems[r.site];
         if (!s) return;
         var waits = (on && site && site.id === k) || (r.saved != null && r.text !== r.saved);
-        if (waits || (r.sha && s.src && s.src !== r.sha && Date.now() - r.at < 3600000)) { held[r.site] = 1; return; }
-        V.arrived[k] = r.site; V.orderSwap(k, r.site); delete mine[k]; delete mineURLs[k]; mineFlag();
+        if (waits || (r.sha && s.src && s.src !== r.sha && Date.now() - r.at < 3600000)) { held[s.id] = 1; return; }
+        V.arrived[k] = s.id; V.orderSwap(k, s.id); delete mine[k];   // r.site the stem its files have, s.id its key in the list
+        delete mineURLs[k]; mineFlag();
         V.draftDo('readwrite', function (st) { return st.delete(k); }, 'mine').catch(function () {});
         var shownK = function () { var h = location.hash.slice(1); return h === k || (!!r.mapId && h === r.mapId); };   // its address: its list id, or its ID
-        if (shownK()) setTimeout(function () { if (shownK() && V.byId[r.site]) V.go(r.site); }, 0);   // shown: the site's map in its place
+        if (shownK()) setTimeout(function () { if (shownK() && V.byId[s.id]) V.go(s.id); }, 0);   // shown: the site's map in its place
       });
       list = siteNamed(list.filter(function (m) { return !held[m.id]; }));
       var moved = movedSites(), hid = siteHidden(), gh = !!(repo() && token()), pend = binPending(), n0 = Object.keys(pend).length, binned = [], pd = placesDeleted();
       list = list.filter(function (m) {
         if (moved[m.id]) return false;   // copied to the folder and not back yet: its copy stands in its place (moveOut, moveBack)
         if (hiddenGone[m.id]) return false;   // deleted forever here, the build not run since
-        var tb = twinBase(m), tp = tb && (ids[tb + '-graphml'] || ids[tb]), d = pd && m.id in pd ? pd[m.id] : pd && tp && tp.id in pd ? pd[tp.id]   // places.tsv's deleted column, the map's own row (a twin's is marked with its GraphML map's), else its GraphML map's
+        var tb = twinBase(m), tp = tb && (stems[tb + '-graphml'] || stems[tb]), d = pd && m.id in pd ? pd[m.id] : pd && tp && tp.id in pd ? pd[tp.id]   // places.tsv's deleted column, the map's own row (a twin's is marked with its GraphML map's), else its GraphML map's
           : tp && m.deleted && m.deleted === tp.deleted ? binState(tp, pend) : (tp && binState(tp, pend)) || binState(m, pend);   // a twin in Deleted with its GraphML map (the build gives it the same date), or on its own
         if (d === 'forever') return false;   // deleted forever, the build not run since
         if (!d && (!gh || hid.indexOf(m.id) < 0)) return true;   // an older version's hiding: without a token no longer hides (a map is kept or deleted), with one it is in Deleted until moved there (binMigrate)
@@ -4030,7 +4031,7 @@ import Places from '../../places.js';
     }
     function binMany(ms) {   // several maps into Deleted, all shown there at once; with a token their commits follow one at a time (siteFront's queue)
       V.pickSet([]);
-      ms = ms.filter(function (m) { var b = twinBase(m); return !b || !ms.some(function (x) { return x.id === b + '-graphml' || x.id === b; }); });   // a twin goes with its GraphML map
+      ms = ms.filter(function (m) { var b = twinBase(m); return !b || !ms.some(function (x) { return !x.mine && (stemOf(x) === b + '-graphml' || stemOf(x) === b); }); });   // a twin goes with its GraphML map
       var all = Promise.all(ms.map(function (m) { return bin(m, true); }));   // the build's own maps (pageless) in one write
       V.refreshMine();
       return all;
@@ -4059,11 +4060,11 @@ import Places from '../../places.js';
     // map's twins, with no page of their own: in Deleted with it, restored and deleted forever with it; a twin deleted on
     // its own goes alone (its own row of places.tsv; maps/deleted.json on a site without the file)
     function twinOf(id) { return id.replace(/-graphml$/, '') + '-sbgn'; }   // a GraphML map's SBGN-ML twin (build.py sbgn_map)
-    function twinBase(m) { return m && !m.mine && /^maps\/sbgn-ml\/[^/]+-sbgn\.sbgn$/.test(m.editPath || '') ? m.id.replace(/-sbgn$/, '') : null; }
+    function twinBase(m) { return m && !m.mine && /^maps\/sbgn-ml\/[^/]+-sbgn\.sbgn$/.test(m.editPath || '') ? stemOf(m).replace(/-sbgn$/, '') : null; }   // the stem its GraphML map's files have (never a key)
     function parentOf(m) {
       var b = twinBase(m), l = V.siteList || [];
       if (!b) return m;
-      var p = l.filter(function (x) { return x.id === b + '-graphml'; })[0] || l.filter(function (x) { return x.id === b; })[0];
+      var p = l.filter(function (x) { return !x.mine && stemOf(x) === b + '-graphml'; })[0] || l.filter(function (x) { return !x.mine && stemOf(x) === b; })[0];
       var pm = p && V.byId[p.id];
       return pm && pm.binned ? Object.assign({}, pm, { binned: m.binned }) : m;   // in Deleted with its GraphML map: restored and deleted forever with it; deleted alone: alone
     }

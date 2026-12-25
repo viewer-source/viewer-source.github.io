@@ -13730,20 +13730,21 @@
     }
   }
   function withMine(list3) {
-    var ids = {}, held3 = {};
+    var ids = {}, held3 = {}, stems = {};
     list3.forEach(function(m) {
       ids[m.id] = m;
+      if (!m.mine && !(stemOf(m) in stems)) stems[stemOf(m)] = m;
     });
     Object.keys(mine).forEach(function(k) {
-      var r = mine[k], s = r.site && ids[r.site];
+      var r = mine[k], s = r.site && stems[r.site];
       if (!s) return;
       var waits = on && site && site.id === k || r.saved != null && r.text !== r.saved;
       if (waits || r.sha && s.src && s.src !== r.sha && Date.now() - r.at < 36e5) {
-        held3[r.site] = 1;
+        held3[s.id] = 1;
         return;
       }
-      V.arrived[k] = r.site;
-      V.orderSwap(k, r.site);
+      V.arrived[k] = s.id;
+      V.orderSwap(k, s.id);
       delete mine[k];
       delete mineURLs[k];
       mineFlag();
@@ -13756,7 +13757,7 @@
         return h === k || !!r.mapId && h === r.mapId;
       };
       if (shownK()) setTimeout(function() {
-        if (shownK() && V.byId[r.site]) V.go(r.site);
+        if (shownK() && V.byId[s.id]) V.go(s.id);
       }, 0);
     });
     list3 = siteNamed(list3.filter(function(m) {
@@ -13766,7 +13767,7 @@
     list3 = list3.filter(function(m) {
       if (moved[m.id]) return false;
       if (hiddenGone[m.id]) return false;
-      var tb = twinBase(m), tp = tb && (ids[tb + "-graphml"] || ids[tb]), d = pd && m.id in pd ? pd[m.id] : pd && tp && tp.id in pd ? pd[tp.id] : tp && m.deleted && m.deleted === tp.deleted ? binState(tp, pend) : tp && binState(tp, pend) || binState(m, pend);
+      var tb = twinBase(m), tp = tb && (stems[tb + "-graphml"] || stems[tb]), d = pd && m.id in pd ? pd[m.id] : pd && tp && tp.id in pd ? pd[tp.id] : tp && m.deleted && m.deleted === tp.deleted ? binState(tp, pend) : tp && binState(tp, pend) || binState(m, pend);
       if (d === "forever") return false;
       if (!d && (!gh2 || hid.indexOf(m.id) < 0)) return true;
       if (gh2) binned.push(Object.assign({}, m, { binned: d ? Date.parse(d) || Date.now() : Date.now() }));
@@ -18817,7 +18818,7 @@
     ms = ms.filter(function(m) {
       var b = twinBase(m);
       return !b || !ms.some(function(x) {
-        return x.id === b + "-graphml" || x.id === b;
+        return !x.mine && (stemOf(x) === b + "-graphml" || stemOf(x) === b);
       });
     });
     var all = Promise.all(ms.map(function(m) {
@@ -18860,15 +18861,15 @@
     return id.replace(/-graphml$/, "") + "-sbgn";
   }
   function twinBase(m) {
-    return m && !m.mine && /^maps\/sbgn-ml\/[^/]+-sbgn\.sbgn$/.test(m.editPath || "") ? m.id.replace(/-sbgn$/, "") : null;
+    return m && !m.mine && /^maps\/sbgn-ml\/[^/]+-sbgn\.sbgn$/.test(m.editPath || "") ? stemOf(m).replace(/-sbgn$/, "") : null;
   }
   function parentOf(m) {
     var b = twinBase(m), l = V.siteList || [];
     if (!b) return m;
     var p = l.filter(function(x) {
-      return x.id === b + "-graphml";
+      return !x.mine && stemOf(x) === b + "-graphml";
     })[0] || l.filter(function(x) {
-      return x.id === b;
+      return !x.mine && stemOf(x) === b;
     })[0];
     var pm = p && V.byId[p.id];
     return pm && pm.binned ? Object.assign({}, pm, { binned: m.binned }) : m;

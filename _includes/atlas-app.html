@@ -4891,6 +4891,13 @@ page, so its styles keep the base they were made on).
   // Deleted's maps are selected as any group's (Cmd+A, Cmd or Shift with a click), never together with a group's: a
   // selection is in Deleted or out of it, as Finder's is in one folder's window
   function pickRows() { return Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map')); }
+  // the names a row is found by (data-key, read with ~=): its key in the list, its stem and its ID, each once; a stem or
+  // an ID that is another row's key left out, so a name finds one row (a website row's public name is its map's file name)
+  function rowKeys(m) {
+    var ks = [m.id];
+    [m.stem, m.mapId].forEach(function (k) { if (k && ks.indexOf(k) < 0 && !(byId[k] && byId[k] !== m)) ks.push(k); });
+    return ks.join(' ');
+  }
   function binnedRow(id) { var b = document.querySelector('#m2-list .m2-map[data-id="' + CSS.escape(id) + '"]'); return !!b && b.classList.contains('m2-binned'); }
   function pickShown() { var c = chosen || current; return c ? c.id : null; }
   function inPick(id) { var c = chosen || current; return picked.length ? picked.indexOf(id) >= 0 : id === pickShown() || (isHeld(c) && id === held.site); }   // the map shown, or its Website row while it is edited there (as buildList lights it)
@@ -5752,6 +5759,7 @@ page, so its styles keep the base they were made on).
       if (own && own.cloud) own.cloud(b, m.id);   // its changes waiting in this browser for GitHub
       b.type = 'button';
       b.setAttribute('data-id', m.id);
+      b.setAttribute('data-key', rowKeys(m)); b.setAttribute('data-stem', m.stem != null ? m.stem : m.id);
       b.setAttribute('data-group', m.group || '');
       movable(b, { map: m.id, group: m.group || '', any: !isSite(m) && !!own && !!own.movable && own.movable(m), web: inSite });   // a Website row: its place is the website's (own.webOrder)
       var tips = [];   // what the row's marks mean; its name is added by listTip only when cut
@@ -5861,7 +5869,7 @@ page, so its styles keep the base they were made on).
         if (bin.some(function (x) { return x !== m && label(x) === label(m); })) b.appendChild(el('span', 'm2-when', when));
         var bfx = !FORMATS_OFF && formatOf(m);   // its extension and ··· as every map's row: the ··· its own menu (Restore, Delete forever)
         if (bfx) { b.appendChild(el('span', 'm2-fx', bfx.slice(1))); moreButton(b, b.lastChild); }
-        b.type = 'button'; b.setAttribute('data-id', m.id);
+        b.type = 'button'; b.setAttribute('data-id', m.id); b.setAttribute('data-key', rowKeys(m)); b.setAttribute('data-stem', m.stem != null ? m.stem : m.id);
         b.title = label(m) + ', deleted ' + when + '. Right-click to restore';
         b.addEventListener('click', function (e) {
           if (e.metaKey || e.ctrlKey || e.shiftKey) return pickClick(m.id, e);   // several deleted maps selected, as any group's

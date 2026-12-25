@@ -5,6 +5,12 @@
 set -e
 site=$1
 here=$(dirname "$0")
+# each entry's stem, the name its files are stored under (build.py): the editor finds a map's files by it, never by its
+# key in the list, which is the map's ID once the key is turned (map IDs piece 4b); a site whose index lacks it gets no copy
+if ! grep -q '"stem":' "$site"/pages/*index.json "$site"/index.json 2>/dev/null; then
+  echo 'refused: the site'"'"'s map index has no "stem" field (the name each map'"'"'s files are stored under); add it as in index.json here' >&2
+  exit 1
+fi
 # the editor built from its sources first, so a stale editor.js is never copied (needs npm ci in the viewer folder)
 if [ -f "$here/editor/build.js" ]; then (cd "$here" && node -e "require.resolve('esbuild')" 2>/dev/null && node editor/build.js >/dev/null) || echo "note: editor/editor.js copied as it is (no esbuild here: npm ci in the viewer folder)"; fi
 cp "$here/_includes/atlas-app.html" "$here/_includes/atlas-tags.css" "$here/_includes/look-lines.css" "$here/_includes/look-view.css" "$site/_includes/"
