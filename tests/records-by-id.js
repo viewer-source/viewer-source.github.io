@@ -12,6 +12,9 @@
 //   3. Found: the folder moved here and the name given here shown on the map's row; the map deleted here in Deleted.
 //   4. Written under the ID: the tab's records written as the page goes (atlas-list-top, atlas-reload), a palette pick.
 //   5. A second load: every store as the first left it. No script error.
+//   6. A copy out of GitHub of map A (its record carrying A's ID, its file name on GitHub since renamed, so A is listed
+//      beside it): listed under its own key, its records under that key and A's under A's ID, never one key for both
+//      (recKey, recOut and recIn read back, a palette of each kept apart); A's address #<ID> opens A (step 4's list-top).
 //   node tests/records-by-id.js [base address] [--local]
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
@@ -33,7 +36,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   var idx = await (await fetch(base + 'index.json?t=' + Date.now())).json();
   var ms = (Array.isArray(idx) ? idx : idx.maps).filter(function (m) { return m.mapId && m.kind !== 'link' && !m.deleted && m.group && !/^Tests/.test(m.group); });
   var at = Math.max(1, Math.min(10, ms.length - 4)), first = ms[0], A = ms[at], B = ms[at + 1], C = ms[at + 2], D = ms[at + 3];   // four maps past the first, as many as the site lists
-  var page0 = new URL(base).pathname;
+  var page0 = new URL(base).pathname, COPY = 'mine-4b4ccopy';
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
   page.on('pageerror', function (e) { errs.push(e.message); });
   var hunks = local ? viewerHunks() : [], ed = local ? require('./editor-now.js')(here) : null, miss = 0;
@@ -44,6 +47,9 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
     var res = await route.fetch(), t = await res.text();
     hunks.forEach(function (h) { if (t.indexOf(h[0]) < 0) miss++; else t = t.replace(h[0], function () { return h[1]; }); });
     return route.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
+  });
+  await page.addInitScript(function () {   // the viewer's names, as the editor gets them
+    var f; Object.defineProperty(window, 'm2Editor', { configurable: true, set: function (x) { f = x; }, get: function () { return f && function (V) { window.__V = V; return f(V); }; } });
   });
   if (ed) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); });
   // the seed: every store under list ids, as a browser of the page before 4b-2 kept them
@@ -57,7 +63,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
     'atlas-bin-pending': { [B.id]: [new Date().toISOString(), Date.now()] },
     'atlas-edit-originals': { [A.id]: { fill: { x: '#123456' }, at: 1 }, [C.id]: { fill: { x: '#old' }, at: 1 }, [C.mapId]: { fill: { x: '#new' }, at: 2 }, 'no-such-map-4b2': { fill: { x: '#kept' }, at: 3 } },
     'atlas-edit-map-choices': { [A.id]: { cols: 'file' } },
-    'atlas-edit-palette': { [A.id]: { lang: 'af' }, [C.id]: { lang: 'pd' } },
+    'atlas-edit-palette': { [A.id]: { lang: 'af' }, [C.id]: { lang: 'pd' }, [COPY]: { lang: 'er' } },
     'atlas-edit-kept': { [C.id]: { v: 'x', sha: '0', svg: svg, width: 40, height: 20, x0: 0, y0: 0, at: Date.now() } },
     ['atlas-offline-keep:' + page0]: { maps: { [A.id]: 1 }, groups: {} },
     ['atlas-offline-opened:' + page0]: { [A.id]: 1, [C.id]: 1 },
@@ -65,6 +71,8 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
     'atlas-keep-dl': { [A.id]: 1700000000000 },
     'atlas-edit-drafts': [A.id, B.mapId]
   };
+  var copyRec = { id: COPY, title: 'Copy of A 4b4c', group: '', file: 'copy-a-4b4c.graphml', text: '<graphml/>', svg: svg, width: 40, height: 20, at: Date.now(),
+    from: { site: 'renamed-on-github-4b4c', path: 'maps/renamed-on-github-4b4c.graphml', sha: null, title: 'Copy of A 4b4c', group: '', mapId: A.mapId } };
   var draftRec = function (m) { return { id: m.id, v: 'x', sha: null, svg: svg, width: 40, height: 20, x0: 0, y0: 0, text: '<graphml/>', at: Date.now() }; };
   await page.evaluate(function (a) {
     localStorage.clear();
@@ -72,10 +80,11 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
     return new Promise(function (res, rej) {
       var r = indexedDB.open('atlas-edit-drafts', 3);
       r.onupgradeneeded = function () { ['maps', 'folder', 'mine'].forEach(function (n) { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }); };
-      r.onsuccess = function () { var d = r.result, t = d.transaction('maps', 'readwrite'), st = t.objectStore('maps'); st.clear(); st.put(a.dA, a.A); st.put(a.dB, a.Bid); t.oncomplete = function () { d.close(); res(); }; t.onerror = rej; };
+      r.onsuccess = function () { var d = r.result, t = d.transaction(['maps', 'mine'], 'readwrite'), st = t.objectStore('maps'), sm = t.objectStore('mine'); st.clear(); st.put(a.dA, a.A); st.put(a.dB, a.Bid); sm.clear(); sm.put(a.cp, a.cp.id); t.oncomplete = function () { d.close(); res(); }; t.onerror = rej; };
       r.onerror = rej;
     });
-  }, { seed: seed, A: A.id, Bid: B.mapId, dA: draftRec(A), dB: draftRec(B) });
+  }, { seed: seed, A: A.id, Bid: B.mapId, dA: draftRec(A), dB: draftRec(B), cp: copyRec });
+  await page.evaluate(function () { localStorage.setItem('atlas-mine', '1'); });
   var state = function () {
     return page.evaluate(function () {
       var o = {}; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^atlas-(named|moved|order|hidden-maps|bin-pending|edit-originals|edit-map-choices|edit-palette|edit-kept|offline-keep|offline-opened|space-last|keep-dl)/.test(k)) o[k] = localStorage.getItem(k); }
@@ -138,6 +147,18 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   await page.evaluate(function () { dispatchEvent(new Event('pagehide')); });
   var lt = await page.evaluate(function () { try { return JSON.parse(sessionStorage.getItem('atlas-list-top') || 'null'); } catch (e) { return null; } });
   ok('atlas-list-top written under the map\'s ID', !!lt && lt.map === A.mapId, JSON.stringify(lt));
+  // 6. a copy out of GitHub listed beside its GitHub map
+  var six = await page.evaluate(function (a) {
+    var V = window.__V, r = document.querySelector('#m2-list .m2-map[data-id="' + a.copy + '"]');
+    if (!V || !V.recKey) return { none: true };
+    var back = V.recIn(V.recOut({ [a.id]: 'gh', [a.copy]: 'copy' }));
+    return { row: !!r, kc: V.recKey(a.copy), ka: V.recKey(a.id), back: back };
+  }, { copy: COPY, id: A.mapId });
+  ok('6. the copy out of GitHub listed under its own key', six.row, JSON.stringify(six));
+  ok('6. its records under its key, its GitHub map\'s under the ID', six.kc === COPY && six.ka === A.mapId, JSON.stringify(six));
+  ok('6. a store written and read back: each map its own record', !!six.back && six.back[A.mapId] === 'gh' && six.back[COPY] === 'copy' && Object.keys(six.back).length === 2, JSON.stringify(six.back));
+  var pl6 = J('atlas-edit-palette') || {};
+  ok('6. the palettes kept apart', pl6[A.mapId] && pl6[A.mapId].lang === 'af' && pl6[COPY] && pl6[COPY].lang === 'er', JSON.stringify(pl6));
   // 5. a second load
   var before = JSON.stringify(await state());
   await page.reload({ waitUntil: 'load' });

@@ -5550,7 +5550,18 @@ page, so its styles keep the base they were made on).
   // the key in the list of a name that is a key or a file name (a path read back, a places.tsv row, a map sent): the key
   // itself, else the key of the map whose files have that name, else the name
   function keyOf(x) { return !x || !byId || byId[x] || !stemKey ? x : Object.prototype.hasOwnProperty.call(stemKey, x) ? stemKey[x] : x; }   // stemKey: undefined until its line runs
-  function recKeyM(m) { return !m ? '' : MAP_IDS && m.mapId ? m.mapId + (siteVers && siteVers[m.id] ? '@site' : '') : m.id; }
+  // a map's records: under its ID, but a map of this browser keyed apart from its ID (a copy out of GitHub carries its
+  // GitHub map's) while another entry is listed under that ID (the GitHub map renamed there, so the copy no longer stands in
+  // its place; the copy in Deleted beside it) keeps them under its key, so the two never share one. Standing in its GitHub
+  // map's place (moveOut), the copy keeps the ID, its records following the map back. by: the entries by key (byId, or the
+  // list keyLearn reads, before byId is made from it)
+  function recKeyM(m, by) {
+    if (!m) return '';
+    if (!MAP_IDS || !m.mapId) return m.id;
+    by = by || byId;
+    if (m.mine && m.id !== m.mapId && by && by[m.mapId] && by[m.mapId] !== m) return m.id;
+    return m.mapId + (siteVers && siteVers[m.id] ? '@site' : '');
+  }
   function recKey(id) { var m = id && byId[id]; return m ? recKeyM(m) : (id && keyWas && keyWas[id]) || id; }   // keyWas, keyTo: undefined until their line runs, after the first stores are read
   function recId(k) { return keyTo && Object.prototype.hasOwnProperty.call(keyTo, k) ? keyTo[k] : k; }
   function recOut(o) {
@@ -5565,10 +5576,10 @@ page, so its styles keep the base they were made on).
   }
   function recWhen(fn) { (keyFns = keyFns || []).push(fn); if (keyTo && Object.keys(keyTo).length) try { fn(); } catch (e) {} }
   function keyLearn(list) {
-    var seen = {};
+    var seen = {}, by = {}; (list || []).forEach(function (m) { if (m && m.id) by[m.id] = m; });
     (list || []).forEach(function (m) {
       if (!m || !m.id) return;
-      var k = recKeyM(m);
+      var k = recKeyM(m, by);
       if (m.stem && m.stem !== m.id && m.stem !== k && !byId[m.stem] && !(m.stem in keyTo)) keyTo[m.stem] = m.id;   // a record still under its file name (kept before the list was keyed by ID)
       if (k === m.id) return;
       if (seen[k] && !(seen[k].binned && !m.binned)) return;   // one ID on two maps: the one not in Deleted
@@ -6347,6 +6358,7 @@ page, so its styles keep the base they were made on).
     maps.forEach(function (m) { if (m.mapId === i && !m.binned) { if (!f) f = m; if (!g && inMine(m)) g = m; } });
     if (g && twoSpaces() && space === 'mine' && inGitHub(g)) return g.id;
     if (w) return w.id;   // the website's row, as the build lists it
+    if (byId[i] && byId[i].mapId === i && !byId[i].binned) return i;   // the map listed under that ID before one that only carries it (a copy out of GitHub beside its GitHub map, recKeyM)
     if (f) return f.id;
     for (var k in byId) if (byId[k].mapId === i && !byId[k].binned) return k;   // a map just made (Make a copy, New map), opened before the list's index has it
     for (var d in byId) if (byId[d].mapId === i) return d;   // a map in Deleted, clicked there or kept on screen when deleted: its ID opens it (a map not deleted with that ID first)
