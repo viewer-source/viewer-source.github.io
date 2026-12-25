@@ -1,4 +1,4 @@
-import { formatOfMap, formatOfText, formats, putMap, resetDrawing, resetMap, shared, takeMap, V } from './state.js';
+import { formatOfMap, formatOfText, formats, putMap, resetDrawing, resetMap, shared, takeMap, V, stemOf, filePath } from './state.js';
 import GE from '../../renderers/converter/graphml_edit.js';   // the GraphML engine: the map's GraphML read and written as text
 import H from '../../renderers/layout/holding.js';   // what holds what: regrouping, growing a holder, the holder a box lies in
 import { bx, keyShift, liveFit, liveLines, liveOff, posePort, poseSize, shift, sizeLive, sizeOff, unshift } from './live.js';
@@ -2075,7 +2075,7 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
       if (!url) return null;
       var key = preKey(m), old = bank[m.id];
       if (old && old.key === key && (!old.bad || (low && Date.now() - old.bad < 300000))) return old;
-      var file = url.split('?')[0].split('/').pop(), path = 'maps/' + file;
+      var file = url.split('?')[0].split('/').pop(), path = filePath('maps', file);
       var own = A.path && A.path(m);   // none on a public version (the owner's map is edited, not it): its file's own name
       if (own) { path = own; file = path.split('/').pop(); }   // a map edited as a copy of its own (SBGN-ML: maps/sbgn-ml/...), under the file's own name
       if (m.published && m.editPath) { path = m.editPath; file = path.split('/').pop(); }   // a map kept in published/: its file in the site repository (api)

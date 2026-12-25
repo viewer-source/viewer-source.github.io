@@ -6284,7 +6284,7 @@ page, so its styles keep the base they were made on).
       Object.keys(ownerByPn).forEach(function (pn) {
         var ow = ownerByPn[pn];
         if (built[pn] || !follows(ow)) return;
-        put(webRowAt(Object.assign({}, ow, ow.placed ? { group: ow.pageGroup || '', order: ow.pageOrder || 0, placed: false } : {}, { id: byId[pn] ? pn + '@site' : pn, priv: false, mine: false, publicName: undefined, publishedAt: undefined, tag: 'public' }), ow.id), pn);
+        put(webRowAt(Object.assign({}, ow, ow.placed ? { group: ow.pageGroup || '', order: ow.pageOrder || 0, placed: false } : {}, { id: byId[pn] ? pn + '@site' : pn, stem: pn, priv: false, mine: false, publicName: undefined, publishedAt: undefined, tag: 'public' }), ow.id), pn);
       });
     }
     listRow();

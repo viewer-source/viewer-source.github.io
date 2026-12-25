@@ -124,6 +124,14 @@ export function cdDrawing(t) {
   while ((m = al.exec(t))) if (!ids.has(m[1])) return false;
   return true;
 }
+// the name a map's files are stored under (maps/<stem>.*, maps/extra/<stem>/, maps/colours/<stem>.json, published/<stem>.*):
+// its entry's stem (index.json; own.js privEntry, mineEntry; the public versions the page lists), never its key in the list.
+// A key is read through the list, a name no entry has is the name itself, an entry with no stem (an older index.json) its id
+export function stemOf(m) {
+  if (typeof m === 'string') m = (V && V.byId && V.byId[m]) || { stem: m };
+  return !m ? null : m.stem !== undefined ? m.stem : m.id;
+}
+export function filePath(dir, stem, ext) { return dir + '/' + stem + (ext || ''); }   // every path of a map's files, from its stem (stemOf): release/stored-paths.js refuses any other
 export function formatOfText(t) { return inOrder().find(function (f) { return f.reads(t); }) || null; }
 export function formatOfMap(m) { return inOrder().find(function (f) { return f.entry(m); }) || null; }
 export function setV(v) { V = v; Object.keys(LIFETIMES).forEach(reset); }   // every field present from the start

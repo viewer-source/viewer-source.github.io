@@ -2205,6 +2205,13 @@
     while (m = al.exec(t)) if (!ids.has(m[1])) return false;
     return true;
   }
+  function stemOf(m) {
+    if (typeof m === "string") m = V && V.byId && V.byId[m] || { stem: m };
+    return !m ? null : m.stem !== void 0 ? m.stem : m.id;
+  }
+  function filePath(dir, stem2, ext2) {
+    return dir + "/" + stem2 + (ext2 || "");
+  }
   function formatOfText(t) {
     return inOrder().find(function(f) {
       return f.reads(t);
@@ -12273,12 +12280,16 @@
       warn("Folders changed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
     });
   }
-  function siteGroupTo(ids, g, ex, gs) {
+  function ghPath(p) {
+    return p.split("/").map(encodeURIComponent).join("/");
+  }
+  function siteGroupTo(ids, g, ex, gs, stems) {
     var tries = 0, post = ghPost;
     var go = function() {
       return api("/git/ref/heads/main").then(ghJson).then(function(ref) {
-        return Promise.all(ids.map(function(id) {
-          return api("/contents/maps/" + encodeURIComponent(id) + ".md?ref=" + ref.object.sha).then(function(r) {
+        return Promise.all(ids.map(function(id, i) {
+          var stem2 = stems && stems[i] || stemOf(id);
+          return api("/contents/" + ghPath(filePath("maps", stem2, ".md")) + "?ref=" + ref.object.sha).then(function(r) {
             return r.status === 404 ? null : ghJson(r);
           }).then(function(d) {
             if (!d) return null;
@@ -12288,7 +12299,7 @@
             var head = fm[2].replace(/^group:[^\r\n]*/m, "group: " + JSON.stringify(gOf)).replace(/^example:.*(\r?\n|$)/m, "").replace(/\r?\n$/, "");
             if ((ex || []).indexOf(id) >= 0) head += fm[1] + "example: true";
             if (!/^group:/m.test(head)) head += fm[1] + "group: " + JSON.stringify(gOf);
-            return { path: "maps/" + id + ".md", mode: "100644", type: "blob", content: "---" + fm[1] + head + md.slice(3 + fm[1].length + fm[2].length) };
+            return { path: filePath("maps", stem2, ".md"), mode: "100644", type: "blob", content: "---" + fm[1] + head + md.slice(3 + fm[1].length + fm[2].length) };
           });
         })).then(function(tree) {
           tree = tree.filter(Boolean);
@@ -13624,6 +13635,7 @@
     var fmt2 = fmtOfText(r.text), cdm = fmt2 === "CellDesigner";
     var e = {
       id: r.id,
+      stem: r.id,
       title: r.title,
       group: knownGroup(r.group) ? r.group : "",
       topic: r.id,
@@ -13849,7 +13861,7 @@
             if (x.truncated) throw new Error("too many maps to read at once");
             var now = {};
             x.tree.forEach(function(f) {
-              if (f.type === "blob") now["maps/" + f.path] = f.sha;
+              if (f.type === "blob") now[filePath("maps", f.path)] = f.sha;
             });
             var kept = [], tree = [];
             Object.keys(done.before).forEach(function(p) {
@@ -13958,7 +13970,7 @@
                 return "sbgn-ml/" + twinOf(id) + ".sbgn";
               };
               var put2 = function(path, sha) {
-                tree.push({ path: "maps/" + path, mode: "100644", type: "blob", sha });
+                tree.push({ path: filePath("maps", path), mode: "100644", type: "blob", sha });
               };
               taken2.forEach(function(id) {
                 var used = function(n) {
@@ -14474,11 +14486,11 @@
         });
       };
       return Promise.all([api("/git/commits/" + h).then(ghJson), a.acts.length ? read2("places.tsv") : null].concat(a.pages.map(function(p) {
-        return read2("maps/" + encodeURIComponent(p.id) + ".md");
+        return read2(ghPath(filePath("maps", p.stem || stemOf(p.id), ".md")));
       }))).then(function(got) {
         var tree = a.pages.map(function(p, i) {
           var d = got[i + 2];
-          return { path: "maps/" + p.id + ".md", mode: "100644", type: "blob", content: frontText(p.id, d ? textOf(d.content) : null, frontEdit(p.id, p.spec), at2) };
+          return { path: filePath("maps", p.stem || stemOf(p.id), ".md"), mode: "100644", type: "blob", content: frontText(p.id, d ? textOf(d.content) : null, frontEdit(p.id, p.spec), at2) };
         });
         if (a.acts.length) {
           var pl = got[1] ? import_places.default.parse(textOf(got[1].content)) : { rows: [], unread: [] };
@@ -14570,7 +14582,7 @@
         return String(v || "").replace(/["\\]/g, "");
       };
       var md = w.md != null ? w.md : "---\ntitle: " + JSON.stringify(bare1(w.title)) + "\ntopic: " + JSON.stringify(bare1(w.title)) + "\ngroup: " + JSON.stringify(bare1(w.group)) + "\norder: " + (w.order | 0) + "\n---\n";
-      return siteCommit([{ path: "published/" + w.id + w.ext, text: w.text }, { path: "published/" + w.id + ".md", text: md }], "Map published in the viewer: " + w.id + w.ext);
+      return siteCommit([{ path: filePath("published", w.stem, w.ext), text: w.text }, { path: filePath("published", w.stem, ".md"), text: md }], "Map published in the viewer: " + w.stem + w.ext);
     }).then(function() {
       delete hiddenGone[w.id];
       return Promise.all([blobSha(w.text), drawText(w.text)]).catch(function() {
@@ -14583,7 +14595,7 @@
       }
       var r = { id: w.rec || newId(), title: w.title, file: w.id + w.ext, text: w.text, svg: x[1].svg, width: x[1].width, height: x[1].height, at: Date.now(), src: textHash(w.text), hidden: false, group: w.group, pub: true, pubOrder: w.order | 0 };
       w.rec = r.id;
-      return minePut(onSite(r, { id: w.id, path: "published/" + w.id + w.ext, sha: x[0], text: w.text }, w.title)).then(function() {
+      return minePut(onSite(r, { id: w.id, path: filePath("published", w.stem, w.ext), sha: x[0], text: w.text }, w.title)).then(function() {
         put(r.id, w.group);
         V.refreshMine();
         return w;
@@ -14592,11 +14604,11 @@
   }
   function pubOf(m) {
     var r = m.mine ? mine[m.id] : null, sid = r ? r.site : m.id, file = r ? r.file : (m.editPath || "").split("/").pop();
-    return { sid, rec: r ? r.id : null, ext: (file.match(/\.[^.]+$/) || [""])[0], title: mapName(m), group: m.group || "", order: r ? r.pubOrder | 0 : m.order || 0 };
+    return { sid, stem: r ? r.site : stemOf(m), rec: r ? r.id : null, ext: (file.match(/\.[^.]+$/) || [""])[0], title: mapName(m), group: m.group || "", order: r ? r.pubOrder | 0 : m.order || 0 };
   }
   function pubGroupTo(ids, g) {
     return Promise.all(ids.map(function(id) {
-      var path = "published/" + id + ".md";
+      var path = filePath("published", stemOf(id), ".md");
       return siteApi("/contents/" + path + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
         return r.ok ? r.text() : null;
       }).then(function(md) {
@@ -14617,7 +14629,7 @@
     return p;
   }
   function pubFrontNow(sid, set, message) {
-    var path = "published/" + sid + ".md";
+    var path = filePath("published", stemOf(sid), ".md");
     return siteApi("/contents/" + path + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
       if (!r.ok) {
         var e = new Error("its page on the website was not read");
@@ -14658,7 +14670,7 @@
     return pubFront(sid, { title: q, topic: q }, "Published map renamed in the viewer");
   }
   function unpublish(p) {
-    var want = ["published/" + p.sid + p.ext, "published/" + p.sid + ".md"];
+    var want = [filePath("published", p.stem, p.ext), filePath("published", p.stem, ".md")];
     var addrs = [p.sid, p.rec].filter(Boolean);
     addrs.slice().forEach(function(k) {
       var x = V.byId && V.byId[k];
@@ -14697,13 +14709,13 @@
   }
   function unpublishU(m) {
     var p = pubOf(m), w = null;
-    var page = siteApi("/contents/published/" + p.sid + ".md?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
+    var page = siteApi("/contents/" + filePath("published", p.stem, ".md") + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
       return r.ok ? r.text() : null;
     }, function() {
       return null;
     });
     var fwd = Promise.all([textNow(m), page]).then(function(x) {
-      w = { id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, text: x[0], md: x[1] };
+      w = { id: p.sid, stem: p.stem, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, text: x[0], md: x[1] };
       return unpublish(p);
     }).catch(function(err) {
       listPast.splice(listPast.indexOf(e) >>> 0, 1);
@@ -15395,7 +15407,7 @@
   }
   function picStore(file, d, gh2) {
     if (gh2) {
-      var at2 = "/contents/maps/" + file.split("/").map(encodeURIComponent).join("/");
+      var at2 = "/contents/" + ghPath(filePath("maps", file));
       return api(at2 + "?ref=main").then(function(r) {
         if (r.ok) return;
         return api(at2, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: "Image: " + file, content: bytes64(d), branch: "main" }) }).then(ghJson);
@@ -15557,9 +15569,9 @@
     return JSON.stringify({ zip: p.zip, maps, glyphs: Object.keys(p.glyphs), kept: Object.keys(p.kept) }, null, 1) + "\n";
   }
   function siteProject(p, paths) {
-    var at2 = "maps/minerva/" + p.rec + "/", files = [];
+    var at2 = filePath("maps/minerva", p.rec) + "/", files = [];
     Object.keys(p.glyphs).forEach(function(g) {
-      files.push({ path: "maps/" + g, data: p.glyphs[g] });
+      files.push({ path: filePath("maps", g), data: p.glyphs[g] });
     });
     Object.keys(p.kept).forEach(function(k) {
       files.push({ path: at2 + k, data: p.kept[k] });
@@ -16301,7 +16313,7 @@
           var c = cm[2], t = cm[3] ? cm[3].concat([extra.record(ids)]) : [];
           part.forEach(function(it, i) {
             var base = it.title.replace(/["\\]/g, "");
-            t.push(Object.assign({ path: "maps/" + ids[i] + it.ext, mode: "100644", type: "blob" }, cm[4] ? { sha: cm[4][i] } : { content: it.text }), { path: "maps/" + ids[i] + ".md", mode: "100644", type: "blob", content: mdOf(base, it) });
+            t.push(Object.assign({ path: filePath("maps", ids[i], it.ext), mode: "100644", type: "blob" }, cm[4] ? { sha: cm[4][i] } : { content: it.text }), { path: filePath("maps", ids[i], ".md"), mode: "100644", type: "blob", content: mdOf(base, it) });
           });
           if (text !== null) t.push({ path: "places.tsv", mode: "100644", type: "blob", content: text });
           return post("/git/trees", { base_tree: c.tree.sha, tree: t }).catch(function(e) {
@@ -16333,15 +16345,15 @@
       })).then(function(shas) {
         return go().then(function(ids) {
           shared.ghDir = null;
-          return ids.map(function(id, i) {
-            used[id] = 1;
-            delete hiddenGone[id];
-            binClear(id);
+          return ids.map(function(stem2, i) {
+            used[stem2] = 1;
+            delete hiddenGone[stem2];
+            binClear(stem2);
             if (part[i].mapId) {
               idGiven = idGiven || {};
-              idGiven[id] = { id: part[i].mapId };
+              idGiven[stem2] = { id: part[i].mapId };
             }
-            return { id, path: "maps/" + id + part[i].ext, sha: shas[i], text: part[i].text, mapId: part[i].mapId };
+            return { id: stem2, path: filePath("maps", stem2, part[i].ext), sha: shas[i], text: part[i].text, mapId: part[i].mapId };
           });
         }, function(e) {
           return e.split ? halves(part) : part.map(function() {
@@ -16626,9 +16638,9 @@
     }).then(function() {
       return maps.reduce(function(q, m, i) {
         return q.then(function() {
-          var w0 = m.site !== void 0 && mine[m.id] === m, sid = w0 ? m.site : m.id, title = w0 ? m.title : mapName(m), group = (w0 ? m.group : m.group) || "";
+          var w0 = m.site !== void 0 && mine[m.id] === m, sid = w0 ? m.site : m.id, stem2 = w0 ? m.site : stemOf(m), title = w0 ? m.title : mapName(m), group = (w0 ? m.group : m.group) || "";
           say2("Copying " + (i + 1) + " of " + maps.length + ": " + title);
-          var url = w0 ? null : graphmlOf(m), F = w0 ? null : formatOfMap(m), path = w0 ? m.path : "maps/" + url.split("?")[0].split("/").pop();
+          var url = w0 ? null : graphmlOf(m), F = w0 ? null : formatOfMap(m), path = w0 ? m.path : filePath("maps", url.split("?")[0].split("/").pop());
           if (F && F.ahead && F.ahead.path) path = F.ahead.path(m) || path;
           var file = path.split("/").pop();
           return (w0 ? Promise.resolve({ text: m.saved != null ? m.saved : m.text, sha: m.sha || null }) : ghRaw(path).then(function(g) {
@@ -16667,8 +16679,8 @@
                   if (w0) ids[m.id] = r.id;
                   return dir && folderFile(r.id, w);
                 }).then(function() {
-                  if (!cols[sid + ".json"]) return;
-                  return ghRaw("maps/colours/" + sid + ".json").then(function(c) {
+                  if (!cols[stem2 + ".json"]) return;
+                  return ghRaw(filePath("maps/colours", stem2, ".json")).then(function(c) {
                     if (!c) return;
                     r.from.cols = c.text;
                     r.from.colSha = c.sha;
@@ -16700,7 +16712,7 @@
         }).reduce(function(q, x) {
           return q.then(function() {
             say2("Copying images: " + x.name);
-            return api("/contents/maps/glyphs/" + encodeURIComponent(x.name) + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
+            return api("/contents/" + ghPath(filePath("maps/glyphs", x.name)) + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
               if (!r.ok) throw new Error("image " + x.name + " not read (GitHub " + r.status + ")");
               return r.arrayBuffer();
             }).then(function(a) {
@@ -16839,7 +16851,7 @@
                 r.at = Date.now();
                 return keep3().then(function() {
                   if (colsSame) return;
-                  return putOn("maps/colours/" + fr.site + ".json", JSON.stringify(c, null, 1) + "\n", fr.colSha).then(function(cs) {
+                  return putOn(filePath("maps/colours", fr.site, ".json"), JSON.stringify(c, null, 1) + "\n", fr.colSha).then(function(cs) {
                     if (cs) {
                       fr.cols = cols;
                       fr.colSha = cs;
@@ -17428,7 +17440,7 @@
   }
   function siteGone(fr) {
     if (/^maps\/sbgn-ml\//.test(fr.path)) return Promise.resolve("");
-    return ghRaw("maps/" + fr.site + ".md").then(function(p) {
+    return ghRaw(filePath("maps", fr.site, ".md")).then(function(p) {
       return !p ? "forever" : /^deleted:/m.test(p.text) ? "bin" : "";
     });
   }
@@ -17504,7 +17516,7 @@
     V.pageSent(id, "");
     var show = spec.show;
     delete spec.show;
-    return opSend("front", { id, spec, message }, [id], show).catch(function(e) {
+    return opSend("front", { id, stem: stemOf(id), spec, message }, [id], show).catch(function(e) {
       V.pageSent(id, null);
       throw e;
     });
@@ -17542,10 +17554,10 @@
     WAIT = { waiting: true }, opsWait = [], opsLast = null, opsOut = {}, opsAwait = {}, opsStuckNow = null, mineStuck = {}, roundRun = null, idsMemo = null;
     RUN = {
       front: function(a) {
-        return frontWrite(a.id, frontEdit(a.id, a.spec), a.message, 0);
+        return frontWrite(a.id, frontEdit(a.id, a.spec), a.message, 0, a.stem);
       },
       group: function(a) {
-        return siteGroupTo(a.ids, a.g, a.ex, a.gs);
+        return siteGroupTo(a.ids, a.g, a.ex, a.gs, a.stems);
       },
       bin: function(a) {
         var at2 = (/* @__PURE__ */ new Date()).toISOString();
@@ -17563,7 +17575,7 @@
         });
       },
       erase: function(a) {
-        return siteErase(a.ids, a.gone);
+        return siteErase(a.ids, a.gone, a.stems);
       },
       groups: function(a) {
         return ghGsWrite(a.groups, "Folders changed in the viewer", 0, a.web !== void 0 ? a.web : ghWebList());
@@ -17586,7 +17598,16 @@
     };
     return navigator.locks && navigator.locks.request ? navigator.locks.request("atlas-ops", g) : g();
   }
+  function opStems(a) {
+    if (a && a.ids && !a.stems) a.stems = a.ids.map(function(id) {
+      return stemOf(id);
+    });
+    if (a && a.pages) a.pages.forEach(function(p) {
+      if (p.stem == null) p.stem = stemOf(p.id);
+    });
+  }
   function opSend(kind, args, ids, show) {
+    opStems(args);
     var op = { key: repo(), kind, args, ids, show: show || null };
     idsMemo = null;
     return opsKeep(op).then(function() {
@@ -17851,8 +17872,9 @@
     md = "---" + nl + head + fm[0].slice(3 + nl.length + fm[2].length) + md.slice(fm[0].length);
     return md;
   }
-  function frontWrite(id, edit, message, tries) {
-    var path = "/contents/maps/" + encodeURIComponent(id) + ".md", at2 = (/* @__PURE__ */ new Date()).toISOString();
+  function frontWrite(id, edit, message, tries, stem2) {
+    stem2 = stem2 || stemOf(id);
+    var path = "/contents/" + ghPath(filePath("maps", stem2, ".md")), at2 = (/* @__PURE__ */ new Date()).toISOString();
     var pm = V.byId[id], bare2 = !!pm && !!pm.priv && !pm.mine;
     return api(path + "?ref=main").then(function(r) {
       if (r.status === 404 && bare2) return { content: null, sha: void 0 };
@@ -17870,7 +17892,7 @@
       if ((r.status === 409 || r.status === 422) && tries < 3) return new Promise(function(ok) {
         setTimeout(ok, 500 * (tries + 1));
       }).then(function() {
-        return frontWrite(id, edit, message, tries + 1);
+        return frontWrite(id, edit, message, tries + 1, stem2);
       });
       if (!r.ok) throw ghErr(r.status);
       return at2;
@@ -18825,12 +18847,12 @@
       var r = mine[site.id];
       return r && r.site || null;
     }
-    return site.id || null;
+    return stemOf(site.id) || null;
   }
   function origPut(rec, sent) {
     var gid = origGhId(), body = JSON.stringify(Object.assign({}, rec, { sent: void 0 }));
     if (!gid) return;
-    var p = repo() + "/contents/maps/colours/" + encodeURIComponent(gid) + ".json";
+    var p = repo() + "/contents/" + ghPath(filePath("maps/colours", gid, ".json"));
     var put2 = function(again) {
       return gh(p + "?ref=main").then(function(q) {
         return q.ok ? q.json() : {};
@@ -18848,15 +18870,18 @@
   }
   function origGh() {
     var gid = origGhId();
-    return gid ? gh(repo() + "/contents/maps/colours/" + encodeURIComponent(gid) + ".json?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(q) {
+    return gid ? gh(repo() + "/contents/" + ghPath(filePath("maps/colours", gid, ".json")) + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(q) {
       return q.ok ? q.json() : null;
     }).catch(function() {
       return null;
     }) : Promise.resolve(null);
   }
-  function siteErase(ids, gone) {
+  function siteErase(ids, gone, stems) {
     var tries = 0, post = ghPost;
     gone = gone || [];
+    stems = stems || ids.map(function(id) {
+      return stemOf(id);
+    });
     var go = function() {
       var whole = function(p, x) {
         return dirWhole(p, x).then(function(y) {
@@ -18867,7 +18892,7 @@
         return whole("maps", d);
       }).then(function(d) {
         var paths = d.filter(function(f) {
-          return f.type === "file" && ids.indexOf(f.name.replace(/\.[^.]+$/, "")) >= 0;
+          return f.type === "file" && stems.indexOf(f.name.replace(/\.[^.]+$/, "")) >= 0;
         }).map(function(f) {
           return f.path;
         });
@@ -18877,8 +18902,8 @@
           return whole("maps/sbgn-ml", x);
         }).then(function(x) {
           x.forEach(function(f) {
-            if (f.type === "file" && ids.some(function(id) {
-              return f.name === id.replace(/-graphml$/, "") + "-sbgn.sbgn";
+            if (f.type === "file" && stems.some(function(s) {
+              return f.name === s.replace(/-graphml$/, "") + "-sbgn.sbgn";
             })) paths.push(f.path);
           });
         }) : Promise.resolve();
@@ -18893,7 +18918,7 @@
           return whole("maps/colours", x);
         }).then(function(x) {
           x.forEach(function(f) {
-            if (f.type === "file" && ids.indexOf(f.name.replace(/\.json$/, "")) >= 0) paths.push(f.path);
+            if (f.type === "file" && stems.indexOf(f.name.replace(/\.json$/, "")) >= 0) paths.push(f.path);
           });
         }) : Promise.resolve();
         return twins.then(function() {
@@ -18902,7 +18927,7 @@
           return extras;
         }).then(function(x) {
           return Promise.all(x.filter(function(f) {
-            return f.type === "dir" && ids.indexOf(f.name) >= 0;
+            return f.type === "dir" && stems.indexOf(f.name) >= 0;
           }).map(function(f) {
             return api("/contents/" + f.path + "?ref=main").then(ghJson);
           }));
@@ -19334,7 +19359,7 @@
       }) === i;
     });
     if (!ms.length) return;
-    var site2 = [], gone = [], gh2 = !!(repo() && token());
+    var site2 = [], stems = [], gone = [], gh2 = !!(repo() && token());
     ms.forEach(function(m) {
       if (m.mine) {
         var r = mine[m.id];
@@ -19345,7 +19370,10 @@
           });
           return;
         }
-        if (r.site && gh2) site2.push(r.site);
+        if (r.site && gh2) {
+          site2.push(r.site);
+          stems.push(r.site);
+        }
         var u = mineURLs[m.id];
         if (u) {
           letGo(u.svg);
@@ -19362,6 +19390,7 @@
         fromSoon();
       } else {
         site2.push(m.id);
+        stems.push(stemOf(m));
         if (pageless(m)) gone.push({ id: m.id, path: m.editPath });
       }
     });
@@ -19376,7 +19405,7 @@
     });
     namedSave();
     V.refreshMine();
-    opSend("erase", { ids: site2, gone }, site2).catch(function(e) {
+    opSend("erase", { ids: site2, stems, gone }, site2).catch(function(e) {
       site2.forEach(function(id) {
         delete hiddenGone[id];
         if (pdWas[id] !== void 0) placesMark(id, pdWas[id] && pdWas[id] !== "forever" ? pdWas[id] : (/* @__PURE__ */ new Date()).toISOString().slice(0, 10), true);
@@ -20003,6 +20032,7 @@
     var meta = tabMeta(id, c.meta), title = meta.title || id, cdm = ext2 === ".xml", fmt2 = cdm ? "CellDesigner" : ext2 === ".sbgn" ? "SBGN-ML" : ext2 === ".sbml" ? "SBML" : "GraphML";
     var e = {
       id,
+      stem: id,
       title,
       topic: "topic" in meta ? meta.topic : title,
       tab: "",
@@ -20044,7 +20074,7 @@
     else if (/^[0-9a-hjkmnp-tv-z]{6,}$/.test(meta["map-id"] || "")) e.mapId = meta["map-id"];
     if (sbOwnKind(c.text)) sbOwnEntry(e, function() {
       return c.text;
-    }, "maps/" + id + ext2);
+    }, filePath("maps", e.stem, ext2));
     return e;
   }
   function privRead() {
@@ -20101,7 +20131,7 @@
       var checks = [], got = {}, todo = maps.filter(function(f) {
         var ext2 = f.name.match(/\.[^.]+$/)[0], id = f.name.slice(0, -ext2.length), c = had[id], mdSha = md[id] || "";
         f.ext = ext2;
-        f.id = id;
+        f.id = f.stem = id;
         f.mdSha = mdSha;
         if (c && c.sha === f.sha && c.mdSha === mdSha && c.ext === ext2 && "body" in c) {
           got[f.path] = c;
@@ -20110,7 +20140,7 @@
         return true;
       });
       var one = function(f) {
-        return Promise.all([privText(f.path, f.sha), f.mdSha ? privText("maps/" + f.id + ".md", f.mdSha) : ""]).then(function(t) {
+        return Promise.all([privText(f.path, f.sha), f.mdSha ? privText(filePath("maps", f.stem, ".md"), f.mdSha) : ""]).then(function(t) {
           return drawText(t[0]).then(function(d) {
             news = true;
             got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), body: privBody(t[1]), checked: true };
@@ -20206,7 +20236,7 @@
       return null;
     }
     if (c.click && c.click.sha === s) return null;
-    return privRaw("atlas-data/" + name2, "click-data").then(function(t) {
+    return privRaw(filePath("atlas-data", name2), "click-data").then(function(t) {
       JSON.parse(t);
       c.click = { sha: s, text: t };
       st.news = true;
@@ -31073,7 +31103,7 @@
     if (!url) return null;
     var key = preKey(m), old = bank[m.id];
     if (old && old.key === key && (!old.bad || low && Date.now() - old.bad < 3e5)) return old;
-    var file = url.split("?")[0].split("/").pop(), path = "maps/" + file;
+    var file = url.split("?")[0].split("/").pop(), path = filePath("maps", file);
     var own2 = A.path && A.path(m);
     if (own2) {
       path = own2;
