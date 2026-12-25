@@ -131,6 +131,24 @@ export function stemOf(m) {
   if (typeof m === 'string') m = (V && V.byId && V.byId[m]) || { stem: m };
   return !m ? null : m.stem !== undefined ? m.stem : m.id;
 }
+// a map's records under its ID (atlas-app.html keyLearn): the page's functions, or the list id alone on a page of before
+// them (an older page with this editor, as the tests route it into the live one)
+export var RK = {
+  key: function (id) { return V && V.recKey ? V.recKey(id) : id; },
+  id: function (k) { return V && V.recId ? V.recId(k) : k; },
+  in: function (o) { return V && V.recIn ? V.recIn(o) : o; },
+  out: function (o) { return V && V.recOut ? V.recOut(o) : o; },
+  when: function (fn) { if (V && V.recWhen) V.recWhen(fn); }
+};
+// a store's object read back with each map under its list id (V.recIn: a record kept under the map's ID taken first),
+// changed in place, so the module holding it keeps its reference; whether a key changed
+export function recInPlace(o) {
+  if (!o || !V || !V.recIn) return false;
+  var n = RK.in(o), ch = Object.keys(o).length !== Object.keys(n).length || Object.keys(n).some(function (k) { return !(k in o); });
+  if (!ch) return false;
+  Object.keys(o).forEach(function (k) { delete o[k]; }); Object.assign(o, n);
+  return true;
+}
 export function filePath(dir, stem, ext) { return dir + '/' + stem + (ext || ''); }   // every path of a map's files, from its stem (stemOf): release/stored-paths.js refuses any other
 export function formatOfText(t) { return inOrder().find(function (f) { return f.reads(t); }) || null; }
 export function formatOfMap(m) { return inOrder().find(function (f) { return f.entry(m); }) || null; }

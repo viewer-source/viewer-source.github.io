@@ -1,4 +1,4 @@
-import { formatOfMap, shared, V, stemOf, filePath } from './state.js';
+import { formatOfMap, shared, V, stemOf, filePath, recInPlace, RK } from './state.js';
 import { dirWhole, answer, dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
@@ -15,12 +15,12 @@ import Places from '../../places.js';
     // viewer, so a page without the Edit tab loads none of it; the viewer keeps the
     // database's opening (V.draftDo, one place for its version), the drafts' read, the folder's name, the list's refresh
     // and the maps arrived on the site (V.arrived), and asks this part for the reader's maps (own, below).
-    function draftPut(id, rec) { keepAsked(); rec.id = id; V.drafts[id] = rec; V.draftIds(); return V.draftDo('readwrite', function (st) { return st.put(rec, id); }); }
+    function draftPut(id, rec) { keepAsked(); rec.id = id; V.drafts[id] = rec; V.draftIds(); return V.draftSet ? V.draftSet(id, rec) : V.draftDo('readwrite', function (st) { return st.put(rec, id); }); }   // under its map's ID (atlas-app.html draftSet)
     function draftDrop(id) {
       if (V.kept && V.kept.id === id && V.kept.draft) V.dropKept();
       if (!V.drafts[id]) return Promise.resolve();
       delete V.drafts[id]; V.draftIds();
-      return V.draftDo('readwrite', function (st) { return st.delete(id); }).catch(function () {});
+      return (V.draftSet ? V.draftSet(id, null) : V.draftDo('readwrite', function (st) { return st.delete(id); })).catch(function () {});
     }
     // the reader's folder (layer 2), kept beside the drafts (store folder): its handle (key dir), read
     // once per page, and the files written here (key files: map id -> { name, mod, size }), read afresh each time, since
@@ -62,7 +62,8 @@ import Places from '../../places.js';
     // (below, exampleIds), every other map being the reader's, however it was made
     var MINE_KEY, mine, mineURLs, ORIG;
     function __run2() {   // run at start, in order (__start)
-    MINE_KEY = 'atlas-mine', mine = {}, mineURLs = {}, ORIG = 'atlas-edit-originals';   // ORIG: each map's own colours, origAll below
+    MINE_KEY = 'atlas-mine', mine = {}, mineURLs = {}, ORIG = 'atlas-edit-originals';
+    RK.when(function () { var all = origAll(), t = localStorage.getItem(ORIG); if (t && Object.keys(all).length && JSON.stringify(RK.out(all)) !== t) origSet(all); });   // the colours' Original under the IDs once the list is in   // ORIG: each map's own colours, origAll below
     }
     function mineFlag() { try { if (Object.keys(mine).length) localStorage.setItem(MINE_KEY, '1'); else localStorage.removeItem(MINE_KEY); } catch (e) {} }
     var mineIn;
@@ -1012,7 +1013,7 @@ import Places from '../../places.js';
     // read afresh, as another tab of the site may have written it since this page opened the map
     // A clash found: this page's copy of the record taken from what was read, so opening the map again shows the newer version
     function keptNow(s) {
-      return V.draftDo('readonly', function (st) { return st.get(s.id); }, s.mine ? 'mine' : 'maps').then(function (r) {
+      return V.draftDo('readonly', function (st) { return st.get(s.mine || !V.draftKey ? s.id : V.draftKey(s.id)); }, s.mine ? 'mine' : 'maps').then(function (r) {   // a draft under its map's ID (draftKey), a map of this browser under its own id
         var k = r ? r.text : null;
         if (k !== s.known) { if (s.mine) { if (r) mine[s.id] = r; } else if (r) V.drafts[s.id] = r; else if (V.drafts[s.id]) { delete V.drafts[s.id]; V.draftIds(); } }
         return k;
@@ -1101,9 +1102,10 @@ import Places from '../../places.js';
     var HIDDEN_KEY;
     function __run11() {   // run at start, in order (__start)
     HIDDEN_KEY = 'atlas-hidden-maps';
+    RK.when(function () { var a = siteHidden(); if (a.length && JSON.stringify(a.map(RK.key)) !== localStorage.getItem(HIDDEN_KEY)) hiddenSet(a); });   // under the IDs once the list is in
     }
-    function hiddenSet(ids) { try { if (ids.length) localStorage.setItem(HIDDEN_KEY, JSON.stringify(ids)); else localStorage.removeItem(HIDDEN_KEY); } catch (e) {} }
-    function siteHidden() { try { var a = JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+    function hiddenSet(ids) { try { if (ids.length) localStorage.setItem(HIDDEN_KEY, JSON.stringify(ids.map(RK.key))); else localStorage.removeItem(HIDDEN_KEY); } catch (e) {} }   // each under its map's ID
+    function siteHidden() { try { var a = JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]'); return Array.isArray(a) ? a.map(RK.id).filter(function (x, i, b) { return b.indexOf(x) === i; }) : []; } catch (e) { return []; } }
     // A map on its way to the site stays the reader's until the build is of its last save (the entry's src, the file's
     // blob sha) and nothing of it waits: not while it is edited, not with moves GitHub does not have yet (then
     // the site's entry is left out meanwhile); an hour on, the build is taken as it is
@@ -1389,10 +1391,13 @@ import Places from '../../places.js';
     // a site map's name given in this browser only (local: no token, or a clash in a group of the reader's own, where the
     // site's page is not the place): kept per page as the moves are, until the site's own name of it changes
     NAMED_KEY = 'atlas-named:' + location.pathname;
-    try { nk = JSON.parse(localStorage.getItem(NAMED_KEY) || '{}'); Object.keys(nk).forEach(function (id) { renamed[id] = Object.assign({ local: true }, nk[id]); }); } catch (e) {}
+    try { nk = RK.in(JSON.parse(localStorage.getItem(NAMED_KEY) || '{}')); Object.keys(nk).forEach(function (id) { renamed[id] = Object.assign({ local: true }, nk[id]); }); } catch (e) {}
+    RK.when(function () { recInPlace(renamed); if (namedStale()) namedSave(); });   // under the IDs once the list is in
     }
+    function namedOut() { var o = {}; Object.keys(renamed).forEach(function (id) { if (renamed[id].local) o[id] = { was: renamed[id].was, to: renamed[id].to }; }); return RK.out(o); }   // each under its map's ID
+    function namedStale() { try { return JSON.stringify(namedOut()) !== (localStorage.getItem(NAMED_KEY) || '{}'); } catch (e) { return false; } }
     function namedSave() {
-      var o = {}; Object.keys(renamed).forEach(function (id) { if (renamed[id].local) o[id] = { was: renamed[id].was, to: renamed[id].to }; });
+      var o = namedOut();
       try { if (Object.keys(o).length) localStorage.setItem(NAMED_KEY, JSON.stringify(o)); else localStorage.removeItem(NAMED_KEY); } catch (e) {}
     }
     // A map of the data repository is on the website when its page (maps/<id>.md) says so: public: its public name, made
@@ -3286,9 +3291,10 @@ import Places from '../../places.js';
     var BIN_KEY;
     function __run20() {   // run at start, in order (__start)
     BIN_KEY = 'atlas-bin-pending';
+    RK.when(function () { var o = binPending(); if (Object.keys(o).length && JSON.stringify(RK.out(o)) !== localStorage.getItem(BIN_KEY)) binPendingSet(o); });   // under the IDs once the list is in
     }
-    function binPending() { try { var o = JSON.parse(localStorage.getItem(BIN_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
-    function binPendingSet(o) { try { if (Object.keys(o).length) localStorage.setItem(BIN_KEY, JSON.stringify(o)); else localStorage.removeItem(BIN_KEY); } catch (e) {} }
+    function binPending() { try { var o = JSON.parse(localStorage.getItem(BIN_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? RK.in(o) : {}; } catch (e) { return {}; } }
+    function binPendingSet(o) { try { if (Object.keys(o).length) localStorage.setItem(BIN_KEY, JSON.stringify(RK.out(o))); else localStorage.removeItem(BIN_KEY); } catch (e) {} }   // each under its map's ID
     function binState(m, pend) {   // a site map's date in Deleted, '' if not; what this page did wins until the build has it (then let go)
       var p = pend[m.id];
       var since = Array.isArray(p) && m.written && m.written >= new Date(p[1]).toISOString();   // a build of this write or a later one (another tab's, another device's): the build's word
@@ -4062,9 +4068,10 @@ import Places from '../../places.js';
       return pm && pm.binned ? Object.assign({}, pm, { binned: m.binned }) : m;   // in Deleted with its GraphML map: restored and deleted forever with it; deleted alone: alone
     }
     // this browser's record of each map's own colours (create.js colsPick), by map id
-    function origAll() { try { return JSON.parse(localStorage.getItem(ORIG)) || {}; } catch (e) { return {}; } }
-    function origDrop(id) { var all = origAll(); if (!(id in all)) return; delete all[id]; try { localStorage.setItem(ORIG, JSON.stringify(all)); } catch (e) {} }   // a copy let go: its colours with it
-    function origKeep(id, r) { var all = origAll(); all[id] = r; try { localStorage.setItem(ORIG, JSON.stringify(all)); return true; } catch (e) { return false; } }
+    function origAll() { try { return RK.in(JSON.parse(localStorage.getItem(ORIG)) || {}); } catch (e) { return {}; } }   // each map's under its ID (rec.key)
+    function origSet(all) { try { localStorage.setItem(ORIG, JSON.stringify(RK.out(all))); return true; } catch (e) { return false; } }
+    function origDrop(id) { var all = origAll(); if (!(id in all)) return; delete all[id]; origSet(all); }   // a copy let go: its colours with it
+    function origKeep(id, r) { var all = origAll(); all[id] = r; return origSet(all); }
     // Original's record (create.js colsPick) kept with the map on GitHub too, while the page is connected and the map is
     // there: maps/colours/<its GitHub id>.json in the data repository (the site's build reads no such folder; written with
     // gh, so no build is started), found by another computer; a reader's own map by the id it has on GitHub, none while

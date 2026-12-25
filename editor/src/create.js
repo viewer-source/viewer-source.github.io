@@ -1,4 +1,4 @@
-import { shared, V } from './state.js';
+import { shared, V, RK } from './state.js';
 import { ownClips, ownDo, ownAny, bendLocked, madeFix, twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, ownSels, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, srcEd, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO, sbO } from './sbgn.js';
@@ -170,8 +170,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // which set the palette shows: PD or AF, and AF's look, per map in this browser; a map not chosen yet
     // starts on what its file is (an Activity Flow file AF in the SBGN view, else PD)
     PAL_KEY = 'atlas-edit-palette', palSet = { lang: 'pd' };
+    RK.when(function () { [PAL_KEY, CHOICE_KEY || 'atlas-edit-map-choices'].forEach(function (k) { try { var t = localStorage.getItem(k), all = t && RK.in(JSON.parse(t) || {}); if (all && JSON.stringify(RK.out(all)) !== t) localStorage.setItem(k, JSON.stringify(RK.out(all))); } catch (e) {} }); });   // the palettes and the map choices under the IDs once the list is in
     }
-    function palStore() { try { return JSON.parse(localStorage.getItem(PAL_KEY)) || {}; } catch (e) { return {}; } }
+    function palStore() { try { return RK.in(JSON.parse(localStorage.getItem(PAL_KEY)) || {}); } catch (e) { return {}; } }   // each map's under its ID (rec.key), written so (rec.out)
     function palId() { return site && (site.id || site.path) || name || null; }   // the map edited (V.current is the editor's own entry then)
     function palFor() {   // the map's choice, else from its file
       var all = palStore(), id = palId(), k = id && all[id], af = sbFileAf();
@@ -179,7 +180,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (k && (k.lang === 'pd' || k.lang === 'af')) return { lang: af ? 'af' : k.lang, strict: k.strict === true, sbgn: k.sbgn === true, cdc: k.cdc != null ? k.cdc === true : nt().val.cdc };
       return { lang: af ? 'af' : 'pd', strict: !nt().val.rn, sbgn: nt().val.sbgn, cdc: nt().val.cdc };   // a map with no choice of its own: Settings, Notation, New maps start with
     }
-    function palKeep() { var all = palStore(), id = palId(); if (!id) return; all[id] = palSet; try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (e) {} }
+    function palKeep() { var all = palStore(), id = palId(); if (!id) return; all[id] = palSet; try { localStorage.setItem(PAL_KEY, JSON.stringify(RK.out(all))); } catch (e) {} }
     function palSign(q) {
       return '<button type="button" data-make="' + q[0] + '" title="' + q[1] + ((q[0] === 'and' || q[0] === 'or') && !noteSays('fan').refuse ? ', several lines out (experimental)' : '') + (ARCS[q[0]] ? ': drag from one node to another (click: once; double click: several)' : CD_GATE[q[0]] ? (/^(NOT|UNKNOWN)$/.test(CD_GATE[q[0]]) ? ': drag from the input to the reaction\u2019s square or the target species, or click one then the other' : ': click the inputs, then the reaction\u2019s square or the target species') + ' (double click: several)' : ' (click: once; double click: several)') + '" aria-label="' + q[1] + '" aria-pressed="false">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + q[2] + '</svg></button>';
@@ -610,14 +611,14 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     CHOICE_KEY = 'atlas-edit-map-choices', choiceMemo = {};
     try { ['atlas-edit-style', 'atlas-edit-sb-colours', 'atlas-edit-cd-colours'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
     }   // the earlier choices for every map at once
-    function choicesKept() { try { return JSON.parse(localStorage.getItem(CHOICE_KEY)) || {}; } catch (e) { return {}; } }
+    function choicesKept() { try { return RK.in(JSON.parse(localStorage.getItem(CHOICE_KEY)) || {}); } catch (e) { return {}; } }   // the same (rec.in)
     function mapChoice(what, ids) { var id = palId(), k = id && choicesKept()[id], v = k && k[what]; return ids.indexOf(v) >= 0 ? v : null; }
     function keepMapChoice(what, v) {
       var all = choicesKept(), id = palId();
       choiceMemo = {};
       if (!id) return;
       (all[id] = all[id] || {})[what] = v;
-      try { localStorage.setItem(CHOICE_KEY, JSON.stringify(all)); } catch (e) {}
+      try { localStorage.setItem(CHOICE_KEY, JSON.stringify(RK.out(all))); } catch (e) {}
     }
     // Original, Colours' first choice: the map's own colours. Taken (the format's colours(), by element) when another
     // choice is made while the map is in its own colours, kept per map in this browser and with the map on GitHub
@@ -801,7 +802,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         if (!id) return;
         all[id] = Object.assign({}, all[id]);
         all[id].sites = on;
-        try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (e) {}
+        try { localStorage.setItem(PAL_KEY, JSON.stringify(RK.out(all))); } catch (e) {}
       });
     }
     var sitesHelp;

@@ -258,6 +258,7 @@ process-square.js	7	-
 props-range.js	8	-	
 publish.js	9	-	
 quick-leave.js	10	-	
+records-by-id.js	8	-	
 references.js	1	-	
 repack-bottom.js	2	-	--data={data}
 repack-one.js	3	-	
@@ -282,6 +283,7 @@ sbml-live.js	8	-
 sbml-turn-live.js	4	-	{base} '' {data}
 select-kind.js	9	-	
 select-lines.js	8	-	--data={data}
+sent-map-moves.js	7	-	
 shift-select.js	10	-	
 side-scroll.js	1	-	{base}
 sign-in-hand.js	2	3	
@@ -315,7 +317,6 @@ undo-place.js	6	-
 undo-select.js	7	3	--data={data}
 undo-settings.js	8	-	--data={data}
 upload-large.js	7	-	
-sent-map-moves.js	7	-	
 view-after-edit.js	9	-	--data={data}
 website-delete-all.js	1	-	
 website-delete-next.js	10	-	

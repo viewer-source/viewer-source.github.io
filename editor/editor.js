@@ -2209,6 +2209,35 @@
     if (typeof m === "string") m = V && V.byId && V.byId[m] || { stem: m };
     return !m ? null : m.stem !== void 0 ? m.stem : m.id;
   }
+  var RK = {
+    key: function(id) {
+      return V && V.recKey ? V.recKey(id) : id;
+    },
+    id: function(k) {
+      return V && V.recId ? V.recId(k) : k;
+    },
+    in: function(o) {
+      return V && V.recIn ? V.recIn(o) : o;
+    },
+    out: function(o) {
+      return V && V.recOut ? V.recOut(o) : o;
+    },
+    when: function(fn) {
+      if (V && V.recWhen) V.recWhen(fn);
+    }
+  };
+  function recInPlace(o) {
+    if (!o || !V || !V.recIn) return false;
+    var n = RK.in(o), ch = Object.keys(o).length !== Object.keys(n).length || Object.keys(n).some(function(k) {
+      return !(k in o);
+    });
+    if (!ch) return false;
+    Object.keys(o).forEach(function(k) {
+      delete o[k];
+    });
+    Object.assign(o, n);
+    return true;
+  }
   function filePath(dir, stem2, ext2) {
     return dir + "/" + stem2 + (ext2 || "");
   }
@@ -11782,7 +11811,7 @@
     rec.id = id;
     V.drafts[id] = rec;
     V.draftIds();
-    return V.draftDo("readwrite", function(st) {
+    return V.draftSet ? V.draftSet(id, rec) : V.draftDo("readwrite", function(st) {
       return st.put(rec, id);
     });
   }
@@ -11791,9 +11820,9 @@
     if (!V.drafts[id]) return Promise.resolve();
     delete V.drafts[id];
     V.draftIds();
-    return V.draftDo("readwrite", function(st) {
+    return (V.draftSet ? V.draftSet(id, null) : V.draftDo("readwrite", function(st) {
       return st.delete(id);
-    }).catch(function() {
+    })).catch(function() {
     });
   }
   var dirP;
@@ -11862,6 +11891,10 @@
   var ORIG;
   function __run26() {
     MINE_KEY = "atlas-mine", mine = {}, mineURLs = {}, ORIG = "atlas-edit-originals";
+    RK.when(function() {
+      var all = origAll(), t = localStorage.getItem(ORIG);
+      if (t && Object.keys(all).length && JSON.stringify(RK.out(all)) !== t) origSet(all);
+    });
   }
   function mineFlag() {
     try {
@@ -13503,7 +13536,7 @@
   var toolLast;
   function keptNow(s) {
     return V.draftDo("readonly", function(st) {
-      return st.get(s.id);
+      return st.get(s.mine || !V.draftKey ? s.id : V.draftKey(s.id));
     }, s.mine ? "mine" : "maps").then(function(r) {
       var k = r ? r.text : null;
       if (k !== s.known) {
@@ -13674,10 +13707,14 @@
   var HIDDEN_KEY;
   function __run11() {
     HIDDEN_KEY = "atlas-hidden-maps";
+    RK.when(function() {
+      var a = siteHidden();
+      if (a.length && JSON.stringify(a.map(RK.key)) !== localStorage.getItem(HIDDEN_KEY)) hiddenSet(a);
+    });
   }
   function hiddenSet(ids) {
     try {
-      if (ids.length) localStorage.setItem(HIDDEN_KEY, JSON.stringify(ids));
+      if (ids.length) localStorage.setItem(HIDDEN_KEY, JSON.stringify(ids.map(RK.key)));
       else localStorage.removeItem(HIDDEN_KEY);
     } catch (e) {
     }
@@ -13685,7 +13722,9 @@
   function siteHidden() {
     try {
       var a = JSON.parse(localStorage.getItem(HIDDEN_KEY) || "[]");
-      return Array.isArray(a) ? a : [];
+      return Array.isArray(a) ? a.map(RK.id).filter(function(x, i, b) {
+        return b.indexOf(x) === i;
+      }) : [];
     } catch (e) {
       return [];
     }
@@ -14104,18 +14143,33 @@
     tabN = 0;
     NAMED_KEY = "atlas-named:" + location.pathname;
     try {
-      nk = JSON.parse(localStorage.getItem(NAMED_KEY) || "{}");
+      nk = RK.in(JSON.parse(localStorage.getItem(NAMED_KEY) || "{}"));
       Object.keys(nk).forEach(function(id) {
         renamed[id] = Object.assign({ local: true }, nk[id]);
       });
     } catch (e) {
     }
+    RK.when(function() {
+      recInPlace(renamed);
+      if (namedStale()) namedSave();
+    });
   }
-  function namedSave() {
+  function namedOut() {
     var o = {};
     Object.keys(renamed).forEach(function(id) {
       if (renamed[id].local) o[id] = { was: renamed[id].was, to: renamed[id].to };
     });
+    return RK.out(o);
+  }
+  function namedStale() {
+    try {
+      return JSON.stringify(namedOut()) !== (localStorage.getItem(NAMED_KEY) || "{}");
+    } catch (e) {
+      return false;
+    }
+  }
+  function namedSave() {
+    var o = namedOut();
     try {
       if (Object.keys(o).length) localStorage.setItem(NAMED_KEY, JSON.stringify(o));
       else localStorage.removeItem(NAMED_KEY);
@@ -17456,18 +17510,22 @@
   var BIN_KEY;
   function __run202() {
     BIN_KEY = "atlas-bin-pending";
+    RK.when(function() {
+      var o = binPending();
+      if (Object.keys(o).length && JSON.stringify(RK.out(o)) !== localStorage.getItem(BIN_KEY)) binPendingSet(o);
+    });
   }
   function binPending() {
     try {
       var o = JSON.parse(localStorage.getItem(BIN_KEY) || "{}");
-      return o && typeof o === "object" && !Array.isArray(o) ? o : {};
+      return o && typeof o === "object" && !Array.isArray(o) ? RK.in(o) : {};
     } catch (e) {
       return {};
     }
   }
   function binPendingSet(o) {
     try {
-      if (Object.keys(o).length) localStorage.setItem(BIN_KEY, JSON.stringify(o));
+      if (Object.keys(o).length) localStorage.setItem(BIN_KEY, JSON.stringify(RK.out(o)));
       else localStorage.removeItem(BIN_KEY);
     } catch (e) {
     }
@@ -18817,29 +18875,29 @@
   }
   function origAll() {
     try {
-      return JSON.parse(localStorage.getItem(ORIG)) || {};
+      return RK.in(JSON.parse(localStorage.getItem(ORIG)) || {});
     } catch (e) {
       return {};
+    }
+  }
+  function origSet(all) {
+    try {
+      localStorage.setItem(ORIG, JSON.stringify(RK.out(all)));
+      return true;
+    } catch (e) {
+      return false;
     }
   }
   function origDrop(id) {
     var all = origAll();
     if (!(id in all)) return;
     delete all[id];
-    try {
-      localStorage.setItem(ORIG, JSON.stringify(all));
-    } catch (e) {
-    }
+    origSet(all);
   }
   function origKeep(id, r) {
     var all = origAll();
     all[id] = r;
-    try {
-      localStorage.setItem(ORIG, JSON.stringify(all));
-      return true;
-    } catch (e) {
-      return false;
-    }
+    return origSet(all);
   }
   function origGhId() {
     if (!site || site.pending || !(repo() && token())) return null;
@@ -20755,10 +20813,19 @@
     pal.setAttribute("role", "toolbar");
     pal.setAttribute("aria-label", "Palette");
     PAL_KEY = "atlas-edit-palette", palSet = { lang: "pd" };
+    RK.when(function() {
+      [PAL_KEY, CHOICE_KEY || "atlas-edit-map-choices"].forEach(function(k) {
+        try {
+          var t = localStorage.getItem(k), all = t && RK.in(JSON.parse(t) || {});
+          if (all && JSON.stringify(RK.out(all)) !== t) localStorage.setItem(k, JSON.stringify(RK.out(all)));
+        } catch (e) {
+        }
+      });
+    });
   }
   function palStore() {
     try {
-      return JSON.parse(localStorage.getItem(PAL_KEY)) || {};
+      return RK.in(JSON.parse(localStorage.getItem(PAL_KEY)) || {});
     } catch (e) {
       return {};
     }
@@ -20776,7 +20843,7 @@
     if (!id) return;
     all[id] = palSet;
     try {
-      localStorage.setItem(PAL_KEY, JSON.stringify(all));
+      localStorage.setItem(PAL_KEY, JSON.stringify(RK.out(all)));
     } catch (e) {
     }
   }
@@ -21320,7 +21387,7 @@
   }
   function choicesKept() {
     try {
-      return JSON.parse(localStorage.getItem(CHOICE_KEY)) || {};
+      return RK.in(JSON.parse(localStorage.getItem(CHOICE_KEY)) || {});
     } catch (e) {
       return {};
     }
@@ -21335,7 +21402,7 @@
     if (!id) return;
     (all[id] = all[id] || {})[what] = v;
     try {
-      localStorage.setItem(CHOICE_KEY, JSON.stringify(all));
+      localStorage.setItem(CHOICE_KEY, JSON.stringify(RK.out(all)));
     } catch (e) {
     }
   }
@@ -21580,7 +21647,7 @@
       all[id] = Object.assign({}, all[id]);
       all[id].sites = on2;
       try {
-        localStorage.setItem(PAL_KEY, JSON.stringify(all));
+        localStorage.setItem(PAL_KEY, JSON.stringify(RK.out(all)));
       } catch (e) {
       }
     });
@@ -30692,7 +30759,7 @@
     shared.recheckP = null;
     histTake(F.asRead ? t0 : t, g);
     edits = 0;
-    if (reSel && V.chosen && reSel.map === V.chosen.id) {
+    if (reSel && V.chosen && (reSel.map === V.chosen.id || reSel.map === RK.key(V.chosen.id))) {
       nodes2.forEach(function(n2, i) {
         if (reSel.n.indexOf(n2.id) >= 0) shared.selN.push(i);
       });
@@ -32041,7 +32108,8 @@
         if (!(on && V.chosen)) return;
         var rec = {
           path: location.pathname,
-          map: V.chosen.id,
+          map: RK.key(V.chosen.id),
+          // under its ID (V.recKey)
           n: shared.selN.map(function(i) {
             return nodes2[i] && nodes2[i].id;
           }).filter(Boolean),

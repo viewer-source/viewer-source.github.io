@@ -1964,7 +1964,7 @@ page, so its styles keep the base they were made on).
     var o = {};
     keys.forEach(function (k) {
       var p = k.split('#'), v = null;
-      try { v = localStorage.getItem(p[0]); if (p.length > 1) { var all = JSON.parse(v || '{}') || {}; v = all[p[1]] === undefined ? null : JSON.stringify(all[p[1]]); } } catch (e) { v = null; }
+      try { v = localStorage.getItem(p[0]); if (p.length > 1) { var all = JSON.parse(v || '{}') || {}, sk = recKey(p[1]), x = all[sk] !== undefined ? all[sk] : all[p[1]]; v = x === undefined ? null : JSON.stringify(x); } } catch (e) { v = null; }   // a map's part: under its ID (recKey), else its list id
       o[k] = v;
     });
     return o;
@@ -1973,7 +1973,7 @@ page, so its styles keep the base they were made on).
     Object.keys(o).forEach(function (k) {
       var p = k.split('#');
       try {
-        if (p.length > 1) { var all = JSON.parse(localStorage.getItem(p[0]) || '{}') || {}; if (o[k] == null) delete all[p[1]]; else all[p[1]] = JSON.parse(o[k]); localStorage.setItem(p[0], JSON.stringify(all)); }
+        if (p.length > 1) { var all = JSON.parse(localStorage.getItem(p[0]) || '{}') || {}, sk = recKey(p[1]); if (o[k] == null) delete all[sk]; else all[sk] = JSON.parse(o[k]); if (sk !== p[1]) delete all[p[1]]; localStorage.setItem(p[0], JSON.stringify(all)); }
         else if (o[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, o[k]);
       } catch (e) {}
     });
@@ -2314,8 +2314,10 @@ page, so its styles keep the base they were made on).
   // so the Safari window knows the changes made since; the last visit to the page, for the days away
   var DL_KEY = 'atlas-keep-dl', VISIT_KEY = 'atlas-last-visit', lastVisit = 0;
   try { ['atlas-here-never', 'atlas-edit-told', 'atlas-edit-nudged', 'atlas-view-height:menu:' + location.pathname].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}   // kept by ways of saying it the bar replaced, and by the menu rows: let go
-  function dlGot() { try { return JSON.parse(localStorage.getItem(DL_KEY) || '{}') || {}; } catch (e) { return {}; } }
-  function dlMark(id) { var g = dlGot(); g[id] = Date.now(); try { localStorage.setItem(DL_KEY, JSON.stringify(g)); } catch (e) {} }
+  function dlGot() { try { return recIn(JSON.parse(localStorage.getItem(DL_KEY) || '{}') || {}); } catch (e) { return {}; } }   // each map's under its ID (recKey)
+  function dlSet(g) { try { localStorage.setItem(DL_KEY, JSON.stringify(recOut(g))); } catch (e) {} }
+  function dlMark(id) { var g = dlGot(); g[id] = Date.now(); dlSet(g); }
+  recWhen(function () { var t = localStorage.getItem(DL_KEY), g = dlGot(); if (t && Object.keys(g).length && JSON.stringify(recOut(g)) !== t) dlSet(g); });
   try { lastVisit = +localStorage.getItem(VISIT_KEY) || 0; localStorage.setItem(VISIT_KEY, String(Date.now())); } catch (e) {}
   window.addEventListener('pagehide', function () { try { localStorage.setItem(VISIT_KEY, String(Date.now())); } catch (e) {} });
   // Safari, where a site's stored data goes after seven days without a visit (WebKit); atlas-safari-test: a test's browser
@@ -3725,7 +3727,7 @@ page, so its styles keep the base they were made on).
   addEventListener('pagehide', function () {
     try {
       if (chosen && grid.classList.contains('m2-win-edit') && (eRight() || !grid.classList.contains('m2-list-shut')))
-        sessionStorage.setItem('atlas-reload', JSON.stringify({ path: location.pathname, map: chosen.id, at: addr(chosen.id), z: z, tx: tx, ty: ty, bz: bz, moved: moved }));
+        sessionStorage.setItem('atlas-reload', JSON.stringify({ path: location.pathname, map: recKey(chosen.id), at: addr(chosen.id), z: z, tx: tx, ty: ty, bz: bz, moved: moved }));
       else sessionStorage.removeItem('atlas-reload');
     } catch (e) {}
   });
@@ -4713,7 +4715,13 @@ page, so its styles keep the base they were made on).
   // order. Not while searching, which hides groups.
   var orderKey = 'atlas-order:' + location.pathname, order = {};
   try { order = JSON.parse(localStorage.getItem(orderKey) || '{}') || {}; } catch (e) { order = {}; }
-  function saveOrder() { try { localStorage.setItem(orderKey, JSON.stringify(order)); } catch (e) {} }
+  function orderIds(o, f) {   // the order with each map's key turned by f (recKey as it is written, recId as it is read back)
+    if (!o || !o.maps) return o;
+    var ms = {}; Object.keys(o.maps).forEach(function (g) { ms[g] = (o.maps[g] || []).map(f).filter(function (x, i, a) { return a.indexOf(x) === i; }); });
+    return Object.assign({}, o, { maps: ms });
+  }
+  function saveOrder() { try { localStorage.setItem(orderKey, JSON.stringify(orderIds(order, recKey))); } catch (e) {} }
+  recWhen(function () { order = orderIds(order, recId); var t = JSON.stringify(orderIds(order, recKey)); if (order.maps && t !== localStorage.getItem(orderKey)) saveOrder(); });
   function orderNow() { return JSON.stringify(order); }
   function orderPut(t) { order = JSON.parse(t); saveOrder(); maps = arrange(maps); buildList(document.getElementById('m2-search').value); }   // an order taken back (the list's undo)
   function orderSwap(from, to) {   // a reader's map now on the site under another id (own.js withMine): the site's entry takes the record's place in the order
@@ -4727,22 +4735,26 @@ page, so its styles keep the base they were made on).
   // A site map put in another group (own.js moveTo), kept in this browser per page ({ id: group }) whatever the
   // reordering mode; dropped once the site's list gives the map that group (a move written to the site, built)
   var regroupKey = 'atlas-moved:' + location.pathname, regrouped = {};
-  try { regrouped = JSON.parse(localStorage.getItem(regroupKey) || '{}') || {}; } catch (e) { regrouped = {}; }
+  try { regrouped = recIn(JSON.parse(localStorage.getItem(regroupKey) || '{}') || {}); } catch (e) { regrouped = {}; }
+  function movedSave() { try { if (Object.keys(regrouped).length) localStorage.setItem(regroupKey, JSON.stringify(recOut(regrouped))); else localStorage.removeItem(regroupKey); } catch (e) {} }
   function setMoved(id, g) {
     if (g === null) delete regrouped[id]; else regrouped[id] = g;
-    try { if (Object.keys(regrouped).length) localStorage.setItem(regroupKey, JSON.stringify(regrouped)); else localStorage.removeItem(regroupKey); } catch (e) {}
+    movedSave();
   }
+  recWhen(function () { regrouped = recIn(regrouped); if (Object.keys(regrouped).length && JSON.stringify(recOut(regrouped)) !== localStorage.getItem(regroupKey)) movedSave(); });
   // A site map's page written from here (own.js siteFront: a move, Delete, Restore, a name) stamps written: <time> in it;
   // kept per page ({ id: [that time, '' while the write runs; when] }) until the site's build is of that write or a later
   // one (its entry's written), an hour at most: an earlier build, even one that agrees with this browser (a restore gives
   // the page as it was before the delete), settles nothing, as builds lag and overlap
   var sentKey = 'atlas-page-sent:' + location.pathname;
-  function sentRead() { try { var o = JSON.parse(localStorage.getItem(sentKey) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }   // read each time: another tab writes it too
+  function sentRead() { try { var o = JSON.parse(localStorage.getItem(sentKey) || '{}'); return o && typeof o === 'object' ? recIn(o) : {}; } catch (e) { return {}; } }   // read each time: another tab writes it too
+  function sentWrite(sent) { try { if (Object.keys(sent).length) localStorage.setItem(sentKey, JSON.stringify(recOut(sent))); else localStorage.removeItem(sentKey); } catch (e) {} }
   function pageSent(id, at) {   // '' as the write is asked for, its time once GitHub has it, null: let go (failed, or the build has it)
     var sent = sentRead();
     if (at === null) delete sent[id]; else sent[id] = [at, Date.now()];
-    try { if (Object.keys(sent).length) localStorage.setItem(sentKey, JSON.stringify(sent)); else localStorage.removeItem(sentKey); } catch (e) {}
+    sentWrite(sent);
   }
+  recWhen(function () { var o = sentRead(); if (Object.keys(o).length && JSON.stringify(recOut(o)) !== localStorage.getItem(sentKey)) sentWrite(o); });
   function pageBehind(m) {   // the site's build not yet of this page's last write from here (a build that lists no written: as before)
     var p = sentRead()[m.id];
     if (!p) return false;
@@ -5318,7 +5330,7 @@ page, so its styles keep the base they were made on).
     return r && r.path === location.pathname && typeof r.top === 'number' ? r : null;
   })();
   addEventListener('pagehide', function () {
-    try { sessionStorage.setItem('atlas-list-top', JSON.stringify({ path: location.pathname, map: (chosen || current || {}).id || null, top: document.getElementById('m2-list').scrollTop })); } catch (e) {}
+    try { sessionStorage.setItem('atlas-list-top', JSON.stringify({ path: location.pathname, map: recKey((chosen || current || {}).id) || null, top: document.getElementById('m2-list').scrollTop })); } catch (e) {}
   });
   ['wheel', 'pointerdown', 'touchstart', 'keydown'].forEach(function (t) {
     document.getElementById('m2-list').addEventListener(t, function () { listTop = null; }, { passive: true });
@@ -5415,11 +5427,50 @@ page, so its styles keep the base they were made on).
   // the map last shown in each space, so a tab opens on it again (the first map of the space only when there is none,
   // or it is gone)
   var spaceLast = (function () { try { return JSON.parse(localStorage.getItem('atlas-space-last') || '{}') || {}; } catch (e) { return {}; } })();
-  function keepLast(sp, id) { if (!id || spaceLast[sp] === id) return; spaceLast[sp] = id; try { localStorage.setItem('atlas-space-last', JSON.stringify(spaceLast)); } catch (e) {} }
+  function lastSave() { var o = {}; Object.keys(spaceLast).forEach(function (sp) { o[sp] = recKey(spaceLast[sp]); }); try { localStorage.setItem('atlas-space-last', JSON.stringify(o)); } catch (e) {} }   // each map under its ID (recKey)
+  function keepLast(sp, id) { if (!id || spaceLast[sp] === id) return; spaceLast[sp] = id; lastSave(); }
+  recWhen(function () {
+    var o = {}; Object.keys(spaceLast).forEach(function (sp) { o[sp] = recKey(spaceLast[sp] = recId(spaceLast[sp])); });
+    if (Object.keys(o).length && JSON.stringify(o) !== localStorage.getItem('atlas-space-last')) lastSave();
+  });
   // the build's public versions as rows of Site (setMaps): by their list id, each with its public name and the owner's
   // working version (not one in Deleted)
   var siteVers = {}, siteVerList = [], pnOf = {}, ownerByPn = {};
   function isSite(m) { return !!m && !!siteVers[m.id]; }
+  // The records this browser keeps per map (a folder or a name given here, a page write waiting for its build, the
+  // colours' Original, the palette, a draft, the last drawing, the maps kept offline, ...) are stored under the map's ID,
+  // <ID>@site for a public version beside its map, its list id where it has none (map_ids: no, a map not listed). In
+  // memory they stay keyed by the list id: recOut gives a store's object as it is written, recIn the object read back,
+  // a record under the ID taken before one under the list id. keyTo: each stored key's list id, learnt from the list
+  // (keyLearn, setMaps); keyWas: each list id's stored key, kept over the visit, so a map renamed meanwhile still writes
+  // under its ID. A store read before the list is in keeps the keys as stored until keyLearn runs its re-keying (recWhen),
+  // which writes it back under the IDs, the old keys going in the same write as the new ones
+  var keyTo = {}, keyWas = {}, keyFns = keyFns || [];   // keyFns: given before this line too (recWhen, the stores read at the start)
+  function recKeyM(m) { return !m ? '' : MAP_IDS && m.mapId ? m.mapId + (siteVers && siteVers[m.id] ? '@site' : '') : m.id; }
+  function recKey(id) { var m = id && byId[id]; return m ? recKeyM(m) : (id && keyWas && keyWas[id]) || id; }   // keyWas, keyTo: undefined until their line runs, after the first stores are read
+  function recId(k) { return keyTo && Object.prototype.hasOwnProperty.call(keyTo, k) ? keyTo[k] : k; }
+  function recOut(o) {
+    var out = {}, by = {};
+    Object.keys(o || {}).forEach(function (id) { var k = recKey(id); if (k !== id && by[k] !== undefined && by[k] !== id) k = id; by[k] = id; out[k] = o[id]; });   // two list ids of one ID (a map and its copy in Deleted): the second keeps its list id
+    return out;
+  }
+  function recIn(o) {
+    var out = {}, byId0 = {};
+    Object.keys(o || {}).forEach(function (k) { var id = recId(k); if (k === id && byId0[id]) return; out[id] = o[k]; byId0[id] = k !== id; });
+    return out;
+  }
+  function recWhen(fn) { (keyFns = keyFns || []).push(fn); if (keyTo && Object.keys(keyTo).length) try { fn(); } catch (e) {} }
+  function keyLearn(list) {
+    var seen = {};
+    (list || []).forEach(function (m) {
+      if (!m || !m.id) return;
+      var k = recKeyM(m);
+      if (k === m.id) return;
+      if (seen[k] && !(seen[k].binned && !m.binned)) return;   // one ID on two maps: the one not in Deleted
+      seen[k] = m; keyTo[k] = m.id; keyWas[m.id] = k;
+    });
+    keyFns.forEach(function (fn) { try { fn(); } catch (e) {} });
+  }
   function ownerOf(m) { return isSite(m) ? ownerByPn[pnOf[m.id]] || null : null; }
   // a map whose public version follows it as saved (own.js isLive) is the website's: its row in Website only, GitHub
   // keeping what visitors do not see; a map published at a commit keeps its row in both (its changes since are unseen)
@@ -5441,7 +5492,8 @@ page, so its styles keep the base they were made on).
   // list id, own: the working map's }, kept for this tab (a reload in Website opens the map as edited).
   var held = null;
   try { held = JSON.parse(sessionStorage.getItem('atlas-site-held') || 'null'); } catch (e) {}
-  function setHeld(h) { held = h; try { if (h) sessionStorage.setItem('atlas-site-held', JSON.stringify(h)); else sessionStorage.removeItem('atlas-site-held'); } catch (e) {} }
+  function setHeld(h) { held = h; try { if (h) sessionStorage.setItem('atlas-site-held', JSON.stringify({ site: recKey(h.site), own: recKey(h.own) })); else sessionStorage.removeItem('atlas-site-held'); } catch (e) {} }   // under their IDs (recKey)
+  recWhen(function () { if (held && held.site && held.own) { var h = { site: recId(held.site), own: recId(held.own) }; if (h.site !== held.site || h.own !== held.own) setHeld(h); } });
   function isHeld(m) { return !!(held && m && m.id === held.own); }
   // edited on the website directly (book/website-editing.md): the first save of a map edited as a website row makes its
   // public version follow the map as saved (own.js goLive), so opening a row while editing publishes nothing by itself
@@ -5881,7 +5933,7 @@ page, so its styles keep the base they were made on).
       listTop = null;
       return;
     }
-    if (listTop && (!listTop.map || (chosen || current || {}).id === listTop.map) && !q) { box.scrollTop = listTop.top; return; }
+    if (listTop && (!listTop.map || (chosen || current || {}).id === listTop.map || recKeyM(chosen || current) === listTop.map) && !q) { box.scrollTop = listTop.top; return; }
     if (listTop && (chosen || current)) listTop = null;   // another map shown: the list follows it again
     var on = box.querySelector('.m2-on'), fk = (picked.length ? picked.join(',') : (cm && cm.id) || '') + '|' + q;
     if (fk !== followKey) { followKey = fk; handMoved = false; }
@@ -6030,7 +6082,7 @@ page, so its styles keep the base they were made on).
       ed.pictured();   // the Edit window waiting for this picture (a reload in edit mode): editing starts on it
     });
     var rv = reloaded();
-    if (rv && !rv.done && m.id === rv.map) { rv.done = true; z = rv.z * rv.bz / bz; tx = rv.tx; ty = rv.ty; moved = rv.moved !== false; panelPlaced(); draw(); }   // reloaded while editing: where it was
+    if (rv && !rv.done && (m.id === rv.map || recKeyM(m) === rv.map)) { rv.done = true; z = rv.z * rv.bz / bz; tx = rv.tx; ty = rv.ty; moved = rv.moved !== false; panelPlaced(); draw(); }   // reloaded while editing: where it was
     else if (keep) draw(); else if (mode === 'fit') fit(); else standard();
     loadNodes(m); // after the view, so that a search result can centre its node
     dlRow(m);
@@ -6242,6 +6294,7 @@ page, so its styles keep the base they were made on).
     if (privList.length) list = list.map(function (m, i) { return [m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });   // in the pages' order, as index.json gives the built ones (privRead reads them by file name)
     siteList = list = list.map(gClean);   // group paths as the list reads them
     list = list.map(asSource);
+    keyLearn(list);   // the records kept under IDs read back under these list ids, before any of them is read or let go below
     if (privIn) { regroupPrune(list); sentPrune(list); }
     var gh = own ? (own.here(), own.order()) : [], a = arrange(regroup(own ? own.withMine(list) : list.filter(function (m) { return !m.deleted; })).map(gClean));   // a deleted map (its page's deleted:) only in the editor's Deleted   // site maps moved to another group (regroup), then the reader's order   // gh: every group the reader made, so one keeps its place once its maps are on the site
     var bin = a.filter(function (m) { return m.binned; }).sort(function (x, y) { return y.binned - x.binned; });   // Deleted (own.js): last, the latest first
@@ -6287,6 +6340,7 @@ page, so its styles keep the base they were made on).
         put(webRowAt(Object.assign({}, ow, ow.placed ? { group: ow.pageGroup || '', order: ow.pageOrder || 0, placed: false } : {}, { id: byId[pn] ? pn + '@site' : pn, stem: pn, priv: false, mine: false, publicName: undefined, publishedAt: undefined, tag: 'public' }), ow.id), pn);
       });
     }
+    keyLearn(maps.concat(siteVerList));   // and the maps of this browser, the public versions
     listRow();
     if (editor && editor.judge && isSite(current)) editor.judge();   // the Edit tab of a public version follows its working map, known once the private maps are read
   }
@@ -6356,9 +6410,14 @@ page, so its styles keep the base they were made on).
   // browser (kept by themselves, so Stop keeping leaves them); both per page, kept in this browser
   var OFF_KEEP = 'atlas-offline-keep:' + location.pathname, OFF_OPENED = 'atlas-offline-opened:' + location.pathname;
   function offRead(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
-  function offWrite(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  var offChoice = offRead(OFF_KEEP, {}), offOpened = offRead(OFF_OPENED, {});
-  offChoice.maps = offChoice.maps || {}; offChoice.groups = offChoice.groups || {};
+  function offWrite(k, v) { try { localStorage.setItem(k, JSON.stringify(k === OFF_OPENED ? recOut(v) : v.maps ? Object.assign({}, v, { maps: recOut(v.maps) }) : v)); } catch (e) {} }   // the maps under their IDs (recKey)
+  var offChoice = offRead(OFF_KEEP, {}), offOpened = recIn(offRead(OFF_OPENED, {}));
+  offChoice.maps = recIn(offChoice.maps || {}); offChoice.groups = offChoice.groups || {};
+  recWhen(function () {
+    offChoice.maps = recIn(offChoice.maps); offOpened = recIn(offOpened);
+    if (Object.keys(offChoice.maps).length && JSON.stringify(recOut(offChoice.maps)) !== JSON.stringify((offRead(OFF_KEEP, {}).maps) || {})) offWrite(OFF_KEEP, offChoice);
+    if (Object.keys(offOpened).length && JSON.stringify(recOut(offOpened)) !== JSON.stringify(offRead(OFF_OPENED, {}))) offWrite(OFF_OPENED, offOpened);
+  });
   var offHeld = 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;   // this load came through a worker (not the first visit)
   function pathOf(u) { try { return new URL(u, location.href).pathname; } catch (e) { return ''; } }
   function offOpen() { return caches.has(offName).then(function (h) { return h ? caches.open(offName) : null; }); }   // the worker's copies, never made here: caches.open makes the cache it names, which after a release with KILL would bring it back empty
@@ -6996,10 +7055,11 @@ page, so its styles keep the base they were made on).
         return Object.assign({}, n, { box: nb });
       });
     }
-    function stored() { try { return JSON.parse(localStorage.getItem(KEPT_KEY) || '{}'); } catch (e) { return {}; } }
+    function stored() { try { return recIn(JSON.parse(localStorage.getItem(KEPT_KEY) || '{}')); } catch (e) { return {}; } }   // each map's under its ID (recKey)
     function store(all) {   // true once kept (a large drawing can fill the browser's storage)
-      try { if (Object.keys(all).length) localStorage.setItem(KEPT_KEY, JSON.stringify(all)); else localStorage.removeItem(KEPT_KEY); return true; } catch (e) { return false; }
+      try { if (Object.keys(all).length) localStorage.setItem(KEPT_KEY, JSON.stringify(recOut(all))); else localStorage.removeItem(KEPT_KEY); return true; } catch (e) { return false; }
     }
+    recWhen(function () { var all = stored(), t = localStorage.getItem(KEPT_KEY); if (t && Object.keys(all).length && JSON.stringify(recOut(all)) !== t) store(all); });
     // the site still behind the last save: its build is not yet of the file saved last (the source's sha in index.json),
     // so a build of an earlier save does not replace the edited drawing; without the sha, any new build
     function behind(m, k) { return m.src && k.sha ? m.src !== k.sha : ver(m) === k.v; }
@@ -7071,12 +7131,42 @@ page, so its styles keep the base they were made on).
     draftsIn = (function () {   // the drafts read once; the map shown taken again if it has one (the writes are the editor's, editor/src/own.js)
       var ids; try { ids = JSON.parse(localStorage.getItem(DRAFT_KEY) || '[]'); } catch (e) { ids = []; }
       if (!ids.length || !window.indexedDB) { draftsDone = true; return Promise.resolve(); }
-      return draftDo('readonly', function (st) { return st.getAll(); }).then(function (all) {
-        (all || []).forEach(function (r) { if (r && r.id && !drafts[r.id]) drafts[r.id] = r; });
+      return draftDo('readonly', function (st) { var ks = st.getAllKeys(), vs = st.getAll(); return { get result() { return [ks.result || [], vs.result || []]; } }; }).then(function (kv) {
+        kv[0].forEach(function (k, i) { var r = kv[1][i]; if (r && typeof k === 'string') draftIn(k, r); });
         draftIds();   // ids whose records are gone let go
         draftsShown();
+        draftsKeyed();
       }).catch(function () {}).then(function () { draftsDone = true; });
     })();
+    // each draft kept under its map's ID (recKey): draftAt, the key it has in the database; one read under a list id is
+    // written under the ID and the old key deleted in the same transaction, so a draft is never under neither; where both
+    // are kept (an older copy of the page wrote the list id's since), the ID's is taken and the other let go
+    var draftAt = {}, draftOld = [];
+    function draftIn(k, r) {   // a record read under key k, in memory under its list id
+      var id = recId(k);
+      if (drafts[id] && draftAt[id] !== id && k === id) { draftOld.push(k); return; }   // the ID's read already: the list id's goes
+      if (drafts[id] && draftAt[id] !== k) draftOld.push(draftAt[id]);
+      r.id = id; drafts[id] = r; draftAt[id] = k;
+    }
+    function draftKey(id) { return draftAt[id] || recKey(id); }
+    function draftsKeyed() {   // once the list is in: the drafts under list ids, each moved under its ID
+      Object.keys(drafts).forEach(function (k) { var id = recId(k); if (id !== k && draftAt[k] === k) { var r = drafts[k]; delete drafts[k]; delete draftAt[k]; draftIn(k, r); } });
+      var mv = [], used = {}; Object.keys(drafts).forEach(function (id) { used[draftAt[id]] = 1; });
+      Object.keys(drafts).forEach(function (id) { var k = recKey(id), was = draftAt[id]; if (was && k !== was && !used[k]) { mv.push([id, was, k]); used[k] = 1; } });
+      var old = draftOld.splice(0);
+      if (!mv.length && !old.length) return;
+      draftDo('readwrite', function (st) { var q; mv.forEach(function (x) { q = st.put(drafts[x[0]], x[2]); st.delete(x[1]); }); old.forEach(function (k) { q = st.delete(k); }); return q; })
+        .then(function () { mv.forEach(function (x) { if (drafts[x[0]]) draftAt[x[0]] = x[2]; }); draftIds(); }, function () {});
+    }
+    recWhen(function () { if (draftsDone) draftsKeyed(); });
+    function draftSet(id, rec) {   // a draft written under its map's ID (rec), or let go (null): its other keys go in the same transaction
+      var was = draftAt[id], k = recKey(id);
+      return draftDo('readwrite', function (st) {
+        var q = rec ? st.put(rec, k) : st.delete(k);
+        [was, id].forEach(function (x) { if (x && x !== k) st.delete(x); });
+        return q;
+      }).then(function (x) { if (rec) draftAt[id] = k; else delete draftAt[id]; return x; });
+    }
     // the reader's folder (layer 2): its name in localStorage, so the texts name it at once and a browser with none never
     // opens the database for it; the folder itself is the editor's (editor/src/own.js)
     var FOLDER_KEY = 'atlas-edit-folder';
@@ -7113,7 +7203,7 @@ page, so its styles keep the base they were made on).
       v.classList.toggle('m2-site-edit', up);
       if (up && !siteWas && remindOn('site')) siteAsk();
       siteWas = up;
-      var on = keepsHere() && atRisk(m) && keepDue() && remindOn('bar') && keepShut().indexOf(m.id) < 0;
+      var on = keepsHere() && atRisk(m) && keepDue() && remindOn('bar') && keepShut().indexOf(m.id) < 0 && keepShut().indexOf(recKey(m.id)) < 0;
       bar.hidden = !on; v.classList.toggle('m2-kb-on', on);
       if (!on) return;
       var folders = 'showDirectoryPicker' in window;
@@ -7215,7 +7305,7 @@ page, so its styles keep the base they were made on).
       var b = e.target.closest('button'), m = keepMap();
       if (!b || !m) return;
       var k = b.getAttribute('data-k');
-      if (k === 'x') { var x = keepShut(); x.push(m.id); try { sessionStorage.setItem('atlas-keep-x', JSON.stringify(x)); } catch (er) {} return keepBar(); }
+      if (k === 'x') { var x = keepShut(); x.push(recKey(m.id)); try { sessionStorage.setItem('atlas-keep-x', JSON.stringify(x)); } catch (er) {} return keepBar(); }
       if (k === 'dl') { if (keepDl) keepDl(m); return; }
       if (k === 'off') { var r = b.getBoundingClientRect(); setRemind('bar', false); remindNote(r); return; }
       var run = function () {
@@ -7310,6 +7400,7 @@ page, so its styles keep the base they were made on).
     draftDo: { get: function () { return draftDo; } },
     dropKept: { get: function () { return dropKept; } },
     draftIds: { get: function () { return draftIds; } },
+    draftSet: { get: function () { return draftSet; } }, draftKey: { get: function () { return draftKey; } },   // a draft under its map's ID (draftAt)
     keepTick: { get: function () { return keepTick; } }, keepDue: { get: function () { return keepDue; } },   // the bar's ten minutes (keepBar)
     keepRisk: { get: function () { return function (m) { return keepsHere() && atRisk(m && byId[m.id] || m); }; } },   // changes kept in this browser only
     arrived: { get: function () { return arrived; } },
@@ -7337,6 +7428,7 @@ page, so its styles keep the base they were made on).
     publishAll: { get: function () { return PUBLISH_ALL; } },
     oneRepo: { get: function () { return ONE_REPO; } },
     mapIds: { get: function () { return MAP_IDS; } },
+    recKey: { get: function () { return recKey; } }, recId: { get: function () { return recId; } }, recIn: { get: function () { return recIn; } }, recOut: { get: function () { return recOut; } }, recWhen: { get: function () { return recWhen; } },   // a map's records under its ID (keyLearn)
     moved: { get: function () { return MOVED; } },   // the list loadMoved read ({old: new}), null until it is read: the editor's IDs are made free of both columns (own.js idsTaken)
     loadMoved: { get: function () { return loadMoved; } },   // the old IDs and the new ({old: new}), for the IDs kept in this browser and a folder's record (own.js movedMap)   // on unless map_ids: no: every map entering GitHub has a short ID (own.js toSiteMany, tabGo)
     setPrivate: { get: function () { return setPrivate; } },

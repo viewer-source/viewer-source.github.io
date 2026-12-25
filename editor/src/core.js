@@ -1,4 +1,4 @@
-import { formatOfMap, formatOfText, formats, putMap, resetDrawing, resetMap, shared, takeMap, V, stemOf, filePath } from './state.js';
+import { formatOfMap, formatOfText, formats, putMap, resetDrawing, resetMap, shared, takeMap, V, stemOf, filePath, RK } from './state.js';
 import GE from '../../renderers/converter/graphml_edit.js';   // the GraphML engine: the map's GraphML read and written as text
 import H from '../../renderers/layout/holding.js';   // what holds what: regrouping, growing a holder, the holder a box lies in
 import { bx, keyShift, liveFit, liveLines, liveOff, posePort, poseSize, shift, sizeLive, sizeOff, unshift } from './live.js';
@@ -1779,7 +1779,7 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
       stuck = false; undo = []; frameTake = false; shared.recheckP = null;
       histTake(F.asRead ? t0 : t, g);   // SBGN-ML: the file as read, as it was left
       edits = 0;
-      if (reSel && V.chosen && reSel.map === V.chosen.id) {   // reloaded while editing this map: its selection back
+      if (reSel && V.chosen && (reSel.map === V.chosen.id || reSel.map === RK.key(V.chosen.id))) {   // reloaded while editing this map: its selection back
         nodes2.forEach(function (n, i) { if (reSel.n.indexOf(n.id) >= 0) shared.selN.push(i); });
         edges2.forEach(function (a, i) { if (reSel.e.indexOf(a.id) >= 0) shared.selE.push(i); });
       }
@@ -2665,7 +2665,7 @@ import { fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, f
     addEventListener('pagehide', function () {
       try {
         if (!(on && V.chosen)) return;
-        var rec = { path: location.pathname, map: V.chosen.id,
+        var rec = { path: location.pathname, map: RK.key(V.chosen.id),   // under its ID (V.recKey)
           n: shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }).filter(Boolean), e: shared.selE.map(function (i) { return edges2[i] && edges2[i].id; }).filter(Boolean) };
         var put = function (r) { sessionStorage.setItem('atlas-edit-sel', JSON.stringify(r)); };
         // a site map on GitHub: its version there as last saved; none while a save is waiting or under way (its sha not known yet)
