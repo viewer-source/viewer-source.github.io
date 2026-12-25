@@ -75,7 +75,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, Fog second, then White and grey, Linen and blue, Fog, grey top bar, Fog, dark top bar, Dark (experimental), Cast iron', opts.join() === 'White and blue (default),Fog,White and grey,Linen and blue,Fog, grey top bar,Fog, dark top bar,Dark (experimental),Cast iron', opts.join());
+  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, Fog second, then White and grey, Linen and blue, Fog, grey top bar, Fog, dark top bar, Washi (paper fibres), Dark (experimental), Cast iron', opts.join() === 'White and blue (default),Fog,White and grey,Linen and blue,Fog, grey top bar,Fog, dark top bar,Washi (paper fibres),Dark (experimental),Cast iron', opts.join());
   ok('White and blue by default: chosen with nothing kept, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white' && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
   var __fontsWhite = await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); });
@@ -144,6 +144,13 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Cast iron: the map drawn for a dark ground, as in Dark (the dark map rules)', await page.evaluate(function () { return document.querySelectorAll('#m2-img [data-dkf], #m2-img [data-dks], #m2-img [data-dkt]').length > 0 || (document.getElementById('m2-img') || {}).tagName === 'IMG' && !!document.getElementById('m2-img').dataset.dkBase; }));
   ok('Cast iron: fonts as in White and blue (the list\'s and the top bar\'s family, size and weight)', await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); }) === __fontsWhite);
   await idle(page, 1500); ok('Cast iron: the nodes filled with the cast grain (the picture carries its pattern; switched from Dark, drawn again)', (await ironNodes()) === true);
+  console.log('-- Washi');
+  await page.selectOption('#m2-set-theme', 'washi'); await idle(page, 400);
+  var wa = { top: await iron('.wrapper-masthead'), nav: await iron('.m2-nav'), view: await iron('#m2-view') };
+  ok('Washi: the top bar #fbfbfa, the panels #fdfdfc, the map window white, each with the paper fibres', (await theme()) === 'washi' && wa.top[0] === 'rgb(251, 251, 250)' && wa.nav[0] === 'rgb(253, 253, 252)' && wa.view[0] === WHITE && wa.top[1] && wa.nav[1] && wa.view[1], JSON.stringify(wa));
+  ok('Washi: the chosen map a soft grey with white text', (await chosenBg()) === 'rgb(93, 97, 104)');
+  ok('Washi: the map drawn as in every light theme (the nodes plain, no cast grain)', (await ironNodes()) === false);
+  ok('Washi: fonts as in White and blue', await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); }) === __fontsWhite);
   await page.selectOption('#m2-set-theme', 'linen-blue'); await idle(page, 300);
 
   console.log('-- reload, undo, redo');
