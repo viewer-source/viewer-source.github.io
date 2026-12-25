@@ -1,4 +1,4 @@
-import { formatOfMap, shared, V, stemOf, filePath, recInPlace, RK } from './state.js';
+import { formatOfMap, shared, V, stemOf, keyOf as keyIn, byKey, filePath, recInPlace, RK } from './state.js';
 import { dirWhole, answer, dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
@@ -1174,7 +1174,7 @@ import Places from '../../places.js';
         if (!gh) return Promise.resolve();
         return examplesToSite().then(function (r) {
           done = r;
-          examplesHere(r.ids.filter(function (id) { return ids.indexOf(id) < 0; }), gh);   // deleted forever before (or with no page of their own): shown once the build has them
+          examplesHere(r.ids.map(keyIn).filter(function (id) { return ids.indexOf(id) < 0; }), gh);   // file names given back: their keys   // deleted forever before (or with no page of their own): shown once the build has them
         }).catch(function (e) {
           examplesPut(was);
           var k = listPast.indexOf(step); if (k >= 0) listPast.splice(k, 1);   // nothing restored: no step left to undo
@@ -1193,7 +1193,7 @@ import Places from '../../places.js';
       step.redo = function () { done = null; fwd = run(); return fwd; };
       listDid(step.undo, step.redo, step);
     }
-    function examplesAll(ids) { return ids.concat(ids.filter(function (id) { return /-graphml$/.test(id); }).map(twinOf)); }   // with their SBGN-ML twins
+    function examplesAll(ids) { return ids.concat(ids.map(stemOf).filter(function (s) { return /-graphml$/.test(s); }).map(function (s) { return keyIn(twinOf(s)); })); }   // with their SBGN-ML twins, by their keys
     function examplesWas(ids) {   // what a restore lets go: the list's records of these examples and this browser's kept edits
       var was = { ids: ids, at: Date.now(), pend: binPending(), hidden: siteHidden(), moved: {}, renamed: {}, gone: {}, drafts: {}, pd: placesDeleted() };   // pd: places.tsv's deleted column
       examplesAll(ids).forEach(function (id) { was.moved[id] = V.movedOf(id); was.renamed[id] = renamed[id]; was.gone[id] = hiddenGone[id]; if (V.drafts[id]) was.drafts[id] = V.drafts[id]; });
@@ -1387,8 +1387,8 @@ import Places from '../../places.js';
     // their edited copies under maps/sbgn-ml/) are not renamed; an SBGN-ML map with a page of its own (maps/<id>.sbgn) is
     var renamed, NAMED_KEY, nk;
     function __run14() {   // run at start, in order (__start)
-    renamed = {};   // site map id -> { was, to }: the list's name before and the one given here
-    liveNow = {}; tabNow = {}; tabN = 0;
+    renamed = byKey({});   // site map id -> { was, to }: the list's name before and the one given here
+    liveNow = byKey({}); tabNow = byKey({}); tabN = 0;   // by key or file name: the moves give list keys, privEntry reads file names
     // a site map's name given in this browser only (local: no token, or a clash in a group of the reader's own, where the
     // site's page is not the place): kept per page as the moves are, until the site's own name of it changes
     NAMED_KEY = 'atlas-named:' + location.pathname;
@@ -1417,7 +1417,7 @@ import Places from '../../places.js';
     function slug(t) { return String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'map'; }
     var pubGiven;   // public names written from this page (map ID -> name), taken before the list has read them back
     function publicNameFor(m) {   // its name in small letters joined by dashes, free among every map's ID and public name (its own ID does not count)
-      pubGiven = pubGiven || {};
+      pubGiven = pubGiven || byKey({});
       var taken = {}, mark = function (n, x) { if (n && !taken[n]) taken[n] = fmtOf(x) || '?'; };
       (V.siteList || []).concat(V.maps || []).forEach(function (x) { if (x.id === m.id) return; mark(x.id, x); mark(x.publicName, x); });
       Object.keys(pubGiven).forEach(function (id) { if (id !== m.id) mark(pubGiven[id], V.byId[id] || {}); });
@@ -1431,11 +1431,11 @@ import Places from '../../places.js';
     // among every ID this site's list knows. Written into its row of places.tsv in the newer form (piece 4a), else into the map's page (map-id); never into its file or its name; kept
     // through every move, so an ID is never given to another map
     var idGiven;   // idGiven: map ID -> { id } written from this page, before the list reads them back
-    function idNow(m) { idGiven = idGiven || {}; return idGiven[m.id] || (m.mapId ? { id: m.mapId } : null); }
+    function idNow(m) { idGiven = idGiven || byKey({}); return idGiven[m.id] || (m.mapId ? { id: m.mapId } : null); }
     // a new map ID, free among every map's and every folder's (places.tsv) this page knows and those in taken ({id: 1})
     function mapIdNew(taken) {
       taken = Object.assign(placesTaken(), taken || {});
-      idGiven = idGiven || {};
+      idGiven = idGiven || byKey({});
       (V.siteList || []).concat(V.maps || [], V.publicVersions || []).forEach(function (x) { if (x.mapId) taken[x.mapId] = 1; });
       Object.keys(idGiven).forEach(function (k) { taken[idGiven[k].id] = 1; });
       Object.keys(mine).forEach(function (k) { if (mine[k].mapId) taken[mine[k].mapId] = 1; });
@@ -1461,7 +1461,7 @@ import Places from '../../places.js';
     }
     function tabHold(p, n) { tabNow[p.id] = { pub: p.pub, at: p.at, was: p.was, name: p.name, group: p.group, n: n }; }
     function tabLetGo(a) {   // a move refused, or sent by another tab of this browser: the pages as GitHub has them (a later move of a map keeps its own)
-      pubGiven = pubGiven || {}; idGiven = idGiven || {};
+      pubGiven = pubGiven || byKey({}); idGiven = idGiven || byKey({});
       a.pages.forEach(function (p) {
         if (p.gave && idGiven[p.id] && idGiven[p.id].id === p.gave && !idGiven[p.id].w) delete idGiven[p.id];   // its first ID was not written: given again by the next move
         if (tabNow[p.id] && tabNow[p.id].n !== a.n) return;
@@ -1518,8 +1518,8 @@ import Places from '../../places.js';
     // the website, the GitHub rows of maps that are in Website already go too, as the list does not show them there
     function tabActs(its, to, g, into) {
       if (!placesOn()) return [];
-      var from = to === 'website' ? 'github' : 'website', acts = [], end = [], gone = {}, dated = {}, keep = {}, at = {}, taken = placesTaken(), moved = [], path = tabInto(g, into), top = g && into ? path(g) : null, first = into && !g && into.before || null;
-      its.forEach(function (it) { gone['map ' + it.m.id] = 1; });
+      var from = to === 'website' ? 'github' : 'website', acts = [], end = [], gone = {}, dated = {}, keep = {}, at = {}, taken = placesTaken(), moved = [], path = tabInto(g, into), top = g && into ? path(g) : null, first = into && !g && into.before ? stemOf(into.before) : null;   // the map it goes before: its row, by file name
+      its.forEach(function (it) { gone['map ' + stemOf(it.m)] = 1; });   // rows by file name
       var same = {};   // the ID a folder keeps, by its path there
       if (g) {
         var t = Places.tree(plc.rows, from), byPath = {};
@@ -1528,7 +1528,7 @@ import Places from '../../places.js';
         moved.slice().reverse().forEach(function (p) {   // the deepest first
           var id = byPath[p], rs = plc.rows.filter(function (r) { return r.space === from && (r.folder || '') === id && !gone[r.kind + ' ' + r.id]; });
           if (from === 'github') rs = rs.filter(function (r) {
-            var w = r.kind === 'map' && !r.deleted && plRow('map', r.id, 'website'), m = V.byId[r.id];
+            var w = r.kind === 'map' && !r.deleted && plRow('map', r.id, 'website'), m = V.byId[keyIn(r.id)];
             if (!w || w.deleted || (m && V.inSight(m))) return true;
             end.push({ do: 'drop', kind: 'map', id: r.id, space: from }); return false;
           });
@@ -1575,7 +1575,7 @@ import Places from '../../places.js';
         if (page) { p.spec.set = Object.assign({ group: line(q) }, p.spec.set); p.group = q; }
         return p;
       };
-      pubGiven = pubGiven || {}; idGiven = idGiven || {};
+      pubGiven = pubGiven || byKey({}); idGiven = idGiven || byKey({});
       var fwd = its.map(function (it) {
         var m = it.m, gave, name = pubName0(m) || (web ? publicNameFor(m) : ''), set = { public: JSON.stringify(name), published: JSON.stringify('live') };
         names[m.id] = name;
@@ -1589,7 +1589,7 @@ import Places from '../../places.js';
         return more(it, was ? { id: m.id, spec: { set: { public: JSON.stringify(names[m.id]), published: JSON.stringify(was) } }, pub: names[m.id], at: was } : { id: m.id, spec: { drop: ['public', 'published'] }, pub: null, at: '', was: names[m.id] }, true);
       });
       acts.forEach(function (a) { if (a.do === 'put' && a.kind === 'map' && !a.mapId && idGiven[a.id]) a.mapId = idGiven[a.id].id; });   // an ID this move gave: its row's in places.tsv's newer form
-      var what = g ? 'folder ' + g : its.map(function (it) { return it.m.id; }).join(', '), e;
+      var what = g ? 'folder ' + g : its.map(function (it) { return stemOf(it.m); }).join(', '), e;
       var say = function (there) { return 'Moved to ' + (there ? 'the website' : 'GitHub') + ' in the viewer: ' + what; };
       var said = function (w) { return function (err) { warn(pubSay(err, w, true)); throw err; }; };
       var r = tabRun(acts, fwd, say(web)); if (!r) { fwd.forEach(function (p) { if (p.gave) delete idGiven[p.id]; }); return Promise.resolve(); }
@@ -1648,7 +1648,7 @@ import Places from '../../places.js';
     function isLive(m) { return !!m && (m.publishedAt === 'live' || !!liveNow[m.id]); }   // its public version follows the map as saved
     function goLive(m) {
       if (!m || !m.priv || m.binned || V.oneRepo || !pubName0(m) || m.publishedAt === 'live' || !(repo() && token() && siteRepo())) return Promise.resolve();
-      var id = m.id, name = pubName0(m), was = m.publishedAt, c = privNow && privNow[id], meta0 = c && c.meta;
+      var id = m.id, name = pubName0(m), was = m.publishedAt, c = privNow && privNow[stemOf(m)], meta0 = c && c.meta;
       m.publishedAt = 'live'; liveNow[id] = 1;   // liveNow: the list's next rows know it before the private maps are read again (isLive)
       if (c) c.meta = Object.assign({}, meta0, { public: name, published: 'live' });   // the kept row too: privSaved's fast path rebuilds the row from it, which would find the map not live at the next save
       return siteFront(id, { set: { public: JSON.stringify(name), published: JSON.stringify('live') } }, 'Map edited on the website in the viewer')
@@ -1886,7 +1886,7 @@ import Places from '../../places.js';
       return copyOf(m, text, name, false, null, into, webOn()).then(function (r) {
         var sid = r.site; if (!sid) return;
         var name = publicNameFor({ id: sid, topic: r.title, title: r.title });
-        pubGiven = pubGiven || {}; pubGiven[sid] = name; liveNow[sid] = 1;
+        pubGiven = pubGiven || byKey({}); pubGiven[sid] = name; liveNow[sid] = 1;
         V.refreshMine();
         return siteFront(sid, { set: { public: JSON.stringify(name), published: JSON.stringify('live') } }, 'Map copied on the website in the viewer')
           .then(function () { privSoon(); if (!privRun) privRead(); })
@@ -2644,7 +2644,7 @@ import Places from '../../places.js';
         return Promise.all(part.map(function (it) { return blobSha(it.text); })).then(function (shas) {
           return go().then(function (ids) {
             shared.ghDir = null;
-            return ids.map(function (stem, i) { used[stem] = 1; delete hiddenGone[stem]; binClear(stem); if (part[i].mapId) { idGiven = idGiven || {}; idGiven[stem] = { id: part[i].mapId }; } return { id: stem, path: filePath('maps', stem, part[i].ext), sha: shas[i], text: part[i].text, mapId: part[i].mapId }; });   // the listing read again next time
+            return ids.map(function (stem, i) { used[stem] = 1; delete hiddenGone[stem]; binClear(stem); if (part[i].mapId) { idGiven = idGiven || byKey({}); idGiven[stem] = { id: part[i].mapId }; } return { id: stem, path: filePath('maps', stem, part[i].ext), sha: shas[i], text: part[i].text, mapId: part[i].mapId }; });   // the listing read again next time
           }, function (e) { return e.split ? halves(part) : part.map(function () { return { err: e }; }); });
         });
       };
@@ -2912,7 +2912,7 @@ import Places from '../../places.js';
               if (c) c = Object.assign({}, c, { sent: undefined });
               var cols = c ? JSON.stringify(c) : null, colsWas = fr.cols ? JSON.stringify(JSON.parse(fr.cols)) : null;
               var named = r.title === fr.title, grouped = (r.group || '') === fr.group, colsSame = !cols || cols === colsWas;
-              if (t === fr.saved && named && grouped && colsSame) { V.arrived[k] = fr.site; V.orderSwap(k, fr.site); back++; origDrop(k); return dropCopy(k); }   // unchanged: the site's map in its place
+              if (t === fr.saved && named && grouped && colsSame) { V.arrived[k] = keyIn(fr.site); V.orderSwap(k, fr.site); back++; origDrop(k); return dropCopy(k); }   // unchanged: the site's map in its place
               if (t !== fr.saved) return siteGone(fr).then(function (g) {   // deleted on GitHub meanwhile: the newer work kept, its ID with it
                 if (g === 'forever') return putBack(k, r, fr, t).then(function (n) { back++; said.push(r.title + ' was deleted on GitHub meanwhile. Put back with your changes.'); return n; });
                 if (g === 'bin') return siteBin(fr.site, false).then(function () { said.push(r.title + ' was in Deleted on GitHub. Put back with your changes.'); return go(); });
@@ -3294,7 +3294,7 @@ import Places from '../../places.js';
     BIN_KEY = 'atlas-bin-pending';
     RK.when(function () { var o = binPending(); if (Object.keys(o).length && JSON.stringify(RK.out(o)) !== localStorage.getItem(BIN_KEY)) binPendingSet(o); });   // under the IDs once the list is in
     }
-    function binPending() { try { var o = JSON.parse(localStorage.getItem(BIN_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? RK.in(o) : {}; } catch (e) { return {}; } }
+    function binPending() { try { var o = JSON.parse(localStorage.getItem(BIN_KEY) || '{}'); return byKey(o && typeof o === 'object' && !Array.isArray(o) ? RK.in(o) : {}); } catch (e) { return byKey({}); } }
     function binPendingSet(o) { try { if (Object.keys(o).length) localStorage.setItem(BIN_KEY, JSON.stringify(RK.out(o))); else localStorage.removeItem(BIN_KEY); } catch (e) {} }   // each under its map's ID
     function binState(m, pend) {   // a site map's date in Deleted, '' if not; what this page did wins until the build has it (then let go)
       var p = pend[m.id];
@@ -3348,7 +3348,7 @@ import Places from '../../places.js';
       bin: function (a) {
         var at = new Date().toISOString();   // written: the viewer waits for a build that new
         return binFileWrite(function (o) { a.ids.forEach(function (id) { if (a.on) o[id] = { deleted: a.date, written: at }; else delete o[id]; }); },
-          (a.on ? 'Deleted in the viewer: ' : 'Restored in the viewer: ') + a.ids.join(', '), 0).then(function () { return at; });
+          (a.on ? 'Deleted in the viewer: ' : 'Restored in the viewer: ') + a.ids.map(stemOf).join(', '), 0).then(function () { return at; });
       },
       erase: function (a) { return siteErase(a.ids, a.gone, a.stems); },
       groups: function (a) { return ghGsWrite(a.groups, 'Folders changed in the viewer', 0, a.web !== undefined ? a.web : ghWebList()); },
@@ -3461,7 +3461,7 @@ import Places from '../../places.js';
       var pend = binPending(), n = 0, any = false, moves = false;
       opsWait.forEach(function (op) {
         if (op.kind === 'move') {
-          op.args.pages.forEach(function (p) { tabHold(p, op.args.n); V.pageSent(p.id, ''); if (p.gave) { idGiven = idGiven || {}; if (!idGiven[p.id]) idGiven[p.id] = { id: p.gave }; } });
+          op.args.pages.forEach(function (p) { tabHold(p, op.args.n); V.pageSent(p.id, ''); if (p.gave) { idGiven = idGiven || byKey({}); if (!idGiven[p.id]) idGiven[p.id] = { id: p.gave }; } });
           any = moves = true; return;
         }
         var b = op.kind === 'bin' ? [op.args.on ? op.args.date : ''] : binOf(op);
@@ -3778,7 +3778,7 @@ import Places from '../../places.js';
     function marksSay(acts) {   // a write of marks alone: its commit message by what they did
       var ms = acts.filter(function (a) { return a.do === 'mark' && a.kind === 'map'; }), d = ms.length ? ms[0].deleted : null;
       if (!ms.length) return 'Places changed in the viewer';
-      return (d === 'forever' ? 'Deleted forever in the viewer: ' : d ? 'Deleted in the viewer: ' : 'Restored in the viewer: ') + ms.map(function (x) { return x.id; }).join(', ');
+      return (d === 'forever' ? 'Deleted forever in the viewer: ' : d ? 'Deleted in the viewer: ' : 'Restored in the viewer: ') + ms.map(function (x) { return stemOf(x); }).join(', ');
     }
     // a GitHub-tab folder's ID by its path in the list ('' the top), null when the file has none of that path
     function placesFid(path, space) {   // space: 'website' for the Website tab's folders (default github)
@@ -3804,11 +3804,11 @@ import Places from '../../places.js';
       var r = plc.rows.filter(function (x) { return x.kind === 'map' && x.id === id && x.mapId && x.deleted !== 'forever'; })[0];
       return r ? r.mapId : undefined;
     }
-    function placesHas(id) { return !!id && placesOn() && plc.rows.some(function (r) { return r.kind === 'map' && r.id === id; }); }   // a map the file places, in either tab
+    function placesHas(id) { id = stemOf(id); return !!id && placesOn() && plc.rows.some(function (r) { return r.kind === 'map' && r.id === id; }); }   // a map the file places, in either tab
     function placesDeleted() {   // the maps' deleted column, of the row in GitHub where there is one, else of the one in Website (id -> '', a date or forever), null without the file: Deleted read from it (withMine)
       if (!placesOn()) return null;
       var o = {}; plc.rows.forEach(function (r) { if (r.kind === 'map' && (r.space === 'github' || !(r.id in o))) o[r.id] = r.deleted || ''; });
-      return o;
+      return byKey(o);   // by file name, as the rows are; read by a list key too
     }
     function plGh(id) { return placesHas(id) && !plWeb(); }   // a change of the GitHub tab to a map the file places: the file alone holds it (no page, no move kept here)
     // the list's reading (setMaps): every map of the GitHub tab given its folder and order by places.tsv, marked placed so
@@ -4141,7 +4141,7 @@ import Places from '../../places.js';
             if (!tree.length) return;
             return api('/git/commits/' + ref.object.sha).then(ghJson).then(function (c) {
               return post('/git/trees', { base_tree: c.tree.sha, tree: tree });
-            }).then(function (t) { return post('/git/commits', { message: 'Deleted forever in the viewer: ' + ids.join(', '), tree: t.sha, parents: [ref.object.sha] }); })
+            }).then(function (t) { return post('/git/commits', { message: 'Deleted forever in the viewer: ' + ids.map(stemOf).join(', '), tree: t.sha, parents: [ref.object.sha] }); })
               .then(function (c) { return post('/git/refs/heads/main', { sha: c.sha }, 'PATCH'); });
           });
         }).catch(function (e) { if (e.status === 422 && ++tries < 3) return go(); throw e; });
@@ -4328,7 +4328,7 @@ import Places from '../../places.js';
     }
     var hiddenGone;
     function __run27() {   // run at start, in order (__start)
-    hiddenGone = {};
+    hiddenGone = byKey({});
     }   // site maps let go here (the build still lists them until it runs again)
     function erase(ms) {
       ms = ms.filter(Boolean).map(parentOf).filter(function (m, i, a) { return a.findIndex(function (x) { return x.id === m.id; }) === i; }); if (!ms.length) return;
@@ -4400,7 +4400,7 @@ import Places from '../../places.js';
         return new Promise(function (ok) { ok(back ? s.undo() : s.redo()); }).catch(function () {}).then(function () { V.refreshMine(); });   // a throw never stops the steps after it
       });
     }
-    function listCur(id, site) { return V.byId[id] || (site && V.byId[site]) || null; }   // a reader's map once the site's build took its place
+    function listCur(id, site) { return V.byId[id] || (site && V.byId[keyIn(site)]) || null; }   // a reader's map once the site's build took its place
     function listKey(m) { return { id: m.id, site: mine[m.id] ? mine[m.id].site || null : null }; }
     function edited(ks) {   // the map being edited among ks: its id (the working map behind a Website row edited, siteWork), else null
       if (!V.grid.classList.contains('m2-editing') || !V.chosen) return null;
@@ -4493,7 +4493,7 @@ import Places from '../../places.js';
         return { id: id, g: m ? m.group || '' : '', name: m ? mapName(m) : '', mv: V.movedOf(id), s: !mine[id] && s, pl: plGh(mine[id] ? mine[id].site : id), page: !mine[id] && !!m && gh && canRename(m, true) && !ownGroup(g || '') && !plGh(id) };
       });
       var gsWas = ghGsBefore();   // a group of the GitHub tab emptied by the move stays
-      var pl = placesMove(ids, g, before), plBack = pl && placesDo(pl, 'Map moved in the viewer: ' + ids.join(', '));
+      var pl = placesMove(ids, g, before), plBack = pl && placesDo(pl, 'Map moved in the viewer: ' + ids.map(stemOf).join(', '));
       var fwd = (ids.length > 1 ? moveMany(ids, g, before) : moveTo(ids[0], g, before)).then(function () { was.forEach(function (w) { w.pw = pageWas[w.id]; delete pageWas[w.id]; }); o2 = V.orderNow(); ghGsAfter(gsWas); });
       return { fwd: fwd, undo: function () {
         return fwd.then(function () {
@@ -4514,9 +4514,9 @@ import Places from '../../places.js';
               var m = V.byId[w.id], n = renamed[w.id];
               if (m && mapName(m) !== w.name) return nameTo(m, w.name, !mine[w.id] && (n ? !!n.local : !gh));
             });
-          }, Promise.resolve()).then(function () { V.orderPut(o); if (plBack) placesDo(plBack, 'Map moved back in the viewer: ' + ids.join(', ')); });
+          }, Promise.resolve()).then(function () { V.orderPut(o); if (plBack) placesDo(plBack, 'Map moved back in the viewer: ' + ids.map(stemOf).join(', ')); });
         });
-      }, redo: function () { if (pl) plBack = placesDo(pl, 'Map moved in the viewer: ' + ids.join(', ')); return moveMany(ids, g, before).then(function () { if (o2) V.orderPut(o2); }); } };
+      }, redo: function () { if (pl) plBack = placesDo(pl, 'Map moved in the viewer: ' + ids.map(stemOf).join(', ')); return moveMany(ids, g, before).then(function () { if (o2) V.orderPut(o2); }); } };
     }
     // a group's paths changed (remap's fn: a rename, a move into another group): the GitHub tab's folder rows follow by
     // their IDs, so only the folder renamed or moved changes, never its maps or the folders inside it. A folder joined
@@ -4574,9 +4574,10 @@ import Places from '../../places.js';
     var plSend;   // set in __run35: the actions of this step, sent together (placesDo)
     function placesMark(id, deleted, unerase) {   // unerase: Delete forever refused, the row out of forever into Deleted
       if (!placesOn()) return;
+      id = stemOf(id);   // the rows are by file name
       var acts = [];
       [id, twinOf(id)].forEach(function (x, i) {   // a GraphML map's SBGN-ML twin goes into Deleted and back with it (binMany, parentOf)
-        if (i && (x === id || !twinBase((V.siteList || []).filter(function (y) { return y.id === x; })[0]))) return;   // a map of its own with a twin's name (foo-sbgn.sbgn beside foo-graphml) is not its twin
+        if (i && (x === id || !twinBase((V.siteList || []).filter(function (y) { return stemOf(y) === x; })[0]))) return;   // a map of its own with a twin's name (foo-sbgn.sbgn beside foo-graphml) is not its twin
         if (plc.rows.some(function (r) { return r.kind === 'map' && r.id === x; })) acts.push(Object.assign({ do: 'mark', kind: 'map', id: x, deleted: deleted }, unerase ? { unerase: true } : {}));
       });
       if (!acts.length) return;
@@ -4643,11 +4644,11 @@ import Places from '../../places.js';
     // actions on places.tsv; null in the Website tab (its rows are 2d's), into a group of this browser's, or with no file
     function placesMove(ids, g, before) {
       if (!placesOn() || plWeb() || ownGroup(g || '')) return null;
-      var ps = ids.map(function (id) { var m = V.byId[id]; return !m ? null : m.mine ? (mine[id] && mine[id].site) || null : id; }).filter(Boolean);   // a reader's own map by its id on GitHub
+      var ps = ids.map(function (id) { var m = V.byId[id]; return !m ? null : m.mine ? (mine[id] && mine[id].site) || null : stemOf(m); }).filter(Boolean);   // a reader's own map by its id on GitHub; rows by file name
       var webs = tabsOff() ? ps.filter(function (id) { return !plRow('map', id, 'github') && plRow('map', id, 'website'); }) : [], w = webs.length ? placesFolder(g || '', 'website') : null;   // a style of one list: a map in Website alone keeps its one row there
       ps = ps.filter(function (id) { return webs.indexOf(id) < 0; });
       var f = ps.length ? placesFolder(g || '') : { id: '', acts: [] }; if (!f || !(ps.length || w)) return null;
-      var acts = f.acts.concat(w ? w.acts : []), b = before === true ? '^' : before ? (mine[before] ? mine[before].site || null : before) : null;   // a reader's own map by its id on GitHub
+      var acts = f.acts.concat(w ? w.acts : []), b = before === true ? '^' : before ? (mine[before] ? mine[before].site || null : stemOf(before)) : null;   // a reader's own map by its id on GitHub
       var put = function (l, sp, folder) {   // the last first, each before the one after it
         var b0 = b && b !== '^' && !plRow('map', b, sp) ? null : b;
         for (var i = l.length - 1; i >= 0; i--) acts.push({ do: 'put', kind: 'map', id: l[i], space: sp, folder: folder, before: i === l.length - 1 ? b0 : l[i + 1], mapId: plMid(l[i]) });

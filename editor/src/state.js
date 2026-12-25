@@ -131,6 +131,20 @@ export function stemOf(m) {
   if (typeof m === 'string') m = (V && V.byId && V.byId[m]) || { stem: m };
   return !m ? null : m.stem !== undefined ? m.stem : m.id;
 }
+// the key in the list of a key or a file name (atlas-app.html keyOf): a name no map has is the name itself
+export function keyOf(x) { return typeof x === 'string' && V && V.keyOf ? V.keyOf(x) : x; }
+// an object of records per map in the list, kept under each map's key and read, written and deleted by its key or by the
+// name its files have alike (a path, a places.tsv row and a map sent give the file name; a row of the list its key)
+export function byKey(t) {
+  var own = function (o, x) { return Object.prototype.hasOwnProperty.call(o, x); };
+  var at = function (o, x) { if (typeof x !== 'string') return null; var a = keyOf(x); if (own(o, a)) return a; if (own(o, x)) return x; var s = stemOf(x); return own(o, s) ? s : null; };
+  return new Proxy(t || {}, {
+    get: function (o, x) { var a = at(o, x); return a !== null ? o[a] : o[x]; },
+    set: function (o, x, v) { var a = typeof x === 'string' ? keyOf(x) : x, b = at(o, x); if (b !== null && b !== a) delete o[b]; o[a] = v; return true; },
+    has: function (o, x) { return at(o, x) !== null || x in o; },
+    deleteProperty: function (o, x) { var a; while ((a = at(o, x)) !== null) delete o[a]; return true; }
+  });
+}
 // a map's records under its ID (atlas-app.html keyLearn): the page's functions, or the list id alone on a page of before
 // them (an older page with this editor, as the tests route it into the live one)
 export var RK = {

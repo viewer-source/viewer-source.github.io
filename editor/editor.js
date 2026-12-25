@@ -2209,6 +2209,42 @@
     if (typeof m === "string") m = V && V.byId && V.byId[m] || { stem: m };
     return !m ? null : m.stem !== void 0 ? m.stem : m.id;
   }
+  function keyOf(x) {
+    return typeof x === "string" && V && V.keyOf ? V.keyOf(x) : x;
+  }
+  function byKey(t) {
+    var own2 = function(o, x) {
+      return Object.prototype.hasOwnProperty.call(o, x);
+    };
+    var at2 = function(o, x) {
+      if (typeof x !== "string") return null;
+      var a = keyOf(x);
+      if (own2(o, a)) return a;
+      if (own2(o, x)) return x;
+      var s = stemOf(x);
+      return own2(o, s) ? s : null;
+    };
+    return new Proxy(t || {}, {
+      get: function(o, x) {
+        var a = at2(o, x);
+        return a !== null ? o[a] : o[x];
+      },
+      set: function(o, x, v) {
+        var a = typeof x === "string" ? keyOf(x) : x, b = at2(o, x);
+        if (b !== null && b !== a) delete o[b];
+        o[a] = v;
+        return true;
+      },
+      has: function(o, x) {
+        return at2(o, x) !== null || x in o;
+      },
+      deleteProperty: function(o, x) {
+        var a;
+        while ((a = at2(o, x)) !== null) delete o[a];
+        return true;
+      }
+    });
+  }
   var RK = {
     key: function(id) {
       return V && V.recKey ? V.recKey(id) : id;
@@ -2619,7 +2655,7 @@
     Array.prototype.forEach.call(d.getElementsByTagNameNS(G, "key"), function(k) {
       if (k.getAttribute("for") === "node") keys[k.getAttribute("attr.name")] = k.getAttribute("id");
     });
-    var keyOf3 = function(name2) {
+    var keyOf4 = function(name2) {
       if (keys[name2]) return keys[name2];
       var k = d.createElementNS(G, "key"), id = "af" + Object.keys(keys).length;
       k.setAttribute("attr.name", name2);
@@ -2636,7 +2672,7 @@
       return x ? x.textContent.trim() : null;
     };
     var setProp = function(n, name2, v) {
-      var k = keyOf3(name2), x = d.createElementNS(G, "data");
+      var k = keyOf4(name2), x = d.createElementNS(G, "data");
       Array.prototype.slice.call(n.childNodes).forEach(function(c) {
         if (c.localName === "data" && c.getAttribute("key") === k) n.removeChild(c);
       });
@@ -11732,15 +11768,15 @@
       veil.appendChild(w);
       document.body.appendChild(veil);
       var bs = [].slice.call(w.querySelectorAll("button")), yes = bs[bs.length - 1];
-      var byKey = false;
+      var byKey2 = false;
       var close = function(a) {
         if (!veil.isConnected) return;
         veil.remove();
         window.removeEventListener("keydown", key, true);
         if (o.free) window.removeEventListener("hashchange", moved);
         if (was && was.isConnected && was.focus) {
-          was.focus(byKey ? void 0 : { focusVisible: false });
-          if (!byKey && was.matches && was.matches(":focus-visible") && was.blur) was.blur();
+          was.focus(byKey2 ? void 0 : { focusVisible: false });
+          if (!byKey2 && was.matches && was.matches(":focus-visible") && was.blur) was.blur();
         }
         done(a);
       };
@@ -11748,7 +11784,7 @@
         if (o.free && e.key !== "Escape" && !w.contains(document.activeElement)) return;
         if (o.free && e.key === "Escape" && document.querySelectorAll(".m2-me-veil:not(.m2-say-free), .m2-cx").length) return;
         e.stopImmediatePropagation();
-        byKey = true;
+        byKey2 = true;
         if (e.key === "Escape") {
           e.preventDefault();
           close(!o.no);
@@ -11770,11 +11806,11 @@
         });
       });
       w.addEventListener("pointerdown", function() {
-        byKey = false;
+        byKey2 = false;
       });
       veil.addEventListener("pointerdown", function(e) {
         if (e.target === veil) {
-          byKey = false;
+          byKey2 = false;
           close(!o.no);
         }
       });
@@ -12906,7 +12942,7 @@
     V.refreshMine();
   }
   var clip;
-  function keyOf(l) {
+  function keyOf2(l) {
     return (DEL_KEY && DEL_KEY.charAt(0) === "\u2318" ? "\u2318" : "Ctrl+") + l;
   }
   function clipSet(c) {
@@ -12937,10 +12973,10 @@
     var cu = clipOf(ms, true), co = clipOf(ms, false), w = n > 1 ? " " + n + " maps" : "", out = [];
     if (cu) out.push(["Cut" + w, function() {
       clipSet(cu);
-    }, false, keyOf("X")]);
+    }, false, keyOf2("X")]);
     if (co) out.push(["Copy" + w, function() {
       clipSet(co);
-    }, false, keyOf("C")]);
+    }, false, keyOf2("C")]);
     return out;
   }
   function clipAway(c) {
@@ -13023,7 +13059,7 @@
     var name2 = !clip ? "Paste" : clip.group != null ? "Paste folder" : n > 1 ? "Paste " + n + " maps" : "Paste map";
     return [name2, function() {
       pasteInto(g);
-    }, !pasteCan(g), keyOf("V")];
+    }, !pasteCan(g), keyOf2("V")];
   }
   function pasteInto(g) {
     var c = clip;
@@ -13818,7 +13854,7 @@
       if (!gh2) return Promise.resolve();
       return examplesToSite().then(function(r) {
         done = r;
-        examplesHere(r.ids.filter(function(id) {
+        examplesHere(r.ids.map(keyOf).filter(function(id) {
           return ids.indexOf(id) < 0;
         }), gh2);
       }).catch(function(e) {
@@ -13850,9 +13886,11 @@
     listDid(step2.undo, step2.redo, step2);
   }
   function examplesAll(ids) {
-    return ids.concat(ids.filter(function(id) {
-      return /-graphml$/.test(id);
-    }).map(twinOf));
+    return ids.concat(ids.map(stemOf).filter(function(s) {
+      return /-graphml$/.test(s);
+    }).map(function(s) {
+      return keyOf(twinOf(s));
+    }));
   }
   function examplesWas(ids) {
     var was = { ids, at: Date.now(), pend: binPending(), hidden: siteHidden(), moved: {}, renamed: {}, gone: {}, drafts: {}, pd: placesDeleted() };
@@ -14138,9 +14176,9 @@
   var NAMED_KEY;
   var nk;
   function __run143() {
-    renamed = {};
-    liveNow = {};
-    tabNow = {};
+    renamed = byKey({});
+    liveNow = byKey({});
+    tabNow = byKey({});
     tabN = 0;
     NAMED_KEY = "atlas-named:" + location.pathname;
     try {
@@ -14191,7 +14229,7 @@
   }
   var pubGiven;
   function publicNameFor(m) {
-    pubGiven = pubGiven || {};
+    pubGiven = pubGiven || byKey({});
     var taken2 = {}, mark2 = function(n, x) {
       if (n && !taken2[n]) taken2[n] = fmtOf(x) || "?";
     };
@@ -14210,12 +14248,12 @@
   }
   var idGiven;
   function idNow(m) {
-    idGiven = idGiven || {};
+    idGiven = idGiven || byKey({});
     return idGiven[m.id] || (m.mapId ? { id: m.mapId } : null);
   }
   function mapIdNew(taken2) {
     taken2 = Object.assign(placesTaken(), taken2 || {});
-    idGiven = idGiven || {};
+    idGiven = idGiven || byKey({});
     (V.siteList || []).concat(V.maps || [], V.publicVersions || []).forEach(function(x) {
       if (x.mapId) taken2[x.mapId] = 1;
     });
@@ -14251,8 +14289,8 @@
     tabNow[p.id] = { pub: p.pub, at: p.at, was: p.was, name: p.name, group: p.group, n };
   }
   function tabLetGo(a) {
-    pubGiven = pubGiven || {};
-    idGiven = idGiven || {};
+    pubGiven = pubGiven || byKey({});
+    idGiven = idGiven || byKey({});
     a.pages.forEach(function(p) {
       if (p.gave && idGiven[p.id] && idGiven[p.id].id === p.gave && !idGiven[p.id].w) delete idGiven[p.id];
       if (tabNow[p.id] && tabNow[p.id].n !== a.n) return;
@@ -14334,9 +14372,9 @@
   }
   function tabActs(its, to, g, into) {
     if (!placesOn()) return [];
-    var from = to === "website" ? "github" : "website", acts = [], end = [], gone = {}, dated = {}, keep3 = {}, at2 = {}, taken2 = placesTaken(), moved = [], path = tabInto(g, into), top = g && into ? path(g) : null, first = into && !g && into.before || null;
+    var from = to === "website" ? "github" : "website", acts = [], end = [], gone = {}, dated = {}, keep3 = {}, at2 = {}, taken2 = placesTaken(), moved = [], path = tabInto(g, into), top = g && into ? path(g) : null, first = into && !g && into.before ? stemOf(into.before) : null;
     its.forEach(function(it) {
-      gone["map " + it.m.id] = 1;
+      gone["map " + stemOf(it.m)] = 1;
     });
     var same2 = {};
     if (g) {
@@ -14352,7 +14390,7 @@
           return r.space === from && (r.folder || "") === id && !gone[r.kind + " " + r.id];
         });
         if (from === "github") rs = rs.filter(function(r) {
-          var w = r.kind === "map" && !r.deleted && plRow("map", r.id, "website"), m = V.byId[r.id];
+          var w = r.kind === "map" && !r.deleted && plRow("map", r.id, "website"), m = V.byId[keyOf(r.id)];
           if (!w || w.deleted || m && V.inSight(m)) return true;
           end.push({ do: "drop", kind: "map", id: r.id, space: from });
           return false;
@@ -14427,8 +14465,8 @@
       }
       return p;
     };
-    pubGiven = pubGiven || {};
-    idGiven = idGiven || {};
+    pubGiven = pubGiven || byKey({});
+    idGiven = idGiven || byKey({});
     var fwd = its.map(function(it) {
       var m = it.m, gave, name2 = pubName0(m) || (web ? publicNameFor(m) : ""), set = { public: JSON.stringify(name2), published: JSON.stringify("live") };
       names[m.id] = name2;
@@ -14450,7 +14488,7 @@
       if (a.do === "put" && a.kind === "map" && !a.mapId && idGiven[a.id]) a.mapId = idGiven[a.id].id;
     });
     var what = g ? "folder " + g : its.map(function(it) {
-      return it.m.id;
+      return stemOf(it.m);
     }).join(", "), e;
     var say2 = function(there) {
       return "Moved to " + (there ? "the website" : "GitHub") + " in the viewer: " + what;
@@ -14584,7 +14622,7 @@
   }
   function goLive(m) {
     if (!m || !m.priv || m.binned || V.oneRepo || !pubName0(m) || m.publishedAt === "live" || !(repo() && token() && siteRepo())) return Promise.resolve();
-    var id = m.id, name2 = pubName0(m), was = m.publishedAt, c = privNow && privNow[id], meta0 = c && c.meta;
+    var id = m.id, name2 = pubName0(m), was = m.publishedAt, c = privNow && privNow[stemOf(m)], meta0 = c && c.meta;
     m.publishedAt = "live";
     liveNow[id] = 1;
     if (c) c.meta = Object.assign({}, meta0, { public: name2, published: "live" });
@@ -14982,7 +15020,7 @@
       var sid = r.site;
       if (!sid) return;
       var name3 = publicNameFor({ id: sid, topic: r.title, title: r.title });
-      pubGiven = pubGiven || {};
+      pubGiven = pubGiven || byKey({});
       pubGiven[sid] = name3;
       liveNow[sid] = 1;
       V.refreshMine();
@@ -16405,7 +16443,7 @@
             delete hiddenGone[stem2];
             binClear(stem2);
             if (part[i].mapId) {
-              idGiven = idGiven || {};
+              idGiven = idGiven || byKey({});
               idGiven[stem2] = { id: part[i].mapId };
             }
             return { id: stem2, path: filePath("maps", stem2, part[i].ext), sha: shas[i], text: part[i].text, mapId: part[i].mapId };
@@ -16868,7 +16906,7 @@
             var cols = c ? JSON.stringify(c) : null, colsWas = fr.cols ? JSON.stringify(JSON.parse(fr.cols)) : null;
             var named = r.title === fr.title, grouped = (r.group || "") === fr.group, colsSame = !cols || cols === colsWas;
             if (t === fr.saved && named && grouped && colsSame) {
-              V.arrived[k] = fr.site;
+              V.arrived[k] = keyOf(fr.site);
               V.orderSwap(k, fr.site);
               back2++;
               origDrop(k);
@@ -17519,9 +17557,9 @@
   function binPending() {
     try {
       var o = JSON.parse(localStorage.getItem(BIN_KEY) || "{}");
-      return o && typeof o === "object" && !Array.isArray(o) ? RK.in(o) : {};
+      return byKey(o && typeof o === "object" && !Array.isArray(o) ? RK.in(o) : {});
     } catch (e) {
-      return {};
+      return byKey({});
     }
   }
   function binPendingSet(o) {
@@ -17627,7 +17665,7 @@
               else delete o[id];
             });
           },
-          (a.on ? "Deleted in the viewer: " : "Restored in the viewer: ") + a.ids.join(", "),
+          (a.on ? "Deleted in the viewer: " : "Restored in the viewer: ") + a.ids.map(stemOf).join(", "),
           0
         ).then(function() {
           return at2;
@@ -17828,7 +17866,7 @@
           tabHold(p, op.args.n);
           V.pageSent(p.id, "");
           if (p.gave) {
-            idGiven = idGiven || {};
+            idGiven = idGiven || byKey({});
             if (!idGiven[p.id]) idGiven[p.id] = { id: p.gave };
           }
         });
@@ -18396,7 +18434,7 @@
     }), d = ms.length ? ms[0].deleted : null;
     if (!ms.length) return "Places changed in the viewer";
     return (d === "forever" ? "Deleted forever in the viewer: " : d ? "Deleted in the viewer: " : "Restored in the viewer: ") + ms.map(function(x) {
-      return x.id;
+      return stemOf(x);
     }).join(", ");
   }
   function placesFid(path, space) {
@@ -18425,6 +18463,7 @@
     return r ? r.mapId : void 0;
   }
   function placesHas(id) {
+    id = stemOf(id);
     return !!id && placesOn() && plc.rows.some(function(r) {
       return r.kind === "map" && r.id === id;
     });
@@ -18435,7 +18474,7 @@
     plc.rows.forEach(function(r) {
       if (r.kind === "map" && (r.space === "github" || !(r.id in o))) o[r.id] = r.deleted || "";
     });
-    return o;
+    return byKey(o);
   }
   function plGh(id) {
     return placesHas(id) && !plWeb();
@@ -19042,7 +19081,7 @@
           return api("/git/commits/" + ref.object.sha).then(ghJson).then(function(c) {
             return post("/git/trees", { base_tree: c.tree.sha, tree });
           }).then(function(t) {
-            return post("/git/commits", { message: "Deleted forever in the viewer: " + ids.join(", "), tree: t.sha, parents: [ref.object.sha] });
+            return post("/git/commits", { message: "Deleted forever in the viewer: " + ids.map(stemOf).join(", "), tree: t.sha, parents: [ref.object.sha] });
           }).then(function(c) {
             return post("/git/refs/heads/main", { sha: c.sha }, "PATCH");
           });
@@ -19409,7 +19448,7 @@
   }
   var hiddenGone;
   function __run272() {
-    hiddenGone = {};
+    hiddenGone = byKey({});
   }
   function erase(ms) {
     ms = ms.filter(Boolean).map(parentOf).filter(function(m, i, a) {
@@ -19538,7 +19577,7 @@
     });
   }
   function listCur(id, site2) {
-    return V.byId[id] || site2 && V.byId[site2] || null;
+    return V.byId[id] || site2 && V.byId[keyOf(site2)] || null;
   }
   function listKey(m) {
     return { id: m.id, site: mine[m.id] ? mine[m.id].site || null : null };
@@ -19749,7 +19788,7 @@
       return { id, g: m ? m.group || "" : "", name: m ? mapName(m) : "", mv: V.movedOf(id), s: !mine[id] && s, pl: plGh(mine[id] ? mine[id].site : id), page: !mine[id] && !!m && gh2 && canRename(m, true) && !ownGroup2(g || "") && !plGh(id) };
     });
     var gsWas = ghGsBefore();
-    var pl = placesMove(ids, g, before), plBack = pl && placesDo(pl, "Map moved in the viewer: " + ids.join(", "));
+    var pl = placesMove(ids, g, before), plBack = pl && placesDo(pl, "Map moved in the viewer: " + ids.map(stemOf).join(", "));
     var fwd = (ids.length > 1 ? moveMany(ids, g, before) : moveTo(ids[0], g, before)).then(function() {
       was.forEach(function(w) {
         w.pw = pageWas[w.id];
@@ -19786,11 +19825,11 @@
           });
         }, Promise.resolve()).then(function() {
           V.orderPut(o);
-          if (plBack) placesDo(plBack, "Map moved back in the viewer: " + ids.join(", "));
+          if (plBack) placesDo(plBack, "Map moved back in the viewer: " + ids.map(stemOf).join(", "));
         });
       });
     }, redo: function() {
-      if (pl) plBack = placesDo(pl, "Map moved in the viewer: " + ids.join(", "));
+      if (pl) plBack = placesDo(pl, "Map moved in the viewer: " + ids.map(stemOf).join(", "));
       return moveMany(ids, g, before).then(function() {
         if (o2) V.orderPut(o2);
       });
@@ -19865,10 +19904,11 @@
   var plSend;
   function placesMark(id, deleted, unerase) {
     if (!placesOn()) return;
+    id = stemOf(id);
     var acts = [];
     [id, twinOf(id)].forEach(function(x, i) {
       if (i && (x === id || !twinBase((V.siteList || []).filter(function(y) {
-        return y.id === x;
+        return stemOf(y) === x;
       })[0]))) return;
       if (plc.rows.some(function(r) {
         return r.kind === "map" && r.id === x;
@@ -19977,7 +20017,7 @@
     if (!placesOn() || plWeb() || ownGroup2(g || "")) return null;
     var ps = ids.map(function(id) {
       var m = V.byId[id];
-      return !m ? null : m.mine ? mine[id] && mine[id].site || null : id;
+      return !m ? null : m.mine ? mine[id] && mine[id].site || null : stemOf(m);
     }).filter(Boolean);
     var webs = tabsOff() ? ps.filter(function(id) {
       return !plRow("map", id, "github") && plRow("map", id, "website");
@@ -19987,7 +20027,7 @@
     });
     var f = ps.length ? placesFolder(g || "") : { id: "", acts: [] };
     if (!f || !(ps.length || w)) return null;
-    var acts = f.acts.concat(w ? w.acts : []), b = before === true ? "^" : before ? mine[before] ? mine[before].site || null : before : null;
+    var acts = f.acts.concat(w ? w.acts : []), b = before === true ? "^" : before ? mine[before] ? mine[before].site || null : stemOf(before) : null;
     var put2 = function(l, sp, folder2) {
       var b0 = b && b !== "^" && !plRow("map", b, sp) ? null : b;
       for (var i = l.length - 1; i >= 0; i--) acts.push({ do: "put", kind: "map", id: l[i], space: sp, folder: folder2, before: i === l.length - 1 ? b0 : l[i + 1], mapId: plMid(l[i]) });
@@ -28492,7 +28532,7 @@
       if (document.visibilityState === "hidden") keepNow2();
     });
   }
-  function keyOf2(id) {
+  function keyOf3(id) {
     return repo() + "|" + id;
   }
   function here() {
@@ -28506,7 +28546,7 @@
   }
   function keepNow2() {
     if (savable() && shared.dirty && !drawing) {
-      var t = src(), r = outboxGet(keyOf2(site.id));
+      var t = src(), r = outboxGet(keyOf3(site.id));
       if (!r || r.text !== t) keepOut(site, t);
     }
   }
@@ -28518,7 +28558,7 @@
     return m ? m.topic || m.title : fallback || id;
   }
   function recOf2(t, body, n) {
-    return { key: keyOf2(t.id), id: t.id, path: t.path, name: n || mapName2(t.id, name), text: body, sha: t.sha || null, saved: t.saved != null ? t.saved : t.base != null ? t.base : null, also: sending[t.id] || null, mine: !!t.mine };
+    return { key: keyOf3(t.id), id: t.id, path: t.path, name: n || mapName2(t.id, name), text: body, sha: t.sha || null, saved: t.saved != null ? t.saved : t.base != null ? t.base : null, also: sending[t.id] || null, mine: !!t.mine };
   }
   function keepOut(t, body) {
     if (!t || !t.id || !t.path || !(repo() && token())) return Promise.resolve();
@@ -28527,7 +28567,7 @@
     });
   }
   function outSent(t, body, was) {
-    var k = keyOf2(t.id), r = outboxGet(k);
+    var k = keyOf3(t.id), r = outboxGet(k);
     if (r && r.text !== body && r.sha === (was || null)) {
       r.sha = t.sha;
       r.saved = body;
@@ -28648,7 +28688,7 @@
     var p = new Promise(function(res) {
       lockFree = res;
     });
-    navigator.locks.request("atlas-edit-" + keyOf2(id), function() {
+    navigator.locks.request("atlas-edit-" + keyOf3(id), function() {
       return p;
     }).catch(function() {
     });
@@ -28693,9 +28733,9 @@
             return why;
           }).then(function(failed) {
             return opsDrain().then(function(x) {
-              if (!failed && !x.stuck && (sent || x.sent) && !(on && site && outboxGet(keyOf2(site.id)))) sendOk();
+              if (!failed && !x.stuck && (sent || x.sent) && !(on && site && outboxGet(keyOf3(site.id)))) sendOk();
               x.back.forEach(function(id) {
-                if (back2.indexOf(keyOf2(id)) < 0) back2.push(keyOf2(id));
+                if (back2.indexOf(keyOf3(id)) < 0) back2.push(keyOf3(id));
               });
               lastVisit = lastVisit.filter(function(k) {
                 return back2.indexOf(k) < 0;
@@ -29299,7 +29339,7 @@
     }, function(title, id, was) {
       openSay = { id, t: (n = was) + " was changed " + where2 + ". Yours is saved as " + title + ", which you are now editing." };
       warn(openSay.t);
-      outboxDone(keyOf2(s.id), null).then(waitShow);
+      outboxDone(keyOf3(s.id), null).then(waitShow);
     }).catch(function(e) {
       if (s.path && repo() && token()) {
         s.clashed = false;
@@ -31443,7 +31483,7 @@
         }
       }, notLoaded);
     }
-    var k = keyOf2(m.id), had = null, gp = outboxLoad().then(function() {
+    var k = keyOf3(m.id), had = null, gp = outboxLoad().then(function() {
       had = outboxGet(k);
       return had ? sendWaiting() : null;
     }).then(function() {

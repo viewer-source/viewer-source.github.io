@@ -4772,7 +4772,7 @@ page, so its styles keep the base they were made on).
   function orderNow() { return JSON.stringify(order); }
   function orderPut(t) { order = JSON.parse(t); saveOrder(); maps = arrange(maps); buildList(document.getElementById('m2-search').value); }   // an order taken back (the list's undo)
   function orderSwap(from, to) {   // a reader's map now on the site under another id (own.js withMine): the site's entry takes the record's place in the order
-    var hit = false;
+    var hit = false; to = keyOf(to);   // given its file name: its key
     Object.keys(order.maps || {}).forEach(function (g) {
       var ids = order.maps[g]; if (ids.indexOf(from) < 0) return;
       ids = ids.filter(function (x) { return x !== to; }); ids[ids.indexOf(from)] = to; order.maps[g] = ids; hit = true;
@@ -4785,6 +4785,7 @@ page, so its styles keep the base they were made on).
   try { regrouped = recIn(JSON.parse(localStorage.getItem(regroupKey) || '{}') || {}); } catch (e) { regrouped = {}; }
   function movedSave() { try { if (Object.keys(regrouped).length) localStorage.setItem(regroupKey, JSON.stringify(recOut(regrouped))); else localStorage.removeItem(regroupKey); } catch (e) {} }
   function setMoved(id, g) {
+    id = keyOf(id);   // a site map's file name: its key
     if (g === null) delete regrouped[id]; else regrouped[id] = g;
     movedSave();
   }
@@ -4797,7 +4798,7 @@ page, so its styles keep the base they were made on).
   function sentRead() { try { var o = JSON.parse(localStorage.getItem(sentKey) || '{}'); return o && typeof o === 'object' ? recIn(o) : {}; } catch (e) { return {}; } }   // read each time: another tab writes it too
   function sentWrite(sent) { try { if (Object.keys(sent).length) localStorage.setItem(sentKey, JSON.stringify(recOut(sent))); else localStorage.removeItem(sentKey); } catch (e) {} }
   function pageSent(id, at) {   // '' as the write is asked for, its time once GitHub has it, null: let go (failed, or the build has it)
-    var sent = sentRead();
+    var sent = sentRead(); id = keyOf(id);
     if (at === null) delete sent[id]; else sent[id] = [at, Date.now()];
     sentWrite(sent);
   }
@@ -4845,7 +4846,7 @@ page, so its styles keep the base they were made on).
     var ids = {}; list.forEach(function (m) { ids[m.id] = 1; });
     Object.keys(regrouped).forEach(function (id) { if (!ids[id]) setMoved(id, null); });
   }
-  function movedOf(id) { return Object.prototype.hasOwnProperty.call(regrouped, id) ? regrouped[id] : null; }
+  function movedOf(id) { id = keyOf(id); return Object.prototype.hasOwnProperty.call(regrouped, id) ? regrouped[id] : null; }
   function places(a) { var o = Object.create(null); (a || []).forEach(function (x, i) { if (!(x in o)) o[x] = i; }); return o; }   // each name's first place in a, read in one step
   function arrange(list) {  // the site's list in the reader's order
     if (list.some(function (m) { return m.placed; })) return arrangePlaced(list);
@@ -4943,7 +4944,7 @@ page, so its styles keep the base they were made on).
   // an ID that is another row's key left out, so a name finds one row (a website row's public name is its map's file name)
   function rowKeys(m) {
     var ks = [m.id];
-    [m.stem, m.mapId].forEach(function (k) { if (k && ks.indexOf(k) < 0 && !(byId[k] && byId[k] !== m)) ks.push(k); });
+    [m.stem, m.mapId].forEach(function (k) { if (k && ks.indexOf(k) < 0 && !(byId[k] && byId[k] !== m) && !(k === m.stem && stemKey[k] !== undefined && stemKey[k] !== m.id)) ks.push(k); });   // a file name two rows share: the listed map's (stemKey), not its public version's
     return ks.join(' ');
   }
   function binnedRow(id) { var b = document.querySelector('#m2-list .m2-map[data-id="' + CSS.escape(id) + '"]'); return !!b && b.classList.contains('m2-binned'); }
@@ -5531,6 +5532,20 @@ page, so its styles keep the base they were made on).
   // under its ID. A store read before the list is in keeps the keys as stored until keyLearn runs its re-keying (recWhen),
   // which writes it back under the IDs, the old keys going in the same write as the new ones
   var keyTo = {}, keyWas = {}, keyFns = keyFns || [];   // keyFns: given before this line too (recWhen, the stores read at the start)
+  // a list entry under its key (setMaps): its ID on a site of IDs, its file name kept as its stem; the file name where it
+  // has no ID or another entry has that ID already; a map of this browser keeps its record id (own.js mineEntry)
+  function keyAs(seen) {
+    return function (m) {
+      if (m.stem === undefined) m = Object.assign({}, m, { stem: m.id });
+      var k = MAP_IDS && m.mapId && !m.mine ? m.mapId : m.id;
+      if (seen[k]) k = m.stem;
+      seen[k] = 1;
+      return k === m.id ? m : Object.assign({}, m, { id: k, id0: m.id });   // id0: the id the index gave, taken back when the list is given again (setMaps)
+    };
+  }
+  // the key in the list of a name that is a key or a file name (a path read back, a places.tsv row, a map sent): the key
+  // itself, else the key of the map whose files have that name, else the name
+  function keyOf(x) { return !x || !byId || byId[x] || !stemKey ? x : Object.prototype.hasOwnProperty.call(stemKey, x) ? stemKey[x] : x; }   // stemKey: undefined until its line runs
   function recKeyM(m) { return !m ? '' : MAP_IDS && m.mapId ? m.mapId + (siteVers && siteVers[m.id] ? '@site' : '') : m.id; }
   function recKey(id) { var m = id && byId[id]; return m ? recKeyM(m) : (id && keyWas && keyWas[id]) || id; }   // keyWas, keyTo: undefined until their line runs, after the first stores are read
   function recId(k) { return keyTo && Object.prototype.hasOwnProperty.call(keyTo, k) ? keyTo[k] : k; }
@@ -5540,8 +5555,8 @@ page, so its styles keep the base they were made on).
     return out;
   }
   function recIn(o) {
-    var out = {}, byId0 = {};
-    Object.keys(o || {}).forEach(function (k) { var id = recId(k); if (k === id && byId0[id]) return; out[id] = o[k]; byId0[id] = k !== id; });
+    var out = {}, pri = {};
+    Object.keys(o || {}).forEach(function (k) { var id = recId(k), p = k === recKey(id); if (pri[id] && !p) return; out[id] = o[k]; pri[id] = p; });   // the record under the map's stored key (its ID) first
     return out;
   }
   function recWhen(fn) { (keyFns = keyFns || []).push(fn); if (keyTo && Object.keys(keyTo).length) try { fn(); } catch (e) {} }
@@ -5550,6 +5565,7 @@ page, so its styles keep the base they were made on).
     (list || []).forEach(function (m) {
       if (!m || !m.id) return;
       var k = recKeyM(m);
+      if (m.stem && m.stem !== m.id && m.stem !== k && !byId[m.stem] && !(m.stem in keyTo)) keyTo[m.stem] = m.id;   // a record still under its file name (kept before the list was keyed by ID)
       if (k === m.id) return;
       if (seen[k] && !(seen[k].binned && !m.binned)) return;   // one ID on two maps: the one not in Deleted
       seen[k] = m; keyTo[k] = m.id; keyWas[m.id] = k;
@@ -6240,7 +6256,7 @@ page, so its styles keep the base they were made on).
   function named(h) {
     if (!h) return null;
     var m = (spacesFlow() && siteVers[h]) || byId[akaOf[h]] || byId[h] || null;
-    if (m && MAP_IDS && m.mapId && !/^mine-/.test(h)) m = null;   // a map of this browser by its list id, its address before it had an ID: still read, the address then its ID (route)
+    if (m && MAP_IDS && m.mapId && (h !== m.id || h === m.mapId)) m = null;   // a map with an ID is not opened by its file name or public name; a map of this browser by its record id (its address before it had an ID) still is, the address then its ID (route)
     return m || byId[arrived[h]] || null;
   }
   function route(e) {
@@ -6321,13 +6337,16 @@ page, so its styles keep the base they were made on).
   // the list id a short ID opens: the GitHub row when the GitHub tab is shown and the map has one there (a map published
   // at a commit keeps a row in each tab, both under its ID), else the website's row, else the owner's map
   function idTo(i) {
-    var g = ghOf[i]; if (g && byId[g] && twoSpaces() && space === 'mine' && inGitHub(byId[g])) return g;
-    if (idOf[i]) return idOf[i];
+    var w = siteVers[i + '@site'] || (siteVers[i] && byId[i]), g = null, f = null;
+    maps.forEach(function (m) { if (m.mapId === i && !m.binned) { if (!f) f = m; if (!g && inMine(m)) g = m; } });
+    if (g && twoSpaces() && space === 'mine' && inGitHub(g)) return g.id;
+    if (w) return w.id;   // the website's row, as the build lists it
+    if (f) return f.id;
     for (var k in byId) if (byId[k].mapId === i && !byId[k].binned) return k;   // a map just made (Make a copy, New map), opened before the list's index has it
     for (var d in byId) if (byId[d].mapId === i) return d;   // a map in Deleted, clicked there or kept on screen when deleted: its ID opens it (a map not deleted with that ID first)
     return undefined;
   }
-  var siteList = null, privWait = null, akaOf = {}, idOf = {}, ghOf = {}, publicVersions = [], idAsked = null, nameMiss = null, goneAsked = null;   // idOf: short ID -> map id; idAsked: the ID address the map shown was opened by
+  var siteList = null, privWait = null, akaOf = {}, stemKey = {}, publicVersions = [], idAsked = null, nameMiss = null, goneAsked = null;   // stemKey: file name -> key in the list; idAsked: the ID address the map shown was opened by
   // the data repository's maps the editor read for the site's owner where the build draws only the published maps
   // (_config.yml without publish: all; editor/src/own.js privRead): maps of the site to the owner, beside the built ones
   // privIn: the private maps in (or none to wait for), so the list's records of them are pruned only once they are known
@@ -6353,6 +6372,7 @@ page, so its styles keep the base they were made on).
   }
   function setMaps(list) {
     var fresh = list !== siteList;   // the site's index read again, not the list kept (refreshMine)
+    list = list.map(function (m) { return m.id0 === undefined ? m : Object.assign({}, m, { id: m.id0, id0: undefined }); });   // the list kept is keyed (keyAs): read as the index gave it, its public versions known by their public names below
     // a link (kind "link", url; e.g. the KEGG hover pictures): a list entry that opens another page, kept
     // apart from the maps (siteList included, which the editor reads), so it is never routed, stepped, loaded, counted
     // or edited here
@@ -6375,8 +6395,8 @@ page, so its styles keep the base they were made on).
     // it no longer lists
     publicVersions = pv.concat(publicVersions.filter(function (m) { return privPub[m.id] && !inPv[m.id] && !(fresh && pv.length && !inList[m.id]); }));
     list = list.filter(function (m) { return m.priv || !(m.publicAt && privPub[m.id]); });
-    var built = {}; list = list.filter(function (m) { if (!m.priv) built[m.stem || m.id] = 1; return !m.priv; });   // siteList given back (refreshMine) holds the private ones of the last call
-    list = list.concat(privList.filter(function (m) { return !built[m.stem || m.id]; }));   // a map the build drew stays the build's
+    var built = {}, keys = {}; list = list.filter(function (m) { if (!m.priv) built[m.stem || m.id] = 1; return !m.priv; }).map(keyAs(keys));   // siteList given back (refreshMine) holds the private ones of the last call
+    list = list.concat(privList.filter(function (m) { return !built[m.stem || m.id]; }).map(keyAs(keys)));   // a map the build drew stays the build's
     if (own && own.placed) list = own.placed(list);   // the GitHub tab's folders and order from places.tsv
     if (own && own.webPlaced) list = own.webPlaced(list);   // the maps the build makes alone (CaSQ models): the website's rows of places.tsv (2d)
     if (privList.length) list = list.map(function (m, i) { return [m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });   // in the pages' order, as index.json gives the built ones (privRead reads them by file name)
@@ -6390,7 +6410,7 @@ page, so its styles keep the base they were made on).
     var rank = function (m) { return m.group ? gh.indexOf(m.group) + 1 : 0; }, first = function (m) { return m.group ? rank(m) > 0 : !!m.mine || m.siteGroup != null; };   // the reader's groups (a site map moved into one too) and the ungrouped maps they made or moved there
     maps = treeSort(a.filter(first).sort(function (x, y) { return rank(x) - rank(y); })
       .concat(a.filter(function (m) { return !first(m); }))).concat(bin);   // the reader's maps first: those in no group at the top, then their groups in the order made; one in a site group (added there, or their group the site has now) stands in it, after its maps
-    byId = {}; topics = []; akaOf = {}; idOf = {}; ghOf = {};
+    byId = {}; topics = []; akaOf = {}; stemKey = {};
     railMark(); // the map count in the Info window
     maps.forEach(function (m) {
       byId[m.id] = m;
@@ -6400,8 +6420,7 @@ page, so its styles keep the base they were made on).
     });
     maps.forEach(function (m) {
       if (m.publicName) akaOf[m.publicName] = m.id;   // the public name opens the owner's map, before any map of that ID (route)
-      if (m.mapId && !m.binned && !idOf[m.mapId]) idOf[m.mapId] = m.id;   // its short ID opens it (the owner's map, as the public name does)
-      if (m.mapId && !m.binned && inMine(m) && !ghOf[m.mapId]) ghOf[m.mapId] = m.id;   // and its GitHub row, in the GitHub tab (idTo)
+      var st = m.stem !== undefined ? m.stem : m.id; if (st && (!(st in stemKey) || (byId[stemKey[st]].binned && !m.binned))) stemKey[st] = m.id;   // the key of a file name (keyOf), the map not in Deleted first
     });
     // Website and GitHub: the public versions in byId, each at its public name (at <name>@site where the owner's map has
     // that ID); in the other ways they stay out of the list
@@ -6409,10 +6428,11 @@ page, so its styles keep the base they were made on).
     if (spacesFlow()) {
       var gonePn = {}, follows = function (ow) { return !!(ow && own && own.isLive && own.isLive(ow)); };
       maps.forEach(function (m) { if (m.priv && m.publicName) { if (!m.binned) ownerByPn[m.publicName] = m; else gonePn[m.publicName] = 1; } });
-      var put = function (s, pn) { byId[s.id] = siteVers[s.id] = s; pnOf[s.id] = pn; siteVerList.push(s); if (s.mapId) idOf[s.mapId] = s.id; };   // Website and GitHub: the ID is the website's, so it opens the website row
+      var put = function (s, pn) { byId[s.id] = siteVers[s.id] = s; pnOf[s.id] = pn; siteVerList.push(s); };   // Website and GitHub: the ID is the website's, so it opens the website row (idTo)
+      var siteKey = function (m, pn) { var b = MAP_IDS && m.mapId ? m.mapId : pn; return byId[b] ? b + '@site' : b; };   // <ID>@site beside its owner's map, its ID alone where none is listed, its public name on a site without IDs
       publicVersions.forEach(function (m) {
         if (gonePn[m.id] && !ownerByPn[m.id]) return;   // its map in Deleted: off the website once built (build.py stage_public), out of the list now
-        var s = asSource(byId[m.id] ? Object.assign({}, m, { id: m.id + '@site' }) : m), ow = ownerByPn[m.id];
+        var s = asSource(Object.assign({}, m, { id: siteKey(m, m.id), stem: m.stem || m.id })), ow = ownerByPn[m.id];
         var owG = ow && ow.placed ? ow.pageGroup || '' : ow ? ow.group || '' : '', owO = ow && ow.placed ? ow.pageOrder || 0 : ow ? ow.order || 0 : 0;   // a map placed by places.tsv: the website still follows its page (2d)
         if (follows(ow)) s = Object.assign({}, s, { group: owG, order: owO }, ow.topic && ow.topic !== s.topic ? { topic: ow.topic, title: s.title === s.topic ? ow.topic : s.title } : {});   // following its map (own.js goLive): the map's name, group and place, the build's to come
         else if (ow) s = Object.assign({}, s, { group: owG, order: owO });   // a version kept at a commit: its group and its place still the map's, as the build gives it (build.py stage_public), so a group renamed or moved takes it along at once
@@ -6425,7 +6445,7 @@ page, so its styles keep the base they were made on).
       Object.keys(ownerByPn).forEach(function (pn) {
         var ow = ownerByPn[pn];
         if (built[pn] || !follows(ow)) return;
-        put(webRowAt(Object.assign({}, ow, ow.placed ? { group: ow.pageGroup || '', order: ow.pageOrder || 0, placed: false } : {}, { id: byId[pn] ? pn + '@site' : pn, stem: pn, priv: false, mine: false, publicName: undefined, publishedAt: undefined, tag: 'public' }), ow.stem || ow.id), pn);
+        put(webRowAt(Object.assign({}, ow, ow.placed ? { group: ow.pageGroup || '', order: ow.pageOrder || 0, placed: false } : {}, { id: siteKey(ow, pn), stem: pn, priv: false, mine: false, publicName: undefined, publishedAt: undefined, tag: 'public' }), ow.stem || ow.id), pn);
       });
     }
     keyLearn(maps.concat(siteVerList));   // and the maps of this browser, the public versions
@@ -7448,7 +7468,7 @@ page, so its styles keep the base they were made on).
     z: { get: function () { return z; }, set: function (v) { z = Math.max(MIN, Math.min(MAX, v)); moved = true; } },   // set by the editor when the map is scaled (Standard sizes), within the zoom's limits
     tx: { get: function () { return tx; }, set: function (v) { tx = v; } },
     ty: { get: function () { return ty; }, set: function (v) { ty = v; } },
-    byId: { get: function () { return byId; } },
+    byId: { get: function () { return byId; } }, keyOf: { get: function () { return keyOf; } },
     ver: { get: function () { return ver; } },
     notation: { get: function () { return noteNow(); } }, presets: { get: function () { return PRESETS; } },
     tabLine: { get: function () { return spaceLine; } },   // the Edit panel's notation tabs drawn on the list's line (create.js palTabLine)

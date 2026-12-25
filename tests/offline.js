@@ -95,7 +95,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   var edLine = function () { return M.waiting(page); };
   var listLine = function () { return page.$eval('#m2-list > .m2-wait', function (s) { return s.textContent; }).catch(function () { return ''; }); };
   var cloud = function () { return page.$('#m2-list .m2-map[data-key~="' + ID + '"] .m2-cloud').then(function (x) { return !!x; }); };
-  var box = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-outbox'); q.onupgradeneeded = function () { q.result.createObjectStore('saves'); }; q.onsuccess = function () { var g = q.result.transaction('saves').objectStore('saves').getAll(); g.onsuccess = function () { var o = {}; g.result.forEach(function (r) { o[r.id] = r; }); q.result.close(); res(o); }; }; q.onerror = function () { res({}); }; }); }); };
+  var box = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-outbox'); q.onupgradeneeded = function () { q.result.createObjectStore('saves'); }; q.onsuccess = function () { var g = q.result.transaction('saves').objectStore('saves').getAll(); g.onsuccess = function () { var o = {}; g.result.forEach(function (r) { o[r.id] = r; if (r.path) o[r.path.split('/').pop().replace(/\.[^.]+$/, '')] = r; }); q.result.close(); res(o); }; }; q.onerror = function () { res({}); }; }); }); };
   var load = async function () {
     await page.goto(await mapAddr.url(base + '#' + ID), { waitUntil: 'load' }).catch(function () {});
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000);
