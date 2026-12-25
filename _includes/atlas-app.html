@@ -1535,10 +1535,29 @@ page, so its styles keep the base they were made on).
   var DK_RULES = '[data-dkf="g"]{fill:' + DK_G + '}[data-dkf="i"]{fill:' + DK_I + '}[data-dks="g"]{stroke:' + DK_G + '}[data-dks="i"]{stroke:' + DK_I + '}' +
     '[data-dkf="b"]{fill:var(--dkb)}[data-dkf="p"]{fill:' + DK_G + ';fill-opacity:1}[data-dks="p"]{stroke:' + DK_G + ';stroke-opacity:1}' +
     '[data-dkt="i"]{fill:' + DK_I + '}[data-dkt="h"]{stroke:var(--dkh);stroke-width:.3em;paint-order:stroke;stroke-linejoin:round}';
+  // Cast iron's nodes: a node filled white elsewhere (data-dkf g) takes a pattern of cast grain over a grey a shade lighter
+  // than the map window, one 160 px tile drawn once (noise lit from the top left, laid with overlay), 160 map units wide
+  var IRON_ID = 'm2-iron', IRON_RULE = '[data-dkf="g"]{fill:url(#' + IRON_ID + ')}';
+  var IRON_TILE = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><filter id="g" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">' +
+    '<feTurbulence type="fractalNoise" baseFrequency=".95" numOctaves="4" seed="11" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0"/>' +
+    '<feDiffuseLighting surfaceScale="2.6" diffuseConstant=".62" lighting-color="#fff" result="L"><feDistantLight azimuth="225" elevation="55"/></feDiffuseLighting>' +
+    '<feFlood flood-color="#34363a" result="F"/><feBlend in="L" in2="F" mode="overlay"/></filter><rect width="160" height="160" filter="url(#g)"/></svg>');
+  function ironPattern(doc) {
+    var p = doc.createElementNS(SVGNS, 'pattern'), i = doc.createElementNS(SVGNS, 'image');
+    p.setAttribute('id', IRON_ID); p.setAttribute('patternUnits', 'userSpaceOnUse'); p.setAttribute('width', '160'); p.setAttribute('height', '160');
+    i.setAttribute('href', IRON_TILE); i.setAttribute('width', '160'); i.setAttribute('height', '160');
+    p.appendChild(i); return p;
+  }
+  function ironMap() { return document.documentElement.getAttribute('data-theme') === 'cast-iron'; }
   (function () {   // the same rules for the editor's drawing, under the theme and below its selection's blue
     var st = document.createElement('style');
-    st.textContent = DK_RULES.replace(/\[data-dk/g, ':where(html[data-theme="dark"], html[data-theme="cast-iron"]) #m2-img [data-dk');
+    st.textContent = DK_RULES.replace(/\[data-dk/g, ':where(html[data-theme="dark"], html[data-theme="cast-iron"]) #m2-img [data-dk') +
+      IRON_RULE.replace(/\[data-dk/g, ':where(html[data-theme="cast-iron"]) #m2-img [data-dk');
     document.head.appendChild(st);
+    var d = document.createElementNS(SVGNS, 'svg');   // the pattern the editor's drawing points to, once in the page
+    d.setAttribute('width', '0'); d.setAttribute('height', '0'); d.setAttribute('aria-hidden', 'true'); d.style.position = 'absolute';
+    d.appendChild(document.createElementNS(SVGNS, 'defs')).appendChild(ironPattern(document));
+    (document.body ? Promise.resolve() : new Promise(function (r) { document.addEventListener('DOMContentLoaded', r); })).then(function () { document.body.appendChild(d); });
   })();
   function darkMap() { return isDarkTheme(document.documentElement.getAttribute('data-theme')); }
   function isDarkTheme(v) { return v === 'dark' || v === 'cast-iron'; }   // the themes with a dark map window
@@ -1701,6 +1720,7 @@ page, so its styles keep the base they were made on).
     dkMark(r);
     var st = d.createElementNS(SVGNS, 'style');
     st.textContent = DK_RULES;
+    if (ironMap()) { st.textContent += IRON_RULE; r.insertBefore(ironPattern(d), r.firstChild); }   // the pattern inside, as a picture sees nothing outside
     r.insertBefore(st, r.firstChild);
     return new XMLSerializer().serializeToString(d);
   }
@@ -2066,7 +2086,7 @@ page, so its styles keep the base they were made on).
     setDid(setTheme, was, v);
     if (v === 'white') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', v);
     try { if (v === 'white') localStorage.removeItem('atlas-theme'); else localStorage.setItem('atlas-theme', v); } catch (e) {}
-    if (isDarkTheme(was) !== isDarkTheme(v)) darkSwitched();
+    if (isDarkTheme(was) !== isDarkTheme(v) || isDarkTheme(v) && was !== v) darkSwitched();   // Dark and Cast iron draw the nodes apart
     showSettings();
   }
   (function () {

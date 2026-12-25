@@ -130,9 +130,11 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Fog, dark top bar: the top bar Dark\'s panel grey, the site name white, the panels Fog\'s grey, the map window white', (await theme()) === 'fog-dark' && (await bg('.wrapper-masthead')) === 'rgb(70, 73, 79)' && (await page.$eval('.site-name a', function (e) { return getComputedStyle(e).color; })) === WHITE && (await bg('.m2-nav')) === PDGREY && (await bg('#m2-view')) === WHITE, await bg('.wrapper-masthead'));
   await page.selectOption('#m2-set-theme', 'fog'); await idle(page, 400);
   ok('Fog: the top bar in its panels\' grey, the site name not white', (await bg('.wrapper-masthead')) === PDGREY && (await page.$eval('.site-name a', function (e) { return getComputedStyle(e).color; })) !== WHITE, await bg('.wrapper-masthead'));
+  var ironNodes = function () { return page.evaluate(async function () { var i = document.getElementById('m2-img'); if (!i) return null; if (i.localName === 'svg') { var g = i.querySelector('[data-dkf="g"]'); return !!g && /m2-iron/.test(getComputedStyle(g).fill); } var t = await (await fetch(i.src)).text(); return /<pattern[^>]*id="m2-iron"/.test(t) && /data-dkf="g"/.test(t); }); };
   console.log('-- Dark');
   await page.selectOption('#m2-set-theme', 'dark'); await idle(page, 400);
   ok('Dark: the panels and the page dark grey, the map window darker (tests/dark-map.js), the list\'s names light', (await theme()) === 'dark' && (await bg('.m2-nav')) === 'rgb(60, 63, 68)' && (await bg('body')) === 'rgb(60, 63, 68)' && (await bg('#m2-view')) === 'rgb(43, 45, 49)' && (await page.$eval('.m2-item:not(.m2-on)', function (e) { return getComputedStyle(e).color; })) === 'rgb(236, 237, 237)', await bg('.m2-nav') + ' ' + await bg('#m2-view'));
+  ok('Dark: the nodes plain, no cast grain', (await ironNodes()) === false);
   console.log('-- Cast iron');
   await page.selectOption('#m2-set-theme', 'cast-iron'); await idle(page, 400);
   var iron = function (sel) { return page.$eval(sel, function (e) { var c = getComputedStyle(e); return [c.backgroundColor, /^url\(/.test(c.backgroundImage), c.backgroundBlendMode]; }); };
@@ -141,6 +143,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Cast iron: the chosen map a lighter iron with light text, the other names light', (await chosenBg()) === 'rgb(85, 89, 95)' && (await page.$eval('.m2-item:not(.m2-on)', function (e) { return getComputedStyle(e).color; })) === 'rgb(236, 237, 237)');
   ok('Cast iron: the map drawn for a dark ground, as in Dark (the dark map rules)', await page.evaluate(function () { return document.querySelectorAll('#m2-img [data-dkf], #m2-img [data-dks], #m2-img [data-dkt]').length > 0 || (document.getElementById('m2-img') || {}).tagName === 'IMG' && !!document.getElementById('m2-img').dataset.dkBase; }));
   ok('Cast iron: fonts as in White and blue (the list\'s and the top bar\'s family, size and weight)', await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); }) === __fontsWhite);
+  await idle(page, 1500); ok('Cast iron: the nodes filled with the cast grain (the picture carries its pattern; switched from Dark, drawn again)', (await ironNodes()) === true);
   await page.selectOption('#m2-set-theme', 'linen-blue'); await idle(page, 300);
 
   console.log('-- reload, undo, redo');
