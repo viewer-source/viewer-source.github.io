@@ -245,7 +245,7 @@ page, so its styles keep the base they were made on).
   html[data-theme="cast-iron"] .m2-spaces.m2-space-sw { background: var(--m2-sw-bg) var(--m2-grain); background-blend-mode: overlay; box-shadow: none; border-top: 12px solid transparent; border-bottom: 6px solid transparent; margin-top: -12px; margin-bottom: 2px; top: -12px; }
   /* the separation lines cut in: the dark line with a light edge under it, a groove */
   html[data-theme="cast-iron"] .m2-item.m2-on { background: var(--m2-accent) var(--m2-grain); background-blend-mode: overlay; box-shadow: inset 1px 1px 0 rgba(255,255,255,.12), inset -1px -1px 0 rgba(0,0,0,.3); }   /* the chosen map a cast plate, grain and rim as the panels */
-  html[data-theme="cast-iron"] :is(.m2-space-sw, #m2-editwin .m2-ed-pnot) > svg path { stroke: #6b6f76; }   /* the tabs' line, both pairs, a step lighter than the frame so the open tab reads on the iron */
+  html[data-theme="cast-iron"] { --m2-tab-lo: var(--m2-rim-lo); --m2-tab-hi: var(--m2-rim-hi); }   /* the tabs' line the seam at the top bar's foot: its dark band outside the line, its light band inside (spaceLine) */
   html[data-theme="cast-iron"] :is(.m2-icon-row #m2-rail, #m2-editwin .m2-ed-tools, #m2-setwin .m2-set-tools, #m2-editwin .m2-ed-palette, #m2-editwin .m2-ed-pmap, #m2-editwin .m2-ed-props) { box-shadow: 0 1px 0 rgba(255,255,255,.1); }
 
   /* as on the Colours page: the list on the left, the map and its text in
@@ -976,6 +976,8 @@ page, so its styles keep the base they were made on).
   .m2-space-sw + * { margin-top: 0; }   /* the first row (a group's heading has its own margin above) 8 px under the line, the switch's margin alone */
   .m2-space-sw > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
   .m2-space-sw > svg path { fill: none; stroke: var(--m2-frame, #ddd); stroke-width: 1; stroke-linejoin: round; shape-rendering: geometricPrecision; }   /* as the line under the icons; width set by spaceLine: one screen pixel */
+  :is(.m2-space-sw, #m2-editwin .m2-ed-pnot) > svg path.m2-tab-lo { stroke: var(--m2-tab-lo, none); stroke-width: 4px; }   /* half of each band is clipped away: 2 px outside the line */
+  :is(.m2-space-sw, #m2-editwin .m2-ed-pnot) > svg path.m2-tab-hi { stroke: var(--m2-tab-hi, none); stroke-width: 4px; }   /* 2 px inside the line */
   .m2-spaces.m2-space-sw button, .m2-spaces.m2-space-sw button:hover { position: relative; z-index: 1; padding: 5px 0 7px; border-radius: 0; background: none; }
   .m2-space-sw button::before { content: ''; position: absolute; z-index: -1; left: 4px; right: 4px; top: 0; bottom: 4px; border-radius: 7px; }   /* as a browser's tab under the pointer: its top level with the shown tab's top, the same 4 px from the line below and the shown tab's side */
   .m2-space-sw button[aria-pressed="false"]:hover::before { background: var(--m2-soft, #f1f3f4); }
@@ -5444,8 +5446,16 @@ page, so its styles keep the base they were made on).
   // again. One screen pixel wide whatever the page's zoom (the line under the icons is a 1 px border, which the
   // browser draws as one screen pixel), its straight parts centred on whole screen pixels so they stay sharp
   function spaceLine(sw) {
-    var b = sw.querySelector('button[aria-pressed="true"], button[aria-selected="true"]'), path = sw.querySelector('svg path');   // the list's tabs, or the Edit panel's notation tabs (V.tabLine)
+    var b = sw.querySelector('button[aria-pressed="true"], button[aria-selected="true"]'), path = sw.querySelector('svg > path:last-of-type');   // the list's tabs, or the Edit panel's notation tabs (V.tabLine)
     if (!b || !path) return;
+    var svg = path.parentNode, lo = svg.querySelector('path.m2-tab-lo'), hi = svg.querySelector('path.m2-tab-hi');
+    if (!lo) {   // the bands under the line, drawn only where the theme gives them a colour (--m2-tab-lo, --m2-tab-hi)
+      var NS = 'http://www.w3.org/2000/svg', id = 'm2-tabclip' + (++tabClips), defs = document.createElementNS(NS, 'defs');
+      defs.innerHTML = '<clipPath id="' + id + 'o"><path clip-rule="evenodd"/></clipPath><clipPath id="' + id + 'i"><path/></clipPath>';
+      lo = document.createElementNS(NS, 'path'); lo.setAttribute('class', 'm2-tab-lo'); lo.setAttribute('clip-path', 'url(#' + id + 'o)');
+      hi = document.createElementNS(NS, 'path'); hi.setAttribute('class', 'm2-tab-hi'); hi.setAttribute('clip-path', 'url(#' + id + 'i)');
+      svg.insertBefore(lo, path); svg.insertBefore(hi, path); svg.appendChild(defs);
+    }
     var k = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, px = 1 / k, h = px / 2;
     var snap = function (v) { return Math.round(v * k) / k; };   // a page length on whole screen pixels
     var W = sw.clientWidth, H = snap(sw.clientHeight), y = H - h, t = h, f = 7, r = 9;
@@ -5455,7 +5465,11 @@ page, so its styles keep the base they were made on).
     path.setAttribute('d', 'M0 ' + y + 'H' + (x0 - f) + 'A' + f + ' ' + f + ' 0 0 0 ' + x0 + ' ' + (y - f) + 'V' + (t + r) +
       'A' + r + ' ' + r + ' 0 0 1 ' + (x0 + r) + ' ' + t + 'H' + (x1 - r) + 'A' + r + ' ' + r + ' 0 0 1 ' + x1 + ' ' + (t + r) +
       'V' + (y - f) + 'A' + f + ' ' + f + ' 0 0 0 ' + (x1 + f) + ' ' + y + 'H' + W);
+    var d = path.getAttribute('d'), inner = d + 'V' + (H + 20) + 'H0Z', clips = svg.querySelectorAll('clipPath > path');   // inside: the open tab and the list under the line
+    lo.setAttribute('d', d); hi.setAttribute('d', d);
+    clips[0].setAttribute('d', 'M-50 -50H' + (W + 50) + 'V' + (H + 50) + 'H-50Z' + inner); clips[1].setAttribute('d', inner);
   }
+  var tabClips = 0;
   // the tabs' order, as the reader dragged them (a browser's tabs: pressed and moved sideways past 5 px, the tab follows
   // the pointer and changes place with a neighbour once its edge passes the neighbour's middle; the click that ends a drag
   // opens nothing); kept in the browser, no undo step (the window's arrangement)

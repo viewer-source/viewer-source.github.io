@@ -107,7 +107,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var tabsAt = function (page) { return page.evaluate(function () {
     var s = document.querySelector('#m2-list .m2-space-sw'); if (!s) return null;
     var bs = [].slice.call(s.querySelectorAll('button')), on = s.querySelector('button[aria-pressed="true"]');
-    var d = s.querySelector('svg path').getAttribute('d'), x = parseFloat(d.split('H')[1]);
+    var d = s.querySelector('svg > path:last-of-type').getAttribute('d'), x = parseFloat(d.split('H')[1]);
     return { names: bs.map(function (b) { return b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : ''); }).join(' '),
       line: Math.abs(x + 7 - on.offsetLeft) < 2, moved: bs.some(function (b) { return b.style.transform || b.hasAttribute('data-dx') || b.classList.contains('m2-tab-drag'); }) };
   }); };
