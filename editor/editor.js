@@ -5150,7 +5150,7 @@
     if (document.activeElement !== cf && cf.value !== rgb) cf.value = rgb;
     if (document.activeElement !== ct && ct.value !== tr) ct.value = tr;
     var sw2 = (rgb || "#BDBDBD").toLowerCase();
-    if (document.activeElement !== cp && cp.value !== sw2) cp.value = sw2;
+    if (!cp.hasAttribute("data-choosing") && cp.value !== sw2) cp.value = sw2;
   }
   function sbNotationSet(k, on2) {
     var sb = shared.sb, s = srcEd(), b2, t2, lim = k === "strict-sbgn" || k === "pd-only" || k === "cd-compatible";
@@ -25143,7 +25143,7 @@
       }
       if (f.value !== pNow[r[0]]) f.value = pNow[r[0]];
       var pk = f.previousElementSibling;
-      if (r[2] === "colour" && document.activeElement !== pk && pk.value !== (pNow[r[0]] || "#ffffff")) pk.value = pNow[r[0]] || "#ffffff";
+      if (r[2] === "colour" && !pk.hasAttribute("data-choosing") && pk.value !== (pNow[r[0]] || "#ffffff")) pk.value = pNow[r[0]] || "#ffffff";
     });
     var fx = !!(pf.nameFixed && pf.nameFixed(i)), fl = field("label");
     fl.readOnly = fx;
@@ -25184,7 +25184,7 @@
       if (!all && document.activeElement === f) return;
       if (f.value !== v[r[0]]) f.value = v[r[0]];
       var pk = f.previousElementSibling;
-      if (r[2] === "colour" && document.activeElement !== pk && pk.value !== v[r[0]]) pk.value = v[r[0]];
+      if (r[2] === "colour" && !pk.hasAttribute("data-choosing") && pk.value !== v[r[0]]) pk.value = v[r[0]];
     });
   }
   function iconSet(k) {
@@ -25275,7 +25275,7 @@
       if (f.value !== v) f.value = v;
       f.placeholder = one && r[0] === "fill" ? "none" : "";
       var pk = f.previousElementSibling;
-      if (r[2] === "colour" && one && document.activeElement !== pk) pk.value = v || "#ffffff";
+      if (r[2] === "colour" && one && !pk.hasAttribute("data-choosing")) pk.value = v || "#ffffff";
     });
   }
   function __run48() {
@@ -25856,7 +25856,7 @@
       if (!all && document.activeElement === f) return;
       if (f.value !== now[r[0]]) f.value = now[r[0]];
       var pk = f.previousElementSibling;
-      if (r[2] === "colour" && document.activeElement !== pk && pk.value !== now.ecol) pk.value = now.ecol;
+      if (r[2] === "colour" && !pk.hasAttribute("data-choosing") && pk.value !== now.ecol) pk.value = now.ecol;
     });
   }
   var linesMemo;
@@ -26000,7 +26000,7 @@
       if (!all && document.activeElement === f) return;
       if (f.value !== v) f.value = v;
       var pk = f.previousElementSibling;
-      if (r[2] === "colour" && one && document.activeElement !== pk) pk.value = v;
+      if (r[2] === "colour" && one && !pk.hasAttribute("data-choosing")) pk.value = v;
     });
   }
   function lineValue(key, f) {
@@ -26200,6 +26200,14 @@
   }
   var EXTRA;
   function __run552() {
+    document.addEventListener("input", function(e) {
+      if (e.target.type === "color") e.target.setAttribute("data-choosing", "");
+    }, true);
+    ["change", "focusout"].forEach(function(t) {
+      document.addEventListener(t, function(e) {
+        if (e.target.type === "color") e.target.removeAttribute("data-choosing");
+      }, true);
+    });
     ROWS.forEach(propListen);
     IROWS.forEach(function(r) {
       if (r[2] === "pic") return;

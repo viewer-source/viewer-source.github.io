@@ -759,7 +759,7 @@ import { liveOff, sizeOff } from './live.js';
       if (document.activeElement !== cf && cf.value !== rgb) cf.value = rgb;
       if (document.activeElement !== ct && ct.value !== tr) ct.value = tr;
       var sw = (rgb || '#BDBDBD').toLowerCase();   // the swatch: the default grey when empty
-      if (document.activeElement !== cp && cp.value !== sw) cp.value = sw;
+      if (!cp.hasAttribute('data-choosing') && cp.value !== sw) cp.value = sw;
     }
     function sbNotationSet(k, on) {   // k: association, clones, strict-sbgn, pd-only or cd-compatible; the file's choice and every glyph it changes, one undo step
       var sb = shared.sb, s = srcEd(), b2, t2, lim = k === 'strict-sbgn' || k === 'pd-only' || k === 'cd-compatible';   // a limit changes no glyph

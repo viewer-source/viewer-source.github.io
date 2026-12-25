@@ -3093,7 +3093,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         if (r[2] === 'check') { f.checked = pNow[r[0]]; return; }
         if (f.value !== pNow[r[0]]) f.value = pNow[r[0]];   // only what changed (it runs with every paint)
         var pk = f.previousElementSibling;
-        if (r[2] === 'colour' && document.activeElement !== pk && pk.value !== (pNow[r[0]] || '#ffffff')) pk.value = pNow[r[0]] || '#ffffff';   // not under a choice being made
+        if (r[2] === 'colour' && !pk.hasAttribute('data-choosing') && pk.value !== (pNow[r[0]] || '#ffffff')) pk.value = pNow[r[0]] || '#ffffff';   // not under a choice being made
       });
       var fx = !!(pf.nameFixed && pf.nameFixed(i)), fl = field('label');   // a name shown, not typed (a process's, PF_SB)
       fl.readOnly = fx; if (fx && fl.value !== fl.value.trim()) fl.value = fl.value.trim();   // the converter's label text padded for its box
@@ -3125,7 +3125,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         if (!all && document.activeElement === f) return;
         if (f.value !== v[r[0]]) f.value = v[r[0]];
         var pk = f.previousElementSibling;
-        if (r[2] === 'colour' && document.activeElement !== pk && pk.value !== v[r[0]]) pk.value = v[r[0]];
+        if (r[2] === 'colour' && !pk.hasAttribute('data-choosing') && pk.value !== v[r[0]]) pk.value = v[r[0]];
       });
     }
     // a field of the icon's rows set (one undo step, the part's): a number outside its limits the nearest, silently
@@ -3186,7 +3186,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         if (f.value !== v) f.value = v;
         f.placeholder = one && r[0] === 'fill' ? 'none' : '';
         var pk = f.previousElementSibling;
-        if (r[2] === 'colour' && one && document.activeElement !== pk) pk.value = v || '#ffffff';
+        if (r[2] === 'colour' && one && !pk.hasAttribute('data-choosing')) pk.value = v || '#ffffff';
       });
     }
     function __run48() {   // run at start, in order (__start)
@@ -3542,7 +3542,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         if (!all && document.activeElement === f) return;
         if (f.value !== now[r[0]]) f.value = now[r[0]];
         var pk = f.previousElementSibling;
-        if (r[2] === 'colour' && document.activeElement !== pk && pk.value !== now.ecol) pk.value = now.ecol;
+        if (r[2] === 'colour' && !pk.hasAttribute('data-choosing') && pk.value !== now.ecol) pk.value = now.ecol;
       });
     }
     // Several lines selected together, nothing else: the rows they share, as several glyphs' (propsMany). A value they all
@@ -3648,7 +3648,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         if (!all && document.activeElement === f) return;
         if (f.value !== v) f.value = v;
         var pk = f.previousElementSibling;
-        if (r[2] === 'colour' && one && document.activeElement !== pk) pk.value = v;
+        if (r[2] === 'colour' && one && !pk.hasAttribute('data-choosing')) pk.value = v;
       });
     }
     // a value typed in Line colour, Line width or Cardinality as it is written: { v }, or null when it is not one
@@ -3767,6 +3767,11 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     var EXTRA;
     function __run55() {   // run at start, in order (__start)
+    // a colour picker is being chosen in while its input events come, until its change or its blur: only then is its swatch
+    // left as it is (its focus alone said so before, and a picker keeps the focus after a choice, so an undo left its
+    // swatch in the colour undone)
+    document.addEventListener('input', function (e) { if (e.target.type === 'color') e.target.setAttribute('data-choosing', ''); }, true);
+    ['change', 'focusout'].forEach(function (t) { document.addEventListener(t, function (e) { if (e.target.type === 'color') e.target.removeAttribute('data-choosing'); }, true); });
     ROWS.forEach(propListen);
     IROWS.forEach(function (r) {   // an icon's rows (iconSet)
       if (r[2] === 'pic') return;   // its Image row: the format's (below)
