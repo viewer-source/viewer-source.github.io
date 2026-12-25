@@ -180,7 +180,8 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   await OM.byAddress(page, base, pm); await page.reload({ waitUntil: 'load' }); await settle();
   if (!(await page.evaluate(function () { return document.querySelector('.m2').classList.contains('m2-editing'); }))) { await page.click('.m2-ri[data-win="edit"]'); }
   await waitEdit();
-  var entry = async function (k) { return page.evaluate(function (a) { var o = JSON.parse(localStorage.getItem(a[0]) || '{}'); var ks = Object.keys(o).filter(function (x) { return x.indexOf(a[1]) >= 0; }); return ks.length ? JSON.stringify(o[ks[0]]) : null; }, [k, pm.replace(/-sbgn$/, '')]); };
+  var pmIds = [await require('./lib/map-id.js').hash(page, pm), await require('./lib/map-id.js').hash(page, pm.replace(/-sbgn$/, '') + '-graphml'), await page.evaluate(function () { return location.hash.slice(1); })];   // the map's records kept under its ID since map IDs 4b-2 (its address, a map of this browser's too; its GraphML twin's, as before)
+  var entry = async function (k) { return page.evaluate(function (a) { var o = JSON.parse(localStorage.getItem(a[0]) || '{}'); var ks = Object.keys(o).filter(function (x) { return x.indexOf(a[1]) >= 0 || a[2].indexOf(x) >= 0; }); return ks.length ? JSON.stringify(o[ks[0]]) : null; }, [k, pm.replace(/-sbgn$/, ''), pmIds]); };
   var pal0 = await entry('atlas-edit-palette');
   var lang0 = await page.$eval('.m2-ed-palette button[data-lang="pd"]', function (b) { return b.getAttribute('aria-selected') || b.className; });
   await page.click('.m2-ed-palette button[data-lang="af"]'); await idle(page, 500);

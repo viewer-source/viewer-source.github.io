@@ -136,7 +136,8 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   ok('2. an older version\'s hiding hides nothing now', (await ids()).indexOf('test-tag-celldesigner') >= 0);
   await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'Restore example maps');
   var st = await page.evaluate(function () { return [localStorage.getItem('atlas-moved:' + location.pathname), localStorage.getItem('atlas-hidden-maps')]; });
-  ok('2. examples\' move and hiding let go, the others\' kept', st[0] === '{"test-aspirin-graphml":"Testing"}' && st[1] === '["test-aspirin-celldesigner"]', st.join(' | '));
+  var asp = [await require('./lib/map-id.js').hash(page, 'test-aspirin-graphml'), await require('./lib/map-id.js').hash(page, 'test-aspirin-celldesigner')];   // the records kept under the map's ID since map IDs 4b-2, under its list id before
+  ok('2. examples\' move and hiding let go, the others\' kept', [JSON.stringify({ 'test-aspirin-graphml': 'Testing' }), JSON.stringify({ [asp[0]]: 'Testing' })].indexOf(st[0]) >= 0 && ['["test-aspirin-celldesigner"]', JSON.stringify([asp[1]])].indexOf(st[1]) >= 0, st.join(' | '));
   ok('2. the hidden example back in the list', (await ids()).indexOf('test-tag-celldesigner') >= 0);
   ok('2. no commit without a token', commits === 0);
 
