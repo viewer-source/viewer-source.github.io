@@ -4881,6 +4881,7 @@ page, so its styles keep the base they were made on).
     if (k < 0) { k = rest.length; if (to) { k = 0; rest.forEach(function (id, i) { if (gIn(gOfId(id), to)) k = i + 1; }); } }
     return { seq: rest.slice(0, k).concat(block, rest.slice(k)), block: block };
   }
+  var nestArm = null;   // a dragged folder's way into another: that folder's path once held still 1 s on the middle of its heading (dropPlace, mark)
   var moving = null; // {group: name} or {map: id, group: name, any, web} while dragging (web: a Website row; rows: its group's rows, null where their pages cannot be written; away: held over from the other tab, own.tabHeld's)
   // a map put in the reader's order of a group, before the map `before` or at the group's end, and taken out of the order
   // of any other group (a reader's own map moved to another group: own.js moveTo)
@@ -5097,19 +5098,24 @@ page, so its styles keep the base they were made on).
       if (d.into !== undefined) d.head = at;
       return d;
     }
-    // a group's heading
+    // a group's heading: among the folders beside it only (its own level; the top for one from the other tab), never into
+    // another folder by passing over it. Into a folder only once armed (nestArm: held still 1 s on the middle of that
+    // folder's heading, mark below), and the drop then asks first (ask). The empty space under the list: the top level
+    var lv = moving.away ? '' : gUp(moving.group);
     if (!at) d = { to: '', before: null };
+    else if (nestArm !== null && head(at) && zone >= 0.25 && zone <= 0.75 && gOf(at) === nestArm) d = { into: nestArm, ask: true };
     else if (!moving.away && gIn(gOf(at), moving.group)) return null;   // over itself or what it holds
-    else if (!head(at)) {
-      var q = gOf(at);
-      if (at.classList.contains('m2-empty')) d = { into: q };
-      else { var nh = nextIn(at, q, 'head'); d = { to: q, before: nh && gOf(nh) }; }   // after the maps of the group the map is in
-    } else {
-      var hh = gOf(at);
-      if (zone >= 0.25 && zone <= 0.75) d = { into: hh };
-      else if (zone < 0.25) d = { to: gUp(hh), before: hh };
-      else if (open(at)) { var fh = nextIn(at, hh, 'head'); d = { to: hh, before: fh && gOf(fh) }; }
-      else { var sb = null; for (var j = rows.indexOf(at) + 1; j < rows.length && !sb; j++) if (head(rows[j]) && gUp(gOf(rows[j])) === gUp(hh)) sb = rows[j]; else if (gUp(hh) && !gIn(gOf(rows[j]), gUp(hh))) break; d = { to: gUp(hh), before: sb && gOf(sb) }; }
+    else {
+      var sp = gOf(at), sib = null;
+      if (lv && !gIn(sp, lv)) return null;   // outside the folder holding it
+      if (sp !== lv) sib = (lv ? lv + '/' : '') + (lv ? sp.slice(lv.length + 1) : sp).split('/')[0];   // the folder beside it holding the row
+      var heads = rows.filter(function (r) { return head(r) && gUp(gOf(r)) === lv; });
+      if (!sib) d = { to: lv, before: heads[0] ? gOf(heads[0]) : null };   // a map of that level: before its first folder, as maps come first
+      else {
+        var blk = rows.filter(function (r) { return gIn(gOf(r), sib) && (head(r) || gOf(r) !== lv); }), b0 = blk[0].getBoundingClientRect(), b1 = blk[blk.length - 1].getBoundingClientRect();
+        var k = heads.findIndex(function (r) { return gOf(r) === sib; });
+        d = y < (b0.top + b1.bottom) / 2 ? { to: lv, before: sib } : { to: lv, before: heads[k + 1] ? gOf(heads[k + 1]) : null };   // the upper half of that folder with all it shows: before it, else after it
+      }
     }
     var into = d.into !== undefined ? d.into : d.to;
     if (moving.away) { if (own.isGroup(into)) return null; if (d.into !== undefined) d.head = at; return d; }
@@ -5119,7 +5125,7 @@ page, so its styles keep the base they were made on).
     return d;
   }
   (function () {
-    var box = document.getElementById('m2-list'), hold = { g: null, t: 0 };
+    var box = document.getElementById('m2-list'), hold = { g: null, t: 0 }, arm = { g: null, t: 0, y: 0 };   // arm: the folder a dragged folder rests on, and its 1 s timer
     var over = { s: null, t: 0 }, home = null;   // over: the tab under the pointer and its timer; home: the tab the drag began in, while the other is open
     function clear() {
       Array.prototype.forEach.call(box.querySelectorAll('.m2-drop, .m2-drop-after, .m2-drop-into'), function (h) { h.classList.remove('m2-drop', 'm2-drop-after', 'm2-drop-into'); h.style.removeProperty('--m2-drop-x'); });
@@ -5165,12 +5171,27 @@ page, so its styles keep the base they were made on).
         : dropRows().filter(function (r) { return gIn(r.getAttribute('data-group') || '', moving.group); });
       rs.forEach(function (r) { r.classList.add('m2-moving'); });
     }
+    // a dragged folder held still on the middle of another folder's heading: after 1 s that heading shaded, and a drop
+    // there puts it inside, once asked; anywhere else it only goes before or after the folders beside it
+    function armAt(y) {
+      var cand = null;
+      if (moving && !moving.map) {
+        var was = nestArm, rows = dropRows(), at = null;
+        for (var i = 0; i < rows.length; i++) { var r = rows[i].getBoundingClientRect(); if (y < r.bottom) { if (y >= r.top && rows[i].classList.contains('m2-group')) { var z = (y - r.top) / (r.height || 1); if (z >= 0.25 && z <= 0.75) at = rows[i]; } break; } }
+        if (at) { nestArm = at.getAttribute('data-group') || ''; var dd = dropPlace(y); nestArm = was; if (dd && dd.ask && dd.into !== (moving.away ? null : gUp(moving.group))) cand = dd.into; }
+      }
+      arm.y = y;
+      if (cand === arm.g) return;
+      clearTimeout(arm.t); arm.g = cand; nestArm = null;
+      if (cand !== null) arm.t = setTimeout(function () { if (!rowPress || !rowPress.on || arm.g !== cand) return; nestArm = cand; mark(arm.y); }, 1000);
+    }
     function mark(y) {
       clear();
+      armAt(y);
       var d = dropPlace(y), rows = dropRows();
       if (d && d.into !== undefined) {
         d.head.classList.add('m2-drop-into');
-        if (d.head.classList.contains('m2-group') && closed[d.into]) {   // held over a closed group: opened after 0.7 s
+        if (!d.ask && d.head.classList.contains('m2-group') && closed[d.into]) {   // a map held over a closed group: opened after 0.7 s
           if (hold.g !== d.into) { clearTimeout(hold.t); hold.g = d.into; hold.t = setTimeout(function () { if (!rowPress || !rowPress.on || hold.g !== d.into) return; closed[d.into] = false; saveClosed(); var hd = box.querySelector('.m2-group[data-group="' + CSS.escape(d.into) + '"]'); if (hd) holdHead(hd); buildList(document.getElementById('m2-search').value, true); shown(); mark(y); }, 700); }
         } else { clearTimeout(hold.t); hold.g = null; }
       } else { clearTimeout(hold.t); hold.g = null; }
@@ -5190,9 +5211,16 @@ page, so its styles keep the base they were made on).
       var r = box.getBoundingClientRect();
       if (y < r.top + 24) box.scrollTop -= 12; else if (y > r.bottom - 24) box.scrollTop += 12;
     }
-    function drop(y) {
-      var d = dropPlace(y), was = JSON.stringify(order);
+    function nestAsk(d, mv) {   // a folder into another, by a drag: asked first, as it is seldom meant
+      return own.ask({ title: 'Put this folder inside another?', text: '"' + gLeaf(mv.group) + '" goes inside "' + gLeaf(d.into) + '", with everything it holds.', yes: 'Put inside', no: 'Cancel' });
+    }
+    function drop(y, given) {
+      var d = given || dropPlace(y), was = JSON.stringify(order);
       if (!d) return;
+      if (d.ask && !given) {
+        var mv = moving, q = document.getElementById('m2-search').value;
+        return nestAsk(d, mv).then(function (yes) { if (!yes) return; var keep = moving; moving = mv; try { drop(y, d); } finally { moving = keep; } buildList(q); });
+      }
       var to = d.into !== undefined ? d.into : d.to, before = d.into !== undefined ? null : d.before;
       if (moving.map && moving.web && to !== moving.group) return own.webMove(moving.map, to);   // into another group of the website's
       if (moving.map && moving.web && to === moving.group) {   // the order of the website's group, on the website
@@ -5248,21 +5276,24 @@ page, so its styles keep the base they were made on).
     window.addEventListener('keydown', function (e) {   // Escape: nothing moved, the tab the drag began in open again
       if (e.key !== 'Escape' || !rowPress || !rowPress.on) return;
       e.preventDefault(); e.stopImmediatePropagation();
-      dead = rowPress.id; rowPress = null; done();
+      dead = rowPress.id; rowPress = null; done(); nestArm = null;
       if (home) tabBack(false);
       moving = null; buildList('', true);
     }, true);
     function done() {   // the drag's marks and timers gone
-      clearTimeout(hold.t); hold.g = null; clearTimeout(over.t); over.s = null;
+      clearTimeout(hold.t); hold.g = null; clearTimeout(arm.t); arm.g = null; clearTimeout(over.t); over.s = null;   // nestArm kept for the drop, let go after it (end)
       clear(); document.body.classList.remove('m2-dragging');
     }
     function inList(e) { var r = box.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }
     function dropAway(e, held, onTab) {   // released in the other tab, or on it; anywhere outside the list, or answered no: the first tab again
-      var d = onTab || !inList(e) || tabAt(e) ? null : dropPlace(e.clientY), h = home, s = space;
+      var d = onTab || !inList(e) || tabAt(e) ? null : dropPlace(e.clientY), h = home, s = space, mv = moving;
       moving = null;
       if (!onTab && !d) return tabBack(false);
       home = null;
-      own.tabDrop(held, onTab ? null : { to: d.into !== undefined ? d.into : d.to, before: d.into !== undefined ? null : d.before }).then(function (yes) {
+      (d && d.ask ? nestAsk(d, mv) : Promise.resolve(true)).then(function (sure) {
+        if (!sure) return false;   // the first tab again, below
+        return own.tabDrop(held, onTab ? null : { to: d.into !== undefined ? d.into : d.to, before: d.into !== undefined ? null : d.before });
+      }).then(function (yes) {
         if (!yes && h && space === s) { home = h; tabBack(false); }
       });
     }
@@ -5277,7 +5308,7 @@ page, so its styles keep the base they were made on).
       if (e.type !== 'pointerup') tabBack(false);
       else if (away) dropAway(e, was.held, onTab);
       else drop(e.clientY);
-      moving = null;
+      moving = null; nestArm = null;
       buildList(document.getElementById('m2-search').value, away);
     }
     document.addEventListener('pointerup', end);

@@ -20523,6 +20523,7 @@
       withMine,
       addPaint,
       newFolderItem,
+      ask,
       isGroup: ownGroup2,
       movable,
       webOrder,

@@ -1,16 +1,18 @@
 // Groups inside groups in the map list (atlas-app.html gTree, buildList, dropPlace; own.js groupMove, renameGroup,
 // deleteGroupU): a group's path A/B/C, shown as its last part, 12 px further in per level; the reader's groups, no token.
 //   1. New folder Outer, New folder inside Mid, inside it Deep: headings at 0, 12, 24 px, each one row, the paths kept.
-//   2. Three maps added to Outer from files; one moved by Cut and Paste on Outer/Mid/Deep: in Deep, 9 px in from Deep's
-//      heading as every map is from its own. Undone and redone.
+//   2. Three maps added to Outer from files; one moved by Cut and Paste on Outer/Mid/Deep: in Deep, where Deep's
+//      heading starts, as every map is at its own (look H). Undone and redone.
 //   3. The arrow opens and closes: Outer closed hides all it holds; a click on the name opens it again (step 7), nothing
 //      moved; Enter on the arrow closes it, a click opens it. A double-click on a name opens or closes once; click, pause,
 //      click toggles twice and opens no rename field.
 //   4. A map dropped on the middle of Mid's heading goes into Mid; while held there the heading shaded, its text colour
 //      kept. Undone.
 //   5. A map dropped on the top edge of Deep's heading: the line at the indent of Mid's maps, the map last in Mid.
-//   6. Mid dragged into a new top-level group Other: Mid and Deep and their maps go with it, Mid still open (the release
-//      after a drag neither opens nor closes). Undone. Other, closed, dragged above Outer: still closed. Undone.
+//   6. Mid held 1 s on the middle of a new top-level group Other: Other shaded; dropped, asked first (Cancel: nothing
+//      moved), then Put inside: Mid and Deep and their maps go with it, Mid still open (the release after a drag neither
+//      opens nor closes). Undone. Other dragged across Outer's middle without stopping: no shading, nothing asked, Other
+//      still at the top level, beside Outer; dropped on a map inside Outer, the same. Other, closed, dragged above Outer: still closed. Undone.
 //   7. Outer dragged over Deep (inside it): no mark at all, and the drop moves nothing.
 //   8. Move out of this folder on Deep: Deep one level up, beside Mid. Undone.
 //   9. Rename folder Outer to Top: every group inside and every map follow. Undone.
@@ -99,10 +101,10 @@ var MAP = fs.readFileSync(path.join(require('./lib/check-files.js')(), 'not-gate
   var ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
   await (await ch).setFiles(['a', 'b', 'c'].map(function (k) { return { name: 'nested-' + k + '.xml', mimeType: 'text/xml', buffer: MAP }; })); await wait(5000);
   var r2 = await ours();
-  ok('2a. three maps in Outer, 9 px in (18 px less the row\'s padding, so the name stays 19 px in)', ['a', 'b', 'c'].every(function (k) { var r = find(r2, 'M nested-' + k); return r.indexOf('[Outer]') > 0 && ind(r) === 9; }), r2.join(' | '));
+  ok('2a. three maps in Outer, where its heading starts (not indented, look H)', ['a', 'b', 'c'].every(function (k) { var r = find(r2, 'M nested-' + k); return r.indexOf('[Outer]') > 0 && ind(r) === 0; }), r2.join(' | '));
   ok('2b. Cut, Paste on Outer/Mid/Deep', await move(M('nested-a'), 'Outer/Mid/Deep'));
   var r2b = await ours(), a2 = find(r2b, 'M nested-a');
-  ok('2c. the map in Deep, 33 px in, under Deep', a2.indexOf('[Outer/Mid/Deep]') > 0 && ind(a2) === 33 && r2b.indexOf(a2) === r2b.indexOf(find(r2b, 'G Outer/Mid/Deep @')) + 1, r2b.join(' | '));
+  ok('2c. the map in Deep, 24 px in as Deep\'s heading, under Deep', a2.indexOf('[Outer/Mid/Deep]') > 0 && ind(a2) === 24 && r2b.indexOf(a2) === r2b.indexOf(find(r2b, 'G Outer/Mid/Deep @')) + 1, r2b.join(' | '));
   await undo();
   ok('2d. undone: back in Outer', find(await ours(), 'M nested-a').indexOf('[Outer]') > 0);
   await undo(true);
@@ -152,13 +154,37 @@ var MAP = fs.readFileSync(path.join(require('./lib/check-files.js')(), 'not-gate
   // 6. a group into another, with all it holds
   await clip.menuOn(page, '');   // New folder: on the list's empty space (a map's menu has its own items only)
   await page.click('.m2-cx button:text-is("New folder")'); await wait(500); await named('Other');
-  await hold(G('Outer/Mid'), { sel: G('Other'), f: 0.5 }); await page.mouse.up(); await wait(1500);
+  var asked = [], answer = false;
+  page.on('dialog', function (dg) { asked.push(dg.message()); if (answer) dg.accept(); else dg.dismiss(); });
+  var r6x = (await ours()).join('|');
+  await hold(G('Outer/Mid'), { sel: G('Other'), f: 0.5 }, 300);
+  var m6q = await marks();
+  ok('6. Mid passing over Other: not shaded yet', m6q.indexOf('Other:m2-drop-into') < 0, m6q.join(' '));
+  await wait(1100);
+  var m6 = await marks();
+  ok('6. Mid held 1 s on Other: Other shaded', m6.indexOf('Other:m2-drop-into') >= 0, m6.join(' '));
+  await page.mouse.up(); await wait(1500);
+  ok('6. dropped there: asked first; Cancel moves nothing', asked.length === 1 && /inside "Other"/.test(asked[0]) && (await ours()).join('|') === r6x, asked.join(' / '));
+  answer = true;
+  await hold(G('Outer/Mid'), { sel: G('Other'), f: 0.5 }, 1400); await page.mouse.up(); await wait(1500);
   var r6 = await ours();
   ok('6a. Mid into Other: Other/Mid at 12 px, Other/Mid/Deep at 24 px, the maps with them', ind(find(r6, 'G Other/Mid @')) === 12 && ind(find(r6, 'G Other/Mid/Deep @')) === 24 && find(r6, 'M nested-a').indexOf('[Other/Mid/Deep]') > 0 && find(r6, 'M nested-c').indexOf('[Other/Mid]') > 0 && !find(r6, 'G Outer/Mid'), r6.join(' | '));
   ok('6a. Mid still open after the drop', !!find(r6, 'G Other/Mid/Deep @'), r6.join(' | '));
   await undo();
   var r6b = await ours();
   ok('6b. undone: Mid back in Outer, with all it held', find(r6b, 'M nested-a').indexOf('[Outer/Mid/Deep]') > 0 && !find(r6b, 'G Other/'), r6b.join(' | '));
+  asked = [];
+  await hold(G('Other'), { sel: G('Outer'), f: 0.5 }, 250);
+  var m6d = await marks();
+  ok('6d. Other across the middle of Outer: no shading', m6d.indexOf('Outer:m2-drop-into') < 0, m6d.join(' '));
+  await page.mouse.up(); await wait(1500);
+  var r6d = await ours();
+  ok('6d. dropped: nothing asked, Other still a top-level folder', !asked.length && !!find(r6d, 'G Other @') && !find(r6d, 'G Outer/Other'), r6d.join(' | '));
+  if (r6d.join('|') !== r6b.join('|')) await undo();
+  await hold(G('Other'), { sel: M('nested-bxml'), f: 0.5 }, 1400); await page.mouse.up(); await wait(1500);
+  var r6e = await ours();
+  ok('6e. Other dropped on a map inside Outer: still a top-level folder, nothing asked', !asked.length && !!find(r6e, 'G Other @') && !find(r6e, 'G Outer/Other'), r6e.join(' | '));
+  if (r6e.join('|') !== r6b.join('|')) await undo();
   var otherShut = function () { return page.$eval(G('Other'), function (h) { return h.classList.contains('m2-shut'); }); };
   if (!(await otherShut())) { await page.$eval(G('Other') + ' .m2-gx', function (a) { a.click(); }); await wait(); }
   var top6 = function () { return page.$$eval('#m2-list .m2-group', function (l) { return l.map(function (x) { return x.dataset.group; }).filter(function (n) { return n === 'Other' || n === 'Outer'; }); }); };
