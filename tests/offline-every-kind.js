@@ -6,10 +6,24 @@
 //   N, no token: a map added from a file (kept in this browser) and a Website-tab map; offline and a reload: the added map
 //     draws and editing starts on it, no red line; how many Website-tab maps never opened the worker kept ahead (their
 //     pictures), one of them drawn; any grey one says Not available offline.
+//   The site's stylesheets are served with no-store, as the browser's cache holds them once the server's 10 minutes
+//   (max-age=600) are past: offline they come from the worker alone, which keeps them on the first visit too.
 //   No page error.
-//   node tests/offline-every-kind.js [base address]
+//   node tests/offline-every-kind.js [base address] [--local]
+// --local: the editor and the viewer of the working tree routed into the live page and its worker's fetches (REV the
+// release the live page is, default HEAD).
 var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), crypto = require('crypto'), clip = require('./lib/clip.js');
+var path = require('path'), cp = require('child_process'), local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
+function viewerHunks() {
+  var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
+  return d.split(/\n(?=@@ )/).slice(1).map(function (h) {
+    var o = [], n = [];
+    h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
+    var liquid = function (t) { return t.replace(/\{\{ include\.index \| relative_url \}\}/g, scope + 'index.json'); };   // as the demo's page renders it
+    return [liquid(o.join('\n')), liquid(n.join('\n'))];
+  });
+}
 require('./lib/side-left.js');
 var M = require('./lib/messages.js');
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
@@ -19,9 +33,30 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 (async function () {
   var b = await chromium.launch(), errs = [];
+  var ed = local ? require('./editor-now.js')(here) : null, hunks = local ? viewerHunks() : [];
   var mk = async function (token, S, files) {
     var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } });
     await ctx.addInitScript(function () { try { localStorage.setItem('atlas-sw-test', '1'); } catch (e) {} });
+    var site = new URL(base).origin;
+    // routed on the context, so the worker's own fetches go the same way; with the connection off, as no network
+    await ctx.route(function (u) { return u.origin === site && /\.css$/.test(u.pathname); }, async function (r) {
+      if (S.down) return r.abort('internetdisconnected');
+      try { var res = await r.fetch(), h = Object.assign({}, res.headers(), { 'cache-control': 'no-store' }); delete h.age; delete h.expires; r.fulfill({ response: res, headers: h }); } catch (e) { r.abort().catch(function () {}); }
+    });
+    if (local) {
+      await ctx.route(function (u) { return u.origin === site && /\/editor\/editor\.js$/.test(u.pathname); }, function (r) {
+        if (S.down) return r.abort('internetdisconnected');
+        r.fulfill({ contentType: 'application/javascript', body: ed });
+      });
+      await ctx.route(function (u) { return u.origin === site && (u.pathname === scope || u.pathname === scope + 'index.html'); }, async function (r) {
+        if (S.down) return r.abort('internetdisconnected');
+        try {
+          var res = await r.fetch(), t = await res.text();
+          hunks.forEach(function (x) { if (t.indexOf(x[0]) >= 0) t = t.replace(x[0], function () { return x[1]; }); else if (!S.said) { S.said = 1; console.log('      --local: a hunk of atlas-app.html not found in the live page (REV)'); } });
+          r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
+        } catch (e) { r.abort().catch(function () {}); }
+      });
+    }
     var page = await ctx.newPage();
     await page.route('https://api.github.com/**', async function (route) {
       if (S.down) return route.abort('internetdisconnected');

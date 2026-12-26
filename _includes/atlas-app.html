@@ -6631,7 +6631,7 @@ page, so its styles keep the base they were made on).
       }
       if (!e.data || !e.data.kept || e.data.kept === offName) return;
       var was = offName; offName = e.data.kept;
-      if (was || !offHeld) { offAsked = {}; offFirst(); }   // the first visit, or another worker or layout took over (the page's files kept in its cache too)
+      if (was || !offHeld) { offAsked = {}; offFirst(); offPage(); }   // the first visit, or another worker or layout took over (the page's files kept in its cache too)
       offCheck(); offSoon();
     });
     w.addEventListener('controllerchange', offAsk);
@@ -6643,6 +6643,19 @@ page, so its styles keep the base they were made on).
     if (offline()) return;
     [location.pathname, '{{ include.index | relative_url }}'].forEach(function (u) { offAsked[u] = 1; netFetch(u, { cache: 'no-cache' }).catch(function () {}); });
     if (editor) offCode();   // loaded before the worker: its code kept now (while it loads, its onload does it)
+  }
+  function offPage() {   // the page's stylesheets, scripts and the fonts they name, fetched before the worker took over (the first
+    // visit): else offline they come only from the browser's cache, gone 10 minutes after the server sent them
+    // (max-age=600), and with the style file the Edit tab, the editor and the reader's own maps
+    if (offline()) return;
+    var own1 = {};
+    (performance.getEntriesByType ? performance.getEntriesByType('resource') : []).forEach(function (e) { if (/^(link|script|css)$/.test(e.initiatorType)) own1[e.name] = 1; });
+    Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"][href], script[src]'), function (e) { own1[e.href || e.src] = 1; });
+    Object.keys(own1).forEach(function (u) {
+      var a; try { a = new URL(u, location.href); } catch (x) { return; }
+      if (a.origin !== location.origin || offAsked[a.href]) return;
+      offAsked[a.href] = 1; netFetch(a.href, { priority: 'low' }).then(function (r) { return r.ok && r.blob(); }).catch(function () { delete offAsked[a.href]; });
+    });
   }
   function offAsk() { var w = offWorker(), c = w && w.controller; if (c) c.postMessage('kept?'); }
   function offRefresh() {   // the paths the worker keeps now, whatever the connection (Keep for offline's items)
