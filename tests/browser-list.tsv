@@ -181,6 +181,7 @@ live-yed.js	4	-	LIVE=1
 loading-order.js	manual	-	its own job in Compare renderers
 make-check-files-lines.js	5	-	{out} --data={data}
 make-check-files.js	6	-	{out}
+manga-seams.js	1	-	
 map-address.js	7	2	
 map-choices.js	8	-	--data={data}
 map-full-height.js	9	-	

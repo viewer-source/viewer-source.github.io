@@ -49,7 +49,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
       await openSet(); await page.selectOption('#m2-set-theme', th); await settle(page, 200);
       var r = await page.evaluate(function () {
         var s = document.getElementById('m2-setwin'); s.scrollTop = 1e5;
-        var R = function (q) { var e = document.querySelector(q); if (!e || !e.offsetParent) return null; return { b: e.getBoundingClientRect().bottom, sh: getComputedStyle(e).boxShadow }; };
+        var R = function (q) { var e = document.querySelector(q); if (!e || !e.offsetParent) return null; return { b: e.getBoundingClientRect().bottom, sh: getComputedStyle(e).boxShadow + ' ' + getComputedStyle(e, '::after').boxShadow }; };   // a frame drawn over the contents (Manga's ::after) counted too
         var list = document.getElementById('m2-list');
         return { win: innerHeight, foot: document.querySelector('.m2').classList.contains('m2-to-foot'), nav: R('.m2-nav'), set: R('#m2-setwin'), view: R('#m2-view'), long: s.scrollHeight > s.clientHeight, listFoot: parseFloat(list.style.maxHeight) || 0 };
       });
