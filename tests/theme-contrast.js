@@ -1,12 +1,12 @@
 // Signs on their squares, per theme (notes/themes.md, Signs by name): every small button in Settings and the Edit
 // window, on an SBGN-ML and a CellDesigner map, is hovered, and the pressed ones read at rest; its sign against the
 // square or panel under it must reach 3:1. Written for Dark, where signs written as greys for a white panel vanished.
-//   node tests/theme-contrast.js [base address] [--themes=dark,default]
+//   node tests/theme-contrast.js [base address] [--themes=dark-flat,default]
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright');
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
-var themes = ((process.argv.find(function (a) { return /^--themes=/.test(a); }) || '--themes=dark,default').split('=')[1]).split(',');
+var themes = ((process.argv.find(function (a) { return /^--themes=/.test(a); }) || '--themes=dark-flat,default').split('=')[1]).split(',');
 var MAPS = ['sbgn-glycolysis-orthogonal', 'glycolysis'];   // an SBGN-ML and a CellDesigner map of the demo
 function lum(c) { var m = c.match(/[\d.]+/g).map(Number), f = function (v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(m[0]) + .7152 * f(m[1]) + .0722 * f(m[2]); }
 function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }

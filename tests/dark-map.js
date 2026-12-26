@@ -38,7 +38,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     var ed = fs.readFileSync(path.join(here, 'editor', 'editor.js'), 'utf8');
     await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); });
   }
-  await page.addInitScript(function () { if (!sessionStorage.getItem('dk-set')) { localStorage.setItem('atlas-theme', 'dark'); sessionStorage.setItem('dk-set', '1'); } });
+  await page.addInitScript(function () { if (!sessionStorage.getItem('dk-set')) { localStorage.setItem('atlas-theme', 'dark-flat'); sessionStorage.setItem('dk-set', '1'); } });
   var bg = function (sel) { return page.$eval(sel, function (e) { return getComputedStyle(e).backgroundColor; }); };
   var pic = function () {   // the picture shown: its address and its SVG's text
     return page.evaluate(function () {
@@ -51,7 +51,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
 
   console.log('-- a CellDesigner map, viewed');
   await OM.byAddress(page, base, CD); await settle(page, 3000);
-  ok('the map window the dark ground', (await bg('#m2-view')) === GROUND, await bg('#m2-view'));
+  ok('the map window Dark flat\'s #232528 (Cast iron\'s)', (await bg('#m2-view')) === 'rgb(35, 37, 40)', await bg('#m2-view'));
   var p = await pic();
   ok('the picture from a blob, with the dark rules in its own style', /^blob:/.test(p.src) && /<style[^>]*>\[data-dkf/.test(p.text));
   await parse(p.text);
@@ -155,7 +155,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i.src && !/^blob:/.test(i.src); }, null, { timeout: 15000 }).catch(function () {});
   p = await pic();
   ok('the map window white, the picture the file itself', (await bg('#m2-view')) === 'rgb(255, 255, 255)' && !/^blob:/.test(p.src) && p.text.indexOf('data-dk') < 0, p.src.slice(0, 60));
-  await page.selectOption('#m2-set-theme', 'dark'); await settle(page, 2500);
+  await page.selectOption('#m2-set-theme', 'dark-flat'); await settle(page, 2500);
   p = await pic();
   ok('Dark again: the picture marked again', /^blob:/.test(p.src) && p.text.indexOf('data-dkf') >= 0);
 
@@ -204,7 +204,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   if (!(await page.$eval('#m2-set-theme', function (x) { return !!x.offsetParent; }))) { await page.click('.m2-ri[data-win="set"]'); await settle(page, 600); }
   await page.selectOption('#m2-set-theme', 'white'); await settle(page, 2500);
   var a2 = await shownAs();
-  await page.selectOption('#m2-set-theme', 'dark'); await settle(page, 2500);
+  await page.selectOption('#m2-set-theme', 'dark-flat'); await settle(page, 2500);
   var a3 = await shownAs();
   ok('a map of this browser, out of editing: dark, then as its file, then dark again', a1 === 'dark' && a2 === 'plain' && a3 === 'dark', [a1, a2, a3].join(' '));
 
@@ -212,7 +212,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, SB); await settle(page, 3000);
   var box = function () { return page.evaluate(function () { var r = document.getElementById('m2-img').getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); }); };
   var at = [await box()];
-  for (var th of ['white', 'dark', 'fog', 'dark']) { await page.selectOption('#m2-set-theme', th); await settle(page, 2500); at.push(await box()); }
+  for (var th of ['white', 'dark-flat', 'fog', 'dark-flat']) { await page.selectOption('#m2-set-theme', th); await settle(page, 2500); at.push(await box()); }
   ok('the same size and place in Dark, Default, Dark, Fog and Dark', at.every(function (x) { return x === at[0]; }), at.join(' | '));
 
   console.log('-- what counts as a unit');

@@ -90,7 +90,7 @@ function viewerHunks() {
   await s.ctx.close();
 
   // the other themes: the frame colour, as before
-  var others = ['', 'dark', 'washi', 'linen-blue'];
+  var others = ['', 'washi', 'linen-blue'];
   for (var t = 0; t < others.length; t++) {
     s = await open(others[t]);
     for (var j = 0; j < PAIRS.length; j++) {
