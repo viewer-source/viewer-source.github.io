@@ -51,6 +51,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   var openSet = async function () { if (!(await page.$eval('#m2-set-theme', function (x) { return !!x.offsetParent; }))) { await page.click('.m2-ri[data-win="set"]'); await idle(page, 600); } };
   var bg = function (sel) { return page.$eval(sel, function (e) { return getComputedStyle(e).backgroundColor; }); };
   var theme = function () { return page.evaluate(function () { return document.documentElement.getAttribute('data-theme'); }); };
+  var tipBg = function () { return page.evaluate(function () { var t = document.getElementById('m2-tip'); if (!t) { t = document.createElement('div'); t.id = 'm2-tip'; document.body.appendChild(t); } return getComputedStyle(t).backgroundColor; }); };
   var chosenBg = function () { return page.evaluate(function () { var e = document.querySelector('.m2-item.m2-on'); return e && getComputedStyle(e).backgroundColor; }); };
   var svg = async function () {   // the SVG download is offered for a site map only (a map added from a file has none): read on SVGMAP, then back to MAP
     await OM.byAddress(page, base, SVGMAP); await idle(page, 2500);
@@ -81,6 +82,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   var __fontsWhite = await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); });
   ok('White and blue chosen: no theme on the page, no key kept', (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   ok('White and blue: the chosen map in the accent blue', (await chosenBg()) === BLUE, await chosenBg());
+  ok('White and blue: the hover window dark grey #555, as Fog and Linen', (await tipBg()) === 'rgb(85, 85, 85)', await tipBg());
   ok('White and blue: the list\'s column the page\'s own white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0, await bg('.m2-nav'));
   var svgD = await svg();
 
@@ -152,6 +154,8 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   console.log('-- Manga');
   await page.selectOption('#m2-set-theme', 'manga'); await idle(page, 400);
   ok('Manga: the chosen map dark grey #4a4a4a, as Manga light had it', (await theme()) === 'manga' && (await chosenBg()) === 'rgb(74, 74, 74)', await chosenBg());
+  ok('Manga: the hover window the chosen map\'s grey', (await tipBg()) === 'rgb(74, 74, 74)', await tipBg());
+  ok('Manga: Map size\'s empty part the warm line grey #c9c6bd', (await page.$eval('#m2-set-size', function (e) { return getComputedStyle(e).getPropertyValue('--m2-track').trim(); })) === '#c9c6bd');
   await page.selectOption('#m2-set-theme', 'linen-blue'); await idle(page, 300);
 
   console.log('-- reload, undo, redo');
