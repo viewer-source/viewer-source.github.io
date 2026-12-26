@@ -39,7 +39,7 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
     var v = document.getElementById('m2-view').getBoundingClientRect(), w = document.getElementById('m2-textwin').getBoundingClientRect(), x = document.getElementById('m2-text'), cs = getComputedStyle(x), xw = x.getBoundingClientRect().width * (x.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) / x.clientWidth;
     return { vl: v.left, vr: v.right, vt: v.top, vb: v.bottom, wl: w.left, wr: w.right, wt: w.top, wb: w.bottom, tw: xw, bg: getComputedStyle(document.getElementById('m2-textwin')).backgroundColor };
   });
-  ok('the window covers the map window\'s height, down to the browser window\'s bottom', Math.abs(g.wt - g.vt) < 2 && Math.abs(g.wb - Math.min(g.vb, 900)) < 2, JSON.stringify(g));
+  ok('the window covers the map window\'s height, 8 px above the browser window\'s bottom', Math.abs(g.wt - g.vt) < 2 && Math.abs(g.wb - Math.min(g.vb, 900 - 8)) < 2, JSON.stringify(g));
   ok('the window inside the browser window, reaching past the map window\'s left side', g.wl < g.vl && g.wl >= 7 && g.wr <= 1400 - 7, JSON.stringify(g));
   ok('the icons stay free of it', await page.evaluate(function () { var w = document.getElementById('m2-textwin').getBoundingClientRect().left; return [].every.call(document.querySelectorAll('#m2-rail .m2-ri'), function (b) { return !b.offsetParent || b.getBoundingClientRect().right <= w; }); }));
   ok('nothing greyed behind it', g.bg === 'rgba(0, 0, 0, 0)' || g.bg === 'transparent', g.bg);

@@ -820,6 +820,7 @@ page, so its styles keep the base they were made on).
   #m2-textwin .m2-tw-body { overflow-y: auto; overscroll-behavior: contain; min-height: 0; flex: 1 1 auto; padding: 0 28px 24px; }
   #m2-textwin .m2-info-close { position: absolute; top: 14px; right: 14px; padding: 4px; }
   #m2-textwin #m2-title { margin: 20px 28px 0 0; padding: 0; }
+  #m2-textwin #m2-mapid { padding: 0; }
   #m2-textwin #m2-text { padding: 0; }
   .m2:not(.m2-text-win) #m2-rail .m2-ri[data-win="text"] { display: none; }
   #m2-legend .m2-info-head { padding: 12px 16px 0; margin: 0; }
@@ -1046,8 +1047,6 @@ page, so its styles keep the base they were made on).
   @media (min-width: 941px) { .m2-main > :is(#m2-title, #m2-mapid, #m2-text) { box-sizing: border-box; width: var(--m2-text-w, auto); margin-left: var(--m2-text-x, 0px); } }   /* the map's name, ID and description: one width and place on the page, the map column's with both panels at their usual widths, centred (textWidth), whatever the panels do */
   #m2-mapid { margin: 4px 0 0; font-size: 13px; color: var(--m2-muted); }   /* a map's short ID (map_ids: yes), under its title */
   #m2-mapid b { font-weight: 500; color: var(--m2-text-soft); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
-  #m2-mapid button { margin: 0 0 0 6px; padding: 0 6px; height: 20px; font: inherit; font-size: 12px; color: var(--m2-text-soft); background: none; border: 1px solid var(--m2-frame); border-radius: 4px; cursor: pointer; }
-  #m2-mapid button:hover { background: var(--m2-soft); }   /* the panels' light grey square, edge and text unchanged */
   /* the view spans the middle column. Its height reaches down to the download row, which stays in sight
      (set in the script), and its lower edge
      can be dragged down to the whole window without the header, by the separator under it where a style turns it on */
@@ -4345,7 +4344,7 @@ page, so its styles keep the base they were made on).
   // more than 16 px past its sides (the icons stay free); where the browser window's edge leaves no room, narrower
   var twLess = 0;
   function bigRect() {   // [left, top, width, height] in the page's zoomed units
-    var r = view.getBoundingClientRect(), k = pz(), right = r.right, less = twLessNow(), h = Math.max(200, Math.min(r.height, winH() - r.top));   // to the browser window's bottom where the map window reaches it: no strip of map under it
+    var r = view.getBoundingClientRect(), k = pz(), right = r.right, less = twLessNow(), h = Math.max(200, Math.min(r.height, winH() - r.top - 8));   // 8 px above the browser window's bottom where the map window reaches it
     var tw = twFixed();
     if (tw) {   // side by side: the width and place the text has below the map (textWidth), so a panel opened, shut or dragged changes nothing
       var w0 = (tw[0] + 58 - less) * k, l0 = tw[1] * k + (tw[0] * k - w0) / 2;
@@ -6215,7 +6214,7 @@ page, so its styles keep the base they were made on).
     fillMenu(dl, document.getElementById('m2-extwin'), 'ext');
     railFill();
   }
-  // a map's short ID under its title (map_ids: yes; every map shown has one), with a button copying it;
+  // a map's short ID under its title (map_ids: yes; every map shown has one), lined up with it by each style's CSS;
   // an ID no map of the site has said there
   function idLine(m) {
     var p = document.getElementById('m2-mapid'), a = idAsked && idAsked.at === m.id ? idAsked : null;
@@ -6223,19 +6222,12 @@ page, so its styles keep the base they were made on).
     var nm = nameMiss && nameMiss.at === m.id ? nameMiss.name : null, fmiss = folderMiss && folderMiss.at === m.id ? folderMiss.name : null;
     var gn = goneAsked && goneAsked.at === m.id ? goneAsked : null;
     if (!MAP_IDS && !nm && !fmiss) return;
-    var tc = getComputedStyle(document.getElementById('m2-title')); p.style.paddingLeft = tc.paddingLeft; p.style.paddingRight = tc.paddingRight;   // under the title's first letter, whatever padding the style gives it
     if (fmiss !== null) { p.textContent = fmiss ? 'No folder named ' + fmiss + '.' : 'No folder named.'; p.hidden = false; return; }
     if (gn) { p.textContent = 'Map ' + gn.id + ' was deleted' + (gn.date ? ' on ' + dayWords(gn.date) : '') + '.'; p.hidden = false; return; }   // a map deleted forever: said as gone, signed in or out, never as an ID mistyped
     if (nm) { var nmd = nm; try { nmd = decodeURIComponent(nm); } catch (er) {} p.textContent = 'No map named ' + nmd + '.'; p.hidden = false; return; }
     if (a && !a.found) { p.textContent = a.ver ? 'No version ' + a.ver + ' of ID ' + a.id + ': an ID has no versions.' : (editor && editor.hasToken() ? 'No map with ID ' : 'No public map with ID ') + a.id + '.'; p.hidden = false; return; }
     if (!m.mapId) return;
-    p.appendChild(document.createTextNode('ID ')); p.appendChild(el('b', null, m.mapId));
-    var b = p.appendChild(el('button', null, 'Copy'));
-    b.type = 'button'; b.title = 'Copy ' + m.mapId;
-    b.addEventListener('click', function () {
-      var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(m.mapId).then(done, function () {}); 
-    });
+    p.appendChild(document.createTextNode('ID ')); p.appendChild(el('b', null, m.mapId));   // copied by selecting it
     p.hidden = false;
   }
   function put(m, keep) {

@@ -3,7 +3,7 @@
 // tests/publish.js plays it.
 //   1. Move to website writes map-id (eight characters of Crockford's base32, small letters, a letter first) into the map's page beside
 //      public: and published: (a page's map-id-trial line dropped), no version lines.
-//   2. The owner opens it: its address is #<ID> alone (book Map identity, The address is the ID alone), the line under its title: ID <ID>, with Copy.
+//   2. The owner opens it: its address is #<ID> alone (book Map identity, The address is the ID alone), the line under its title: ID <ID>.
 //   3. A map an earlier viewer published at a commit, its page with version lines: the ID alone under the title and in
 //      its address, kept through a move to GitHub and back, and through undo and redo.
 //   5. Another map's first move: an ID of its own; undone, the ID stays (an address given is never given up).
@@ -135,13 +135,13 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   await load(page);
   await (await row(page, ID)).click(); await idle(page, 1500);
   ok('2. the address is the ID alone', (await hash(page)) === '#' + MID, await hash(page));
-  ok('2. the line under the title', (await under(page)) === 'ID ' + MID + 'Copy', await under(page));
+  ok('2. the line under the title', (await under(page)) === 'ID ' + MID, await under(page));
   // 3. a map an earlier viewer published at a commit, with version lines
   var P2 = head(), VS = '1 2026-11-20 aaaaaaa, 2 2026-11-21 bbbbbbb, 3 2026-11-22 ' + P2.slice(0, 7), vers = function () { return bare('map-id') === MID && bare('map-id-version') === '3' && bare('map-id-versions') === VS; };
   D.files['maps/' + ID + '.md'] = D.files['maps/' + ID + '.md'].replace(/^published: .*$/m, 'published: "' + P2 + '"\nmap-id-version: 3\nmap-id-versions: "' + VS + '"'); commit('Published at a commit');
   await load(page);
   await (await row(page, ID)).click(); await idle(page, 1500);
-  ok('3. no version under the title', (await under(page)) === 'ID ' + MID + 'Copy', await under(page));
+  ok('3. no version under the title', (await under(page)) === 'ID ' + MID, await under(page));
   ok('3. nor in its address', (await hash(page)) === '#' + MID, await hash(page));
   dialogs = [];
   await pick(page, ID, 'Move to website'); await settle(page);
@@ -161,7 +161,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   // 9. a map shown without Publish: its ID alone, kept by its first move to the website
   await load(page);
   await (await row(page, ID3)).click(); await idle(page, 1500);
-  ok('9. the owner\'s view: the ID alone under the title', (await under(page)) === 'ID ' + SID + 'Copy', await under(page));
+  ok('9. the owner\'s view: the ID alone under the title', (await under(page)) === 'ID ' + SID, await under(page));
   ok('9. its address the ID alone', (await hash(page)) === '#' + SID, await hash(page));
   await pick(page, ID3, 'Move to website'); await settle(page);
   ok('9. its first move to the website keeps the ID, no version', bare('map-id', ID3) === SID && bare('published', ID3) === 'live' && bare('map-id-version', ID3) === null, D.files['maps/' + ID3 + '.md']);
@@ -178,7 +178,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   await load(page, MID);
   ok('6. #<ID> opens it', (await on(page)) === pn, await on(page));
   ok('6. the address rewritten to the ID alone', (await hash(page)) === '#' + MID, await hash(page));
-  ok('6. the line under the title', (await under(page)) === 'ID ' + MID + 'Copy', await under(page));
+  ok('6. the line under the title', (await under(page)) === 'ID ' + MID, await under(page));
   await load(page, MID.toUpperCase());
   ok('6. capitals open it too', (await on(page)) === pn && (await hash(page)) === '#' + MID, (await on(page)) + ' ' + (await hash(page)));
   await load(page, MID + '/any-words');
@@ -204,7 +204,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   extra = [Object.assign({}, tpl, { id: 'shown-test', stem: 'shown-test', title: 'Shown map', topic: 'Shown map', group: 'Publish test', tag: 'public', editPath: '', mapId: SID })];
   await load(page, SID);
   ok('9. a visitor: #<ID> opens it, the address the ID alone', (await on(page)) === 'shown-test' && (await hash(page)) === '#' + SID, (await on(page)) + ' ' + (await hash(page)));
-  ok('9. a visitor: the ID alone under the title', (await under(page)) === 'ID ' + SID + 'Copy', await under(page));
+  ok('9. a visitor: the ID alone under the title', (await under(page)) === 'ID ' + SID, await under(page));
   extra = [];
 
   ok('no script error', !errs.length, errs.join(' | '));

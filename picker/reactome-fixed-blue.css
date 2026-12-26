@@ -13,6 +13,7 @@ html .m2-nav, html .m2-info:not(.m2-over) { background: #fff; }
 html #m2-title { background: #fff; padding: 8px 10px 0; border: 1px solid #58c3e5; border-bottom: 0; border-radius: 4px 4px 0 0; }
 html #m2-text { background: #fff; padding: 0 10px 8px; border: 1px solid #58c3e5; border-top: 0; border-bottom: 0; border-radius: 0; }
 html #m2-title:empty { padding-bottom: 0; }
+html #m2-mapid { background: #fff; margin: 0; padding: 4px 10px 0; border: 1px solid #58c3e5; border-top: 0; border-bottom: 0; }   /* between the title's and the text's boxes, one box with them */
 /* 2 px lower: at 7.1 px under the buttons, 0.7 px above the window's bottom edge, its top line showed there as a
    thin white line; 9.1 px under them, out of sight until the map is made smaller */
 @media (min-width: 941px) { html #m2-title { margin-top: 2px; } }
