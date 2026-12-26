@@ -76,7 +76,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, then Fog, Linen, Washi paper fibers, Manga, Cast iron, Dark', opts.join() === 'White and blue (default),Fog,Linen,Washi paper fibers,Manga,Cast iron,Dark', opts.join());
+  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, then Fog, Linen, Washi paper fibers, Manga, Cast iron, Dark, Automatic', opts.join() === 'White and blue (default),Fog,Linen,Washi paper fibers,Manga,Cast iron,Dark,Automatic', opts.join());
   ok('White and blue by default: chosen with nothing kept, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white' && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
   var __fontsWhite = await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); });
