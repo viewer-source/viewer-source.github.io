@@ -11,7 +11,7 @@ var engine = require('playwright')[process.env.BROWSER || 'chromium'], path = re
 var NOISE = require('./lib/noise.js');
 var URL0 = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/#test-glycolysis-sbgn';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
-var THEMES = ['white', 'grey', 'fog', 'linen-blue', 'washi', 'manga', 'cast-iron', 'dark-flat'];
+var THEMES = ['white', 'fog', 'linen-blue', 'washi', 'manga', 'cast-iron', 'dark-flat'];
 function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer changed since HEAD
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];
   d.split(/\n(?=@@ )/).slice(1).forEach(function (h) {

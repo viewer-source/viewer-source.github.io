@@ -76,7 +76,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, White and grey second, then Fog, Linen, Washi paper fibers, Manga, Cast iron, Dark', opts.join() === 'White and blue (default),White and grey,Fog,Linen,Washi paper fibers,Manga,Cast iron,Dark', opts.join());
+  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, then Fog, Linen, Washi paper fibers, Manga, Cast iron, Dark', opts.join() === 'White and blue (default),Fog,Linen,Washi paper fibers,Manga,Cast iron,Dark', opts.join());
   ok('White and blue by default: chosen with nothing kept, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white' && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
   var __fontsWhite = await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); });
@@ -106,13 +106,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   var svgL = await svg();
   ok('Download SVG the same file in both themes', svgD && svgL && svgD === svgL, svgD ? svgD.length + ' and ' + (svgL || '').length + ' characters' : 'no download');
 
-  console.log('-- Grey');
-  await openSet(); await page.selectOption('#m2-set-theme', 'grey'); await idle(page, 400);
-  ok('Grey: the chosen map in grey #71777c', (await theme()) === 'grey' && (await chosenBg()) === GREY, await chosenBg());
-  ok('Grey: the panels white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0 && ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-info')) >= 0, await bg('.m2-nav'));
-  var blG = await blues();
-  ok('Grey: no accent blue left outside the map', blG.length === 0, blG.slice(0, 5).join(' '));
-
+  await openSet();
   console.log('-- Linen and blue');
   await page.selectOption('#m2-set-theme', 'linen-blue'); await idle(page, 400);
   ok('Linen and blue: the chosen map blue, the panels and the top bar linen, the map window white', (await theme()) === 'linen-blue' && (await chosenBg()) === BLUE && (await bg('.m2-nav')) === LINEN && (await bg('.wrapper-masthead')) === LINEN && (await bg('#m2-view')) === WHITE, await chosenBg() + ' ' + await bg('.m2-nav'));
@@ -177,6 +171,8 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Linen and grey, no longer offered: Linen and blue', (await theme()) === 'linen-blue' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'linen-blue');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'dark'); }); await page.reload({ waitUntil: 'load' }); await settle();
   ok('Dark (experimental), no longer offered: Dark flat', (await theme()) === 'dark-flat' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'dark-flat');
+  await page.evaluate(function () { localStorage.setItem('atlas-theme', 'grey'); }); await page.reload({ waitUntil: 'load' }); await settle();
+  ok('White and grey, no longer offered: White and blue, no key kept', (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null && (await chosenBg()) === BLUE, await chosenBg());
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'manga-light'); }); await page.reload({ waitUntil: 'load' }); await settle();
   ok('Manga light, no longer offered: Manga', (await theme()) === 'manga' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'manga');
   console.log('-- Edit window in Linen');
