@@ -18,7 +18,8 @@ page, so its styles keep the base they were made on).
   // The page's pending work, counted so a browser test can wait for it in place of a fixed time: window.m2Idle(ms)
   // resolves true once, for two checks in a row, nothing is pending and no timer is due before ms have passed (one due
   // later is work the fixed wait did not cover either), false when ms pass first. Pending: an animation frame, an idle
-  // callback, a fetch until its body is read, an XMLHttpRequest, a message posted to a worker until it answers, a
+  // callback, a fetch until its body is read, an XMLHttpRequest, a Web Lock until granted, an IndexedDB open or
+  // transaction until it ends, a message posted to a worker until it answers, a
   // script, stylesheet or picture still loading, a finite animation, a navigation begun. Installed before the page's
   // other scripts so their timers are counted; each call still goes to the browser's own function.
   (function () {
@@ -51,6 +52,28 @@ page, so its styles keep the base they were made on).
         try { x.m2Key = k; pend[k] = 0; return XS.apply(x, arguments); } catch (e) { del(k); x.m2Key = null; throw e; }
       };
     }
+    var once = function (k) { return function () { del(k); }; };
+    var LK = W.navigator && navigator.locks, LR = LK && LK.request;
+    if (LR) LK.request = function () {   // counted until granted, not while held (a lock can be held as long as a map is edited)
+      var a = Array.prototype.slice.call(arguments), i = a.length - 1, f = a[i], k = 'l' + (++seq);
+      if (typeof f !== 'function') return LR.apply(this, a);
+      pend[k] = 0; a[i] = function () { del(k); return f.apply(this, arguments); };
+      var p = LR.apply(this, a); p.then(once(k), once(k)); return p;
+    };
+    var IF = W.IDBFactory && IDBFactory.prototype, ID = W.IDBDatabase && IDBDatabase.prototype;
+    if (IF && IF.open) ['open', 'deleteDatabase'].forEach(function (n) {   // until it opens, fails or is blocked
+      var f = IF[n]; if (!f) return;
+      IF[n] = function () {
+        var r = f.apply(this, arguments), k = 'd' + (++seq), end = once(k);
+        pend[k] = 0; ['success', 'error', 'blocked'].forEach(function (e) { r.addEventListener(e, end); });
+        return r;
+      };
+    });
+    if (ID && ID.transaction) { var IT = ID.transaction; ID.transaction = function () {   // until it completes or aborts
+      var t = IT.apply(this, arguments), k = 'd' + (++seq), end = once(k);
+      pend[k] = 0; ['complete', 'abort', 'error'].forEach(function (e) { t.addEventListener(e, end); });
+      return t;
+    }; }
     var WP = W.Worker && Worker.prototype.postMessage;
     if (WP) Worker.prototype.postMessage = function () {   // counted until the worker's next message or error
       var w = this, k = 'w' + (++seq), end = function () { del(k); w.removeEventListener('message', end); w.removeEventListener('error', end); };
