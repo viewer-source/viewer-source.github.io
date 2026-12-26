@@ -37372,11 +37372,15 @@
     }
     return out;
   }
-  function spoke(C, u, E, at2) {
-    var e = (E[0] - C[0]) * u[0] + (E[1] - C[1]) * u[1], s = (at2[0] - C[0]) * u[0] + (at2[1] - C[1]) * u[1];
-    var px2 = 60 / (V.z * V.pz()), lo = Math.max(Math.min(e, s) - px2, 0), hi = Math.max(e, s) + px2;
+  function spoke(C, u, E, at2, half2) {
+    var e = (E[0] - C[0]) * u[0] + (E[1] - C[1]) * u[1], s = (at2[0] - C[0]) * u[0] + (at2[1] - C[1]) * u[1], k = 1 / (V.z * V.pz()), h = half2 || 0;
+    var lo = Math.max(Math.min(e, s) - 50 * k - (s < e ? h : 0), 0), hi = Math.max(e, s) + 20 * k + (s > e ? h : 0);
     var A = [C[0] + u[0] * lo, C[1] + u[1] * lo], B = [C[0] + u[0] * hi, C[1] + u[1] * hi];
     return s >= e ? [A, B] : [B, A];
+  }
+  function halfAlong(i, u) {
+    var b = boxOf(i);
+    return Math.abs(u[0]) * b[2] / 2 + Math.abs(u[1]) * b[3] / 2;
   }
   function ringRadial(d) {
     if (d.n == null || !railed1 || railed1.i !== d.n || railed1.k !== snapAt) return;
@@ -37420,7 +37424,7 @@
     d.dx = Math.round((to[0] - b[0] - b[2] / 2) * 100) / 100;
     d.dy = Math.round((to[1] - b[1] - b[3] / 2) * 100) / 100;
     d.guides = [[best.o.E, to]];
-    d.lines = [spoke(best.o.C, best.u, best.o.E, to)];
+    d.lines = [spoke(best.o.C, best.u, best.o.E, to, halfAlong(i, best.u))];
     d.marks = [];
     d.ext = [];
     d.crosses = [];
@@ -37514,7 +37518,7 @@
       to = cx ? cx.Q : gp ? gp.at : bst.q;
       keepAx = cx && cx.ax;
       if (bst) {
-        lines2.push(spoke(bst.o.C, bst.u, bst.o.E, to));
+        lines2.push(spoke(bst.o.C, bst.u, bst.o.E, to, d.n != null ? halfAlong(d.n, bst.u) : 0));
         guides.push([bst.o.E, to]);
       }
     }
@@ -37897,7 +37901,7 @@
       if (E && lu > 1e-6) {
         u = [u[0] / lu, u[1] / lu];
         d.guides = [[E, to]];
-        d.lines = [spoke([c.x, c.y], u, E, to)];
+        d.lines = [spoke([c.x, c.y], u, E, to, halfAlong(d.n, u))];
       }
     } else if (d.gx || d.gy) {
       var hit2 = null, both = d.gx && d.gy, nb = both ? ringNbs()[d.n] || [] : [], ix = both ? idx() : null;
