@@ -41,7 +41,7 @@ var page0 = function (title, order, extra) { return '---\ntitle: "' + title + '"
   };
   var c1 = start(), head = function () { return D.commits[D.commits.length - 1]; };
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
-  var extra = P.map(function (p, i) { return Object.assign({}, tpl, { id: p, stem: p, title: N[i], topic: N[i], group: 'Order test', tag: 'public', published: true, publicAt: c1, editPath: '', order: i + 1 }); });
+  var extra = P.map(function (p, i) { return Object.assign({}, tpl, { id: p, stem: p, mapId: undefined, title: N[i], topic: N[i], group: 'Order test', tag: 'public', published: true, publicAt: c1, editPath: '', order: i + 1 }); });
   var mk = async function () {
     var ctx = await b.newContext({ viewport: { width: 1500, height: 900 } }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
