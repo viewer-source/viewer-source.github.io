@@ -7251,10 +7251,15 @@ page, so its styles keep the base they were made on).
     }
     // the record kept for map m: its own, or for a published map's public version (a build entry, publicAt) the record
     // of the map it is published from (pub: its public name), which a reload opens first, before the owner's maps are read
+    // A public version shares its ID with the owner's map (listed under the ID alone while the owner's maps are not read),
+    // so a record under that ID is the owner's map's: taken only through pub, matched to the public name (pnOf in Website
+    // and GitHub, else the build entry's file name), never the list key
     function keptKey(all, m) {
-      if (all[m.id]) return m.id;
-      if (!m.publicAt || m.priv) return null;
-      for (var id in all) if (all[id] && all[id].pub === m.id) return id;
+      var pv = m.publicAt && !m.priv;
+      if (all[m.id] && !pv) return m.id;
+      if (!pv) return null;
+      var pn = pnOf[m.id] || m.stem || m.id;
+      for (var id in all) if (all[id] && all[id].pub === pn) return id;
       return null;
     }
     function fromStore(m, k, draft) {   // after a reload: the saved drawing again, decoded before it is shown
