@@ -18757,7 +18757,7 @@
     return !!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]');
   }
   function groupMaps(name2, gh2) {
-    var editing2 = V.grid.classList.contains("m2-editing") && V.chosen, q = (document.getElementById("m2-search") || {}).value;
+    var q = (document.getElementById("m2-search") || {}).value;
     var seen2 = q ? Array.prototype.map.call(document.querySelectorAll("#m2-list .m2-map:not(.m2-binned)"), function(b) {
       return b.dataset.id;
     }) : null;
@@ -18771,11 +18771,11 @@
     }).map(function(m) {
       return siteWork(m) ? webOk(m) : m;
     }).filter(function(m) {
-      return m && canDelete(m, gh2) && !(editing2 && V.chosen.id === m.id);
+      return m && canDelete(m, gh2);
     });
   }
   function deleteGroupU(name2, ms) {
-    var gs = mineGroups(), shut = Object.assign({}, V.closed), ks = ms.map(listKey), gsWas = ghGsBefore(), webWas = gsWas ? ghWebList().slice() : null;
+    var gs = mineGroups(), shut = Object.assign({}, V.closed), ks = ms.map(listKey), ed = ms.length ? edited(ks) : null, gsWas = ghGsBefore(), webWas = gsWas ? ghWebList().slice() : null;
     var ghGo = function() {
       if (gsWas) ghGsSet(ghGsMerge(gsWas, ghGsNow()).filter(function(g) {
         return !gIn(g, name2) || inGroup(g, true).length;
@@ -18804,7 +18804,9 @@
       warn("Folder not deleted: it holds maps the list does not show.");
       return Promise.resolve();
     }
-    var fwd = Promise.resolve(ms.length ? binMany(ms) : null).then(function() {
+    var fwd = (ed ? keptFlush(ed) : Promise.resolve()).then(function() {
+      return ms.length ? binMany(ms) : null;
+    }).then(function() {
       empty(ms.length);
       ghGo();
       if (plBack) V.refreshMine();

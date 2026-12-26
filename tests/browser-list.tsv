@@ -88,6 +88,7 @@ curved-bends-live.js	7	-	--data={data}
 dark-map.js	8	-	
 delete-editing.js	9	-	
 delete-escape.js	10	-	--data={data}
+delete-folder-editing.js	2	-	
 delete-group.js	1	-	
 delete-next.js	2	-	
 deleted-key.js	3	-	

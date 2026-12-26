@@ -3983,15 +3983,15 @@ import Places from '../../places.js';
     function inSightGroup(name, all) { return inGroup(name, all).filter(function (m) { return !V.inSight || V.inSight(m); }); }   // the heading's tab only: a Website heading never reaches the GitHub tab's working maps
     function webTab() { return !!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]'); }
     function groupMaps(name, gh) {
-      var editing = V.grid.classList.contains('m2-editing') && V.chosen, q = (document.getElementById('m2-search') || {}).value;
+      var q = (document.getElementById('m2-search') || {}).value;
       var seen = q ? Array.prototype.map.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)'), function (b) { return b.dataset.id; }) : null;
       var rows = webTab() ? V.listRows().filter(function (r) { return gIn(r[1], name); }).map(function (r) { return V.byId[r[0]]; }).filter(Boolean) : inSightGroup(name, true);   // the Website tab's rows are the public versions, not among V.maps
       return rows.filter(function (m) { return !seen || seen.indexOf(m.id) >= 0; })
         .map(function (m) { return siteWork(m) ? webOk(m) : m; })   // a Website row: its working map, as Delete map on the row (webDelete)
-        .filter(function (m) { return m && canDelete(m, gh) && !(editing && V.chosen.id === m.id); });   // the groups inside it too
+        .filter(function (m) { return m && canDelete(m, gh); });   // the groups inside it too; the map being edited among them (editing ends first, as Delete map: deleteGroupU)
     }
     function deleteGroupU(name, ms) {   // its maps and those of the groups inside it into Deleted; the reader's groups among them go once nothing is left in them (a map refused stays, with its group)
-      var gs = mineGroups(), shut = Object.assign({}, V.closed), ks = ms.map(listKey), gsWas = ghGsBefore(), webWas = gsWas ? ghWebList().slice() : null;   // gsWas: the GitHub tab's groups, the deleted one and those inside it among them; webWas: the Website tab's kept
+      var gs = mineGroups(), shut = Object.assign({}, V.closed), ks = ms.map(listKey), ed = ms.length ? edited(ks) : null, gsWas = ghGsBefore(), webWas = gsWas ? ghWebList().slice() : null;   // gsWas: the GitHub tab's groups, the deleted one and those inside it among them; webWas: the Website tab's kept
       var ghGo = function () {   // gone from the kept groups, but one holding a map refused
         if (gsWas) ghGsSet(ghGsMerge(gsWas, ghGsNow()).filter(function (g) { return !gIn(g, name) || inGroup(g, true).length; }));
         if (webWas) ghWebSet(webWas.filter(function (g) { return !gIn(g, name) || inGroup(g, true).length; }));
@@ -4004,7 +4004,7 @@ import Places from '../../places.js';
       if (ms.length) nextOrStay(ms.map(function (m) { return m.id; }), ks);   // the map shown among them stays, in Deleted opened (its group has no map left)
       var pl = placesGone(name, ms.map(function (m) { return m.mine ? (mine[m.id] && mine[m.id].site) || m.id : m.id; })), plBack = pl && placesDo(pl, 'Folder deleted in the viewer: ' + name);
       if (!pl && !ms.length && placesOn() && placesFid(name, plWeb() ? 'website' : 'github')) { warn('Folder not deleted: it holds maps the list does not show.'); return Promise.resolve(); }
-      var fwd = Promise.resolve(ms.length ? binMany(ms) : null).then(function () { empty(ms.length); ghGo(); if (plBack) V.refreshMine(); });   // a folder of places.tsv dropped: drawn no more
+      var fwd = (ed ? keptFlush(ed) : Promise.resolve()).then(function () { return ms.length ? binMany(ms) : null; }).then(function () { empty(ms.length); ghGo(); if (plBack) V.refreshMine(); });   // a folder of places.tsv dropped: drawn no more
       listDid(function () {
         return fwd.then(function () {
           gs.forEach(function (g) { if (gIn(g, name) && mineGroups().indexOf(g) < 0) goneSet(g, null); });

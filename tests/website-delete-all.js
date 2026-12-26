@@ -4,6 +4,8 @@
 //   1. Delete folder on Delete next: D shown (the tab not empty yet).
 //   2. Cmd+Delete on D, the tab's last map: no title, no picture, no map's address, and it stays so.
 //   3. A reload, and the deleted map's own address opened: still empty, no map of Deleted or of the GitHub tab in its place.
+//   4. All four back; D, the one map of Delete after, edited with the Edit window on the right: Delete folder on its heading
+//      D into Deleted, no longer shown.
 //   No script error.
 //   node tests/website-delete-all.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
@@ -139,6 +141,14 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   await page.goto(await mapAddr.url(base + Q + '#' + P[3]), { waitUntil: 'load' }); await settle(page, 8000);
   var e3b = await empty();
   ok('3. the deleted map\'s address opened: empty', e3b.title === '' && !e3b.pic, JSON.stringify(e3b));
+  // 4. the folder whose one map is being edited, the Edit window on the right (owner: "I cannot delete a
+  //    folder if I see it on the screen ... it's okay to see empty screen")
+  await load(P[3]);
+  await editOn();
+  ok('4. D edited', await editing());
+  ok('4. Delete folder on Delete after while D is edited', await headMenu('Delete after', 'Delete folder'));
+  await settle(page, 8000);
+  ok('4. D in Deleted, its row gone, no longer shown', gone(3) && !(await rowThere(P[3])) && (await shown()) !== N[3], String(gone(3)) + ' ' + (await shown()));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');
