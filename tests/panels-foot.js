@@ -26,7 +26,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var url = await mapAddr.url(URL0), origin = new URL(url).origin;
   // the frames drawn along a panel's bottom: Manga's 2 px all round, Cast iron's dark rim on the right and the bottom
-  var boxed = function (sh) { return /0px 0px 0px 2px inset|-2px -2px 0px/.test(sh || ''); };
+  var boxed = function (sh) { return /0px 0px 0px [\d.]+px inset|-2px -2px 0px/.test(sh || ''); };   // Manga's 2 px or Manga very light's 1.1 px
   for (var mtext of ['window', 'below']) for (var bar of ['top', 'left']) for (var side of ['right', 'left']) {
     var ctx = await b.newContext({ viewport: { width: 1300, height: 600 } }), page = await ctx.newPage(), errs = [];
     page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });

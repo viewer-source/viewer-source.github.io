@@ -150,6 +150,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Manga: the chosen map dark grey #4a4a4a, as Manga light had it', (await theme()) === 'manga' && (await chosenBg()) === 'rgb(74, 74, 74)', await chosenBg());
   ok('Manga: the map window white, as in every light theme', (await bg('#m2-view')) === WHITE, await bg('#m2-view'));
   ok('Manga: the hover window the chosen map\'s grey', (await tipBg()) === 'rgb(74, 74, 74)', await tipBg());
+  ok('Manga: the frames still 2 px', (await page.evaluate(function () { return getComputedStyle(document.querySelector('.wrapper-masthead')).boxShadow; })).indexOf('0px 0px 0px 2px inset') >= 0);
   ok('Manga: Map size\'s empty part the warm line grey #c9c6bd', (await page.$eval('#m2-set-size', function (e) { return getComputedStyle(e).getPropertyValue('--m2-track').trim(); })) === '#c9c6bd');
   console.log('-- Manga very light');
   await page.selectOption('#m2-set-theme', 'manga-pale'); await idle(page, 400);
@@ -158,6 +159,9 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Manga very light: the chosen map and the hover window Manga\'s dark grey #4a4a4a', (await chosenBg()) === 'rgb(74, 74, 74)' && (await tipBg()) === 'rgb(74, 74, 74)', (await chosenBg()) + ' ' + (await tipBg()));
   ok('Manga very light: frames, lines and dots lighter than Manga\'s', await page.evaluate(function () { var c = getComputedStyle(document.documentElement); return c.getPropertyValue('--m2-frame').trim() === '#a8a8a8' && c.getPropertyValue('--m2-line').trim() === '#dad8d0' && /27%2C\.35/.test(c.getPropertyValue('--m2-tone-side')); }));
   ok('Manga very light: the map drawn as in every light theme', (await ironNodes()) === false);
+  var fw = await page.evaluate(function () { var w = function (s, p) { var n = (getComputedStyle(document.querySelector(s), p).boxShadow.replace(/rgba?\([^)]*\)/g, '').match(/-?[\d.]+px/g) || []).map(function (x) { return Math.abs(parseFloat(x)); }).filter(Boolean); return n.length ? Math.max.apply(null, n) : null; }; return [w('.wrapper-masthead'), w('.m2-nav', '::after'), w('#m2-view', '::after')]; });
+  ok('Manga very light: the line under the top bar is its frame\'s bottom, no second line', await page.$eval('.wrapper-masthead', function (e) { var c = getComputedStyle(e); return c.borderBottomColor === 'rgb(168, 168, 168)' && !/0px 0px 0px [\d.]+px inset/.test(c.boxShadow) && /0px 1.1px 0px 0px inset/.test(c.boxShadow); }));
+  ok('Manga very light: the frames of the top bar, the left panel and the map window 1.1 px, about 40% thinner than Manga\'s 2 px on screen', fw.every(function (v) { return v === 1.1; }), JSON.stringify(fw));
   await page.selectOption('#m2-set-theme', 'linen-blue'); await idle(page, 300);
 
   console.log('-- reload, undo, redo');
