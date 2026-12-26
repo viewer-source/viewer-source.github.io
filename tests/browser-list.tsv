@@ -251,6 +251,7 @@ phenotype-lines.js	9	-
 phone.js	10	-	
 picture-stamp.js	1	-	--data={data}
 places-github.js	2	-	
+places-start.js	10	-	
 places-website.js	3	-	
 private-maps.js	4	-	
 private-view-after-edit.js	5	-	--data={data}

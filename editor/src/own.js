@@ -2635,10 +2635,10 @@ import Places from '../../places.js';
           var ids, h, acts = null, rows = null, text = null, late = null;
           return api('/git/ref/heads/main').then(j).then(function (ref) {
             h = ref.object.sha;
-            var pl = placesOn() ? api('/contents/places.tsv?ref=' + h).then(function (r) { return r.status === 404 ? null : j(r); }) : Promise.resolve(null);
-            return Promise.all([api('/contents/maps?ref=' + h).then(j).then(function (d) { return dirWhole('maps', d).then(function (y) { return y || d; }); }), pl, api('/git/commits/' + h).then(j), more, texts]);
+            var pl = placesOn() ? api('/contents/places.tsv?ref=' + h).then(function (r) { return r.status === 404 ? (plStart === repo() || plEmpty === repo() ? {} : null) : j(r); }) : Promise.resolve(null);   // none on a new site: started in this commit
+            return Promise.all([api('/contents/maps?ref=' + h).then(mapsNone).then(function (d) { return dirWhole('maps', d).then(function (y) { return y || d; }); }), pl, api('/git/commits/' + h).then(j), more, texts]);
           }).then(function (cm) {
-            var d = cm[0], got = cm[1] ? Places.parse(textOf(cm[1].content || '')) : null;
+            var d = cm[0], got = !cm[1] ? null : cm[1].content ? Places.parse(textOf(cm[1].content)) : { rows: [], unread: [] };   // {}: none yet, started here
             var taken = Object.assign({}, used); d.forEach(function (f) { taken[f.name.replace(/\.[^.]+$/, '')] = 1; });
             (V.maps || []).forEach(function (m) { if (m.publicName) taken[m.publicName] = 1; });   // a published map's public name is its address: a new map never takes it as its ID
             ((got && got.rows) || []).concat(plc ? plc.rows : []).forEach(function (r) { if (r.kind === 'map') taken[r.id] = 1; });   // a file name a row holds, a map deleted forever above all, is never given again: its row keeps its ID (point 1)
@@ -3718,14 +3718,31 @@ import Places from '../../places.js';
     // to be sent (opsWait, kind places) applied on top. Every list change of the GitHub tab is an action on the rows
     // (placesDo: applied here at once, then sent through the outbox, kind places, made again on GitHub's file when it
     // changed meanwhile), undone by the actions apply gave back
-    var PLC_KEY, plc, plcWrote, plcTag;   // plcTag: GitHub's ETag of the file last read
+    var PLC_KEY, plc, plcWrote, plcTag, plStart, plEmpty;   // plcTag: GitHub's ETag of the file last read; plStart, plEmpty: a new site's table (placesOn)
     function __run35() {   // run at start, in order (__start)
-    PLC_KEY = 'atlas-places'; plcWrote = { shas: {}, at: 0 }; plcTag = null; plSend = null; plWebAt = null; plNew = null; webTreeMemo = { rows: null, t: null }; webNewAt = null;
+    PLC_KEY = 'atlas-places'; plcWrote = { shas: {}, at: 0 }; plcTag = null; plStart = null; plEmpty = null; plSend = null; plWebAt = null; plNew = null; webTreeMemo = { rows: null, t: null }; webNewAt = null;
     plc = (function () { try { var o = JSON.parse(localStorage.getItem(PLC_KEY) || 'null'); return o && typeof o.text === 'string' ? { repo: o.repo, sha: o.sha || null, rows: Places.parse(o.text).rows } : null; } catch (e) { return null; } })();
     }
     var plWebAt;   // the tab a step was made in, while its redo runs (remapU); set in __run35
     function plWeb() { return plWebAt !== null ? plWebAt : webTab(); }
-    function placesOn() { return privOn() && !!plc && plc.repo === repo() && plc.rows.length > 0; }
+    // on where GitHub has the file with rows, and on a new site: a data repository whose maps/ holds nothing (plEmpty,
+    // the last listing), no folder in maps/groups.json, and a site whose build shows no map (its index read). There the
+    // first folder or map starts the file in the newer form, the register of maps (places.js apply on an empty table), so
+    // its maps' IDs live in their rows from the start; once started (plStart) it stays on until GitHub has the file, so a
+    // map made while the first write waits, or an undo of that write, keeps to the table; an empty file on such a site
+    // counts. A site with maps and no file keeps maps/groups.json and the pages' group, order and map-id lines
+    function placesOn() { return privOn() && !!plc && plc.repo === repo() && (plc.rows.length > 0 || plStart === repo() || (plEmpty === repo() && (!!plc.sha || plNew0()))); }
+    function plNew0() {   // nothing on the site yet: started from here on
+      var none = !(ghGs && ghGs.repo === repo() && (ghGs.groups.length || (ghGs.web || []).length))
+        && Array.isArray(V.siteList) && !V.siteList.some(function (m) { return !m.mine && !m.priv; });   // nor a map the site's build shows (an atlas whose maps come from its own build); none before its index is read
+      if (none) plStart = repo();
+      return none;
+    }
+    function plStartSet(files) {   // privRead, once the listing, groups.json and places.tsv are read: files, the listing of maps/
+      plEmpty = !files.length ? repo() : null;   // anything in maps/ (a map, a page, groups.json, deleted.json): not a new site
+      if (plc && plc.repo === repo() && plc.sha) plStart = null;   // GitHub has the file: its rows decide
+      else if (plStart !== repo()) plStart = null;
+    }
     function placesKeep(rows, sha) {
       var same = !!plc && plc.repo === repo();
       plc = { repo: repo(), rows: rows, sha: sha !== undefined ? sha : same ? plc.sha : null };
@@ -4777,13 +4794,22 @@ import Places from '../../places.js';
       if (sbOwnKind(c.text)) sbOwnEntry(e, function () { return c.text; }, filePath('maps', e.stem, ext));   // edited from the GraphML of its own text, saved into its file (sbgn.js)
       return e;
     }
+    // the listing of maps/ as ghJson gives it, [] where the data repository has no maps/ yet (a new one: GitHub answers
+    // 404 for the folder while the repository itself answers), so its first map or folder can be made
+    var mapsRepo;   // the repository known to answer
+    function mapsNone(r) {
+      if (r.status !== 404) return ghJson(r);
+      var at = repo();
+      if (mapsRepo === at) return [];
+      return api('').then(function (q) { if (!q.ok) return ghJson(r); mapsRepo = at; return []; });
+    }
     function privRead() {   // the data repository's maps into the list; the run under way given to a second caller
       if (!privOn()) return privOff(false);
       if (privRun) return privRun;
       var refused = false, kept = V.draftDo('readonly', function (st) { return st.get(PRIV_KEY); }, 'folder').catch(function () { return null; });
       var list = api('/contents/maps?ref=main').then(function (r) {
         if (r.status === 401 || r.status === 403) { refused = true; privOff(true); throw new Error('refused'); }   // a token GitHub no longer takes: nothing private kept here
-        return ghJson(r);
+        return mapsNone(r);
       }).then(function (d) { return dirWhole('maps', d).then(function (y) { return y || d; }); });   // past 1,000 entries the git tree
       var clicks = api('/contents/atlas-data?ref=click-data').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });   // none before the first build that wrote it
       // the maps kept in this browser shown at once, before GitHub's listing answers (it replaces them if anything changed),
@@ -4844,6 +4870,7 @@ import Places from '../../places.js';
         }).then(function () {
           if (!privOn()) return privOff(false);   // disconnected meanwhile
           return Promise.all([gsNews, plNews]).then(function (ch) { var gsChanged = ch[0] || ch[1];
+            plStartSet(files);
             var was = privSig;
             privShow(now, news || st.news || Object.keys(had).length !== Object.keys(now).length, st.missing);
             if (gsChanged && privSig === was) V.refreshMine();   // only the groups changed: the list drawn again for them

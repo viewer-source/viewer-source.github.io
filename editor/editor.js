@@ -16415,15 +16415,15 @@
         return api("/git/ref/heads/main").then(j).then(function(ref) {
           h = ref.object.sha;
           var pl = placesOn() ? api("/contents/places.tsv?ref=" + h).then(function(r) {
-            return r.status === 404 ? null : j(r);
+            return r.status === 404 ? plStart === repo() || plEmpty === repo() ? {} : null : j(r);
           }) : Promise.resolve(null);
-          return Promise.all([api("/contents/maps?ref=" + h).then(j).then(function(d) {
+          return Promise.all([api("/contents/maps?ref=" + h).then(mapsNone).then(function(d) {
             return dirWhole("maps", d).then(function(y) {
               return y || d;
             });
           }), pl, api("/git/commits/" + h).then(j), more, texts]);
         }).then(function(cm) {
-          var d = cm[0], got = cm[1] ? import_places.default.parse(textOf(cm[1].content || "")) : null;
+          var d = cm[0], got = !cm[1] ? null : cm[1].content ? import_places.default.parse(textOf(cm[1].content)) : { rows: [], unread: [] };
           var taken2 = Object.assign({}, used);
           d.forEach(function(f) {
             taken2[f.name.replace(/\.[^.]+$/, "")] = 1;
@@ -18321,10 +18321,14 @@
   var plc;
   var plcWrote;
   var plcTag;
+  var plStart;
+  var plEmpty;
   function __run352() {
     PLC_KEY = "atlas-places";
     plcWrote = { shas: {}, at: 0 };
     plcTag = null;
+    plStart = null;
+    plEmpty = null;
     plSend = null;
     plWebAt = null;
     plNew = null;
@@ -18344,7 +18348,19 @@
     return plWebAt !== null ? plWebAt : webTab();
   }
   function placesOn() {
-    return privOn() && !!plc && plc.repo === repo() && plc.rows.length > 0;
+    return privOn() && !!plc && plc.repo === repo() && (plc.rows.length > 0 || plStart === repo() || plEmpty === repo() && (!!plc.sha || plNew0()));
+  }
+  function plNew0() {
+    var none2 = !(ghGs && ghGs.repo === repo() && (ghGs.groups.length || (ghGs.web || []).length)) && Array.isArray(V.siteList) && !V.siteList.some(function(m) {
+      return !m.mine && !m.priv;
+    });
+    if (none2) plStart = repo();
+    return none2;
+  }
+  function plStartSet(files) {
+    plEmpty = !files.length ? repo() : null;
+    if (plc && plc.repo === repo() && plc.sha) plStart = null;
+    else if (plStart !== repo()) plStart = null;
   }
   function placesKeep(rows, sha) {
     var same2 = !!plc && plc.repo === repo();
@@ -20232,6 +20248,17 @@
     }, filePath("maps", e.stem, ext2));
     return e;
   }
+  var mapsRepo;
+  function mapsNone(r) {
+    if (r.status !== 404) return ghJson(r);
+    var at2 = repo();
+    if (mapsRepo === at2) return [];
+    return api("").then(function(q) {
+      if (!q.ok) return ghJson(r);
+      mapsRepo = at2;
+      return [];
+    });
+  }
   function privRead() {
     if (!privOn()) return privOff(false);
     if (privRun) return privRun;
@@ -20246,7 +20273,7 @@
         privOff(true);
         throw new Error("refused");
       }
-      return ghJson(r);
+      return mapsNone(r);
     }).then(function(d) {
       return dirWhole("maps", d).then(function(y) {
         return y || d;
@@ -20349,6 +20376,7 @@
         if (!privOn()) return privOff(false);
         return Promise.all([gsNews, plNews]).then(function(ch) {
           var gsChanged = ch[0] || ch[1];
+          plStartSet(files);
           var was = privSig;
           privShow(now, news || st.news || Object.keys(had).length !== Object.keys(now).length, st.missing);
           if (gsChanged && privSig === was) V.refreshMine();
