@@ -1,5 +1,6 @@
 // The icon column (Icons: Left) stays when the list's separator is dragged out of sight; a second drag further left from
-// the closed list hides it; a click on the separator brings both back. The column is in the panels' colour (--m2-side)
+// the closed list hides it; a short drag right from the page's edge brings it back (past 20 px), a click on the separator
+// both; each of these is one step of Cmd+Z and Shift+Cmd+Z (a width alone is none). The column is in the panels' colour (--m2-side)
 // in every light theme, with Washi's and Manga's paper.
 //   node tests/rail-stays.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
@@ -65,6 +66,16 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   await drag(-60);
   var s2 = await st();
   ok('second drag further left: icon column hidden', !s2.rail && s2.shut);
+  var key = async function (k) { await page.mouse.click(700, 500); await settle(page, 200); await page.keyboard.press(k); await settle(page, 500); };
+  await key('Meta+z'); var u1 = await st();
+  ok('Cmd+Z: icon column back, list still closed', u1.rail && u1.shut, JSON.stringify(u1));
+  await key('Meta+z'); var u2 = await st();
+  ok('Cmd+Z again: list open again', u2.rail && !u2.shut, JSON.stringify(u2));
+  await key('Meta+Shift+z'); await key('Meta+Shift+z'); var u3 = await st();
+  ok('Shift+Cmd+Z twice: both hidden again', !u3.rail && u3.shut, JSON.stringify(u3));
+  await drag(40); var d1 = await st();
+  ok('a short drag right from the edge (40 px): icon column back', d1.rail && d1.shut, JSON.stringify(d1));
+  await key('Meta+z'); ok('Cmd+Z: hidden again', !(await st()).rail);
   await page.reload({ waitUntil: 'load' }); await settle(page, 1500);
   ok('hidden column kept over a reload', !(await st()).rail);
   var s3 = await st();
