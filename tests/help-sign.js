@@ -38,7 +38,7 @@ var tipsSrc = function (t) { var a = t.indexOf('  function tipsBuild() {'), z = 
   ok('a click opens Gestures and keys', await shown('m2-tips'));
   ok('Gestures and keys holds viewing only: Main and More', await page.evaluate(function () { return [].map.call(document.querySelectorAll('#m2-tips h4'), function (x) { return x.textContent; }).join('|') === 'Main|More'; }));
   var at = await page.evaluate(function () { var t = document.getElementById('m2-tips').getBoundingClientRect(), v = document.getElementById('m2-view').getBoundingClientRect(); return { left: t.left, top: t.top, w: t.width, h: t.height, view: v.top }; });
-  ok('at the description window\'s place: a dialog 8 px under the browser window\'s top, over the top bar, wider than the old 760 px', Math.abs(at.top - 8) < 2 && at.top < at.view && at.w > 760);
+  ok('at the description window\'s place: a dialog 16 px under the browser window\'s top, over the top bar, wider than the old 760 px', Math.abs(at.top - 16) < 2 && at.top < at.view && at.w > 760);
   ok('keys as key caps', await page.evaluate(function () { var k = [].map.call(document.querySelectorAll('#m2-tips kbd'), function (x) { return x.textContent; }); return k.indexOf('Esc') >= 0 && k.indexOf('Shift') >= 0 && k.indexOf('Space') >= 0 && k.indexOf('S') >= 0; }));
   ok('Gestures and keys says how to open one\'s own file: Add map from file, or a drop on the list', await page.evaluate(function () {
     var r = [].find.call(document.querySelectorAll('#m2-tips tr'), function (x) { return /^Open your own file/.test(x.textContent); });
