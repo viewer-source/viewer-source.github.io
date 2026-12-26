@@ -40,7 +40,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
         r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
       });
     }
-    await page.goto(base); await page.evaluate(function () { localStorage.setItem('atlas-theme', 'manga'); localStorage.setItem('atlas-icon-bar', 'left'); });
+    await page.goto(base); await page.evaluate(function (th) { localStorage.setItem('atlas-theme', th); localStorage.setItem('atlas-icon-bar', 'left'); }, process.env.THEME || 'manga');   // THEME=manga-pale for Manga very light
     await page.goto(base + '#' + MAP); await page.reload(); await page.waitForSelector('.m2-ri[data-win="set"]', { timeout: 30000 }); await idle(page, 2500);
     for (var w of ['list', 'search', 'set', 'edit']) {
       var sel = '.m2-ri[data-win="' + w + '"] >> visible=true';

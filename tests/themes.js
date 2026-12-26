@@ -76,7 +76,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, then Fog, Linen, Washi paper fibers, Manga, Cast iron, Dark, Automatic', opts.join() === 'White and blue (default),Fog,Linen,Washi paper fibers,Manga,Cast iron,Dark,Automatic', opts.join());
+  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, then Fog, Linen, Washi paper fibers, Manga, Manga very light, Cast iron, Dark, Automatic', opts.join() === 'White and blue (default),Fog,Linen,Washi paper fibers,Manga,Manga very light,Cast iron,Dark,Automatic', opts.join());
   ok('White and blue by default: chosen with nothing kept, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white' && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
   var __fontsWhite = await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); });
@@ -151,6 +151,13 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Manga: the map window white, as in every light theme', (await bg('#m2-view')) === WHITE, await bg('#m2-view'));
   ok('Manga: the hover window the chosen map\'s grey', (await tipBg()) === 'rgb(74, 74, 74)', await tipBg());
   ok('Manga: Map size\'s empty part the warm line grey #c9c6bd', (await page.$eval('#m2-set-size', function (e) { return getComputedStyle(e).getPropertyValue('--m2-track').trim(); })) === '#c9c6bd');
+  console.log('-- Manga very light');
+  await page.selectOption('#m2-set-theme', 'manga-pale'); await idle(page, 400);
+  var mp = { top: await iron('.wrapper-masthead'), nav: await iron('.m2-nav'), view: await iron('#m2-view') };
+  ok('Manga very light: the top bar and the panels #fefefc with the screentone, the map window white with none', (await theme()) === 'manga-pale' && mp.top[0] === 'rgb(254, 254, 252)' && mp.nav[0] === 'rgb(254, 254, 252)' && mp.view[0] === WHITE && mp.top[1] && mp.nav[1] && !mp.view[1], JSON.stringify(mp));
+  ok('Manga very light: the chosen map and the hover window Manga\'s dark grey #4a4a4a', (await chosenBg()) === 'rgb(74, 74, 74)' && (await tipBg()) === 'rgb(74, 74, 74)', (await chosenBg()) + ' ' + (await tipBg()));
+  ok('Manga very light: frames, lines and dots lighter than Manga\'s', await page.evaluate(function () { var c = getComputedStyle(document.documentElement); return c.getPropertyValue('--m2-frame').trim() === '#a8a8a8' && c.getPropertyValue('--m2-line').trim() === '#dad8d0' && /27%2C\.35/.test(c.getPropertyValue('--m2-tone-side')); }));
+  ok('Manga very light: the map drawn as in every light theme', (await ironNodes()) === false);
   await page.selectOption('#m2-set-theme', 'linen-blue'); await idle(page, 300);
 
   console.log('-- reload, undo, redo');

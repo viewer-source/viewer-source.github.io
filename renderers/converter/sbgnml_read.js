@@ -510,6 +510,18 @@
                                                  q.localName, links.filter(Boolean).map(function (u) { return urn(u) || u; })]);
       });
       Object.assign(data, keptLinks(bags));
+      // every property SBGN-ML has no element for, as this writer kept it in the glyph's extension (mapconv/sbgnml.py,
+      // properties): a statement, its evidence tier, a compartment named in words; read back so an SBGN-ML map
+      // opened in the editor keeps them and its panels show the evidence tier.
+      own.forEach(function (c) {
+        if (c.localName !== 'extension') return;
+        kids(c).forEach(function (ps) {
+          if (ps.localName !== 'properties' || ps.namespaceURI !== DRAWING) return;
+          kids(ps).forEach(function (pr) {
+            if (pr.localName === 'property' && pr.namespaceURI === DRAWING && get(pr, 'name') && pr.textContent) data[get(pr, 'name')] = pr.textContent;
+          });
+        });
+      });
       if (refs.length) data.References = fromReferences(refs);
       var ptm = hiddenSites(states, svIds, hidden);
       if (ptm.length) data.PTM = ptm.join('\n');
