@@ -106,15 +106,19 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // 4. the wheel
   var top = function () { return page.evaluate(function () { return window.scrollY; }); };
   await page.evaluate(function () { window.scrollTo(0, 0); });
+  // a list as long as the column leaves no room under its last row inside the window (a pointer below the window is no
+  // place a person can put the wheel): held shorter for the test's sake
+  await page.evaluate(function () { var l = document.getElementById('m2-list'), r = l.getBoundingClientRect(); if (r.bottom + 40 > innerHeight) l.style.maxHeight = Math.max(60, innerHeight - r.top - 120) + 'px'; });
   var nav = await page.evaluate(function () {
     var l = document.getElementById('m2-list').getBoundingClientRect(), n = document.querySelector('.m2-nav').getBoundingClientRect(), r = document.getElementById('m2-rail').getBoundingClientRect();
-    return { lx: l.left + l.width / 2, ly: l.top + Math.min(l.height / 2, 60), below: Math.min(l.bottom + 20, n.bottom - 5), bx: n.left + n.width / 2, rx: r.left + r.width / 2, ry: r.top + r.height / 2, room: document.documentElement.scrollHeight > window.innerHeight };
+    return { lx: l.left + l.width / 2, ly: l.top + Math.min(l.height / 2, 60), below: Math.min(l.bottom + 20, n.bottom - 5, innerHeight - 5), bx: n.left + n.width / 2, rx: r.left + r.width / 2, ry: r.top + r.height / 2, room: document.documentElement.scrollHeight > window.innerHeight };
   });
   ok('4. the page longer than the window (else nothing to test)', nav.room);
   await page.mouse.move(nav.bx, nav.below); await page.mouse.wheel(0, 400); await settle(page, 400);
   ok('4. the wheel below the list\'s last row: the page stays', (await top()) === 0, String(await top()));
   await page.mouse.move(nav.rx, nav.ry); await page.mouse.wheel(0, 400); await settle(page, 400);
   ok('4. the wheel over the icons: the page stays', (await top()) === 0, String(await top()));
+  await page.evaluate(function () { document.getElementById('m2-list').style.maxHeight = ''; });
   // the list made to scroll: held lower than its rows for the test's sake
   await page.evaluate(function () { var l = document.getElementById('m2-list'); l.style.maxHeight = '40px'; });
   await page.mouse.move(nav.lx, await page.evaluate(function () { return document.getElementById('m2-list').getBoundingClientRect().top + 15; }));

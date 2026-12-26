@@ -64,6 +64,12 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
         s = await (await page.$('#m2-list .m2-map[data-key~="' + id + '"] .m2-name')).boundingBox(); t = await (await page.$('#m2-list .m2-map[data-key~="' + onto + '"]')).boundingBox();
       }
       await page.mouse.move(s.x + 5, s.y + s.height / 2); await page.mouse.down();
+      // rows further apart than the window (a long list): held at the list's edge, which scrolls it (atlas-app.html mark), as a person does, until the target is in sight
+      var lb = await (await page.$('#m2-list')).boundingBox(), edge = t.y > s.y ? lb.y + lb.height - 10 : lb.y + 10;
+      for (var n = 0; n < 400 && (t.y < lb.y + 40 || t.y + t.height > lb.y + lb.height - 40); n++) {
+        await page.mouse.move(s.x + 5 + (n % 2), edge);
+        if (n % 10 === 9) t = await (await page.$('#m2-list .m2-map[data-key~="' + onto + '"]')).boundingBox();
+      }
       await page.mouse.move(s.x + 5, t.y + t.height * 0.3, { steps: 12 }); await page.mouse.up(); await settle(page, 2000);
     };
     return o;

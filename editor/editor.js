@@ -29085,7 +29085,7 @@
     });
   }
   function origFolderName(id, f) {
-    var w = f && f.files[id];
+    var w = f && f.files[rid(id)];
     return w && w.name.indexOf("Deleted/") !== 0 ? w.name : null;
   }
   function origWrite(f, nm, rec) {

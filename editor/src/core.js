@@ -642,13 +642,13 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     // Original's record (create.js colsPick) beside the maps in the folder too, in its hidden .viewer/colours/<file>.json
     // (a name starting with a dot: hidden in Finder and the Explorer, never read by other programs), so it outlives the
     // browser's site data. By the map's path in the folder (a file in a folder inside: .viewer/colours/<folder>/<file>.json,
-    // so two files of one name in two folders keep two records); one in Deleted/ by its file name: written with the map's
+    // so two files of one name in two folders keep two records; a map of this browser by its record id, as toFolder, whatever key the list gives it); one in Deleted/ by its file name: written with the map's
     // first file (a record taken before), taken out when a new file takes a path (a record left by a map deleted or
     // moved), deleted with the map, moved with its file into and back from Deleted/ (own.js); a file renamed elsewhere
     // does not carry it (Original then starts from the map)
     function origFolderDir(f, make) { return f.dir.getDirectoryHandle('.viewer', { create: make }).then(function (d) { return d.getDirectoryHandle('colours', { create: make }); }); }
     function origAt(f, p, make) { var k = p.lastIndexOf('/'); return origFolderDir(f, make).then(function (d) { return subDir(d, k < 0 ? '' : p.slice(0, k), make); }).then(function (d) { return [d, p.slice(k + 1) + '.json']; }); }   // the record's folder and file name
-    function origFolderName(id, f) { var w = f && f.files[id]; return w && w.name.indexOf('Deleted/') !== 0 ? w.name : null; }
+    function origFolderName(id, f) { var w = f && f.files[rid(id)]; return w && w.name.indexOf('Deleted/') !== 0 ? w.name : null; }
     function origWrite(f, nm, rec) {
       return origAt(f, nm, true).then(function (a) { return a[0].getFileHandle(a[1], { create: true }); }).then(function (h) { return h.createWritable(); })
         .then(function (w) { return w.write(JSON.stringify(Object.assign({}, rec, { sent: undefined }))).then(function () { return w.close(); }); });
