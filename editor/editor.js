@@ -27790,6 +27790,7 @@
       here2.forEach(function(j) {
         if (j === i || items2[j].z <= a.z || !inside3(a.box, items2[j].box)) return;
         if (holds2(j, i) || holds2(i, j)) return;
+        if (items2[j].open) return;
         if (by == null || items2[j].z > items2[by].z) by = j;
       });
       if (by != null) covered.push([i, by]);
@@ -33147,7 +33148,11 @@
         }
         o = by[n.id] = { kind: n.shape.kind + "|" + (r2 ? r2.getAttribute("configuration") || r2.localName : ""), sig: labs.concat(drawnText, [own2]).join(""), name: own2 || labs.filter(Boolean)[0] || drawnText[0] || "", fp };
       }
-      return { kind: o.kind, sig: o.sig, name: o.name, box: boxOf(i), up: n.up, z: drawn ? z[n.id] : i, skip: sq2(n) };
+      var it = { kind: o.kind, sig: o.sig, name: o.name, box: boxOf(i), up: n.up, z: drawn ? z[n.id] : i, skip: sq2(n) };
+      Object.defineProperty(it, "open", { get: function() {
+        return hidOpenFrame(g);
+      } });
+      return it;
     });
     var f = findHidden(items2), places3 = [];
     f.stacks.forEach(function(g) {
@@ -33174,6 +33179,12 @@
       });
     }
     return r;
+  }
+  function hidOpenFrame(g) {
+    var sh = g && g.querySelector && g.querySelector(":scope > path, :scope > rect, :scope > ellipse, :scope > polygon, :scope > circle");
+    if (!sh) return false;
+    var cs = getComputedStyle(sh), f = cs.fill || "";
+    return f === "none" || /^rgba\(.*,\s*0\)$/.test(f) || f === "transparent" || parseFloat(cs.fillOpacity) === 0 || parseFloat(cs.opacity) === 0;
   }
   function hidBox(q) {
     var b = boxOf(q.at);

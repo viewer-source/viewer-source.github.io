@@ -5,7 +5,7 @@
 
 
 // items: [{ kind, sig (its labels, joined), box: [x, y, w, h], up: the index of its holder or null, z: its place in the
-// drawing (higher is in front), skip: left out (a reaction's square) }]
+// drawing (higher is in front), skip: left out (a reaction's square), open: drawn with no fill, so it covers nothing }]
 // returns { stacks: [[i, ...] back to front, the last the one seen], covered: [[i, j]]: i wholly under j }
 export function findHidden(items) {
   var TOL = 0.5;   // map units: two boxes this close on every side are the same place
@@ -55,6 +55,7 @@ export function findHidden(items) {
     here.forEach(function (j) {
       if (j === i || items[j].z <= a.z || !inside(a.box, items[j].box)) return;
       if (holds(j, i) || holds(i, j)) return;
+      if (items[j].open) return;   // a frame drawn with no fill (a compartment as an outline): what lies inside it shows
       if (by == null || items[j].z > items[by].z) by = j;
     });
     if (by != null) covered.push([i, by]);

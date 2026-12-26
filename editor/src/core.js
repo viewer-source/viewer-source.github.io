@@ -3377,7 +3377,9 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
           if (shared.F.ownName && !sq(n)) try { own = String(shared.F.ownName(n.id, true) || '').replace(/[\r\n]+/g, ' ').trim(); } catch (e) { own = ''; }   // a gate or another element the format names none
           o = by[n.id] = { kind: n.shape.kind + '|' + (r ? r.getAttribute('configuration') || r.localName : ''), sig: labs.concat(drawnText, [own]).join('\u0001'), name: own || labs.filter(Boolean)[0] || drawnText[0] || '', fp: fp };
         }
-        return { kind: o.kind, sig: o.sig, name: o.name, box: boxOf(i), up: n.up, z: drawn ? z[n.id] : i, skip: sq(n) };
+        var it = { kind: o.kind, sig: o.sig, name: o.name, box: boxOf(i), up: n.up, z: drawn ? z[n.id] : i, skip: sq(n) };
+        Object.defineProperty(it, 'open', { get: function () { return hidOpenFrame(g); } });   // asked of a cover only: a frame with no fill hides nothing inside it
+        return it;
       });
       var f = findHidden(items), places = [];
       f.stacks.forEach(function (g) { var front = g[g.length - 1]; places.push({ stack: true, at: front, hid: g.slice(0, -1).map(function (i) { return nodes2[i].id; }), name: items[front].name, key: 's' + g.map(function (i) { return nodes2[i].id; }).sort().join('|') }); });
@@ -3391,6 +3393,14 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       // opening and Move to website's question (the person saw the cover land)
       if (!hidBase) { hidBase = {}; places.forEach(function (q) { hidBase[q.key] = 1; }); }
       return r;
+    }
+    // an element drawn as an outline alone (a compartment with no fill, as the cytoplasm round the endoplasmic reticulum on
+    // the vitamin K map): its shape's fill as shown, the colour scheme's style included, none or fully clear
+    function hidOpenFrame(g) {
+      var sh = g && g.querySelector && g.querySelector(':scope > path, :scope > rect, :scope > ellipse, :scope > polygon, :scope > circle');
+      if (!sh) return false;
+      var cs = getComputedStyle(sh), f = cs.fill || '';
+      return f === 'none' || /^rgba\(.*,\s*0\)$/.test(f) || f === 'transparent' || parseFloat(cs.fillOpacity) === 0 || parseFloat(cs.opacity) === 0;
     }
     function hidBox(q) { var b = boxOf(q.at); return b; }
     function hidAt(P) {   // the marked place under a point of the map, the smallest first

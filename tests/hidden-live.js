@@ -13,6 +13,8 @@
 //      way to remove offered in the tip, the window or the menu, as nothing is removed there
 //   7. Reactome's Glucose metabolism (SBML): the three compartments of one unit Reactome keeps for compartments its
 //      diagram does not draw are not drawn, so nothing is marked
+//   8. the vitamin K map (SBGN-ML): the endoplasmic reticulum wholly inside the cytoplasm, which is drawn after
+//      it with no fill: an outline hides nothing, so nothing is marked
 // Nothing is saved (no token). No script error.
 //   node tests/hidden-live.js [base address] [--local] --data=<clone of the data repository>
 require('./lib/side-left.js');
@@ -177,6 +179,15 @@ var data = (process.argv.slice(2).find(function (a) { return a.slice(0, 7) === '
   var ph = await page.evaluate(function () { return document.querySelectorAll('#m2-img [data-n^="layout_hidden_compartment"]').length; });
   ok('the three one-unit compartments not drawn', ph === 0, ph);
   ok('cytosol and the drawn compartments still there', await page.evaluate(function () { return Array.from(document.querySelectorAll('#m2-img [data-n]')).some(function (g) { return /cytosol/.test(g.textContent); }); }));
+
+  console.log('-- 8. the vitamin K map (SBGN-ML): the endoplasmic reticulum inside the cytoplasm, drawn after it as an outline alone, not marked');
+  await page.goto('about:blank');
+  await OM.byFile(page, base, path.join(data, 'maps', 'circle-vitamin-k-extended.sbgn'));
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
+  if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
+  await page.waitForFunction(function () { return !!window.m2EditNow() && !!window.m2EditHiddenNow; }, null, { timeout: 60000 });
+  await settle(page, 2500);
+  ok('no place marked, no red squares', (await places()).length === 0 && (await marks()) === 0, await places());
 
   ok('no script error', !errs.length, errs);
   await b.close();

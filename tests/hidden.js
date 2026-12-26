@@ -30,6 +30,8 @@ var path = require('path');
   ok('members inside their holders: nothing', !r.stacks.length && !r.covered.length, r);
   r = H.findHidden([it('P', 'nAChR', [10, 10, 80, 40], 0), it('K', 'cleft', [0, 0, 300, 200], 1)]);
   ok('a compartment drawn in front of an element it does not hold: covered', r.covered.length === 1, r);
+  r = H.findHidden([it('K', 'endoplasmic reticulum', [200, 100, 1100, 960], 0), Object.assign(it('K', 'cytoplasm', [40, 40, 1580, 1180], 1), { open: true })]);
+  ok('a compartment drawn in front with no fill (vitamin K map, cytoplasm round the ER): nothing', !r.covered.length, r);
   // 6. what is left out: a reaction's square, an empty box
   ok('a square left out', !H.findHidden([it('Q', '', [0, 0, 10, 10], 0), Object.assign(it('Q', '', [0, 0, 10, 10], 1), { skip: true })]).stacks.length);
   ok('an empty box left out', !H.findHidden([it('P', 'a', [0, 0, 0, 0], 0), it('P', 'a', [0, 0, 0, 0], 1)]).stacks.length);
