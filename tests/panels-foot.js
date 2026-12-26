@@ -41,7 +41,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     await page.waitForSelector('.m2-ri[data-win="set"]', { timeout: 30000 }); await settle(page, 2000);
     var openSet = async function () { if (!(await page.$eval('#m2-setwin', function (x) { return !!x.offsetParent; }))) { await page.click('.m2-ri[data-win="set"]'); await settle(page, 300); } };
     await openSet();
-    await page.selectOption('#m2-set-mtext', mtext); await settle(page, 300); await openSet();
+    await page.$eval('#m2-set-mtext', function (s, v) { s.value = v; s.dispatchEvent(new Event('change')); }, mtext); await settle(page, 300); await openSet();
     await page.evaluate(function (a) { var x = document.querySelector('#m2-set-bar [data-bar="' + a + '"]'); if (x) x.click(); }, bar); await settle(page, 300); await openSet();
     await page.evaluate(function (a) { var x = document.querySelector('#m2-set-side [data-side="' + a + '"]'); if (x) x.click(); }, side); await settle(page, 300); await openSet();
     var tag = mtext + ', icons ' + bar + ', annotations and editing ' + side + ': ';

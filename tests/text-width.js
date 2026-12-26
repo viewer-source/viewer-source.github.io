@@ -25,6 +25,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
       if (miss) console.log('note: ' + miss + ' of ' + hunks.length + ' hunks of the page not applied');
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
   }
+  await page.addInitScript(function () { localStorage.setItem('atlas-map-text', 'below'); });   // the text under the map, kept in code with its Settings row hidden
   await page.goto(await mapAddr.url(base + '#test-glycogen-muscle-graphml'), { waitUntil: 'networkidle' });   // by its list id, turned into its ID (map-id.js) await settle(page, 2500);
   var at = function () { return page.evaluate(function () {
     var r = function (id) { var b = document.getElementById(id).getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; };

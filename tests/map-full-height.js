@@ -29,7 +29,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   var ctx = await b.newContext({ viewport: { width: 1400, height: H } }), page = await ctx.newPage();
   page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
   // a height dragged earlier under Below the map, kept in this browser
-  await page.addInitScript(function () { if (!sessionStorage.getItem('fh-set')) { sessionStorage.setItem('fh-set', '1'); localStorage.setItem('atlas-view-height:/', '420'); } });
+  await page.addInitScript(function () { if (!sessionStorage.getItem('fh-set')) { sessionStorage.setItem('fh-set', '1'); localStorage.setItem('atlas-view-height:/', '420'); localStorage.setItem('atlas-map-text', 'below'); } });
   if (local) {
     var hunks = viewerHunks();
     await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
@@ -54,7 +54,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
         scroll: document.documentElement.scrollHeight - window.innerHeight, win: window.innerHeight };
     });
   };
-  var openSet = async function () { if (!(await page.$eval('#m2-set-mtext', function (s) { return !!s.offsetParent; }))) { await page.click('#m2-rail .m2-ri[data-win="set"]'); await settle(page, 300); } };
+  var openSet = async function () { if (!(await page.$eval('#m2-setwin', function (x) { return !!x.offsetParent; }))) { await page.click('#m2-rail .m2-ri[data-win="set"]'); await settle(page, 300); } };
   var full = function (a, what) {
     ok(what + ': the map window ends at the browser window\'s bottom', a.view === a.win, JSON.stringify(a));
     ok(what + ': no lower edge or corners drawn on the map window', a.edge === 0, JSON.stringify(a));
@@ -66,7 +66,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   ok('Below the map: the dragged height kept', Math.abs(a.h - 420) <= 2, JSON.stringify(a));
   ok('Below the map: the separator under the map', a.sep);
   await openSet();
-  await page.selectOption('#m2-set-mtext', 'window'); await settle(page, 600);
+  await page.$eval('#m2-set-mtext', function (s, v) { s.value = v; s.dispatchEvent(new Event('change')); }, 'window'); await settle(page, 600);
   a = await m(); full(a, 'Floating panel');
   ok('Floating panel: the left column (Settings open) ends with the map window', a.list !== null && Math.abs(a.list - a.view) <= 2, JSON.stringify(a));
   ok('Floating panel: the left panel reaches no further than the map window', a.nav === null || a.nav <= a.view + 1, JSON.stringify(a));
@@ -88,7 +88,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   full(await m(), 'after a reload');
   // back to Below the map: the dragged height and the separator come back
   await openSet();
-  await page.selectOption('#m2-set-mtext', 'below'); await settle(page, 600);
+  await page.$eval('#m2-set-mtext', function (s, v) { s.value = v; s.dispatchEvent(new Event('change')); }, 'below'); await settle(page, 600);
   a = await m();
   ok('back to Below the map: the dragged height again', Math.abs(a.h - 420) <= 2, JSON.stringify(a));
   ok('back to Below the map: the separator again', a.sep);

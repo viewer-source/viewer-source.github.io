@@ -1,6 +1,8 @@
-// Map description (Settings, Display): Below the map (the default) keeps the name, ID and text under the map with no (i)
-// among the icons; Floating panel moves them into a window over the map, opened by the (i), closed by Esc, the cross or a press outside it; it stays open while
-// a map is chosen in the list, its text following; the list and the right panel dragged leave its place and width; the choice is kept on reloading, undone by Cmd+Z, and back to Below the map puts them back.
+// Map description: the floating panel is the default and the only choice Settings shows (its row hidden); the code for the
+// text below the map is kept and reached here by the hidden select. Floating panel moves the name, ID and text into a window
+// over the map, opened by the (i), closed by Esc, the cross or a press outside it; it stays open while a map is chosen in the
+// list, its text following; the list and the right panel dragged leave its place and width; the choice is kept on reloading,
+// undone by Cmd+Z, and back to Below the map puts the name, ID and text after the downloads again.
 //   node tests/map-text-window.js [page address]
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
@@ -21,13 +23,15 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   await load();
   var where = function () { return page.evaluate(function () { return document.getElementById('m2-text').closest('#m2-textwin') ? 'window' : document.getElementById('m2-text').closest('.m2-main') ? 'below' : 'lost'; }); };
   var iShown = function () { return page.$eval('#m2-rail .m2-ri[data-win="text"]', function (e) { return !!e.offsetParent; }); };
-  var openSet = async function () { if (!(await page.$eval('#m2-set-mtext', function (s) { return !!s.offsetParent; }))) { await page.click('#m2-rail .m2-ri[data-win="set"]'); await settle(page, 300); } };
+  var openSet = async function () { if (!(await page.$eval('#m2-setwin', function (x) { return !!x.offsetParent; }))) { await page.click('#m2-rail .m2-ri[data-win="set"]'); await settle(page, 300); } };
   var winOpen = function () { return page.$eval('#m2-textwin', function (e) { return e.classList.contains('m2-open') && e.offsetWidth > 0; }); };
-  ok('the default: the text under the map', (await where()) === 'below');
-  ok('the default: no (i) among the icons', !(await iShown()));
+  ok('the default: the text in the floating panel', (await where()) === 'window');
+  ok('the default: the (i) among the icons', await iShown());
   await openSet();
-  ok('Settings shows Map description, Below the map', (await page.$eval('#m2-set-mtext', function (s) { return s.offsetParent ? s.value : 'hidden'; })) === 'below');
-  await page.selectOption('#m2-set-mtext', 'window'); await settle(page, 400);
+  ok('Settings shows no Map description row', await page.$eval('#m2-set-mtext', function (s) { return !s.offsetParent; }));
+  await page.$eval('#m2-set-mtext', function (s, v) { s.value = v; s.dispatchEvent(new Event('change')); }, 'below'); await settle(page, 400);
+  ok('kept code, Below the map: the text under the map, no (i)', (await where()) === 'below' && !(await iShown()));
+  await page.$eval('#m2-set-mtext', function (s, v) { s.value = v; s.dispatchEvent(new Event('change')); }, 'window'); await settle(page, 400);
   ok('Floating panel: the text moved into the window', (await where()) === 'window');
   ok('Floating panel: the (i) shows among the icons', await iShown());
   ok('Floating panel: the window stays shut until asked', !(await winOpen()));
@@ -83,8 +87,8 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   await load();
   ok('kept on reloading: the text in the window, the (i) shown', (await where()) === 'window' && (await iShown()));
   await openSet();
-  ok('Settings shows Floating panel after reloading', (await page.$eval('#m2-set-mtext', function (s) { return s.value; })) === 'window');
-  await page.selectOption('#m2-set-mtext', 'below'); await settle(page, 400);
+  ok('the choice reads Floating panel after reloading', (await page.$eval('#m2-set-mtext', function (s) { return s.value; })) === 'window');
+  await page.$eval('#m2-set-mtext', function (s, v) { s.value = v; s.dispatchEvent(new Event('change')); }, 'below'); await settle(page, 400);
   ok('Below the map again: the text under the map, no (i)', (await where()) === 'below' && !(await iShown()));
   var order = await page.evaluate(function () { var d = document.getElementById('m2-downloads'); return [d.nextElementSibling.id, d.nextElementSibling.nextElementSibling.id, d.nextElementSibling.nextElementSibling.nextElementSibling.id].join(','); });
   var tw0 = await page.$eval('#m2-text', function (e) { var c = getComputedStyle(e); return e.getBoundingClientRect().width * (e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) / e.clientWidth; });
@@ -92,7 +96,6 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   ok('the name, ID and text back in their order after the downloads', order === 'm2-title,m2-mapid,m2-text', order);
   await page.mouse.click(700, 400); await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await settle(page, 400);
   ok('Cmd+Z undoes the choice: back in the window', (await where()) === 'window', await where());
-  await page.selectOption('#m2-set-mtext', 'below').catch(function () {});
   await page.evaluate(function () { try { localStorage.removeItem('atlas-map-text'); } catch (e) {} });
   ok('no page errors', errs.length === 0, errs.join(' | '));
   await b.close();
