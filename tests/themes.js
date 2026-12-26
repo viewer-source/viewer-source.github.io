@@ -75,7 +75,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, Fog - light grey and blue second, then White and grey, Linen and blue, Washi - paper fibers, Manga - screentone, Manga light - screentone on white paper, Cast iron, Dark flat', opts.join() === 'White and blue (default),Fog - light grey and blue,White and grey,Linen and blue,Washi - paper fibers,Manga - screentone,Manga light - screentone on white paper,Cast iron,Dark flat', opts.join());
+  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, White and grey second, then Fog, Linen, Washi paper fibers, Manga, Cast iron, Dark', opts.join() === 'White and blue (default),White and grey,Fog,Linen,Washi paper fibers,Manga,Cast iron,Dark', opts.join());
   ok('White and blue by default: chosen with nothing kept, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white' && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
   var __fontsWhite = await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); });
@@ -149,6 +149,9 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Washi: the chosen map a soft grey with white text', (await chosenBg()) === 'rgb(93, 97, 104)');
   ok('Washi: the map drawn as in every light theme (the nodes plain, no cast grain)', (await ironNodes()) === false);
   ok('Washi: fonts as in White and blue', await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); }) === __fontsWhite);
+  console.log('-- Manga');
+  await page.selectOption('#m2-set-theme', 'manga'); await idle(page, 400);
+  ok('Manga: the chosen map dark grey #4a4a4a, as Manga light had it', (await theme()) === 'manga' && (await chosenBg()) === 'rgb(74, 74, 74)', await chosenBg());
   await page.selectOption('#m2-set-theme', 'linen-blue'); await idle(page, 300);
 
   console.log('-- reload, undo, redo');
@@ -170,6 +173,8 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Linen and grey, no longer offered: Linen and blue', (await theme()) === 'linen-blue' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'linen-blue');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'dark'); }); await page.reload({ waitUntil: 'load' }); await settle();
   ok('Dark (experimental), no longer offered: Dark flat', (await theme()) === 'dark-flat' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'dark-flat');
+  await page.evaluate(function () { localStorage.setItem('atlas-theme', 'manga-light'); }); await page.reload({ waitUntil: 'load' }); await settle();
+  ok('Manga light, no longer offered: Manga', (await theme()) === 'manga' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'manga');
   console.log('-- Edit window in Linen');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'linen-blue'); localStorage.setItem('atlas-info-side', 'left'); localStorage.setItem('atlas-edit-level', 'full'); }); await page.reload({ waitUntil: 'load' }); await settle();
   await page.click('.m2-ri[data-win="edit"]'); await idle(page, 3500);
