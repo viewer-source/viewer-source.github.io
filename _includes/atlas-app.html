@@ -816,7 +816,7 @@ page, so its styles keep the base they were made on).
   @keyframes m2-pop { from { opacity: 0; transform: scale(.98); } }
   /* Map description as a floating panel (Settings, Display, Map description): the map's name, ID, text and references moved into a window over
      the page, opened by the (i) in the icons, nothing greyed behind it, in the map window's colour (each theme's --m2-view-bg);
-     placed by twPlace() as a dialog from 16 px under the browser window's top, over the top bar, to 16 px above its bottom,
+     placed by twPlace() as a dialog from 16 px under the browser window's top, over the top bar, to 12 px above its bottom,
      16 px past the map window's sides, so the text keeps the width it had under the map */
   #m2-textwin { position: fixed; z-index: 50; display: none; }
   #m2-textwin.m2-open { display: flex; }
@@ -4359,7 +4359,7 @@ page, so its styles keep the base they were made on).
   // more than 16 px past its sides (the icons stay free); where the browser window's edge leaves no room, narrower
   var twLess = 0;
   function bigRect() {   // [left, top, width, height] in the page's zoomed units
-    var r = view.getBoundingClientRect(), k = pz(), right = r.right, less = twLessNow(), top = 16, h = Math.max(200, winH() - 2 * top);   // a dialog over the page, the top bar included: 16 px from the browser window's top and bottom
+    var r = view.getBoundingClientRect(), k = pz(), right = r.right, less = twLessNow(), top = 16, h = Math.max(200, winH() - top - 12);   // a dialog over the page, the top bar included: 16 px from the browser window's top, 12 px from its bottom
     var tw = twFixed();
     if (tw) {   // side by side: the width and place the text has below the map (textWidth), so a panel opened, shut or dragged changes nothing
       var w0 = (tw[0] + 58 - less) * k, l0 = tw[1] * k + (tw[0] * k - w0) / 2;
