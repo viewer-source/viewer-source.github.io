@@ -5360,6 +5360,7 @@ page, so its styles keep the base they were made on).
     if (index || !listText) return;
     index = [];
     fetch('{{ include.search | relative_url }}' + listVer()).then(function (r) { return r.json(); }).then(function (d) {
+      d.forEach(function (e) { e.m = keyOf(e.m); });   // the index names a map by its file name; the list by its key
       index = d;
       buildList(document.getElementById('m2-search').value);
     });

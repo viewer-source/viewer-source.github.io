@@ -55,9 +55,9 @@ if (!data) { console.log('usage: node tests/ahead-kept.js <clone of the data rep
     await page.evaluate(function () { localStorage.clear(); });
     var id = await OM.resolve(page, base, ref);   // a test-set map added with no token, so it is kept in this browser
     await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); });
-    await OM.byAddress(page, base, id);
+    var key = (await OM.byAddress(page, base, id)).id;   // the row's key in the list, the map's ID: the editor names the map by it
     await page.waitForSelector('.m2-ri[data-win="edit"]'); await settle(page, 2500);
-    var editing = function () { return page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, id, { timeout: 60000 }).then(function () { return true; }, function () { return false; }); };
+    var editing = function () { return page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, key, { timeout: 60000 }).then(function () { return true; }, function () { return false; }); };
     await page.click('.m2-ri[data-win="edit"]');
     ok(kind + ': editing', await editing());
     var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1350 && r.bottom < 850) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });

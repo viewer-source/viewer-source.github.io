@@ -70,7 +70,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   await page.goto(await mapAddr.url(base + '#' + ID), { waitUntil: 'load' }).catch(function () {});
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000);
   await edit(); await settle(page, 5000);
-  var t0 = f[FILE];
+  var t0 = f[FILE], KEY = await mapAddr.hash(page, ID);   // the outbox keeps a save under the map's key in the list, its ID
   ok('setup: a move made while connected is saved on GitHub', S.puts === 1 && !!t0, 'saves ' + S.puts);
 
   var parts = [['A', 'html502', 'every answer a 502 HTML page'], ['C', 'html200', 'the save answered 200 with an HTML page']];
@@ -79,7 +79,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
     console.log('# ' + P[0] + ': ' + P[2]);
     S.net = P[1];
     await edit(); await settle(page, 5000);
-    var k = (await box())[ID];
+    var k = (await box())[KEY];
     ok(P[0] + ' kept in this browser, on the version GitHub has', !!k && k.text !== was && k.sha === gitSha(was));
     ok(P[0] + ' no red line (no fault of the code said)', !(await red()), await red());
     ok(P[0] + ' the grey Offline line', /^Offline: changes to 1 map kept in this browser, sent when back online\.$/.test(await edLine()), await edLine());

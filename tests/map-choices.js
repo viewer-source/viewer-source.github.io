@@ -30,8 +30,9 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   await page.waitForSelector(F, { state: 'visible', timeout: 30000 }); await settle(page, 2000);
   var val = function (sel) { return page.$eval(sel, function (e) { return e.firstChild.textContent; }); };
   var open = async function (id) {
-    await page.evaluate(function (h) { location.hash = h; }, await mapAddr.hash(page, id));
-    await page.waitForFunction(function (h) { var n = window.m2EditNow && window.m2EditNow(); return n && n.id === h && n.text && n.text.length > 100; }, id, { timeout: 30000 });   // by the editor's map id: a website map's address is its short ID and public name
+    var key = await mapAddr.hash(page, id);   // a site map's key in the list, its ID
+    await page.evaluate(function (h) { location.hash = h; }, key);
+    await page.waitForFunction(function (h) { var n = window.m2EditNow && window.m2EditNow(); return n && n.id === h && n.text && n.text.length > 100; }, key, { timeout: 30000 });   // by the editor's map id: a website map's address is its short ID and public name
     await settle(page, 3000);
   };
   var pick = async function (sel, name) { await page.click(sel); await settle(page, 200); await page.click('body > .m2-ed-pdl button:has-text("' + name + '")'); await settle(page, 2500); };

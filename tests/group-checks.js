@@ -62,7 +62,7 @@ var SITE = 'CellDesigner samples';   // a site group
   };
 
   // 1. empty parts of a path
-  var one = 'casq-hemedan2023-mtor-casq-file-no-lines';   // a map of the website, in a group of several
+  var one = 'mapk-cascade-lines-2';   // a map of the website, in a group of several (the CaSQ map used before was deleted from the site)
   await page.route(/\/index\.json/, async function (r) { var d = await (await r.fetch()).json(); d.forEach(function (m) { if (m.id === one) m.group = '/Slash//X/'; }); r.fulfill({ contentType: 'application/json', body: JSON.stringify(d) }); });
   await start(page, { 'atlas-mine-groups': JSON.stringify(['Empty', 'Holder/In', 'Mine', 'Project/Sub']) });
   var r1 = await page.evaluate(function (id) { var x = document.querySelector('#m2-list .m2-map[data-key~="' + id + '"]'); return [!!document.querySelector('#m2-list .m2-group[data-group="Slash"]'), !!document.querySelector('#m2-list .m2-group[data-group="Slash/X"]'), x ? x.getAttribute('data-group') : null]; }, one);

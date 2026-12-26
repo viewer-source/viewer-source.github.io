@@ -4,6 +4,7 @@
 //   node tests/list-fold-rebuild.js [base address] [--page]
 // --page: the page's changes since HEAD (or REV, the commit live now) routed into the live page
 var mapAddr = require('./lib/map-id.js');
+require('./lib/show-hidden.js');   // the group Tests shown: the site lists 13 maps since 81 were deleted, too few for a list that scrolls
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
 var args = process.argv.slice(2), localPage = args.indexOf('--page') >= 0, here = path.join(__dirname, '..');

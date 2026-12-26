@@ -21,7 +21,8 @@ var id = args[0] || 'test-enos-graphml', base = 'https://viewer-source.github.io
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-info-side'); });
   await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]'); await settle(page, 2500);
   await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, id, { timeout: 60000 }); await settle(page, 1500);
+  var key = await mapAddr.hash(page, id);   // the editor names a site map by its key in the list, its ID
+  await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, key, { timeout: 60000 }); await settle(page, 1500);
   var txt = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   // each group's (a node holding a graph) Insets and BorderInsets tags, by its id
   var insets = function (t) {

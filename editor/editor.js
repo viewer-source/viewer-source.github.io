@@ -29393,7 +29393,7 @@
     openSay = null;
   }
   function sayOpen() {
-    if (openSay && site && site.id === openSay.id) warn(openSay.t);
+    if (openSay && site && (site.id === openSay.id || V.keyOf && site.id === V.keyOf(openSay.id))) warn(openSay.t);
   }
   function clashed(s, t, where2) {
     if (s.clashed) return;

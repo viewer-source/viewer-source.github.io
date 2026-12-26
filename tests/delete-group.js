@@ -133,26 +133,26 @@ function viewerHunks() {
   ok('1. nothing deleted: no Deleted heading, no line', (await head()) === '' && !(await page.$('#m2-list .m2-bin-line')), await head());
 
   // 2. a twin alone
-  var T = 'test-glycolysis-sbgn';
+  var T = 'test-glycolysis-sbgn', TK = await mapAddr.hash(page, T);   // maps/deleted.json keys a site map by its ID
   var t2 = await menuItems('#m2-list .m2-map[data-key~="' + T + '"]');
   ok('2. Delete map offered on an SBGN-ML twin', t2.indexOf('Delete map') >= 0, t2.join(', '));
   await menu('#m2-list .m2-map[data-key~="' + T + '"]', 'Delete map');
   var tint2 = await page.$eval('#m2-list .m2-bin', function (h) { return getComputedStyle(h).animationName; }).catch(function () { return 'none'; });
   ok('2. the first delete brings Deleted (1) in, closed, its heading not tinted', (await head()) === 'Deleted (1) shut' && tint2 === 'none', (await head()) + ' animation ' + tint2);
-  ok('2. maps/deleted.json: the twin in Deleted', !!(binFile()[T] && binFile()[T].deleted && binFile()[T].written), files['maps/deleted.json']);
+  ok('2. maps/deleted.json: the twin in Deleted', !!(binFile()[TK] && binFile()[TK].deleted && binFile()[TK].written), files['maps/deleted.json']);
   await openBin();
   ok('2. in Deleted, its GraphML map still listed', (await binned()).indexOf(T) >= 0 && (await ids()).indexOf('test-glycolysis-graphml') >= 0 && /glycolysis-graphml\.md/.test(Object.keys(files).join(' ')) && !/deleted:/.test(files['maps/test-glycolysis-graphml.md']));
-  built[T] = binFile()[T].deleted;
+  built[T] = binFile()[TK].deleted;
   await load(); await list(); await openBin();
   ok('2. the build listing it: still in Deleted', (await binned()).indexOf(T) >= 0);
   await menu('#m2-list .m2-binned[data-key~="' + T + '"]', 'Restore');
-  ok('2. Restore: its line gone from maps/deleted.json, back in SBGN-ML', !binFile()[T] && (await ids()).indexOf(T) >= 0, files['maps/deleted.json']);
+  ok('2. Restore: its line gone from maps/deleted.json, back in SBGN-ML', !binFile()[TK] && (await ids()).indexOf(T) >= 0, files['maps/deleted.json']);
   delete built[T];
   await menu('#m2-list .m2-map[data-key~="' + T + '"]', 'Delete map');
   await openBin();
   var c2 = commits;
   await menu('#m2-list .m2-binned[data-key~="' + T + '"]', 'Delete forever'); await settle(page, 1500);
-  ok('2. Delete forever: one commit, maps/deleted.json says forever, its GraphML map kept', commits === c2 + 1 && binFile()[T] && binFile()[T].deleted === 'forever' && files['maps/test-glycolysis-graphml.md'] != null && (await binned()).indexOf(T) < 0, commits - c2 + ' ' + files['maps/deleted.json']);
+  ok('2. Delete forever: one commit, maps/deleted.json says forever, its GraphML map kept', commits === c2 + 1 && binFile()[TK] && binFile()[TK].deleted === 'forever' && files['maps/test-glycolysis-graphml.md'] != null && (await binned()).indexOf(T) < 0, commits - c2 + ' ' + files['maps/deleted.json']);
 
   // 3. a site group
   files['maps/test-pdh-graphml.md'] = '---\ntitle: "PDH"\ntopic: "PDH"\ngroup: "GraphML"\norder: 2\n---\n';
@@ -193,7 +193,7 @@ function viewerHunks() {
 
   // 5. a whole group of the build's own maps: one write, and one for its undo
   await tab('site');   // the site's maps (part 4 left the list on GitHub, the reader's map there)
-  var G = G5, inG = await page.$$eval('#m2-list .m2-map[data-group="' + G + '"]', function (l) { return l.map(function (x) { return x.dataset.stem; }); });
+  var G = G5, inG = await page.$$eval('#m2-list .m2-map[data-group="' + G + '"]', function (l) { return l.map(function (x) { return x.dataset.id; }); });   // maps/deleted.json keys a map by its key in the list
   var p0 = puts.length;
   await menu('#m2-list .m2-group[data-group="' + G + '"]', 'Delete folder'); await settle(page, 2000);
   var bf = binFile(), w5 = puts.slice(p0).filter(function (p) { return p === 'maps/deleted.json'; }).length;

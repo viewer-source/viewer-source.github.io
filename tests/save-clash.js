@@ -181,16 +181,17 @@ async function browser(b) {
   await A.page.goto(base, { waitUntil: 'load' });
   await A.page.evaluate(function () { localStorage.clear(); });
   await A.h.open(); await A.h.edit(); await B.h.open(); await B.h.edit();
+  var KEY = await mapAddr.hash(A.page, MAP);   // the drafts are kept under the map's key in the list, its ID
   await A.h.move(); await settle(A.page, 2500);
   var tA = await A.h.now();
-  ok('the first tab: kept as a draft', (await store('maps', MAP))[0] === tA);
+  ok('the first tab: kept as a draft', (await store('maps', KEY))[0] === tA);
   await B.h.move('Shift+ArrowDown'); var tB = await B.h.now(); await settle(B.page, 3500);
-  var drafts = await store('maps', MAP), mine = await store('mine');
+  var drafts = await store('maps', KEY), mine = await store('mine');
   ok("the second tab: the first tab's draft kept", drafts[0] === tA, drafts.map(function (x) { return x === tA ? 'A' : x === tB ? 'B' : '?'; }).join(','));
   ok("the second tab's version kept as a map of the reader's", mine.filter(function (x) { return x === tB; }).length === 1, mine.map(function (x) { return x === tA ? 'A' : x === tB ? 'B' : '?'; }).join(','));
   ok('and said', /your version/i.test(await B.h.status()), await B.h.status());
   await B.h.move('Shift+ArrowLeft'); var tB2 = await B.h.now(); await settle(B.page, 3000);
-  drafts = await store('maps', MAP); mine = await store('mine');
+  drafts = await store('maps', KEY); mine = await store('mine');
   ok('editing goes on in the copy: the next move kept there, the draft left as it was', drafts[0] === tA && mine.indexOf(tB2) >= 0 && tB2 !== tB);
   ok('the status line quiet again after that move', !(await B.h.status()), await B.h.status());
   ok('no script error', !A.errs.length && !B.errs.length, A.errs.concat(B.errs).join(' | '));

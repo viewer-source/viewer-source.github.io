@@ -55,6 +55,7 @@ var site = url.replace(/#.*$/, '');
   var openEdit = async function (id) {   // a site map by its address, the editor open on it, Settings read again
     await page.goto(await mapAddr.url(site + '#' + id), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 1500);
+    id = await mapAddr.hash(page, id);   // the editor names the map by its key in the list, the map's ID
     var mine = function () { return page.evaluate(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!n && n.id === id && !!n.text; }, id); };
     if (!(await mine())) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!n && n.id === id && !!n.text; }, id, { timeout: 60000 }); await settle(page, 2500);

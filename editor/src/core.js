@@ -860,7 +860,7 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     function __run45() {   // run at start, in order (__start)
     openSay = null;
     }
-    function sayOpen() { if (openSay && site && site.id === openSay.id) warn(openSay.t); }
+    function sayOpen() { if (openSay && site && (site.id === openSay.id || (V.keyOf && site.id === V.keyOf(openSay.id)))) warn(openSay.t); }   // openSay.id: the copy's record id, listed under its key (its ID)
     function clashed(s, t, where) {   // t: the text last written, taken for the copy unless the map is still being edited (its moves since then too)
       if (s.clashed) return;
       s.clashed = true;

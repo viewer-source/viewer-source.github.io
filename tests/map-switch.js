@@ -8,6 +8,7 @@
 //   node tests/map-switch.js [base address] [--local] --data=<clone of the data repository>   (--local: the working tree's editor and renderers routed in)
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), OM = require('./lib/open-map.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
+var row = require('./lib/row.js');   // a map's row by its name, its key in the list
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = args[0] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..');
@@ -39,7 +40,8 @@ var OPENED = ['text', 'F', 'cd', 'sb', 'sbLast', 'procs', 'cdBase'];   // F: the
       return out;
     });
   };
-  var editingOn = function (id) {
+  var editingOn = async function (name) {   // the editor on the map of that name: its key in the list, the map's ID
+    var id = (await row.key(page, name)) || name;
     return page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, id, { timeout: 60000 }).then(function () { return settle(page, 1500); });
   };
   var pickNode = async function () {
@@ -90,7 +92,7 @@ var OPENED = ['text', 'F', 'cd', 'sb', 'sbLast', 'procs', 'cdBase'];   // F: the
       'cd ' + JSON.stringify(s.map.cd) + ', sb ' + JSON.stringify(s.map.sb) + ', sbLast ' + JSON.stringify(s.map.sbLast));
     ok(kinds[j] + ': its format object', s.fmtName === { graphml: 'graphml', celldesigner: 'cd', sbgn: 'sb' }[kinds[j]], 'F ' + s.fmtName);
     ok(kinds[j] + ': its own text, of this map', s.map.text && s.map.text.text > 0);
-    ok(kinds[j] + ': no parsed document of the first map kept', kinds[j] === 'celldesigner' ? s.cdKept === null || s.cdKept === B : s.cdKept === null, 'kept for ' + s.cdKept);
+    ok(kinds[j] + ': no parsed document of the first map kept', kinds[j] === 'celldesigner' ? s.cdKept === null || s.cdKept === B || s.cdKept === (await row.key(page, B)) : s.cdKept === null, 'kept for ' + s.cdKept);
     ok(kinds[j] + ': the page\'s fields left as they were', page0 && Object.keys(page0).every(function (k) { return k === 'palShown' || k === 'afSbgn' || JSON.stringify(page0[k]) === JSON.stringify(s.page[k]); }));
   }
   ok('no page errors', !errs.length, errs.slice(0, 2).join(' | '));

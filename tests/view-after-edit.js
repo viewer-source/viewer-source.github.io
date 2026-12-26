@@ -42,10 +42,10 @@ var COMP = (FILE.match(/<celldesigner:compartmentAlias id="([^"]+)"/) || [])[1];
   });
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); });
-  await OM.byAddress(page, base, ID);
+  var KEY = (await OM.byAddress(page, base, ID)).id;   // the row's key in the list, the map's ID: the editor names the map by it
   await page.waitForSelector('.m2-ri[data-win="edit"]'); await settle(page, 2500);
   await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, ID, { timeout: 60000 });
+  await page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, KEY, { timeout: 60000 });
   await settle(page, 2000);
   var look = function () { return page.evaluate(function (c) { var i = document.getElementById('m2-img'); return { edited: !!i && i.tagName.toLowerCase() === 'svg', comp: !!(i && i.querySelector('[data-n="' + c + '"]')), editing: document.querySelector('.m2').classList.contains('m2-editing') }; }, COMP); };
   ok('editing, the compartment drawn', (await look()).comp, COMP);

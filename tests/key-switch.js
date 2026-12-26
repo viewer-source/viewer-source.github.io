@@ -16,7 +16,7 @@ var local = process.argv.indexOf('--local') > 0, base = 'https://viewer-source.g
   }
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-info-side'); });
-  var on = function (id) { return page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, id, { timeout: 60000 }).then(function () { return settle(page, 1500); }); };
+  var on = async function (id) { id = await mapAddr.hash(page, id); return page.waitForFunction(function (id) { var n = window.m2EditNow && window.m2EditNow(); return !!(n && n.id === id); }, id, { timeout: 60000 }).then(function () { return settle(page, 1500); }); };
   var txt = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]'); await settle(page, 2500);
   await page.click('.m2-ri[data-win="edit"]'); await on('test-glycolysis-graphml');
