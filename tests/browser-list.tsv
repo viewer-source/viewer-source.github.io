@@ -246,6 +246,7 @@ palette-size.js	5	-	--data={data}
 palette-style.js	6	-	--data={data}
 panel-room.js	7	-	{base}
 panel-width.js	8	-	
+panels-foot.js	3	-	
 phenotype-lines.js	9	-	
 phone.js	10	-	
 picture-stamp.js	1	-	--data={data}

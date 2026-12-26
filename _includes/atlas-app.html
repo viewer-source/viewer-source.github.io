@@ -319,6 +319,10 @@ page, so its styles keep the base they were made on).
      reach the bottom of the browser window */
   .m2-text-win #m2-split-h { display: none; }
   .m2-text-win.m2-to-foot #m2-view { border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }   /* the map window to the browser window's bottom: no edge drawn there */
+  /* the panels beside it (the left panel, the Edit panel and annotations on the right) reach the same bottom: the themes that frame them draw
+     no line along it, as the map window's, so they run on under the browser window's edge */
+  html[data-theme="manga"] .m2-to-foot :is(.m2-nav, #m2-epanel, .m2-info:not(.m2-over), #m2-view) { box-shadow: inset 2px 0 0 var(--m2-frame), inset -2px 0 0 var(--m2-frame), inset 0 2px 0 var(--m2-frame); }
+  html[data-theme="cast-iron"] .m2-to-foot :is(.m2-nav, #m2-epanel, .m2-info:not(.m2-over)) { box-shadow: inset 2px 2px 0 var(--m2-rim-hi), inset -2px 0 0 var(--m2-rim-lo); }
   body.m2-splitting-h, body.m2-splitting-h * { cursor: row-resize !important; user-select: none; }
   .m2-list-shut .m2-nav { display: none; }
   .m2-below #m2-view { max-height: calc(200vh / var(--zoom, 1)); }   /* dragged taller than the window, up to twice its height; nothing under it is hidden */
@@ -3655,7 +3659,7 @@ page, so its styles keep the base they were made on).
     return end ? Math.ceil(end) + 'px' : '';
   }
   function listHeight() {
-    if (!sideBySide.matches) { listBox.style.maxHeight = phoneListHeight(); return; }
+    if (!sideBySide.matches) { listBox.style.maxHeight = phoneListHeight(); sideWins().forEach(function (w) { w.style.maxHeight = ''; }); return; }
     var dl = document.getElementById('m2-downloads').getBoundingClientRect(), vb = view.getBoundingClientRect();
     var bottom = Math.max(dl.bottom, vb.bottom);
     // a style that keeps the list in sight while the page scrolls (position sticky): the list reaches 8 px above the
@@ -3666,11 +3670,20 @@ page, so its styles keep the base they were made on).
     listBox.style.maxHeight = Math.max(120, Math.floor((listBottom - listBox.getBoundingClientRect().top) / pz())) + 'px';
     split.style.height = Math.max(0, Math.floor((bottom - split.parentNode.getBoundingClientRect().top) / pz())) + 'px';
     // a floating list window (--m2-nav-float) as tall as the map window
-    if (grid && grid.classList.contains('m2-nav-float')) grid.style.setProperty('--m2-float-h', Math.max(0, Math.floor((vb.bottom - grid.getBoundingClientRect().top) / pz())) + 'px');
+    // (rounded up: a map window at the browser window's bottom keeps no strip of page under the panel)
+    if (grid && grid.classList.contains('m2-nav-float')) grid.style.setProperty('--m2-float-h', Math.max(0, Math.ceil((vb.bottom - grid.getBoundingClientRect().top) / pz())) + 'px');
+    // the windows that take the list's place (Settings, the Edit window and the molecule's on the left, annotations
+    // beside the map) end where the list ends, so their content scrolls on to the panel's foot, under the browser
+    // window's edge when the map window reaches it; hidden, they keep the stylesheet's cap
+    sideWins().forEach(function (w) {
+      if (!w.offsetParent || w.closest('#m2-epanel') || w.classList.contains('m2-over')) { w.style.maxHeight = ''; return; }
+      w.style.maxHeight = Math.max(120, Math.ceil((listBottom - w.getBoundingClientRect().top) / pz())) + 'px';
+    });
     // the Edit panel on the right ends with the map window, as the windows on the left do, and scrolls with the page
     var ein = document.getElementById('m2-epanel-in');
-    if (ein && ein.offsetParent) ein.style.maxHeight = Math.max(120, Math.floor((vb.bottom - ein.getBoundingClientRect().top) / pz())) + 'px';
+    if (ein && ein.offsetParent) ein.style.maxHeight = Math.max(120, Math.ceil((vb.bottom - ein.getBoundingClientRect().top) / pz())) + 'px';
   }
+  function sideWins() { return Array.prototype.slice.call(document.querySelectorAll('#m2-setwin, #m2-editwin, #m2-infowin, .m2-info')); }
   // the separator between the list and the map: dragged sideways it sets the list's width (under 60 px the list is
   // out of sight, the separator stays at the page's edge), a click on it then brings the list back, a double click
   // gives the usual width; kept in this browser
@@ -3949,6 +3962,7 @@ page, so its styles keep the base they were made on).
   if (window.ResizeObserver) {
     new ResizeObserver(listHeight).observe(view);
     new ResizeObserver(listHeight).observe(document.getElementById('m2-epanel'));   // the Edit panel on the right, opened or shut
+    sideWins().forEach(function (w) { new ResizeObserver(listHeight).observe(w); });   // a window taking the list's place, opened or moved
     new ResizeObserver(listHeight).observe(document.getElementById('m2-downloads'));
   }
   if (window.MutationObserver) {
