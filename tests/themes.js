@@ -148,6 +148,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   console.log('-- Manga');
   await page.selectOption('#m2-set-theme', 'manga'); await idle(page, 400);
   ok('Manga: the chosen map dark grey #4a4a4a, as Manga light had it', (await theme()) === 'manga' && (await chosenBg()) === 'rgb(74, 74, 74)', await chosenBg());
+  ok('Manga: the map window white, as in every light theme', (await bg('#m2-view')) === WHITE, await bg('#m2-view'));
   ok('Manga: the hover window the chosen map\'s grey', (await tipBg()) === 'rgb(74, 74, 74)', await tipBg());
   ok('Manga: Map size\'s empty part the warm line grey #c9c6bd', (await page.$eval('#m2-set-size', function (e) { return getComputedStyle(e).getPropertyValue('--m2-track').trim(); })) === '#c9c6bd');
   await page.selectOption('#m2-set-theme', 'linen-blue'); await idle(page, 300);
