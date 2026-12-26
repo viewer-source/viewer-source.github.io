@@ -75,7 +75,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, Fog - light grey and blue second, then White and grey, Linen and blue, Washi - paper fibers, Dark (experimental), Cast iron', opts.join() === 'White and blue (default),Fog - light grey and blue,White and grey,Linen and blue,Washi - paper fibers,Dark (experimental),Cast iron', opts.join());
+  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, Fog - light grey and blue second, then White and grey, Linen and blue, Washi - paper fibers, Dark (experimental), Cast iron, Dark flat', opts.join() === 'White and blue (default),Fog - light grey and blue,White and grey,Linen and blue,Washi - paper fibers,Dark (experimental),Cast iron,Dark flat', opts.join());
   ok('White and blue by default: chosen with nothing kept, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white' && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
   var __fontsWhite = await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); });
@@ -140,6 +140,12 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Cast iron: the map drawn for a dark ground, as in Dark (the dark map rules)', await page.evaluate(function () { return document.querySelectorAll('#m2-img [data-dkf], #m2-img [data-dks], #m2-img [data-dkt]').length > 0 || (document.getElementById('m2-img') || {}).tagName === 'IMG' && !!document.getElementById('m2-img').dataset.dkBase; }));
   ok('Cast iron: fonts as in White and blue (the list\'s and the top bar\'s family, size and weight)', await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); }) === __fontsWhite);
   await idle(page, 1500); ok('Cast iron: the nodes filled with the cast grain (the picture carries its pattern; switched from Dark, drawn again)', (await ironNodes()) === true);
+  console.log('-- Dark flat');
+  await page.selectOption('#m2-set-theme', 'dark-flat'); await idle(page, 400);
+  var fl = { nav: await iron('.m2-nav'), body: await iron('body'), view: await iron('#m2-view'), top: await page.$eval('.wrapper-masthead', function (e) { return getComputedStyle(e).boxShadow; }) };
+  ok('Dark flat: Cast iron\'s colours, the panels and the page #2a2c2f, the map window #232528, no grain, no rim', (await theme()) === 'dark-flat' && fl.nav[0] === 'rgb(42, 44, 47)' && fl.body[0] === 'rgb(42, 44, 47)' && fl.view[0] === 'rgb(35, 37, 40)' && !fl.nav[1] && !fl.body[1] && !fl.view[1] && fl.top === 'none', JSON.stringify(fl));
+  ok('Dark flat: the chosen map Cast iron\'s #55595f, flat, the other names light', (await chosenBg()) === 'rgb(85, 89, 95)' && (await page.$eval('.m2-item.m2-on', function (e) { var c = getComputedStyle(e); return c.backgroundImage === 'none' && c.boxShadow === 'none'; })) && (await page.$eval('.m2-item:not(.m2-on)', function (e) { return getComputedStyle(e).color; })) === 'rgb(236, 237, 237)');
+  await idle(page, 1500); ok('Dark flat: the nodes plain, no cast grain (switched from Cast iron, drawn again)', (await ironNodes()) === false);
   console.log('-- Washi');
   await page.selectOption('#m2-set-theme', 'washi'); await idle(page, 400);
   var wa = { top: await iron('.wrapper-masthead'), nav: await iron('.m2-nav'), view: await iron('#m2-view') };
