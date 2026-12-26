@@ -13,6 +13,7 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, permissions: (process.env.BROWSER || 'chromium') === 'chromium' ? ['clipboard-read', 'clipboard-write'] : [] });   // other engines name no such permission
   var page = await ctx.newPage();
+  await page.addInitScript(function () { localStorage.setItem('atlas-map-text', 'below'); });   // Space with the wheel scrolls to the text under the map, kept in code with its Settings row hidden
   page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
   await page.goto(await mapAddr.url(URL0), { waitUntil: 'load' });
   await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.width; }, null, { timeout: 30000 });

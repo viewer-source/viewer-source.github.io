@@ -11,6 +11,7 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   var b = await engine.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+  await page.addInitScript(function () { localStorage.setItem('atlas-map-text', 'below'); });   // the text under the map, kept in code with its Settings row hidden
   page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
   if (global.PATCH) await global.PATCH(page);
   await page.goto(await mapAddr.url(URL0), { waitUntil: 'load' });

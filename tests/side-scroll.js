@@ -26,6 +26,7 @@ var near = function (a, b, d) { return Math.abs(a - b) <= (d || 2); };
 (async function () {
   var b = await chromium.launch();
   var ctx = await b.newContext({ viewport: { width: 1400, height: 860 } }), page = await ctx.newPage();
+  await page.addInitScript(function () { localStorage.setItem('atlas-map-text', 'below'); });   // the text under the map, kept in code with its Settings row hidden
   page.on('pageerror', function (e) { errs.push(e.message); });
   if (local) {
     var hunks = viewerHunks();
