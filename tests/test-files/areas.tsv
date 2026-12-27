@@ -24,3 +24,4 @@ layout	renderers/layout/	snap|grid|tidy|layout|align|membership|compartment
 settings	_includes/atlas-app.html, editor/src/state.js	settings
 page	editor/src/main.js, editor/src/engines.js, editor/worker/, sw.js, _includes/, _layouts/, index.html, style.scss	reload|worker|page width|viewport|theme|\bdark\b|the panel|top bar|the list
 overlay	overlay/	overlay
+annotation	editor/src/annotate.js,renderers/annotation/	annotat

@@ -7,6 +7,7 @@ import { beyond, glyphArcs, glyphPort, joinAt, joinGuides, joinSolve, nodeCentre
 import { sbpy } from './engines.js';
 import { noteSays, cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
 import { help, helpBox } from './help.js';
+import { annotateItem } from './annotate.js';
 import { merge3 } from './merge.js';
 import { findHidden, hiddenWords } from './hidden.js';
 import { ask } from './say.js';
@@ -3994,7 +3995,7 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       if (!emptyClick()) return null;
       var tick = function (v) { return v ? '<span class="m2-cx-key" aria-hidden="true">\u2713</span>' : ''; };
       return [['Snap map to grid', snapMap], ['Repack all complexes', function () { pack([]); }],
-        ['Show grid', gridShow, tick(gridSet.shown), gridSet.shown], ['Snap to grid', gridSnap, tick(gridSet.snap), gridSet.snap]].concat(shared.F.mapItems && shared.F.mapItems() || []);   // and the format's own (CellDesigner: background pictures)
+        ['Show grid', gridShow, tick(gridSet.shown), gridSet.shown], ['Snap to grid', gridSnap, tick(gridSet.snap), gridSet.snap]].concat(shared.F.mapItems && shared.F.mapItems() || [], [annotateItem(propFmt(), null, warn)].filter(Boolean));   // and the format's own (CellDesigner: background pictures), then Annotate on the whole map
     };
     // a bend point put where the right click was on a line (as
     // CellDesigner's right click Add Anchor Point): the same new point a drag on the line makes, left

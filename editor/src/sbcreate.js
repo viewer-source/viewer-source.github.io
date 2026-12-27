@@ -23,7 +23,7 @@ import { liveOff, sizeOff } from './live.js';
     PF_SB = { sizable: sbSizable, size: sbSetSize, node: sbNode, set: sbSet, def: sbDef, ends: sbEnds, hub: function (i) { return !!hubGroup(i); },
       rx: { of: sbRxOf, set: function (pid, on) { return sbReversible(pid, on, true); }, withNode: true, all: sbRxAll, setAll: function (pids, on) { return sbReversibleAll(pids, on, true); } },
       refs: { of: sbRefsOf, set: sbRefsSet },   // a process's references (Properties, References)
-      ids: { of: sbIdsOf, set: sbIdsSet },   // an entity's or a compartment's identifiers (Properties, Identifiers)
+      ids: { of: sbIdsOf, set: sbIdsSet, items: sbAnnItems, writeAll: sbAnnWrite },   // an entity's or a compartment's identifiers (Properties, Identifiers)
       line: { colour: sbLineColour, set: sbLineSet, width: function (k) { return sbJs.widthOf(sbEdgeEl(k)); }, setWidth: sbLineWidth, ports: true,   // a line's colour, width and its ports' rows (edgeShow, edgeSet)
         count: sbCount, setCount: function (k, v) { return sbLineTo(k, sbJs.recount(shared.text, edges2[k].id, v)); },   // a consumption's or production's cardinality
         many: sbLinesSet },   // several lines' colour, width or cardinality (linesSet)
@@ -355,6 +355,36 @@ import { liveOff, sizeOff } from './live.js';
       if (sbIdsMemo[0] !== id || sbIdsMemo[1] !== shared.text || sbIdsMemo[2] !== base) { var L; try { L = sbJs.idsOf(shared.text, base, id); } catch (e) { L = null; } sbIdsMemo = [id, shared.text, base, L]; }
       if (!sbIdsMemo[3]) return null;
       return { id: id, kind: kind, title: 'Identifiers', items: sbIdsMemo[3].map(annItem) };
+    }
+    // Annotate's items (annotate.js), on an SBGN-ML map: every entity and compartment, or those of ids, a complex with
+    // its members (a selected complex brings them)
+    function sbAnnItems(ids) {
+      var base = shared.sb && shared.sb.base;
+      if (!sbJs || !sbJs.idsOf || !base || !/<([\w.-]+:)?sbgn[\s>]/.test(base.slice(0, 3000))) return [];
+      var cls = sbClasses(), kindOf = function (i) { var c = cls[nodes2[i].id] || ''; return /^complex( multimer)?$/.test(c) ? 'complex' : SB_ID_KIND[c]; };
+      var inside = function (i, c) { for (var u = nodes2[i].up; u != null; u = nodes2[u].up) if (u === c) return true; return false; };
+      var all = nodes2.map(function (n, i) { return i; }).filter(kindOf);
+      var want = ids ? all.filter(function (i) { return ids.indexOf(nodes2[i].id) >= 0 || all.some(function (c) { return ids.indexOf(nodes2[c].id) >= 0 && kindOf(c) === 'complex' && inside(i, c); }); }) : all;
+      return want.map(function (i) {
+        var id = nodes2[i].id, kind = kindOf(i), L; try { L = sbJs.idsOf(shared.text, base, id); } catch (e) { L = []; }
+        return { id: id, kind: kind, label: kind === 'complex' ? '' : nameOf(i), keys: L.map(function (x) { return x.key; }).filter(Boolean),
+          members: kind === 'complex' ? all.filter(function (m) { return inside(m, i); }).map(function (m) { return nodes2[m].id; }) : [] };
+      });
+    }
+    function sbAnnWrite(list) {   // one step: each qualifier's own keys kept, the new ones after them, then the notes line
+      var t2 = shared.text;
+      list.forEach(function (w) {
+        var L = sbJs.idsOf(t2, shared.sb.base, w.id), hv = L.some(function (x) { return x.q === 'bqbiol:hasVersion' && idOwn(x.q, x.key); });
+        [[hv ? 'hasVersion' : 'is', w.is], ['isEncodedBy', w.encodedBy], ['hasProperty', w.property]].forEach(function (q) {
+          if (!q[1].length) return;
+          var mine = L.filter(function (x) { return x.q === 'bqbiol:' + q[0] && idOwn(x.q, x.key); }).map(function (x) { return x.key; });
+          t2 = sbJs.setIds(t2, w.id, mine.concat(q[1].filter(function (k) { return mine.indexOf(k) < 0; })), undefined, q[0]);
+        });
+        t2 = sbJs.noteLine(t2, w.id, 'Annotated automatically:', w.note);
+      });
+      if (t2 === shared.text) return false;
+      var sel = shared.selN.map(function (k) { return nodes2[k].id; });
+      return commit(t2, { name: 'annotated', ids: list.map(function (w) { return w.id; }), sel: sel, selE: [] });
     }
     function sbIdsSet(id, add, del, name) {   // the glyph's own (any db:id under bqbiol:is) less del, with add; name: its label set in the same step
       var L = sbJs.idsOf(shared.text, shared.sb.base, id), t2 = shared.text;   // a family's members under bqbiol:hasVersion: a new one goes with them

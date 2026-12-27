@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sbgn xmlns="http://sbgn.org/libsbgn/0.3">
+  <map id="annotate_test" language="process description">
+    <glyph id="c1" class="compartment">
+      <label text="cytosol"/>
+      <bbox x="20" y="20" w="860" h="560"/>
+    </glyph>
+    <glyph id="g1" class="macromolecule" compartmentRef="c1">
+      <label text="PTGS1"/>
+      <bbox x="60" y="80" w="80" h="40"/>
+    </glyph>
+    <glyph id="g2" class="simple chemical" compartmentRef="c1">
+      <label text="arachidonic acid"/>
+      <bbox x="200" y="80" w="90" h="30"/>
+    </glyph>
+    <glyph id="g3" class="simple chemical" compartmentRef="c1">
+      <label text="AA"/>
+      <bbox x="340" y="80" w="70" h="30"/>
+    </glyph>
+    <glyph id="g4" class="macromolecule" compartmentRef="c1">
+      <label text="PTGS2"/>
+      <bbox x="460" y="80" w="80" h="40"/>
+    </glyph>
+    <glyph id="g5" class="phenotype" compartmentRef="c1">
+      <label text="apoptotic process"/>
+      <bbox x="600" y="80" w="120" h="40"/>
+    </glyph>
+    <glyph id="x1" class="complex" compartmentRef="c1">
+      <bbox x="60" y="250" w="360" h="120"/>
+      <glyph id="m1" class="macromolecule">
+        <label text="SMAD2"/>
+        <bbox x="80" y="290" w="90" h="40"/>
+      </glyph>
+      <glyph id="m2" class="macromolecule">
+        <label text="SMAD3"/>
+        <bbox x="190" y="290" w="90" h="40"/>
+      </glyph>
+      <glyph id="m3" class="macromolecule">
+        <label text="SMAD4"/>
+        <bbox x="300" y="290" w="90" h="40"/>
+      </glyph>
+    </glyph>
+  </map>
+</sbgn>

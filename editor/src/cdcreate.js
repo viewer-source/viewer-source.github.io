@@ -4,6 +4,7 @@ import { bx, liveOff, sizeOff, unshift } from './live.js';
 import { cdHo, cdJs, cdMk, cdNow, cdPicKeep, cdPicUrl, cdRebuild, nodePlaces } from './celldesigner.js';
 import { glyphMid, nodeCentre } from './geometry.js';
 import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table, as on the SBGN maps (create.js ruleSays)
+import { annotateItem } from './annotate.js';
 import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
 
     // ---------- the CellDesigner palette (editor/src/cdcreate.js) ----------
@@ -874,15 +875,15 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
         var A = cdMk.aliasInfo(shared.cd.now, id);
         if (!A.cls) { var cp = cdPicItems(i); cp.late = true; return cp.length ? cp : null; }   // a compartment: its picture's items
         if (cdMany(i)) {   // several selected: Change identity for every selected species but complexes, one step; the items placing or typing something not offered
-          if (A.cls === 'COMPLEX') return null;
+          if (A.cls === 'COMPLEX') return [annotateItem(PF_CD, shared.selN.map(function (k) { return nodes2[k].id; }), warn)];
           var ids = shared.selN.map(function (k) { return nodes2[k].id; }).filter(function (x) { var B = cdMk.aliasInfo(shared.cd.now, x); return B.cls && B.cls !== 'COMPLEX'; });
-          out.push(['Change identity', subItem(function (r, done) { return cdIdentity(ids, r, done); })]);
+          out.push(['Change identity', subItem(function (r, done) { return cdIdentity(ids, r, done); })], annotateItem(PF_CD, shared.selN.map(function (k) { return nodes2[k].id; }), warn));
           out.late = true;
           return out;
         }
         out = cdSvItems(id, A);   // first, as on SBGN-ML maps: Add state variable, Add structural state, Add unit of information
-        if (A.cls === 'COMPLEX') { out = out.concat(cdPicItems(i)); return out.length ? out : null; }
-        out.push(['Change identity', subItem(function (r, done) { return cdIdentity(id, r, done); })]);
+        if (A.cls === 'COMPLEX') { out = out.concat([annotateItem(PF_CD, [id], warn)], cdPicItems(i)); return out; }
+        out.push(['Change identity', subItem(function (r, done) { return cdIdentity(id, r, done); })], annotateItem(PF_CD, [id], warn));
         // after it, the species' homodimer, as Properties' Multimer (2 when made, 1 back)
         if (A.cls !== 'DEGRADED') out.push([A.homodimer > 1 ? 'Make monomer' : 'Make multimer', function () { cdApply(function (t) { return A.homodimer > 1 ? cdMk.homodimer(t, id, 1) : cdTopClear(cdMk.homodimer(t, id, 2), id, true); }, [id]); }]);
         out = out.concat(cdPicItems(i));   // its picture's, last
@@ -1723,12 +1724,39 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
       if (!kind) return null;
       return { id: id, kind: kind, title: 'Identifiers', items: I2.links.map(annItem) };
     }
+    // Annotate's items (annotate.js): every species and compartment of the map, or of ids, one per species (its aliases
+    // share its RDF), a complex with its members' ids; a selected complex brings its members
+    function cdAnnItems(ids) {
+      var t = shared.cd.now, out = [], seen = {}, info = {}, inf = function (id) { if (!(id in info)) { try { info[id] = cdMk.aliasInfo(t, id); } catch (e) { info[id] = null; } } return info[id]; };
+      var all = nodes2.map(function (n) { return n.id; }).filter(function (id) { var A = inf(id); return A && (A.cls || A.kind === 'compartmentAlias'); });
+      var want = ids ? all.filter(function (id) { return ids.indexOf(id) >= 0 || ids.some(function (c) { var A = inf(id); for (var up = A && A.complex; up; up = inf(up) && inf(up).complex) if (up === c) return true; return false; }); }) : all;
+      want.forEach(function (id) {
+        var A = inf(id), kind = A.cls === 'COMPLEX' ? 'complex' : CD_ID_KIND[A.cls || 'COMPARTMENT'];
+        if (!kind || seen[A.id]) return;
+        seen[A.id] = 1;
+        var I; try { I = cdMk.idsOf(t, id); } catch (e) { return; }
+        out.push({ id: id, kind: kind, label: kind === 'complex' ? '' : cdNameOf(id, true), keys: I.links.map(function (r) { return r.key; }).filter(Boolean),
+          members: kind === 'complex' ? all.filter(function (m) { return inf(m).complex === id; }) : [] });
+      });
+      return out;
+    }
+    function cdAnnWrite(list) {   // one step: bqbiol:is (or a family's hasVersion), isEncodedBy, hasProperty, the notes line
+      return cdApply(function (t) {
+        list.forEach(function (w) {
+          if (w.is.length) t = cdMk.setIds(t, w.id, w.is, []);
+          if (w.encodedBy.length) t = cdMk.setQual(t, w.id, 'bqbiol:isEncodedBy', w.encodedBy);
+          if (w.property.length) t = cdMk.setQual(t, w.id, 'bqbiol:hasProperty', w.property);
+          t = cdMk.noteLine(t, w.id, 'Annotated automatically:', w.note);
+        });
+        return t;
+      }, shared.selN.map(function (k) { return nodes2[k].id; }), [], 'annotated');
+    }
     function cdIdsSet(id, add, del, name) { return cdApply(function (t) { t = cdMk.setIds(t, id, add, del); return name ? cdMk.rename(t, id, name) : t; }, [id], []); }   // the box selected again; name: written in the same step
     var PF_CD;
     function __run33() {   // run at start, in order (__start)
     PF_CD = { sizable: cdProp, size: cdSetSize, def: cdDef, pic: { ids: function () { return cdPicIds(); }, set: function (ids, f) { return cdPicSet(ids, f); } },   // the Image row's buttons (create.js picChoose)
       clip: { fmt: 'cd', name: 'CellDesigner', out: cdClipOut, put: cdClipIn, why: function () { return null; }, copies: cdClipCopies, cuts: cdClipCuts, del: function (sel) { return cdDelete(sel, shared.selP.length ? [] : shared.selE, cdGrpNow().slice()); }, own: cdFtClip, ownDel: cdFtDelete },   // copy and paste (create.js, notes/copy-paste.md)
-      refs: { of: cdRefsOf, set: cdRefsSet }, ids: { of: cdIdsOf, set: cdIdsSet },
+      refs: { of: cdRefsOf, set: cdRefsSet }, ids: { of: cdIdsOf, set: cdIdsSet, items: cdAnnItems, writeAll: cdAnnWrite },
       rx: { of: cdRxOf, set: cdReversible,   // a reaction's Reversible (propRx, create.js)
         all: cdRxAll, setAll: function (rids, on) { return cdApply(function (t) { rids.forEach(function (rid) { t = cdMk.reversible(t, rid, on); }); return t; }, [], rids); },   // several reactions at once, one step
         counts: cdParts,   // its reactants' and products' numbers by name (rxCounts)

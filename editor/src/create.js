@@ -7,6 +7,7 @@ import { sbJs } from './engines.js';
 import { CD_DEF_KEY, CD_GATE, PF_CD, cdClick, cdDeleteItem, cdFill, cdGateMarks, cdGhost, cdInfo, cdItems, cdKind, cdMake, cdNameDown, cdOverMarks, cdPal } from './cdcreate.js';
 import { origAll, origKeep, origGh, origPut } from './own.js';
 import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table
+import { annotateItem } from './annotate.js';
 
     // ---------- making new things: the palette (editor/src/create.js) ----------
     // The full editor: entities taken from a palette in the Edit window, as in yEd and Newt. A click on
@@ -1463,7 +1464,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
             return kindWindow(r, sbJs.ENTITIES.map(function (c) {
               return { name: c[0].toUpperCase() + c.slice(1), own: same && c === eb, go: function () { var t2 = shared.text; eids.forEach(function (x) { t2 = sbJs.entityKind(t2, x, c); }); commit(t2, { name: 'entity kind', sel: eids, quiet: true }); } };
             }), done);
-          })]);
+          })], annotateItem(PF_SB, eids, warn));
           eout.late = true;
           return eout;
         }
@@ -1476,7 +1477,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
           return kindWindow(r, sbJs.ENTITIES.map(function (c) {
             return { name: c[0].toUpperCase() + c.slice(1), own: c === eb, go: function () { commit(sbJs.entityKind(shared.text, eid, c), { name: 'entity kind', sel: [eid], quiet: true }); } };
           }), done);
-        })]);
+        })], annotateItem(PF_SB, [eid], warn));
         if (multiOk(ek)) eout.push([emulti ? 'Make ' + eb : 'Make multimer', function () { makeMulti(eid, !emulti); }]);   // every kind with a multimer (as Properties' Multimer)
         eout.late = true;   // rarely used: after the common items, above Delete
         return eout;
@@ -1487,6 +1488,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (cx >= 0 && selMany(cx)) return null;   // its items place a state variable or unit, or type one in: one complex at a time
       if (cx >= 0) {   // a complex off its members: its icons as a macromolecule's (SBGN PD allows them, Newt writes them)
         var cxid = nodes2[cx].id, cxm = isMulti(cx), cxo = (cdcNo('state-variable-complex') ? [] : [['Add state variable', function () { makeState(P); }]]).concat([['Add unit of information', function () { makeUnit(cxid); }]]);   // CellDesigner's complex keeps no SBGN state variable
+        var cxa = annotateItem(PF_SB, [cxid], warn);   // with its members; before Make multimer, as on the other nodes
+        if (cxa) cxo.push(cxa);
         if (multiOk(cx)) cxo.push([cxm ? 'Make complex' : 'Make multimer', function () { makeMulti(cxid, !cxm); }]);   // a complex multimer: CellDesigner's complex homodimer too
         return cxo;
       }
