@@ -2,15 +2,16 @@
 // and heads light, white fills in the ground's colour, every other colour kept; auxiliary units white with their black
 // lines and text; a black name on a colour stays black with a halo in that colour (a name wider than its node), on the
 // ground light. Tests from the design: the window's colour; a CellDesigner and an SBGN-ML map's picture marked so (the
-// ground, a protein's colour and its name's halo, a complex white turned ground and its name light, a black line light,
+// page left out, a protein's colour and its name's halo, a complex white turned ground and its name light, a black line light,
 // a unit kept); back to White and blue the map as its file; the SVG download unchanged; the editor's drawing marked in
 // place, its colours computed.
-//   node tests/dark-map.js [base address] [--local]   (--local routes the working tree's page and editor in)
+//   node tests/dark-map.js [base address] [--local] [--data=<data clone>]   (--local routes the working tree's page and editor in)
 var { chromium } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/show-hidden.js');
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
+var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7);   // the data clone (its maps)
 var CD = 'test-glycolysis-celldesigner', SB = 'test-glycolysis-sbgn', GROUND = 'rgb(43, 45, 49)', INK = 'rgb(232, 233, 235)';
 function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer changed since HEAD (REV)
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];
@@ -55,7 +56,11 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   var p = await pic();
   ok('the picture from a blob, with the dark rules in its own style', /^blob:/.test(p.src) && /<style[^>]*>\[data-dkf/.test(p.text));
   await parse(p.text);
-  ok('the background white turned ground', await q(function () { var r = __d.querySelector('rect[width="100%"]'); return r && r.getAttribute('data-dkf') === 'g'; }));
+  // the white page left out of the picture shown, as while editing; the map's SVG download keeps it
+  ok('the CellDesigner page left out of the picture shown, as while editing', await q(function () { return !__d.querySelector(':root > rect[width="100%"][height="100%"]') && !!__d.querySelector('[data-n]'); }));
+  var cdSvg = await q(function () { var a = [].slice.call(document.querySelectorAll('#m2-dlwin a[download], #m2-downloads a[download]')).filter(function (x) { return /\.svg(\?|$)/.test(x.getAttribute('href')); })[0]; return a && a.href; });
+  var cdDl = cdSvg ? await (await ctx.request.get(cdSvg)).text() : '';
+  ok('the CellDesigner map\'s SVG download keeps its page', /<rect width="100%" height="100%" fill="#fff"/.test(cdDl) && cdDl.indexOf('data-dk') < 0, cdSvg);
   ok('a protein keeps its colour, its name black with a halo in it', await q(function () {
     var s = __d.querySelector('.c-protein'), t = __d.querySelector('text.t-protein');
     return !s.hasAttribute('data-dkf') && t.getAttribute('data-dkt') === 'h' && t.style.getPropertyValue('--dkh').toLowerCase() === s.getAttribute('fill').toLowerCase();
@@ -114,7 +119,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     var g = __d.querySelector('[data-n="ca_n0"]'), b = g.firstElementChild, r = g.querySelectorAll('rect');
     return b.getAttribute('data-dkf') === 'p' && r.length === 2 && [].every.call(r, function (e) { return !e.hasAttribute('data-dkf') && e.getAttribute('data-dks') !== 'p'; });
   }));
-  await OM.byAddress(page, base, 'drosophila-cell-cycle-lines-2'); await settle(page, 3000);
+  await OM.byFile(page, base, path.join(data, 'maps', 'w-drosophila-cell-cycle-lines-2.sbgn'));   // off the site's list: its file, added as a person adds one await settle(page, 3000);
   p = await pic(); await parse(p.text);
   ok('a complex\'s state 31 high (inactive, active) kept white, its text black', await q(function () {
     var t = [].filter.call(__d.querySelectorAll('text'), function (e) { return /^(in)?active$/.test(e.textContent); });

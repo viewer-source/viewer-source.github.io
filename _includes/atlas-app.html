@@ -1836,13 +1836,17 @@ page, so its styles keep the base they were made on).
       return b.text().then(function (t) {   // with data sets ticked: drawn with them (overlay/panel.js), in a copy of the picture
         return ov && m ? ovlNodes(m).then(function (ns) { return ns ? window.ViewerOverlay.paint(t, ns) : t; }) : t;
       }).then(function (t) {
-        var u = URL.createObjectURL(new Blob([darkSvg(t)], { type: 'image/svg+xml' }));
+        var u = URL.createObjectURL(new Blob([darkSvg(noPage(t))], { type: 'image/svg+xml' }));
         dkUrls = dkUrls.filter(function (x) { if (x === img.src) return true; URL.revokeObjectURL(x); return false; });
         dkUrls.push(u);
         return decoded(u).then(function (i) { i.dataset.dkBase = base; return i; });
       });
     }).catch(function () { return pic; });
   }
+  // a CellDesigner drawing's white page left out of the copy shown, as while editing (the rule .m2-editing svg#m2-img >
+  // rect, plainCanvas): the map looks the same in both modes; on a light theme's white map window it is not seen, so the
+  // site's picture is shown as it is; downloads are drawn from the map's own files and keep it
+  function noPage(t) { return t.replace(/<rect width="100%" height="100%" fill="#fff"[^>]*\/>\n?/, ''); }
   function picture(url) {
     // a map's picture in a colour scheme: its text with the scheme's style, shown from a blob
     if (closedPath(url) && !isMapPicture(url)) {   // a closed page's PNG: from the data repository, as a blob

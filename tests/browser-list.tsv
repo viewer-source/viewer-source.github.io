@@ -86,7 +86,7 @@ complex-resize.js	4	-
 confetti.js	5	-	--data={data}
 copy-place.js	6	-	
 curved-bends-live.js	7	-	--data={data}
-dark-map.js	8	-	
+dark-map.js	8	-	--data={data}
 delete-editing.js	9	-	
 delete-escape.js	10	-	--data={data}
 delete-folder-editing.js	2	-	

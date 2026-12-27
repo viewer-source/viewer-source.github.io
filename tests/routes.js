@@ -191,7 +191,9 @@ var FIREFOX = 'Changes kept in this browser only. Download the map to keep them.
   await switchWin(q); await q.click('.m2-ask-switch .m2-ask-copy'); await settle(q, 6000);
   ok('R5 the same folder chosen again: the map tagged edited (gap 5)', (await tag(q, A)) === 'edited', await tag(q, A));
   ok('R5 a file with the website\'s own text: no change, no tag', (await tag(q, B)) === '', await tag(q, B));
-  var held = await q.evaluate(function (id) { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts'); r.onsuccess = function () { try { var g = r.result.transaction('maps').objectStore('maps').get(id); g.onsuccess = function () { res(g.result && g.result.text); }; } catch (e) { res(null); } }; r.onerror = function () { res(null); }; }); }, A);
+  // the draft kept under the map's ID (recKey: its mapId, with @site beside a site version), else its list id
+  var aM = siteB.filter(function (m) { return m.id === A; })[0] || {}, aKeys = [aM.mapId, aM.mapId && aM.mapId + '@site', A].filter(Boolean);
+  var held = await q.evaluate(function (ks) { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts'); r.onsuccess = function () { try { var st = r.result.transaction('maps').objectStore('maps'), out = null, n = 0; ks.forEach(function (k) { var g = st.get(k); g.onsuccess = function () { if (!out && g.result) out = g.result.text; if (++n === ks.length) res(out); }; }); } catch (e) { res(null); } }; r.onerror = function () { res(null); }; }); }, aKeys);
   ok('R5 its text the folder\'s file', held === edited, held ? held.length + ' / ' + (edited || '').length : String(held));
   var inEd = await q.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : null; });
   ok('R5 the editor open on it shows the folder\'s version', inEd === edited, inEd ? inEd.length + ' / ' + edited.length : 'not editing');
