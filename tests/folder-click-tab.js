@@ -4,9 +4,9 @@
 // Case: the Website tab's empty folder CellDesigner, clicked; GitHub's folder CellDesigner holds maps, and its first
 // (Glycolysis, #g378f1b0) was shown, the list switched to the GitHub tab. The data has no such folder since (no Website
 // folder is empty, none is named CellDesigner): the folder clicked is the first top Website folder whose name a GitHub
-// folder holding maps also has, Glycolysis not in it (places.tsv, read below).
-//   1. Website tab, the Website map Glycolysis (#qye2y2w7) shown; a click on that folder's name: the tab stays Website,
-//      the address stays #qye2y2w7, no heading lit, Glycolysis's row still lit.
+// folder holding maps also has, the map shown not in it (places.tsv, read below).
+//   1. Website tab, a Website map of another folder shown (places.tsv, read below); a click on that folder's name: the tab stays Website,
+//      the address stays the map's, no heading lit, the map's row still lit.
 //   No script error.
 //   node tests/folder-click-tab.js [base address] [--local]
 // --local: the viewer of the working tree routed into the live page
@@ -66,24 +66,28 @@ function viewerHunks() {
     }
     return json(404, { message: 'Not Found' });   // nothing written in this test
   });
+  // the case from places.tsv (kind, id, space, folder, position, name, deleted, file; a map's id is its map ID): a top
+  // Website folder, not deleted, whose name a GitHub folder holding maps also has; the map shown, a Website map of another
+  // folder, neither deleted nor in the hidden group Tests
+  var pl = fs.readFileSync(path.join(DATA, 'places.tsv'), 'utf8').split('\n').map(function (l) { return l.split('\t'); });
+  var holds = function (f, sp) { return pl.filter(function (r) { return r[0] === 'map' && r[2] === sp && r[3] === f[1] && !r[6]; }); };
+  var webF = pl.filter(function (r) { return r[0] === 'folder' && r[2] === 'website' && r[3] === '' && !r[6] && pl.some(function (g) { return g[0] === 'folder' && g[2] === 'github' && g[5] === r[5] && !g[6] && holds(g, 'github').length; }); })[0];
+  var NAME = webF ? webF[5] : '';
+  var liveF = function (id) { var f = pl.filter(function (r) { return r[0] === 'folder' && r[1] === id; })[0]; return !!f && !f[6] && f[5] !== 'Tests'; };
+  var shownR = pl.filter(function (r) { return r[0] === 'map' && r[2] === 'website' && !r[6] && webF && r[3] !== webF[1] && liveF(r[3]); })[0], SHOWN = shownR ? shownR[1] : 'none';
   var state = function () { return page.evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'), h = document.querySelector('#m2-list .m2-group.m2-on'), r = document.querySelectorAll('#m2-list .m2-map.m2-on'); return { hash: location.hash, tab: t && t.getAttribute('data-space'), head: h && h.getAttribute('data-group'), rows: r.length }; }); };
   var heading = function (n) { return page.evaluate(function (n) { return [].slice.call(document.querySelectorAll('#m2-list .m2-group')).some(function (g) { return g.getAttribute('data-group') === n && g.getBoundingClientRect().height > 0; }); }, n); };
-  await page.goto(base + '#qye2y2w7');
+  await page.goto(base + '#' + SHOWN);
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   await page.reload();
   await settle(page, 8000);
   await page.click('.m2-space-sw [data-space="mine"]'); await settle(page, 1500);   // the GitHub tab drawn once: its maps read
-  var pl = fs.readFileSync(path.join(DATA, 'places.tsv'), 'utf8').split('\n').map(function (l) { return l.split('\t'); });
-  var holds = function (f, sp) { return pl.filter(function (r) { return r[0] === 'map' && r[2] === sp && r[3] === f[1] && !r[6]; }); };
-  var shownIn = pl.filter(function (r) { return r[0] === 'map' && r[2] === 'website' && fs.existsSync(path.join(DATA, 'maps', r[1] + '.md')) && /map-id: "qye2y2w7"/.test(fs.readFileSync(path.join(DATA, 'maps', r[1] + '.md'), 'utf8')); }).map(function (r) { return r[3]; })[0];
-  var webF = pl.filter(function (r) { return r[0] === 'folder' && r[2] === 'website' && r[3] === '' && r[1] !== shownIn && pl.some(function (g) { return g[0] === 'folder' && g[2] === 'github' && g[5] === r[5] && holds(g, 'github').length; }); })[0];
-  var NAME = webF ? webF[5] : '';
-  ok('a top Website folder whose name a GitHub folder holding maps has, Glycolysis not in it (the case)', !!webF, NAME);
-  await page.goto(base + '#qye2y2w7'); await settle(page, 3000);
+  ok('a top Website folder whose name a GitHub folder holding maps has, and a Website map of another folder to show (the case)', !!webF && !!shownR, NAME + ' / ' + SHOWN);
+  await page.goto(base + '#' + SHOWN); await settle(page, 3000);
   if ((await state()).tab !== 'site') { await page.click('.m2-space-sw [data-space="site"]'); await settle(page, 1500); }
   await page.waitForFunction(function (n) { return [].slice.call(document.querySelectorAll('#m2-list .m2-group')).some(function (g) { return g.getAttribute('data-group') === n && g.getBoundingClientRect().height > 0; }); }, NAME, { timeout: 30000 });
   var s0 = await state();
-  ok('1. Website tab, #qye2y2w7 shown before the click', s0.tab === 'site' && s0.hash === '#qye2y2w7', JSON.stringify(s0));
+  ok('1. Website tab, the map shown before the click', s0.tab === 'site' && s0.hash === '#' + SHOWN, JSON.stringify(s0));
   var notIn = await page.evaluate(function (n) { var r = document.querySelector('#m2-list .m2-map.m2-on'); return !!r && r.getAttribute('data-group') !== n; }, NAME);
   ok('1. the map shown is not in the Website folder ' + NAME, notIn);
   var hd = await page.evaluateHandle(function (n) { return [].slice.call(document.querySelectorAll('#m2-list .m2-group')).filter(function (g) { return g.getAttribute('data-group') === n; })[0]; }, NAME);
@@ -92,7 +96,7 @@ function viewerHunks() {
   await settle(page, 3000);
   var s1 = await state();
   ok('1. after the click: the tab still Website', s1.tab === 'site', JSON.stringify(s1));
-  ok('1. after the click: the address still #qye2y2w7', s1.hash === '#qye2y2w7', JSON.stringify(s1));
+  ok('1. after the click: the address still the map\'s', s1.hash === '#' + SHOWN, JSON.stringify(s1));
   ok('1. after the click: no heading lit, the map shown\'s row lit', !s1.head && s1.rows === 1, JSON.stringify(s1));
   ok('no script error', !errs.length, JSON.stringify(errs));
   await b.close();

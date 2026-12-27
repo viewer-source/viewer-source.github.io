@@ -5878,7 +5878,7 @@ page, so its styles keep the base they were made on).
   })();
   function listY(box, h) { var br = box.getBoundingClientRect(), z = br.height ? box.offsetHeight / br.height : 1; return (h.getBoundingClientRect().top - br.top) * z; }
   var headAtWas = -1;   // the heading held last (foldArrow gives the focus back to its arrow)
-  function holdHead(h) { var box = document.getElementById('m2-list'); headAt = { at: Array.prototype.indexOf.call(box.querySelectorAll('.m2-group'), h), y: listY(box, h) }; headAtWas = headAt.at; handMoved = true; }
+  function holdHead(h) { var box = document.getElementById('m2-list'); headAt = { at: Array.prototype.indexOf.call(box.querySelectorAll('.m2-group'), h), y: listY(box, h), box: box.clientHeight }; headAtWas = headAt.at; handMoved = true; }
   document.getElementById('m2-list').addEventListener('scroll', function () {
     var box = this, pad = box.querySelector(':scope > .m2-list-pad');
     if (!pad || !listPad) return;
@@ -6277,10 +6277,11 @@ page, so its styles keep the base they were made on).
       var want = box.scrollTop + listY(box, hh) - hold.y, lack = want - (box.scrollHeight - box.clientHeight);
       if (lack > 0.5) {
         pd = box.appendChild(el('div', 'm2-list-pad'));
-        for (var n = 0; lack > 0.5 && n < 3; n++) {   // a list too short to fill its height grows back to it first, which takes part of the blank: the rest added
-          listPad += Math.ceil(lack); pd.style.height = listPad + 'px';
-          lack = want - (box.scrollHeight - box.clientHeight);
-        }
+        // the blank's height from where it starts: the list's content then reaches the heading's place plus the box's
+        // height as it was at the click (the box shrinks to a list shorter than its room, so its height now is no measure)
+        listPad = Math.max(Math.ceil(lack), Math.ceil(want + Math.max(hold.box || 0, box.clientHeight) - (box.scrollTop + listY(box, pd))));
+        pd.style.height = listPad + 'px';
+        for (var n = 0; (lack = want - (box.scrollHeight - box.clientHeight)) > 0.5 && n < 3; n++) { listPad += Math.ceil(lack); pd.style.height = listPad + 'px'; }   // rounding left over: the rest added
       }
       box.scrollTop = Math.max(0, want);
       listTop = null;

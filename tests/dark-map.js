@@ -11,7 +11,7 @@ var settle = require('./lib/settle.js');   // waits for the page's pending work,
 require('./lib/show-hidden.js');
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
-var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7);   // the data clone (its maps)
+var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7) || process.env.VIEWER_DATA || path.join(__dirname, '..', '..', '..', path.basename(path.resolve(__dirname, '..', '..')) + '-data');   // the data clone (its maps): --data=, the runner's VIEWER_DATA, else beside this repository
 var CD = 'test-glycolysis-celldesigner', SB = 'test-glycolysis-sbgn', GROUND = 'rgb(43, 45, 49)', INK = 'rgb(232, 233, 235)';
 function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer changed since HEAD (REV)
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];
@@ -119,7 +119,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     var g = __d.querySelector('[data-n="ca_n0"]'), b = g.firstElementChild, r = g.querySelectorAll('rect');
     return b.getAttribute('data-dkf') === 'p' && r.length === 2 && [].every.call(r, function (e) { return !e.hasAttribute('data-dkf') && e.getAttribute('data-dks') !== 'p'; });
   }));
-  await OM.byFile(page, base, path.join(data, 'maps', 'w-drosophila-cell-cycle-lines-2.sbgn'));   // off the site's list: its file, added as a person adds one await settle(page, 3000);
+  await OM.byFile(page, base, path.join(data, 'maps', 'w-drosophila-cell-cycle-lines-2.sbgn'));  await settle(page, 3000);   // off the site's list: its file, added as a person adds one
   p = await pic(); await parse(p.text);
   ok('a complex\'s state 31 high (inactive, active) kept white, its text black', await q(function () {
     var t = [].filter.call(__d.querySelectorAll('text'), function (e) { return /^(in)?active$/.test(e.textContent); });

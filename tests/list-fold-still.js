@@ -28,6 +28,13 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
   // every group open at the start
   await page.evaluate(function () { try { Object.keys(localStorage).forEach(function (k) { if (/closed/i.test(k)) localStorage.removeItem(k); }); } catch (e) {} });
   await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-group'); await settle(page, 3000);
+  // the window's height set so the list scrolls and its last group fits in the box at the list's end, whatever the site
+  // lists: a last group taller than the box (the group Tests, 40 maps) leaves no heading in sight there
+  var fit = await page.evaluate(function () { var b = document.getElementById('m2-list'), hs = b.querySelectorAll('.m2-group'), h = hs[hs.length - 1]; return { all: b.scrollHeight, box: b.clientHeight, last: b.scrollHeight - (h.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop), vh: window.innerHeight }; });
+  if (fit.last + 40 >= fit.box || fit.all < fit.box + 100) {
+    var want = Math.round((fit.last + 40 + fit.all - 60) / 2);
+    if (fit.last + 40 < fit.all - 60) { await page.setViewportSize({ width: 1300, height: fit.vh + want - fit.box }); await settle(page, 800); }
+  }
   var info = function (i) { return page.evaluate(function (i) { var box = document.getElementById('m2-list'), h = box.querySelectorAll('.m2-group')[i], r = h.getBoundingClientRect(); return { y: Math.round(r.top), x: Math.round(r.left + 40), cy: Math.round(r.top + r.height / 2), shut: h.classList.contains('m2-shut'), n: box.querySelectorAll('.m2-group').length, top: box.scrollTop, name: h.textContent }; }, i); };
   var n = (await info(0)).n;
   ok('the list scrolls', await page.evaluate(function () { var b = document.getElementById('m2-list'); return b.scrollHeight > b.clientHeight + 50; }));

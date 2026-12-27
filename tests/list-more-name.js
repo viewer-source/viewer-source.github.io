@@ -11,6 +11,7 @@
 //   No script error.
 //   node tests/list-more-name.js [base address]   PAGE=<built page> serves a page with the working tree's atlas-app.html
 var { chromium } = require('playwright'), fs = require('fs');
+require('./lib/show-hidden.js');   // the group Tests shown: the site's two example folders hold no name long enough to cut
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 (async function () {
