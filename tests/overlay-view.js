@@ -1,5 +1,6 @@
-// Overlays in view mode, on the eNOS maps of the test set (CellDesigner and GraphML): no icon of its own in the column;
-// a click on an element opens the right panel on Annotation, and its heading Overlays shows the overlays; a data file added there (13 rows, 11 names on the map) draws the map:
+// Overlays in view mode, on the eNOS maps of the test set (CellDesigner and GraphML): the rail's Plugins, after Edit,
+// opens the right panel on Overlays with nothing chosen and closes it on a second click, in the light and the dark theme,
+// its sign the colour of its neighbours'; a click on an element opens the right panel on Annotation, and its heading Overlays shows the overlays; a data file added there (13 rows, 11 names on the map) draws the map:
 // an element in the data filled on its main shape, every other filled shape of it white (state variables, units, a
 // multimer's unit) with one data set and with two (two bands), its labels black, an element not in the data faded;
 // the count opens the rows that matched nothing; a click on CYGB shows its values in a section Data above Annotations;
@@ -79,6 +80,30 @@ function viewerHunks() {
       });
     }, [name, !!drawn]);
   };
+  var plugins = async function (theme) {   // the rail's Plugins: its place, its sign's colour, the panel it opens and closes
+    var r = await page.evaluate(function () {
+      var bs = Array.prototype.filter.call(document.querySelectorAll('#m2-rail .m2-ri'), function (b) { return ['leg', 'text', 'full'].indexOf(b.dataset.win) < 0; });
+      var p = document.querySelector('#m2-rail .m2-ri[data-win="plug"]'), s = document.querySelector('#m2-rail .m2-ri[data-win="search"]');
+      var f = p && p.querySelector('path[fill="currentColor"]');
+      return { order: bs.map(function (b) { return b.dataset.win; }).join(','), title: p && p.title, shown: !!(p && p.offsetParent),
+        colour: p && getComputedStyle(p).color, search: s && getComputedStyle(s).color, fill: f && getComputedStyle(f).fill,
+        theme: document.documentElement.getAttribute('data-theme') || 'white' };
+    });
+    ok(theme + ': Plugins in the rail after Edit (' + r.order + ')', /^list,search,edit,plug,dl,ext,/.test(r.order) && r.title === 'Plugins' && r.shown);
+    ok(theme + ': its sign drawn in the neighbours\' colour (' + r.colour + ', theme ' + r.theme + ')', (theme === 'dark') === (r.theme === 'dark-flat') && r.colour === r.search && r.fill === r.colour, JSON.stringify(r));
+    await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
+    await page.waitForSelector('#m2-info .m2-ov-drop', { timeout: 30000 });
+    ok(theme + ': Plugins opens the panel on Overlays, nothing chosen', await page.evaluate(function () {
+      var tabs = Array.prototype.map.call(document.querySelectorAll('#m2-info .m2-info-tabs button'), function (x) { return x.textContent + ':' + x.getAttribute('aria-selected'); });
+      var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
+      return document.querySelector('#m2-info h3').textContent === 'Overlays' && tabs.join(',') === 'Annotation:false,Overlays:true' && b.classList.contains('m2-plug-on') && b.getAttribute('aria-pressed') === 'true';
+    }));
+    await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
+    ok(theme + ': a second click closes it', await page.evaluate(function () {
+      var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
+      return !document.getElementById('m2-info').childNodes.length && !b.classList.contains('m2-plug-on') && b.getAttribute('aria-pressed') === 'false';
+    }));
+  };
   var white = function (f) { return f === '#ffffff' || f === '#fff' || f === 'white' || f === 'rgb(255, 255, 255)'; };
   var black = function (f) { return f === '#000000' || f === '#000' || f === 'black' || f === 'rgb(0, 0, 0)'; };
   for (var mi = 0; mi < MAPS.length; mi++) {
@@ -87,7 +112,8 @@ function viewerHunks() {
     await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' });
     await page.waitForSelector('#m2-rail .m2-ri[data-win="search"]', { state: 'attached', timeout: 30000 }); await page.waitForFunction(function () { return /\.svg|^blob:/.test(document.getElementById('m2-img').src || ''); }, null, { timeout: 30000 }); await settle(page, 2500);
     if (mi === 0) {
-      ok('no icon Overlays in the column (reached from the panel)', await page.$$eval('#m2-rail .m2-ri[data-win="ovl"]', function (l) { return l.length; }) === 0);
+      ok('no icon Overlays of its own in the column', await page.$$eval('#m2-rail .m2-ri[data-win="ovl"]', function (l) { return l.length; }) === 0);
+      await plugins('light');
     }
     if (!(await page.$('#m2-info .m2-ov-drop'))) {   // a click on an element, then its panel's heading Overlays
       var at0 = await labelAt('CAV1', false);   // not CYGB, clicked below: a second click on the same element lets it go
@@ -163,6 +189,12 @@ function viewerHunks() {
     var leak = sent.slice(start).filter(function (s) { return /ZZTP53|ZZMYC|day%203|day 3/.test(s); });
     ok('no request carries the data (' + (sent.length - start) + ' requests)', !leak.length, leak.slice(0, 2).join(' | '));
   }
+  await page.evaluate(function () { localStorage.setItem('atlas-theme', 'dark-flat'); });
+  await page.goto('about:blank');   // the same address with its hash: a new load, not a move inside the page
+  await page.goto(await mapAddr.url(base + '#' + MAPS[0]), { waitUntil: 'load' });
+  await page.waitForSelector('#m2-rail .m2-ri[data-win="search"]', { state: 'attached', timeout: 30000 }); await settle(page, 2500);
+  await plugins('dark');
+  await page.evaluate(function () { localStorage.removeItem('atlas-theme'); });
   if (local) ok('every change of the page applied', missed === 0, missed + ' hunks not found');
   ok('no page errors', !errs.length, errs.slice(0, 2).join(' | '));
   console.log(bad ? bad + ' WRONG' : 'all ok');
