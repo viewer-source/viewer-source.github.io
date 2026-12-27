@@ -1,8 +1,8 @@
 // The icon row keeps one set of tabs in view mode and in edit mode, each in its place: while the page loads no tab moves
-// (the Edit tab's place is kept empty until the editor's code is in); editing shows the same tabs as viewing, Plugins
-// among them; Plugins pressed while editing leaves editing and opens the right panel on Overlays; a reload while editing
+// (the Edit tab's place is kept empty until the editor's code is in); editing shows the same tabs as viewing, the Overlays button
+// among them; the Overlays button pressed while editing leaves editing and opens the right panel on Overlays; a reload while editing
 // moves no tab either; nor a load where the editor's code comes before the first map (work kept in this browser, so the
-// code is asked at once, and the map's files late). The panel is widened first (its saved width, as by the separator), as Plugins, the row's last tab, is
+// code is asked at once, and the map's files late). The panel is widened first (its saved width, as by the separator), as the Overlays button, the row's last tab, is
 // dropped at the default width (tests/overlay-view.js).
 //   node tests/rail-same-set.js [base] [--local]
 //   --local: the working tree's atlas-app.html (its changes since origin/main, or REV) and editor/editor.js routed in
@@ -55,17 +55,17 @@ function viewerHunks() {
   ok('loading: no tab moves (' + Object.keys(seen).join(',') + ')', !moved.length, moved.join('; '));
   await page.waitForFunction(function () { return /\.svg|^blob:/.test(document.getElementById('m2-img').src || ''); }, null, { timeout: 30000 }); await settle(page, 1500);
   var view = await tabs();
-  ok('view mode: Edit and Plugins among the tabs (' + view.join(' ') + ')', view.some(function (s) { return /^edit@/.test(s); }) && view.some(function (s) { return /^plug@/.test(s); }));
+  ok('view mode: Edit and the Overlays button among the tabs (' + view.join(' ') + ')', view.some(function (s) { return /^edit@/.test(s); }) && view.some(function (s) { return /^plug@/.test(s); }));
   // 2. editing: the same tabs in the same places
   await page.click('#m2-rail .m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { return document.querySelector('.m2').classList.contains('m2-editing'); }, null, { timeout: 30000 }); await settle(page, 800);
   var edit = await tabs();
   ok('edit mode: the same tabs as view mode (' + edit.join(' ') + ')', edit.join(' ') === view.join(' '), 'view: ' + view.join(' '));
-  // 3. Plugins while editing: view mode, the panel on Overlays
+  // 3. the Overlays button while editing: view mode, the panel on Overlays
   await page.click('#m2-rail .m2-ri[data-win="plug"]');
   await page.waitForFunction(function () { return !document.querySelector('.m2').classList.contains('m2-editing'); }, null, { timeout: 30000 });
   await page.waitForSelector('#m2-info .m2-ov-drop', { timeout: 30000 }).catch(function () {});
-  ok('Plugins while editing: view mode, the panel on Overlays', await page.evaluate(function () {
+  ok('the Overlays button while editing: view mode, the panel on Overlays', await page.evaluate(function () {
     var h = document.querySelector('#m2-info h3'), p = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
     return !document.querySelector('.m2').classList.contains('m2-editing') && h && h.textContent === 'Overlays' && p.classList.contains('m2-plug-on') && !!document.querySelector('#m2-info .m2-ov-drop');
   }));
