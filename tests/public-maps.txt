@@ -29,3 +29,5 @@ test-srebp-celldesigner
 test-srebp-graphml
 test-tag-celldesigner
 test-tag-graphml
+test-annotate-celldesigner
+test-annotate-sbgn
