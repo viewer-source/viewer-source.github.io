@@ -11,7 +11,7 @@ var engine = require('playwright')[process.env.BROWSER || 'chromium'], path = re
 var NOISE = require('./lib/noise.js');
 var URL0 = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/#test-glycolysis-sbgn';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
-var THEMES = ['white', 'fog', 'linen-blue', 'washi', 'manga', 'manga-pale', 'cast-iron', 'dark-flat'];
+var THEMES = ['white', 'fog', 'linen-blue', 'washi', 'manga', 'cast-iron', 'dark-flat'];
 function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer changed since HEAD
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];
   d.split(/\n(?=@@ )/).slice(1).forEach(function (h) {
@@ -26,7 +26,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var url = await mapAddr.url(URL0), origin = new URL(url).origin;
   // the frames drawn along a panel's bottom: Manga's 2 px all round, Cast iron's dark rim on the right and the bottom
-  var boxed = function (sh) { return /0px 0px 0px [\d.]+px inset|-2px -2px 0px/.test(sh || ''); };   // Manga's 2 px or Manga very light's 1.1 px
+  var boxed = function (sh) { return /0px 0px 0px [\d.]+px inset|-2px -2px 0px/.test(sh || ''); };   // Manga's frame, any width
   for (var mtext of ['window', 'below']) for (var bar of ['top', 'left']) for (var side of ['right', 'left']) {
     var ctx = await b.newContext({ viewport: { width: 1300, height: 600 } }), page = await ctx.newPage(), errs = [];
     page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
