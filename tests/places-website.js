@@ -15,6 +15,7 @@
 //  10. A cut and pasted into Other in the GitHub tab: its github row there, its website row and the Website tab unchanged.
 //  11. The folder Tests (hide= on the include), its map live in both tabs: drawn in neither tab, not as an empty folder either.
 //  12. Ghost, a folder whose only row is a map the list does not have: Delete folder leaves the file as it is and says why.
+//  13. places.tsv in its newer form (map IDs), Make a copy on B in Website: its copy's website row right after B, before A; drawn B, the copy, A.
 //   9. No page of a map written in 2 to 5, 8; every write a file places.js reads with no problem.
 //   No script error.
 //   node tests/places-website.js [base address] [--local]
@@ -42,6 +43,7 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
   if (!/<sbml/.test(text)) { console.log('WRONG the test map was not read from the site'); process.exit(1); }
   var D = { files: {}, commits: [], at: {} }, git = require('./lib/git-data.js')(D);
   var commit = function (msg) { var sha = crypto.createHash('sha1').update('c' + D.commits.length + msg).digest('hex'); D.commits.push(sha); D.at[sha] = Object.assign({}, D.files); return sha; };
+  var newer = false;   // places.tsv in its newer form (map IDs in the rows, the list's keys those IDs): step 13
   var start = function () {
     D.files = {}; W.forEach(function (id) { D.files['maps/' + id + '.xml'] = text; });
     var c0 = commit('start');
@@ -62,7 +64,8 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
       { kind: 'map', id: 'test-srebp-sbgn', space: 'website', folder: 'wt2d00', position: 1, name: 'Hidden' },
       { kind: 'map', id: 'pw-ghost', space: 'github', folder: '', position: 1, name: 'Ghost map' },
       { kind: 'folder', id: 'wg2d00', space: 'website', folder: '', position: 4, name: 'Ghost' },
-      { kind: 'map', id: 'pw-ghost', space: 'website', folder: 'wg2d00', position: 1, name: 'Ghost map' }]);
+      { kind: 'map', id: 'pw-ghost', space: 'website', folder: 'wg2d00', position: 1, name: 'Ghost map' }].filter(function (r, i, all) { return !newer || r.kind !== 'map' || r.space === 'website' || !all.some(function (x) { return x.kind === 'map' && x.id === r.id && x.space === 'website'; }); })   // the newer form: a map in one tab only, its website row kept
+      .map(function (r) { return !newer ? r : Object.assign({}, r, r.kind === 'map' ? { mapId: { 'pw-a': 'pwa13xzz', 'pw-b': 'pwb13xzz', 'pw-c': 'pwc13xzz', 'test-srebp-sbgn': 'pws13xzz', 'pw-ghost': 'pwg13xzz' }[r.id] } : {}, { file: '' }); }));
     return commit('publish');
   };
   var c1 = start(), head = function () { return D.commits[D.commits.length - 1]; };
@@ -145,7 +148,7 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
   var grow = function (kind, id) { return rows().rows.filter(function (r) { return r.kind === kind && r.id === id && r.space === 'github'; })[0] || null; };
   var drawn = function (g) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (x) { return (x.getAttribute('data-group') || '') === g; }).map(function (x) { return x.getAttribute('data-stem'); }); }, g); };
   var sound = 0, writes = 0, lastText = null;
-  setInterval(function () { var t = D.files['places.tsv']; if (t !== lastText) { lastText = t; writes++; if (rows().problems.length) sound++; } }, 100);
+  setInterval(function () { var t = D.files['places.tsv']; if (t !== lastText) { lastText = t; writes++; if (rows().problems.length) { sound++; console.log('PROBLEM ' + rows().problems.join(' | ')); } } }, 100);
   var mds = function () { return W.map(function (id, i) { return mdOf(i); }).join('\n'); };
 
   // 1. reading
@@ -249,6 +252,16 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
   ok('12. Delete folder on Ghost', await choose(H('Ghost'), 'Delete folder')); await settle(page, 2000);
   var said = await require('./lib/messages.js').status(page);
   ok('12. the file as it was, the reason said', D.files['places.tsv'] === t12 && /not deleted: it holds maps/.test(said), said);
+
+  // 13. Make a copy in Website: the copy right after its original, not at the folder's end
+  newer = true; await load(P[0]); await toTab('site');
+  d = await drawn('Folder A');
+  ok('13. setup: Website B, A in Folder A', d.join(',') === [P[1], P[0]].join(','), d.join(','));
+  ok('13. Make a copy on B', await choose(R(P[1]), 'Make a copy')); await settle(page, 6000);
+  var cw = rows().rows.filter(function (r) { return r.kind === 'map' && r.space === 'website' && r.folder === FW && !r.deleted; }).sort(function (x, y) { return x.position - y.position; }).map(function (r) { return r.id; });
+  ok('13. website rows of Folder A: B, its copy, A', cw.length === 3 && cw[0] === W[1] && cw[2] === W[0], cw.join(','));
+  d = await drawn('Folder A');
+  ok('13. drawn: B, its copy, A', d.length === 3 && d[0] === P[1] && d[2] === P[0], d.join(','));
 
   ok('9. every write of places.tsv sound (' + writes + ' seen)', sound === 0 && writes > 2, sound + ' with problems');
   ok('no script error', !errs.length, errs.join(' | '));

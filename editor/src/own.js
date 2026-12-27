@@ -4678,7 +4678,8 @@ import Places from '../../places.js';
         if (f.acts.length) { acts = acts.concat(f.acts); folders[fk] = { id: f.id, acts: [] }; }
         var before = null;
         if (it.after) {   // the row after the original's in its folder, so the copy lands between them
-          var o = plc.rows.filter(function (r) { return r.kind === 'map' && r.id === it.after && r.space === sp; })[0];
+          var af = stemOf(it.after);   // rows by file name; the original given by its key in the list (its map ID once IDs are on)
+          var o = plc.rows.filter(function (r) { return r.kind === 'map' && r.id === af && r.space === sp; })[0];
           if (o && (o.folder || '') === f.id) {
             var sib = plc.rows.filter(function (r) { return r.kind === 'map' && r.space === sp && (r.folder || '') === f.id && !r.deleted && r.position > o.position; }).sort(function (a, b) { return a.position - b.position; });
             before = sib.length ? sib[0].id : null;

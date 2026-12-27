@@ -20686,8 +20686,9 @@
       }
       var before = null;
       if (it.after) {
+        var af = stemOf(it.after);
         var o = plc.rows.filter(function(r) {
-          return r.kind === "map" && r.id === it.after && r.space === sp;
+          return r.kind === "map" && r.id === af && r.space === sp;
         })[0];
         if (o && (o.folder || "") === f.id) {
           var sib = plc.rows.filter(function(r) {
