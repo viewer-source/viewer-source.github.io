@@ -4381,7 +4381,7 @@ page, so its styles keep the base they were made on).
     var right = tx + (b[0] + b[2]) / k * z, edge = (r.left - v.left) / z0 - 16;
     if (right > edge) { tx -= right - edge; draw(); }
   }
-  function closeInfo() { sel = null; ovlShown = false; if (lit && lit.proc) lit = null; renderInfo(); drawPin(); drawLit(); }
+  function closeInfo() { sel = null; plugShown = null; if (lit && lit.proc) lit = null; renderInfo(); drawPin(); drawLit(); }
   // a search result chosen: its node is selected and centred at reading size
   var pending = null; // {map, node}: to select once the map's nodes are loaded
   function focusNode() {
@@ -4537,16 +4537,16 @@ page, so its styles keep the base they were made on).
     if (wide.matches && !isFull() && (infoTab() ? info.parentNode !== document.querySelector('.m2-nav') : setting('info-float') !== info.classList.contains('m2-over'))) { placeInfo(); return; }
     info.innerHTML = '';
     if (sel !== infoSel) { infoSel = sel; if (sel) infoOn = 'ann'; }   // a click on the map: its annotation
-    if (!ovlShown && (!nodes || !sel)) return;
-    var onOvl = infoOn === 'ovl' || !sel || !nodes;
-    var head = el('div', 'm2-info-head'), h = el('h3', null, onOvl ? 'Overlays' : kindHead(sel));
+    if (!plugShown && (!nodes || !sel)) return;
+    var plug = infoOn !== 'ann' ? infoHead(infoOn) : (!sel || !nodes) ? infoHead(plugShown) : null;   // a plugin's heading shown, else the item's annotation
+    var head = el('div', 'm2-info-head'), h = el('h3', null, plug ? plug.title : kindHead(sel));
     var x = el('button', 'm2-info-close');
     x.type = 'button'; x.title = 'Close'; x.setAttribute('aria-label', 'Close');
     x.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg>';
     x.addEventListener('click', closeInfo);
     head.appendChild(h); head.appendChild(x); info.appendChild(head);
-    infoHeads(onOvl ? 'ovl' : 'ann');
-    if (onOvl) { ovlBody(); return; }
+    infoHeads(plug ? plug.id : 'ann');
+    if (plug) { plug.body(); return; }
     var p = props(sel.props);
     var family = !!sel.members;
     if (sel.reaction) { reaction(sel); return; }
@@ -4728,17 +4728,22 @@ page, so its styles keep the base they were made on).
     info.appendChild(b);
     info.appendChild(el('p', null, p[name]));
   }
-  // the panel's headings Annotation and Overlays (the one shown, infoOn); Overlays is reached from this panel, opened by a
-  // click on the map, and stays shown with no item chosen once opened (ovlShown), its code loaded the first time (ovlLoad)
-  var infoOn = 'ann', infoSel = null, ovlShown = false, ovlWait = null;
+  // the panel's headings (the one shown, infoOn): Annotation, the chosen item's record (renderInfo), then one per plugin,
+  // each added by one call, infoHeading(id, title, body), body drawing its part into the panel. A plugin's heading is
+  // reached from this panel, opened by a click on the map, and stays shown with no item chosen once opened (plugShown).
+  var infoOn = 'ann', infoSel = null, plugShown = null, ovlWait = null, HEADS = [];
+  function infoHeading(id, title, body) { HEADS.push({ id: id, title: title, body: body }); }
+  function infoHead(id) { return HEADS.filter(function (x) { return x.id === id && x.body; })[0] || null; }
+  infoHeading('ann', 'Annotation', null);
+  infoHeading('ovl', 'Overlays', function () { ovlBody(); });   // overlays: its code loaded the first time (ovlLoad)
   function infoHeads(which) {
     var r = el('div', 'm2-info-tabs');
     r.setAttribute('role', 'tablist');
-    [['ann', 'Annotation'], ['ovl', 'Overlays']].forEach(function (x) {
-      var b = el('button', null, x[1]);
-      b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(which === x[0])); b.setAttribute('data-tab', x[0]);
-      if (x[0] === 'ann' && !sel) b.disabled = true;   // nothing chosen on the map: no annotation to show
-      b.addEventListener('click', function () { if (which === x[0]) return; infoOn = x[0]; if (x[0] === 'ovl') ovlShown = true; renderInfo(); });
+    HEADS.forEach(function (x) {
+      var b = el('button', null, x.title);
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(which === x.id)); b.setAttribute('data-tab', x.id);
+      if (x.id === 'ann' && !sel) b.disabled = true;   // nothing chosen on the map: no annotation to show
+      b.addEventListener('click', function () { if (which === x.id) return; infoOn = x.id; if (x.id !== 'ann') plugShown = x.id; renderInfo(); });
       r.appendChild(b);
     });
     info.appendChild(r);
