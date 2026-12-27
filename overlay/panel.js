@@ -193,7 +193,7 @@
     var drop = el('div', 'm2-ov-drop'), file = el('input');
     file.type = 'file'; file.accept = '.xlsx,.csv,.tsv,.txt'; file.className = 'm2-ov-file'; file.hidden = true;
     drop.tabIndex = 0; drop.setAttribute('role', 'button');
-    drop.appendChild(document.createTextNode('Add data: choose a file, drop one here, or paste cells'));
+    drop.appendChild(document.createTextNode('Add data: choose a file or drop one here'));
     drop.appendChild(file);
     drop.addEventListener('click', function () { file.click(); });
     drop.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); file.click(); } });
@@ -210,8 +210,8 @@
     box.appendChild(drop);
     if (st.say) box.appendChild(el('p', 'm2-ov-say', st.say));
     var t = st.table;
-    box.appendChild(el('h4', 'm2-ov-h', 'Data sets (4 at most drawn)'));
-    if (!t) { box.appendChild(el('p', 'm2-ov-note', 'No data yet.')); return; }
+    if (!t) return;   // nothing loaded: the box to add data alone
+    box.appendChild(el('h4', 'm2-ov-h', 'Data sets'));
     var from = el('p', 'm2-ov-from');
     from.appendChild(el('b', null, st.from));
     from.appendChild(document.createTextNode(' ' + t.rows.length + ' rows' + (t.q ? ', q values' : t.p ? ', p values' : '')));

@@ -114,6 +114,10 @@ function viewerHunks() {
       var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
       return document.querySelector('#m2-info h3').textContent === 'Overlays' && !document.querySelector('#m2-info [role="tablist"]') && b.classList.contains('m2-plug-on') && b.getAttribute('aria-pressed') === 'true';
     }));
+    ok(theme + ': nothing loaded: the box to add data alone, no list heading', await page.evaluate(function () {
+      var d = document.querySelector('#m2-info .m2-ov-drop');
+      return d.textContent.trim() === 'Add data: choose a file or drop one here' && !document.querySelector('#m2-info .m2-ov-h') && !document.querySelector('#m2-info .m2-ov-note');
+    }));
     ok(theme + ': Overlays in Settings\' type: 12 px, its title 13 px', await page.evaluate(function () {
       var i = document.getElementById('m2-info');
       return i.classList.contains('m2-plug') && getComputedStyle(i).fontSize === '12px' && getComputedStyle(i.querySelector('h3')).fontSize === '13px';
