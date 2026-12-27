@@ -1932,8 +1932,12 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       box.querySelector('#m2-ed-this').hidden = on || !g;
       // the Edit tab only on a map that can be edited, or while a file is being edited (no edit icon
       // for maps that cannot be edited); its window gives way to the Maps list when the tab goes
-      var off = !on && !(shared.dirty && !site) && !g;
+      // no map shown yet (the editor's code in before the first map, from the cache): nothing to judge, so the tab keeps
+      // its place unseen (m2-edit-wait) and the tabs after it do not move
+      var none = !on && !(shared.dirty && !site) && !V.current;
+      var off = !on && !(shared.dirty && !site) && !g && !none;
       V.grid.classList.toggle('m2-edit-off', off);
+      V.grid.classList.toggle('m2-edit-wait', none);
       // no map yet (the page just loaded, reloaded in edit mode): nothing to judge; another map chosen while editing:
       // judged once it is shown (left); the Edit panel on the right stays open, hidden, until a map that can be edited
       if (off && V.win === 'edit' && V.current && !shared.switching && !V.editRight) { V.win = 'list'; V.railMark(); }

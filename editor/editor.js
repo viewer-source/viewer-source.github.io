@@ -32185,8 +32185,10 @@
     var cur = V.workOf && V.workOf(V.current) || V.current;
     var g = cur && cur.binned ? null : graphmlOf(cur);
     box2.querySelector("#m2-ed-this").hidden = on || !g;
-    var off2 = !on && !(shared.dirty && !site) && !g;
+    var none2 = !on && !(shared.dirty && !site) && !V.current;
+    var off2 = !on && !(shared.dirty && !site) && !g && !none2;
     V.grid.classList.toggle("m2-edit-off", off2);
+    V.grid.classList.toggle("m2-edit-wait", none2);
     if (off2 && V.win === "edit" && V.current && !shared.switching && !V.editRight) {
       V.win = "list";
       V.railMark();
