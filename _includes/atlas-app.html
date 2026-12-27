@@ -305,7 +305,7 @@ page, so its styles keep the base they were made on).
      smaller and the map larger. The layout spans the window (16 px from each
      edge, at most 2000 px); on narrower windows the map shrinks to 600 px,
      then the empty right column gives way, then the list goes above the map. */
-  .m2 { display: grid; grid-template-columns: var(--m2-list-w, 240px) minmax(600px, 1fr) minmax(0, var(--m2-info-w, 240px)); column-gap: 32px; align-items: start;
+  .m2 { display: grid; grid-template-columns: var(--m2-list-w, 244px) minmax(600px, 1fr) minmax(0, var(--m2-info-w, 258px)); column-gap: 32px; align-items: start;
         width: min(100vw / var(--zoom, 1) - 32px, 2000px); position: relative; left: 50%; transform: translateX(-50%); }
   .m2-nav { grid-column: 1; min-width: 0; }
   .m2-main { grid-column: 2; min-width: 0; position: relative; }
@@ -340,7 +340,7 @@ page, so its styles keep the base they were made on).
      gap (or on the line where there is none), dragged sideways for the panel's width */
   #m2-split-r { position: absolute; display: none; cursor: col-resize; touch-action: none; z-index: 1; }
   .m2-info-shut .m2-info:not(.m2-over) { display: none; }
-  .m2.m2-info-shut { grid-template-columns: var(--m2-list-w, 240px) minmax(600px, 1fr) 0; }
+  .m2.m2-info-shut { grid-template-columns: var(--m2-list-w, 244px) minmax(600px, 1fr) 0; }
   #m2-split-r::after { content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 20px; margin: -10px 0 0 -2px;
     background: radial-gradient(circle, var(--m2-grip) 1.5px, transparent 2px) center / 4px 8px repeat-y; }
   #m2-list { max-height: calc(100vh / var(--zoom, 1) - 180px); overflow-y: auto; overscroll-behavior: contain; }   /* the wheel at the list's end never moves the page (Space with the wheel does) */
@@ -361,8 +361,8 @@ page, so its styles keep the base they were made on).
   /* Edit panel on the right (Settings, the Annotations row, which places both): the Edit window in a column of its own after the map, so the list stays
      on the left while editing; the column takes the annotations' place (no annotations open while editing). Its
      separator on its left edge sets its width (--m2-edit-w), kept in the browser */
-  #m2-epanel { display: none; grid-column: 3; grid-row: 1; position: relative; min-width: 0; box-sizing: border-box; width: var(--m2-edit-w, 240px); }
-  .m2.m2-edit-right.m2-win-edit:not(.m2-edit-off) { grid-template-columns: var(--m2-list-w, 240px) minmax(600px, 1fr) var(--m2-edit-w, 240px); }
+  #m2-epanel { display: none; grid-column: 3; grid-row: 1; position: relative; min-width: 0; box-sizing: border-box; width: var(--m2-edit-w, 258px); }
+  .m2.m2-edit-right.m2-win-edit:not(.m2-edit-off) { grid-template-columns: var(--m2-list-w, 244px) minmax(600px, 1fr) var(--m2-edit-w, 258px); }
   .m2-edit-right.m2-win-edit:not(.m2-edit-off) #m2-epanel { display: block; }
   .m2-edit-right.m2-win-edit:not(.m2-edit-off) > .m2-info:not(.m2-over), .m2-edit-right.m2-win-edit:not(.m2-edit-off) #m2-split-r { display: none !important; }
   #m2-epanel #m2-editwin { display: block; max-height: none; overflow: visible; }   /* on the right the panel scrolls, sized to the map window's foot (listHeight); the cap above is the left place's */
@@ -525,8 +525,8 @@ page, so its styles keep the base they were made on).
      fill; it replaces Undo and Redo staying still under the pointer */
   /* nothing in the Edit window stretches or moves when the panel is dragged wider (the boxes end
      within the default panel size): every block keeps the width it has in the panel at its
-     usual 240 px, so the tools, the palette and the fields stay where they are; tests/panel-width.js */
-  #m2-editwin > *, #m2-setwin > .m2-set-tools { max-width: 320px; }   /* the window's whole width at the usual 240 px, up to the scrollbar; capped when the panel is dragged wider */
+     usual 258 px, so the tools, the palette and the fields stay where they are; tests/panel-width.js */
+  #m2-editwin > *, #m2-setwin > .m2-set-tools { max-width: 320px; }   /* the window's whole width at the usual 258 px, up to the scrollbar; capped when the panel is dragged wider */
   #m2-editwin .m2-ed-tools, #m2-setwin .m2-set-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2.3px; margin: 0 0 10px; padding: 0 0 8px; border-bottom: 1px solid var(--m2-frame); }
   #m2-editwin .m2-ed-tools button, #m2-setwin .m2-set-tools button { display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; margin: 0;
     border: 0; border-radius: 6px; background: none; color: var(--m2-sign); }
@@ -899,7 +899,7 @@ page, so its styles keep the base they were made on).
   #m2-setwin .m2-set-row { display: grid; grid-template-columns: repeat(2, 1fr); max-width: 320px; }
   #m2-setwin .m2-set-row button { min-width: 0; text-align: center; white-space: nowrap; }
   /* everything in Settings keeps the button rows' width when the panel is dragged wider (a sufficient
-     width, kept): the slider, its value and the colour choices no longer stretch past 320 px. At the usual 240 px the
+     width, kept): the slider, its value and the colour choices no longer stretch past 320 px. At the usual 258 px the
      whole width up to the scrollbar is used, as the map list's rows */
   #m2-setwin > *, #m2-setwin > div > * { max-width: 320px; }
   /* Map size as a slider (buttons are visually noisy), 5% steps from 75 to 300%,
@@ -1158,7 +1158,7 @@ page, so its styles keep the base they were made on).
   .m2-info:empty { display: none; }
   /* --m2-info-float: 1: the panel as a card over the map, the list's width (its own --m2-info-w),
      sliding in from the right when it opens; switching molecules keeps it still */
-  .m2-info-float .m2-info.m2-over { top: 8px; right: 8px; bottom: auto; max-height: calc(100% - 16px); width: var(--m2-info-w, 240px); max-width: 70%;
+  .m2-info-float .m2-info.m2-over { top: 8px; right: 8px; bottom: auto; max-height: calc(100% - 16px); width: var(--m2-info-w, 258px); max-width: 70%;
     box-sizing: border-box; padding: 12px 16px; border-color: var(--m2-frame, var(--m2-line)); box-shadow: 0 4px 16px #0000001f; animation: m2-slide .16s ease-out; }
   @keyframes m2-slide { from { opacity: 0; transform: translateX(16px); } }
   @media (prefers-reduced-motion: reduce) { .m2-info-float .m2-info.m2-over { animation: none; } }
@@ -2144,7 +2144,7 @@ page, so its styles keep the base they were made on).
   function eSide() { try { return localStorage.getItem('atlas-info-side') === 'left' ? 'left' : 'right'; } catch (e) { return 'right'; } }
   function eRight() {   // and room for the list, the map's least 600 px and the panel, else Left (no page wider than the window)
     if (eSide() !== 'right' || !setting('icons') || !setting('edit') || !window.matchMedia('(min-width: 941px)').matches) return false;
-    var g = document.querySelector('.m2'), ew = parseFloat(g && g.style.getPropertyValue('--m2-edit-w')) || 240, lw = typeof listW === 'number' ? listW : 240;
+    var g = document.querySelector('.m2'), ew = parseFloat(g && g.style.getPropertyValue('--m2-edit-w')) || 258, lw = typeof listW === 'number' ? listW : 244;
     var k = typeof view !== 'undefined' && view ? pz() : 1;
     return document.documentElement.clientWidth >= (lw + 600 + ew + 32) * k;
   }
@@ -3770,7 +3770,7 @@ page, so its styles keep the base they were made on).
   split.id = 'm2-split';
   split.title = 'Drag to change the width of the list; double-click for the usual width';
   document.querySelector('.m2-main').insertBefore(split, document.querySelector('.m2-main').firstChild);
-  var widthKey = 'atlas-list-width:' + location.pathname, LIST_W = 240, listW = LIST_W, lastW = LIST_W;
+  var widthKey = 'atlas-list-width:' + location.pathname, LIST_W = 244, listW = LIST_W, lastW = LIST_W;
   try { var savedW = parseFloat(localStorage.getItem(widthKey)); if (savedW >= 0) listW = savedW; } catch (e) {}
   // with the icon column: the column itself out of sight too, by the separator alone (the icons and the cross keep it)
   var railKey = 'atlas-rail-shut:' + location.pathname, railShut = false;
@@ -3833,14 +3833,14 @@ page, so its styles keep the base they were made on).
   function freeRight() {
     if (!sideBySide.matches || isFull() || eSide() === 'left' || !info) return 0;   // info: set further down the page's start
     var k = pz(), cap = view.clientWidth / 2, gs = getComputedStyle(grid);
-    var iw = grid.classList.contains('m2-info-shut') ? 0 : parseFloat(gs.getPropertyValue('--m2-info-w')) || 240;
+    var iw = grid.classList.contains('m2-info-shut') ? 0 : parseFloat(gs.getPropertyValue('--m2-info-w')) || 258;
     if (info.classList.contains('m2-over')) {
       var ow = info.childNodes.length ? info.getBoundingClientRect().width / k : setting('info-float') ? iw : 260;
       return Math.min(cap, Math.min(ow, view.clientWidth * 0.7) + 8);
     }
     if (info.parentNode !== grid) return 0;   // annotations in the list's panel
     if (eRight() && eRight.open) return 0;   // editing on the right: its column is open
-    var w = Math.max(iw, eRight() ? parseFloat(grid.style.getPropertyValue('--m2-edit-w')) || 240 : 0);
+    var w = Math.max(iw, eRight() ? parseFloat(grid.style.getPropertyValue('--m2-edit-w')) || 258 : 0);
     var col = parseFloat((gs.gridTemplateColumns || '').split(' ')[2]) || 0;
     return Math.max(0, Math.min(cap, w - col));
   }
@@ -4008,13 +4008,13 @@ page, so its styles keep the base they were made on).
   }
   document.getElementById('m2-winclose').addEventListener('click', function () { setListWidth(0, true); window.dispatchEvent(new Event('resize')); });
   // the Edit panel's separator on the right: dragged sideways, the panel's width (200 to 480 px); a double click gives the
-  // usual 240 px; kept in this browser
+  // usual 258 px (232 as seen at the page zoom 0.9, as Fresh; the list 244, 220 as seen); kept in this browser
   (function () {
     var rs = document.getElementById('m2-split-e'), panel = document.getElementById('m2-epanel'), key = 'atlas-edit-width:' + location.pathname, drag = null;
     function setW(w, save) {
       w = w === null ? null : Math.max(200, Math.min(480, Math.round(w)));
-      if (w === null || w === 240) grid.style.removeProperty('--m2-edit-w'); else grid.style.setProperty('--m2-edit-w', w + 'px');
-      if (save) { try { if (w === null || w === 240) localStorage.removeItem(key); else localStorage.setItem(key, w); } catch (e) {} }
+      if (w === null || w === 258) grid.style.removeProperty('--m2-edit-w'); else grid.style.setProperty('--m2-edit-w', w + 'px');
+      if (save) { try { if (w === null || w === 258) localStorage.removeItem(key); else localStorage.setItem(key, w); } catch (e) {} }
     }
     try { var saved = parseFloat(localStorage.getItem(key)); if (saved > 0) setW(saved, false); } catch (e) {}
     rs.addEventListener('pointerdown', function (e) {
@@ -4220,7 +4220,7 @@ page, so its styles keep the base they were made on).
     // measures 0, which read as shut: dragged shut and pulled back, it snapped shut again)
     function width() {
       if (info.childNodes.length) return info.getBoundingClientRect().width / pz();
-      return parseFloat(getComputedStyle(grid).getPropertyValue('--m2-info-w')) || parseFloat(getComputedStyle(info).width) || 240;
+      return parseFloat(getComputedStyle(grid).getPropertyValue('--m2-info-w')) || parseFloat(getComputedStyle(info).width) || 258;
     }
     try { var saved = localStorage.getItem(key); if (saved !== null && parseFloat(saved) >= 0) setW(parseFloat(saved), false); } catch (e) {}
     reopenInfo = function () { if (shut && info.childNodes.length) setW(lastW, true); };
@@ -4249,7 +4249,7 @@ page, so its styles keep the base they were made on).
     if (window.MutationObserver) new MutationObserver(place).observe(info, { childList: true });
   })();
   // the text below the map at one width and one place on the page: the map column's with the list and the panel on the
-  // right at their usual widths (LIST_W, 240), centred as the page's columns are, so with both panels there it lines up
+  // right at their usual widths (LIST_W, 258), centred as the page's columns are, so with both panels there it lines up
   // with the map; a panel opened, shut or dragged leaves it where it is (shifted back from the map column's start by
   // --m2-text-x). A narrow window: the column as it is
   (function () {
@@ -4257,7 +4257,7 @@ page, so its styles keep the base they were made on).
     function textWidth() {
       if (!sideBySide.matches) { main.style.removeProperty('--m2-text-w'); main.style.removeProperty('--m2-text-x'); return; }
       var z = pz(), gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
-      var w = Math.round(Math.max(300, grid.clientWidth - LIST_W - 240 - 2 * gap));
+      var w = Math.round(Math.max(300, grid.clientWidth - LIST_W - 258 - 2 * gap));
       var x = Math.round(grid.getBoundingClientRect().left / z + grid.clientLeft + LIST_W + gap - main.getBoundingClientRect().left / z);
       if (main.style.getPropertyValue('--m2-text-w') !== w + 'px') main.style.setProperty('--m2-text-w', w + 'px');
       if (main.style.getPropertyValue('--m2-text-x') !== x + 'px') main.style.setProperty('--m2-text-x', x + 'px');
@@ -4449,7 +4449,7 @@ page, so its styles keep the base they were made on).
       return [lf / k, top / k, wf / k, h / k];
     }
     if (eRight()) {   // the same width with the Edit panel open or shut: the map's right side as it is with the panel's column open
-      var gs = getComputedStyle(grid), ew = parseFloat(grid.style.getPropertyValue('--m2-edit-w')) || 240;
+      var gs = getComputedStyle(grid), ew = parseFloat(grid.style.getPropertyValue('--m2-edit-w')) || 258;
       right = Math.min(right, grid.getBoundingClientRect().right - (ew + (parseFloat(gs.columnGap) || 0)) * k);
     }
     var mw = right - r.left;

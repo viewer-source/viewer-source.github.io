@@ -64,7 +64,7 @@ var mid = function (x) { return (x.l + x.r) / 2; };
   // wide window, Fit: placed for the window as it will be with the panel open
   var p = await open(b, 1440, { 'atlas-view': 'fit' }, 'glycolysis'), a = await rects(p);
   ok('wide, no panel: the map left of the map window\'s middle', mid(a.map) < mid(a.view) - 60, 'map ' + mid(a.map).toFixed(0) + ', window ' + mid(a.view).toFixed(0));
-  ok('wide, no panel: room for the panel kept at the right', a.view.r - a.map.r >= 216 - 2, (a.view.r - a.map.r).toFixed(0) + ' px');
+  ok('wide, no panel: room for the panel kept at the right', a.view.r - a.map.r >= 232 - 2, (a.view.r - a.map.r).toFixed(0) + ' px');
   ok('annotations open', await annotate(p));
   var c = await rects(p);
   ok('annotations beside the map, not over it', c.info && c.info.l >= c.view.r - 1);
@@ -87,7 +87,7 @@ var mid = function (x) { return (x.l + x.r) / 2; };
   await p.close();
   // Read: a map starts at its top, centred left to right in the same room
   p = await open(b, 1440, { 'atlas-view': 'read' }, 'glycolysis'); a = await rects(p);
-  ok('Read, no panel: the map left of the middle by the panel\'s half', near(mid(a.map), (a.view.l + a.view.r - 216) / 2, 3), 'map ' + mid(a.map).toFixed(0));
+  ok('Read, no panel: the map left of the middle by the panel\'s half', near(mid(a.map), (a.view.l + a.view.r - 232) / 2, 3), 'map ' + mid(a.map).toFixed(0));
   await p.close();
   // Left chosen: no room on the right
   p = await open(b, 1440, { 'atlas-view': 'fit', 'atlas-info-side': 'left' }, 'glycolysis'); a = await rects(p);
