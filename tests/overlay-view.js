@@ -1,5 +1,5 @@
-// Overlays in view mode, on the eNOS maps of the test set (CellDesigner and GraphML): the icon Overlays in the column
-// opens the right panel on its heading Overlays; a data file added there (13 rows, 11 names on the map) draws the map:
+// Overlays in view mode, on the eNOS maps of the test set (CellDesigner and GraphML): no icon of its own in the column;
+// a click on an element opens the right panel on Annotation, and its heading Overlays shows the overlays; a data file added there (13 rows, 11 names on the map) draws the map:
 // an element in the data filled on its main shape, every other filled shape of it white (state variables, units, a
 // multimer's unit) with one data set and with two (two bands), its labels black, an element not in the data faded;
 // the count opens the rows that matched nothing; a click on CYGB shows its values in a section Data above Annotations;
@@ -62,22 +62,45 @@ function viewerHunks() {
       });
     });
   };
+  var labelAt = function (name, drawn) {   // where an element labelled name is on screen: in the overlay's picture (drawn) or any
+    return page.evaluate(function (a) {
+      var name = a[0], drawn = a[1];
+      var img = document.getElementById('m2-img');
+      return fetch(img.src).then(function (r) { return r.text(); }).then(function (t) {
+        var box = document.createElement('div'); box.style.cssText = 'position:absolute;left:-100000px;top:0;visibility:hidden'; document.body.appendChild(box);
+        var svg = document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true); box.appendChild(svg);
+        var g = Array.prototype.filter.call(svg.querySelectorAll('' + (drawn ? 'g[data-ov="on"]' : 'g[data-n]')), function (x) { return Array.prototype.some.call(x.querySelectorAll('text'), function (s) { return s.textContent.trim() === name; }); })[0];
+        if (!g) { box.remove(); return null; }
+        var bb = g.getBBox(), m = g.getCTM(), x = m.a * (bb.x + bb.width / 2) + m.e, y = m.d * (bb.y + bb.height / 2) + m.f;
+        var vb = svg.viewBox && svg.viewBox.baseVal, W = vb && vb.width || parseFloat(svg.getAttribute('width')), H = vb && vb.height || parseFloat(svg.getAttribute('height'));
+        box.remove();
+        var r = img.getBoundingClientRect();
+        return [r.left + x / W * r.width, r.top + y / H * r.height];
+      });
+    }, [name, !!drawn]);
+  };
   var white = function (f) { return f === '#ffffff' || f === '#fff' || f === 'white' || f === 'rgb(255, 255, 255)'; };
   var black = function (f) { return f === '#000000' || f === '#000' || f === 'black' || f === 'rgb(0, 0, 0)'; };
   for (var mi = 0; mi < MAPS.length; mi++) {
     var id = MAPS[mi];
     console.log('-- ' + id);
     await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' });
-    await page.waitForSelector('#m2-rail .m2-ri[data-win="ovl"]', { state: 'attached', timeout: 30000 }); await settle(page, 2500);
+    await page.waitForSelector('#m2-rail .m2-ri[data-win="search"]', { state: 'attached', timeout: 30000 }); await page.waitForFunction(function () { return /\.svg|^blob:/.test(document.getElementById('m2-img').src || ''); }, null, { timeout: 30000 }); await settle(page, 2500);
     if (mi === 0) {
-      ok('the icon Overlays is in the column, after Search', await page.evaluate(function () {
-        var bs = Array.prototype.map.call(document.querySelectorAll('#m2-rail .m2-ri'), function (x) { return x.dataset.win; });
-        return bs.filter(function (w) { return w === 'ovl'; }).length === 1 && bs[bs.indexOf('search') + 1] === 'ovl' && getComputedStyle(document.querySelector('#m2-rail .m2-ri[data-win="ovl"]')).display !== 'none';
-      }));
+      ok('no icon Overlays in the column (reached from the panel)', await page.$$eval('#m2-rail .m2-ri[data-win="ovl"]', function (l) { return l.length; }) === 0);
     }
-    if (!(await page.$('#m2-info .m2-ov-drop'))) await page.click('#m2-rail .m2-ri[data-win="ovl"]');
+    if (!(await page.$('#m2-info .m2-ov-drop'))) {   // a click on an element, then its panel's heading Overlays
+      var at0 = await labelAt('CAV1', false);   // not CYGB, clicked below: a second click on the same element lets it go
+      ok('CAV1 on the map', !!at0);
+      if (at0) { await page.mouse.click(at0[0], at0[1]); await settle(page, 1200); }
+      ok('a click opens the panel on Annotation, with the headings Annotation and Overlays', await page.evaluate(function () {
+        var tabs = Array.prototype.map.call(document.querySelectorAll('#m2-info .m2-info-tabs button'), function (x) { return x.textContent + ':' + x.getAttribute('aria-selected'); });
+        return tabs.join(',') === 'Annotation:true,Overlays:false';
+      }));
+      await page.click('#m2-info .m2-info-tabs button[data-tab="ovl"]');
+    }
     await page.waitForSelector('#m2-info .m2-ov-drop', { timeout: 30000 });
-    ok('the panel opens on Overlays, with the headings Annotation and Overlays', await page.evaluate(function () {
+    ok('the panel shows Overlays, with the headings Annotation and Overlays', await page.evaluate(function () {
       var tabs = Array.prototype.map.call(document.querySelectorAll('#m2-info .m2-info-tabs button'), function (x) { return x.textContent + ':' + x.getAttribute('aria-selected'); });
       return document.querySelector('#m2-info h3').textContent === 'Overlays' && tabs.join(',') === 'Annotation:false,Overlays:true';
     }));
@@ -116,20 +139,7 @@ function viewerHunks() {
       ok('two data sets: every other shape of ' + n + ' white', es.every(function (e) { return e.others.every(white); }), JSON.stringify(es.map(function (e) { return e.others; })));
     });
     // a click on CYGB: its values in Data, above Annotations
-    var at = await page.evaluate(function () {
-      var img = document.getElementById('m2-img');
-      return fetch(img.src).then(function (r) { return r.text(); }).then(function (t) {
-        var box = document.createElement('div'); box.style.cssText = 'position:absolute;left:-100000px;top:0;visibility:hidden'; document.body.appendChild(box);
-        var svg = document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true); box.appendChild(svg);
-        var g = Array.prototype.filter.call(svg.querySelectorAll('g[data-ov="on"]'), function (x) { return Array.prototype.some.call(x.querySelectorAll('text'), function (s) { return s.textContent.trim() === 'CYGB'; }); })[0];
-        if (!g) { box.remove(); return null; }
-        var bb = g.getBBox(), m = g.getCTM(), x = m.a * (bb.x + bb.width / 2) + m.e, y = m.d * (bb.y + bb.height / 2) + m.f;
-        var vb = svg.viewBox && svg.viewBox.baseVal, W = vb && vb.width || parseFloat(svg.getAttribute('width')), H = vb && vb.height || parseFloat(svg.getAttribute('height'));
-        box.remove();
-        var r = img.getBoundingClientRect();
-        return [r.left + x / W * r.width, r.top + y / H * r.height];
-      });
-    });
+    var at = await labelAt('CYGB', true);
     ok('CYGB drawn with the data', !!at);
     if (at) {
       await page.mouse.click(at[0], at[1]); await settle(page, 1200);

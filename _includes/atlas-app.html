@@ -1363,7 +1363,6 @@ page, so its styles keep the base they were made on).
 <div id="m2-rail">
 <button type="button" class="m2-ri" data-win="list" title="Maps" aria-label="Maps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".6" fill="currentColor"/><circle cx="4.5" cy="12" r=".6" fill="currentColor"/><circle cx="4.5" cy="18" r=".6" fill="currentColor"/></svg></button>
 <button type="button" class="m2-ri" data-win="search" title="Search" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
-<button type="button" class="m2-ri" data-win="ovl" title="Overlays" aria-label="Overlays"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><defs><clipPath id="m2-o9c"><rect x="3" y="6" width="18" height="12" rx="3"/></clipPath></defs><g clip-path="url(#m2-o9c)"><rect x="3.0" y="6" width="4.5" height="12" fill="currentColor" fill-opacity="0.2" stroke="none"/><rect x="7.5" y="6" width="4.5" height="12" fill="currentColor" fill-opacity="0.45" stroke="none"/><rect x="12.0" y="6" width="4.5" height="12" fill="currentColor" fill-opacity="0.7" stroke="none"/><rect x="16.5" y="6" width="4.5" height="12" fill="currentColor" fill-opacity="1" stroke="none"/></g></svg></button>
 <button type="button" class="m2-ri" data-win="edit" title="Edit (E)" aria-label="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
 <button type="button" class="m2-ri" data-win="dl" title="Downloads" aria-label="Downloads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 15v5h16v-5"/></svg></button>
 <button type="button" class="m2-ri" data-win="ext" title="Open in" aria-label="Open in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
@@ -3974,7 +3973,6 @@ page, so its styles keep the base they were made on).
   document.querySelectorAll('#m2-rail .m2-ri').forEach(function (b) {
     b.addEventListener('click', function () {
       if (b.dataset.win === 'full') return;   // full: the page full screen (pageFull)
-      if (b.dataset.win === 'ovl') { ovlOpen(); return; }   // Overlays: the right panel on its heading Overlays
       if (b.dataset.win === 'text') { textWin(!twBox.classList.contains('m2-open')); return; }
       if (b.dataset.win === 'leg') { legBtn = b; legend(!document.getElementById('m2-legend').classList.contains('m2-open')); return; }
       if (b.dataset.win === 'edit' && !grid.classList.contains('m2-editing') && siteToMine(function () { b.click(); })) return;   // Website and GitHub: the working version
@@ -4730,8 +4728,8 @@ page, so its styles keep the base they were made on).
     info.appendChild(b);
     info.appendChild(el('p', null, p[name]));
   }
-  // the panel's headings Annotation and Overlays (the one shown, infoOn); Overlays opens from the icon column with no item
-  // chosen (ovlShown), its code loaded the first time (ovlLoad)
+  // the panel's headings Annotation and Overlays (the one shown, infoOn); Overlays is reached from this panel, opened by a
+  // click on the map, and stays shown with no item chosen once opened (ovlShown), its code loaded the first time (ovlLoad)
   var infoOn = 'ann', infoSel = null, ovlShown = false, ovlWait = null;
   function infoHeads(which) {
     var r = el('div', 'm2-info-tabs');
@@ -4744,10 +4742,6 @@ page, so its styles keep the base they were made on).
       r.appendChild(b);
     });
     info.appendChild(r);
-  }
-  function ovlOpen() {
-    if (ovlShown && (infoOn === 'ovl' || !sel) && info.childNodes.length) { closeInfo(); return; }   // a second click closes it
-    ovlShown = true; infoOn = 'ovl'; renderInfo(); reopenInfo();
   }
   function ovlLoad(then) {   // the overlay code, from the viewer's overlay/, in order (the panel last)
     if (window.ViewerOverlay) { then(); return; }
