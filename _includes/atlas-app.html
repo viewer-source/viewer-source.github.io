@@ -1164,10 +1164,12 @@ page, so its styles keep the base they were made on).
   @media (prefers-reduced-motion: reduce) { .m2-info-float .m2-info.m2-over { animation: none; } }
   .m2-info-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 8px; }
   .m2-info-head h3 { font-size: 16px; font-weight: 400; margin: 0; flex: 1; }
-  /* the panel's two headings, Annotation and Overlays: the one shown underlined */
-  .m2-info-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--m2-frame, rgba(0,0,0,.12)); margin: 0 0 10px; }
-  .m2-info-tabs button { border: 0; background: none; font: inherit; font-size: 16px; color: inherit; padding: 4px 0 6px; margin-bottom: -1px; cursor: pointer; border-bottom: 2px solid transparent; }
-  .m2-info-tabs button[aria-selected="true"] { border-bottom-color: currentColor; cursor: default; }
+  /* a plugin's part of the panel (Overlays): the type of Settings and the Edit window, 12 px, names in their grey and
+     headings in their darker grey; its title 13 px */
+  .m2-info.m2-plug { font-size: 12px; color: #5f6368; }
+  .m2-info.m2-plug .m2-info-head h3 { font-size: 13px; color: #202124; }
+  .m2-info.m2-plug h4 { font-size: 12px; color: #202124; margin: 12px 0 4px; }
+  .m2-info.m2-plug b { color: #202124; }
   /* close: a thin cross in the soft grey of the group chevrons */
   .m2-info-close { align-self: center; display: flex; border: 0; background: none; padding: 0 2px; cursor: pointer; }
   .m2-info-close svg { width: 12px; height: 12px; stroke: #b4b4b4; stroke-width: 1.5; stroke-linecap: round; fill: none; }
@@ -1378,7 +1380,7 @@ page, so its styles keep the base they were made on).
 <button type="button" class="m2-ri" data-win="set" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 <button type="button" class="m2-ri" data-win="info" title="Info" aria-label="Info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11.4v5.1"/><circle cx="12" cy="7.6" r="1.15" fill="currentColor" stroke="none"/></svg></button>
 <button type="button" class="m2-ri" data-win="full" title="Full screen with tools" aria-label="Full screen with tools"></button>
-<button type="button" class="m2-ri" data-win="plug" title="Plugins" aria-label="Plugins" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(12 12) scale(1.200) translate(-12 -12.05)"><g transform="scale(0.24)"><path fill="currentColor" stroke="none" transform="translate(1.14 5.68) scale(0.11787)" d="M166.9 637.1C158.5 631.5 152.0 622.8 152.0 617.1C152.0 606.6 158.6 598.0 189.6 568.0C195.1 562.7 202.5 555.3 206.1 551.5C209.7 547.6 216.9 540.4 222.1 535.4C227.3 530.3 234.3 523.4 237.7 519.9C241.1 516.4 245.9 511.5 248.4 509.1C256.1 501.8 255.8 499.7 245.8 488.4C236.5 478.0 226.1 460.6 223.4 451.1C222.5 448.0 220.7 442.8 219.3 439.6C218.0 436.4 216.2 430.1 215.4 425.6C208.9 390.2 208.8 388.0 213.5 364.5C215.8 352.7 218.8 341.4 221.5 333.7C225.7 322.0 232.7 308.2 236.7 303.6C237.8 302.5 239.9 299.5 241.4 297.1C244.3 292.5 258.6 277.8 312.5 223.6C344.3 191.7 349.6 186.9 356.5 183.1C358.7 182.0 361.7 180.0 363.2 178.9C366.2 176.5 377.3 174.1 386.1 174.1C399.1 173.9 414.3 177.4 416.5 181.0C416.8 181.6 418.8 182.9 420.8 183.9C422.8 185.0 428.2 189.3 432.8 193.4C439.6 199.6 441.6 201.0 444.3 201.0C446.1 201.0 448.4 200.4 449.3 199.7C452.2 197.7 466.7 183.9 473.3 177.0C480.7 169.4 520.6 129.7 527.0 123.6C534.4 116.6 541.0 113.0 546.4 113.0C551.7 113.0 553.3 113.7 560.7 119.3C565.1 122.5 566.3 124.1 567.5 128.3C568.3 131.1 569.0 135.4 569.0 137.9C569.0 148.2 568.8 148.5 540.2 177.0C525.6 191.6 511.3 206.0 508.5 209.0C505.8 212.1 498.7 219.0 492.7 224.4C482.0 234.2 480.0 237.2 481.8 240.7C482.4 241.7 491.8 251.3 502.7 262.0C513.6 272.7 528.8 287.9 536.5 295.8C551.8 311.2 553.8 312.4 558.3 307.7C559.5 306.4 564.6 301.2 569.6 296.0C574.5 290.8 581.7 283.5 585.6 279.9C589.4 276.3 602.8 263.0 615.3 250.2C641.3 223.9 643.4 222.5 654.5 222.5C664.2 222.6 668.4 224.8 673.7 232.8C677.5 238.4 678.0 239.9 678.0 244.7C678.0 254.4 675.6 257.3 631.9 301.1C590.0 343.2 589.5 343.9 591.8 350.1C592.4 351.5 594.6 354.7 596.7 357.2C611.2 374.5 615.8 381.4 616.5 386.8C616.8 389.4 617.5 394.1 618.1 397.2C618.9 401.6 618.7 405.5 617.5 413.6C615.9 424.4 614.5 428.5 611.5 431.0C610.6 431.8 608.9 434.2 607.8 436.4C605.5 440.9 509.6 537.5 502.1 542.9C499.7 544.6 497.1 546.9 496.3 548.0C492.9 552.8 470.1 566.0 459.9 569.1C455.8 570.3 450.9 572.1 448.9 573.1C446.9 574.1 439.9 575.8 433.4 577.0C426.9 578.1 418.2 579.8 414.2 580.7C406.5 582.3 394.3 582.1 387.0 580.0C385.1 579.5 378.6 578.4 372.5 577.5C365.7 576.5 358.3 574.6 352.8 572.4C348.0 570.5 343.4 569.0 342.6 569.0C340.8 569.0 321.0 558.8 314.0 554.2C311.0 552.3 305.0 547.6 300.7 543.8C295.7 539.4 292.1 537.0 290.5 537.0C288.0 537.0 279.4 545.3 224.5 600.9C199.5 626.2 187.5 637.1 182.5 639.0C177.5 640.9 171.7 640.2 166.9 637.1ZM432.9 529.7C439.2 527.8 445.5 525.2 446.9 524.1C448.3 522.9 451.3 521.0 453.5 519.9C465.5 513.4 473.2 506.5 516.1 463.9C540.7 439.5 562.6 417.4 564.8 414.8C570.0 408.7 570.9 403.9 568.1 397.5C566.4 393.7 549.5 376.2 482.3 309.1C429.6 256.5 397.1 224.8 394.8 223.7C390.8 221.8 385.4 221.5 381.8 222.9C380.5 223.4 363.1 240.1 343.0 260.1C288.1 314.7 278.5 325.1 272.8 336.2C271.6 338.6 269.3 342.3 267.8 344.4C266.3 346.6 264.5 350.2 263.9 352.4C263.4 354.7 261.7 360.3 260.2 365.0C257.6 373.0 257.5 374.5 257.7 391.5C257.8 405.5 258.2 410.6 259.5 414.0C260.4 416.5 262.2 421.9 263.4 426.0C264.7 430.1 267.2 435.8 269.1 438.6C271.0 441.4 273.3 445.0 274.3 446.6C284.1 462.9 334.6 512.7 348.2 519.6C350.0 520.5 353.1 522.4 355.0 523.8C357.1 525.5 363.5 527.8 372.0 530.2L385.5 534.0L403.5 533.6C420.9 533.3 421.9 533.2 432.9 529.7Z" fill="#d6dde5" fill-rule="evenodd"/></g></g></svg></button>
+<button type="button" class="m2-ri" data-win="plug" title="Plugins" aria-label="Plugins" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(12 12) scale(1.350) translate(-12 -12.05)"><g transform="scale(0.24)"><path fill="currentColor" stroke="none" transform="translate(1.14 5.68) scale(0.11787)" d="M169.4 635.5L171.6 636.5L173.8 637.1L176.1 637.4L179.4 637.1L182.6 636.0L188.4 631.8L197.8 623.5L211.2 610.5L255.7 565.6L275.3 546.2L285.2 537.0L288.4 534.9L289.8 534.4L291.2 534.4L292.5 534.7L295.8 536.5L298.9 538.8L310.7 548.5L317.4 553.2L328.4 559.4L341.4 565.8L348.0 567.8L358.1 571.4L362.8 572.8L369.5 574.3L384.2 576.7L391.5 578.2L395.8 578.8L402.9 579.1L409.7 578.7L413.7 578.1L436.1 573.7L443.5 572.0L446.6 571.1L451.7 569.0L461.7 565.6L464.8 564.3L475.6 559.0L482.9 554.8L489.1 550.7L493.2 547.4L496.3 544.1L503.9 537.8L530.4 512.0L567.4 474.9L597.7 443.6L605.6 434.9L607.9 431.1L610.8 427.9L611.7 426.5L612.9 423.2L614.1 418.0L615.4 409.5L615.9 402.8L615.6 398.7L613.8 387.2L612.7 383.4L609.5 377.9L603.7 370.0L593.0 356.9L590.2 352.8L589.4 351.2L588.7 349.1L588.4 347.0L588.7 344.8L589.6 342.6L591.0 340.2L593.2 337.3L600.4 329.3L655.6 273.3L665.8 262.4L671.7 255.2L673.4 252.6L674.4 250.5L675.0 248.6L675.3 244.7L675.2 241.9L674.7 240.0L672.3 235.6L669.1 231.0L666.8 228.6L665.6 227.8L663.2 226.5L660.3 225.7L654.5 225.2L649.9 225.4L646.2 226.3L642.0 228.7L636.3 233.3L628.3 240.9L599.1 270.4L579.9 289.2L559.1 310.7L557.8 311.7L556.3 312.4L554.0 312.8L551.7 312.4L548.4 310.5L546.2 308.8L541.2 304.3L484.7 247.7L479.7 242.3L479.0 240.9L478.6 239.5L478.6 237.5L479.4 235.0L480.4 233.3L482.8 230.4L486.2 226.8L502.6 211.3L515.3 198.2L550.4 163.0L558.4 154.7L563.2 149.0L564.5 147.0L565.9 143.7L566.3 140.2L566.1 135.2L565.3 130.4L564.1 126.7L562.8 124.5L560.1 122.2L555.9 119.1L552.5 116.9L550.9 116.2L548.6 115.7L545.3 115.7L542.9 116.2L538.7 118.0L535.6 119.9L530.6 123.9L526.6 127.7L461.8 192.1L452.0 201.0L450.3 202.2L448.3 203.1L446.0 203.6L443.5 203.6L441.6 203.3L439.5 202.3L435.4 199.3L424.2 189.6L420.5 186.9L416.0 184.2L413.9 182.1L411.6 180.8L407.4 179.4L401.9 178.2L395.7 177.3L389.3 176.8L384.0 176.8L379.5 177.2L373.0 178.2L369.3 179.2L365.4 180.6L352.8 188.7L345.6 194.8L338.4 201.7L314.4 225.5L272.7 267.6L254.9 285.8L248.1 293.1L244.5 297.3L240.6 303.0L236.7 308.1L232.9 314.6L227.5 325.8L223.4 336.5L219.3 350.9L215.1 370.5L213.6 379.3L213.1 383.1L212.9 390.5L213.2 394.5L214.3 404.0L218.5 427.4L220.8 435.9L224.1 444.5L226.8 452.7L230.7 461.4L236.5 471.4L243.2 481.1L252.1 491.6L254.9 495.7L255.8 497.7L256.3 499.6L256.3 502.3L255.7 504.2L255.0 505.6L252.1 509.2L215.4 545.8L200.5 561.1L172.6 588.7L164.3 597.8L159.0 604.8L157.2 607.6L156.0 610.2L155.2 612.6L154.7 617.1L155.1 619.4L157.3 623.9L159.8 627.2L164.6 632.0ZM431.1 533.1L424.8 534.8L418.8 535.7L411.0 536.1L385.2 536.7L367.2 531.6L358.7 528.7L355.0 527.0L342.5 519.2L337.0 515.0L330.5 509.6L323.3 503.2L307.9 488.5L292.9 473.1L286.1 465.7L280.2 458.9L275.5 453.0L266.4 439.3L263.6 433.9L260.9 426.8L256.6 413.8L255.8 410.2L255.2 400.5L255.0 381.3L255.2 374.6L256.1 369.6L261.5 351.0L262.4 348.7L264.3 344.9L268.6 338.3L274.0 328.9L279.2 322.0L282.9 317.7L293.0 306.7L317.2 282.0L346.1 253.3L367.6 232.3L378.1 222.4L380.9 220.4L384.4 219.5L387.1 219.3L390.8 219.7L393.6 220.4L396.4 221.6L400.2 224.8L414.5 238.4L448.6 271.8L484.2 307.2L525.7 348.8L551.7 375.2L562.0 386.0L569.5 394.6L570.4 396.1L571.2 398.1L572.2 401.8L572.3 404.9L572.1 406.6L571.1 410.0L569.2 413.4L565.8 417.6L546.1 437.7L518.0 465.8L491.8 491.6L479.8 503.1L467.2 514.0L463.8 516.6L457.8 520.5L452.5 523.5L448.0 526.6L446.1 527.6L439.9 530.2Z" fill="#d6dde5" fill-rule="evenodd"/></g></g></svg></button>
 </div>
 <div class="m2-nav">
 <div class="m2-winhead m2-info-head"><h3 id="m2-wintitle">Maps</h3><button type="button" class="m2-info-close" id="m2-winclose" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div>
@@ -4531,18 +4533,17 @@ page, so its styles keep the base they were made on).
   function renderInfo() {
     // --m2-info-float read again here: a style's file can arrive after the panel was first placed (the styles page)
     if (wide.matches && !isFull() && (infoTab() ? info.parentNode !== document.querySelector('.m2-nav') : setting('info-float') !== info.classList.contains('m2-over'))) { placeInfo(); return; }
-    info.innerHTML = ''; plugMark(false);
+    info.innerHTML = ''; plugMark(false); info.classList.remove('m2-plug');
     if (sel !== infoSel) { infoSel = sel; if (sel) infoOn = 'ann'; }   // a click on the map: its annotation
     if (!plugShown && (!nodes || !sel)) return;
     var plug = infoOn !== 'ann' ? infoHead(infoOn) : (!sel || !nodes) ? infoHead(plugShown) : null;   // a plugin's heading shown, else the item's annotation
-    if (plug) { plugLast = plug.id; plugMark(true); }
+    if (plug) { plugLast = plug.id; plugMark(true); info.classList.add('m2-plug'); }
     var head = el('div', 'm2-info-head'), h = el('h3', null, plug ? plug.title : kindHead(sel));
     var x = el('button', 'm2-info-close');
     x.type = 'button'; x.title = 'Close'; x.setAttribute('aria-label', 'Close');
     x.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg>';
     x.addEventListener('click', closeInfo);
     head.appendChild(h); head.appendChild(x); info.appendChild(head);
-    infoHeads(plug ? plug.id : 'ann');
     if (plug) { plug.body(); return; }
     var p = props(sel.props);
     var family = !!sel.members;
@@ -4725,9 +4726,10 @@ page, so its styles keep the base they were made on).
     info.appendChild(b);
     info.appendChild(el('p', null, p[name]));
   }
-  // the panel's headings (the one shown, infoOn): Annotation, the chosen item's record (renderInfo), then one per plugin,
-  // each added by one call, infoHeading(id, title, body), body drawing its part into the panel. A plugin's heading is
-  // reached from this panel, opened by a click on the map, and stays shown with no item chosen once opened (plugShown).
+  // what the panel shows (infoOn): 'ann', the chosen item's record (renderInfo), or a plugin's part, each plugin added by
+  // one call, infoHeading(id, title, body), body drawing its part into the panel under the plugin's title. No tabs: a
+  // click on the map shows the item's record, the rail's Plugins the plugin's part, which stays shown with no item
+  // chosen once opened (plugShown).
   var infoOn = 'ann', infoSel = null, plugShown = null, ovlWait = null, HEADS = [], plugLast = null;
   // the rail's Plugins: opens the panel on the plugin heading shown last (the first plugin's before any), a second click closes it
   function plugMark(on) { document.querySelectorAll('#m2-rail .m2-ri[data-win="plug"]').forEach(function (b) { b.classList.toggle('m2-plug-on', on); b.setAttribute('aria-pressed', String(on)); }); }
@@ -4747,20 +4749,7 @@ page, so its styles keep the base they were made on).
   }
   function infoHeading(id, title, body) { HEADS.push({ id: id, title: title, body: body }); }
   function infoHead(id) { return HEADS.filter(function (x) { return x.id === id && x.body; })[0] || null; }
-  infoHeading('ann', 'Annotation', null);
   infoHeading('ovl', 'Overlays', function () { ovlBody(); });   // overlays: its code loaded the first time (ovlLoad)
-  function infoHeads(which) {
-    var r = el('div', 'm2-info-tabs');
-    r.setAttribute('role', 'tablist');
-    HEADS.forEach(function (x) {
-      var b = el('button', null, x.title);
-      b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(which === x.id)); b.setAttribute('data-tab', x.id);
-      if (x.id === 'ann' && !sel) b.disabled = true;   // nothing chosen on the map: no annotation to show
-      b.addEventListener('click', function () { if (which === x.id) return; infoOn = x.id; if (x.id !== 'ann') plugShown = x.id; renderInfo(); });
-      r.appendChild(b);
-    });
-    info.appendChild(r);
-  }
   function ovlLoad(then) {   // the overlay code, from the viewer's overlay/, in order (the panel last)
     if (window.ViewerOverlay) { then(); return; }
     if (!ovlWait) ovlWait = ['colour', 'zip', 'table', 'match', 'overlay', 'panel'].reduce(function (q, n) {

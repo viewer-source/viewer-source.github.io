@@ -1,7 +1,7 @@
 // Overlays in view mode, on the eNOS maps of the test set (CellDesigner and GraphML): the rail's Plugins, the last
 // button of the row (after Full screen, so at the default panel width Plugins is the tab the row drops, Full screen shown),
 // opens the right panel on Overlays with nothing chosen and closes it on a second click, in the light and the dark theme,
-// its sign the colour of its neighbours'; a click on an element opens the right panel on Annotation, and its heading Overlays shows the overlays; a data file added there (13 rows, 11 names on the map) draws the map:
+// its sign the colour of its neighbours'; no tabs: a click on an element shows its record alone, Plugins brings Overlays back, Overlays in Settings' type (12 px, its title 13 px); a data file added there (13 rows, 11 names on the map) draws the map:
 // an element in the data filled on its main shape, every other filled shape of it white (state variables, units, a
 // multimer's unit) with one data set and with two (two bands), its labels black, an element not in the data faded;
 // the count opens the rows that matched nothing; a click on CYGB shows its values in a section Data above Annotations;
@@ -111,9 +111,12 @@ function viewerHunks() {
     await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
     await page.waitForSelector('#m2-info .m2-ov-drop', { timeout: 30000 });
     ok(theme + ': Plugins opens the panel on Overlays, nothing chosen', await page.evaluate(function () {
-      var tabs = Array.prototype.map.call(document.querySelectorAll('#m2-info .m2-info-tabs button'), function (x) { return x.textContent + ':' + x.getAttribute('aria-selected'); });
       var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
-      return document.querySelector('#m2-info h3').textContent === 'Overlays' && tabs.join(',') === 'Annotation:false,Overlays:true' && b.classList.contains('m2-plug-on') && b.getAttribute('aria-pressed') === 'true';
+      return document.querySelector('#m2-info h3').textContent === 'Overlays' && !document.querySelector('#m2-info [role="tablist"]') && b.classList.contains('m2-plug-on') && b.getAttribute('aria-pressed') === 'true';
+    }));
+    ok(theme + ': Overlays in Settings\' type: 12 px, its title 13 px', await page.evaluate(function () {
+      var i = document.getElementById('m2-info');
+      return i.classList.contains('m2-plug') && getComputedStyle(i).fontSize === '12px' && getComputedStyle(i.querySelector('h3')).fontSize === '13px';
     }));
     await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
     ok(theme + ': a second click closes it', await page.evaluate(function () {
@@ -145,20 +148,19 @@ function viewerHunks() {
       await wide(await mapAddr.url(base + '#' + id));
       await plugins('light');
     }
-    if (!(await page.$('#m2-info .m2-ov-drop'))) {   // a click on an element, then its panel's heading Overlays
+    if (!(await page.$('#m2-info .m2-ov-drop'))) {   // a click on an element shows its record alone, then Plugins brings Overlays
       var at0 = await labelAt('CAV1', false);   // not CYGB, clicked below: a second click on the same element lets it go
       ok('CAV1 on the map', !!at0);
       if (at0) { await page.mouse.click(at0[0], at0[1]); await settle(page, 1200); }
-      ok('a click opens the panel on Annotation, with the headings Annotation and Overlays', await page.evaluate(function () {
-        var tabs = Array.prototype.map.call(document.querySelectorAll('#m2-info .m2-info-tabs button'), function (x) { return x.textContent + ':' + x.getAttribute('aria-selected'); });
-        return tabs.join(',') === 'Annotation:true,Overlays:false';
+      ok('a click opens the element\'s record, no tabs', await page.evaluate(function () {
+        var h = document.querySelector('#m2-info h3');
+        return !!h && /CAV1/.test(h.textContent) && !document.querySelector('#m2-info [role="tablist"]') && !document.querySelector('#m2-info .m2-ov-drop');
       }));
-      await page.click('#m2-info .m2-info-tabs button[data-tab="ovl"]');
+      await page.click('#m2-rail .m2-ri[data-win="plug"]');
     }
     await page.waitForSelector('#m2-info .m2-ov-drop', { timeout: 30000 });
-    ok('the panel shows Overlays, with the headings Annotation and Overlays', await page.evaluate(function () {
-      var tabs = Array.prototype.map.call(document.querySelectorAll('#m2-info .m2-info-tabs button'), function (x) { return x.textContent + ':' + x.getAttribute('aria-selected'); });
-      return document.querySelector('#m2-info h3').textContent === 'Overlays' && tabs.join(',') === 'Annotation:false,Overlays:true';
+    ok('the panel shows Overlays alone, no tabs', await page.evaluate(function () {
+      return document.querySelector('#m2-info h3').textContent === 'Overlays' && !document.querySelector('#m2-info [role="tablist"]');
     }));
     var start = sent.length;
     if (mi === 0) {
@@ -202,12 +204,13 @@ function viewerHunks() {
       var info = await page.evaluate(function () {
         var hs = Array.prototype.map.call(document.querySelectorAll('#m2-info h4'), function (x) { return x.textContent; });
         return { title: (document.querySelector('#m2-info h3') || {}).textContent, hs: hs, data: Array.prototype.map.call(document.querySelectorAll('#m2-info .m2-ov-data li'), function (x) { return x.textContent; }),
-          tab: (document.querySelector('#m2-info .m2-info-tabs [aria-selected="true"]') || {}).textContent };
+          tabs: !!document.querySelector('#m2-info [role="tablist"]') };
       });
-      ok('a click on CYGB opens Annotation', /CYGB/.test(info.title || '') && info.tab === 'Annotation', JSON.stringify(info));
+      ok('a click on CYGB opens its record', /CYGB/.test(info.title || '') && !info.tabs, JSON.stringify(info));
       ok('its values in Data: day 3 and day 7', info.data.join(' | ') === 'day 3: 1.9, q 0.002 | day 7: 0.8, q 0.002', info.data.join(' | '));
       ok('Data above Annotations', info.hs.indexOf('Data') >= 0 && (info.hs.indexOf('Annotations') < 0 || info.hs.indexOf('Data') < info.hs.indexOf('Annotations')), info.hs.join(','));
-      await page.click('#m2-info .m2-info-tabs button[data-tab="ovl"]'); await settle(page, 300);
+      await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
+      ok('Plugins brings Overlays back', !!(await page.$('#m2-info .m2-ov-drop')));
     }
     if (mi === MAPS.length - 1) {
       await page.uncheck('#m2-info .m2-ov-set input[data-set="0"]'); await page.uncheck('#m2-info .m2-ov-set input[data-set="1"]'); await settle(page, 1500);
