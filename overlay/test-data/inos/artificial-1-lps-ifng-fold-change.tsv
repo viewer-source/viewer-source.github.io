@@ -1,0 +1,15 @@
+# Artificial test data, made up for trying Overlays on the iNOS pathway map; not measured.
+name	log2 fold change	padj
+iNOS	5.8	1e-12
+IRF1	3.1	2e-08
+STAT1	1.9	0.0003
+IFNG	2.4	0.001
+ASS1	1.6	0.004
+ASL	0.4	0.31
+CaM	-0.2	0.72
+JAK1	0.3	0.45
+JAK2	0.7	0.04
+IFNGR1	-0.8	0.01
+IFNGR2	-0.4	0.08
+ARG1	-2.1	0.0007
+TNF	4.0	1e-06

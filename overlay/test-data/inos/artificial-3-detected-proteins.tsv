@@ -1,0 +1,13 @@
+# Artificial test data, made up for trying Overlays on the iNOS pathway map; not measured.
+name	detected
+iNOS	1
+IRF1	1
+STAT1	1
+CaM	1
+ASS1	1
+ASL	0
+IFNG	0
+JAK1	1
+JAK2	0
+IFNGR1	1
+IFNGR2	0

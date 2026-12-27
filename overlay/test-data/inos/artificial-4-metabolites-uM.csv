@@ -1,0 +1,9 @@
+# Artificial test data, made up for trying Overlays on the iNOS pathway map; not measured.
+metabolite,concentration uM
+arginine,85
+citrulline,42
+NO,3.5
+argininosuccinate,6.2
+fumarate,12
+aspartate,30
+O2,180
