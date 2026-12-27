@@ -1,0 +1,56 @@
+{
+ "made": "2026-12-27",
+ "sample": true,
+ "tables": {
+  "hgnc": {
+   "file": "hgnc.tsv",
+   "rows": 212,
+   "bytes": 14444,
+   "source": "HGNC",
+   "date": "2026-12-27",
+   "url": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+   "licence": "CC0 1.0",
+   "credit": "HGNC Database, HUGO Gene Nomenclature Committee (HGNC), www.genenames.org"
+  },
+  "chebi": {
+   "file": "chebi.tsv",
+   "rows": 8,
+   "bytes": 980,
+   "source": "ChEBI",
+   "date": "2026-12-27",
+   "url": "https://ftp.ebi.ac.uk/pub/databases/chebi/flat_files/names.tsv.gz",
+   "licence": "CC BY 4.0",
+   "credit": "ChEBI, Chemical Entities of Biological Interest, EMBL-EBI, www.ebi.ac.uk/chebi"
+  },
+  "go-cc": {
+   "file": "go-cc.tsv",
+   "rows": 3,
+   "bytes": 253,
+   "source": "Gene Ontology",
+   "date": "2026-07-26",
+   "url": "https://current.geneontology.org/ontology/go-basic.obo",
+   "licence": "CC BY 4.0",
+   "credit": "Gene Ontology Consortium, geneontology.org"
+  },
+  "go-bp": {
+   "file": "go-bp.tsv",
+   "rows": 1,
+   "bytes": 302,
+   "source": "Gene Ontology",
+   "date": "2026-07-26",
+   "url": "https://current.geneontology.org/ontology/go-basic.obo",
+   "licence": "CC BY 4.0",
+   "credit": "Gene Ontology Consortium, geneontology.org"
+  },
+  "complexes": {
+   "file": "complexes.tsv",
+   "rows": 3,
+   "bytes": 363,
+   "source": "Complex Portal",
+   "date": "2026-12-27",
+   "url": "https://ftp.ebi.ac.uk/pub/databases/intact/complex/current/complextab/9606.tsv",
+   "licence": "CC BY 4.0",
+   "credit": "Complex Portal, EMBL-EBI, www.ebi.ac.uk/complexportal"
+  }
+ }
+}

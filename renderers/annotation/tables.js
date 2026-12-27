@@ -1,0 +1,106 @@
+// The name tables of Annotate: their text as tools/annotation/tables.js writes it and the indexes match.js reads, built
+// in one pass in memory. Copied from the new editor's lib/annotation/tables.js (its build plan row AN1) and extended
+// here: an HGNC row carries the gene's other identifiers, and a sixth table holds the human complexes of Complex Portal.
+// A table's text: a first line "# " and its head as JSON (source, date, url, licence, credit), then one row a line,
+// fields by tabs, a list's items by "|":
+//   hgnc:  HGNC id (the number), approved symbol, aliases, previous symbols, UniProt accessions, NCBI Gene ids,
+//          Ensembl gene ids, RefSeq accessions, EC numbers
+//   chebi, go-cc, go-bp:  the identifier's number (ChEBI's, GO's seven digits), name, synonyms
+//   complexes:  Complex Portal accession (CPX-1), recommended name, its participants (UniProt accessions and ChEBI ids,
+//               CHEBI:15422), each once, sorted
+//   learned:  a label as a map shows it, its kind, the identifiers its curator wrote, the maps that hold that pair
+// Reads no network and names no page: the tables come in as text, from the site or from a test's folder.
+'use strict';
+
+function line(a) { return a.map(function (x) { return Array.isArray(x) ? x.join('|') : String(x == null ? '' : x); }).join('\t'); }
+function head(h) { return '# ' + JSON.stringify(h) + '\n'; }
+function writeHgnc(rows, h) {
+  return head(h) + rows.map(function (r) { return line([r.id, r.symbol, r.aliases, r.previous, r.uniprot, r.ncbigene || [], r.ensembl || [], r.refseq || [], r.ec || []]); }).join('\n') + '\n';
+}
+function writeNamed(rows, h) { return head(h) + rows.map(function (r) { return line([r.id, r.name, r.synonyms]); }).join('\n') + '\n'; }
+function writeComplexes(rows, h) { return head(h) + rows.map(function (r) { return line([r.id, r.name, r.members]); }).join('\n') + '\n'; }
+
+// label and identifier pairs ({ label, kind, keys, map }) as rows of the learned table: one row a label, kind and set
+// of keys, its maps listed
+function learnedRows(pairs) {
+  var by = {}, rows = [];
+  (pairs || []).forEach(function (p) {
+    var keys = (p.keys || []).slice().sort(), label = String(p.label || '').replace(/\s+/g, ' ').trim();
+    if (!label || !keys.length || !p.kind) return;
+    var k = label.toLowerCase() + '\t' + p.kind + '\t' + keys.join(' ');
+    var r = by[k] || (by[k] = rows[rows.push({ label: label, kind: p.kind, keys: keys, maps: [] }) - 1]);
+    if (p.map && r.maps.indexOf(p.map) < 0) r.maps.push(p.map);
+  });
+  return rows;
+}
+
+function parse(text) {
+  var L = String(text || '').split(/\r?\n/), h = {}, rows = [];
+  if (/^# /.test(L[0] || '')) { try { h = JSON.parse(L[0].slice(2)); } catch (e) { h = {}; } L.shift(); }
+  L.forEach(function (l) { if (l) rows.push(l.split('\t').map(function (f, i) { return i >= 2 ? (f ? f.split('|') : []) : f; })); });
+  return { head: h, rows: rows };
+}
+function add(m, k, r) { k = k.toLowerCase(); (m[k] || (m[k] = [])).indexOf(r) < 0 && m[k].push(r); }
+
+// the stem a family's members share: AKT of AKT1 to AKT3, ADCY of ADCY1 to ADCY10, PRKAA of PRKAA1 and PRKAA2
+function stem(symbol) { var m = /^(.*?[A-Za-z])\d+[A-Za-z]?$/.exec(symbol); return m ? m[1].toLowerCase() : null; }
+
+function hgncIndex(text) {
+  var P = parse(text), ix = { head: P.head, symbol: {}, previous: {}, alias: {}, stems: {}, rows: 0 };
+  P.rows.forEach(function (f) {
+    var r = { id: f[0], symbol: f[1], uniprot: f[4] || [], ncbigene: f[5] || [], ensembl: f[6] || [], refseq: f[7] || [], ec: f[8] || [] };
+    ix.rows++;
+    add(ix.symbol, r.symbol, r);
+    (f[2] || []).forEach(function (a) { add(ix.alias, a, r); });
+    (f[3] || []).forEach(function (a) { add(ix.previous, a, r); });
+    var s = stem(r.symbol);
+    if (s) ix.stems[s] = (ix.stems[s] || 0) + 1;
+  });
+  return ix;
+}
+function namedIndex(text) {
+  var P = parse(text), ix = { head: P.head, name: {}, synonym: {}, rows: 0 };
+  P.rows.forEach(function (f) {
+    var r = { id: f[0], name: f[1] };
+    ix.rows++;
+    add(ix.name, r.name, r);
+    (f[2] || []).forEach(function (s) { add(ix.synonym, s, r); });
+  });
+  return ix;
+}
+// complexes by their participants: the sorted list joined by spaces, each entry with its accession and name
+function complexIndex(text) {
+  var P = parse(text), ix = { head: P.head, by: {}, rows: 0 };
+  P.rows.forEach(function (f) {
+    var k = (f[2] || []).slice().sort().join(' ');
+    ix.rows++;
+    (ix.by[k] || (ix.by[k] = [])).push({ id: f[0], name: f[1] });
+  });
+  return ix;
+}
+
+// the learned table, and the open map's own pairs added to it: by kind, then by label in small letters
+function learnedIndex(text, pairs) {
+  var P = parse(text), ix = { head: P.head, by: {}, rows: 0 };
+  function put(r) {
+    var m = ix.by[r.kind] || (ix.by[r.kind] = {}), k = r.label.toLowerCase(), have = (m[k] || []).filter(function (x) { return x.keys.join(' ') === r.keys.join(' '); })[0];
+    if (have) { r.maps.forEach(function (x) { if (have.maps.indexOf(x) < 0) have.maps.push(x); }); return; }
+    (m[k] || (m[k] = [])).push({ label: r.label, keys: r.keys.slice(), maps: r.maps.slice() });
+    ix.rows++;
+  }
+  P.rows.forEach(function (f) { put({ label: f[0], kind: f[1], keys: (f[2] || []).slice().sort(), maps: f[3] || [] }); });
+  learnedRows(pairs).forEach(put);
+  return ix;
+}
+
+// every table read: texts by name (NAMES), any of them missing
+function index(texts, pairs) {
+  var t = texts || {};
+  return { hgnc: t.hgnc != null ? hgncIndex(t.hgnc) : null, chebi: t.chebi != null ? namedIndex(t.chebi) : null,
+    goCc: t['go-cc'] != null ? namedIndex(t['go-cc']) : null, goBp: t['go-bp'] != null ? namedIndex(t['go-bp']) : null,
+    complexes: t.complexes != null ? complexIndex(t.complexes) : null,
+    learned: t.learned != null || pairs ? learnedIndex(t.learned || '', pairs) : null };
+}
+
+module.exports = { writeHgnc: writeHgnc, writeNamed: writeNamed, writeComplexes: writeComplexes, learnedRows: learnedRows, parse: parse, index: index, stem: stem,
+  NAMES: ['hgnc', 'chebi', 'go-cc', 'go-bp', 'complexes'] };

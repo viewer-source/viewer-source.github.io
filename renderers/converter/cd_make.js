@@ -1998,9 +1998,9 @@
     if (!C) fail('No compartment of ' + id + ' on the map.');
     return ownRdf(t, C, false);
   }
-  var ID_NS = { uniprot: 'uniprot', hgnc: 'hgnc', 'hgnc.symbol': 'hgnc.symbol', chebi: 'obo.chebi', go: 'obo.go', mesh: 'mesh' };
+  var ID_NS = { uniprot: 'uniprot', hgnc: 'hgnc', 'hgnc.symbol': 'hgnc.symbol', chebi: 'obo.chebi', go: 'obo.go', mesh: 'mesh', ncbigene: 'ncbigene', ensembl: 'ensembl', refseq: 'refseq', 'ec-code': 'ec-code', complexportal: 'complexportal' };
   function refKey(link) {   // db:id, CellDesigner's obo. namespaces as identifiers.org names them, ChEBI's and GO's prefix kept in the id, HGNC's not
-    var m = /^urn:miriam:([\w.]+):(.+)$/.exec(link) || /^https?:\/\/identifiers\.org\/(?:([\w.]+)\/|([\w.]+):)(.+)$/i.exec(link);
+    var m = /^urn:miriam:([\w.-]+):(.+)$/.exec(link) || /^https?:\/\/identifiers\.org\/(?:([\w.-]+)\/|([\w.-]+):)(.+)$/i.exec(link);
     if (!m) return null;
     var db = (m.length > 3 ? m[1] || m[2] : m[1]).toLowerCase(), v = m.length > 3 ? m[3] : m[2];
     try { v = decodeURIComponent(v); } catch (e) {}
@@ -2030,6 +2030,20 @@
     var loc = function (t) { return itemRdf(t, id); }, hv = linksOf(t, loc(t)).some(function (r) { return r.q === 'bqbiol:hasVersion' && r.key; });
     t = setLinks(t, loc, 'bqbiol:is', hv ? [] : add, del, idUrn);
     return setLinks(t, loc, 'bqbiol:hasVersion', hv ? add : [], del, idUrn);
+  }
+  // setQual(t, alias, qual, add) -> t with the keys of add written under the qualifier qual (bqbiol:isEncodedBy,
+  // bqbiol:hasProperty, bqbiol:is) of the item the alias stands for, as setIds writes bqbiol:is (urn:miriam:ncbigene:5742,
+  // urn:miriam:ec-code:1.14.99.1, urn:miriam:complexportal:CPX-1); a key there already is not written twice
+  function setQual(t, id, qual, add) { return setLinks(t, function (t) { return itemRdf(t, id); }, qual, add, [], idUrn); }
+  // noteLine(t, alias, key, words) -> t with the line of the item's notes that starts with key (Annotated automatically:)
+  // set to key and words, else that line added at the end of its notes as the Residue sites line is, the notes made where
+  // missing: a species' own notes (a complex's member's celldesigner:notes), or its compartment's
+  function noteLine(t, id, key, words) {
+    var A = alias(t, id), sp = A.species ? A.s.sp : compSpan(t, A.compartment), inc = A.species ? A.s.inc : false, E = [];
+    if (!sp) fail('No compartment of ' + id + ' on the map.');
+    var n = notesAt(t, sp, inc), L = lineIn(t, n, key, function () { return true; });
+    if (L) E.push([L.a, L.b, py.escape(String(words))]); else lineAdd(t, E, sp, inc, n, null, key, [String(words)]);
+    return editsDone(t, E);
   }
   function setLinks(t, loc, qual, add, del, urnOf) {   // loc(t): where the item's RDF is (ownRdf), found again after each change
     var own = linksOf(t, loc(t)).filter(function (r) { return r.q === qual && r.key; }), open = '<' + qual + '[\\s>]';
@@ -2505,7 +2519,7 @@
       : 'The rate laws of ' + gaps.length + ' reactions still use ' + and + '; they were not changed.';
   }
 
-  var api = { sbgnKinds: sbgnKinds, cdOnlyKinds: cdOnlyKinds, clipOut: clipOut, clipIn: clipIn, refs: refs, setRefs: setRefs, idsOf: idsOf, setIds: setIds, picture: picture, pictureOf: pictureOf, backgrounds: backgrounds, bgStack: bgStack, background: background, backgroundSet: backgroundSet, backgroundRemove: backgroundRemove, freeTexts: freeTexts, freeText: freeText, freeTextSet: freeTextSet, freeTextRemove: freeTextRemove, freeTextFit: freeTextFit, LOOK: LOOK, COMP: COMP, lineColour: lineColour, recolourLine: recolourLine, lineWidth: lineWidth, rewidthLine: rewidthLine, stoichiometry: stoichiometry, restoich: restoich, participants: participants, PROCESS: PROCESS, REDUCED: REDUCED, stimStyle: stimStyle, MODS: MODS, NEED: NEED, about: about, aliasInfo: aliasInfo, classColour: classColour, compartmentColour: compartmentColour, classColours: classColours, classSize: classSize, empty: empty, species: newSpecies, compartment: compartment, rename: rename, namePlace: namePlace, nameAt: nameAt, nameInfo: nameInfo, retype: retype, remove: remove, reaction: reaction, reduced: reduced,
+  var api = { sbgnKinds: sbgnKinds, cdOnlyKinds: cdOnlyKinds, clipOut: clipOut, clipIn: clipIn, refs: refs, setRefs: setRefs, idsOf: idsOf, setIds: setIds, setQual: setQual, noteLine: noteLine, picture: picture, pictureOf: pictureOf, backgrounds: backgrounds, bgStack: bgStack, background: background, backgroundSet: backgroundSet, backgroundRemove: backgroundRemove, freeTexts: freeTexts, freeText: freeText, freeTextSet: freeTextSet, freeTextRemove: freeTextRemove, freeTextFit: freeTextFit, LOOK: LOOK, COMP: COMP, lineColour: lineColour, recolourLine: recolourLine, lineWidth: lineWidth, rewidthLine: rewidthLine, stoichiometry: stoichiometry, restoich: restoich, participants: participants, PROCESS: PROCESS, REDUCED: REDUCED, stimStyle: stimStyle, MODS: MODS, NEED: NEED, about: about, aliasInfo: aliasInfo, classColour: classColour, compartmentColour: compartmentColour, classColours: classColours, classSize: classSize, empty: empty, species: newSpecies, compartment: compartment, rename: rename, namePlace: namePlace, nameAt: nameAt, nameInfo: nameInfo, retype: retype, remove: remove, reaction: reaction, reduced: reduced,
     reactant: reactant, product: product, modifier: modifier, reactionType: reactionType, reversible: reversible, linkInfo: linkInfo, linkLine: linkLine, modifierType: modifierType, removeLine: removeLine,
     gate: gate, gateInput: gateInput, gateInputRemove: gateInputRemove, gateType: gateType, residue: residue, residueState: residueState,
     residueRemove: residueRemove, residueName: residueName, sitesOut: sitesOut, sitesIn: sitesIn, sitesState: sitesState, residueMove: residueMove, structuralMove: structuralMove, features: features, STATES: STATES, placesFor: placesFor, ratioAngle: ratioAngle, bounds: bounds, proteinAliases: proteinAliases, joinKin: joinKin, structural: structural, info: info, infoUnit: infoUnit, INFO: INFO, homodimer: homodimer, look: look, restyle: restyle, recolourAll: recolourAll, colours: colours, cdName: cdName, joinable: joinable, join: join, leave: leave };

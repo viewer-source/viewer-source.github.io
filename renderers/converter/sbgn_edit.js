@@ -639,7 +639,7 @@
     own.forEach(function (id) { T.set(S.arc[id], 'id', id); });
     return T.text();
   }
-  function writeAll(t, gtext, opt) { return beadsOut(shapesOut(bendsOut(idsOut(refsOut(countsOut(nest(write0(t, gtext, opt), gtext, opt, t), gtext, opt, t), gtext, opt), gtext, opt), gtext, opt, t), gtext, opt), gtext, opt); }
+  function writeAll(t, gtext, opt) { return noteLinesOut(beadsOut(shapesOut(bendsOut(idsOut(refsOut(countsOut(nest(write0(t, gtext, opt), gtext, opt, t), gtext, opt, t), gtext, opt), gtext, opt), gtext, opt, t), gtext, opt), gtext, opt), gtext, opt); }
 
   // ---------- association and dissociation in a file's style ----------
   // A process made in the editor (its id not in the file it was opened from) is written as an association or a
@@ -4972,6 +4972,51 @@
     var ind = T.indent(g) + '  ', st = T.at.get(g)[1];
     T.ed.push([st, st, '\n' + ind + '<' + pre + 'notes>\n' + ind + '  <html xmlns="http://www.w3.org/1999/xhtml">\n' + ind + '    <body>' + line + '</body>\n' + ind + '  </html>\n' + ind + '</' + pre + 'notes>']);
   }
+  // A line of the glyph's notes by its key (Annotated automatically:), the node property of that name in the editor's
+  // GraphML holding its text: written into the notes at save as ptmWrite writes the PTM line, the line replaced where
+  // its key starts one, else added at the end of the notes' body, the notes made where missing
+  var NOTE_LINES = ['Annotated automatically:'];
+  function noteLineOf(T, g, key) {
+    var nt = kid(g, 'notes'), p = { notes: nt, found: false };
+    if (!nt) return p;
+    p.s0 = T.at.get(nt)[0]; p.s1 = T.end(nt); p.raw = T.t.slice(p.s0, p.s1);
+    var re = new RegExp('(^|>|\\n)[ \\t]*(' + key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[^\\n<]*)'), m = re.exec(p.raw);
+    if (m) { p.found = true; p.i = m.index + m[0].length - m[2].length; p.j = m.index + m[0].length; }
+    return p;
+  }
+  function noteLineWrite(T, g, key, words, pre) {
+    var p = noteLineOf(T, g, key), line = esc(key + ' ' + words);
+    if (p.notes) {
+      var raw = p.raw, out;
+      if (p.found) out = raw.slice(0, p.i) + line + raw.slice(p.j);
+      else {
+        var said = /\S/.test(raw.replace(/<[^>]*>/g, '')), m = raw.match(/<\/([\w.-]+:)?body\s*>/) || raw.match(/<\/([\w.-]+:)?html\s*>/) || raw.match(/<\/([\w.-]+:)?notes\s*>$/);
+        out = raw.slice(0, m.index) + (said ? '\n' : '') + line + raw.slice(m.index);
+      }
+      if (out !== raw) T.ed.push([p.s0, p.s1, out]);
+      return;
+    }
+    var ind = T.indent(g) + '  ', st = T.at.get(g)[1];
+    T.ed.push([st, st, '\n' + ind + '<' + pre + 'notes>\n' + ind + '  <html xmlns="http://www.w3.org/1999/xhtml">\n' + ind + '    <body>' + line + '</body>\n' + ind + '  </html>\n' + ind + '</' + pre + 'notes>']);
+  }
+  function noteLinesOut(st, gtext, opt) {   // writeAll's step: each glyph's note lines set in the editor's GraphML, into its notes
+    NOTE_LINES.forEach(function (key) {
+      if (gtext.indexOf('"' + key + '"') < 0) return;
+      var G = gml(gtext, opt), k = refKey(G, key), S = sbgn(st, opt), T = null, crlf = st.indexOf('\r\n') >= 0;
+      Object.keys(S.glyph).forEach(function (id) {
+        var d = G.node[id] && refData(G, id, k), v = d ? (d.textContent || '').trim() : '';
+        if (!v) return;
+        T = T || new Tags(st, S.doc);
+        var e0 = T.ed.length, g = S.glyph[id].el;
+        noteLineWrite(T, g, key, v, g.prefix ? g.prefix + ':' : '');
+        if (crlf) for (var j = e0; j < T.ed.length; j++) T.ed[j][2] = T.ed[j][2].replace(/\r?\n/g, '\r\n');
+      });
+      if (T) st = T.text();
+    });
+    return st;
+  }
+  //   noteLine(g, id, key, words, opt) -> g with the glyph's note line key (NOTE_LINES) set to words, written at save
+  function noteLine(t, id, key, words, opt) { return setProp(t, id, key, words, false, opt); }
   function svsOf(g) { return kids(g, 'glyph').filter(function (c) { return c.getAttribute('class') === 'state variable'; }); }
   // A site not drawn is kept as an RDF statement on its entity glyph, bqbiol:hasProperty with the link
   // urn:sbgn:site:<state variable id>:<value>@<site>, the place other editors keep (Newt keeps an RDF statement with any link,
@@ -5058,7 +5103,7 @@
     return out;
   }
   function refKeyOf(link) {   // a link of the file as db:id, null where it is no identifiers.org link or MIRIAM URN
-    var m = /^urn:miriam:([\w.]+):(.+)$/.exec(link) || /^https?:\/\/identifiers\.org\/(?:([\w.]+)\/|([\w.]+):)(.+)$/i.exec(link);
+    var m = /^urn:miriam:([\w.-]+):(.+)$/.exec(link) || /^https?:\/\/identifiers\.org\/(?:([\w.-]+)\/|([\w.-]+):)(.+)$/i.exec(link);
     if (!m) return null;
     var db = (m.length > 3 ? m[1] || m[2] : m[1]).toLowerCase(), id = m.length > 3 ? m[3] : m[2];
     try { id = decodeURIComponent(id); } catch (e) {}
@@ -5176,8 +5221,10 @@
   //   idsOf(g, st, id) -> [{ q, key, link }]: every link of the glyph's own description in st (q its qualifier as
   //     written), every db:id under bqbiol:is replaced by the Identity property where it is set
   //   setIds(g, id, keys, opt, local) -> g with the property set to keys (an array); local 'hasVersion': a family's
-  //     members, the property Identity versions, written under bqbiol:hasVersion the same way
-  var BQM = 'http://biomodels.net/model-qualifiers/', IDS = 'Identity', ID_Q = { is: 'Identity', hasVersion: 'Identity versions' }, IDS_DB = ['uniprot', 'hgnc', 'hgnc.symbol', 'chebi', 'go', 'mesh'], IDS_LINK = { uniprot: 'uniprot:', hgnc: 'hgnc:', 'hgnc.symbol': 'hgnc.symbol:', chebi: '', go: '', mesh: 'mesh:' };
+  //     members, the property Identity versions, written under bqbiol:hasVersion the same way; local 'isEncodedBy' (a protein's
+  //     gene: HGNC, NCBI Gene, Ensembl, RefSeq) and 'hasProperty' (its EC numbers) the same, properties Identity encoded
+  //     by and Identity properties (a site's urn:sbgn:site: link under bqbiol:hasProperty has no key, so it is kept)
+  var BQM = 'http://biomodels.net/model-qualifiers/', IDS = 'Identity', ID_Q = { is: 'Identity', hasVersion: 'Identity versions', isEncodedBy: 'Identity encoded by', hasProperty: 'Identity properties' }, IDS_DB = ['uniprot', 'hgnc', 'hgnc.symbol', 'chebi', 'go', 'mesh'], IDS_LINK = { uniprot: 'uniprot:', hgnc: 'hgnc:', 'hgnc.symbol': 'hgnc.symbol:', chebi: '', go: '', mesh: 'mesh:' };
   function idKeyOf(link) {   // refKeyOf's db:id with CellDesigner's obo. names as identifiers.org's, ChEBI's and GO's prefix in the id, HGNC's not
     var m = /^https?:\/\/identifiers\.org\/(CHEBI|GO):(.+)$/i.exec(link), k = m ? m[1].toLowerCase() + ':' + m[2] : refKeyOf(link);
     if (!k) return null;
@@ -5849,7 +5896,7 @@
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, afShape: afShape, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,
-              countOf: countOf, countsOf: countsOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesState: sitesState, siteOf: siteOf, sitesOut: sitesOut, graphmlSites: graphmlSites, graphmlSitesState: graphmlSitesState, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
+              countOf: countOf, countsOf: countsOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, noteLine: noteLine, NOTE_LINES: NOTE_LINES, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesState: sitesState, siteOf: siteOf, sitesOut: sitesOut, graphmlSites: graphmlSites, graphmlSitesState: graphmlSitesState, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
   // the changes that add, change or take away state variables, then every state variable at the map's width (svFit):
   // an icon at its file's size (an SBGN-ML map's, opt.file) is not at the map's width, so svFit leaves it. A draft read over an older GraphML ends with its icons as the reader draws the
   // file (iconsBack); the editor takes them so after a change to them (editor/src/sbgn.js iconsSettle)

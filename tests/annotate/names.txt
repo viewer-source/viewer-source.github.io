@@ -1,0 +1,16 @@
+PTGS1
+PTGS2
+arachidonic acid
+AA
+cytosol
+Cytoplasm
+nucleus
+apoptotic process
+SMAD2
+SMAD3
+SMAD4
+TP53
+AKT
+ATP
+glucose
+HSP90
