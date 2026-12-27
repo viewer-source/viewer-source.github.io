@@ -1105,7 +1105,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       if ((all || document.activeElement !== f) && f.value !== d) f.value = d;
       B.querySelector('#m2-ed-cmin').value = String(Math.round(2 * floorOf(c) * 100) / 100);
       var g = B.querySelector('#m2-ed-cstep'), sv = String(+stepOf(c).toFixed(2));
-      g.closest('tr').hidden = !ringsOn();   // the Ring step row only with the circle grid ticked
+      g.closest('tr').hidden = !ringsOn();   // the Ring step row with the circle grid, which follows the square grid
       if ((all || document.activeElement !== g) && g.value !== sv) g.value = sv;
       m.firstChild.textContent = note; m.hidden = !note;
     }
@@ -1612,7 +1612,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       return spokeX(c, q.R, a) || q.at;
     }
     function ringsN(s) { return Math.min(200, Math.max(1, Math.round(REACH / s))); }   // rings on each side: as many as reach REACH
-    function ringsOn() { try { return localStorage.getItem('atlas-circle-grid') === 'on'; } catch (e) { return false; } }   // Settings, Editing, Circle grid: off by default
+    function ringsOn() { return true; }   // the circle grid follows the square grid: drawn with Grid shown, snapped to with Snap on
     function ringsOfC(c) { var s = stepOf(c), n = ringsN(s), o = []; for (var k = -Math.floor(c.r / s); k <= n; k++) if (k && c.r + k * s >= s) o.push([c.r + k * s, k]); return o; }   // out to REACH, and inside all the way in
     function ringPaint(cx, scr, z) {   // in the square grid's own greys, which is not drawn within the band (look B of book/circle-grid-looks.html); the rail a step stronger, behind the drawing
       if (!active() || !ringsOn()) return;
@@ -2598,7 +2598,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     ownSels.push(function () { return sel >= 0 && active(); });   // the map's own block hidden while a circle is selected (create.js palShow)
     ownMenus.push(ownAt); ownCursors.push(cursor);
     ownClips.push({ out: clipOwn, del: remove, put: pasteOwn, why: function () { return noteSays('ring').refuse ? 'Not pasted (this map takes no circle).' : null; } });
-    window.addEventListener('m2-circle-grid', function () { angDef = null; if (active()) { propsMark(list(), true); paint(); } });   // Settings' Circle grid ticked or unticked: the Ring step row and the marks again
+    window.addEventListener('m2-circle-grid', function () { angDef = null; if (active()) { propsMark(list(), true); paint(); } });   // Settings' Angle step changed: the spokes and the marks again
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('pointerup', up, true);
     window.addEventListener('keydown', function (e) {   // Delete or Backspace removes the selected circle, Esc lets it go

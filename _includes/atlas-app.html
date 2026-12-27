@@ -2529,29 +2529,16 @@ page, so its styles keep the base they were made on).
     gestRow();
   }
   document.getElementById('m2-set-grab').addEventListener('change', function () { setGrab(!this.checked); });
-  // Circle grid (Editing): rings round each circle, off by default while new; read by the editor (circles.js ringsOn)
-  // from the same key. The grid painted again and the circle's Properties shown again (the Ring step row with it)
-  var CGRID_KEY = 'atlas-circle-grid';
-  function cgridOn() { try { return localStorage.getItem(CGRID_KEY) === 'on'; } catch (e) { return false; } }
-  (function () {   // its row after Complexes' padding, under its own heading
-    var at = document.getElementById('m2-set-pad-cx').closest('label'), h = document.createElement('p'), l = document.createElement('label');
-    h.className = 'm2-set-padk'; h.textContent = 'Circles';
-    l.className = 'm2-set-tick';
-    l.title = "Ticked, rings are drawn round each circle with the grid, at Grid size or the circle's own Ring step, and with Snap on a node joined only to a circle's members goes to the nearest ring. Unticked, the default while it is new: no rings, the square grid only";
-    l.innerHTML = '<input type="checkbox" id="m2-set-cgrid"><span>Circle grid</span>';
-    at.after(h, l);
+  // Circles (Editing): the circle grid has no switch of its own; it follows the square grid (drawn with Grid shown, snapped
+  // to with Snap on, its ring step Grid size or the circle's own). The heading holds its Angle step; the key of the old
+  // tick is let go
+  try { localStorage.removeItem('atlas-circle-grid'); } catch (e) {}
+  (function () {   // its heading after Complexes' padding
+    var at = document.getElementById('m2-set-pad-cx').closest('label'), h = document.createElement('p');
+    h.className = 'm2-set-padk'; h.id = 'm2-set-circles'; h.textContent = 'Circles';
+    at.after(h);
   })();
-  function cgridRow() { document.getElementById('m2-set-cgrid').checked = cgridOn(); }
-  function setCgrid(v) {
-    setDid(setCgrid, cgridOn(), v);
-    try { if (v) localStorage.setItem(CGRID_KEY, 'on'); else localStorage.removeItem(CGRID_KEY); } catch (e) {}
-    cgridRow(); cangRow();
-    if (window.m2Grid) window.m2Grid();
-    window.dispatchEvent(new Event('m2-circle-grid'));
-  }
-  cgridRow();
-  document.getElementById('m2-set-cgrid').addEventListener('change', function () { setCgrid(this.checked); });
-  // Angle step (Editing, under Circle grid): the spokes' step in degrees, 0 at the top of every circle, 5 until changed;
+  // Angle step (Editing, under Circles): the spokes' step in degrees, 0 at the top of every circle, 5 until changed;
   // typed, or picked from its list. Read by the editor (circles.js angStep) from the same key
   var CANG_KEY = 'atlas-circle-angle', CANG0 = 5, cangMenu = null;
   function cangNow() { var v; try { v = +localStorage.getItem(CANG_KEY); } catch (e) {} return v >= 1 && v <= 90 ? Math.round(v) : CANG0; }
@@ -2560,10 +2547,10 @@ page, so its styles keep the base they were made on).
     var l = document.createElement('label');
     l.className = 'm2-set-pad m2-set-cring'; l.title = "The spokes' step in degrees round every circle, counted from its top: 5 until changed";
     l.innerHTML = '<span>Angle step</span><span class="m2-ed-gsf"><input type="text" inputmode="numeric" id="m2-set-cang" autocomplete="off" spellcheck="false"><button type="button" id="m2-set-cadrop" aria-label="Angle steps" aria-haspopup="menu"><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button></span>';
-    document.getElementById('m2-set-cgrid').closest('label').after(l);
+    document.getElementById('m2-set-circles').after(l);
   })();
   var cangIn = document.getElementById('m2-set-cang');
-  function cangRow() { cangIn.value = String(cangNow()); cangIn.closest('label').style.display = cgridOn() ? '' : 'none'; }
+  function cangRow() { cangIn.value = String(cangNow()); }
   function setCang(v) {
     v = cangOk(v); setDid(setCang, cangNow(), v);
     try { if (v === CANG0) localStorage.removeItem(CANG_KEY); else localStorage.setItem(CANG_KEY, String(v)); } catch (e) {}

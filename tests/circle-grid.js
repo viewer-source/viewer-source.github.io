@@ -151,21 +151,14 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
     });
     return [on / n, off / n];
   }, { x: M.x, y: M.y, R: R, z: M.s }); };
-  var cgrid = async function () { await page.evaluate(function () { document.getElementById('m2-set-cgrid').click(); }); await settle(page, 600); };   // Settings, Editing, Circle grid
-  var cgridOn = function () { return page.evaluate(function () { return document.getElementById('m2-set-cgrid').checked && localStorage.getItem('atlas-circle-grid') === 'on'; }); };
-  // 0. Settings' Circle grid: unticked by default, no rings; ticked, Cmd+Z unticks it and Cmd+Shift+Z ticks it again
+  var noTick = function () { return page.evaluate(function () { return !document.getElementById('m2-set-cgrid'); }); };
+  // 0. No Circle grid tick in Settings: the circle grid follows the square grid, rings and spokes drawn with Grid shown
   var mn = function (A) { return A.reduce(function (s, v) { return s + v; }, 0) / A.length; }, px0 = await ringPx();
-  ok('0. Circle grid unticked in Settings by default', !(await cgridOn()) && !(await page.evaluate(function () { return document.getElementById('m2-set-cgrid').checked; })));
-  var hit0 = px0 ? px0.ring.filter(function (v) { return v > 0; }).length / px0.ring.length : 1;
-  ok('0. unticked: no ring drawn, ink one step out only where the square grid crosses (' + (100 * hit0).toFixed(0) + ' % of the points)', px0 && hit0 < 0.9, JSON.stringify(px0));
+  ok('0. no Circle grid tick in Settings', await noTick());
+  var hit0 = px0 ? px0.ring.filter(function (v) { return v > 0; }).length / px0.ring.length : 0;
+  ok('0. Grid shown: a ring drawn one step out (' + (100 * hit0).toFixed(0) + ' % of the points)', px0 && hit0 >= 0.9, JSON.stringify(px0));
   var sk0 = await spokeInk(R0 + 24);
-  ok('0. unticked: no spokes (ink ' + (sk0 ? sk0.map(function (v) { return v.toFixed(1); }).join(' on, ') + ' between' : '-') + ')', sk0 && sk0[0] <= 1.2 * sk0[1] + 2, JSON.stringify(sk0));
-  await cgrid();
-  ok('0. Circle grid ticked: kept in the browser', await cgridOn());
-  await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await settle(page, 600);
-  ok('0. Cmd+Z: Circle grid unticked again', !(await cgridOn()));
-  await page.keyboard.press('Control+Shift+z'); await settle(page, 600);
-  ok('0. Cmd+Shift+Z: ticked again', await cgridOn());
+  ok('0. Grid shown: spokes drawn (ink ' + (sk0 ? sk0.map(function (v) { return v.toFixed(1); }).join(' on, ') + ' between' : '-') + ')', sk0 && sk0[0] > 1.2 * sk0[1] + 2, JSON.stringify(sk0));
   var scr = function (p) { return [M.x + (p[0] - M.c.x) * M.s, M.y + (p[1] - M.c.y) * M.s]; };
   var edText = function () { return page.evaluate(function () { return window.m2EditNow().ed; }); };
   var mapC = async function (id) { var t = await edText(), m = new RegExp('<glyph id="' + id + '"[^>]*>(?:(?!</glyph>)[\\s\\S])*?<bbox x="([-\\d.]+)" y="([-\\d.]+)" w="([-\\d.]+)" h="([-\\d.]+)"').exec(t); return [+m[1] + m[3] / 2, +m[2] + m[4] / 2]; };   // a node's box centre in map units
@@ -199,7 +192,7 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   var px = await ringPx();
   var hit = function (A) { return A.filter(function (v) { return v > 0; }).length / A.length; }, mean = function (A) { return A.reduce(function (s, v) { return s + v; }, 0) / A.length; };
   ok('1. a ring drawn one step (16) from the circle, all round (' + (px ? (100 * hit(px.ring)).toFixed(0) : '-') + ' % of the points)', px && hit(px.ring) >= 0.95, JSON.stringify(px));
-  ok('1. one step out, ink at more points than the square grid\'s crossings alone (' + (px && px0 ? (100 * hit(px.ring)).toFixed(0) + ' % against ' + (100 * hit(px0.ring)).toFixed(0) + ' %' : '-') + ')', px && px0 && hit(px.ring) > hit(px0.ring) + 0.2);
+  ok('1. one step out, ink all round the ring (' + (px ? (100 * hit(px.ring)).toFixed(0) + ' % of the points' : '-') + ')', px && hit(px.ring) >= 0.9);
   var band = function (d) { return page.evaluate(function (q) {   // the share of points at distance d from the rail, between the spokes, with any ink
     var cv = document.querySelector('#m2-ed-gridcv'), r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d'), n = 0, h = 0;
     for (var a = 2.5; a < 360; a += 5) { var t = a * Math.PI / 180, x = Math.round((q.x + q.R * q.z * Math.cos(t) - r.left) * k), y = Math.round((q.y + q.R * q.z * Math.sin(t) - r.top) * k); if (x < 2 || y < 2 || x > cv.width - 2 || y > cv.height - 2) continue; var dd = c.getImageData(x - 1, y - 1, 3, 3).data, m = 0; for (var j = 3; j < dd.length; j += 4) m = Math.max(m, dd[j]); n++; if (m > 0) h++; }
@@ -401,21 +394,18 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   await page.click('#m2-ed-tidy-grid'); await settle(page, 3000);
   var d7c = await dist('mthfr');
   ok('7. Snap map to grid again: MTHFR stays on its ring (' + d7c.toFixed(2) + ')', near(d7c, R0 + 64), d7c);
-  // 8. Circle grid unticked: MTHFR dropped between the rings keeps to the square grid, the Ring step row hidden
-  await cgrid();
-  ok('8. Circle grid unticked', !(await cgridOn()));
-  var sk8 = await spokeInk(R0 + 24), ca8 = await ca();
-  ok('8. unticked: no spokes, the Angle step row hidden', sk8 && sk8[0] <= 1.2 * sk8[1] + 2 && ca8 && !ca8[2], JSON.stringify([sk8, ca8]));
+  // 8. Snap off: MTHFR dropped between the rings stays where dropped; the circle's Properties keep Ring step
+  await page.click('#m2-ed-snap'); await settle(page, 300);
   await drag('mthfr', function () { return at(a0, R0 + 52); });
   var d8 = await dist('mthfr');
-  ok('8. unticked: MTHFR on no ring, near where dropped (' + d8.toFixed(2) + ')', offRing(d8) && Math.abs(d8 - R0 - 52) < 6, d8);
+  ok('8. Snap off: MTHFR on no ring, near where dropped (' + d8.toFixed(2) + ')', offRing(d8) && Math.abs(d8 - R0 - 52) < 6, d8);
   await page.keyboard.press('Escape'); await settle(page, 300);
   var mid8 = await page.evaluate(function () { var q = document.querySelector('#m2-img [data-e="r0"] path'), p = q.getPointAtLength(q.getTotalLength() / 2), m = q.getScreenCTM(); return [m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f]; });
   await page.mouse.click(mid8[0], mid8[1]); await settle(page, 800);
   var row8 = await page.evaluate(function () { var f = document.querySelector('#m2-ed-cdiam'), g = document.querySelector('#m2-ed-cstep'); return [!!f && f.getBoundingClientRect().height > 0, !!g && g.getBoundingClientRect().height > 0]; });
-  ok('8. unticked: the circle\'s Properties without Ring step', row8[0] && !row8[1], JSON.stringify(row8));
+  ok('8. the circle\'s Properties with Ring step', row8[0] && row8[1], JSON.stringify(row8));
   await page.keyboard.press('Escape'); await settle(page, 300);
-  await cgrid();
+  await page.click('#m2-ed-snap'); await settle(page, 300);
   // 9. Grid off
   await page.click('#m2-ed-grid'); await settle(page, 500);
   var hid = await page.evaluate(function () { var cv = document.querySelector('#m2-ed-gridcv'); return !cv || cv.style.display === 'none'; });
@@ -433,7 +423,6 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('ADP') >= 0; }, null, { timeout: 60000 });
   await settle(page, 2500);
   M = await where(); C = [M.x, M.y]; R0 = M.c.r;
-  if (!(await cgridOn())) await cgrid();
   if ((await page.getAttribute('#m2-ed-snap', 'aria-pressed')) !== 'true') { await page.click('#m2-ed-snap'); await settle(page, 300); }
   var snapLines = function () { return page.evaluate(function () {   // the guide lines shown, their ends in map units
     var out = [];
@@ -522,7 +511,6 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('O9') >= 0 && !/<circle\s/.test(n.text); }, null, { timeout: 60000 });
   await settle(page, 2000);
-  if (!(await cgridOn())) await cgrid();
   if (await page.evaluate(function () { var cv = document.querySelector('#m2-ed-gridcv'); return !cv || cv.style.display === 'none'; })) { await page.click('#m2-ed-grid'); await settle(page, 500); }
   var pre27 = await page.evaluate(function () { var cv = document.querySelector('#m2-ed-gridcv'); return { circles: window.m2EditCircles().length, grid: !!cv && cv.style.display !== 'none' }; });
   await page.click('#m2-out'); await settle(page, 500); await page.click('#m2-in'); await settle(page, 500);
@@ -530,7 +518,7 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   await page.mouse.click(mid27[0], mid27[1]); await settle(page, 500);
   await page.keyboard.press('Escape'); await settle(page, 500);
   var new27 = errs.slice(e27);
-  ok('27. a map with no circle, Circle grid ticked, the grid shown (' + JSON.stringify(pre27) + '): zoomed out and in, clicked, Escape, no script error', pre27.circles === 0 && pre27.grid && !new27.length, new27.slice(0, 2).join(' | '));
+  ok('27. a map with no circle, the grid shown (' + JSON.stringify(pre27) + '): zoomed out and in, clicked, Escape, no script error', pre27.circles === 0 && pre27.grid && !new27.length, new27.slice(0, 2).join(' | '));
   errs.splice(e27);   // said once, above
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
