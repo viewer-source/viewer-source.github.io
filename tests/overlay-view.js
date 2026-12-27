@@ -1,4 +1,5 @@
-// Overlays in view mode, on the eNOS maps of the test set (CellDesigner and GraphML): the rail's Plugins, after Edit,
+// Overlays in view mode, on the eNOS maps of the test set (CellDesigner and GraphML): the rail's Plugins, the last
+// button of the row (after Full screen, so at the default panel width Plugins is the tab the row drops, Full screen shown),
 // opens the right panel on Overlays with nothing chosen and closes it on a second click, in the light and the dark theme,
 // its sign the colour of its neighbours'; a click on an element opens the right panel on Annotation, and its heading Overlays shows the overlays; a data file added there (13 rows, 11 names on the map) draws the map:
 // an element in the data filled on its main shape, every other filled shape of it white (state variables, units, a
@@ -80,16 +81,32 @@ function viewerHunks() {
       });
     }, [name, !!drawn]);
   };
+  var narrow = async function () {   // at the default panel width: Plugins last, the one the row drops; Full screen shown before it
+    var r = await page.evaluate(function () {
+      var rail = document.getElementById('m2-rail'), rr = rail.getBoundingClientRect();
+      var seen = function (b) { var q = b && b.getBoundingClientRect(); return !!(b && b.offsetParent && q.width && q.right <= rr.right + 1 && q.bottom <= rr.bottom + 1); };
+      var all = Array.prototype.map.call(rail.querySelectorAll('.m2-ri'), function (b) { return b.dataset.win; });
+      return { order: all.join(','), row: document.querySelector('.m2').classList.contains('m2-icon-row'),
+        full: seen(rail.querySelector('.m2-ri[data-win="full"]')), plug: seen(rail.querySelector('.m2-ri[data-win="plug"]')) };
+    });
+    ok('Plugins the last button, after Full screen (' + r.order + ')', /,full,plug$/.test(r.order));
+    ok('the row at the default width: Full screen shown, Plugins the one dropped', r.row && r.full && !r.plug, JSON.stringify(r));
+  };
+  var wide = async function (url) {   // the panel widened (as by its separator), so the row holds every tab and Plugins can be clicked
+    await page.evaluate(function () { localStorage.setItem('atlas-list-width:' + location.pathname, '440'); });
+    await page.goto('about:blank'); await page.goto(url, { waitUntil: 'load' });
+    await page.waitForSelector('#m2-rail .m2-ri[data-win="search"]', { state: 'attached', timeout: 30000 }); await page.waitForFunction(function () { return /\.svg|^blob:/.test(document.getElementById('m2-img').src || ''); }, null, { timeout: 30000 }); await settle(page, 2500);
+  };
   var plugins = async function (theme) {   // the rail's Plugins: its place, its sign's colour, the panel it opens and closes
     var r = await page.evaluate(function () {
-      var bs = Array.prototype.filter.call(document.querySelectorAll('#m2-rail .m2-ri'), function (b) { return ['leg', 'text', 'full'].indexOf(b.dataset.win) < 0; });
+      var bs = Array.prototype.filter.call(document.querySelectorAll('#m2-rail .m2-ri'), function (b) { return ['leg', 'text'].indexOf(b.dataset.win) < 0; });
       var p = document.querySelector('#m2-rail .m2-ri[data-win="plug"]'), s = document.querySelector('#m2-rail .m2-ri[data-win="search"]');
       var f = p && p.querySelector('path[fill="currentColor"]');
       return { order: bs.map(function (b) { return b.dataset.win; }).join(','), title: p && p.title, shown: !!(p && p.offsetParent),
         colour: p && getComputedStyle(p).color, search: s && getComputedStyle(s).color, fill: f && getComputedStyle(f).fill,
         theme: document.documentElement.getAttribute('data-theme') || 'white' };
     });
-    ok(theme + ': Plugins in the rail after Edit (' + r.order + ')', /^list,search,edit,plug,dl,ext,/.test(r.order) && r.title === 'Plugins' && r.shown);
+    ok(theme + ': Plugins in the rail, last (' + r.order + ')', /^list,search,edit,dl,ext,.*,full,plug$/.test(r.order) && r.title === 'Plugins' && r.shown);
     ok(theme + ': its sign drawn in the neighbours\' colour (' + r.colour + ', theme ' + r.theme + ')', (theme === 'dark') === (r.theme === 'dark-flat') && r.colour === r.search && r.fill === r.colour, JSON.stringify(r));
     await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
     await page.waitForSelector('#m2-info .m2-ov-drop', { timeout: 30000 });
@@ -124,6 +141,8 @@ function viewerHunks() {
     await page.waitForSelector('#m2-rail .m2-ri[data-win="search"]', { state: 'attached', timeout: 30000 }); await page.waitForFunction(function () { return /\.svg|^blob:/.test(document.getElementById('m2-img').src || ''); }, null, { timeout: 30000 }); await settle(page, 2500);
     if (mi === 0) {
       ok('no icon Overlays of its own in the column', await page.$$eval('#m2-rail .m2-ri[data-win="ovl"]', function (l) { return l.length; }) === 0);
+      await narrow();
+      await wide(await mapAddr.url(base + '#' + id));
       await plugins('light');
     }
     if (!(await page.$('#m2-info .m2-ov-drop'))) {   // a click on an element, then its panel's heading Overlays

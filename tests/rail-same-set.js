@@ -2,7 +2,8 @@
 // (the Edit tab's place is kept empty until the editor's code is in); editing shows the same tabs as viewing, Plugins
 // among them; Plugins pressed while editing leaves editing and opens the right panel on Overlays; a reload while editing
 // moves no tab either; nor a load where the editor's code comes before the first map (work kept in this browser, so the
-// code is asked at once, and the map's files late).
+// code is asked at once, and the map's files late). The panel is widened first (its saved width, as by the separator), as Plugins, the row's last tab, is
+// dropped at the default width (tests/overlay-view.js).
 //   node tests/rail-same-set.js [base] [--local]
 //   --local: the working tree's atlas-app.html (its changes since origin/main, or REV) and editor/editor.js routed in
 var mapAddr = require('./lib/map-id.js');
@@ -20,7 +21,9 @@ function viewerHunks() {
   });
 }
 (async function () {
-  var b = await chromium.launch(), page = await (await b.newContext({ viewport: { width: 1500, height: 950 } })).newPage(), errs = [], bad = 0;
+  var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1500, height: 950 } }), errs = [], bad = 0;
+  await ctx.addInitScript(function () { try { localStorage.setItem('atlas-list-width:' + location.pathname, '440'); } catch (e) {} });
+  var page = await ctx.newPage();
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   page.on('pageerror', function (e) { errs.push(e.message); });
   if (local) {
