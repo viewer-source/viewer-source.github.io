@@ -1,16 +1,38 @@
+AA
+AKT
+ATP
+CALM1
+CALM2
+CALM3
+COX2
+CaM
+Cytoplasm
+HSP90
+HSP90AA1
+HSP90AB1
+MT-CO2
+PC
+PGH2
+PLA2G4A
 PTGS1
 PTGS2
-arachidonic acid
-AA
-cytosol
-Cytoplasm
-nucleus
-apoptotic process
+SAR1A
+SAR1B
 SMAD2
 SMAD3
 SMAD4
+Sar1
 TP53
-AKT
-ATP
+apoptotic process
+arachidonate
+arachidonic acid
+cytosol
 glucose
-HSP90
+nucleus
+phosphatidylcholine
+prostaglandin H2
+leucine
+L-leucine
+mevalonate
+sterol
+UDP-D-glucose

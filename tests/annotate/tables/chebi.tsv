@@ -1,9 +1,27 @@
 # {"source":"ChEBI","date":"2026-12-27","url":"https://ftp.ebi.ac.uk/pub/databases/chebi/flat_files/names.tsv.gz","licence":"CC BY 4.0","credit":"ChEBI, Chemical Entities of Biological Interest, EMBL-EBI, www.ebi.ac.uk/chebi"}
 4167	D-glucopyranose	Dextrose|Grape sugar|D-Glucose|Glucose|Glc-OH|glucose|D-Glc|D-glucose|D-Glcp
 15422	ATP	Adenosine triphosphate|H4atp|Adenosine 5'-triphosphate|ADENOSINE-5'-TRIPHOSPHATE
+15554	prostaglandin H2	PGH2|9,11-Epoxymethano-pgh2
+15603	L-leucine	L-Leucin|(S)-(+)-leucine|(S)-leucine|(2S)-2-amino-4-methylpentanoic acid|Leu|L|2-Amino-4-methylvaleric acid|LEUCINE|(2S)-alpha-Leucine|(2S)-alpha-2-Amino-4-methylvaleric acid|L-Leuzin
 15843	arachidonic acid	Arachidonate|(5Z,8Z,11Z,14Z)-Icosatetraenoic acid|all-cis-5,8,11,14-eicosatetraenoic acid|Arachidonsaeure|cis-5,8,11,14-Eicosatetraenoic acid|ARA|AA
-17234	glucose	Glukose|Glc|gluco-hexose|DL-glucose
+15889	sterol	3-hydroxysteroids|a sterol|sterols	class
+16110	1,2-diacyl-sn-glycero-3-phosphocholine(1+)	PC|L-alpha-phosphatidylcholine|Choline phosphatide|1,2-diacyl-sn-glycero-3-phosphocholine|1,2-Diacyl-sn-glycero-3-phosphocholine|(3-sn-phosphatidyl)choline|Phosphatidylcholine|1,2-diacyl-sn-glycero-3-phosphocholines|Lecithin|lecithins|Phosphatidyl-N-trimethylethanolamine	class
+17234	glucose	Glukose|Glc|gluco-hexose|DL-glucose	17634|37624
+17361	cytidine 5'-monophosphate	Cytidine-5'-monophosphate|Cytidylic acid|CMP|5'-cytidylic acid|cytidylate|pC
+18066	UDP-D-glucose	uridinediphosphoglucose|Uridine diphosphate glucose|UDPglucose|UDP-Glc|UDP-glucose	46229
+25017	leucine	L|Leu|(+-)-Leucine|DL-Leucine|(RS)-Leucine|Leucin|Hleu|Leuzin|2-amino-4-methylpentanoic acid	28225|15603
+25350	mevalonate	rac-3,5-dihydroxy-3-methylpentanoate|(RS)-mevalonate|mevalonic acid anion|(+-)-mevalonate|racemic mevalonate|RS-mevalonate|rac-mevalonate	36464|18790
+30006	L-leucine residue	L-leucyl|Leu|L|-Leu-|L-leucine
 30616	ATP(4-)	adenosine 5'-triphosphate(4-)|atp|ATP
-33252	atomic nucleus	nucleo atomico|nucleus atomi|Atomkern|Kern|nuclei|nucleus|noyau|noyau atomique|nucleo
+32395	arachidonate	(20:4n6)|5Z,8Z,11Z,14Z-eicosatetraenoate|(5Z,8Z,11Z,14Z)-eicosatetraenoate
+33252	atomic nucleus	nucleo atomico|nucleus atomi|Atomkern|Kern|nuclei|nucleus|noyau|noyau atomique|nucleo	class
 42758	aldehydo-D-glucose	aldehydo-D-gluco-hexose|D-glucose|D-GLUCOSE IN LINEAR FORM|Dextrose|D(+)-Glucose|Glucose
+46229	UDP-alpha-D-glucose	GLUCOSE-URIDINE-C1,5'-DIPHOSPHATE|URIDINE-5'-DIPHOSPHATE-GLUCOSE|UDP-D-glucose|UDPglucose|Uridine diphosphate glucose
+49183	phosphatidylcholine(1+)	phosphatidylcholines|Lecithin|3-sn-Phosphatidylcholine|Choline phosphatide|1,2-Diacyl-sn-glycero-3-phosphocholine|Phosphatidyl-N-trimethylethanolamine|PC|Phospholutein|Lecithol	class
+53201	polycarbonate macromolecule	PC|poly(carbonate)|polycarbonate
+55395	phosphocholine group	phosphocholine|PC|PC group
+57427	L-leucine zwitterion	L-leucine|leucine zwitterion|(2S)-2-azaniumyl-4-methylpentanoate
+57643	1,2-diacyl-sn-glycero-3-phosphocholine	a 1,2-diacyl-sn-glycero-3-phosphocholine|Phosphatidylcholine|Diacyl PC|PC|lecithin|1,2-diacyl-sn-glycero-3-phosphocholines|3-sn-phosphatidylcholines|3-sn-phosphatidylcholine	class
+61433	polycarbonate polymer	poly(carbonate)|poly(carbonate)s|PC|polycarbonates	class
+64482	phosphatidylcholine	a phosphatidylcholine (0)|1,2-diacyl-glycero-3-phosphocholine	class
 72816	L-alanyl-L-alanine	N-L-alanyl-L-alanine|AA|L-Ala-L-Ala|Ala-Ala

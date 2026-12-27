@@ -1,7 +1,7 @@
 import { shared, V } from './state.js';
 import { at, boxOf, commit, edgeAt, edges2, f1, hit, holds, ownCursors, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, roomy, setBoxes, setText, srcEd, warn } from './core.js';
 import { sbJs } from './engines.js';
-import { isSb, sbClasses, sbImages, sbImagesNow, sbKind, sbO } from './sbgn.js';
+import { isSb, sbClasses, sbImages, sbImagesNow, sbKind, sbNow, sbO } from './sbgn.js';
 import { afUnitAt, countOff, multiOk, picChoose, picDims, picFitBox, svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svAt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
 import { liveOff, sizeOff } from './live.js';
 
@@ -23,7 +23,7 @@ import { liveOff, sizeOff } from './live.js';
     PF_SB = { sizable: sbSizable, size: sbSetSize, node: sbNode, set: sbSet, def: sbDef, ends: sbEnds, hub: function (i) { return !!hubGroup(i); },
       rx: { of: sbRxOf, set: function (pid, on) { return sbReversible(pid, on, true); }, withNode: true, all: sbRxAll, setAll: function (pids, on) { return sbReversibleAll(pids, on, true); } },
       refs: { of: sbRefsOf, set: sbRefsSet },   // a process's references (Properties, References)
-      ids: { of: sbIdsOf, set: sbIdsSet, items: sbAnnItems, writeAll: sbAnnWrite },   // an entity's or a compartment's identifiers (Properties, Identifiers)
+      ids: { of: sbIdsOf, set: sbIdsSet, items: sbAnnItems, procs: sbAnnProcs, writeAll: sbAnnWrite },   // an entity's or a compartment's identifiers (Properties, Identifiers)
       line: { colour: sbLineColour, set: sbLineSet, width: function (k) { return sbJs.widthOf(sbEdgeEl(k)); }, setWidth: sbLineWidth, ports: true,   // a line's colour, width and its ports' rows (edgeShow, edgeSet)
         count: sbCount, setCount: function (k, v) { return sbLineTo(k, sbJs.recount(shared.text, edges2[k].id, v)); },   // a consumption's or production's cardinality
         many: sbLinesSet },   // several lines' colour, width or cardinality (linesSet)
@@ -370,6 +370,28 @@ import { liveOff, sizeOff } from './live.js';
         return { id: id, kind: kind, label: kind === 'complex' ? '' : nameOf(i), keys: L.map(function (x) { return x.key; }).filter(Boolean),
           members: kind === 'complex' ? all.filter(function (m) { return inside(m, i); }).map(function (m) { return nodes2[m].id; }) : [] };
       });
+    }
+    // the map's processes for layer 2 (annotate.js): a process's consumed and produced glyphs and the glyphs that
+    // catalyse, modulate or stimulate it, its ports read as the process itself
+    function sbAnnProcs() {
+      var base = shared.sb && shared.sb.base && isSb(shared.sb.base) ? sbNow() : null, D;   // the file with this session's arcs
+      if (!base || typeof DOMParser === 'undefined') return [];
+      try { D = new DOMParser().parseFromString(base, 'application/xml'); } catch (e) { return []; }
+      var own = {}, P = {}, out = [], PROC = /^(process|omitted process|uncertain process|association|dissociation)$/, CAT = /^(catalysis|modulation|stimulation|necessary stimulation)$/;
+      Array.prototype.forEach.call(D.getElementsByTagNameNS('*', 'glyph'), function (g) {
+        var id = g.getAttribute('id');
+        if (!PROC.test(g.getAttribute('class') || '')) return;
+        own[id] = id;
+        Array.prototype.forEach.call(g.childNodes, function (c) { if (c.localName === 'port' && c.getAttribute('id')) own[c.getAttribute('id')] = id; });
+      });
+      var at = function (id) { return P[id] || (P[id] = out[out.push({ ins: [], outs: [], cats: [] }) - 1]); };
+      Array.prototype.forEach.call(D.getElementsByTagNameNS('*', 'arc'), function (a) {
+        var c = a.getAttribute('class') || '', s = a.getAttribute('source'), t = a.getAttribute('target');
+        if (c === 'consumption' && own[t]) at(own[t]).ins.push(s);
+        else if (c === 'production' && own[s]) at(own[s]).outs.push(t);
+        else if (CAT.test(c) && own[t]) at(own[t]).cats.push(s);
+      });
+      return out;
     }
     function sbAnnWrite(list) {   // one step: each qualifier's own keys kept, the new ones after them, then the notes line
       var t2 = shared.text;

@@ -1730,14 +1730,28 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
       var t = shared.cd.now, out = [], seen = {}, info = {}, inf = function (id) { if (!(id in info)) { try { info[id] = cdMk.aliasInfo(t, id); } catch (e) { info[id] = null; } } return info[id]; };
       var all = nodes2.map(function (n) { return n.id; }).filter(function (id) { var A = inf(id); return A && (A.cls || A.kind === 'compartmentAlias'); });
       var want = ids ? all.filter(function (id) { return ids.indexOf(id) >= 0 || ids.some(function (c) { var A = inf(id); for (var up = A && A.complex; up; up = inf(up) && inf(up).complex) if (up === c) return true; return false; }); }) : all;
+      var nodesOf = {};   // a species' every alias, so its processes are read through any of them (layer 2)
+      all.forEach(function (id) { var A = inf(id); (nodesOf[A.id] || (nodesOf[A.id] = [])).push(id); });
       want.forEach(function (id) {
         var A = inf(id), kind = A.cls === 'COMPLEX' ? 'complex' : CD_ID_KIND[A.cls || 'COMPARTMENT'];
         if (!kind || seen[A.id]) return;
         seen[A.id] = 1;
         var I; try { I = cdMk.idsOf(t, id); } catch (e) { return; }
         out.push({ id: id, kind: kind, label: kind === 'complex' ? '' : cdNameOf(id, true), keys: I.links.map(function (r) { return r.key; }).filter(Boolean),
-          members: kind === 'complex' ? all.filter(function (m) { return inf(m).complex === id; }) : [] });
+          members: kind === 'complex' ? all.filter(function (m) { return inf(m).complex === id; }) : [], nodes: nodesOf[A.id] || [id] });
       });
+      return out;
+    }
+    // the map's processes for layer 2 (annotate.js): each reaction's reactant and product aliases, and the aliases of its
+    // modifiers that catalyse, modulate or trigger it (as tools/annotation/cdmaps.js reads them for the gate)
+    function cdAnnProcs() {
+      var t = shared.cd.now, out = [], re = /<reaction\b[^>]*\sid="([^"]+)"/g, m;
+      while ((m = re.exec(t))) {
+        var R; try { R = cdMk.about(t, m[1]); } catch (e) { continue; }
+        var cats = [];
+        R.mods.forEach(function (ty, i) { if (/CATALYSIS|MODULATION|TRIGGER/.test(ty || '')) String(R.modAliases[i] || '').split(',').forEach(function (a) { if (a) cats.push(a); }); });
+        out.push({ ins: R.br.concat(R.rl), outs: R.bp.concat(R.pl), cats: cats });
+      }
       return out;
     }
     function cdAnnWrite(list) {   // one step: bqbiol:is (or a family's hasVersion), isEncodedBy, hasProperty, the notes line
@@ -1756,7 +1770,7 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
     function __run33() {   // run at start, in order (__start)
     PF_CD = { sizable: cdProp, size: cdSetSize, def: cdDef, pic: { ids: function () { return cdPicIds(); }, set: function (ids, f) { return cdPicSet(ids, f); } },   // the Image row's buttons (create.js picChoose)
       clip: { fmt: 'cd', name: 'CellDesigner', out: cdClipOut, put: cdClipIn, why: function () { return null; }, copies: cdClipCopies, cuts: cdClipCuts, del: function (sel) { return cdDelete(sel, shared.selP.length ? [] : shared.selE, cdGrpNow().slice()); }, own: cdFtClip, ownDel: cdFtDelete },   // copy and paste (create.js, notes/copy-paste.md)
-      refs: { of: cdRefsOf, set: cdRefsSet }, ids: { of: cdIdsOf, set: cdIdsSet, items: cdAnnItems, writeAll: cdAnnWrite },
+      refs: { of: cdRefsOf, set: cdRefsSet }, ids: { of: cdIdsOf, set: cdIdsSet, items: cdAnnItems, procs: cdAnnProcs, writeAll: cdAnnWrite },
       rx: { of: cdRxOf, set: cdReversible,   // a reaction's Reversible (propRx, create.js)
         all: cdRxAll, setAll: function (rids, on) { return cdApply(function (t) { rids.forEach(function (rid) { t = cdMk.reversible(t, rid, on); }); return t; }, [], rids); },   // several reactions at once, one step
         counts: cdParts,   // its reactants' and products' numbers by name (rxCounts)

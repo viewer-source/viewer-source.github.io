@@ -5,12 +5,16 @@
 //   fmt.ids.items(ids|null) -> [{ id, kind, label, keys, members }]   kind as match.js names it, complex 'complex';
 //     keys every key the item holds under any qualifier; members: a complex's member ids among the items
 //   fmt.ids.writeAll([{ id, is, encodedBy, property, note }]) -> true when the map changed (one undo step)
-// What is written, and when an item is left as it is: renderers/annotation/match.js exact() and complex().
+//   fmt.ids.procs() -> [{ ins: [node], outs: [node], cats: [node] }]   the map's processes, for the second layer
+//   items' nodes: every node id that stands for the item (a CellDesigner species' aliases)
+// What is written, and when an item is left as it is: renderers/annotation/match.js exact() and complex(), then
+// renderers/annotation/layer2.js (learned names, families, previous symbols, charged forms, reactions); the learned
+// table is joined by the open map's own label and identifier pairs.
 import { V } from './state.js';
 import TB from '../../renderers/annotation/tables.js';
-import M from '../../renderers/annotation/match.js';
+import L2 from '../../renderers/annotation/layer2.js';
 
-var ix, loading;   // the index once built; the read under way
+var ix, learnedText, loading;   // the index once built (the learned table kept as text, joined by each map's pairs); the read under way
 function base() { return String((V && V.renderers) || '/renderers/').replace(/renderers\/?$/, 'annotation/'); }
 function gunzip(r) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -26,6 +30,8 @@ function tables() {
     return Promise.all(names.map(function (n) { return fetch(at + T[n].file).then(gunzip); })).then(function (texts) {
       var by = {};
       names.forEach(function (n, j) { by[n] = texts[j]; });
+      learnedText = by.learned || '';
+      delete by.learned;
       ix = TB.index(by);
       return ix;
     });
@@ -34,27 +40,17 @@ function tables() {
   return loading;
 }
 function today() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
-// what one run writes: each item's keys from its exact name, then each complex from its members' identities, members
-// annotated in the same run counted
-function plan(items, I) {
-  var out = [], got = {}, day = today();
-  function put(it, r) {
-    var all = r.is.concat(r.encodedBy, r.property);
-    if (!all.length) return;
-    out.push({ id: it.id, is: r.is, encodedBy: r.encodedBy, property: r.property, note: all.join(' ') + ' (' + day + ')' });
-  }
+// what one run writes: both layers (layer2.js planAll), the open map's own pairs added to the learned names
+function plan(items, procs, I) {
+  var day = today(), pairs = [];
+  items.forEach(function (it) { var k = it.label && L2.identity(it.kind, it.keys, I); if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: '' }); });
+  var J = Object.assign({}, I, { learned: TB.index({ learned: learnedText || '' }, pairs).learned });
+  var W = L2.planAll(items, procs || [], J), out = [];
   items.forEach(function (it) {
-    got[it.id] = it.keys || [];
-    if (it.kind === 'complex') return;
-    var r = M.exact(it.kind, it.label, I, it.keys);
+    var r = W[it.id];
     if (!r) return;
-    got[it.id] = got[it.id].concat(r.is);
-    put(it, r);
-  });
-  items.forEach(function (it) {
-    if (it.kind !== 'complex') return;
-    var r = M.complex((it.members || []).map(function (m) { return got[m] || []; }), I, it.keys);
-    if (r) put(it, r);
+    var all = r.is.concat(r.encodedBy, r.property);
+    if (all.length) out.push({ id: it.id, is: r.is, encodedBy: r.encodedBy, property: r.property, note: all.join(' ') + ' (' + day + ')' });
   });
   return out;
 }
@@ -62,7 +58,7 @@ function plan(items, I) {
 function annotate(fmt, ids, warn) {
   if (!fmt || !fmt.ids || !fmt.ids.items) return Promise.resolve(false);
   return tables().then(function (I) {
-    var list = plan(fmt.ids.items(ids || null) || [], I);
+    var list = plan(fmt.ids.items(ids || null) || [], fmt.ids.procs ? fmt.ids.procs() : [], I);
     return list.length ? fmt.ids.writeAll(list) : false;
   }, function () { if (warn) warn('Annotate needs its name tables; not reached.'); return false; });
 }

@@ -13,9 +13,10 @@ function ok(c, s) { n++; if (!c) { bad++; console.log('FAIL', s); } }
 function eq(a, b, s) { ok(JSON.stringify(a) === JSON.stringify(b), s + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); }
 
 var dir = path.join(__dirname, 'annotate/tables'), texts = {};
-T.NAMES.forEach(function (k) { texts[k] = fs.readFileSync(path.join(dir, k + '.tsv'), 'utf8'); });
+T.NAMES.forEach(function (k) { var f = path.join(dir, k + '.tsv'); if (fs.existsSync(f)) texts[k] = fs.readFileSync(f, 'utf8'); });
 var ix = T.index(texts);
 
+function run0(items) { return require(path.join(here, 'renderers/annotation/layer2.js')).planAll(items, [], ix, {}); }
 // 1. exact matches
 var P = M.exact('protein', 'PTGS1', ix, []);
 eq(P && P.is, ['uniprot:P23219'], 'PTGS1 is');
@@ -26,6 +27,13 @@ eq(M.exact('gene', 'PTGS1', ix, []).encodedBy, [], 'a gene: no isEncodedBy');
 ok(M.exact('gene', 'PTGS1', ix, []).is.indexOf('hgnc:9604') >= 0, 'a gene: HGNC under is');
 eq(M.exact('molecule', 'arachidonic acid', ix, []).is, ['chebi:CHEBI:15843'], 'arachidonic acid');
 eq(M.exact('molecule', 'AA', ix, []), null, 'AA: no exact name, nothing');
+eq(M.exact('molecule', 'leucine', ix, []), null, 'leucine: ChEBI has L- and D-leucine, nothing');
+eq(M.exact('molecule', 'L-leucine', ix, []).is, ['chebi:CHEBI:15603'], 'L-leucine: written');
+eq(M.exact('molecule', 'mevalonate', ix, []), null, 'mevalonate: (R)-mevalonate a part, nothing');
+eq(M.exact('molecule', 'UDP-D-glucose', ix, []), null, 'UDP-D-glucose: UDP-alpha-D-glucose below it, nothing');
+eq(M.exact('molecule', 'phosphatidylcholine', ix, []), null, 'phosphatidylcholine: a class, nothing');
+eq(M.exact('molecule', 'sterol', ix, []), null, 'sterol: a class, nothing');
+eq(run0([{ id: 'm', kind: 'molecule', label: 'mevalonate', keys: [], members: [], nodes: ['m'] }]).m, undefined, 'mevalonate: no charged-form write either');
 eq(M.exact('compartment', 'cytosol', ix, []).is, ['go:GO:0005829'], 'cytosol');
 eq(M.exact('phenotype', 'apoptotic process', ix, []).is, ['go:GO:0006915'], 'apoptotic process');
 eq(M.exact('protein', 'AKT', ix, []), null, 'a family label: nothing');
@@ -86,6 +94,38 @@ ok(back.indexOf('bqbiol:isEncodedBy ncbigene:5742') >= 0 && back.indexOf('bqbiol
 ok(se.write(sb, g, opt) === sb, 'SBGN-ML: nothing set, the file as it was');
 var out2 = se.write(out, se.noteLine(rd.graphml(out, opt).text, 'g1', 'Annotated automatically:', 'go:GO:1 (2026-12-28)', opt), opt);
 ok((out2.match(/Annotated automatically:/g) || []).length === 1 && /go:GO:1 \(2026-12-28\)/.test(out2), 'SBGN-ML: the line replaced, not added twice');
+
+// 3. the second layer (renderers/annotation/layer2.js), the method's unit cases, on the sample tables
+var L2 = require(path.join(here, 'renderers/annotation/layer2.js'));
+function it(id, kind, label, keys, members) { return { id: id, kind: kind, label: label, keys: keys || [], members: members || [], nodes: [id] }; }
+function run(items, procs, I) { return L2.planAll(items, procs, I || ix, {}); }
+var W = run([it('c', 'protein', 'COX2'), it('aa', 'molecule', 'arachidonic acid', ['chebi:CHEBI:15843']), it('h2', 'molecule', 'PGH2', ['chebi:CHEBI:15554'])],
+  [{ ins: ['aa'], outs: ['h2'], cats: ['c'] }]);
+eq(W.c && W.c.is, ['uniprot:P35354'], 'COX2 catalysing arachidonic acid: PTGS2 by its reaction');
+eq(W.c && W.c.tier, 'reaction', 'COX2: the reaction tier');
+eq(run([it('c', 'protein', 'COX2')], []).c, undefined, 'COX2 with no process: two genes, nothing');
+eq(run([it('m', 'protein', 'CaM')], []).m, undefined, 'CaM: nothing');
+ok(L2.family('Sar1', ix) && L2.family('HSP90', ix), 'Sar1 and HSP90: families');
+ok(!L2.family('COX2', ix), 'COX2 is no family (COX20 is no member)');
+var A2 = run([it('p', 'protein', 'cPLA2', ['uniprot:P47712']), it('k', 'protein', 'COX-1', ['uniprot:P23219']), it('pc', 'molecule', 'phosphatidylcholine', ['chebi:CHEBI:57643']),
+  it('aa', 'molecule', 'AA'), it('g2', 'molecule', 'PGG2', ['chebi:CHEBI:82629'])],
+  [{ ins: ['pc'], outs: ['aa'], cats: ['p'] }, { ins: ['aa'], outs: ['g2'], cats: ['k'] }]);
+eq(A2.aa && A2.aa.is, ['chebi:CHEBI:15843'], 'AA between cPLA2 and COX-1: arachidonic acid, the neutral entry');
+eq(run([it('aa', 'molecule', 'AA')], []).aa, undefined, 'AA with no process: nothing');
+eq(run([it('pc', 'molecule', 'PC')], []).pc, undefined, 'PC with no catalyst: nothing');
+var S = run([it('x', 'complex', '', [], ['s2', 's4']), it('s2', 'protein', 'SMAD2'), it('s4', 'protein', 'SMAD4')], []);
+eq(S.x && S.x.is, ['complexportal:CPX-3208'], 'a complex of exactly SMAD2 and SMAD4');
+eq(run([it('x', 'complex', '', [], ['s2', 'u']), it('s2', 'protein', 'SMAD2'), it('u', 'protein', 'unknownthing')], []).x, undefined, 'a complex with a member unknown: nothing');
+// learned names: one identity on every map, the open map's pairs counted; maps that disagree give nothing
+var IL = Object.assign({}, ix, { learned: T.index({}, [{ label: 'COX-2', kind: 'protein', keys: ['hgnc:9605'], map: 'm1' }]).learned });
+eq(run([it('c', 'protein', 'COX-2')], [], IL).c.is, ['uniprot:P35354'], 'learned: COX-2 as on another map');
+var ID = Object.assign({}, ix, { learned: T.index({}, [{ label: 'COX-2', kind: 'protein', keys: ['hgnc:9605'], map: 'm1' }, { label: 'COX-2', kind: 'protein', keys: ['hgnc:7421'], map: 'm2' }]).learned });
+eq(run([it('c', 'protein', 'COX-2')], [], ID).c, undefined, 'learned: maps that disagree give nothing');
+var IF = Object.assign({}, ix, { learned: T.index({}, [{ label: 'COX2', kind: 'protein', keys: L2.identity('protein', ['hgnc:9605', 'hgnc:7421'], ix), map: 'm1' }]).learned });
+eq(run([it('c', 'protein', 'COX2'), it('aa', 'molecule', 'arachidonic acid', ['chebi:CHEBI:15843']), it('h2', 'molecule', 'PGH2', ['chebi:CHEBI:15554'])],
+  [{ ins: ['aa'], outs: ['h2'], cats: ['c'] }], IF).c, undefined, 'learned as a family (several genes on another map): no tier writes it, its reaction neither');
+eq(L2.identity('molecule', ['chebi:CHEBI:32395'], ix), ['chebi:CHEBI:15843'], 'arachidonate and arachidonic acid one chemical');
+eq(run([it('aa', 'molecule', 'arachidonic acid', ['chebi:CHEBI:32395'])], []).aa, undefined, 'an item the curator identified is left as it is');
 
 console.log(bad ? bad + ' of ' + n + ' failed' : 'annotate-match: ' + n + ' checks passed');
 process.exit(bad ? 1 : 0);

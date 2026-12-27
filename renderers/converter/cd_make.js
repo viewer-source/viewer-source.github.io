@@ -1398,7 +1398,8 @@
       mods: R.mods.map(function (m) { return at(m.tag, 'type'); }), gate: g ? { kind: at(g.tag, 'type').slice(19), out: at(g.tag, 'modificationType') } : null,
       gates: R.mods.map(function (m) { return isGate(m) ? { kind: at(m.tag, 'type').slice(19), out: at(m.tag, 'modificationType'), inputs: at(m.tag, 'aliases').split(',') } : null; }),
       modAliases: R.mods.map(function (m) { return at(m.tag, 'aliases'); }), inputs: g ? at(g.tag, 'aliases').split(',') : null,
-      rl: R.rl.map(function (p) { return at(p.tag, 'alias'); }), pl: R.pl.map(function (p) { return at(p.tag, 'alias'); }) };
+      rl: R.rl.map(function (p) { return at(p.tag, 'alias'); }), pl: R.pl.map(function (p) { return at(p.tag, 'alias'); }),
+      br: R.br.map(function (p) { return at(p.tag, 'alias'); }), bp: R.bp.map(function (p) { return at(p.tag, 'alias'); }) };
   }
   // ---- complex membership: a species dropped on a complex joins it, one taken out with Shift leaves it ----
   // A member is an included species, as the converter's write() writes it (checked in CellDesigner 4.4.2): its alias

@@ -800,10 +800,10 @@
         function overlap3(b, c) {
           return b[0] < c[0] + c[2] && c[0] < b[0] + b[2] && b[1] < c[1] + c[3] && c[1] < b[1] + b[3];
         }
-        function make2(M2) {
-          var nodes = M2.nodes, boxOf2 = M2.box;
+        function make2(M) {
+          var nodes = M.nodes, boxOf2 = M.box;
           var extOf3 = function(k, b) {
-            return M2.ext ? M2.ext(k, b) : [b[0], b[1], b[0] + b[2], b[1] + b[3]];
+            return M.ext ? M.ext(k, b) : [b[0], b[1], b[0] + b[2], b[1] + b[3]];
           };
           function under2(i, a) {
             for (var u = nodes[i].up; u != null; u = nodes[u].up) if (u === a) return true;
@@ -819,7 +819,7 @@
             return false;
           }
           function cdOwn(i) {
-            return !!M2.cd && nodes[i].id.indexOf("|") >= 0;
+            return !!M.cd && nodes[i].id.indexOf("|") >= 0;
           }
           function holder2(b, not, B) {
             var best = null, area = Infinity;
@@ -840,7 +840,7 @@
             });
           }
           function cxRoom(n) {
-            var p = M2.cx, R = M2.room;
+            var p = M.cx, R = M.room;
             if (p === "repack" && R) return [R.left, R.top + n.lab.t, R.right, n.lab.b ? R.named + n.lab.b : R.bottom];
             if (p === "repack") p = 12;
             return [p, p + n.lab.t, p, p + n.lab.b];
@@ -848,7 +848,7 @@
           function grown2(ks, B, B0, moving2, away2) {
             var nb = {}, box3 = function(k) {
               return nb[k] || B(k);
-            }, PAD = M2.pad;
+            }, PAD = M.pad;
             var hold = function(k) {
               var p = nodes[k].up;
               if (p == null || moving2(p)) return;
@@ -862,7 +862,7 @@
                 });
                 w = [e[0] - rm[0], e[1] - rm[1], e[2] + rm[2], e[3] + rm[3]];
               } else if (inBox3(s0, c0)) {
-                var io = [M2.cd ? n.ins[0] : 0, (M2.cd ? n.ins[1] : 0) + n.lab.t, M2.cd ? n.ins[2] : 0, (M2.cd ? n.ins[3] : 0) + n.lab.b];
+                var io = [M.cd ? n.ins[0] : 0, (M.cd ? n.ins[1] : 0) + n.lab.t, M.cd ? n.ins[2] : 0, (M.cd ? n.ins[3] : 0) + n.lab.b];
                 var pad = [e0[0] - c0[0], e0[1] - c0[1], c0[0] + c0[2] - e0[2], c0[1] + c0[3] - e0[3]].map(function(v, j) {
                   return (v - io[j] + far[j] >= PAD ? PAD : Math.min(PAD, v - io[j])) + io[j];
                 });
@@ -989,17 +989,17 @@
             roomy: roomy3
           };
         }
-        function moved(M2, moves) {
-          var up2 = M2.nodes.map(function(n) {
+        function moved(M, moves) {
+          var up2 = M.nodes.map(function(n) {
             return n.up;
           });
           moves.forEach(function(m) {
             up2[m[0]] = m[1];
           });
-          var kids = M2.nodes.map(function() {
+          var kids = M.nodes.map(function() {
             return [];
           });
-          M2.nodes.forEach(function(n, k) {
+          M.nodes.forEach(function(n, k) {
             var keep3 = n.kids.filter(function(c) {
               return up2[c] === k;
             });
@@ -1008,22 +1008,22 @@
           moves.forEach(function(m) {
             if (m[1] != null && kids[m[1]].indexOf(m[0]) < 0) kids[m[1]].push(m[0]);
           });
-          var nodes = M2.nodes.map(function(n, k) {
+          var nodes = M.nodes.map(function(n, k) {
             var o = Object.create(n);
             o.up = up2[k];
             o.kids = kids[k];
             return o;
           });
-          var M22 = {};
-          Object.keys(M2).forEach(function(key) {
-            M22[key] = M2[key];
+          var M2 = {};
+          Object.keys(M).forEach(function(key) {
+            M2[key] = M[key];
           });
-          M22.nodes = nodes;
-          return M22;
+          M2.nodes = nodes;
+          return M2;
         }
-        function settle4(M2, change2) {
+        function settle4(M, change2) {
           var at2 = {};
-          M2.nodes.forEach(function(n, k) {
+          M.nodes.forEach(function(n, k) {
             at2[n.id] = k;
           });
           var set = new Set(change2.ids.map(function(id) {
@@ -1032,26 +1032,26 @@
             return k != null;
           }));
           var B0 = function(k) {
-            return change2.before && change2.before[M2.nodes[k].id] || M2.box(k);
+            return change2.before && change2.before[M.nodes[k].id] || M.box(k);
           };
           var box3 = change2.how === "box", regroups = !change2.layout && (!box3 || Array.from(set).every(function(k) {
-            return M2.nodes[k].comp;
+            return M.nodes[k].comp;
           }));
-          var H2 = make2(M2), out = regroups ? H2.regroup(change2.how, set, M2.box, B0) : /* @__PURE__ */ new Map(), mv2 = [];
+          var H2 = make2(M), out = regroups ? H2.regroup(change2.how, set, M.box, B0) : /* @__PURE__ */ new Map(), mv2 = [];
           out.forEach(function(t, i) {
             mv2.push([i, t]);
           });
-          var M22 = moved(M2, mv2), H22 = make2(M22), boxes = {};
-          var nb = box3 ? regroups ? {} : H22.grown(Array.from(set), M2.box, B0, function() {
+          var M2 = moved(M, mv2), H22 = make2(M2), boxes = {};
+          var nb = box3 ? regroups ? {} : H22.grown(Array.from(set), M.box, B0, function() {
             return false;
-          }) : H22.grown(H22.tops(set, change2.how === "alone"), M2.box, B0, function(k) {
+          }) : H22.grown(H22.tops(set, change2.how === "alone"), M.box, B0, function(k) {
             return set.has(k);
           }, change2.away);
           Object.keys(nb).forEach(function(k) {
-            boxes[M2.nodes[+k].id] = nb[k];
+            boxes[M.nodes[+k].id] = nb[k];
           });
           return { moves: mv2.map(function(m) {
-            return [M2.nodes[m[0]].id, m[1] == null ? null : M2.nodes[m[1]].id];
+            return [M.nodes[m[0]].id, m[1] == null ? null : M.nodes[m[1]].id];
           }), boxes };
         }
         var api2 = { inBox: inBox3, overlap: overlap3, make: make2, moved, settle: settle4 };
@@ -1732,7 +1732,7 @@
       }
       function writeNamed(rows, h) {
         return head(h) + rows.map(function(r) {
-          return line3([r.id, r.name, r.synonyms]);
+          return line3(r.open && r.open.length ? [r.id, r.name, r.synonyms, r.open] : [r.id, r.name, r.synonyms]);
         }).join("\n") + "\n";
       }
       function writeComplexes(rows, h) {
@@ -1777,10 +1777,14 @@
         return m ? m[1].toLowerCase() : null;
       }
       function hgncIndex(text) {
-        var P = parse2(text), ix2 = { head: P.head, symbol: {}, previous: {}, alias: {}, stems: {}, rows: 0 };
+        var P = parse2(text), ix2 = { head: P.head, symbol: {}, previous: {}, alias: {}, stems: {}, id: {}, acc: {}, rows: 0 };
         P.rows.forEach(function(f) {
           var r = { id: f[0], symbol: f[1], uniprot: f[4] || [], ncbigene: f[5] || [], ensembl: f[6] || [], refseq: f[7] || [], ec: f[8] || [] };
           ix2.rows++;
+          ix2.id[r.id] = r;
+          r.uniprot.forEach(function(u) {
+            (ix2.acc[u] || (ix2.acc[u] = [])).push(r);
+          });
           add2(ix2.symbol, r.symbol, r);
           (f[2] || []).forEach(function(a) {
             add2(ix2.alias, a, r);
@@ -1794,10 +1798,11 @@
         return ix2;
       }
       function namedIndex(text) {
-        var P = parse2(text), ix2 = { head: P.head, name: {}, synonym: {}, rows: 0 };
+        var P = parse2(text), ix2 = { head: P.head, name: {}, synonym: {}, id: {}, rows: 0 };
         P.rows.forEach(function(f) {
-          var r = { id: f[0], name: f[1] };
+          var r = { id: f[0], name: f[1], open: f[3] || [] };
           ix2.rows++;
+          ix2.id[r.id] = r;
           add2(ix2.name, r.name, r);
           (f[2] || []).forEach(function(s) {
             add2(ix2.synonym, s, r);
@@ -1813,6 +1818,48 @@
           (ix2.by[k] || (ix2.by[k] = [])).push({ id: f[0], name: f[1] });
         });
         return ix2;
+      }
+      function groupsIndex(text) {
+        var P = parse2(text), ix2 = { head: P.head, name: {}, rows: 0 };
+        P.rows.forEach(function(f) {
+          ix2.name[f[0].toLowerCase()] = 1;
+          ix2.rows++;
+        });
+        return ix2;
+      }
+      function chebiGroupsIndex(text) {
+        var P = parse2(text), ix2 = { head: P.head, of: {}, rows: 0 };
+        P.rows.forEach(function(f) {
+          var g = { neutral: f[1], all: f[2] || [] };
+          ix2.rows++;
+          g.all.forEach(function(c) {
+            ix2.of[c] = g;
+          });
+        });
+        return ix2;
+      }
+      function rheaIndex(text) {
+        var P = parse2(text), ix2 = { head: P.head, of: {}, rows: 0 };
+        P.rows.forEach(function(f) {
+          ix2.of[f[0]] = f[2] || [];
+          ix2.rows++;
+        });
+        return ix2;
+      }
+      function sideIndex(text) {
+        var P = parse2(text), ix2 = { head: P.head, of: {}, rows: 0 };
+        P.rows.forEach(function(f) {
+          ix2.of[f[0]] = f[1];
+          ix2.rows++;
+        });
+        return ix2;
+      }
+      function writeList(rows, h, fields) {
+        return head(h) + rows.map(function(r) {
+          return line3(fields.map(function(k) {
+            return r[k];
+          }));
+        }).join("\n") + "\n";
       }
       function learnedIndex(text, pairs) {
         var P = parse2(text), ix2 = { head: P.head, by: {}, rows: 0 };
@@ -1843,6 +1890,10 @@
           goCc: t["go-cc"] != null ? namedIndex(t["go-cc"]) : null,
           goBp: t["go-bp"] != null ? namedIndex(t["go-bp"]) : null,
           complexes: t.complexes != null ? complexIndex(t.complexes) : null,
+          groups: t.groups != null ? groupsIndex(t.groups) : null,
+          chebiGroups: t["chebi-groups"] != null ? chebiGroupsIndex(t["chebi-groups"]) : null,
+          rhea: t.rhea != null ? rheaIndex(t.rhea) : null,
+          side: t.side != null ? sideIndex(t.side) : null,
           learned: t.learned != null || pairs ? learnedIndex(t.learned || "", pairs) : null
         };
       }
@@ -1850,11 +1901,12 @@
         writeHgnc,
         writeNamed,
         writeComplexes,
+        writeList,
         learnedRows,
         parse: parse2,
         index,
         stem: stem2,
-        NAMES: ["hgnc", "chebi", "go-cc", "go-bp", "complexes"]
+        NAMES: ["hgnc", "chebi", "go-cc", "go-bp", "complexes", "groups", "chebi-groups", "rhea", "side", "learned"]
       };
     }
   });
@@ -2067,21 +2119,29 @@
           return db2 + ":" + v;
         });
       }
+      function rowKeys(kind, r) {
+        var gene2 = ["hgnc:" + r.id, "hgnc.symbol:" + r.symbol].concat(pre("ncbigene", r.ncbigene), pre("ensembl", r.ensembl));
+        if (kind === "gene") return { is: gene2, encodedBy: [], property: [] };
+        return { is: r.uniprot.length === 1 ? ["uniprot:" + r.uniprot[0]] : [], encodedBy: gene2.concat(pre("refseq", r.refseq)), property: pre("ec-code", r.ec) };
+      }
+      function openOf(kind, label, ix2) {
+        if (kind !== "molecule" || !ix2 || !ix2.chebi || !shown2(label)) return null;
+        var rows = look(ix2.chebi.name, label);
+        return rows.length === 1 && rows[0].open && rows[0].open.length ? rows[0] : null;
+      }
       function exact(kind, label, ix2, have) {
         ix2 = ix2 || {};
         if (!HAVE[kind] || kind === "complex" || holds2(kind, have) || !shown2(label)) return null;
         if (kind === "protein" || kind === "gene") {
           var hit2 = ix2.hgnc ? look(ix2.hgnc.symbol, label) : [];
           if (hit2.length !== 1) return null;
-          var r = hit2[0], gene2 = ["hgnc:" + r.id, "hgnc.symbol:" + r.symbol].concat(pre("ncbigene", r.ncbigene), pre("ensembl", r.ensembl));
-          if (kind === "gene") return { is: gene2, encodedBy: [], property: [] };
-          return { is: r.uniprot.length === 1 ? ["uniprot:" + r.uniprot[0]] : [], encodedBy: gene2.concat(pre("refseq", r.refseq)), property: pre("ec-code", r.ec) };
+          return rowKeys(kind, hit2[0]);
         }
         var N = kind === "molecule" ? ix2.chebi : kind === "compartment" ? ix2.goCc : ix2.goBp;
         if (!N) return null;
         var rows = look(N.name, label);
         if (!rows.length && kind !== "molecule") rows = look(N.synonym, label);
-        if (rows.length !== 1) return null;
+        if (rows.length !== 1 || rows[0].open && rows[0].open.length) return null;
         return { is: [kind === "molecule" ? chebiKey(rows[0]) : goKey(rows[0])], encodedBy: [], property: [] };
       }
       function partOf(keys) {
@@ -2104,7 +2164,366 @@
         var hit2 = ix2.complexes.by[parts.sort().join(" ")] || [];
         return hit2.length === 1 ? { is: ["complexportal:" + hit2[0].id], encodedBy: [], property: [] } : null;
       }
-      module.exports = { exact, complex, HAVE, match, variants, shown: shown2, DBS, OUTCOMES: ["sure", "renamed", "doubtful", "choice", "nothing"] };
+      module.exports = { exact, openOf, complex, rowKeys, holds: holds2, look, chebiKey, goKey, HAVE, match, variants, shown: shown2, DBS, OUTCOMES: ["sure", "renamed", "doubtful", "choice", "nothing"] };
+    }
+  });
+
+  // renderers/annotation/layer2.js
+  var require_layer2 = __commonJS({
+    "renderers/annotation/layer2.js"(exports, module) {
+      "use strict";
+      var M = require_match();
+      var NAME_KINDS = { protein: 1, gene: 1, molecule: 1, compartment: 1, phenotype: 1 };
+      function fromLearned(kind, keys, ix2) {
+        var H2 = ix2.hgnc;
+        if (kind === "protein" || kind === "gene") {
+          var rows = [];
+          keys.forEach(function(k) {
+            var c = k.indexOf(":"), db3 = k.slice(0, c), v = k.slice(c + 1), r = null;
+            if (!H2) return;
+            if (db3 === "hgnc") r = H2.id[v.replace(/^HGNC:/i, "")] ? [H2.id[v.replace(/^HGNC:/i, "")]] : [];
+            else if (db3 === "hgnc.symbol") r = H2.symbol[v.toLowerCase()] || [];
+            else if (db3 === "uniprot") r = H2.acc[v.replace(/-\d+$/, "")] || [];
+            (r || []).forEach(function(x) {
+              if (rows.indexOf(x) < 0) rows.push(x);
+            });
+          });
+          return rows.length === 1 ? M.rowKeys(kind, rows[0]) : null;
+        }
+        var db2 = kind === "molecule" ? "chebi" : "go", one = keys.filter(function(k) {
+          return k.split(":")[0] === db2;
+        });
+        if (one.length !== 1) return null;
+        if (kind === "molecule") {
+          var n = chebiNum(one[0]), g = groupOf(n, ix2);
+          return { is: ["chebi:CHEBI:" + (g && g.neutral ? g.neutral : n)], encodedBy: [], property: [] };
+        }
+        return { is: [one[0]], encodedBy: [], property: [] };
+      }
+      var FAMILY = "family";
+      function identity(kind, keys, ix2) {
+        if (kind === "protein" || kind === "gene") {
+          var H2 = ix2.hgnc, rows = [];
+          if (!H2) return null;
+          (keys || []).forEach(function(k) {
+            var c = k.indexOf(":"), db2 = k.slice(0, c), v = k.slice(c + 1), r = [];
+            if (db2 === "hgnc") r = H2.id[v.replace(/^HGNC:/i, "")] ? [H2.id[v.replace(/^HGNC:/i, "")]] : [];
+            else if (db2 === "hgnc.symbol") r = H2.symbol[v.toLowerCase()] || [];
+            else if (db2 === "uniprot") r = H2.acc[v.replace(/-\d+$/, "")] || [];
+            r.forEach(function(x) {
+              if (rows.indexOf(x) < 0) rows.push(x);
+            });
+          });
+          return rows.length === 1 ? ["hgnc:" + rows[0].id] : rows.length > 1 ? [FAMILY] : null;
+        }
+        if (kind === "molecule") {
+          var g = [];
+          (keys || []).forEach(function(k) {
+            if (/^chebi:/i.test(k)) {
+              var x = groupKey(chebiNum(k), ix2);
+              if (g.indexOf(x) < 0) g.push(x);
+            }
+          });
+          return g.length === 1 ? ["chebi:CHEBI:" + g[0]] : null;
+        }
+        if (kind === "compartment" || kind === "phenotype") {
+          var t = (keys || []).filter(function(k) {
+            return /^go:/i.test(k);
+          });
+          return t.length === 1 ? [t[0]] : null;
+        }
+        return null;
+      }
+      function learned(it, ix2) {
+        var L = ix2.learned && ix2.learned.by[it.kind];
+        if (!L) return null;
+        var seen2 = [];
+        M.variants(it.label).forEach(function(v) {
+          (L[v.toLowerCase()] || []).forEach(function(r) {
+            var k = r.keys.join(" ");
+            if (seen2.indexOf(k) < 0) seen2.push(k);
+          });
+        });
+        if (seen2.indexOf(FAMILY) >= 0) return FAMILY;
+        return seen2.length === 1 ? fromLearned(it.kind, seen2[0].split(" "), ix2) : null;
+      }
+      function upper(s) {
+        return String(s).toUpperCase();
+      }
+      function family(label, ix2) {
+        var H2 = ix2.hgnc, a = M.shown(label).split(" (for ")[0].trim();
+        if (!H2 || !a) return false;
+        if (M.look(H2.symbol, a).length) return false;
+        if (ix2.groups && M.variants(a).some(function(v) {
+          return ix2.groups.name[v.toLowerCase()];
+        })) return true;
+        var u = upper(a);
+        if (u.length < 3) return false;
+        var n = 0, re = /^[A-Z]{1,2}\d?$/;
+        if (!H2.sorted) H2.sorted = Object.keys(H2.symbol).map(upper).sort();
+        var S = H2.sorted, lo = 0, hi = S.length;
+        while (lo < hi) {
+          var mid = lo + hi >> 1;
+          if (S[mid] < u) lo = mid + 1;
+          else hi = mid;
+        }
+        for (var i = lo; i < S.length && S[i].indexOf(u) === 0; i++) {
+          var rest = S[i].slice(u.length);
+          if (re.test(rest) && !(/\d$/.test(u) && /^\d/.test(rest)) && ++n >= 2) return true;
+        }
+        return false;
+      }
+      function chebiNum(k) {
+        return String(k).replace(/^chebi:/i, "").replace(/^CHEBI:/i, "");
+      }
+      function groupOf(n, ix2) {
+        return ix2.chebiGroups ? ix2.chebiGroups.of[n] || null : null;
+      }
+      function groupKey(n, ix2) {
+        var g = groupOf(n, ix2);
+        return g ? g.all[0] : n;
+      }
+      function side(n, ix2) {
+        if (!ix2.side) return false;
+        if (ix2.side.of[n] != null) return true;
+        var g = groupOf(n, ix2);
+        return !!g && g.all.some(function(c) {
+          return ix2.side.of[c] != null;
+        });
+      }
+      function geneCands(label, ix2) {
+        var H2 = ix2.hgnc, out = [];
+        if (!H2) return out;
+        M.look(H2.previous, label).concat(M.look(H2.alias, label)).forEach(function(r) {
+          if (out.indexOf(r) < 0) out.push(r);
+        });
+        return out;
+      }
+      function sameFamily(rows) {
+        var by = {};
+        return rows.some(function(r) {
+          var m = /^(.*?[A-Za-z])\d+[A-Za-z]?$/.exec(r.symbol), s = m && m[1].toLowerCase();
+          return s && (by[s] = (by[s] || 0) + 1) >= 2;
+        });
+      }
+      function previousOne(label, ix2) {
+        var H2 = ix2.hgnc;
+        if (!H2) return null;
+        var p = M.look(H2.previous, label);
+        if (p.length !== 1) return null;
+        var other = M.look(H2.alias, label).filter(function(r) {
+          return r !== p[0];
+        });
+        return other.length ? null : p[0];
+      }
+      function chemCands(label, ix2) {
+        var C = ix2.chebi, by = {}, out = [];
+        if (!C) return out;
+        function isOpen(n) {
+          var r = C.id && C.id[n];
+          return !!(r && r.open && r.open.length);
+        }
+        function put2(r, byName) {
+          var k = groupKey(r.id, ix2), g = groupOf(r.id, ix2), neutral = g ? g.neutral : r.id, o = isOpen(r.id) || isOpen(neutral);
+          if (!by[k]) out.push(by[k] = { key: k, neutral, byName, open: o });
+          else {
+            if (byName) by[k].byName = true;
+            if (o) by[k].open = true;
+          }
+        }
+        M.look(C.name, label).forEach(function(r) {
+          put2(r, true);
+        });
+        M.look(C.synonym, label).forEach(function(r) {
+          put2(r, false);
+        });
+        return out;
+      }
+      function accsOf(keys, ix2) {
+        var out = [];
+        (keys || []).forEach(function(k) {
+          var c = k.indexOf(":"), db2 = k.slice(0, c), v = k.slice(c + 1), rows = [];
+          if (db2 === "uniprot") {
+            v = v.replace(/-\d+$/, "");
+            if (out.indexOf(v) < 0) out.push(v);
+            return;
+          }
+          if (!ix2.hgnc) return;
+          if (db2 === "hgnc") rows = ix2.hgnc.id[v.replace(/^HGNC:/i, "")] ? [ix2.hgnc.id[v.replace(/^HGNC:/i, "")]] : [];
+          else if (db2 === "hgnc.symbol") rows = ix2.hgnc.symbol[v.toLowerCase()] || [];
+          rows.forEach(function(r) {
+            r.uniprot.forEach(function(u) {
+              if (out.indexOf(u) < 0) out.push(u);
+            });
+          });
+        });
+        return out;
+      }
+      function chemsOf(keys, ix2) {
+        var out = [];
+        (keys || []).forEach(function(k) {
+          if (/^chebi:/i.test(k)) {
+            var n = chebiNum(k);
+            if (!side(n, ix2)) {
+              var g = groupKey(n, ix2);
+              if (out.indexOf(g) < 0) out.push(g);
+            }
+          }
+        });
+        return out;
+      }
+      function rheaGroups(acc, ix2, memo) {
+        if (memo[acc]) return memo[acc];
+        var s = {};
+        (ix2.rhea && ix2.rhea.of[acc] || []).forEach(function(n) {
+          if (!side(n, ix2)) s[groupKey(n, ix2)] = 1;
+        });
+        return memo[acc] = s;
+      }
+      function plan2(items2, procs, ix2, off2) {
+        ix2 = ix2 || {};
+        off2 = off2 || {};
+        var out = {}, keys = {}, item = {}, node = {}, memo = {};
+        items2.forEach(function(it) {
+          keys[it.id] = (it.keys || []).slice();
+          item[it.id] = it;
+          (it.nodes || [it.id]).forEach(function(n) {
+            node[n] = it.id;
+          });
+        });
+        function write2(it, r, tier) {
+          if (off2[tier]) return false;
+          if (!r || !r.is.length && !r.encodedBy.length && !r.property.length) return false;
+          out[it.id] = { is: r.is, encodedBy: r.encodedBy, property: r.property, tier };
+          keys[it.id] = keys[it.id].concat(r.is, r.encodedBy);
+          return true;
+        }
+        var open = items2.filter(function(it) {
+          return NAME_KINDS[it.kind] && M.shown(it.label) && !M.holds(it.kind, it.keys);
+        });
+        var pending = [];
+        open.forEach(function(it) {
+          var lr = learned(it, ix2);
+          if (lr === FAMILY || write2(it, lr, "learned")) return;
+          if (it.kind === "protein" || it.kind === "gene") {
+            if (family(it.label, ix2)) return;
+            var p = previousOne(it.label, ix2);
+            if (p) {
+              write2(it, M.rowKeys(it.kind, p), "previous");
+              return;
+            }
+            var gc = geneCands(it.label, ix2);
+            if (gc.length && !sameFamily(gc)) pending.push({ it, genes: gc });
+          } else if (it.kind === "molecule") {
+            var cc = chemCands(it.label, ix2), named = cc.filter(function(c) {
+              return c.byName;
+            });
+            if (named.length === 1 && cc.length === 1) {
+              if (named[0].neutral && !named[0].open) write2(it, { is: ["chebi:CHEBI:" + named[0].neutral], encodedBy: [], property: [] }, "charged");
+              return;
+            }
+            if (cc.length) pending.push({ it, chems: cc });
+          }
+        });
+        var P = (procs || []).map(function(p) {
+          var f = function(L) {
+            var o = [];
+            (L || []).forEach(function(n) {
+              var i = node[n];
+              if (i != null && o.indexOf(i) < 0) o.push(i);
+            });
+            return o;
+          };
+          return { parts: f(p.ins).concat(f(p.outs)), cats: f(p.cats) };
+        });
+        for (var pass = 0; pass < 5 && pending.length; pass++) {
+          var now = [];
+          pending.forEach(function(q) {
+            var it = q.it, ok = [], any = false;
+            if (q.genes) {
+              var near2 = {};
+              P.forEach(function(p) {
+                if (p.cats.indexOf(it.id) >= 0) p.parts.forEach(function(i) {
+                  chemsOf(keys[i], ix2).forEach(function(g) {
+                    near2[g] = 1;
+                  });
+                });
+              });
+              q.genes.forEach(function(r) {
+                var has = r.uniprot.some(function(u) {
+                  var s = rheaGroups(u, ix2, memo);
+                  return Object.keys(near2).some(function(g) {
+                    return s[g];
+                  });
+                });
+                if (has) ok.push(r);
+              });
+              if (ok.length === 1) now.push([it, M.rowKeys(it.kind, ok[0])]);
+            } else {
+              var cat = {};
+              P.forEach(function(p) {
+                if (p.parts.indexOf(it.id) >= 0) p.cats.forEach(function(i) {
+                  accsOf(keys[i], ix2).forEach(function(a) {
+                    cat[a] = 1;
+                  });
+                });
+              });
+              q.chems.forEach(function(c) {
+                if (side(c.key, ix2)) return;
+                if (Object.keys(cat).some(function(a) {
+                  return rheaGroups(a, ix2, memo)[c.key];
+                })) ok.push(c);
+              });
+              if (ok.length === 1 && ok[0].neutral && !ok[0].open) now.push([it, { is: ["chebi:CHEBI:" + ok[0].neutral], encodedBy: [], property: [] }]);
+            }
+          });
+          if (!now.length) break;
+          now.forEach(function(w) {
+            write2(w[0], w[1], "reaction");
+          });
+          pending = pending.filter(function(q) {
+            return !out[q.it.id];
+          });
+        }
+        items2.forEach(function(it) {
+          if (it.kind !== "complex" || M.holds("complex", keys[it.id])) return;
+          var r = M.complex((it.members || []).map(function(m) {
+            return keys[m] || [];
+          }), ix2, keys[it.id]);
+          if (r) write2(it, r, "complex");
+        });
+        return out;
+      }
+      var OFF2 = {};
+      function planAll(items2, procs, ix2, off2) {
+        var out = {}, got = {};
+        items2.forEach(function(it) {
+          got[it.id] = (it.keys || []).slice();
+          if (it.kind === "complex") return;
+          var r = M.exact(it.kind, it.label, ix2, it.keys);
+          if (!r || !r.is.length && !r.encodedBy.length && !r.property.length) return;
+          got[it.id] = got[it.id].concat(r.is, r.encodedBy);
+          out[it.id] = { is: r.is, encodedBy: r.encodedBy, property: r.property, tier: "exact" };
+        });
+        items2.forEach(function(it) {
+          if (it.kind !== "complex") return;
+          var r = M.complex((it.members || []).map(function(m) {
+            return got[m] || [];
+          }), ix2, it.keys);
+          if (r) {
+            out[it.id] = { is: r.is, encodedBy: [], property: [], tier: "complex1" };
+            got[it.id] = got[it.id].concat(r.is);
+          }
+        });
+        var two2 = plan2(items2.map(function(it) {
+          return Object.assign({}, it, { keys: got[it.id] });
+        }), procs, ix2, off2 === void 0 ? OFF2 : off2);
+        Object.keys(two2).forEach(function(id) {
+          out[id] = two2[id];
+        });
+        return out;
+      }
+      module.exports = { plan2, planAll, OFF: OFF2, identity, family, previousOne, chemCands, geneCands };
     }
   });
 
@@ -3737,17 +4156,17 @@
     }
     if (sbK.bad) return sbK.kind;
     if (how === "follow") {
-      var M2, f = src();
-      if (folMemo && folMemo[0] === f && folMemo[1] === shared.text) M2 = {};
+      var M, f = src();
+      if (folMemo && folMemo[0] === f && folMemo[1] === shared.text) M = {};
       else {
         try {
-          M2 = sbJs.follow(f, shared.text);
+          M = sbJs.follow(f, shared.text);
         } catch (e) {
-          M2 = {};
+          M = {};
         }
       }
-      if (Object.keys(M2).length) {
-        setText(sbJs.setPropsAll(shared.text, M2));
+      if (Object.keys(M).length) {
+        setText(sbJs.setPropsAll(shared.text, M));
         sbRead();
         if (sbK.bad) return sbK.kind;
       }
@@ -4338,7 +4757,7 @@
       } },
       refs: { of: sbRefsOf, set: sbRefsSet },
       // a process's references (Properties, References)
-      ids: { of: sbIdsOf, set: sbIdsSet, items: sbAnnItems, writeAll: sbAnnWrite },
+      ids: { of: sbIdsOf, set: sbIdsSet, items: sbAnnItems, procs: sbAnnProcs, writeAll: sbAnnWrite },
       // an entity's or a compartment's identifiers (Properties, Identifiers)
       line: {
         colour: sbLineColour,
@@ -4894,6 +5313,34 @@
       };
     });
   }
+  function sbAnnProcs() {
+    var base2 = shared.sb && shared.sb.base && isSb(shared.sb.base) ? sbNow() : null, D;
+    if (!base2 || typeof DOMParser === "undefined") return [];
+    try {
+      D = new DOMParser().parseFromString(base2, "application/xml");
+    } catch (e) {
+      return [];
+    }
+    var own2 = {}, P = {}, out = [], PROC = /^(process|omitted process|uncertain process|association|dissociation)$/, CAT = /^(catalysis|modulation|stimulation|necessary stimulation)$/;
+    Array.prototype.forEach.call(D.getElementsByTagNameNS("*", "glyph"), function(g) {
+      var id = g.getAttribute("id");
+      if (!PROC.test(g.getAttribute("class") || "")) return;
+      own2[id] = id;
+      Array.prototype.forEach.call(g.childNodes, function(c) {
+        if (c.localName === "port" && c.getAttribute("id")) own2[c.getAttribute("id")] = id;
+      });
+    });
+    var at2 = function(id) {
+      return P[id] || (P[id] = out[out.push({ ins: [], outs: [], cats: [] }) - 1]);
+    };
+    Array.prototype.forEach.call(D.getElementsByTagNameNS("*", "arc"), function(a) {
+      var c = a.getAttribute("class") || "", s = a.getAttribute("source"), t = a.getAttribute("target");
+      if (c === "consumption" && own2[t]) at2(own2[t]).ins.push(s);
+      else if (c === "production" && own2[s]) at2(own2[s]).outs.push(t);
+      else if (CAT.test(c) && own2[t]) at2(own2[t]).cats.push(s);
+    });
+    return out;
+  }
   function sbAnnWrite(list3) {
     var t2 = shared.text;
     list3.forEach(function(w) {
@@ -5021,13 +5468,13 @@
         var o = boxOf(k);
         return { id: n.id, box: [+fmt(o[0] + o[2] / 2 - b[2] / 2), +fmt(o[1] + o[3] / 2 - b[3] / 2), b[2], b[3]], ant, letters: lt };
       }).filter(Boolean);
-      var bw = sbJs.lookOf(realizerOf(nodes2[i].el)).width, M2 = {};
+      var bw = sbJs.lookOf(realizerOf(nodes2[i].el)).width, M = {};
       items2.forEach(function(it) {
-        M2[it.id] = { width: bw };
+        M[it.id] = { width: bw };
       });
       keepSel(function() {
         return fitHubs(items2, function(t) {
-          return sbJs.restyleAll(t, M2);
+          return sbJs.restyleAll(t, M);
         });
       });
     });
@@ -5069,16 +5516,16 @@
     }, sq: sbSquares });
   }
   function sbOriginal(r) {
-    var now = sbJs.colours(shared.text), M2 = {}, added = 0;
+    var now = sbJs.colours(shared.text), M = {}, added = 0;
     Object.keys(now.node).forEach(function(id) {
       var o = r.node && r.node[id], a = now.node[id];
       if (!o) added++;
-      else if (o.fill !== a.fill || o.line !== a.line) M2[id] = { fill: o.fill, line: o.line };
+      else if (o.fill !== a.fill || o.line !== a.line) M[id] = { fill: o.fill, line: o.line };
     });
     Object.keys(now.edge).forEach(function(id) {
       if (!r.edge || !(id in r.edge)) added++;
     });
-    var t2 = sbJs.restyleAll(shared.text, M2, null, function(id) {
+    var t2 = sbJs.restyleAll(shared.text, M, null, function(id) {
       return r.edge && id in r.edge && r.edge[id] !== now.edge[id] ? r.edge[id] : void 0;
     });
     commit(t2, { name: "colours from a file", sel: [], quiet: true });
@@ -5136,11 +5583,11 @@
   }
   function sbRecolour(mode) {
     if (mode === "file" || !palOn()) return false;
-    var M2 = {};
+    var M = {};
     sbPlan(mode, true).forEach(function(q) {
-      M2[nodes2[q[0]].id] = q[1];
+      M[nodes2[q[0]].id] = q[1];
     });
-    var lh = [], t2 = sbJs.restyleAll(shared.text, M2, null, mode === "custom" ? null : function() {
+    var lh = [], t2 = sbJs.restyleAll(shared.text, M, null, mode === "custom" ? null : function() {
       return mode === "confetti" ? confettiLine(lh).toUpperCase() : null;
     });
     return commit(t2, { name: "colours", sel: [], quiet: true });
@@ -5348,14 +5795,14 @@
       Object.keys(I).forEach(function(h) {
         r.text = sbJs.setImage(r.text, I[h], h);
       });
-      var M2 = {}, L = {};
+      var M = {}, L = {};
       Object.keys(c.look).forEach(function(k) {
-        if (r.ids[k] != null) M2[r.ids[k]] = c.look[k];
+        if (r.ids[k] != null) M[r.ids[k]] = c.look[k];
       });
       Object.keys(c.line).forEach(function(k) {
         if (r.ids[k] != null) L[r.ids[k]] = c.line[k];
       });
-      g = sbJs.restyleAll(sbJs.graphml(r.text, shared.text), M2, null, L);
+      g = sbJs.restyleAll(sbJs.graphml(r.text, shared.text), M, null, L);
       Object.keys(c.width).forEach(function(k) {
         if (r.ids[k] != null) g = sbJs.rewidth(g, r.ids[k], c.width[k]);
       });
@@ -6676,8 +7123,9 @@
 
   // editor/src/annotate.js
   var import_tables = __toESM(require_tables());
-  var import_match = __toESM(require_match());
+  var import_layer2 = __toESM(require_layer2());
   var ix;
+  var learnedText;
   var loading;
   function base() {
     return String(V && V.renderers || "/renderers/").replace(/renderers\/?$/, "annotation/");
@@ -6704,6 +7152,8 @@
         names.forEach(function(n, j) {
           by[n] = texts[j];
         });
+        learnedText = by.learned || "";
+        delete by.learned;
         ix = import_tables.default.index(by);
         return ix;
       });
@@ -6719,34 +7169,26 @@
     };
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
   }
-  function plan(items2, I) {
-    var out = [], got = {}, day = today();
-    function put2(it, r) {
-      var all = r.is.concat(r.encodedBy, r.property);
-      if (!all.length) return;
-      out.push({ id: it.id, is: r.is, encodedBy: r.encodedBy, property: r.property, note: all.join(" ") + " (" + day + ")" });
-    }
+  function plan(items2, procs, I) {
+    var day = today(), pairs = [];
     items2.forEach(function(it) {
-      got[it.id] = it.keys || [];
-      if (it.kind === "complex") return;
-      var r = import_match.default.exact(it.kind, it.label, I, it.keys);
-      if (!r) return;
-      got[it.id] = got[it.id].concat(r.is);
-      put2(it, r);
+      var k = it.label && import_layer2.default.identity(it.kind, it.keys, I);
+      if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: "" });
     });
+    var J = Object.assign({}, I, { learned: import_tables.default.index({ learned: learnedText || "" }, pairs).learned });
+    var W = import_layer2.default.planAll(items2, procs || [], J), out = [];
     items2.forEach(function(it) {
-      if (it.kind !== "complex") return;
-      var r = import_match.default.complex((it.members || []).map(function(m) {
-        return got[m] || [];
-      }), I, it.keys);
-      if (r) put2(it, r);
+      var r = W[it.id];
+      if (!r) return;
+      var all = r.is.concat(r.encodedBy, r.property);
+      if (all.length) out.push({ id: it.id, is: r.is, encodedBy: r.encodedBy, property: r.property, note: all.join(" ") + " (" + day + ")" });
     });
     return out;
   }
   function annotate(fmt2, ids, warn2) {
     if (!fmt2 || !fmt2.ids || !fmt2.ids.items) return Promise.resolve(false);
     return tables().then(function(I) {
-      var list3 = plan(fmt2.ids.items(ids || null) || [], I);
+      var list3 = plan(fmt2.ids.items(ids || null) || [], fmt2.ids.procs ? fmt2.ids.procs() : [], I);
       return list3.length ? fmt2.ids.writeAll(list3) : false;
     }, function() {
       if (warn2) warn2("Annotate needs its name tables; not reached.");
@@ -7545,16 +7987,16 @@
     return cdClsMemo;
   }
   function cdClsOf(id) {
-    var M2 = cdMemo2();
-    if (!(id in M2.cls)) {
+    var M = cdMemo2();
+    if (!(id in M.cls)) {
       try {
-        var A = cdMk.aliasInfo(M2.t, id);
-        M2.cls[id] = A.cls && [A.cls, A.homodimer || 1, A.port || A.cls];
+        var A = cdMk.aliasInfo(M.t, id);
+        M.cls[id] = A.cls && [A.cls, A.homodimer || 1, A.port || A.cls];
       } catch (e) {
-        M2.cls[id] = null;
+        M.cls[id] = null;
       }
     }
-    return M2.cls[id];
+    return M.cls[id];
   }
   function cdPort(i, P, how) {
     var b = bx(i), C = [b[0] + b[2] / 2, b[1] + b[3] / 2], best = null, bd = Infinity, all = [];
@@ -7601,15 +8043,15 @@
     return m ? { no: m } : h;
   }
   function cdAbout(rid2) {
-    var M2 = cdMemo2();
-    if (!(rid2 in M2.about)) {
+    var M = cdMemo2();
+    if (!(rid2 in M.about)) {
       try {
-        M2.about[rid2] = cdMk.about(M2.t, rid2);
+        M.about[rid2] = cdMk.about(M.t, rid2);
       } catch (e) {
-        M2.about[rid2] = null;
+        M.about[rid2] = null;
       }
     }
-    return M2.about[rid2];
+    return M.about[rid2];
   }
   function cdGateOf(i) {
     var m = nodes2[i].id.match(/^(.*)\|g(\d*)$/), A = m && cdAbout(m[1]);
@@ -9369,6 +9811,11 @@
         return false;
       });
     }) : all;
+    var nodesOf = {};
+    all.forEach(function(id) {
+      var A = inf(id);
+      (nodesOf[A.id] || (nodesOf[A.id] = [])).push(id);
+    });
     want.forEach(function(id) {
       var A = inf(id), kind = A.cls === "COMPLEX" ? "complex" : CD_ID_KIND[A.cls || "COMPARTMENT"];
       if (!kind || seen2[A.id]) return;
@@ -9388,9 +9835,29 @@
         }).filter(Boolean),
         members: kind === "complex" ? all.filter(function(m) {
           return inf(m).complex === id;
-        }) : []
+        }) : [],
+        nodes: nodesOf[A.id] || [id]
       });
     });
+    return out;
+  }
+  function cdAnnProcs() {
+    var t = shared.cd.now, out = [], re = /<reaction\b[^>]*\sid="([^"]+)"/g, m;
+    while (m = re.exec(t)) {
+      var R;
+      try {
+        R = cdMk.about(t, m[1]);
+      } catch (e) {
+        continue;
+      }
+      var cats = [];
+      R.mods.forEach(function(ty, i) {
+        if (/CATALYSIS|MODULATION|TRIGGER/.test(ty || "")) String(R.modAliases[i] || "").split(",").forEach(function(a) {
+          if (a) cats.push(a);
+        });
+      });
+      out.push({ ins: R.br.concat(R.rl), outs: R.bp.concat(R.pl), cats });
+    }
     return out;
   }
   function cdAnnWrite(list3) {
@@ -9431,7 +9898,7 @@
       }, own: cdFtClip, ownDel: cdFtDelete },
       // copy and paste (create.js, notes/copy-paste.md)
       refs: { of: cdRefsOf, set: cdRefsSet },
-      ids: { of: cdIdsOf, set: cdIdsSet, items: cdAnnItems, writeAll: cdAnnWrite },
+      ids: { of: cdIdsOf, set: cdIdsSet, items: cdAnnItems, procs: cdAnnProcs, writeAll: cdAnnWrite },
       rx: {
         of: cdRxOf,
         set: cdReversible,
@@ -9526,9 +9993,9 @@
           }
           cdLook = [id, shared.cd.now, L];
         }
-        var L2 = cdLook[2] && Object.assign({}, cdLook[2]);
-        if (L2 && L2.pic) L2.pic = { name: L2.pic.name, src: cdPicUrl(L2.pic.name) };
-        return L2;
+        var L22 = cdLook[2] && Object.assign({}, cdLook[2]);
+        if (L22 && L22.pic) L22.pic = { name: L22.pic.name, src: cdPicUrl(L22.pic.name) };
+        return L22;
       },
       set: function(k, v, is) {
         var ids = is.map(function(i) {
@@ -10957,9 +11424,9 @@
     e.preventDefault();
     e.stopImmediatePropagation();
     if (Math.abs(along3) < 0.3) return;
-    var c0 = slideRun ? slideRun.c : G0.c0, w = along3 > 0 ? 1 : -1, s0 = (c0[0] - G0.A[0]) * G0.u[0] + (c0[1] - G0.A[1]) * G0.u[1], M2 = G0.L / 2;
+    var c0 = slideRun ? slideRun.c : G0.c0, w = along3 > 0 ? 1 : -1, s0 = (c0[0] - G0.A[0]) * G0.u[0] + (c0[1] - G0.A[1]) * G0.u[1], M = G0.L / 2;
     var s = s0 + w * (e.shiftKey ? 10 : 1);
-    if (Math.abs(s - M2) < SLIDE_MID) s = w * (s0 - M2) >= -0.5 ? M2 + w * SLIDE_MID : M2;
+    if (Math.abs(s - M) < SLIDE_MID) s = w * (s0 - M) >= -0.5 ? M + w * SLIDE_MID : M;
     s = Math.max(SLIDE_END, Math.min(G0.L - SLIDE_END, s));
     if (w * (s - s0) < 0.01) return;
     if (!slideRun) slideRun = { G0, text: shared.text, ids: shared.selE.map(function(k) {
@@ -22207,12 +22674,12 @@
     if (!recolour(v)) V.lsDid(was, palAgain);
   }
   function mapCols(ids, is) {
-    var id = palId(), b = shared.F.beside(), M2 = choiceMemo;
-    if (M2.id === id && M2.t === shared.text && M2.b === b) return M2.v;
+    var id = palId(), b = shared.F.beside(), M = choiceMemo;
+    if (M.id === id && M.t === shared.text && M.b === b) return M.v;
     var key = b == null ? shared.text.replace(GEO, "") : null;
-    if (M2.id === id && b == null && M2.key === key) {
-      M2.t = shared.text;
-      return M2.v;
+    if (M.id === id && b == null && M.key === key) {
+      M.t = shared.text;
+      return M.v;
     }
     var k = mapChoice("cols", ids), v = k === "custom" || k && is(k) !== false ? k : null;
     if (!v) ids.some(function(m) {
@@ -25536,13 +26003,13 @@
         ids.push(freeId("arc_"));
         t2 = sbJs.connect(t2, ids[0], ia, ib, how.cls, o);
       } else {
-        var A = bx(a), B = bx(b), M2 = [(A[0] + A[2] / 2 + B[0] + B[2] / 2) / 2, (A[1] + A[3] / 2 + B[1] + B[3] / 2) / 2], D = defOf("process");
-        var X = M2[0] - D.w / 2, Y2 = M2[1] - D.h / 2;
+        var A = bx(a), B = bx(b), M = [(A[0] + A[2] / 2 + B[0] + B[2] / 2) / 2, (A[1] + A[3] / 2 + B[1] + B[3] / 2) / 2], D = defOf("process");
+        var X = M[0] - D.w / 2, Y2 = M[1] - D.h / 2;
         if (gridSet.snap) {
           X += toGrid(X + D.w / 2, gridSet.step);
           Y2 += toGrid(Y2 + D.h / 2, gridSet.step);
         }
-        var c = innermost(M2, function(n) {
+        var c = innermost(M, function(n) {
           return n.comp;
         }), pid = freeId("glyph_");
         t2 = sbJs.add(t2, { id: pid, cls: "process", label: "", box: [+fmt(X), +fmt(Y2), D.w, D.h], parent: c >= 0 ? nodes2[c].id : null });
@@ -30615,14 +31082,14 @@
   var hmOf;
   function hm() {
     if (hmOf && hmOf.nodes === nodes2 && hmOf.cd === shared.F.engineCd) return hmOf.H;
-    var M2 = { nodes: nodes2, box: boxOf, ext: extOf2, cd: shared.F.engineCd, get pad() {
+    var M = { nodes: nodes2, box: boxOf, ext: extOf2, cd: shared.F.engineCd, get pad() {
       return pads().comp;
     }, get cx() {
       return pads().cx;
     }, get room() {
       return window.layout && window.layout.room;
     } };
-    hmOf = { nodes: nodes2, cd: M2.cd, H: import_holding.default.make(M2) };
+    hmOf = { nodes: nodes2, cd: M.cd, H: import_holding.default.make(M) };
     return hmOf.H;
   }
   function grown(ks, B, B0, moving2, away2) {
@@ -34042,9 +34509,9 @@
     });
     if (drag && drag.marks) drag.marks.forEach(function(g) {
       var X0 = sx(g[0][0]), Y0 = sy(g[0][1]), X12 = sx(g[1][0]), Y12 = sy(g[1][1]), t = Math.max(3 * V.z, 3);
-      var u = X12 - X0, v = Y12 - Y0, L2 = Math.hypot(u, v) || 1;
-      u *= t / L2;
-      v *= t / L2;
+      var u = X12 - X0, v = Y12 - Y0, L3 = Math.hypot(u, v) || 1;
+      u *= t / L3;
+      v *= t / L3;
       var head = function(X, Y2, s) {
         return "M" + f1(X + s * u - v) + " " + f1(Y2 + s * v + u) + "L" + f1(X) + " " + f1(Y2) + "L" + f1(X + s * u + v) + " " + f1(Y2 + s * v - u);
       };
@@ -36219,20 +36686,20 @@
           }
         });
       }
-      var M2 = Object.keys(to).map(Number);
-      if (bad || part.length > 8 || !M2.length || M2.length > 2 || !part.every(function(n2) {
+      var M = Object.keys(to).map(Number);
+      if (bad || part.length > 8 || !M.length || M.length > 2 || !part.every(function(n2) {
         return placeable(n2) && !nodes2[n2].kids.length;
       })) return;
-      if (M2.length === 2 && (part.length > 1 || isProc(part[0]))) return;
+      if (M.length === 2 && (part.length > 1 || isProc(part[0]))) return;
       var near2 = part.every(function(n2) {
         var q = centre(n2);
-        return M2.every(function(m) {
+        return M.every(function(m) {
           var p0 = centre(m);
           return Math.hypot(q[0] - p0[0], q[1] - p0[1]) <= 2 * O[2];
         });
       });
       if (near2) part.forEach(function(n2) {
-        out.push({ n: n2, m: M2 });
+        out.push({ n: n2, m: M });
       });
     });
     return out;
@@ -36250,18 +36717,18 @@
       var t = turn2 && turn2[m] || 0, x = p[0] - p0[0], y = p[1] - p0[1], co = Math.cos(t), si = Math.sin(t);
       return [c1[0] + x * co - y * si, c1[1] + x * si + y * co];
     };
-    var with1 = function(M2, p) {
+    var with1 = function(M, p) {
       var s = [0, 0];
-      M2.forEach(function(m) {
+      M.forEach(function(m) {
         var q = go(m, p);
-        s[0] += q[0] / M2.length;
-        s[1] += q[1] / M2.length;
+        s[0] += q[0] / M.length;
+        s[1] += q[1] / M.length;
       });
       return s;
     };
     (R || riderList(ms, O)).forEach(function(r) {
-      var n = r.n, M2 = [].concat(r.m), q = centre(n), q1 = with1(M2, q);
-      if (Math.abs(q1[0] - q[0]) + Math.abs(q1[1] - q[1]) < 1e-6 && !M2.some(function(m) {
+      var n = r.n, M = [].concat(r.m), q = centre(n), q1 = with1(M, q);
+      if (Math.abs(q1[0] - q[0]) + Math.abs(q1[1] - q[1]) < 1e-6 && !M.some(function(m) {
         return turn2 && turn2[m];
       })) return;
       var b = boxOf(n);
@@ -36270,7 +36737,7 @@
       });
       if (!noPts) edges2.forEach(function(e) {
         if (e.s === n || e.t === n) e.pts.forEach(function(p) {
-          var z = with1(M2, [num(points[p], "x"), num(points[p], "y")]);
+          var z = with1(M, [num(points[p], "x"), num(points[p], "y")]);
           pts[p] = [fmt(z[0]), fmt(z[1])];
         });
       });
@@ -36767,14 +37234,14 @@
     return null;
   }
   function gapsIn(order, A, sg, fix, round) {
-    var n = order.length, M2 = [];
+    var n = order.length, M = [];
     A = A.slice();
     order.forEach(function(i, j) {
-      if (!isProc(i) || fix[j]) M2.push(j);
+      if (!isProc(i) || fix[j]) M.push(j);
     });
-    if (!M2.length) return null;
-    for (var q = 0; q < M2.length; q++) {
-      var j0 = M2[q], j1 = M2[(q + 1) % M2.length], g = M2.length === 1 ? 2 * Math.PI : wrapUp(sg * (A[j1] - A[j0])), run = [];
+    if (!M.length) return null;
+    for (var q = 0; q < M.length; q++) {
+      var j0 = M[q], j1 = M[(q + 1) % M.length], g = M.length === 1 ? 2 * Math.PI : wrapUp(sg * (A[j1] - A[j0])), run = [];
       for (var k = (j0 + 1) % n; k !== j1; k = (k + 1) % n) run.push(k);
       if (!run.length) continue;
       if (round) continue;
@@ -37722,24 +38189,24 @@
       return !rs[r] || P[r] && off(C, P[r]) <= Math.max(TOL, 1);
     });
   }
-  function portsOn(i, M2, a, ids) {
-    var o = {}, p0 = centre(i), p = spot2(M2, i, a);
-    procEnds(i, a, M2, ids).forEach(function(q) {
+  function portsOn(i, M, a, ids) {
+    var o = {}, p0 = centre(i), p = spot2(M, i, a);
+    procEnds(i, a, M, ids).forEach(function(q) {
       var r = hubEnd(q.k, q.end);
       if ((r === "in" || r === "out") && !o[r]) {
         var w = [p0[0] + q.to[0], p0[1] + q.to[1]];
-        o[r] = off(M2, w) < 0.01 ? w : [p[0] + q.to[0], p[1] + q.to[1]];
+        o[r] = off(M, w) < 0.01 ? w : [p[0] + q.to[0], p[1] + q.to[1]];
       }
     });
     return o;
   }
-  function crossAt(x, M2, a, mainK) {
+  function crossAt(x, M, a, mainK) {
     var i = idx()[x.id];
     if (i == null) return null;
-    if (!M2) return x.role ? portsNow(i)[x.role] || centre(i) : centre(i);
-    if (!x.role) return spot2(M2, i, a);
+    if (!M) return x.role ? portsNow(i)[x.role] || centre(i) : centre(i);
+    if (!x.role) return spot2(M, i, a);
     var L = list2(), c = L[mainK], ids = c ? lines(memberIdx(c), circleOf(c), c) : [];
-    return portsOn(i, M2, a, ids)[x.role] || spot2(M2, i, a);
+    return portsOn(i, M, a, ids)[x.role] || spot2(M, i, a);
   }
   function keepJoint(k, L, C, moved) {
     var m = mainOf(k, L), c = L[k], X = m < 0 ? [] : crossOf(k, L);
@@ -37834,14 +38301,14 @@
     best = (x02 + x1) / 2;
     return [m[0] + best * n[0], m[1] + best * n[1], Math.hypot(h, best)];
   }
-  function refitAt(c, X, id, M2, a, k, fl) {
+  function refitAt(c, X, id, M, a, k, fl) {
     if (X.length !== 2 || !X.some(function(x) {
       return x.id === id;
     })) return null;
     var P = {}, N = {};
     X.forEach(function(x) {
       P[x.key] = crossAt(x);
-      N[x.key] = x.id === id ? crossAt(x, M2, a, k) : P[x.key];
+      N[x.key] = x.id === id ? crossAt(x, M, a, k) : P[x.key];
     });
     if (X.some(function(x) {
       return !P[x.key] || !N[x.key];
@@ -38612,9 +39079,9 @@
     }), moves: function() {
       return off2 > 0;
     }, place: function() {
-      var ix2 = idx(), L2 = list2(), nb2 = {};
+      var ix2 = idx(), L22 = list2(), nb2 = {};
       got.forEach(function(g) {
-        var i = ix2[g.id], c = L2[g.k];
+        var i = ix2[g.id], c = L22[g.k];
         if (i == null || !c) return;
         var b = boxOf(i), q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]);
         if (!q) return;
@@ -39156,7 +39623,7 @@
     var p0 = centre(R.i), p1 = [p0[0] + s[0], p0[1] + s[1]];
     shared.ringAs = {};
     depMemo.ds.forEach(function(D) {
-      var c = L[D.k], M2 = circleOf(L[jslide.k]), F = refitAt(c, D.X, jslide.id, M2, angleOf(M2, p1), jslide.k, D.fl), nb = {}, ix2 = idx();
+      var c = L[D.k], M = circleOf(L[jslide.k]), F = refitAt(c, D.X, jslide.id, M, angleOf(M, p1), jslide.k, D.fl), nb = {}, ix2 = idx();
       if (F) {
         D.ms.forEach(function(j) {
           var b = boxOf(j), q = spot2(F.C, j, F.At[nodes2[j].id]);
@@ -39698,11 +40165,11 @@
         if (isProc(i)) levelEnds([i], circleOf(c0));
         if (ids.length) plainLines(ids);
         gone.forEach(unmake);
-        var L2 = L.filter(function(c) {
+        var L22 = L.filter(function(c) {
           return gone.indexOf(c) < 0;
         });
         if (c0.m.length) settle3(c0, circleOf(c0), circleOf(c0));
-        save2(L2);
+        save2(L22);
       } finally {
         busy--;
       }

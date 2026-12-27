@@ -5,7 +5,8 @@
 //   exact(kind, label, ix, have) -> { is: [keys], encodedBy: [keys], property: [keys] } | null
 //     only an exact hit of exactly one row: an approved HGNC symbol (protein, gene), a ChEBI name (molecule), a GO
 //     name, else one term's exact synonym (compartment, phenotype); have: the keys the item already holds under any
-//     qualifier, one of its kind's databases among them leaves it as it is (null)
+//     qualifier, one of its kind's databases among them leaves it as it is (null); a ChEBI entry open (a class, or one
+//     with a more defined form: leucine, of L-leucine) is written nowhere (null), the name not saying which form
 //   complex(members, ix, have) -> { is: ['complexportal:CPX-n'] } | null
 //     members: each drawn member's keys; every member identified by one UniProt accession or one ChEBI id, and exactly
 //     one human complex whose participants are those, each once
@@ -140,21 +141,32 @@ var HAVE = { protein: ['uniprot', 'hgnc', 'hgnc.symbol', 'ncbigene', 'entrez.gen
 function holds(kind, have) { return (have || []).some(function (k) { return HAVE[kind].indexOf(String(k).split(':')[0].toLowerCase()) >= 0; }); }
 function pre(db, list) { return (list || []).map(function (v) { return db + ':' + v; }); }
 
+// what one HGNC row writes on a protein (UniProt under is when HGNC links one accession, the gene under isEncodedBy, EC
+// under hasProperty) or on a gene or RNA (the gene under is)
+function rowKeys(kind, r) {
+  var gene = ['hgnc:' + r.id, 'hgnc.symbol:' + r.symbol].concat(pre('ncbigene', r.ncbigene), pre('ensembl', r.ensembl));
+  if (kind === 'gene') return { is: gene, encodedBy: [], property: [] };
+  return { is: r.uniprot.length === 1 ? ['uniprot:' + r.uniprot[0]] : [], encodedBy: gene.concat(pre('refseq', r.refseq)), property: pre('ec-code', r.ec) };
+}
+// the ChEBI entry an exact name finds when the first layer leaves it for being open, else null
+function openOf(kind, label, ix) {
+  if (kind !== 'molecule' || !ix || !ix.chebi || !shown(label)) return null;
+  var rows = look(ix.chebi.name, label);
+  return rows.length === 1 && rows[0].open && rows[0].open.length ? rows[0] : null;
+}
 function exact(kind, label, ix, have) {
   ix = ix || {};
   if (!HAVE[kind] || kind === 'complex' || holds(kind, have) || !shown(label)) return null;
   if (kind === 'protein' || kind === 'gene') {
     var hit = ix.hgnc ? look(ix.hgnc.symbol, label) : [];
     if (hit.length !== 1) return null;
-    var r = hit[0], gene = ['hgnc:' + r.id, 'hgnc.symbol:' + r.symbol].concat(pre('ncbigene', r.ncbigene), pre('ensembl', r.ensembl));
-    if (kind === 'gene') return { is: gene, encodedBy: [], property: [] };
-    return { is: r.uniprot.length === 1 ? ['uniprot:' + r.uniprot[0]] : [], encodedBy: gene.concat(pre('refseq', r.refseq)), property: pre('ec-code', r.ec) };
+    return rowKeys(kind, hit[0]);
   }
   var N = kind === 'molecule' ? ix.chebi : kind === 'compartment' ? ix.goCc : ix.goBp;
   if (!N) return null;
   var rows = look(N.name, label);
   if (!rows.length && kind !== 'molecule') rows = look(N.synonym, label);
-  if (rows.length !== 1) return null;
+  if (rows.length !== 1 || rows[0].open && rows[0].open.length) return null;
   return { is: [kind === 'molecule' ? chebiKey(rows[0]) : goKey(rows[0])], encodedBy: [], property: [] };
 }
 // a member's one identity: its UniProt accession or its ChEBI id, as Complex Portal names participants
@@ -171,4 +183,4 @@ function complex(members, ix, have) {
   return hit.length === 1 ? { is: ['complexportal:' + hit[0].id], encodedBy: [], property: [] } : null;
 }
 
-module.exports = { exact: exact, complex: complex, HAVE: HAVE, match: match, variants: variants, shown: shown, DBS: DBS, OUTCOMES: ['sure', 'renamed', 'doubtful', 'choice', 'nothing'] };
+module.exports = { exact: exact, openOf: openOf, complex: complex, rowKeys: rowKeys, holds: holds, look: look, chebiKey: chebiKey, goKey: goKey, HAVE: HAVE, match: match, variants: variants, shown: shown, DBS: DBS, OUTCOMES: ['sure', 'renamed', 'doubtful', 'choice', 'nothing'] };

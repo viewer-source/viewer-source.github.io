@@ -4,18 +4,18 @@
  "tables": {
   "hgnc": {
    "file": "hgnc.tsv",
-   "rows": 212,
-   "bytes": 14444,
+   "rows": 227,
+   "bytes": 15497,
    "source": "HGNC",
-   "date": "2026-12-27",
+   "date": "2026-12-18",
    "url": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
    "licence": "CC0 1.0",
    "credit": "HGNC Database, HUGO Gene Nomenclature Committee (HGNC), www.genenames.org"
   },
   "chebi": {
    "file": "chebi.tsv",
-   "rows": 8,
-   "bytes": 980,
+   "rows": 26,
+   "bytes": 3257,
    "source": "ChEBI",
    "date": "2026-12-27",
    "url": "https://ftp.ebi.ac.uk/pub/databases/chebi/flat_files/names.tsv.gz",
@@ -47,10 +47,49 @@
    "rows": 3,
    "bytes": 363,
    "source": "Complex Portal",
-   "date": "2026-12-27",
+   "date": "2026-10-17",
    "url": "https://ftp.ebi.ac.uk/pub/databases/intact/complex/current/complextab/9606.tsv",
    "licence": "CC BY 4.0",
    "credit": "Complex Portal, EMBL-EBI, www.ebi.ac.uk/complexportal"
+  },
+  "groups": {
+   "file": "groups.tsv",
+   "rows": 0,
+   "bytes": 242,
+   "source": "HGNC",
+   "date": "2026-12-18",
+   "url": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+   "licence": "CC0 1.0",
+   "credit": "HGNC Database, HUGO Gene Nomenclature Committee (HGNC), www.genenames.org"
+  },
+  "rhea": {
+   "file": "rhea.tsv",
+   "rows": 40,
+   "bytes": 1864,
+   "source": "UniProt and Rhea",
+   "date": "2026-12-27",
+   "url": "https://rest.uniprot.org/uniprotkb/stream?compressed=true&format=tsv&fields=accession,gene_primary,cc_catalytic_activity&query=organism_id:9606%20AND%20reviewed:true",
+   "licence": "CC BY 4.0",
+   "credit": "UniProt Consortium, www.uniprot.org; Rhea, www.rhea-db.org"
+  },
+  "chebi-groups": {
+   "file": "chebi-groups.tsv",
+   "rows": 87,
+   "bytes": 2462,
+   "source": "ChEBI",
+   "date": "2026-12-27",
+   "url": "https://ftp.ebi.ac.uk/pub/databases/chebi/flat_files/relation.tsv.gz",
+   "licence": "CC BY 4.0",
+   "credit": "ChEBI, Chemical Entities of Biological Interest, EMBL-EBI, www.ebi.ac.uk/chebi"
+  },
+  "side": {
+   "file": "side.tsv",
+   "rows": 35,
+   "bytes": 523,
+   "source": "Annotate",
+   "date": "2026-12-27",
+   "licence": "CC0 1.0",
+   "credit": "side metabolites, by ChEBI number"
   }
  }
 }

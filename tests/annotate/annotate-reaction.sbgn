@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sbgn xmlns="http://sbgn.org/libsbgn/0.3">
+  <map id="annotate_reaction" language="process description">
+    <glyph id="c1" class="compartment">
+      <label text="cytosol"/>
+      <bbox x="20" y="20" w="660" h="360"/>
+    </glyph>
+    <glyph id="r1" class="simple chemical" compartmentRef="c1">
+      <extension>
+        <annotation>
+          <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:bqbiol="http://biomodels.net/biology-qualifiers/">
+            <rdf:Description rdf:about="#r1">
+              <bqbiol:is>
+                <rdf:Bag>
+                  <rdf:li rdf:resource="http://identifiers.org/CHEBI:15843"/>
+                </rdf:Bag>
+              </bqbiol:is>
+            </rdf:Description>
+          </rdf:RDF>
+        </annotation>
+      </extension>
+      <label text="arachidonic acid"/>
+      <bbox x="60" y="160" w="110" h="30"/>
+    </glyph>
+    <glyph id="r2" class="simple chemical" compartmentRef="c1">
+      <extension>
+        <annotation>
+          <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:bqbiol="http://biomodels.net/biology-qualifiers/">
+            <rdf:Description rdf:about="#r2">
+              <bqbiol:is>
+                <rdf:Bag>
+                  <rdf:li rdf:resource="http://identifiers.org/CHEBI:15554"/>
+                </rdf:Bag>
+              </bqbiol:is>
+            </rdf:Description>
+          </rdf:RDF>
+        </annotation>
+      </extension>
+      <label text="PGH2"/>
+      <bbox x="480" y="160" w="80" h="30"/>
+    </glyph>
+    <glyph id="r3" class="macromolecule" compartmentRef="c1">
+      <label text="COX2"/>
+      <bbox x="280" y="40" w="80" h="40"/>
+    </glyph>
+    <glyph id="r4" class="simple chemical" compartmentRef="c1">
+      <label text="leucine"/>
+      <bbox x="280" y="300" w="80" h="30"/>
+    </glyph>
+    <glyph id="p1" class="process">
+      <bbox x="310" y="165" w="20" h="20"/>
+      <port id="p1.1" x="300" y="175"/>
+      <port id="p1.2" x="340" y="175"/>
+    </glyph>
+    <arc id="a1" class="consumption" source="r1" target="p1.1">
+      <start x="170" y="175"/>
+      <end x="300" y="175"/>
+    </arc>
+    <arc id="a2" class="production" source="p1.2" target="r2">
+      <start x="340" y="175"/>
+      <end x="480" y="175"/>
+    </arc>
+    <arc id="a3" class="catalysis" source="r3" target="p1">
+      <start x="320" y="80"/>
+      <end x="320" y="165"/>
+    </arc>
+  </map>
+</sbgn>

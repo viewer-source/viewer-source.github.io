@@ -9,7 +9,9 @@
 // Properties shows UniProt with its cross. Cmd or Ctrl+Z gives the file back byte for byte; the annotated file read back
 // (cd_make idsOf; the SBGN-ML's annotation) holds them. A node's right-click annotates that node alone. Offline (the
 // context's network cut after the first run): Annotate again writes the same. The requests: only the site's own
-// files, the tables only from annotation/, no request carries the map's text. No script error.
+// files, the tables only from annotation/, no request carries the map's text. No script error. Layer 2 on a second map
+// of each format (annotate-reaction.xml, written by make-cd-reaction.js, and .sbgn): COX2 by its reaction, leucine
+// nothing.
 //   node tests/annotate.js [base address] [--local]
 // --local: the editor bundled from editor/src/ and the converter's files of this folder routed into the page
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), zlib = require('zlib');
@@ -112,6 +114,23 @@ var CD = require('../renderers/converter/cd_make.js');
   ok('the notes line', (s1.match(/Annotated automatically: /g) || []).length === 9, (s1.match(/Annotated automatically: [^<]*/g) || []).join(' / '));
   await undo();
   ok('one undo step gives the file back byte for byte', (await now()) === s0);
+
+  // layer 2's reaction tier, both formats: COX2 (an alias of PTGS2 and MT-CO2) catalysing arachidonic acid to PGH2 is
+  // PTGS2 by its reaction; leucine (ChEBI's entry open: L- and D-leucine) nothing
+  await OM.byFile(page, base, path.join(T, 'annotate-reaction.xml'));
+  await edit();
+  r = await menu(await empty('ca1'), 'Annotate');
+  var u1 = await now();
+  ok('CellDesigner, layer 2: COX2 catalysing arachidonic acid to PGH2 is PTGS2', has(u1, 'sa3', ['is uniprot:P35354', 'isEncodedBy hgnc:9605']), JSON.stringify(r) + ' ' + JSON.stringify(ids(u1, 'sa3')));
+  ok('CellDesigner: leucine nothing (L- or D- not in the name)', ids(u1, 'sa4').length === 0, JSON.stringify(ids(u1, 'sa4')));
+  await undo();
+  await OM.byFile(page, base, path.join(T, 'annotate-reaction.sbgn'));
+  await edit();
+  r = await menu(await empty('c1'), 'Annotate');
+  var u2 = await now();
+  ok('SBGN-ML, layer 2: COX2 catalysing arachidonic acid to PGH2 is PTGS2', /uniprot:P35354/.test(gl(u2, 'r3')), JSON.stringify(r) + ' ' + gl(u2, 'r3').slice(0, 900));
+  ok('SBGN-ML: leucine nothing', !/bqbiol|Annotated/.test(gl(u2, 'r4')), gl(u2, 'r4').slice(0, 600));
+  await undo();
 
   var host = new URL(base).host, other = reqs.filter(function (q) { return !/^(data|blob):/.test(q.url) && new URL(q.url).host !== host; });
   ok('every request to the site itself', !other.length, JSON.stringify(other.map(function (q) { return q.url; }).slice(0, 8)));

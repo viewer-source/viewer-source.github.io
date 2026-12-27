@@ -5,10 +5,18 @@
 // fields by tabs, a list's items by "|":
 //   hgnc:  HGNC id (the number), approved symbol, aliases, previous symbols, UniProt accessions, NCBI Gene ids,
 //          Ensembl gene ids, RefSeq accessions, EC numbers
-//   chebi, go-cc, go-bp:  the identifier's number (ChEBI's, GO's seven digits), name, synonyms
+//   chebi, go-cc, go-bp:  the identifier's number (ChEBI's, GO's seven digits), name, synonyms; chebi a fourth field,
+//          the entry open: its more defined forms' numbers (L-leucine's of leucine), or "class"; the first layer writes
+//          no open entry
 //   complexes:  Complex Portal accession (CPX-1), recommended name, its participants (UniProt accessions and ChEBI ids,
 //               CHEBI:15422), each once, sorted
 //   learned:  a label as a map shows it, its kind, the identifiers its curator wrote, the maps that hold that pair
+//   groups:  an HGNC gene group's name (the family rule of layer 2)
+//   chebi-groups:  a chemical's charged forms joined (ChEBI's conjugate acid, conjugate base, tautomer): the neutral
+//                  entry's number (empty where none has charge 0), the group's numbers
+//   rhea:  a reviewed human UniProt accession, the ChEBI numbers of its catalysed Rhea reactions' participants, side
+//          metabolites left out
+//   side:  a side metabolite's ChEBI number, its name (never evidence for layer 2's reaction tiers)
 // Reads no network and names no page: the tables come in as text, from the site or from a test's folder.
 'use strict';
 
@@ -17,7 +25,7 @@ function head(h) { return '# ' + JSON.stringify(h) + '\n'; }
 function writeHgnc(rows, h) {
   return head(h) + rows.map(function (r) { return line([r.id, r.symbol, r.aliases, r.previous, r.uniprot, r.ncbigene || [], r.ensembl || [], r.refseq || [], r.ec || []]); }).join('\n') + '\n';
 }
-function writeNamed(rows, h) { return head(h) + rows.map(function (r) { return line([r.id, r.name, r.synonyms]); }).join('\n') + '\n'; }
+function writeNamed(rows, h) { return head(h) + rows.map(function (r) { return line(r.open && r.open.length ? [r.id, r.name, r.synonyms, r.open] : [r.id, r.name, r.synonyms]); }).join('\n') + '\n'; }
 function writeComplexes(rows, h) { return head(h) + rows.map(function (r) { return line([r.id, r.name, r.members]); }).join('\n') + '\n'; }
 
 // label and identifier pairs ({ label, kind, keys, map }) as rows of the learned table: one row a label, kind and set
@@ -46,10 +54,12 @@ function add(m, k, r) { k = k.toLowerCase(); (m[k] || (m[k] = [])).indexOf(r) < 
 function stem(symbol) { var m = /^(.*?[A-Za-z])\d+[A-Za-z]?$/.exec(symbol); return m ? m[1].toLowerCase() : null; }
 
 function hgncIndex(text) {
-  var P = parse(text), ix = { head: P.head, symbol: {}, previous: {}, alias: {}, stems: {}, rows: 0 };
+  var P = parse(text), ix = { head: P.head, symbol: {}, previous: {}, alias: {}, stems: {}, id: {}, acc: {}, rows: 0 };
   P.rows.forEach(function (f) {
     var r = { id: f[0], symbol: f[1], uniprot: f[4] || [], ncbigene: f[5] || [], ensembl: f[6] || [], refseq: f[7] || [], ec: f[8] || [] };
     ix.rows++;
+    ix.id[r.id] = r;
+    r.uniprot.forEach(function (u) { (ix.acc[u] || (ix.acc[u] = [])).push(r); });
     add(ix.symbol, r.symbol, r);
     (f[2] || []).forEach(function (a) { add(ix.alias, a, r); });
     (f[3] || []).forEach(function (a) { add(ix.previous, a, r); });
@@ -59,10 +69,11 @@ function hgncIndex(text) {
   return ix;
 }
 function namedIndex(text) {
-  var P = parse(text), ix = { head: P.head, name: {}, synonym: {}, rows: 0 };
+  var P = parse(text), ix = { head: P.head, name: {}, synonym: {}, id: {}, rows: 0 };
   P.rows.forEach(function (f) {
-    var r = { id: f[0], name: f[1] };
+    var r = { id: f[0], name: f[1], open: f[3] || [] };
     ix.rows++;
+    ix.id[r.id] = r;
     add(ix.name, r.name, r);
     (f[2] || []).forEach(function (s) { add(ix.synonym, s, r); });
   });
@@ -78,6 +89,18 @@ function complexIndex(text) {
   });
   return ix;
 }
+
+// layer 2's tables: gene group names; ChEBI numbers to their charged-form group; accessions to their reactions'
+// participants; the side metabolites
+function groupsIndex(text) { var P = parse(text), ix = { head: P.head, name: {}, rows: 0 }; P.rows.forEach(function (f) { ix.name[f[0].toLowerCase()] = 1; ix.rows++; }); return ix; }
+function chebiGroupsIndex(text) {
+  var P = parse(text), ix = { head: P.head, of: {}, rows: 0 };
+  P.rows.forEach(function (f) { var g = { neutral: f[1], all: f[2] || [] }; ix.rows++; g.all.forEach(function (c) { ix.of[c] = g; }); });
+  return ix;
+}
+function rheaIndex(text) { var P = parse(text), ix = { head: P.head, of: {}, rows: 0 }; P.rows.forEach(function (f) { ix.of[f[0]] = f[2] || []; ix.rows++; }); return ix; }
+function sideIndex(text) { var P = parse(text), ix = { head: P.head, of: {}, rows: 0 }; P.rows.forEach(function (f) { ix.of[f[0]] = f[1]; ix.rows++; }); return ix; }
+function writeList(rows, h, fields) { return head(h) + rows.map(function (r) { return line(fields.map(function (k) { return r[k]; })); }).join('\n') + '\n'; }
 
 // the learned table, and the open map's own pairs added to it: by kind, then by label in small letters
 function learnedIndex(text, pairs) {
@@ -99,8 +122,10 @@ function index(texts, pairs) {
   return { hgnc: t.hgnc != null ? hgncIndex(t.hgnc) : null, chebi: t.chebi != null ? namedIndex(t.chebi) : null,
     goCc: t['go-cc'] != null ? namedIndex(t['go-cc']) : null, goBp: t['go-bp'] != null ? namedIndex(t['go-bp']) : null,
     complexes: t.complexes != null ? complexIndex(t.complexes) : null,
+    groups: t.groups != null ? groupsIndex(t.groups) : null, chebiGroups: t['chebi-groups'] != null ? chebiGroupsIndex(t['chebi-groups']) : null,
+    rhea: t.rhea != null ? rheaIndex(t.rhea) : null, side: t.side != null ? sideIndex(t.side) : null,
     learned: t.learned != null || pairs ? learnedIndex(t.learned || '', pairs) : null };
 }
 
-module.exports = { writeHgnc: writeHgnc, writeNamed: writeNamed, writeComplexes: writeComplexes, learnedRows: learnedRows, parse: parse, index: index, stem: stem,
-  NAMES: ['hgnc', 'chebi', 'go-cc', 'go-bp', 'complexes'] };
+module.exports = { writeHgnc: writeHgnc, writeNamed: writeNamed, writeComplexes: writeComplexes, writeList: writeList, learnedRows: learnedRows, parse: parse, index: index, stem: stem,
+  NAMES: ['hgnc', 'chebi', 'go-cc', 'go-bp', 'complexes', 'groups', 'chebi-groups', 'rhea', 'side', 'learned'] };
