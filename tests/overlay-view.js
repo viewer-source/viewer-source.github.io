@@ -103,6 +103,15 @@ function viewerHunks() {
       var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
       return !document.getElementById('m2-info').childNodes.length && !b.classList.contains('m2-plug-on') && b.getAttribute('aria-pressed') === 'false';
     }));
+    if (theme === 'light') {   // editing: no Plugins button (the panel draws in view mode only), back in view mode
+      var eb = await page.$('#m2-rail .m2-ri[data-win="edit"]');
+      if (eb && await eb.isVisible()) {
+        await eb.click(); await page.waitForFunction(function () { return document.querySelector('.m2').classList.contains('m2-editing'); }, null, { timeout: 30000 }); await settle(page, 500);
+        ok('editing: no Plugins button', !(await page.$eval('#m2-rail .m2-ri[data-win="plug"]', function (x) { return !!x.offsetParent; })));
+        await eb.click(); await page.waitForFunction(function () { return !document.querySelector('.m2').classList.contains('m2-editing'); }, null, { timeout: 30000 }); await settle(page, 500);
+        ok('back in view mode: Plugins shown again', await page.$eval('#m2-rail .m2-ri[data-win="plug"]', function (x) { return !!x.offsetParent; }));
+      } else ok('the Edit button shown on the test map', false);
+    }
   };
   var white = function (f) { return f === '#ffffff' || f === '#fff' || f === 'white' || f === 'rgb(255, 255, 255)'; };
   var black = function (f) { return f === '#000000' || f === '#000' || f === 'black' || f === 'rgb(0, 0, 0)'; };

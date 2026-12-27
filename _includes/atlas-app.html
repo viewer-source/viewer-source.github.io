@@ -1242,6 +1242,7 @@ page, so its styles keep the base they were made on).
      the Edit button), grey for offline alone, red for a fault, a press on it the state now; the note by
      the pointer; the list. Quiet text: no button look, no hover */
   .m2-ri[data-win="edit"] { position: relative; }
+  .m2-editing .m2-ri[data-win="plug"] { display: none; }   /* the plugins' panel draws in view mode only: no button while editing */
   #m2-editwin .m2-ed-trouble { font-size: 12px; line-height: 1.4; color: var(--m2-muted); margin: 2px 0 10px; cursor: pointer; overflow-wrap: anywhere; }
   #m2-editwin .m2-ed-trouble.m2-ed-trouble-fault { color: var(--m2-error); }
   #m2-editwin .m2-ed-trouble[hidden] { display: none; }
@@ -4738,6 +4739,7 @@ page, so its styles keep the base they were made on).
   // the rail's Plugins: opens the panel on the plugin heading shown last (the first plugin's before any), a second click closes it
   function plugMark(on) { document.querySelectorAll('#m2-rail .m2-ri[data-win="plug"]').forEach(function (b) { b.classList.toggle('m2-plug-on', on); b.setAttribute('aria-pressed', String(on)); }); }
   function plugWin() {
+    if (grid.classList.contains('m2-editing')) return;
     var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
     if (b && b.classList.contains('m2-plug-on') && info.childNodes.length) { closeInfo(); return; }
     var h = infoHead(plugLast) || HEADS.filter(function (x) { return x.body; })[0];
