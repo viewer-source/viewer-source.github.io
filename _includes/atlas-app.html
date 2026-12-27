@@ -410,9 +410,6 @@ page, so its styles keep the base they were made on).
      (its separator). The download row under the map goes, its files are in the Downloads window. Wide windows only. */
   #m2-rail, .m2 .m2-winhead, #m2-dlwin, #m2-extwin, #m2-infowin, #m2-setwin, #m2-editwin { display: none; }
   .m2:not(.m2-edit-on) .m2-ri[data-win="edit"], .m2-edit-off .m2-ri[data-win="edit"] { display: none; }
-  /* Overlays signs (shown in the icon column's legacy style, where new icons are tried): hidden, a
-     style shows them (html .m2-ri[data-win="ovl"] { display: flex !important; }); a click does nothing: Overlays are not implemented */
-  .m2-ri[data-win="ovl"] { display: none !important; }
   @media (min-width: 941px) {
     .m2.m2-icons-on { box-sizing: border-box; padding-left: 52px; }
     .m2-icons-on #m2-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; position: absolute; left: 0; top: 0; bottom: 0; width: 52px;
@@ -1164,6 +1161,10 @@ page, so its styles keep the base they were made on).
   @media (prefers-reduced-motion: reduce) { .m2-info-float .m2-info.m2-over { animation: none; } }
   .m2-info-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 8px; }
   .m2-info-head h3 { font-size: 16px; font-weight: 400; margin: 0; flex: 1; }
+  /* the panel's two headings, Annotation and Overlays: the one shown underlined */
+  .m2-info-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--m2-frame, rgba(0,0,0,.12)); margin: 0 0 10px; }
+  .m2-info-tabs button { border: 0; background: none; font: inherit; font-size: 16px; color: inherit; padding: 4px 0 6px; margin-bottom: -1px; cursor: pointer; border-bottom: 2px solid transparent; }
+  .m2-info-tabs button[aria-selected="true"] { border-bottom-color: currentColor; cursor: default; }
   /* close: a thin cross in the soft grey of the group chevrons */
   .m2-info-close { align-self: center; display: flex; border: 0; background: none; padding: 0 2px; cursor: pointer; }
   .m2-info-close svg { width: 12px; height: 12px; stroke: #b4b4b4; stroke-width: 1.5; stroke-linecap: round; fill: none; }
@@ -1362,6 +1363,7 @@ page, so its styles keep the base they were made on).
 <div id="m2-rail">
 <button type="button" class="m2-ri" data-win="list" title="Maps" aria-label="Maps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".6" fill="currentColor"/><circle cx="4.5" cy="12" r=".6" fill="currentColor"/><circle cx="4.5" cy="18" r=".6" fill="currentColor"/></svg></button>
 <button type="button" class="m2-ri" data-win="search" title="Search" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
+<button type="button" class="m2-ri" data-win="ovl" title="Overlays" aria-label="Overlays"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><defs><clipPath id="m2-o9c"><rect x="3" y="6" width="18" height="12" rx="3"/></clipPath></defs><g clip-path="url(#m2-o9c)"><rect x="3.0" y="6" width="4.5" height="12" fill="currentColor" fill-opacity="0.2" stroke="none"/><rect x="7.5" y="6" width="4.5" height="12" fill="currentColor" fill-opacity="0.45" stroke="none"/><rect x="12.0" y="6" width="4.5" height="12" fill="currentColor" fill-opacity="0.7" stroke="none"/><rect x="16.5" y="6" width="4.5" height="12" fill="currentColor" fill-opacity="1" stroke="none"/></g></svg></button>
 <button type="button" class="m2-ri" data-win="edit" title="Edit (E)" aria-label="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
 <button type="button" class="m2-ri" data-win="dl" title="Downloads" aria-label="Downloads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 15v5h16v-5"/></svg></button>
 <button type="button" class="m2-ri" data-win="ext" title="Open in" aria-label="Open in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
@@ -1370,13 +1372,6 @@ page, so its styles keep the base they were made on).
 <button type="button" class="m2-ri" data-win="leg" data-opt="e" title="Legend (E: 6 dots)" aria-label="Legend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="5.5" cy="7.5" r="2.1" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="2.1" fill="currentColor" stroke="none"/><circle cx="18.5" cy="7.5" r="2.1" fill="currentColor" stroke="none"/><circle cx="5.5" cy="14" r="2.1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="2.1" fill="currentColor" stroke="none"/><circle cx="18.5" cy="14" r="2.1" fill="currentColor" stroke="none"/><path d="M3 20.5h18"/></svg></button>
 <button type="button" class="m2-ri" data-win="leg" data-opt="c4" title="Legend (C4: two squares, each with a line of text, over a line)" aria-label="Legend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.6" y="3.0" width="6.0" height="6.0" rx="1.5"/><path d="M13.4 6H19.4"/><rect x="4.6" y="11.8" width="6.0" height="6.0" rx="1.5"/><path d="M13.4 14.8H19.4"/><path d="M3.1 21.4H20.9"/></svg></button>
 <button type="button" class="m2-ri" data-win="leg" data-opt="c5" title="Legend (C5: two squares, each with a line of text)" aria-label="Legend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.6" y="4.6" width="6.0" height="6.0" rx="1.5"/><path d="M13.4 7.6H19.4"/><rect x="4.6" y="13.4" width="6.0" height="6.0" rx="1.5"/><path d="M13.4 16.4H19.4"/></svg></button>
-<button type="button" class="m2-ri" data-win="ovl" data-opt="o1" title="Overlays (O1: layers)" aria-label="Overlays"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l8.5 4.5L12 13 3.5 8.5z"/><path d="M3.5 12.5L12 17l8.5-4.5"/></svg></button>
-<button type="button" class="m2-ri" data-win="ovl" data-opt="o2" title="Overlays (O2: three layers)" aria-label="Overlays"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8.5 4.5L12 12 3.5 7.5z"/><path d="M3.5 11.5L12 16l8.5-4.5"/><path d="M3.5 15.5L12 20l8.5-4.5"/></svg></button>
-<button type="button" class="m2-ri" data-win="ovl" data-opt="o3" title="Overlays (O3: a sheet over a sheet)" aria-label="Overlays"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="12" height="12" rx="2"/><rect x="8.5" y="8.5" width="12" height="12" rx="2" fill="currentColor" fill-opacity=".3"/></svg></button>
-<button type="button" class="m2-ri" data-win="ovl" data-opt="o6" title="Overlays (O6: a molecule over a scale)" aria-label="Overlays"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="8.5" rx="2.5"/><rect x="4" y="16" width="5.3" height="4" fill="currentColor" fill-opacity=".2" stroke="none"/><rect x="9.35" y="16" width="5.3" height="4" fill="currentColor" fill-opacity=".55" stroke="none"/><rect x="14.7" y="16" width="5.3" height="4" fill="currentColor" stroke="none"/></svg></button>
-<button type="button" class="m2-ri" data-win="ovl" data-opt="o7" title="Overlays (O7: bars)" aria-label="Overlays"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7.5 20v-6M12 20V7M16.5 20v-9.5"/></svg></button>
-<button type="button" class="m2-ri" data-win="ovl" data-opt="o8" title="Overlays (O8: four datasets, bars)" aria-label="Overlays"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.00" y="6" width="3.9" height="12" fill="currentColor" fill-opacity="0.2" stroke="none"/><rect x="7.70" y="6" width="3.9" height="12" fill="currentColor" fill-opacity="0.45" stroke="none"/><rect x="12.40" y="6" width="3.9" height="12" fill="currentColor" fill-opacity="0.7" stroke="none"/><rect x="17.10" y="6" width="3.9" height="12" fill="currentColor" fill-opacity="1" stroke="none"/></svg></button>
-<button type="button" class="m2-ri" data-win="ovl" data-opt="o9" title="Overlays (O9: four datasets, one molecule split)" aria-label="Overlays"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><defs><clipPath id="m2-o9c"><rect x="3" y="6" width="18" height="12" rx="3"/></clipPath></defs><g clip-path="url(#m2-o9c)"><rect x="3.0" y="6" width="4.5" height="12" fill="currentColor" fill-opacity="0.2" stroke="none"/><rect x="7.5" y="6" width="4.5" height="12" fill="currentColor" fill-opacity="0.45" stroke="none"/><rect x="12.0" y="6" width="4.5" height="12" fill="currentColor" fill-opacity="0.7" stroke="none"/><rect x="16.5" y="6" width="4.5" height="12" fill="currentColor" fill-opacity="1" stroke="none"/></g></svg></button>
 <button type="button" class="m2-ri" data-win="text" title="About this map" aria-label="About this map" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11.4v5.1"/><circle cx="12" cy="7.6" r="1.15" fill="currentColor" stroke="none"/></svg></button>
 <button type="button" class="m2-ri" data-win="set" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 <button type="button" class="m2-ri" data-win="info" title="Info" aria-label="Info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11.4v5.1"/><circle cx="12" cy="7.6" r="1.15" fill="currentColor" stroke="none"/></svg></button>
@@ -1831,11 +1826,13 @@ page, so its styles keep the base they were made on).
   var dkUrls = [], putSeq = 0;
   function dkPic(pic) {
     if (!pic || pic.tagName !== 'IMG') return Promise.resolve(pic);
-    var base = pic.dataset.dkBase || pic.src;
-    if (!darkMap()) { if (pic.src === base) { pic.dataset.dkBase = base; return Promise.resolve(pic); } return decoded(base).then(function (i) { i.dataset.dkBase = base; return i; }); }
+    var base = pic.dataset.dkBase || pic.src, m = current, ov = ovlOn();
+    if (!darkMap() && !ov) { if (pic.src === base) { pic.dataset.dkBase = base; return Promise.resolve(pic); } return decoded(base).then(function (i) { i.dataset.dkBase = base; return i; }); }
     return fetch(base).then(function (r) { if (!r.ok) throw r.status; return r.blob(); }).then(function (b) {
       if (b.type && !/svg/.test(b.type) && !/\.svg\b/.test(base)) { pic.dataset.dkBase = base; return pic; }   // a PNG kept as it is
-      return b.text().then(function (t) {
+      return b.text().then(function (t) {   // with data sets ticked: drawn with them (overlay/panel.js), in a copy of the picture
+        return ov && m ? ovlNodes(m).then(function (ns) { return ns ? window.ViewerOverlay.paint(t, ns) : t; }) : t;
+      }).then(function (t) {
         var u = URL.createObjectURL(new Blob([darkSvg(t)], { type: 'image/svg+xml' }));
         dkUrls = dkUrls.filter(function (x) { if (x === img.src) return true; URL.revokeObjectURL(x); return false; });
         dkUrls.push(u);
@@ -1935,7 +1932,7 @@ page, so its styles keep the base they were made on).
       requestAnimationFrame(function () { due = false; var q = document.getElementById('m2-img'); if (q && q.localName === 'svg') dkMark(q); });
     }).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['fill', 'stroke'] });
   })();
-  function darkSwitched() {   // into or out of the dark map window: the picture on screen as the theme draws it, nothing else
+  function darkSwitched() {   // into or out of the dark map window, or a data set ticked: the picture on screen drawn again (dkPic), nothing else
     var pic = document.getElementById('m2-img'), m = current, seq = ++putSeq;
     if (pic && pic.localName === 'svg') { if (darkMap()) dkMark(pic); }   // the editor's drawing: the page's rules follow the theme
     else if (pic && pic.dataset.dkBase) dkPic(pic).then(function (p) {
@@ -3976,7 +3973,8 @@ page, so its styles keep the base they were made on).
   }
   document.querySelectorAll('#m2-rail .m2-ri').forEach(function (b) {
     b.addEventListener('click', function () {
-      if (b.dataset.win === 'ovl' || b.dataset.win === 'full') return;   // Overlays signs: no window, Overlays are not implemented; full: the page full screen (pageFull)
+      if (b.dataset.win === 'full') return;   // full: the page full screen (pageFull)
+      if (b.dataset.win === 'ovl') { ovlOpen(); return; }   // Overlays: the right panel on its heading Overlays
       if (b.dataset.win === 'text') { textWin(!twBox.classList.contains('m2-open')); return; }
       if (b.dataset.win === 'leg') { legBtn = b; legend(!document.getElementById('m2-legend').classList.contains('m2-open')); return; }
       if (b.dataset.win === 'edit' && !grid.classList.contains('m2-editing') && siteToMine(function () { b.click(); })) return;   // Website and GitHub: the working version
@@ -4385,7 +4383,7 @@ page, so its styles keep the base they were made on).
     var right = tx + (b[0] + b[2]) / k * z, edge = (r.left - v.left) / z0 - 16;
     if (right > edge) { tx -= right - edge; draw(); }
   }
-  function closeInfo() { sel = null; if (lit && lit.proc) lit = null; renderInfo(); drawPin(); drawLit(); }
+  function closeInfo() { sel = null; ovlShown = false; if (lit && lit.proc) lit = null; renderInfo(); drawPin(); drawLit(); }
   // a search result chosen: its node is selected and centred at reading size
   var pending = null; // {map, node}: to select once the map's nodes are loaded
   function focusNode() {
@@ -4540,15 +4538,19 @@ page, so its styles keep the base they were made on).
     // --m2-info-float read again here: a style's file can arrive after the panel was first placed (the styles page)
     if (wide.matches && !isFull() && (infoTab() ? info.parentNode !== document.querySelector('.m2-nav') : setting('info-float') !== info.classList.contains('m2-over'))) { placeInfo(); return; }
     info.innerHTML = '';
-    if (!nodes || !sel) return;
-    var p = props(sel.props);
-    var family = !!sel.members;
-    var head = el('div', 'm2-info-head'), h = el('h3', null, kindHead(sel));
+    if (sel !== infoSel) { infoSel = sel; if (sel) infoOn = 'ann'; }   // a click on the map: its annotation
+    if (!ovlShown && (!nodes || !sel)) return;
+    var onOvl = infoOn === 'ovl' || !sel || !nodes;
+    var head = el('div', 'm2-info-head'), h = el('h3', null, onOvl ? 'Overlays' : kindHead(sel));
     var x = el('button', 'm2-info-close');
     x.type = 'button'; x.title = 'Close'; x.setAttribute('aria-label', 'Close');
     x.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg>';
     x.addEventListener('click', closeInfo);
     head.appendChild(h); head.appendChild(x); info.appendChild(head);
+    infoHeads(onOvl ? 'ovl' : 'ann');
+    if (onOvl) { ovlBody(); return; }
+    var p = props(sel.props);
+    var family = !!sel.members;
     if (sel.reaction) { reaction(sel); return; }
     if (!family) {
       // the symbol also where the title is the symbol (AKT1), so the line always looks the same
@@ -4728,11 +4730,59 @@ page, so its styles keep the base they were made on).
     info.appendChild(b);
     info.appendChild(el('p', null, p[name]));
   }
+  // the panel's headings Annotation and Overlays (the one shown, infoOn); Overlays opens from the icon column with no item
+  // chosen (ovlShown), its code loaded the first time (ovlLoad)
+  var infoOn = 'ann', infoSel = null, ovlShown = false, ovlWait = null;
+  function infoHeads(which) {
+    var r = el('div', 'm2-info-tabs');
+    r.setAttribute('role', 'tablist');
+    [['ann', 'Annotation'], ['ovl', 'Overlays']].forEach(function (x) {
+      var b = el('button', null, x[1]);
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(which === x[0])); b.setAttribute('data-tab', x[0]);
+      if (x[0] === 'ann' && !sel) b.disabled = true;   // nothing chosen on the map: no annotation to show
+      b.addEventListener('click', function () { if (which === x[0]) return; infoOn = x[0]; if (x[0] === 'ovl') ovlShown = true; renderInfo(); });
+      r.appendChild(b);
+    });
+    info.appendChild(r);
+  }
+  function ovlOpen() {
+    if (ovlShown && (infoOn === 'ovl' || !sel) && info.childNodes.length) { closeInfo(); return; }   // a second click closes it
+    ovlShown = true; infoOn = 'ovl'; renderInfo(); reopenInfo();
+  }
+  function ovlLoad(then) {   // the overlay code, from the viewer's overlay/, in order (the panel last)
+    if (window.ViewerOverlay) { then(); return; }
+    if (!ovlWait) ovlWait = ['colour', 'zip', 'table', 'match', 'overlay', 'panel'].reduce(function (q, n) {
+      return q.then(function () { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = OVERLAY + n + '.js' + BUILD; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); });
+    }, Promise.resolve()).catch(function () { ovlWait = null; });
+    ovlWait.then(function () { if (window.ViewerOverlay) then(); });
+  }
+  function ovlOn() { return !!(window.ViewerOverlay && window.ViewerOverlay.on()); }
+  function ovlBody() {
+    if (!window.ViewerOverlay) { ovlLoad(renderInfo); return; }
+    var box = el('div', 'm2-ov');
+    info.appendChild(box);
+    window.ViewerOverlay.panel(box, { nodes: function () { return nodes; }, editing: function () { return grid.classList.contains('m2-editing'); },
+      redraw: darkSwitched, again: renderInfo });
+  }
+  function ovlNodes(m) {   // the click data the overlay is joined to: the build's, or a reader's map's own (own.js clickOf)
+    if (m.annotation) return get(m.annotation + ver(m)).then(function (d) { return d ? d.nodes : null; });
+    return m.clickOwn ? m.clickOwn().catch(function () { return null; }) : Promise.resolve(null);
+  }
+  function ovlData() {   // a chosen item's value in each data set drawn
+    if (!ovlOn() || !sel) return;
+    var vs = window.ViewerOverlay.values(nodes, sel);
+    if (!vs.length) return;
+    info.appendChild(el('h4', null, 'Data'));
+    var ul = el('ul', 'm2-ov-data');
+    vs.forEach(function (v) { var li = el('li'), sw = el('span'); if (v.colour) sw.style.background = v.colour; li.appendChild(sw); li.appendChild(document.createTextNode(v.title + ': ' + v.text)); ul.appendChild(li); });
+    info.appendChild(ul);
+  }
   // one protein's or metabolite's record: names and location, the longer texts under a +, then the database links
   function record(p) {
     // the names and the location as text, the longer texts under a +
     ['Alternative names', 'Synonyms', 'Location'].forEach(function (n) { line(p, n); });
     ['Formula', 'Function', 'Definition'].forEach(function (n) { fold(p, n); });
+    ovlData();
     // the HGNC symbol, and not the HGNC ID, which opens the same page
     var ids = IDS.filter(function (n) { return p[n] && !(n === 'HGNC' && p['HGNC symbol']); });
     if (!ids.length) return;
@@ -7326,6 +7376,7 @@ page, so its styles keep the base they were made on).
   // needs without the editor: the edited drawing kept on screen until the site's build catches up, also after a reload.
   // the editor and the renderers it runs, from the same copy of the viewer (renderers= on the include: a copy's own)
   var EDITOR = '{{ include.editor | default: "/editor/" }}', RENDERERS = '{{ include.renderers | default: "/renderers/" }}';
+  var OVERLAY = '{{ include.overlay | default: "/overlay/" }}';   // the overlay code, loaded when Overlays is first opened (ovlLoad)
 
     // the edited drawing, kept on screen after editing stops until the site's own build of the map has caught up
     // (else the changes vanish on leaving edit mode): { id, v (the site's version when last saved), pic, width, height }

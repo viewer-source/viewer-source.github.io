@@ -24,6 +24,3 @@ html .site-name { visibility: hidden; }   /* no site name in this style; the bar
 html .m2-info-float .m2-info.m2-over { top: 0; right: 0; bottom: 0; max-height: none; max-width: 70%; border: 0; border-left: 1px solid var(--m2-frame);
   border-radius: 0; box-shadow: none; padding: 12px 16px; }
 
-/* Overlays signs on trial in this legacy style: the viewer's seven candidates
-   (O1 to O9 without O4 and O5; names on hover) shown before Settings; not handled: a click does nothing */
-html .m2-ri[data-win="ovl"] { display: flex !important; }

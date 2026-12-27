@@ -22,15 +22,15 @@
   var Z = req ? require('./zip.js') : globalThis.FreshZip;
   var MB20 = 20 * 1048576, ROWS = 100000;
   var MESSAGES = {
-    format: 'Fresh reads .xlsx, .csv, .tsv and .txt files and pasted cells: save it as .xlsx or .csv',
+    format: 'Not read: only .xlsx, .csv, .tsv and .txt files and pasted cells are read: save it as .xlsx or .csv',
     encoding: 'The text is neither UTF-8 nor UTF-16: save it as .xlsx or .csv',
     columns: 'Not read: the table needs a column of names and a column of numbers',
     ambiguous: 'Not read: it cannot be told whether the comma is a decimal sign or a thousands separator: write the numbers with a decimal point, or save as .xlsx',
     thousands: 'Not read: a number holds a thousands separator: remove the thousands separators',
     mixed: 'Not read: decimal points and decimal commas are mixed: use the same decimal sign throughout',
     ragged: 'Not read: the rows do not have the same number of columns',
-    rows: 'Not read: the table has more than 100,000 rows, the most Fresh reads',
-    size: 'Not read: the file is larger than 20 MB, the most Fresh reads'
+    rows: 'Not read: the table has more than 100,000 rows, the most that is read',
+    size: 'Not read: the file is larger than 20 MB, the most that is read'
   };
   function no(key) { return { ok: false, message: MESSAGES[key] }; }
 

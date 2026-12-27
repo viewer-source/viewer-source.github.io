@@ -1,0 +1,160 @@
+// Overlays in view mode, on the eNOS maps of the test set (CellDesigner and GraphML): the icon Overlays in the column
+// opens the right panel on its heading Overlays; a data file added there (13 rows, 11 names on the map) draws the map:
+// an element in the data filled on its main shape, every other filled shape of it white (state variables, units, a
+// multimer's unit) with one data set and with two (two bands), its labels black, an element not in the data faded;
+// the count opens the rows that matched nothing; a click on CYGB shows its values in a section Data above Annotations;
+// unticking every data set gives the map's own picture back; no request leaves the page carrying the data.
+//   node tests/overlay-view.js [base] [--local] [--data=<data clone>]
+//   --local: the working tree's atlas-app.html (its changes since origin/main, or REV) and overlay/ routed in
+var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, here = path.join(__dirname, '..');
+var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
+var MAPS = ['test-enos-celldesigner', 'test-enos-graphml'];
+var DATA = 'name,day 3,day 7,q\nCAV1,-1.6,-1.2,0.001\neNOS,1.4,0.9,0.003\nNOSTRIN,-0.7,-0.5,0.01\nCaM,0.1,0.05,0.6\nHSP90,0.2,0.3,0.4\n' +
+  'AKT1,0.6,0.4,0.02\nDNM2,0.5,0.7,0.03\nN-WASP,,0.2,0.2\nCYGB,1.9,0.8,0.002\nDDAH1,-2.2,-1.0,0.0005\nDDAH2,-0.4,-0.3,0.04\nZZTP53,1.1,0.6,0.01\nZZMYC,-0.9,-0.4,0.02\n';
+function liquid(s) { return s.replace(/\{\{ include\.\w+ \| default: "([^"]*)" \}\}/g, '$1'); }
+function viewerHunks() {
+  var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'origin/main', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
+  return d.split(/\n(?=@@ )/).slice(1).map(function (h) {
+    var o = [], n = [];
+    h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
+    return [liquid(o.join('\n')), liquid(n.join('\n'))];
+  });
+}
+(async function () {
+  var b = await chromium.launch(), page = await (await b.newContext({ viewport: { width: 1500, height: 950 } })).newPage(), errs = [], bad = 0;
+  var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
+  page.on('pageerror', function (e) { errs.push(e.message); });
+  var sent = [];   // every request after the data was added: none may carry it
+  page.on('request', function (r) { sent.push(r.url() + ' ' + (r.postData() || '')); });
+  if (local) {
+    var hunks = viewerHunks(), missed = 0;
+    await page.route(function (u) { return u.href.split('#')[0].split('?')[0] === base.split('#')[0]; }, async function (r) {
+      var res = await r.fetch(), t = await res.text();
+      hunks.forEach(function (h) { if (t.indexOf(h[0]) >= 0) t = t.replace(h[0], function () { return h[1]; }); else missed++; });
+      r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
+    });
+    await page.route(/\/overlay\/[a-z]+\.js/, function (r) {
+      var f = path.join(here, 'overlay', new URL(r.request().url()).pathname.split('/').pop());
+      r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(f, 'utf8') });
+    });
+  }
+  var csv = path.join(require('os').tmpdir(), 'enos-study.csv');
+  fs.writeFileSync(csv, DATA);
+  // the picture shown, read back: per element of the data its shapes' fills, its texts' fills, its band count
+  var shownPic = function () {
+    return page.evaluate(function () {
+      var img = document.getElementById('m2-img');
+      return fetch(img.src).then(function (r) { return r.text(); }).then(function (t) {
+        var d = new DOMParser().parseFromString(t, 'image/svg+xml'), out = { on: [], faded: 0, blob: /^blob:/.test(img.src) };
+        var own = function (g, s) { return Array.prototype.filter.call(g.querySelectorAll(s), function (x) { return x.closest('g[data-n]') === g && !x.closest('clipPath'); }); };
+        Array.prototype.forEach.call(d.querySelectorAll('g[data-ov]'), function (g) {
+          if (g.getAttribute('data-ov') === 'faded') { out.faded++; return; }
+          var texts = own(g, 'text'), label = texts.map(function (x) { return x.textContent.trim(); }).join(' ');
+          var others = own(g, 'path,rect,ellipse,circle,polygon,polyline').filter(function (x) { return !x.hasAttribute('data-ov-body') && !x.hasAttribute('data-ov-band'); })
+            .map(function (x) { return (x.style.fill || x.getAttribute('fill') || '').toLowerCase(); }).filter(function (f) { return f && f !== 'none'; });
+          out.on.push({ label: label, others: others, bands: own(g, '[data-ov-band]').map(function (x) { return x.getAttribute('data-ov-band'); }).filter(function (v, i, a) { return a.indexOf(v) === i; }).length, body: own(g, '[data-ov-body]').map(function (x) { return x.style.fill || x.getAttribute('fill'); }),
+            texts: texts.map(function (x) { return (x.style.fill || x.getAttribute('fill') || '').toLowerCase(); }) });
+        });
+        return out;
+      });
+    });
+  };
+  var white = function (f) { return f === '#ffffff' || f === '#fff' || f === 'white' || f === 'rgb(255, 255, 255)'; };
+  var black = function (f) { return f === '#000000' || f === '#000' || f === 'black' || f === 'rgb(0, 0, 0)'; };
+  for (var mi = 0; mi < MAPS.length; mi++) {
+    var id = MAPS[mi];
+    console.log('-- ' + id);
+    await page.goto(await mapAddr.url(base + '#' + id), { waitUntil: 'load' });
+    await page.waitForSelector('#m2-rail .m2-ri[data-win="ovl"]', { state: 'attached', timeout: 30000 }); await settle(page, 2500);
+    if (mi === 0) {
+      ok('the icon Overlays is in the column, after Search', await page.evaluate(function () {
+        var bs = Array.prototype.map.call(document.querySelectorAll('#m2-rail .m2-ri'), function (x) { return x.dataset.win; });
+        return bs.filter(function (w) { return w === 'ovl'; }).length === 1 && bs[bs.indexOf('search') + 1] === 'ovl' && getComputedStyle(document.querySelector('#m2-rail .m2-ri[data-win="ovl"]')).display !== 'none';
+      }));
+    }
+    if (!(await page.$('#m2-info .m2-ov-drop'))) await page.click('#m2-rail .m2-ri[data-win="ovl"]');
+    await page.waitForSelector('#m2-info .m2-ov-drop', { timeout: 30000 });
+    ok('the panel opens on Overlays, with the headings Annotation and Overlays', await page.evaluate(function () {
+      var tabs = Array.prototype.map.call(document.querySelectorAll('#m2-info .m2-info-tabs button'), function (x) { return x.textContent + ':' + x.getAttribute('aria-selected'); });
+      return document.querySelector('#m2-info h3').textContent === 'Overlays' && tabs.join(',') === 'Annotation:false,Overlays:true';
+    }));
+    var start = sent.length;
+    if (mi === 0) {
+      await page.setInputFiles('#m2-info .m2-ov-file', csv);
+    } else {   // pasted cells, as from a spreadsheet: the data stays from the map before (one table at a time)
+      ok('the data set stays loaded on the next map', await page.$$eval('#m2-info .m2-ov-set input', function (l) { return l.length; }) === 2);
+    }
+    await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-set').length === 2 && /^blob:/.test(document.getElementById('m2-img').src); }, null, { timeout: 30000 });
+    await settle(page, 1000);
+    var one = await shownPic();
+    var named = function (p, n) { return p.on.filter(function (e) { return e.label.split(/\s+/).indexOf(n) >= 0; }); };
+    ['eNOS', 'NOSTRIN'].forEach(function (n) {
+      var es = named(one, n);
+      ok('one data set: ' + n + ' filled on its main shape (' + es.length + ' drawn)', es.length > 0 && es.every(function (e) { return e.body.length && e.body.every(function (f) { return f && !white(f) && f !== 'none'; }); }), JSON.stringify(es[0]));
+      ok('one data set: every other shape of ' + n + ' white', es.every(function (e) { return e.others.every(white); }), JSON.stringify(es.map(function (e) { return e.others; })));
+      ok('one data set: ' + n + "'s labels black", es.every(function (e) { return e.texts.every(black); }), JSON.stringify(es.map(function (e) { return e.texts; })));
+    });
+    ok('elements not in the data faded', one.faded > 0, String(one.faded));
+    var count = await page.$eval('#m2-info .m2-ov-set .m2-ov-count', function (x) { return x.textContent; });
+    ok('the count says how many rows found an element', /^\d+ of 13 rows on the map$/.test(count), count);
+    if (await page.$eval('#m2-info .m2-ov-set .m2-ov-count', function (x) { return x.getAttribute('aria-expanded') !== 'true'; })) {   // stays open from the map before
+      await page.click('#m2-info .m2-ov-set .m2-ov-count'); await settle(page, 300);
+    }
+    var lost = await page.$$eval('#m2-info .m2-ov-lost li', function (l) { return l.map(function (x) { return x.textContent; }); });
+    ok('the rows that matched nothing listed with why', lost.indexOf('ZZTP53: not on this map') >= 0 && lost.indexOf('ZZMYC: not on this map') >= 0, lost.join(' | '));
+    // two data sets: two bands, the rest still white
+    await page.check('#m2-info .m2-ov-set input[data-set="1"]');
+    await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-set input:checked').length === 2; });
+    await settle(page, 1500);
+    var two = await shownPic();
+    ['eNOS', 'NOSTRIN'].forEach(function (n) {
+      var es = named(two, n);
+      ok('two data sets: ' + n + ' in two bands', es.length > 0 && es.every(function (e) { return e.bands === 2; }), JSON.stringify(es.map(function (e) { return e.bands; })));
+      ok('two data sets: every other shape of ' + n + ' white', es.every(function (e) { return e.others.every(white); }), JSON.stringify(es.map(function (e) { return e.others; })));
+    });
+    // a click on CYGB: its values in Data, above Annotations
+    var at = await page.evaluate(function () {
+      var img = document.getElementById('m2-img');
+      return fetch(img.src).then(function (r) { return r.text(); }).then(function (t) {
+        var box = document.createElement('div'); box.style.cssText = 'position:absolute;left:-100000px;top:0;visibility:hidden'; document.body.appendChild(box);
+        var svg = document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true); box.appendChild(svg);
+        var g = Array.prototype.filter.call(svg.querySelectorAll('g[data-ov="on"]'), function (x) { return Array.prototype.some.call(x.querySelectorAll('text'), function (s) { return s.textContent.trim() === 'CYGB'; }); })[0];
+        if (!g) { box.remove(); return null; }
+        var bb = g.getBBox(), m = g.getCTM(), x = m.a * (bb.x + bb.width / 2) + m.e, y = m.d * (bb.y + bb.height / 2) + m.f;
+        var vb = svg.viewBox && svg.viewBox.baseVal, W = vb && vb.width || parseFloat(svg.getAttribute('width')), H = vb && vb.height || parseFloat(svg.getAttribute('height'));
+        box.remove();
+        var r = img.getBoundingClientRect();
+        return [r.left + x / W * r.width, r.top + y / H * r.height];
+      });
+    });
+    ok('CYGB drawn with the data', !!at);
+    if (at) {
+      await page.mouse.click(at[0], at[1]); await settle(page, 1200);
+      var info = await page.evaluate(function () {
+        var hs = Array.prototype.map.call(document.querySelectorAll('#m2-info h4'), function (x) { return x.textContent; });
+        return { title: (document.querySelector('#m2-info h3') || {}).textContent, hs: hs, data: Array.prototype.map.call(document.querySelectorAll('#m2-info .m2-ov-data li'), function (x) { return x.textContent; }),
+          tab: (document.querySelector('#m2-info .m2-info-tabs [aria-selected="true"]') || {}).textContent };
+      });
+      ok('a click on CYGB opens Annotation', /CYGB/.test(info.title || '') && info.tab === 'Annotation', JSON.stringify(info));
+      ok('its values in Data: day 3 and day 7', info.data.join(' | ') === 'day 3: 1.9, q 0.002 | day 7: 0.8, q 0.002', info.data.join(' | '));
+      ok('Data above Annotations', info.hs.indexOf('Data') >= 0 && (info.hs.indexOf('Annotations') < 0 || info.hs.indexOf('Data') < info.hs.indexOf('Annotations')), info.hs.join(','));
+      await page.click('#m2-info .m2-info-tabs button[data-tab="ovl"]'); await settle(page, 300);
+    }
+    if (mi === MAPS.length - 1) {
+      await page.uncheck('#m2-info .m2-ov-set input[data-set="0"]'); await page.uncheck('#m2-info .m2-ov-set input[data-set="1"]'); await settle(page, 1500);
+      var none = await shownPic();
+      ok('every data set unticked: the map as it was', none.on.length === 0 && none.faded === 0);
+    } else {
+      await page.uncheck('#m2-info .m2-ov-set input[data-set="1"]'); await settle(page, 600);
+    }
+    var leak = sent.slice(start).filter(function (s) { return /ZZTP53|ZZMYC|day%203|day 3/.test(s); });
+    ok('no request carries the data (' + (sent.length - start) + ' requests)', !leak.length, leak.slice(0, 2).join(' | '));
+  }
+  if (local) ok('every change of the page applied', missed === 0, missed + ' hunks not found');
+  ok('no page errors', !errs.length, errs.slice(0, 2).join(' | '));
+  console.log(bad ? bad + ' WRONG' : 'all ok');
+  await b.close(); process.exit(bad ? 1 : 0);
+})();
