@@ -103,13 +103,15 @@ function viewerHunks() {
       var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
       return !document.getElementById('m2-info').childNodes.length && !b.classList.contains('m2-plug-on') && b.getAttribute('aria-pressed') === 'false';
     }));
-    if (theme === 'light') {   // editing: no Plugins button (the panel draws in view mode only), back in view mode
+    if (theme === 'light') {   // editing: Plugins stays in the rail; pressed, it leaves editing and opens the panel (tests/rail-same-set.js)
       var eb = await page.$('#m2-rail .m2-ri[data-win="edit"]');
       if (eb && await eb.isVisible()) {
         await eb.click(); await page.waitForFunction(function () { return document.querySelector('.m2').classList.contains('m2-editing'); }, null, { timeout: 30000 }); await settle(page, 500);
-        ok('editing: no Plugins button', !(await page.$eval('#m2-rail .m2-ri[data-win="plug"]', function (x) { return !!x.offsetParent; })));
-        await eb.click(); await page.waitForFunction(function () { return !document.querySelector('.m2').classList.contains('m2-editing'); }, null, { timeout: 30000 }); await settle(page, 500);
-        ok('back in view mode: Plugins shown again', await page.$eval('#m2-rail .m2-ri[data-win="plug"]', function (x) { return !!x.offsetParent; }));
+        ok('editing: Plugins still in the rail', await page.$eval('#m2-rail .m2-ri[data-win="plug"]', function (x) { return !!x.offsetParent; }));
+        await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForFunction(function () { return !document.querySelector('.m2').classList.contains('m2-editing'); }, null, { timeout: 30000 });
+        await page.waitForSelector('#m2-info .m2-ov-drop', { timeout: 30000 }).catch(function () {});
+        ok('Plugins while editing: view mode, the panel on Overlays', !!(await page.$('#m2-info .m2-ov-drop')));
+        await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
       } else ok('the Edit button shown on the test map', false);
     }
   };

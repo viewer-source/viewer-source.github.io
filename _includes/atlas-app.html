@@ -410,6 +410,9 @@ page, so its styles keep the base they were made on).
      (its separator). The download row under the map goes, its files are in the Downloads window. Wide windows only. */
   #m2-rail, .m2 .m2-winhead, #m2-dlwin, #m2-extwin, #m2-infowin, #m2-setwin, #m2-editwin { display: none; }
   .m2:not(.m2-edit-on) .m2-ri[data-win="edit"], .m2-edit-off .m2-ri[data-win="edit"] { display: none; }
+  /* while the editor's code loads (m2-edit-wait) the Edit tab keeps its place, unseen, so the tabs after it do not move
+     when it shows */
+  .m2.m2-edit-on.m2-edit-wait .m2-ri[data-win="edit"] { display: flex; visibility: hidden; pointer-events: none; }
   @media (min-width: 941px) {
     .m2.m2-icons-on { box-sizing: border-box; padding-left: 52px; }
     .m2-icons-on #m2-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; position: absolute; left: 0; top: 0; bottom: 0; width: 52px;
@@ -1242,7 +1245,6 @@ page, so its styles keep the base they were made on).
      the Edit button), grey for offline alone, red for a fault, a press on it the state now; the note by
      the pointer; the list. Quiet text: no button look, no hover */
   .m2-ri[data-win="edit"] { position: relative; }
-  .m2-editing .m2-ri[data-win="plug"] { display: none; }   /* the plugins' panel draws in view mode only: no button while editing */
   #m2-editwin .m2-ed-trouble { font-size: 12px; line-height: 1.4; color: var(--m2-muted); margin: 2px 0 10px; cursor: pointer; overflow-wrap: anywhere; }
   #m2-editwin .m2-ed-trouble.m2-ed-trouble-fault { color: var(--m2-error); }
   #m2-editwin .m2-ed-trouble[hidden] { display: none; }
@@ -3960,7 +3962,7 @@ page, so its styles keep the base they were made on).
     g.classList.toggle('m2-win-info', on && w === 'info');
     g.classList.toggle('m2-win-set', on && w === 'set');
     g.classList.toggle('m2-edit-on', on && setting('edit'));
-    if (on && setting('edit')) { if (!editor) g.classList.add('m2-edit-off'); editorSoon(); }   // the Edit tab shown once the editor says the map can be edited
+    if (on && setting('edit')) { if (!editor) { g.classList.add('m2-edit-off'); if (!CLOSED) g.classList.add('m2-edit-wait'); } editorSoon(); }   // the Edit tab shown once the editor says the map can be edited
     if (on && w === 'set') editRow();
     g.classList.toggle('m2-win-edit', on && edOn);
     if (typeof ed !== 'undefined' && ed && (!edOn || (!right && !open))) ed.away();   // editing only while its window shows
@@ -4739,7 +4741,13 @@ page, so its styles keep the base they were made on).
   // the rail's Plugins: opens the panel on the plugin heading shown last (the first plugin's before any), a second click closes it
   function plugMark(on) { document.querySelectorAll('#m2-rail .m2-ri[data-win="plug"]').forEach(function (b) { b.classList.toggle('m2-plug-on', on); b.setAttribute('aria-pressed', String(on)); }); }
   function plugWin() {
-    if (grid.classList.contains('m2-editing')) return;
+    if (grid.classList.contains('m2-editing')) {   // while editing: view mode first (the plugins' panel draws in view mode), then the panel
+      if (eRight() && eRight.open) eRight.open = false; else win = 'list';
+      railMark(); window.dispatchEvent(new Event('resize'));
+      var n = 0;
+      (function viewed() { if (!grid.classList.contains('m2-editing')) plugWin(); else if (n++ < 50) setTimeout(viewed, 100); })();
+      return;
+    }
     var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
     if (b && b.classList.contains('m2-plug-on') && info.childNodes.length) { closeInfo(); return; }
     var h = infoHead(plugLast) || HEADS.filter(function (x) { return x.body; })[0];
@@ -7831,8 +7839,8 @@ page, so its styles keep the base they were made on).
       var s = document.createElement('script');
       if (!now) s.fetchPriority = 'low';   // behind the next maps' pictures
       s.src = EDITOR + 'editor.js' + BUILD;
-      s.onload = function () { offCode(); editor = window.m2Editor(V); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
-      s.onerror = function () { editorAsked = false; ownIn = true; if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };
+      s.onload = function () { offCode(); editor = window.m2Editor(V); grid.classList.remove('m2-edit-wait'); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
+      s.onerror = function () { grid.classList.remove('m2-edit-wait'); editorAsked = false; ownIn = true; if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };
       document.head.appendChild(s);
     }, 0);
   }
