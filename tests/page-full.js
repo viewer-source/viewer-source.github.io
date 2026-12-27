@@ -1,4 +1,4 @@
-// The full screen sign in the icon column, before the ?: the whole page full screen with the list, tools and panel,
+// The full screen sign in the icon column, the last but Plugins: the whole page full screen with the list, tools and panel,
 // the site's top bar kept and the map window from under it down to the screen's bottom; a second click or Esc back.
 //   node tests/page-full.js [page address] [--local]
 // --local: the live page with the change not yet released applied to its text, to check before a release.
@@ -29,7 +29,7 @@ var LOCAL = [
     var m = document.querySelector('.wrapper-masthead'), v = document.getElementById('m2-view').getBoundingClientRect(), g = document.querySelector(s);
     return { fs: document.fullscreenElement === document.documentElement, bar: m ? m.getBoundingClientRect().height : -1, top: v.top, bottom: v.bottom, h: innerHeight, title: g && g.title, list: !!document.querySelector('.m2-nav').offsetWidth };
   }, sign); };
-  ok('the sign is shown, last of the icons', await page.evaluate(function (s) { var f = document.querySelector(s); return !!(f && f.offsetParent && f.querySelector('svg') && !f.nextElementSibling); }, sign));
+  ok('the sign is shown, last of the icons but Plugins', await page.evaluate(function (s) { var f = document.querySelector(s), n = f && f.nextElementSibling; return !!(f && f.offsetParent && f.querySelector('svg') && (!n || (n.dataset.win === 'plug' && !n.nextElementSibling))); }, sign));
   ok('drawn as its neighbours: the same colour, line width and no fill as Settings', await page.evaluate(function (s) {
     var st = function (q) { var p = document.querySelector(q + ' svg path') || document.querySelector(q + ' svg circle'), c = getComputedStyle(p); return [c.stroke, c.strokeWidth, c.fill === 'none' || c.fill === 'rgba(0, 0, 0, 0)' ? 'none' : c.fill].join(); };
     return st(s) === st('#m2-rail .m2-ri[data-win="set"]');
