@@ -129,6 +129,7 @@ t 6 node tests/newt-sbml-read.js
 t 6 node tests/newt-complex-members.js
 t 6 node tests/yrender-colours-escaped.js .
 t 6 node tests/yrender-unknown-font.js .
+t 6 python3 tests/extra-downloads.py
 # part c: with the converter only (after the parts, so READBACK_DIR holds what they wrote)
 conv=''
 if [ -z "$part" ] || [ "$part" = c ]; then

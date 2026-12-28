@@ -6339,6 +6339,7 @@ page, so its styles keep the base they were made on).
       if (!url[l]) { a.removeAttribute('download'); a.setAttribute('data-make', l.toLowerCase()); }
     });
     if (zipOne && zipOne(m)) [['MINERVA zip', ''], ['COMBINE archive', 'omex']].forEach(function (k) { var zl = dl.appendChild(file(k[0], '#')); zl.removeAttribute('download'); zl.setAttribute('data-zip', k[1]); });   // a CellDesigner or SBGN-ML map packed by the editor (dlRow again once it loads); no download attribute: the files' own handler leaves it
+    if (url['Boolean model']) dl.appendChild(file('Boolean model', url['Boolean model'], null, 'Boolean model (SBML-qual)'));   // a model made from the map, not a conversion of it (build.py extra)
     if (url.Annotation) dl.appendChild(file('Data', url.Annotation, null, 'Annotation table (CSV)'));
     if (url.References) dl.appendChild(file('References', url.References, null, 'References per process (CSV)'));
     ['Newt', 'MINERVA'].forEach(function (l) {

@@ -19,6 +19,9 @@
 //      (every 30 s), with no reload; then a click on a molecule of each map (GraphML, CellDesigner, SBGN-ML) shows its
 //      name in the panel, at the place the browser drew it; after the map is edited its click data, of the file before,
 //      is let go; after a reload no click data read again.
+//  12. Extra downloads (maps/extra/<id>/, build.py extra): a map's Boolean model there (<id>-sbml.xml, SBML-qual) is in its
+//      download row as Boolean model, its own file's bytes; a model of its id beside it in maps/ (<id>.sbml) is not the map (a drawing wins);
+//      no file under maps/extra/ in the list as a map.
 //  11. Click data no build is writing (a map pushed outside the editor): with none on the branch and no build queued or
 //      running, the page starts the site's build once; a reload with the click data still missing starts none (at
 //      most once in 20 minutes in a browser); a fresh browser while a build is running starts none; a save's own build
@@ -31,6 +34,7 @@ require('./lib/side-left.js');   // written for the Edit window in the list's pl
 var { chromium } = require('playwright'), crypto = require('crypto');
 var base = process.argv[2] || 'https://viewer-source.github.io/?style=default-edit';
 var local = process.argv[3], edNow = local ? require('./editor-now.js')(local) : null;   // a viewer folder: its editor served in place of the page's
+var rowNow = local ? (require('fs').readFileSync(require('path').join(local, '_includes', 'atlas-app.html'), 'utf8').match(/^    if \(url\['Boolean model'\]\).*$/m) || [''])[0] : '';
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 (async function () {
   var b = await chromium.launch(), errs = [], dialogs = [], bad = 0;
@@ -60,7 +64,10 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       }
       if (rest === '') return json(200, { permissions: { push: true } });
       var dir = rest.match(/^\/contents\/(maps|published)$/);
-      if (dir) { var l = Object.keys(G.files).filter(function (p) { return p.indexOf(dir[1] + '/') === 0 && p.split('/').length === 2; }); return l.length || dir[1] === 'maps' ? json(200, l.map(function (p) { return { name: p.split('/')[1], path: p, type: 'file', sha: gitSha(G.files[p]) }; })) : json(404, { message: 'Not Found' }); }
+      if (dir) { var l = Object.keys(G.files).filter(function (p) { return p.indexOf(dir[1] + '/') === 0 && p.split('/').length === 2; }), sub = Object.keys(G.files).some(function (p) { return p.indexOf(dir[1] + '/extra/') === 0; }) ? [{ name: 'extra', path: dir[1] + '/extra', type: 'dir', sha: 'd' }] : []; return l.length || dir[1] === 'maps' ? json(200, l.map(function (p) { return { name: p.split('/')[1], path: p, type: 'file', sha: gitSha(G.files[p]) }; }).concat(sub)) : json(404, { message: 'Not Found' }); }
+      if (rest === '/git/trees/main:maps/extra') return json(200, { tree: Object.keys(G.files).filter(function (p) { return p.indexOf('maps/extra/') === 0; }).map(function (p) { return { path: p.slice(11), type: 'blob', sha: gitSha(G.files[p]) }; }), truncated: false });   // 12. the extras' tree (?recursive=1)
+      var bl = rest.match(/^\/git\/blobs\/([0-9a-f]{40})$/);
+      if (bl) { var bp = Object.keys(G.files).filter(function (p) { return gitSha(G.files[p]) === bl[1]; })[0]; return bp ? json(200, { sha: bl[1], content: Buffer.from(G.files[bp]).toString('base64'), encoding: 'base64' }) : json(404, { message: 'Not Found' }); }
       if (rest === '/git/ref/heads/main') return json(200, { object: { sha: key + G.n } });
       if (/^\/git\/commits\/\w+$/.test(rest)) return json(200, { tree: { sha: key + 't' + G.n } });
       if (rest === '/git/trees' && meth === 'POST') { var id = key + 'n' + Object.keys(G.trees).length; G.trees[id] = JSON.parse(r.postData()).tree; return json(201, { sha: id }); }
@@ -84,6 +91,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       served++;
       var r = await route.fetch(), t = await r.text(), re = /(var PUBLISH_ALL = !!CLOSED \|\| ONE_REPO \|\| )(null|"[^"]*")( === 'all')/;
       if (!re.test(t)) noFlag = true;
+      if (rowNow && t.indexOf(rowNow) < 0) t = t.replace("    if (url.Annotation) dl.appendChild(file('Data'", rowNow + "\n    if (url.Annotation) dl.appendChild(file('Data'");   // 12: the download row's Boolean model, the working tree's, on a page released before it
       return route.fulfill({ response: r, body: t.replace(re, function (x, a, v, c) { return a + (setup2 ? 'null' : '"all"') + c; }) });
     });
     if (edNow) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: edNow }); });   // after the page's route, which lets other files through
@@ -266,6 +274,26 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   refuseData = false;
   await page2.context().close();
   await page.context().close();
+  // 12. extra downloads: priv-three (SBGN-ML) with its Boolean model in maps/extra/ and a model of its id beside it
+  var tp12 = await b.newPage(); await tp12.goto(base, { waitUntil: 'load' });
+  var model = await tp12.evaluate(function (u) { return fetch(u).then(function (r) { return r.ok ? r.text() : ''; }); }, new URL('/downloads/sbml-sbmlnetwork-repressilator.xml', base).href);   // an SBML model the site draws (the group SBML)
+  await tp12.close();
+  ok('12. setup: an SBML model of the site to put beside the map', /<sbml\b/.test(model));
+  var qual = '<?xml version="1.0" encoding="UTF-8"?>\n<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1" level="3" version="1" qual:required="true">\n<model id="m"><qual:listOfQualitativeSpecies/></model></sbml>\n';
+  Object.assign(R('data').files, { 'maps/extra/priv-three/priv-three-sbml.xml': qual, 'maps/priv-three.sbml': model, 'maps/extra/priv-three/priv-five.sbgn': sbx });
+  page = await mk(true);
+  await load(page, ''); await settle(page, 6000);
+  var r12 = (await rows(page)).filter(function (x) { return /^priv-/.test(x.id); });
+  ok('12. no file under maps/extra/ in the list', !r12.some(function (x) { return /priv-five|-sbml$/.test(x.id); }), JSON.stringify(r12));
+  await page.click('#m2-list .m2-map[data-key~="priv-three"] .m2-name'); await settle(page, 3000);
+  var dl12 = await page.$$eval('#m2-downloads a', function (l) { return l.map(function (a) { return { t: a.textContent.trim(), h: a.getAttribute('href') || '', d: a.getAttribute('download') || '' }; }); });
+  ok('12. priv-three drawn from its SBGN-ML file, not the model beside it', dl12.length && /SBGN-ML/.test(dl12[0].t) && /priv-three\.sbgn$/.test(dl12[0].h), JSON.stringify(dl12));
+  var x12 = dl12.filter(function (x) { return /priv-three-sbml\.xml$/.test(x.h); })[0];
+  ok('12. its Boolean model in the download row', !!x12 && /^Boolean model/.test(x12.t), JSON.stringify(dl12));
+  var b12 = x12 ? await page.evaluate(function (u) { return fetch(u.split('#')[0]).then(function (r) { return r.text(); }); }, x12.h) : '';
+  ok('12. the download is the file itself', b12 === qual, b12.length + ' / ' + qual.length);
+  await page.context().close();
+  ['maps/extra/priv-three/priv-three-sbml.xml', 'maps/priv-three.sbml', 'maps/extra/priv-three/priv-five.sbgn'].forEach(function (k) { delete R('data').files[k]; });
   // 9. a site with publish: all
   setup2 = false;
   page = await mk(true);

@@ -4714,8 +4714,9 @@ import Places from '../../places.js';
     // downloads. A drawing is kept in this browser under GitHub's blob shas of the map and its page (the folder
     // store's private-maps), so only a map changed since is read and drawn again; read again a moment after this page
     // writes to the data repository (privSoon), so a save, a rename, a move or a deletion shows; let go with the token
-    // (privOff). build.py main is the master of the entry; left out here: the SVG and extra downloads (maps/extra/), the
-    // group SBGN-ML of GraphML twins (sbgn, edit_base), search.
+    // (privOff). build.py main is the master of the entry, its extra downloads (maps/extra/<id>/, build.py extra) too, read
+    // by their blob shas and kept with the drawing (privExtras); left out here: the SVG, the group SBGN-ML of GraphML
+    // twins (sbgn, edit_base), search.
     // The click data (piece 4): the site's build writes it into the data repository's branch click-data (build.py
     // private), atlas-data/<id>.<sha>.json, sha the map file's blob sha, so a map takes only the click data of the very
     // file drawn here; kept with the drawing under its own blob sha. A map whose file has none yet (its build still
@@ -4782,7 +4783,9 @@ import Places from '../../places.js';
       var meta = tabMeta(id, c.meta), title = meta.title || id, cdm = ext === '.xml', fmt = cdm ? 'CellDesigner' : ext === '.sbgn' ? 'SBGN-ML' : ext === '.sbml' ? 'SBML' : 'GraphML';
       var e = { id: id, stem: id, title: title, topic: 'topic' in meta ? meta.topic : title, tab: '', page: '', group: meta.group || '', order: parseInt(meta.order, 10) || 0, kind: 'map', draft: false, tag: '',
         image: u.svg, width: c.width, height: c.height, scale: 1, v: c.sha.slice(0, 8) + c.mdSha.slice(0, 8) + (c.click ? c.click.sha.slice(0, 6) : ''), src: c.sha, written: meta.written || '', colours: true, legend: cdm ? 'celldesigner' : 'sbgn',
-        downloads: [{ label: fmt, url: u.text }], priv: true };
+        downloads: [{ label: fmt, url: u.text }].concat(privExtraRow(u, c.extras || [])), priv: true };
+      if (meta.minerva) e.downloads.push({ label: 'MINERVA', url: meta.minerva });   // as build.py extra
+      e.xv = (c.extras || []).map(function (x) { return x.sha; }).join();
       // scale 1 and colours: its picture is the editor's drawing with the role classes, as a reader's own map's (mineEntry)
       if (c.click) e.annotation = u.click;
       if (u.data) { e.data = u.data; e.hasText = true; }
@@ -4821,14 +4824,14 @@ import Places from '../../places.js';
         privShow(ks, false, 0);
       });
       var p = privRun = Promise.all([list, kept, clicks]).then(function (x) {
-        var files = Array.isArray(x[0]) ? x[0] : [], had = (x[1] && x[1].maps) || {}, now = {}, md = {}, news = false, rank = { '.graphml': 0, '.xml': 1, '.sbgn': 2, '.sbml': 3 };
+        var files = Array.isArray(x[0]) ? x[0] : [], had = (x[1] && x[1].maps) || {}, now = {}, md = {}, news = false, rank = { '.sbml': -1, '.graphml': 0, '.xml': 1, '.sbgn': 2 };   // a model first, so a drawing of its id wins (build.py drawn_beside)
         var cl = {};
         (Array.isArray(x[2]) ? x[2] : []).forEach(function (f) { if (f.type === 'file') cl[f.name] = f.sha; });
         files.forEach(function (f) { if (/\.md$/.test(f.name)) md[f.name.slice(0, -3)] = f.sha; });
         var gsNews = ghGsRead(files.filter(function (f) { return f.type === 'file' && f.name === 'groups.json'; })[0]);   // the groups kept when empty
         var plNews = placesRead();   // places.tsv, at the data repository's top (beside maps/)
-        // in the build's order (its GraphML maps, CellDesigner maps, then SBGN-ML maps; SBML maps, which it does not draw, last), so of two files of one id the
-        // later is taken, as the build writes its entry last
+        // in the build's order (its GraphML maps, CellDesigner maps, then SBGN-ML maps), so of two files of one id the later
+        // is taken, as the build writes its entry last; an SBML model first, so a drawing of its id is the map (build.py MAP_ENDINGS)
         var maps = files.filter(function (f) { return f.type === 'file' && /\.(graphml|xml|sbgn|sbml)$/.test(f.name) && !/-sbml\.xml$/.test(f.name); })
           .sort(function (a, b) { var x = a.name.match(/\.[^.]+$/)[0], y = b.name.match(/\.[^.]+$/)[0]; return rank[x] - rank[y] || (a.name < b.name ? -1 : 1); });
         var checks = [], got = {}, todo = maps.filter(function (f) {
@@ -4867,7 +4870,7 @@ import Places from '../../places.js';
         };
         return check.then(redraw).then(function () { return Promise.all([lane(), lane(), lane(), lane()]); }).then(function () {
           maps.forEach(function (f) { if (got[f.path]) now[f.id] = got[f.path]; });
-          return Promise.all(Object.keys(now).map(click));
+          return Promise.all(Object.keys(now).map(click).concat([privExtras(files, now, st)]));
         }).then(function () {
           if (!privOn()) return privOff(false);   // disconnected meanwhile
           return Promise.all([gsNews, plNews]).then(function (ch) { var gsChanged = ch[0] || ch[1];
@@ -4916,7 +4919,43 @@ import Places from '../../places.js';
       V.setPrivate(list);
     }
     function privEntries(now) { return Object.keys(now).map(function (id) { return privEntry(id, now[id].ext, now[id]); }); }
-    function privSigOf(list) { return list.map(function (e) { return [e.id, e.v, e.publicName || '', e.publishedAt || ''].join(' '); }).join('\n'); }
+    function privSigOf(list) { return list.map(function (e) { return [e.id, e.v, e.xv || '', e.publicName || '', e.publishedAt || ''].join(' '); }).join('\n'); }
+    // a map's extra downloads (maps/extra/<id>/<file>, build.py extra and its ENDINGS): the folder's tree read once, a file
+    // read by its blob sha only when not kept already (c.extras: [{ name, sha, b64 }], kept in this browser with the drawing)
+    function privExtraLabel(name, b64) {   // build.py ENDINGS; SBML-qual a Boolean model, never a conversion of the map (build.py QUAL)
+      var ends = [['-sbml.xml', 'SBML'], ['.xml', 'CellDesigner'], ['.graphml', 'GraphML'], ['.sbgn', 'SBGN-ML'], ['.png', 'PNG'], ['.csv', 'Annotation']];
+      var n = name.toLowerCase(), l = ends.filter(function (x) { return n.slice(-x[0].length) === x[0]; })[0];
+      return !l ? null : l[1] === 'SBML' && b64 && /sbml\/level3\/version\d+\/qual\//.test(atob(b64.slice(0, 5332))) ? 'Boolean model' : l[1];
+    }
+    function privExtras(files, now, st) {
+      var ids = Object.keys(now), drop = function () { ids.forEach(function (id) { if (now[id].extras) { now[id] = Object.assign({}, now[id]); delete now[id].extras; st.news = true; } }); };
+      if (!files.some(function (f) { return f.type === 'dir' && f.name === 'extra'; })) return drop();
+      return api('/git/trees/main:maps/extra?recursive=1').then(function (r) { return r.ok ? r.json() : null; }).then(function (t) {
+        if (!t || !Array.isArray(t.tree)) return;   // not read: the downloads as kept
+        var by = {};
+        t.tree.forEach(function (x) { var p = x.path.split('/'); if (x.type === 'blob' && p.length === 2 && privExtraLabel(p[1])) (by[p[0]] = by[p[0]] || []).push({ name: p[1], sha: x.sha }); });
+        return Promise.all(ids.map(function (id) {
+          var want = (by[id] || []).sort(function (a, b) { return a.name < b.name ? -1 : 1; }), was = now[id].extras || [];
+          if (want.map(function (x) { return x.name + x.sha; }).join() === was.map(function (x) { return x.name + x.sha; }).join()) return null;
+          return Promise.all(want.map(function (x) {
+            var k = was.filter(function (y) { return y.sha === x.sha; })[0];
+            return k ? k : api('/git/blobs/' + x.sha).then(ghJson).then(function (d) { return { name: x.name, sha: x.sha, b64: (d.content || '').replace(/\s/g, '') }; });
+          })).then(function (l) { now[id] = Object.assign({}, now[id], { extras: l }); if (!l.length) delete now[id].extras; st.news = true; }, function () {});   // one not read: the map's downloads as before
+        }));
+      }).catch(function () {});
+    }
+    function privExtraRow(u, l) {   // the downloads of a map's extras, blobs named by their files (as the build's downloads/)
+      var key = l.map(function (x) { return x.sha; }).join();
+      if (u.xk !== key) {
+        if (u.xRaw) { privLetGo({ raw: u.xRaw }); u.raw = u.raw.filter(function (x) { return u.xRaw.indexOf(x) < 0; }); }
+        u.xk = key; u.xRaw = []; u.xRow = l.map(function (x) {
+          var b = URL.createObjectURL(new Blob([Uint8Array.from(atob(x.b64), function (c) { return c.charCodeAt(0); })]));
+          u.xRaw.push(b); u.raw.push(b);
+          return { label: privExtraLabel(x.name, x.b64), url: b + '#/' + x.name };
+        });
+      }
+      return u.xRow;
+    }
     function privRows() {   // the rows made again from the maps as read (a move between the tabs under way), nothing read
       if (!privShown || !privNow) return V.refreshMine();
       var list = privEntries(privNow); privSig = privSigOf(list);

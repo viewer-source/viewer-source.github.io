@@ -21374,9 +21374,13 @@
       written: meta.written || "",
       colours: true,
       legend: cdm ? "celldesigner" : "sbgn",
-      downloads: [{ label: fmt2, url: u.text }],
+      downloads: [{ label: fmt2, url: u.text }].concat(privExtraRow(u, c.extras || [])),
       priv: true
     };
+    if (meta.minerva) e.downloads.push({ label: "MINERVA", url: meta.minerva });
+    e.xv = (c.extras || []).map(function(x) {
+      return x.sha;
+    }).join();
     if (c.click) e.annotation = u.click;
     if (u.data) {
       e.data = u.data;
@@ -21444,7 +21448,7 @@
       privShow(ks, false, 0);
     });
     var p = privRun = Promise.all([list3, kept, clicks]).then(function(x) {
-      var files = Array.isArray(x[0]) ? x[0] : [], had = x[1] && x[1].maps || {}, now = {}, md = {}, news = false, rank = { ".graphml": 0, ".xml": 1, ".sbgn": 2, ".sbml": 3 };
+      var files = Array.isArray(x[0]) ? x[0] : [], had = x[1] && x[1].maps || {}, now = {}, md = {}, news = false, rank = { ".sbml": -1, ".graphml": 0, ".xml": 1, ".sbgn": 2 };
       var cl = {};
       (Array.isArray(x[2]) ? x[2] : []).forEach(function(f) {
         if (f.type === "file") cl[f.name] = f.sha;
@@ -21523,7 +21527,7 @@
         maps.forEach(function(f) {
           if (got[f.path]) now[f.id] = got[f.path];
         });
-        return Promise.all(Object.keys(now).map(click2));
+        return Promise.all(Object.keys(now).map(click2).concat([privExtras(files, now, st)]));
       }).then(function() {
         if (!privOn()) return privOff(false);
         return Promise.all([gsNews, plNews]).then(function(ch) {
@@ -21609,8 +21613,87 @@
   }
   function privSigOf(list3) {
     return list3.map(function(e) {
-      return [e.id, e.v, e.publicName || "", e.publishedAt || ""].join(" ");
+      return [e.id, e.v, e.xv || "", e.publicName || "", e.publishedAt || ""].join(" ");
     }).join("\n");
+  }
+  function privExtraLabel(name2, b642) {
+    var ends = [["-sbml.xml", "SBML"], [".xml", "CellDesigner"], [".graphml", "GraphML"], [".sbgn", "SBGN-ML"], [".png", "PNG"], [".csv", "Annotation"]];
+    var n = name2.toLowerCase(), l = ends.filter(function(x) {
+      return n.slice(-x[0].length) === x[0];
+    })[0];
+    return !l ? null : l[1] === "SBML" && b642 && /sbml\/level3\/version\d+\/qual\//.test(atob(b642.slice(0, 5332))) ? "Boolean model" : l[1];
+  }
+  function privExtras(files, now, st) {
+    var ids = Object.keys(now), drop = function() {
+      ids.forEach(function(id) {
+        if (now[id].extras) {
+          now[id] = Object.assign({}, now[id]);
+          delete now[id].extras;
+          st.news = true;
+        }
+      });
+    };
+    if (!files.some(function(f) {
+      return f.type === "dir" && f.name === "extra";
+    })) return drop();
+    return api("/git/trees/main:maps/extra?recursive=1").then(function(r) {
+      return r.ok ? r.json() : null;
+    }).then(function(t) {
+      if (!t || !Array.isArray(t.tree)) return;
+      var by = {};
+      t.tree.forEach(function(x) {
+        var p = x.path.split("/");
+        if (x.type === "blob" && p.length === 2 && privExtraLabel(p[1])) (by[p[0]] = by[p[0]] || []).push({ name: p[1], sha: x.sha });
+      });
+      return Promise.all(ids.map(function(id) {
+        var want = (by[id] || []).sort(function(a, b) {
+          return a.name < b.name ? -1 : 1;
+        }), was = now[id].extras || [];
+        if (want.map(function(x) {
+          return x.name + x.sha;
+        }).join() === was.map(function(x) {
+          return x.name + x.sha;
+        }).join()) return null;
+        return Promise.all(want.map(function(x) {
+          var k = was.filter(function(y) {
+            return y.sha === x.sha;
+          })[0];
+          return k ? k : api("/git/blobs/" + x.sha).then(ghJson).then(function(d) {
+            return { name: x.name, sha: x.sha, b64: (d.content || "").replace(/\s/g, "") };
+          });
+        })).then(function(l) {
+          now[id] = Object.assign({}, now[id], { extras: l });
+          if (!l.length) delete now[id].extras;
+          st.news = true;
+        }, function() {
+        });
+      }));
+    }).catch(function() {
+    });
+  }
+  function privExtraRow(u, l) {
+    var key = l.map(function(x) {
+      return x.sha;
+    }).join();
+    if (u.xk !== key) {
+      if (u.xRaw) {
+        privLetGo({ raw: u.xRaw });
+        u.raw = u.raw.filter(function(x) {
+          return u.xRaw.indexOf(x) < 0;
+        });
+      }
+      u.xk = key;
+      u.xRaw = [];
+      u.xRow = l.map(function(x) {
+        var b = URL.createObjectURL(new Blob([Uint8Array.from(atob(x.b64), function(c) {
+          return c.charCodeAt(0);
+        })]));
+        u.xRaw.push(b);
+        u.raw.push(b);
+        return { label: privExtraLabel(x.name, x.b64), url: b + "#/" + x.name };
+      });
+    }
+    return u.xRow;
   }
   function privRows() {
     if (!privShown || !privNow) return V.refreshMine();

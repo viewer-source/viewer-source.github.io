@@ -790,6 +790,9 @@ ENDINGS = (('-sbml.xml', 'SBML'), ('.xml', 'CellDesigner'), ('.graphml', 'GraphM
            ('.csv', 'Annotation'))
 
 
+QUAL = re.compile(rb'sbml/level3/version\d+/qual/')   # the namespace of SBML-qual (own.js EXTRA_QUAL)
+
+
 def extra(mid, meta):
     # maps/extra/<id>/: more downloads for one map, and its Newt and MINERVA links
     out = []
@@ -798,6 +801,8 @@ def extra(mid, meta):
         label = next((l for e, l in ENDINGS if name.lower().endswith(e)), None)
         if not label:
             continue
+        if label == 'SBML' and QUAL.search(open(f, 'rb').read(4000)):   # SBML-qual: a Boolean model, never a conversion of the map
+            label = 'Boolean model'
         shutil.copy(f, os.path.join(ROOT, 'downloads', name))
         out.append({'label': label, 'url': '/downloads/' + name})
     sbgn = [d['url'] for d in out if d['label'] == 'SBGN-ML']
@@ -859,7 +864,16 @@ def public_tests():
     return {l.split('#')[0].strip() for l in open(p, encoding='utf-8')} - {''}
 
 
-MAP_ENDINGS = ('.sbml', '.sbgn', '.xml', '.graphml')   # a map's file in maps/: of two files of one id the first here, the one the viewer's list takes (own.js rank)
+MAP_ENDINGS = ('.sbgn', '.xml', '.graphml', '.sbml')   # a map's file in maps/: of two files of one id the first here, the one the viewer's list takes (own.js rank); a drawing before a model of its id
+
+
+def a_map(f):   # a map's file of maps/ (or published/): never a model named -sbml.xml, which is an extra download (ENDINGS)
+    return f.endswith(MAP_ENDINGS) and not f.endswith('-sbml.xml')
+
+
+def drawn_beside(f):   # a model (<id>.sbml) beside a drawing of its id (<id>.sbgn, .xml, .graphml): the drawing is the map
+    stem = os.path.splitext(f)[0]
+    return f.endswith('.sbml') and any(os.path.exists(stem + e) and a_map(stem + e) for e in MAP_ENDINGS if e != '.sbml')
 PUBLIC = 'public-maps'   # the public versions staged by --stage-public, never committed (.gitignore, _config.yml exclude)
 
 
@@ -900,7 +914,7 @@ def stage_public(data):
             if git('cat-file', '-e', at + '^{commit}').returncode:
                 git('fetch', '-q', '--depth', '1', 'origin', at)
             files = git('ls-tree', '--name-only', at, 'maps/').stdout.decode().split()
-            src = next((f for f in ('maps/%s%s' % (mid, e) for e in MAP_ENDINGS) if f in files), None)   # of two files of one id the last of the build's order, as the viewer's list takes it
+            src = next((f for f in ('maps/%s%s' % (mid, e) for e in MAP_ENDINGS) if f in files), None)   # of two files of one id the first of MAP_ENDINGS, as the viewer's list takes it
             if not src:
                 print('warning: %s: its published commit was not found, or holds no map file of it; left off the site' % name)
                 continue
@@ -982,10 +996,9 @@ def published(search, taken, folder='published'):
     # repository (stage_public), the same entries with published: the commit and
     # no edit_path (the owner edits the map and publishes the changes)
     own = folder == PUBLIC
-    for f in sorted(glob.glob(os.path.join(ROOT, folder, '*'))):
+    rank = lambda f: (MAP_ENDINGS.index(os.path.splitext(f)[1]), f)   # of two files of one id a drawing first, so a model of its id is left out
+    for f in sorted((f for f in glob.glob(os.path.join(ROOT, folder, '*')) if a_map(f)), key=rank):
         mid, ext = os.path.splitext(os.path.basename(f))
-        if ext not in ('.graphml', '.xml', '.sbgn', '.sbml'):
-            continue
         if mid in taken:
             print('warning: %s/%s left out: %s' % (folder, os.path.basename(f), 'another published file has its id' if mid in pub else 'a map of maps/ has its id'))
             continue
@@ -1052,7 +1065,7 @@ def private(out):
         shutil.rmtree(ad, ignore_errors=True)   # drawn again, all of them
     os.makedirs(ad, exist_ok=True)
     files = sorted(f for f in glob.glob(os.path.join(ROOT, 'maps', '*'))
-                   if os.path.splitext(f)[1] in ('.graphml', '.xml', '.sbgn', '.sbml') and not f.endswith('-sbml.xml'))
+                   if a_map(f) and not drawn_beside(f))
     want, drew, failed = set(), 0, 0
     tmp = tempfile.mkdtemp()
     try:
@@ -1108,7 +1121,7 @@ def main():
     data = publish_all()
     if not data:
         print('note: publish: all is not in _config.yml, so only the published maps and the group Tests are drawn')
-    sources = tests_only(sorted(glob.glob(os.path.join(ROOT, 'maps', '*.graphml')) + glob.glob(os.path.join(ROOT, 'maps', '*.xml'))), data)
+    sources = tests_only(sorted(f for f in glob.glob(os.path.join(ROOT, 'maps', '*.graphml')) + glob.glob(os.path.join(ROOT, 'maps', '*.xml')) if a_map(f)), data)
     for src in sources:
         mid, ext = os.path.splitext(os.path.basename(src))
         if deleted_of(mid) == 'forever':   # its files not yet gone (Delete forever's commit after the file's mark): left out
@@ -1174,10 +1187,13 @@ def main():
             write_entry(eid, e, text)
         print('%s: %s, %d clickable' % (mid, 'yEd' if ext == '.graphml' else 'CellDesigner', len(nodes)))
     # an SBGN-ML map of its own: drawn from its file, edited in place; an SBML model the same, its layout alone. Of two
-    # files of one id the later here wins (foo.sbml after foo.sbgn), as in the viewer's list (own.js rank)
+    # files of one id a drawing wins over a model (foo.sbgn, .xml or .graphml over foo.sbml), as in the viewer's list (own.js rank)
     for f in tests_only(sorted(glob.glob(os.path.join(ROOT, 'maps', '*.sbgn')) + glob.glob(os.path.join(ROOT, 'maps', '*.sbml'))), data):
         mid, ext = os.path.splitext(os.path.basename(f))
         if deleted_of(mid) == 'forever':
+            continue
+        if drawn_beside(f):
+            print('note: maps/%s left out: a drawing of its id is the map' % os.path.basename(f))
             continue
         db.current = mid
         meta, body = entry(mid)
@@ -1193,7 +1209,9 @@ def main():
         title = meta.get('title', mid)
         e = entry_of(title, group_of(mid, meta), int(meta.get('order', 0)), d, topic=meta.get('topic', title), written=meta.get('written', ''),
                      **({'deleted': dl} if (dl := deleted_of(mid, meta)) else {}), **({} if data else {'tag': 'public'}), **shown_ids(meta, data, mid))
-        write_entry(mid, sbml_entry(e) if ext == '.sbml' else e, body)
+        e = sbml_entry(e) if ext == '.sbml' else e
+        e['downloads'] += [x for x in extra(mid, meta) if x['label'] != 'Newt' or not any(y['label'] == 'Newt' for y in e['downloads'])]
+        write_entry(mid, e, body)
         print('%s: %s, %d clickable' % (mid, 'SBML' if ext == '.sbml' else 'SBGN-ML', len(nodes)))
     for f in sorted(glob.glob(os.path.join(ROOT, 'maps', 'sbgn-ml', '*.sbgn'))) if data else []:   # an edited copy whose GraphML map went
         if os.path.basename(f)[:-5] not in sids:
