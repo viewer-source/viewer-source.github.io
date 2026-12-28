@@ -499,10 +499,10 @@
     if (s.say) box.appendChild(el('p', 'm2-ov-say', s.say));
     if (s.loading) { box.appendChild(el('p', 'm2-ov-note', 'Reading the data kept for this map\u2026')); return; }
     var open = s.adding == null ? !s.files.length : s.adding;
-    var head = el('div', 'm2-ov-head'), plus = el('button', 'm2-ov-add', '+');
+    var head = el('div', 'm2-ov-head'), plus = el('button', 'm2-ui-sign m2-ov-add', '+');
     head.appendChild(el('h4', 'm2-ov-h', 'Datasets'));
     plus.type = 'button'; plus.title = 'Add data'; plus.setAttribute('aria-label', 'Add data'); plus.setAttribute('aria-expanded', String(open));
-    if (open) plus.classList.add('m2-ov-on');
+    if (open) plus.classList.add('m2-on');   // open: the grey sign on the pressed square, as the Edit window's tools
     plus.addEventListener('click', function () { s.adding = !open; again(); });
     var signs = el('span', 'm2-ov-signs');
     if (s.files.length) {   // the legend behind its (i), closed until opened
@@ -753,8 +753,7 @@
   }
   var css = document.createElement('style');
   css.textContent = '.m2-ov-head { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 4px; } .m2-info .m2-ov-head .m2-ov-h { margin: 0; text-transform: none; }' +
-    '.m2-ov-add { border: 0; background: none; color: inherit; font: inherit; font-size: 18px; line-height: 1; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; padding: 0; }' +
-    '.m2-ov-add:hover, .m2-ov-add:focus-visible { background: rgba(0,0,0,.07); } .m2-ov-add.m2-ov-on { color: #1a73e8; }' +
+    '.m2-ov-add { font-size: 18px; line-height: 1; width: 24px; height: 24px; }' +
     '.m2-ov-signs { display: flex; align-items: center; gap: 2px; } .m2-ov-key { width: 24px; height: 24px; }' +
     '.m2-ov-lgt { margin: 6px 0 0; font-size: 11px; opacity: .72; }' +
     '.m2-ov-drop { caret-color: transparent; outline: none; position: relative; border: 1px dashed #a6a6a6; border-radius: 6px; padding: 14px 10px 10px; min-height: 100px; text-align: center; cursor: pointer; margin: 2px 0 10px; }' +

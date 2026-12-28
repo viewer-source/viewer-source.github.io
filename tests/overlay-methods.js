@@ -80,6 +80,11 @@ function viewerHunks() {
   ok('Esc closes it', !(await page.$('#m2-info .m2-ov-drop')));
   await page.click('#m2-info .m2-ov-add'); await settle(page, 300);
   ok('+ opens it again', !!(await page.$('#m2-info .m2-ov-drop')));
+  var looks = async function () { await page.mouse.move(5, 5); await settle(page, 200); return page.$eval('#m2-info .m2-ov-add', function (b) { var c = getComputedStyle(b); return { color: c.color, bg: c.backgroundColor, sign: b.classList.contains('m2-ui-sign') }; }); };
+  var lo = await looks(); await page.keyboard.press('Escape'); await settle(page, 300); var lc = await looks();
+  var blue = function (c) { var m = c.match(/\d+/g).map(Number); return m[2] > m[0] + 40; };
+  ok('the + grey open and closed (the recipe\'s pressed grey when open), the pressed square when open, never blue (' + JSON.stringify([lo, lc]) + ')', lo.sign && !blue(lo.color) && !blue(lc.color) && lo.bg !== lc.bg && /rgba\(0, 0, 0, 0\)|transparent/.test(lc.bg));
+  await page.click('#m2-info .m2-ov-add'); await settle(page, 300);
   console.log('-- a file between -1 and 1, then a wider one');
   await page.setInputFiles('#m2-info .m2-ov-file', narrow);
   await page.waitForSelector('#m2-info .m2-ov-set', { timeout: 30000 }); await settle(page, 1500);
