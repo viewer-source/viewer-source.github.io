@@ -1129,7 +1129,7 @@ page, so its styles keep the base they were made on).
   #m2-text img { max-width: 100%; height: auto; }
   /* links on this page (text and annotation) in MINERVA's link blue, darker
      than the site's #4183c4 */
-  .m2 a { color: var(--m2-link); }
+  .m2 a:where(:not([class*="m2-ui-"])) { color: var(--m2-link); }   /* a link of a kind (recipe.css) takes its kind's colour */
   /* on hover buttons and cards get a darker edge, the map list a very light
      grey; links keep their colour */
   .m2 a:hover, .m2 a:active { color: var(--m2-link); }
