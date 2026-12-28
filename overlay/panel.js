@@ -481,8 +481,8 @@
     sel.addEventListener('change', function () { f.methods = f.methods || {}; f.methods[i] = sel.value; ver++; save(key); redraw(); });
     lab.appendChild(sel); d.appendChild(lab);
     if (lg) {
-      dist(d, lg, x, f, i, mo);
-      swatches(d, lg);
+      var fl = dist(d, lg, x, f, i, mo);
+      swatches(d, lg); d.appendChild(fl);
       var ul = el('ul', 'm2-ov-lines');
       lg.lines.slice(2).filter(function (l) { return l !== 'faded: not in the data' && l.indexOf('bands, left to right: ') !== 0 && l.indexOf('spread: ') !== 0 && !/^(blue: down|white to red)/.test(l); }).forEach(function (l) { ul.appendChild(el('li', null, l)); });
       if (ul.children.length) d.appendChild(ul);
@@ -557,7 +557,7 @@
     var sum = here.reduce(function (a, b) { return a + b; }, 0), fl = el('p', 'm2-ov-distline', sum + ' elements of this map in colour; the whole file');
     fl.title = 'The file\'s rows in each colour, full down to full up: ' + file.join(', ');
     fl.setAttribute('data-file', file.join(','));
-    box.appendChild(fl);
+    return fl;   // put under the colours by the caller, so the bars stand right above them
   }
   function unread(f) {   // a kept file that could not be read again: named, why, and its remove
     var row = el('div', 'm2-ov-set m2-ov-unread'), p = el('p', 'm2-ov-say', f.name + ': kept, not read again (' + f.err + ')'), rm = el('button', 'm2-ov-remove', 'Remove ' + f.name);
@@ -639,7 +639,7 @@
     '.m2-ov-name { min-width: 0; } .m2-ov-title { display: block; overflow-wrap: anywhere; } .m2-ov-method { display: block; font-size: 11px; opacity: .6; }' +
     '.m2-ov-n { flex: none; font-size: 11px; opacity: .72; margin-top: 1px; white-space: nowrap; }' +
     '.m2-ov-more { flex: none; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; line-height: 1; width: 18px; height: 18px; padding: 0; cursor: pointer; opacity: .7; border-radius: 3px; } .m2-ov-more:hover, .m2-ov-more:focus-visible { opacity: 1; background: rgba(0,0,0,.07); }' +
-    '.m2-ov-details { margin: 6px 0 4px 20px; font-size: 12px; } .m2-ov-details .m2-ov-row { display: block; margin: 0 0 3px; } .m2-ov-scale, .m2-ov-names { font: inherit; max-width: 100%; }' +
+    '.m2-ov-details { margin: 6px 0 4px 20px; font-size: 12px; } .m2-ov-details .m2-ov-row { display: block; margin: 0 0 3px; } .m2-ov-scale, .m2-ov-names { font: inherit; font-size: 11px; width: 100%; max-width: 100%; box-sizing: border-box; }' +
     '.m2-ov-auto { margin: 0 0 6px; font-size: 11px; opacity: .6; }' +
     '.m2-ov-from { margin: 6px 0 3px; overflow-wrap: anywhere; } .m2-ov-from b { font-weight: 600; }' +
     '.m2-ov-count, .m2-ov-remove { display: block; margin: 3px 0 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: inherit; text-decoration: underline; cursor: pointer; text-align: left; }' +
@@ -648,7 +648,7 @@
     '.m2-ov-swatches { display: flex; height: 12px; margin: 4px 0 2px; } .m2-ov-swatches span { flex: 1; }' +
     '.m2-ov-ends { display: flex; justify-content: space-between; font-size: 11px; }' +
     '.m2-ov-lines { margin: 4px 0; padding: 0; list-style: none; font-size: 11px; opacity: .8; }' +
-    '.m2-ov-dist { display: flex; align-items: flex-end; height: 17px; margin: 6px 0 0; } .m2-ov-dist span { flex: 1; margin: 0 1px; }' +
+    '.m2-ov-dist { display: flex; align-items: flex-end; height: 17px; margin: 8px 0 1px; } .m2-ov-dist span { flex: 1; margin: 0 1px; }' +
     '.m2-ov-distline { margin: 2px 0 0; font-size: 11px; opacity: .6; cursor: help; }' +
     '.m2-ov-change { border: 0; background: none; color: inherit; font: inherit; padding: 0; text-decoration: underline; cursor: pointer; }' +
     '.m2-ov-types { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 6px; } .m2-ov-type { border: 1px solid #c8c8c8; border-radius: 3px; background: none; color: inherit; font: inherit; font-size: 11px; padding: 1px 6px; cursor: pointer; } .m2-ov-type.m2-ov-on { border-color: #1a73e8; color: #1a73e8; }' +
