@@ -128,14 +128,23 @@ var GREY = '#f2f2f2', FADED = '#a6a6a6';
     if (await page.$eval('#m2-info .m2-ov-set input[data-set="0"]', function (x) { return !x.checked; })) await page.check('#m2-info .m2-ov-set input[data-set="0"]');
     await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-set input:checked').length === 2 && /^blob:/.test(document.getElementById('m2-img').src); }, null, { timeout: 30000 });
     await settle(page, 1500);
-    if (mi === 0) {   // the legend lives in each dataset's card: under the list two lines of text, no colours (book overlays-14)
-      var foot = await page.evaluate(function () {
-        var st = document.querySelector('#m2-info .m2-ov-strip');
-        return st ? { swatches: st.querySelectorAll('.m2-ov-swatches, .m2-ov-ends').length, bands: (st.querySelector('.m2-ov-bands') || {}).textContent || '', faded: (st.querySelector('.m2-ov-faded') || {}).textContent || '' } : null;
-      });
-      ok('under the list: no colour strip, no end numbers', foot && foot.swatches === 0, JSON.stringify(foot));
-      ok('under the list: the bands named, two datasets ticked (' + (foot && foot.bands) + ')', foot && /^Bands, left to right: .+, .+$/.test(foot.bands));
-      ok('under the list: the faded key', foot && foot.faded === 'faded: not in the data');
+    if (mi === 0) {   // the legend under the panel's (i): closed by default, open the colours with their end numbers, the bands named, the faded key
+      var foot = async function () { return page.evaluate(function () {
+        var st = document.querySelector('#m2-info .m2-ov-strip'), k = document.querySelector('#m2-info .m2-ov-key');
+        return { key: !!k, open: k ? k.getAttribute('aria-expanded') : null, shown: !!(st && st.offsetParent),
+          swatches: st ? st.querySelectorAll('.m2-ov-swatches span').length : 0, ends: st ? Array.prototype.map.call(st.querySelectorAll('.m2-ov-ends span'), function (x) { return x.textContent; }) : [],
+          bands: st ? (st.querySelector('.m2-ov-bands') || {}).textContent || '' : '', faded: st ? (st.querySelector('.m2-ov-faded') || {}).textContent || '' : '' };
+      }); };
+      var f0 = await foot();
+      ok('the legend behind an (i) at the heading, closed by default', f0.key && f0.open === 'false' && !f0.shown, JSON.stringify(f0));
+      await page.click('#m2-info .m2-ov-key'); await settle(page, 400);
+      var f1 = await foot();
+      ok('(i) open: the colour strip with its end numbers (' + f1.ends.join(' ') + ')', f1.open === 'true' && f1.shown && f1.swatches > 0 && f1.ends.length === 3 && f1.ends[0] && f1.ends[2], JSON.stringify(f1));
+      ok('(i) open: the bands named, two datasets ticked (' + f1.bands + ')', /^Bands, left to right: .+, .+$/.test(f1.bands));
+      ok('(i) open: the faded key', f1.faded === 'faded: not in the data');
+      await page.click('#m2-info .m2-ov-key'); await settle(page, 400);
+      var f2 = await foot();
+      ok('(i) again: the legend closed', f2.open === 'false' && !f2.shown, JSON.stringify(f2));
       for (var k = 0; k < 2; k++) {
         await page.click('#m2-info .m2-ov-set:nth-of-type(' + (k + 1) + ') .m2-ov-more').catch(function () {});
         await page.evaluate(function (k) { var b = document.querySelectorAll('#m2-info .m2-ov-set .m2-ov-more')[k]; if (b && !document.querySelectorAll('#m2-info .m2-ov-set')[k].querySelector('.m2-ov-details')) b.click(); }, k);

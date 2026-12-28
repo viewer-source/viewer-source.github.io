@@ -21,7 +21,8 @@
 //            again() fills the panel again }
 // The panel (book #/viewer/overlays-13, notes/overlays-compact-panel.md): one line per dataset, its tick, name, count on
 // this map and ▸, under the name its colour method in one grey line; ▸ opens its details (the menu Colours, its legend,
-// its file, the rows not on the map, remove), one open at a time, its colours with their distribution the legend; under the list the bands named and the faded key, in text; a + at the
+// its file, the rows not on the map, remove), one open at a time, its colours with their distribution; the legend (the colours with their
+// end numbers, the bands named, the faded key) under the list behind an (i) at the heading, closed until opened; a + at the
 // heading Datasets opens the area to add a file (open at once with no data). The method: a person's choice kept with
 // the file (methods), else As given for a dataset between -1 and 1, else Automatic (colour.js defaultMethod).
 // The drawing: an element in no drawn dataset faded (no fill, border and labels grey; a named kind of the role white
@@ -489,6 +490,8 @@
   function addFile(f) { if (f) f.arrayBuffer().then(function (b) { return add(new Uint8Array(b), f.name, f.name); }); }
   function redraw() { memo = { nodes: null, key: '', o: null }; if (env) { env.redraw(); env.again(); } }
   function again() { if (env) env.again(); }
+  var keyOpen = false;
+  var INFO = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.15" fill="currentColor"/></svg>';
   var UP = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 16V4M6.5 9.5 12 4l5.5 5.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var MENU = { 'as given': 'As given (\u22121 to 1)', 'linear to max': 'Fit to the largest value',
     'linear to p95': 'Fit to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares' };
@@ -520,7 +523,15 @@
     plus.type = 'button'; plus.title = 'Add data'; plus.setAttribute('aria-label', 'Add data'); plus.setAttribute('aria-expanded', String(open));
     if (open) plus.classList.add('m2-ov-on');
     plus.addEventListener('click', function () { s.adding = !open; again(); });
-    head.appendChild(plus);
+    var signs = el('span', 'm2-ov-signs');
+    if (s.files.length) {   // the legend behind its (i), closed until opened
+      var ki = el('button', 'm2-ov-key' + (keyOpen ? ' m2-ov-on' : ''));
+      ki.type = 'button'; ki.innerHTML = INFO; ki.title = keyOpen ? 'Hide the legend' : 'Legend'; ki.setAttribute('aria-label', 'Legend'); ki.setAttribute('aria-expanded', String(keyOpen));
+      ki.addEventListener('click', function () { keyOpen = !keyOpen; again(); });
+      signs.appendChild(ki);
+    }
+    signs.appendChild(plus);
+    head.appendChild(signs);
     box.appendChild(head);
     if (open) box.appendChild(dropArea(s, file));
     var o0 = compute(nodes), full = s.ticked.length >= 4;
@@ -531,7 +542,7 @@
     });
     box.appendChild(list);
     others(box);
-    if (s.files.length) strip(box, o0);
+    if (s.files.length && keyOpen) strip(box, o0);
   }
   function dropArea(s, file) {   // the area to add a file: the upload arrow (the picker), one line, the formats, pasting
     var drop = el('div', 'm2-ov-drop'), x = el('button', 'm2-ov-drop-x', '\u00D7'), pick = el('button', 'm2-ov-pick');
@@ -724,10 +735,16 @@
     [minus(lg.ends[0]), lg.colours.length === 13 ? '0' : '', minus(lg.ends[1]) + (lg.beyond ? ' \u25B2' : '')].forEach(function (v) { ends.appendChild(el('span', null, v)); });
     box.appendChild(ends);
   }
-  function strip(box, o) {   // under the list: two lines of text, the bands named (two or more ticked) and faded; the
-    // colours and their numbers are each dataset's card, with its distribution, which is the legend (book overlays-14)
+  function strip(box, o) {   // the legend, under the list while the (i) is open: the colours once per scale with their
+    // end numbers, named by their datasets when they differ, the bands named (two or more ticked), the faded key
     var st = el('div', 'm2-ov-strip');
     if (!o) { st.appendChild(el('p', 'm2-ov-note', 'Tick a dataset to draw it.')); box.appendChild(st); return; }
+    var groups = [];
+    o.sets.forEach(function (x) {
+      var k = x.legend.colours.length + '|' + x.legend.ends.join('|') + '|' + x.legend.beyond, g = groups.filter(function (y) { return y.k === k; })[0];
+      if (g) g.names.push(shown(x.file, x.index)); else groups.push({ k: k, lg: x.legend, names: [shown(x.file, x.index)] });
+    });
+    groups.forEach(function (g) { if (groups.length > 1) st.appendChild(el('p', 'm2-ov-lgt', g.names.join(', '))); swatches(st, g.lg); });
     if (o.sets.length > 1) st.appendChild(el('p', 'm2-ov-bands', 'Bands, left to right: ' + o.sets.map(function (x) { return shown(x.file, x.index); }).join(', ')));
     var fd = el('p', 'm2-ov-faded'); fd.appendChild(el('span')); fd.appendChild(document.createTextNode('faded: not in the data'));
     st.appendChild(fd);
@@ -737,6 +754,9 @@
   css.textContent = '.m2-ov-head { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 4px; } .m2-info .m2-ov-head .m2-ov-h { margin: 0; text-transform: none; }' +
     '.m2-ov-add { border: 0; background: none; color: inherit; font: inherit; font-size: 18px; line-height: 1; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; padding: 0; }' +
     '.m2-ov-add:hover, .m2-ov-add:focus-visible { background: rgba(0,0,0,.07); } .m2-ov-add.m2-ov-on { color: #1a73e8; }' +
+    '.m2-ov-signs { display: flex; align-items: center; gap: 2px; } .m2-ov-key { border: 0; background: none; color: var(--m2-sign-hover, #80868b); width: 24px; height: 24px; border-radius: 4px; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; }' +
+    '.m2-ov-key:hover, .m2-ov-key:focus-visible, .m2-ov-key.m2-ov-on { background: var(--m2-soft, #f1f3f4); } .m2-ov-key.m2-ov-on { color: var(--m2-sign-on, #70757a); }' +
+    '.m2-ov-lgt { margin: 6px 0 0; font-size: 11px; opacity: .72; }' +
     '.m2-ov-drop { position: relative; border: 1px dashed #a6a6a6; border-radius: 6px; padding: 14px 10px 10px; min-height: 100px; text-align: center; cursor: pointer; margin: 2px 0 10px; }' +
     '.m2-ov-drop-x { position: absolute; top: 2px; right: 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; line-height: 1; padding: 2px; cursor: pointer; opacity: .6; } .m2-ov-drop-x:hover { opacity: 1; }' +
     '.m2-ov-pick { display: block; margin: 0 auto 6px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; padding: 8px; }' +
