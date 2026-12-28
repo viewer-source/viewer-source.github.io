@@ -36,3 +36,5 @@
   .m2-ui-head { font-size: var(--m2-type); font-weight: 400; color: var(--m2-ed-value, #202124); margin: 12px 0 4px; }
   .m2-ui-label { font-size: var(--m2-type); color: var(--m2-ed-name, #5f6368); }
   .m2-ui-note { font-size: var(--m2-type); color: var(--m2-muted); }
+  /* a control hidden by its attribute stays hidden whatever its kind's display */
+  :is(.m2-ui-sign, .m2-ui-text, .m2-ui-quiet, .m2-ui-close)[hidden] { display: none; }
