@@ -22,7 +22,8 @@
   var M = req ? require('./match.js') : globalThis.FreshOverlayMatch;
   var short = function (n) { return String(Number(n.toPrecision(3))); };
   var WORDS = { 'linear to max': 'linear to the largest value', 'linear to p95': 'linear to the 95th percentile',
-    'signed log': 'signed log', 'equal shares': 'equal shares, a colour says a rank' };
+    'signed log': 'signed log', 'equal shares': 'equal shares, a colour says a rank',
+    'as given': 'as given, -1 to 1, beyond held at full colour' };
   function compute(table, sets, d, opts) {
     opts = opts || {};
     if (sets.length > 4) throw new Error('four at most: untick one');
@@ -74,7 +75,7 @@
     lines.push('values: ' + (x.type === 'log ratio' ? 'log ratio, as given' : x.type === 'ratio' ? 'ratio, log2 taken' : 'level'));
     lines.push('significant: ' + (table.q ? 'q under ' + alpha : table.p ? 'p under ' + alpha : opts.t != null ? '|v| at least ' + opts.t : 'every matched value'));
     var why = sc.spread === 'signed log' ? ', the 95th percentile is ' + (st.p95 / st.med).toFixed(2) + ' times the median'
-      : sc.spread === 'equal shares' ? '' : ', the largest value is ' + (st.max / st.p95).toFixed(2) + ' times the 95th percentile';
+      : sc.spread === 'equal shares' || sc.spread === 'as given' ? '' : ', the largest value is ' + (st.max / st.p95).toFixed(2) + ' times the 95th percentile';
     if (st.n) lines.push('spread: ' + WORDS[sc.spread] + why);
     if (opts.onMap) lines.push('Scaled to this map');
     else if (x.here.length && st.n) {

@@ -463,6 +463,26 @@ test('the legend gives the spread in the words of the ratio rule and the limit i
   assert.ok(L.beyond > 0 && L.lines.some(function (l) { return l === '\u25B2 ' + L.beyond + ' values beyond ' + L.ends[1]; }));
 });
 
+test('the default method: as given for a data set between -1 and 1, automatic for a wider one (overlays-13)', function () {
+  assert.strictEqual(C.defaultMethod([-1, -0.4, 0.8, null, 1]), 'as given');
+  assert.strictEqual(C.defaultMethod([0.2, 0.6, 0.9]), 'as given');
+  assert.strictEqual(C.defaultMethod([-1.6, 1.4, 0.2]), 'automatic');
+  assert.strictEqual(C.defaultMethod([null]), 'automatic');
+  assert.deepStrictEqual(C.METHODS, ['automatic', 'as given', 'linear to max', 'linear to p95', 'signed log', 'equal shares']);
+});
+test('as given: the values drawn directly, limit 1, beyond held at full colour and counted (overlays-13)', function () {
+  return read('name\tv\nTP53\t0.8\nAkt 1\t-1.4\nMAPK1\t0.1\nEGFR\t-0.5', null).then(function (r) {
+    var t = ok(r), o = O.compute(t, [0], drawing(), { spread: { 'log ratio': 'as given' } }), x = o.sets[0];
+    assert.strictEqual(x.scale.L, 1);
+    assert.deepStrictEqual(o.fills.a, [C.COLOURS[6 + 5]]);                         // 0.8: the fifth of six steps up
+    assert.deepStrictEqual(o.fills.b, [C.COLOURS[0]]);                             // -1.4: full down, held at the end
+    assert.deepStrictEqual(o.fills.c, [C.COLOURS[7]]);                             // 0.1: the first step up
+    assert.deepStrictEqual(x.legend.ends, ['-1', '1']);
+    assert.strictEqual(x.legend.beyond, 1);
+    assert.ok(x.legend.lines.indexOf('spread: as given, -1 to 1, beyond held at full colour') >= 0, x.legend.lines.join('\n'));
+  });
+});
+
 (function run(i) {
   if (i >= queue.length) { console.log(ran + ' passed, ' + bad + ' failed'); process.exit(bad ? 1 : 0); }
   var name = queue[i][0];

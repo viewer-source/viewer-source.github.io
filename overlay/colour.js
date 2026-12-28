@@ -6,7 +6,10 @@
 //   COLOURS: the thirteen fills, full down (index 0) to full up (12), white at 6; FADED, LABEL (#000000 while on)
 //   valueType(values) -> 'log ratio', 'ratio' or 'level';  transform(values, type) -> v (log2 of a ratio)
 //   significant(v, { q, p, alpha, t }) -> [true or false]
-//   SPREADS: 'linear to max', 'linear to p95', 'signed log' (the automatic three); 'equal shares' by the reader only
+//   SPREADS: 'linear to max', 'linear to p95', 'signed log' (the automatic three); 'equal shares' and 'as given' (the
+//     values drawn directly, limit 1, beyond held at full colour) by the reader only
+//   METHODS: the menu Colours of a data set, 'automatic' (choose) first;  defaultMethod(values) -> 'as given' when every
+//     value lies between -1 and 1, else 'automatic' (book #/viewer/overlays-13)
 //   stats(S) -> { n, max, p95, med } of |v|;  percentile(sorted, q) type 7 of Hyndman and Fan
 //   step(v, spread, stats) -> -6 .. -1 or 1 .. 6, the step on the side of the sign (a significant value never white)
 //   counts(S, spread, stats) -> the twelve steps' counts, full down to full up;  entropy(counts) -> H
@@ -18,6 +21,11 @@
   var COLOURS = ['#278DC1', '#5C9FCB', '#81B2D6', '#A2C4E0', '#C2D8EA', '#E0EBF5', '#FFFFFF',
     '#FDE4DF', '#F9CAC0', '#F3B0A2', '#EB9685', '#E17B68', '#D6604D'];
   var T = 6, DELTA = 0.05 * Math.log(2 * T), SPREADS = ['linear to max', 'linear to p95', 'signed log'];
+  var METHODS = ['automatic', 'as given', 'linear to max', 'linear to p95', 'signed log', 'equal shares'];
+  function defaultMethod(values) {
+    var v = (values || []).filter(function (x) { return x != null; });
+    return v.length && v.every(function (x) { return x >= -1 && x <= 1; }) ? 'as given' : 'automatic';
+  }
 
   function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
   function valueType(values) {
@@ -47,7 +55,7 @@
     return { n: a.length, max: a[a.length - 1], p95: percentile(a, 0.95), med: median(a), sorted: a };
   }
   function limit(spread, s) {
-    return spread === 'linear to p95' ? s.p95 : spread === 'signed log' ? Math.log1p(s.max / s.med) : s.max;
+    return spread === 'as given' ? 1 : spread === 'linear to p95' ? s.p95 : spread === 'signed log' ? Math.log1p(s.max / s.med) : s.max;
   }
   function x(v, spread, s) {
     var L = limit(spread, s);
@@ -78,8 +86,9 @@
   }
   function ratiosPick(s) { return s.p95 / s.med > 10 ? SPREADS[2] : s.max / s.p95 > 1.5 ? SPREADS[1] : SPREADS[0]; }
   function beyond(S, spread, s) {
-    if (spread !== 'linear to p95') return 0;
-    return S.filter(function (v) { return Math.abs(v) > s.p95; }).length;
+    if (spread !== 'linear to p95' && spread !== 'as given') return 0;
+    var L = spread === 'as given' ? 1 : s.p95;
+    return S.filter(function (v) { return Math.abs(v) > L; }).length;
   }
   function ranks(side) {   // each |v| to its rank, ties taking the highest rank of their group
     var a = side.slice().sort(function (p, q) { return p - q; }), r = {};
@@ -112,7 +121,7 @@
   function luminance(hex) { var c = rgb(hex).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
   function contrast(a, b) { var p = luminance(a), q = luminance(b); return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05); }
 
-  var api = { COLOURS: COLOURS, FADED: '#A6A6A6', LABEL: '#000000', T: T, DELTA: DELTA, SPREADS: SPREADS,
+  var api = { COLOURS: COLOURS, FADED: '#A6A6A6', LABEL: '#000000', T: T, DELTA: DELTA, SPREADS: SPREADS, METHODS: METHODS, defaultMethod: defaultMethod,
     valueType: valueType, transform: transform, significant: significant, percentile: percentile, stats: stats,
     limit: limit, step: step, index: index, counts: counts, entropy: entropy, choose: choose, ratiosPick: ratiosPick,
     beyond: beyond, equalShares: equalShares, equalSharesScale: equalSharesScale, median: median,

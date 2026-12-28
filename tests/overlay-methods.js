@@ -1,0 +1,126 @@
+// Overlays, the compact panel (notes/overlays-compact-panel.md, book #/viewer/overlays-13): with no data the area to add
+// a file open at once (the upload arrow, one line, the formats, Paste cells instead), Esc and its × close it, + opens it;
+// one line per data set with its name (the file's when the column is value), its method and its count; a file between
+// -1 and 1 drawn as given, a wider one automatic; the menu Colours redraws the map, its choice and the open details
+// kept over a reload. Played on the demo's eNOS CellDesigner map with two stand-in files.
+//   node tests/overlay-methods.js [base] [--local]
+//   --local: the working tree's atlas-app.html (its changes since origin/main, or REV) and overlay/ routed in
+var mapAddr = require('./lib/map-id.js');
+var settle = require('./lib/settle.js');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, here = path.join(__dirname, '..');
+var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
+var DATA = 'name,day 3\nCAV1,-1.6\neNOS,1.4\nNOSTRIN,-0.7\nCYGB,1.9\nDDAH1,-2.2\n';
+function liquid(s) { return s.replace(/\{\{ include\.\w+ \| default: "([^"]*)" \}\}/g, '$1'); }
+function viewerHunks() {
+  var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'origin/main', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
+  return d.split(/\n(?=@@ )/).slice(1).map(function (h) {
+    var o = [], n = [];
+    h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
+    return [liquid(o.join('\n')), liquid(n.join('\n'))];
+  });
+}
+(async function () {
+  var b = await chromium.launch(), page = await (await b.newContext({ viewport: { width: 1500, height: 950 } })).newPage(), errs = [], bad = 0, missed = 0;
+  var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
+  page.on('pageerror', function (e) { errs.push(e.message); });
+  if (local) {
+    var hunks = viewerHunks();
+    await page.route(function (u) { return u.href.split('#')[0].split('?')[0] === base.split('#')[0]; }, async function (r) {
+      var res = await r.fetch(), t = await res.text();
+      hunks.forEach(function (h) { if (t.indexOf(h[0]) >= 0) t = t.replace(h[0], function () { return h[1]; }); else missed++; });
+      r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
+    });
+    await page.route(/\/overlay\/[a-z]+\.js/, function (r) {
+      r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(here, 'overlay', new URL(r.request().url()).pathname.split('/').pop()), 'utf8') });
+    });
+  }
+  var tmp = require('os').tmpdir(), narrow = path.join(tmp, 'narrow-set.csv'), wide = path.join(tmp, 'wide-set.csv');
+  fs.writeFileSync(narrow, 'name,value\nCAV1,-0.8\neNOS,0.6\nNOSTRIN,-0.3\nCYGB,0.9\nDDAH1,-1\n');
+  fs.writeFileSync(wide, 'name,day 3\nCAV1,-1.6\neNOS,1.4\nNOSTRIN,-0.7\nCYGB,1.9\nDDAH1,-2.2\n');
+  var pic = function () { return page.evaluate(function () { var i = document.getElementById('m2-img'); return fetch(i.src).then(function (r) { return r.text(); }); }); };
+  var lines = function () {
+    return page.$$eval('#m2-info .m2-ov-set', function (l) { return l.map(function (x) {
+      var q = function (s) { var e = x.querySelector(s); return e ? e.textContent : null; };
+      return { file: x.dataset.file, title: q('.m2-ov-title'), method: q('.m2-ov-method'), n: q('.m2-ov-n'), open: !!x.querySelector('.m2-ov-details'),
+        colours: (x.querySelector('.m2-ov-colours') || {}).value || null };
+    }); });
+  };
+  var stem = 'test-enos-celldesigner';
+  var load = async function () {
+    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + stem), { waitUntil: 'load' });
+    await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && /\.svg|^blob:/.test(i.src || ''); }, null, { timeout: 30000 });
+    await settle(page, 2000);
+    if (!(await page.$('#m2-info .m2-ov-head'))) await page.click('#m2-rail .m2-ri[data-win="plug"]');
+    await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 }); await settle(page, 800);
+  };
+  await page.goto(base, { waitUntil: 'load' });
+  await page.evaluate(function () { localStorage.setItem('atlas-list-width:' + location.pathname, '440'); localStorage.removeItem('atlas-overlays:' + location.pathname); });
+  await load();
+  console.log('-- no data yet: the area open at once');
+  var st = await page.evaluate(function () {
+    var d = document.querySelector('#m2-info .m2-ov-drop'), p = document.querySelector('#m2-info .m2-ov-add');
+    return { drop: !!d, pick: !!(d && d.querySelector('.m2-ov-pick svg')), main: d && d.querySelector('.m2-ov-drop-main').textContent,
+      sub: d && d.querySelector('.m2-ov-drop-sub').textContent, paste: !!(d && d.querySelector('.m2-ov-paste')), plus: p && p.getAttribute('aria-expanded'),
+      h: (document.querySelector('#m2-info .m2-ov-head h4') || {}).textContent, size: d ? [d.offsetWidth, d.offsetHeight] : null };
+  });
+  ok('the heading Data sets with its + (' + st.h + ')', st.h === 'Data sets' && st.plus === 'true');
+  ok('the area: the upload arrow, one line, the formats, Paste cells instead', st.drop && st.pick && st.main === 'Drop a file here, or click the arrow to choose one' && st.sub === 'Excel, CSV or TSV' && st.paste, JSON.stringify(st));
+  ok('the area at least 100 by 100 px (' + st.size + ')', st.size && st.size[0] >= 100 && st.size[1] >= 100);
+  await page.keyboard.press('Escape'); await settle(page, 300);
+  ok('Esc closes it', !(await page.$('#m2-info .m2-ov-drop')));
+  await page.click('#m2-info .m2-ov-add'); await settle(page, 300);
+  ok('+ opens it again', !!(await page.$('#m2-info .m2-ov-drop')));
+  console.log('-- a file between -1 and 1, then a wider one');
+  await page.setInputFiles('#m2-info .m2-ov-file', narrow);
+  await page.waitForSelector('#m2-info .m2-ov-set', { timeout: 30000 }); await settle(page, 1500);
+  ok('a file read: the area closed', !(await page.$('#m2-info .m2-ov-drop')));
+  var L = await lines();
+  ok('one line, named by its file as its column is value (' + L[0].title + ')', L.length === 1 && L[0].title === 'narrow-set.csv');
+  ok('its method: as given (' + L[0].method + ')', L[0].method === 'as given, \u22121 to 1');
+  ok('its count on this map (' + L[0].n + ')', /^\d+ of 5$/.test(L[0].n || ''));
+  var p1 = await pic();
+  await page.click('#m2-info .m2-ov-add'); await settle(page, 200);
+  await page.setInputFiles('#m2-info .m2-ov-file', wide);
+  await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-set').length === 2; }, null, { timeout: 30000 }); await settle(page, 1500);
+  L = await lines();
+  ok('the wider one: automatic (' + L[1].method + ')', L[1].title === 'day 3' && /^automatic: /.test(L[1].method || ''));
+  ok('details closed by default', !L[0].open && !L[1].open);
+  console.log('-- the menu Colours');
+  await page.click('#m2-info .m2-ov-set[data-file="wide-set.csv"] .m2-ov-more'); await settle(page, 400);
+  L = await lines();
+  ok('▸ opens the details, the menu on Automatic', L[1].open && L[1].colours === 'automatic' && !L[0].open);
+  var opts = await page.$$eval('#m2-info .m2-ov-colours option', function (l) { return l.map(function (o) { return o.textContent; }).join(' | '); });
+  ok('the six methods (' + opts + ')', opts === 'Automatic | As given (\u22121 to 1) | Linear to the largest value | Linear to the 95th percentile | Signed log | Equal shares');
+  ok('value type and significance in one line', !!(await page.$('#m2-info .m2-ov-details .m2-ov-auto')) && !!(await page.$('#m2-info .m2-ov-details .m2-ov-swatches')));
+  var p2 = await pic();
+  await page.selectOption('#m2-info .m2-ov-colours', 'as given'); await settle(page, 1500);
+  L = await lines();
+  ok('As given chosen: the line says it (' + L[1].method + ')', L[1].method === 'as given, \u22121 to 1');
+  var p3 = await pic();
+  ok('the map drawn again with it', p3 !== p2 && /data-ov="/.test(p3));
+  await page.click('#m2-info .m2-ov-set[data-file="narrow-set.csv"] .m2-ov-more'); await settle(page, 300);
+  await page.selectOption('#m2-info .m2-ov-colours', 'linear to max'); await settle(page, 1200);
+  L = await lines();
+  ok('one open at a time: the last opened', L[0].open && !L[1].open);
+  ok('Linear to the largest value on the narrow one (' + L[0].method + ')', L[0].method === 'linear to 1');
+  console.log('-- after a reload');
+  await load();
+  L = await lines();
+  ok('the methods kept with the files (' + L.map(function (x) { return x.method; }).join(', ') + ')', L.length === 2 && L[0].method === 'linear to 1' && L[1].method === 'as given, \u22121 to 1');
+  ok('the last details opened still open', L[0].open && L[0].colours === 'linear to max' && !L[1].open);
+  ok('drawn at once with them', /data-ov="/.test(await pic()));
+  ok('the area closed while there is data', !(await page.$('#m2-info .m2-ov-drop')));
+  await page.click('#m2-info .m2-ov-add'); await settle(page, 200);
+  await page.click('#m2-info .m2-ov-drop-x'); await settle(page, 200);
+  ok('× closes the area', !(await page.$('#m2-info .m2-ov-drop')));
+  for (var k = 0; k < 2; k++) {
+    if (!(await page.$('#m2-info .m2-ov-remove'))) await page.click('#m2-info .m2-ov-more');
+    await settle(page, 200); await page.click('#m2-info .m2-ov-remove'); await settle(page, 1000);
+  }
+  ok('every file removed: nothing kept, the area open again', await page.evaluate(function () { return !localStorage.getItem('atlas-overlays:' + location.pathname) && !!document.querySelector('#m2-info .m2-ov-drop'); }));
+  if (local) ok('every change of the page applied', missed === 0, missed + ' hunks not found');
+  ok('no page errors', !errs.length, errs.slice(0, 2).join(' | '));
+  console.log(bad ? bad + ' WRONG' : 'all ok');
+  await b.close(); process.exit(bad ? 1 : 0);
+})();

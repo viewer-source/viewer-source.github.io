@@ -50,12 +50,16 @@ function viewerHunks() {
     await shown(stem);
   };
   var panel = async function () {   // the right panel on Overlays: its line and its files
-    if (!(await page.$('#m2-info .m2-ov-drop'))) { await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForSelector('#m2-info .m2-ov-drop', { timeout: 30000 }); }
+    if (!(await page.$('#m2-info .m2-ov-head'))) { await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 }); }
     await settle(page, 600);
     return page.evaluate(function () {
       var s = document.querySelector('#m2-info .m2-ov-scope');
-      return { say: s ? s.textContent : '', files: Array.prototype.map.call(document.querySelectorAll('#m2-info .m2-ov-fname b'), function (x) { return x.textContent; }) };
+      return { say: s ? s.textContent : '', files: Array.prototype.map.call(document.querySelectorAll('#m2-info .m2-ov-set'), function (x) { return x.dataset.file; }).filter(function (v, i, a) { return a.indexOf(v) === i; }) };
     });
+  };
+  var rm = async function () {   // the first file's Remove, in its line's details
+    if (!(await page.$('#m2-info .m2-ov-remove'))) { await page.click('#m2-info .m2-ov-more'); await settle(page, 300); }
+    await page.click('#m2-info .m2-ov-remove');
   };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-list-width:' + location.pathname, '440'); localStorage.removeItem('atlas-overlays:' + location.pathname); });
@@ -64,7 +68,7 @@ function viewerHunks() {
   var p = await panel();
   ok('the panel names the folder the files serve (' + p.say + ')', p.say === 'For every map in Tests');
   await page.setInputFiles('#m2-info .m2-ov-file', csv);
-  await page.waitForSelector('#m2-info .m2-ov-remove', { timeout: 30000 });
+  await page.waitForSelector('#m2-info .m2-ov-set', { timeout: 30000 });
   await settle(page, 1500);
   ok('the map it was added on drawn with it', await drawn());
   ok('kept under the top folder', await page.evaluate(function () { return JSON.parse(localStorage.getItem('atlas-overlays:' + location.pathname) || '[]').join(',') === 'folder:Tests'; }));
@@ -90,7 +94,7 @@ function viewerHunks() {
   var keys = await page.evaluate(function () { var k = window.ViewerOverlay.keyOf; return [k('Tests/Sub/Deeper', 'a1b2c3d4'), k('Tests', 'x'), k('', 'a1b2c3d4'), k(null, 'z')]; });
   ok('a subfolder\'s map keeps its top folder\'s files', keys[0].key === keys[1].key && keys[0].key === 'folder:Tests');
   ok('a map in no folder has its own (' + keys[2].key + ', ' + keys[2].say + ')', keys[2].key === 'map:a1b2c3d4' && keys[2].say === 'For this map only' && keys[3].key === 'map:z');
-  await page.click('#m2-info .m2-ov-remove'); await settle(page, 1200);
+  await rm(); await settle(page, 1200);
   ok('removed: nothing kept', await page.evaluate(function () { return !localStorage.getItem('atlas-overlays:' + location.pathname); }));
   console.log('-- the one set kept before (all)');
   await page.evaluate(function (src) {
@@ -114,7 +118,7 @@ function viewerHunks() {
   ok('not on another folder', !(await drawn()));
   await open('test-enos-celldesigner');
   await panel();
-  await page.click('#m2-info .m2-ov-remove'); await settle(page, 1000);
+  await rm(); await settle(page, 1000);
   if (local) ok('every change of the page applied', missed === 0, missed + ' hunks not found');
   ok('no page errors', !errs.length, errs.slice(0, 2).join(' | '));
   console.log(bad ? bad + ' WRONG' : 'all ok');

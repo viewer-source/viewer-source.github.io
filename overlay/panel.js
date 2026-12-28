@@ -19,6 +19,11 @@
 //   ViewerOverlay.panel(box, env) fills box with the Overlays panel
 //     env: { nodes() -> the map's click data or null, editing() -> true in edit mode, redraw() redraws the map,
 //            again() fills the panel again }
+// The panel (book #/viewer/overlays-13, notes/overlays-compact-panel.md): one line per data set, its tick, name, count on
+// this map and ▸, under the name its colour method in one grey line; ▸ opens its details (the menu Colours, its legend,
+// its file, the rows not on the map, remove), one open at a time; a strip of the colours under the list; a + at the
+// heading Data sets opens the area to add a file (open at once with no data). The method: a person's choice kept with
+// the file (methods), else As given for a data set between -1 and 1, else Automatic (colour.js defaultMethod).
 // The drawing: an element in no drawn data set faded (no fill, border and labels grey); a measured one filled on its main
 // shape (a multimer's copies too) by its state, its state variables and units white, its labels black; several data
 // sets in equal vertical bands, left to right in the panel's order; compartments without their fill; processes and
@@ -30,10 +35,12 @@
   var ELEMENT = { protein: 1, hlprotein: 1, complex: 1, metabolite: 1, gene: 1 };
   var NOT_DATA = /process|association|dissociation/i;
   // per map: its files ({ id, name, src: the bytes or the pasted text, table, names: the names column chosen or null,
-  // used: the one used, open: the data sets whose unmatched rows are shown }) and its ticked data sets [file id, set]
+  // used: the one used, open: the data sets whose unmatched rows are shown, methods: { set: the method chosen } }), its
+  // ticked data sets [file id, set], the line whose details are open [file id, set] and the add area's state (null: open
+  // while there is no data)
   var maps = {}, key = '', env = null, ver = 0, says = {};
   var KEY = 'atlas-overlays:' + location.pathname, DB = 'atlas-overlays';
-  function S(k) { k = k == null ? key : k; return maps[k] || (maps[k] = { files: [], ticked: [], say: '', next: 1 }); }
+  function S(k) { k = k == null ? key : k; return maps[k] || (maps[k] = { files: [], ticked: [], say: '', next: 1, line: null, adding: null, lit: null }); }
   function fileOf(s, id) { return s.files.filter(function (f) { return f.id === id; })[0] || null; }
   var db = null;
   function idb(mode, f) {
@@ -54,8 +61,9 @@
     var s = S(k), id = location.pathname + '|' + k, ks = listed().filter(function (x) { return x !== k; });
     if (s.files.length) ks.push(k);
     try { if (ks.length) localStorage.setItem(KEY, JSON.stringify(ks)); else localStorage.removeItem(KEY); } catch (e) {}
-    var rec = { files: s.files.map(function (f) { return { name: f.name, src: f.src, names: f.names }; }),
-      ticked: s.ticked.map(function (t) { return [s.files.indexOf(fileOf(s, t[0])), t[1]]; }) };
+    var at = function (t) { return [s.files.indexOf(fileOf(s, t[0])), t[1]]; };
+    var rec = { files: s.files.map(function (f) { return { name: f.name, src: f.src, names: f.names, methods: f.methods || {} }; }),
+      ticked: s.ticked.map(at), line: s.line && fileOf(s, s.line[0]) ? at(s.line) : null };
     return idb('readwrite', function (o) { return s.files.length ? o.put(rec, id) : o['delete'](id); }).catch(function () {
       s.say = 'The data could not be kept in this browser: it stays until the page closes'; again();
     });
@@ -97,9 +105,10 @@
         rec.files.forEach(function (f, i) {
           if (!ts[i]) { ids.push(null); return; }
           var id = s.next++; ids.push(id);
-          s.files.push({ id: id, name: f.name, src: f.src, table: ts[i], names: f.names == null ? null : f.names, open: {} });
+          s.files.push({ id: id, name: f.name, src: f.src, table: ts[i], names: f.names == null ? null : f.names, open: {}, methods: f.methods || {} });
         });
         s.ticked = (rec.ticked || []).filter(function (t) { return ids[t[0]] != null; }).map(function (t) { return [ids[t[0]], t[1]]; }).slice(0, 4);
+        s.line = rec.line && ids[rec.line[0]] != null ? [ids[rec.line[0]], rec.line[1]] : null;
         ver++;
         return k === key && on();
       });
@@ -127,19 +136,34 @@
     return { glyphs: glyphs, group: function () { return null; } };
   }
   function on() { var s = S(); return !!(s.files.length && s.ticked.length); }
+  // a data set's colour method: the one chosen in its menu, else as given between -1 and 1, else automatic
+  function methodOf(f, i) { var m = f.methods && f.methods[i]; return C.METHODS.indexOf(m) >= 0 ? m : C.defaultMethod(f.table.sets[i].values); }
+  // the core's options for data sets of one file drawn with one method: as given takes the values as they are (no log;
+  // with a minus diverging, else white to red), a spread named is used for every value type
+  function optsOf(f, m, idx) {
+    var o = { names: f.names == null ? undefined : f.names };
+    if (m === 'automatic') return o;
+    o.spread = { 'log ratio': m, ratio: m, level: m };
+    if (m === 'as given') {
+      o.types = {};
+      idx.forEach(function (i) { o.types[i] = f.table.sets[i].values.some(function (v) { return v != null && v < 0; }) ? 'log ratio' : 'level'; });
+    }
+    return o;
+  }
   var memo = { nodes: null, key: '', o: null };
-  // the ticked data sets drawn: each file's computed apart (a scale shared within a file), joined in the order ticked
+  // the ticked data sets drawn: each file's computed apart, those of one method together (a scale shared within them),
+  // joined in the order ticked
   function compute(nodes) {
     if (!on() || !nodes) return null;
-    var s = S(), mk = key + '|' + ver + '|' + JSON.stringify(s.ticked) + '|' + s.files.map(function (f) { return f.id + ':' + f.names; }).join(',');
+    var s = S(), mk = key + '|' + ver + '|' + JSON.stringify(s.ticked) + '|' + s.files.map(function (f) { return f.id + ':' + f.names + ':' + JSON.stringify(f.methods || {}); }).join(',');
     if (memo.nodes === nodes && memo.key === mk) return memo.o;
     var o = null;
     try {
       var d = drawing(nodes), per = {}, sets = [], fills = {}, first = null, n = s.ticked.length;
-      s.ticked.forEach(function (t, b) { (per[t[0]] = per[t[0]] || []).push([t[1], b]); });
-      Object.keys(per).forEach(function (fid) {
-        var f = fileOf(s, Number(fid)), list = per[fid];
-        var r = O.compute(f.table, list.map(function (x) { return x[0]; }), d, { names: f.names == null ? undefined : f.names });
+      s.ticked.forEach(function (t, b) { var g = t[0] + '|' + methodOf(fileOf(s, t[0]), t[1]); (per[g] = per[g] || []).push([t[1], b]); });
+      Object.keys(per).forEach(function (g) {
+        var f = fileOf(s, Number(g.split('|')[0])), list = per[g], idx = list.map(function (x) { return x[0]; });
+        var r = O.compute(f.table, idx, d, optsOf(f, g.slice(g.indexOf('|') + 1), idx));
         f.used = r.names; first = first || r;
         r.sets.forEach(function (x, j) { x.file = f; sets[list[j][1]] = x; });
         Object.keys(r.fills).forEach(function (h) {
@@ -157,7 +181,7 @@
     return o;
   }
   function matchOf(nodes, f, i) {   // one data set's matching on this map, for its count
-    try { return O.compute(f.table, [i], drawing(nodes), { names: f.names == null ? undefined : f.names }).sets[0]; } catch (e) { return null; }
+    try { return O.compute(f.table, [i], drawing(nodes), optsOf(f, methodOf(f, i), [i])).sets[0]; } catch (e) { return null; }
   }
 
   // ---------- the drawing ----------
@@ -315,7 +339,7 @@
       var s = S(k);
       if (!r.ok) { s.say = r.message; again(); return; }
       var f = { id: s.next++, name: from, src: input, table: r.table, names: null, open: {} };
-      s.say = ''; s.files.push(f);
+      s.say = ''; s.files.push(f); f.methods = {}; s.adding = false; s.pasting = false; lit(s, f.id);
       if (r.table.sets.length && s.ticked.length < 4) s.ticked.push([f.id, 0]);
       ver++; save(k); if (k === key) redraw();
     }, function (e) { S(k).say = 'Not read: ' + e.message; again(); });
@@ -324,131 +348,215 @@
     var s = S();
     s.files = s.files.filter(function (x) { return x !== f; });
     s.ticked = s.ticked.filter(function (t) { return t[0] !== f.id; });
+    if (s.line && s.line[0] === f.id) s.line = null;
+    if (!s.files.length) s.adding = null;   // no data left: the area open again
     ver++; save(key); redraw();
   }
+  function lit(s, id) { s.lit = id; setTimeout(function () { if (s.lit === id) { s.lit = null; again(); } }, 1600); }
+  document.addEventListener('keydown', function (ev) {   // Esc closes the area to add data
+    if (ev.key !== 'Escape' || !env || !document.querySelector('#m2-info .m2-ov-drop')) return;
+    var s = S(); s.adding = false; s.pasting = false; again();
+  });
   function addFile(f) { if (f) f.arrayBuffer().then(function (b) { return add(new Uint8Array(b), f.name, f.name); }); }
   function redraw() { memo = { nodes: null, key: '', o: null }; if (env) { env.redraw(); env.again(); } }
   function again() { if (env) env.again(); }
+  var UP = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 16V4M6.5 9.5 12 4l5.5 5.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var MENU = { 'automatic': 'Automatic', 'as given': 'As given (\u22121 to 1)', 'linear to max': 'Linear to the largest value',
+    'linear to p95': 'Linear to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares' };
   function panel(box, e) {
     env = e;
     var nodes = withPic(e.nodes()), s = S();
     if (e.editing()) box.appendChild(el('p', 'm2-ov-note', 'Shown in view mode.'));
-    var drop = el('div', 'm2-ov-drop'), file = el('input');
+    var file = el('input');
     file.type = 'file'; file.accept = '.xlsx,.csv,.tsv,.txt'; file.className = 'm2-ov-file'; file.hidden = true;
-    drop.tabIndex = 0; drop.setAttribute('role', 'button');
-    drop.appendChild(el('span', 'm2-ov-drop-main', 'Add data: drop a file here or click to choose'));
-    drop.appendChild(el('span', 'm2-ov-drop-sub', 'Excel, CSV or TSV, one file at a time'));
-    drop.appendChild(file);
-    drop.addEventListener('click', function () { file.click(); });
-    drop.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); file.click(); } });
-    file.addEventListener('click', function (ev) { ev.stopPropagation(); });
     file.addEventListener('change', function () { addFile(file.files[0]); file.value = ''; });
-    drop.addEventListener('dragover', function (ev) { ev.preventDefault(); drop.classList.add('m2-ov-over'); });
-    drop.addEventListener('dragleave', function () { drop.classList.remove('m2-ov-over'); });
-    drop.addEventListener('drop', function (ev) { ev.preventDefault(); drop.classList.remove('m2-ov-over'); addFile(ev.dataTransfer && ev.dataTransfer.files[0]); });
+    box.appendChild(file);
+    box.addEventListener('dragover', function (ev) { ev.preventDefault(); box.classList.add('m2-ov-over'); });
+    box.addEventListener('dragleave', function (ev) { if (!box.contains(ev.relatedTarget)) box.classList.remove('m2-ov-over'); });
+    box.addEventListener('drop', function (ev) { ev.preventDefault(); box.classList.remove('m2-ov-over'); addFile(ev.dataTransfer && ev.dataTransfer.files[0]); });
     box.addEventListener('paste', function (ev) {
       var t = ev.clipboardData && ev.clipboardData.getData('text/plain');
       if (!t || !t.trim()) return;
       ev.preventDefault(); add(t, null, 'pasted cells');
     });
-    box.appendChild(drop);
     if (says[key]) box.appendChild(el('p', 'm2-ov-scope', says[key]));
     if (s.say) box.appendChild(el('p', 'm2-ov-say', s.say));
     if (s.loading) { box.appendChild(el('p', 'm2-ov-note', 'Reading the data kept for this map\u2026')); return; }
-    if (!s.files.length) return;   // nothing loaded: the box to add data alone
-    box.appendChild(el('h4', 'm2-ov-h', 'Data sets'));
+    var open = s.adding == null ? !s.files.length : s.adding;
+    var head = el('div', 'm2-ov-head'), plus = el('button', 'm2-ov-add', '+');
+    head.appendChild(el('h4', 'm2-ov-h', 'Data sets'));
+    plus.type = 'button'; plus.title = 'Add data'; plus.setAttribute('aria-label', 'Add data'); plus.setAttribute('aria-expanded', String(open));
+    if (open) plus.classList.add('m2-ov-on');
+    plus.addEventListener('click', function () { s.adding = !open; again(); });
+    head.appendChild(plus);
+    box.appendChild(head);
+    if (open) box.appendChild(dropArea(s, file));
     var o0 = compute(nodes), full = s.ticked.length >= 4;
-    s.files.forEach(function (f) { fileRows(box, nodes, s, f, o0, full); });
-    legendRows(box, nodes);
+    var list = el('div', 'm2-ov-list');
+    s.files.forEach(function (f) { f.table.sets.forEach(function (ds, i) { list.appendChild(line(nodes, s, f, i, o0, full)); }); });
+    box.appendChild(list);
+    if (s.files.length) strip(box, o0);
+  }
+  function dropArea(s, file) {   // the area to add a file: the upload arrow (the picker), one line, the formats, pasting
+    var drop = el('div', 'm2-ov-drop'), x = el('button', 'm2-ov-drop-x', '\u00D7'), pick = el('button', 'm2-ov-pick');
+    x.type = 'button'; x.title = 'Close'; x.setAttribute('aria-label', 'Close');
+    x.addEventListener('click', function (ev) { ev.stopPropagation(); s.adding = false; s.pasting = false; again(); });
+    pick.type = 'button'; pick.innerHTML = UP; pick.title = 'Choose a file'; pick.setAttribute('aria-label', 'Choose a file');
+    pick.addEventListener('click', function (ev) { ev.stopPropagation(); file.click(); });
+    drop.appendChild(x); drop.appendChild(pick);
+    drop.appendChild(el('span', 'm2-ov-drop-main', 'Drop a file here, or click the arrow to choose one'));
+    drop.appendChild(el('span', 'm2-ov-drop-sub', 'Excel, CSV or TSV'));
+    if (s.pasting) {
+      var ta = el('textarea', 'm2-ov-pastebox'); ta.placeholder = 'Paste cells copied from a spreadsheet'; ta.rows = 3;
+      ta.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      drop.appendChild(ta); setTimeout(function () { ta.focus(); }, 0);
+    } else {
+      var p = el('button', 'm2-ov-paste', 'Paste cells instead'); p.type = 'button';
+      p.addEventListener('click', function (ev) { ev.stopPropagation(); s.pasting = true; again(); });
+      drop.appendChild(p);
+    }
+    drop.addEventListener('click', function () { file.click(); });
+    return drop;
   }
   function isTicked(s, f, i) { return s.ticked.some(function (t) { return t[0] === f.id && t[1] === i; }); }
-  function fileRows(box, nodes, s, f, o0, full) {   // one file: its name, rows and remove button, its names column, its data sets
-    var t = f.table, from = el('div', 'm2-ov-from'), nm = el('span', 'm2-ov-fname');
-    nm.appendChild(el('b', null, f.name));
-    nm.appendChild(document.createTextNode(' ' + t.rows.length + ' rows' + (t.q ? ', q values' : t.p ? ', p values' : '')));
-    from.appendChild(nm);
-    var x = el('button', 'm2-ov-remove', '\u00D7'); x.type = 'button'; x.title = 'Remove ' + f.name; x.setAttribute('aria-label', 'Remove ' + f.name);
-    x.addEventListener('click', function () { remove(f); });
-    from.appendChild(x);
-    box.appendChild(from);
-    if (t.texts.length > 1) {
-      var sel = el('select', 'm2-ov-names'), used = f.names != null ? f.names : f.used != null ? f.used : t.names;
-      sel.setAttribute('aria-label', 'Names column');
-      t.texts.forEach(function (c) { var op = el('option', null, t.titles[c] || ('column ' + (c + 1))); op.value = String(c); if (c === used) op.selected = true; sel.appendChild(op); });
-      sel.addEventListener('change', function () { f.names = Number(sel.value); ver++; save(key); redraw(); });
-      var lab = el('label', 'm2-ov-row', 'Names column '); lab.appendChild(sel); box.appendChild(lab);
-    }
-    t.sets.forEach(function (ds, i) {
-      var ticked = isTicked(s, f, i), row = el('div', 'm2-ov-set'), lab = el('label'), tick = el('input');
-      tick.type = 'checkbox'; tick.checked = ticked; tick.setAttribute('data-set', String(i)); tick.setAttribute('data-file', f.name);
-      if (!ticked && full) { tick.disabled = true; row.classList.add('m2-ov-off'); row.title = 'Four at most: untick one'; }
-      tick.addEventListener('change', function () {
-        if (tick.checked) { if (s.ticked.length < 4) s.ticked.push([f.id, i]); } else s.ticked = s.ticked.filter(function (x) { return !(x[0] === f.id && x[1] === i); });
-        save(key); redraw();
-      });
-      lab.appendChild(tick); lab.appendChild(document.createTextNode(' ' + ds.title + ' '));
-      lab.appendChild(el('span', 'm2-ov-type', C.valueType(ds.values)));
-      row.appendChild(lab);
-      var m = nodes ? matchOf(nodes, f, i) : null;
-      if (m) {
-        var c = el('button', 'm2-ov-count', m.legend.counts); c.type = 'button'; c.setAttribute('aria-expanded', !!f.open[i]);
-        c.addEventListener('click', function () { f.open[i] = !f.open[i]; again(); });
-        row.appendChild(c);
-        if (f.open[i]) {
-          var ul = el('ul', 'm2-ov-lost'), mm = m.match;
-          mm.unmatched.forEach(function (r) { ul.appendChild(el('li', null, (t.rows[r].name || '(no name)') + ': not on this map')); });
-          mm.missing.forEach(function (r) { ul.appendChild(el('li', null, (t.rows[r].name || '(no name)') + ': no value')); });
-          mm.dates.forEach(function (r) { ul.appendChild(el('li', null, t.rows[r].name + ': a date, as spreadsheets turn some gene names into one')); });
-          if (!ul.children.length) ul.appendChild(el('li', null, 'Every row found an element.'));
-          row.appendChild(ul);
-        }
-      }
-      box.appendChild(row);
-    });
+  function shown(f, i) { var t = f.table.sets[i].title; return /^\s*values?\s*$/i.test(t || '') || !t ? f.name : t; }
+  function drawnOf(o, f, i) { return o ? o.sets.filter(function (x) { return x.file === f && x.index === i; })[0] || null : null; }
+  // the method in words with its limit, the word automatic before it when it was not chosen
+  function methodWords(m, lg) {
+    if (!lg) return m === 'automatic' ? 'automatic' : MENU[m].toLowerCase();
+    var L = lg.ends[1], sp = lg.spread;
+    var w = sp === 'as given' ? 'as given, \u22121 to 1' : sp === 'linear to p95' ? 'linear to ' + L + ' (95th percentile)'
+      : sp === 'signed log' ? 'signed log to ' + L : sp === 'equal shares' ? 'equal shares' : 'linear to ' + L;
+    return (m === 'automatic' ? 'automatic: ' : '') + w.replace(/(^|[^0-9])-(?=\d)/g, '$1\u2212');
   }
-  function legendRows(box, nodes) {
-    box.appendChild(el('h4', 'm2-ov-h', 'Legend'));
-    var o = compute(nodes);
-    if (!o) { box.appendChild(el('p', 'm2-ov-note', 'Tick a data set to draw it.')); return; }
-    var shown = {};
-    o.sets.forEach(function (x) {
-      var lg = x.legend;
-      if (!shown[x.type]) {
-        shown[x.type] = 1;
-        var sw = el('div', 'm2-ov-swatches');
-        lg.colours.forEach(function (c) { var s = el('span'); s.style.background = c; sw.appendChild(s); });
-        box.appendChild(sw);
-        var ends = el('div', 'm2-ov-ends');
-        [lg.ends[0] == null ? '' : lg.ends[0], lg.colours.length === 13 ? '0' : '', lg.ends[1] + (lg.beyond ? ' \u25B2' : '')].forEach(function (s) { ends.appendChild(el('span', null, s)); });
-        box.appendChild(ends);
-      }
-      if (o.sets.length > 1) box.appendChild(el('p', 'm2-ov-lgt', x.title));
-      var ul = el('ul', 'm2-ov-lines');
-      lg.lines.filter(function (l) { return l !== 'faded: not in the data'; }).forEach(function (l) { ul.appendChild(el('li', null, l)); });
-      box.appendChild(ul);
+  function line(nodes, s, f, i, o0, full) {   // one data set: tick, name, its method, the count on this map, ▸; its details
+    var t = f.table, ds = t.sets[i], ticked = isTicked(s, f, i), m = methodOf(f, i);
+    var x = drawnOf(o0, f, i) || (nodes ? matchOf(nodes, f, i) : null), lg = x ? x.legend : null;
+    var row = el('div', 'm2-ov-set'), top = el('div', 'm2-ov-line'), lab = el('label'), tick = el('input'), nm = el('span', 'm2-ov-name');
+    row.setAttribute('data-file', f.name); row.setAttribute('data-set', String(i));
+    if (s.lit === f.id) row.classList.add('m2-ov-lit');
+    tick.type = 'checkbox'; tick.checked = ticked; tick.setAttribute('data-set', String(i)); tick.setAttribute('data-file', f.name);
+    if (!ticked && full) { tick.disabled = true; row.classList.add('m2-ov-off'); row.title = 'Four at most: untick one'; }
+    tick.addEventListener('change', function () {
+      if (tick.checked) { if (s.ticked.length < 4) s.ticked.push([f.id, i]); } else s.ticked = s.ticked.filter(function (y) { return !(y[0] === f.id && y[1] === i); });
+      save(key); redraw();
     });
+    nm.appendChild(el('span', 'm2-ov-title', shown(f, i)));
+    nm.title = f.name + (shown(f, i) === f.name ? '' : ': ' + ds.title);
+    nm.appendChild(el('span', 'm2-ov-method', lg && !x.scale.stats.n ? 'no value is significant' : methodWords(m, lg)));
+    lab.appendChild(tick); lab.appendChild(nm);
+    top.appendChild(lab);
+    if (x) { var n = el('span', 'm2-ov-n', x.match.matched + ' of ' + t.rows.length); n.title = 'Rows found on this map'; top.appendChild(n); }
+    var isOpen = !!(s.line && s.line[0] === f.id && s.line[1] === i), more = el('button', 'm2-ov-more', isOpen ? '\u25BE' : '\u25B8');
+    more.type = 'button'; more.setAttribute('aria-expanded', String(isOpen)); more.title = isOpen ? 'Close the details' : 'Details';
+    more.setAttribute('aria-label', (isOpen ? 'Close the details of ' : 'Details of ') + shown(f, i));
+    more.addEventListener('click', function () { s.line = isOpen ? null : [f.id, i]; save(key); again(); });
+    top.appendChild(more);
+    row.appendChild(top);
+    if (isOpen) row.appendChild(details(nodes, s, f, i, m, x));
+    return row;
+  }
+  function details(nodes, s, f, i, m, x) {   // the menu Colours, the automatic line, the legend, the file, the rows not on the map, remove
+    var t = f.table, d = el('div', 'm2-ov-details'), lg = x ? x.legend : null;
+    var sel = el('select', 'm2-ov-colours'), lab = el('label', 'm2-ov-row', 'Colours ');
+    sel.setAttribute('aria-label', 'Colours');
+    C.METHODS.forEach(function (k) { var op = el('option', null, MENU[k]); op.value = k; if (k === m) op.selected = true; sel.appendChild(op); });
+    sel.addEventListener('change', function () { f.methods = f.methods || {}; f.methods[i] = sel.value; ver++; save(key); redraw(); });
+    lab.appendChild(sel); d.appendChild(lab);
+    if (lg) {
+      d.appendChild(el('p', 'm2-ov-auto', lg.lines[0].replace(/^values: /, 'Values: ') + '; ' + lg.lines[1]));
+      swatches(d, lg);
+      var ul = el('ul', 'm2-ov-lines');
+      lg.lines.slice(2).filter(function (l) { return l !== 'faded: not in the data' && l.indexOf('bands, left to right: ') !== 0; }).forEach(function (l) { ul.appendChild(el('li', null, l)); });
+      d.appendChild(ul);
+    }
+    var from = el('p', 'm2-ov-from'), fn = el('span', 'm2-ov-fname');
+    fn.appendChild(document.createTextNode('From ')); fn.appendChild(el('b', null, f.name));
+    fn.appendChild(document.createTextNode(', ' + t.rows.length + ' rows' + (t.q ? ', q values' : t.p ? ', p values' : '')));
+    from.appendChild(fn); d.appendChild(from);
+    if (t.texts.length > 1) {
+      var ns = el('select', 'm2-ov-names'), used = f.names != null ? f.names : f.used != null ? f.used : t.names;
+      ns.setAttribute('aria-label', 'Names column');
+      t.texts.forEach(function (c) { var op = el('option', null, t.titles[c] || ('column ' + (c + 1))); op.value = String(c); if (c === used) op.selected = true; ns.appendChild(op); });
+      ns.addEventListener('change', function () { f.names = Number(ns.value); ver++; save(key); redraw(); });
+      var nl = el('label', 'm2-ov-row', 'Names column '); nl.appendChild(ns); d.appendChild(nl);
+    }
+    if (x) {
+      var mm = x.match, off = t.rows.length - mm.matched;
+      var c = el('button', 'm2-ov-count', off ? off + (off === 1 ? ' row' : ' rows') + ' not on this map' : 'Every row found an element');
+      c.type = 'button'; c.setAttribute('aria-expanded', String(!!f.open[i]));
+      c.addEventListener('click', function () { f.open[i] = !f.open[i]; again(); });
+      d.appendChild(c);
+      if (f.open[i]) {
+        var lost = el('ul', 'm2-ov-lost');
+        mm.unmatched.forEach(function (r) { lost.appendChild(el('li', null, (t.rows[r].name || '(no name)') + ': not on this map')); });
+        mm.missing.forEach(function (r) { lost.appendChild(el('li', null, (t.rows[r].name || '(no name)') + ': no value')); });
+        mm.dates.forEach(function (r) { lost.appendChild(el('li', null, t.rows[r].name + ': a date, as spreadsheets turn some gene names into one')); });
+        if (!lost.children.length) lost.appendChild(el('li', null, 'Every row found an element.'));
+        d.appendChild(lost);
+      }
+    }
+    var more = t.sets.length - 1, rm = el('button', 'm2-ov-remove', 'Remove ' + f.name + (more ? ' and its ' + (more === 1 ? 'other data set' : more + ' other data sets') : ''));
+    rm.type = 'button'; rm.setAttribute('aria-label', 'Remove ' + f.name);
+    rm.addEventListener('click', function () { remove(f); });
+    d.appendChild(rm);
+    return d;
+  }
+  function swatches(box, lg) {
+    var sw = el('div', 'm2-ov-swatches');
+    lg.colours.forEach(function (c) { var sp = el('span'); sp.style.background = c; sw.appendChild(sp); });
+    box.appendChild(sw);
+    var ends = el('div', 'm2-ov-ends'), minus = function (v) { return v == null ? '' : String(v).replace(/^-/, '\u2212'); };
+    [minus(lg.ends[0]), lg.colours.length === 13 ? '0' : '', minus(lg.ends[1]) + (lg.beyond ? ' \u25B2' : '')].forEach(function (v) { ends.appendChild(el('span', null, v)); });
+    box.appendChild(ends);
+  }
+  function strip(box, o) {   // under the list: the colours once per value type, the bands named once, faded
+    var st = el('div', 'm2-ov-strip');
+    if (!o) { st.appendChild(el('p', 'm2-ov-note', 'Tick a data set to draw it.')); box.appendChild(st); return; }
+    var groups = [];   // one bar per colours and ends, named by its data sets when they differ
+    o.sets.forEach(function (x) {
+      var k = x.legend.colours.length + '|' + x.legend.ends.join('|') + '|' + x.legend.beyond, g = groups.filter(function (y) { return y.k === k; })[0];
+      if (g) g.names.push(shown(x.file, x.index)); else groups.push({ k: k, lg: x.legend, names: [shown(x.file, x.index)] });
+    });
+    groups.forEach(function (g) { if (groups.length > 1) st.appendChild(el('p', 'm2-ov-lgt', g.names.join(', '))); swatches(st, g.lg); });
+    if (o.sets.length > 1) st.appendChild(el('p', 'm2-ov-bands', 'Bands, left to right: ' + o.sets.map(function (x) { return shown(x.file, x.index); }).join(', ')));
     var fd = el('p', 'm2-ov-faded'); fd.appendChild(el('span')); fd.appendChild(document.createTextNode('faded: not in the data'));
-    box.appendChild(fd);
+    st.appendChild(fd);
+    box.appendChild(st);
   }
   var css = document.createElement('style');
-  css.textContent = '.m2-ov-drop { border: 1px dashed #a6a6a6; border-radius: 4px; padding: 12px; text-align: center; cursor: pointer; margin: 4px 0 8px; }' +
-    '.m2-ov-drop-main, .m2-ov-drop-sub { display: block; } .m2-ov-drop-sub { font-size: 11px; opacity: .72; margin-top: 3px; }' +
-    '.m2-ov-drop:hover, .m2-ov-drop.m2-ov-over, .m2-ov-drop:focus-visible { background: rgba(0,0,0,.05); }' +
+  css.textContent = '.m2-ov-head { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 4px; } .m2-info .m2-ov-head .m2-ov-h { margin: 0; text-transform: none; }' +
+    '.m2-ov-add { border: 0; background: none; color: inherit; font: inherit; font-size: 18px; line-height: 1; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; padding: 0; }' +
+    '.m2-ov-add:hover, .m2-ov-add:focus-visible { background: rgba(0,0,0,.07); } .m2-ov-add.m2-ov-on { color: #1a73e8; }' +
+    '.m2-ov-drop { position: relative; border: 1px dashed #a6a6a6; border-radius: 6px; padding: 14px 10px 10px; min-height: 100px; text-align: center; cursor: pointer; margin: 2px 0 10px; }' +
+    '.m2-ov-drop-x { position: absolute; top: 2px; right: 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; line-height: 1; padding: 2px; cursor: pointer; opacity: .6; } .m2-ov-drop-x:hover { opacity: 1; }' +
+    '.m2-ov-pick { display: block; margin: 0 auto 6px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; padding: 8px; }' +
+    '.m2-ov-pick:hover, .m2-ov-pick:focus-visible { background: rgba(0,0,0,.07); }' +
+    '.m2-ov-drop-main, .m2-ov-drop-sub { display: block; } .m2-ov-drop-sub { font-size: 11px; opacity: .6; margin-top: 3px; }' +
+    '.m2-ov-paste { border: 0; background: none; color: inherit; font: inherit; font-size: 11px; text-decoration: underline; cursor: pointer; padding: 0; margin-top: 6px; opacity: .8; }' +
+    '.m2-ov-pastebox { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; font: inherit; font-size: 11px; resize: vertical; }' +
+    '.m2-ov-over .m2-ov-drop, .m2-ov-drop:hover { background: rgba(0,0,0,.03); } .m2-ov-over .m2-ov-drop { border: 1px solid #1a73e8; background: rgba(26,115,232,.06); }' +
     '.m2-ov-h { text-transform: none; }' +
     '.m2-ov-note { margin: 4px 0; }' +
     '.m2-ov-scope { margin: 0 0 6px; font-size: 12px; opacity: .72; }' +
     '.m2-ov-say { color: #b3261e; margin: 4px 0; }' +
-    '.m2-ov-from { margin: 10px 0 4px; display: flex; align-items: flex-start; gap: 6px; } .m2-ov-fname { flex: 1; min-width: 0; overflow-wrap: anywhere; } .m2-ov-from b { font-weight: 600; }' +
-    '.m2-ov-remove { border: 0; background: none; color: inherit; font: inherit; font-size: 16px; line-height: 1; padding: 0 2px; cursor: pointer; opacity: .6; } .m2-ov-remove:hover, .m2-ov-remove:focus-visible { opacity: 1; }' +
-    '.m2-ov-set { margin: 6px 0; } .m2-ov-set label { display: block; cursor: pointer; } .m2-ov-off label { opacity: .5; cursor: default; }' +
-    '.m2-ov-type { font-size: 12px; }' +
-    '.m2-ov-count { display: block; margin: 0 0 0 22px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: inherit; text-decoration: underline; cursor: pointer; }' +
-    '.m2-ov-lost { margin: 4px 0 4px 22px; padding: 0; list-style: none; font-size: 12px; }' +
-    '.m2-ov-swatches { display: flex; height: 14px; margin: 6px 0 2px; } .m2-ov-swatches span { flex: 1; }' +
-    '.m2-ov-ends { display: flex; justify-content: space-between; font-size: 12px; }' +
-    '.m2-ov-lines { margin: 6px 0; padding: 0; list-style: none; font-size: 12px; }' +
-    '.m2-ov-lgt { margin: 8px 0 0; }' +
-    '.m2-ov-faded { font-size: 12px; margin: 4px 0; } .m2-ov-faded span { display: inline-block; width: 12px; height: 10px; border: 1px solid ' + FADED + '; margin-right: 6px; vertical-align: -1px; }' +
+    '.m2-ov-set { margin: 2px -4px; padding: 3px 4px; border-radius: 4px; transition: background .6s; } .m2-ov-lit { background: rgba(26,115,232,.1); }' +
+    '.m2-ov-line { display: flex; align-items: flex-start; gap: 6px; } .m2-ov-line label { flex: 1; min-width: 0; display: flex; gap: 6px; cursor: pointer; } .m2-ov-line input { margin: 2px 0 0; flex: none; }' +
+    '.m2-ov-off .m2-ov-line label { opacity: .5; cursor: default; }' +
+    '.m2-ov-name { min-width: 0; } .m2-ov-title { display: block; overflow-wrap: anywhere; } .m2-ov-method { display: block; font-size: 11px; opacity: .6; }' +
+    '.m2-ov-n { flex: none; font-size: 11px; opacity: .72; margin-top: 1px; white-space: nowrap; }' +
+    '.m2-ov-more { flex: none; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; line-height: 1; width: 18px; height: 18px; padding: 0; cursor: pointer; opacity: .7; border-radius: 3px; } .m2-ov-more:hover, .m2-ov-more:focus-visible { opacity: 1; background: rgba(0,0,0,.07); }' +
+    '.m2-ov-details { margin: 6px 0 4px 20px; font-size: 12px; } .m2-ov-details .m2-ov-row { display: block; margin: 0 0 3px; } .m2-ov-colours, .m2-ov-names { font: inherit; max-width: 100%; }' +
+    '.m2-ov-auto { margin: 0 0 6px; font-size: 11px; opacity: .6; }' +
+    '.m2-ov-from { margin: 6px 0 3px; overflow-wrap: anywhere; } .m2-ov-from b { font-weight: 600; }' +
+    '.m2-ov-count, .m2-ov-remove { display: block; margin: 3px 0 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: inherit; text-decoration: underline; cursor: pointer; text-align: left; }' +
+    '.m2-ov-remove { margin-top: 6px; opacity: .8; } .m2-ov-remove:hover { opacity: 1; }' +
+    '.m2-ov-lost { margin: 4px 0; padding: 0; list-style: none; font-size: 12px; }' +
+    '.m2-ov-swatches { display: flex; height: 12px; margin: 4px 0 2px; } .m2-ov-swatches span { flex: 1; }' +
+    '.m2-ov-ends { display: flex; justify-content: space-between; font-size: 11px; }' +
+    '.m2-ov-lines { margin: 4px 0; padding: 0; list-style: none; font-size: 11px; opacity: .8; }' +
+    '.m2-ov-lgt { margin: 6px 0 0; font-size: 11px; } .m2-ov-strip { margin: 10px 0 0; padding-top: 6px; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-bands { margin: 4px 0 0; font-size: 11px; }' +
+    '.m2-ov-faded { font-size: 11px; margin: 4px 0; } .m2-ov-faded span { display: inline-block; width: 12px; height: 10px; border: 1px solid ' + FADED + '; margin-right: 6px; vertical-align: -1px; }' +
     '.m2-ov-data { margin: 0; padding: 0; list-style: none; } .m2-ov-data span { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1px solid ' + FADED + '; }' +
     '.m2-ov-data li { margin: 2px 0; }';
   document.head.appendChild(css);

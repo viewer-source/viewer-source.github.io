@@ -31,14 +31,16 @@ var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://vie
   var csv = path.join(require('os').tmpdir(), 'enos-names-values.csv');
   fs.writeFileSync(csv, 'name,value\nCAV1,-0.6\neNOS,0.4\nNOSTRIN,-0.7\nCYGB,0.9\nZZTP53,0.5\n');   // two columns, as MINERVA takes them
   await page.setInputFiles('#m2-info .m2-ov-file', csv);
-  await page.waitForFunction(function () { var c = document.querySelector('#m2-info .m2-ov-count'); return c && /^[1-9]/.test(c.textContent); }, null, { timeout: 20000 }).catch(function () {});
-  var count = await page.$eval('#m2-info .m2-ov-count', function (x) { return x.textContent; }).catch(function () { return ''; });
-  ok('the rows matched by the names drawn: 4 of 5 (' + count + ')', count === '4 of 5 rows on the map');
+  await page.waitForFunction(function () { var c = document.querySelector('#m2-info .m2-ov-n'); return c && /^[1-9]/.test(c.textContent); }, null, { timeout: 20000 }).catch(function () {});
+  var count = await page.$eval('#m2-info .m2-ov-n', function (x) { return x.textContent; }).catch(function () { return ''; });
+  ok('the rows matched by the names drawn: 4 of 5 (' + count + ')', count === '4 of 5');
   var pic = await page.evaluate(async function () {
     var t = await (await fetch(document.getElementById('m2-img').src)).text(), d = new DOMParser().parseFromString(t, 'image/svg+xml');
     return Array.prototype.map.call(d.querySelectorAll('g[data-ov="on"]'), function (g) { return Array.prototype.map.call(g.querySelectorAll('text'), function (x) { return x.textContent.trim(); }).join(' '); }).join('|');
   });
   ok('CAV1, NOSTRIN and CYGB drawn with the data', /CAV1/.test(pic) && /NOSTRIN/.test(pic) && /CYGB/.test(pic), pic.slice(0, 300));
+  await page.click('#m2-info .m2-ov-more'); await page.waitForSelector('#m2-info .m2-ov-count');
+  ok('the details say how many rows are not on the map', await page.$eval('#m2-info .m2-ov-count', function (x) { return x.textContent; }) === '1 row not on this map');
   await page.click('#m2-info .m2-ov-count');
   var lost = await page.$$eval('#m2-info .m2-ov-lost li', function (l) { return l.map(function (x) { return x.textContent; }); });
   ok('the name not on the map listed as unmatched', lost.length === 1 && /^ZZTP53: not on this map/.test(lost[0]), JSON.stringify(lost));
