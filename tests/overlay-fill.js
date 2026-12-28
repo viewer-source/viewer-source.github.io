@@ -133,15 +133,15 @@ var GREY = '#f2f2f2', FADED = '#a6a6a6';
         var st = document.querySelector('#m2-info .m2-ov-strip'), k = document.querySelector('#m2-info .m2-ov-key');
         return { key: !!k, open: k ? k.getAttribute('aria-expanded') : null, shown: !!(st && st.offsetParent),
           swatches: st ? st.querySelectorAll('.m2-ov-swatches span').length : 0, ends: st ? Array.prototype.map.call(st.querySelectorAll('.m2-ov-ends span'), function (x) { return x.textContent; }) : [],
-          bands: st ? (st.querySelector('.m2-ov-bands') || {}).textContent || '' : '', faded: st ? (st.querySelector('.m2-ov-faded') || {}).textContent || '' : '' };
+          bands: st ? (st.querySelector('.m2-ov-bands') || {}).textContent || '' : '', faded: st ? (st.querySelector('.m2-ov-faded') || {}).textContent || '' : '', boxes: st ? st.querySelectorAll('.m2-ov-faded span, .m2-ov-faded input').length : -1 };
       }); };
       var f0 = await foot();
       ok('the legend behind an (i) at the heading, closed by default', f0.key && f0.open === 'false' && !f0.shown, JSON.stringify(f0));
       await page.click('#m2-info .m2-ov-key'); await settle(page, 400);
       var f1 = await foot();
       ok('(i) open: the colour strip with its end numbers (' + f1.ends.join(' ') + ')', f1.open === 'true' && f1.shown && f1.swatches > 0 && f1.ends.length === 3 && f1.ends[0] && f1.ends[2], JSON.stringify(f1));
-      ok('(i) open: the bands named, two datasets ticked (' + f1.bands + ')', /^Bands, left to right: .+, .+$/.test(f1.bands));
-      ok('(i) open: the faded key', f1.faded === 'faded: not in the data');
+      ok('(i) open: the bands named in a sentence, two datasets ticked (' + f1.bands + ')', /^Bands, left to right: .+, .+\.$/.test(f1.bands));
+      ok('(i) open: the faded key a sentence, no box beside it that reads as a checkbox', f1.faded === 'Faded elements are not in any ticked dataset.' && f1.boxes === 0, JSON.stringify(f1));
       await page.click('#m2-info .m2-ov-key'); await settle(page, 400);
       var f2 = await foot();
       ok('(i) again: the legend closed', f2.open === 'false' && !f2.shown, JSON.stringify(f2));

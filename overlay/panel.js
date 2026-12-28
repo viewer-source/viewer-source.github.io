@@ -555,7 +555,7 @@
     plus.addEventListener('click', function () { s.adding = !open; again(); });
     var signs = el('span', 'm2-ov-signs');
     if (s.files.length) {   // the legend behind its (i), closed until opened
-      var ki = el('button', 'm2-ov-key' + (keyOpen ? ' m2-ov-on' : ''));
+      var ki = el('button', 'm2-ui-sign m2-ov-key' + (keyOpen ? ' m2-on' : ''));
       ki.type = 'button'; ki.innerHTML = INFO; ki.title = keyOpen ? 'Hide the legend' : 'Legend'; ki.setAttribute('aria-label', 'Legend'); ki.setAttribute('aria-expanded', String(keyOpen));
       ki.addEventListener('click', function () { keyOpen = !keyOpen; again(); });
       signs.appendChild(ki);
@@ -779,9 +779,8 @@
       if (g) g.names.push(shown(x.file, x.index)); else groups.push({ k: k, lg: x.legend, names: [shown(x.file, x.index)] });
     });
     groups.forEach(function (g) { if (groups.length > 1) st.appendChild(el('p', 'm2-ov-lgt', g.names.join(', '))); swatches(st, g.lg); });
-    if (o.sets.length > 1) st.appendChild(el('p', 'm2-ov-bands', 'Bands, left to right: ' + o.sets.map(function (x) { return shown(x.file, x.index); }).join(', ')));
-    var fd = el('p', 'm2-ov-faded'); fd.appendChild(el('span')); fd.appendChild(document.createTextNode('faded: not in the data'));
-    st.appendChild(fd);
+    if (o.sets.length > 1) st.appendChild(el('p', 'm2-ov-bands', 'Bands, left to right: ' + o.sets.map(function (x) { return shown(x.file, x.index); }).join(', ') + '.'));
+    st.appendChild(el('p', 'm2-ov-faded', 'Faded elements are not in any ticked dataset.'));
     // the method line, to copy into a paper's methods (one per value type, as amounts keep their own end)
     var said = {};
     o.sets.forEach(function (x) { var w = x.legend && x.legend.method; if (w && !said[w]) { said[w] = 1; st.appendChild(el('p', 'm2-ov-methodline', w)); } });
@@ -791,8 +790,7 @@
   css.textContent = '.m2-ov-head { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 4px; } .m2-info .m2-ov-head .m2-ov-h { margin: 0; text-transform: none; }' +
     '.m2-ov-add { border: 0; background: none; color: inherit; font: inherit; font-size: 18px; line-height: 1; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; padding: 0; }' +
     '.m2-ov-add:hover, .m2-ov-add:focus-visible { background: rgba(0,0,0,.07); } .m2-ov-add.m2-ov-on { color: #1a73e8; }' +
-    '.m2-ov-signs { display: flex; align-items: center; gap: 2px; } .m2-ov-key { border: 0; background: none; color: var(--m2-sign-hover, #80868b); width: 24px; height: 24px; border-radius: 4px; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; }' +
-    '.m2-ov-key:hover, .m2-ov-key:focus-visible, .m2-ov-key.m2-ov-on { background: var(--m2-soft, #f1f3f4); } .m2-ov-key.m2-ov-on { color: var(--m2-sign-on, #70757a); }' +
+    '.m2-ov-signs { display: flex; align-items: center; gap: 2px; } .m2-ov-key { width: 24px; height: 24px; }' +
     '.m2-ov-lgt { margin: 6px 0 0; font-size: 11px; opacity: .72; }' +
     '.m2-ov-drop { position: relative; border: 1px dashed #a6a6a6; border-radius: 6px; padding: 14px 10px 10px; min-height: 100px; text-align: center; cursor: pointer; margin: 2px 0 10px; }' +
     '.m2-ov-drop-x { position: absolute; top: 2px; right: 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; line-height: 1; padding: 2px; cursor: pointer; opacity: .6; } .m2-ov-drop-x:hover { opacity: 1; }' +
@@ -830,7 +828,7 @@
     '.m2-ov-addhere { border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; padding: 0; flex: none; }' +
     '.m2-ov-scalerow { margin: 8px 0 0; font-size: 12px; } .m2-ov-methodline { margin: 4px 0 0; font-size: 11px; opacity: .75; user-select: text; }' +
     '.m2-ov-strip { margin: 10px 0 0; padding-top: 6px; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-bands { margin: 4px 0 0; font-size: 11px; }' +
-    '.m2-ov-faded { font-size: 11px; margin: 4px 0; } .m2-ov-faded span { display: inline-block; width: 12px; height: 10px; border: 1px solid ' + FADED + '; margin-right: 6px; vertical-align: -1px; }' +
+    '.m2-ov-faded { font-size: 11px; margin: 4px 0; }' +
     '.m2-ov-data { margin: 0; padding: 0; list-style: none; } .m2-ov-data span { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1px solid ' + FADED + '; }' +
     '.m2-ov-data li { margin: 2px 0; }';
   document.head.appendChild(css);
