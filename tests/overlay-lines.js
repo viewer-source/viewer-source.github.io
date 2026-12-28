@@ -1,5 +1,6 @@
 // Overlays, lines and processes (book #/viewer/overlays-panel-1, section 2): with an overlay on every line, its heads,
-// its label and every process or gate mark are grey, #8C8C8C, a step darker than the faded shapes (#A6A6A6), whether or
+// its label and every process or gate mark are grey (a head drawn outside its line's group too, as a gate's head in
+// pictures drawn before the renderer kept it in its group), #8C8C8C, a step darker than the faded shapes (#A6A6A6), whether or
 // not their ends are measured; with every dataset unticked each has its own colour again. On eNOS (CellDesigner), the
 // glycolysis map (SBGN-ML) and the iNOS pathway (CellDesigner, a complex modifier).
 //   node tests/overlay-lines.js [base] [--local]
@@ -42,9 +43,10 @@ var LINE = 'rgb(140,140,140)';
           var lines = Array.prototype.map.call(svg.querySelectorAll('g[data-e]'), function (g) { return g.getAttribute('data-ov-line'); });
           var ids = Object.keys(procs), blackLeft = 0;
           Array.prototype.forEach.call(svg.querySelectorAll('g[data-ov-line]'), function (g) { Array.prototype.forEach.call(g.querySelectorAll('path,rect,ellipse,circle,polygon,polyline,line,text'), function (x) { var cs = getComputedStyle(x); [cs.stroke, cs.fill].forEach(function (v) { if (/^rgb\(0, ?0, ?0\)$/.test(v || '')) blackLeft++; }); }); });
+          var loose = Array.prototype.filter.call(svg.querySelectorAll('polygon,polyline,line'), function (x) { if (x.closest('g[data-n],g[data-e],defs,[data-ov-band]')) return false; var st = getComputedStyle(x).stroke; return st && st !== 'none' && st.replace(/\s/g, '') !== 'rgb(140,140,140)'; }).length;
           box.remove();
           var at = {}; Array.prototype.forEach.call(svg.querySelectorAll('g[data-ov-proc]'), function (g) { at[g.getAttribute('data-ov-proc')] = g.getAttribute('data-ov-line'); });
-          return { at: at, blackLeft: blackLeft, marked: svg.querySelectorAll('[data-ov-line]').length, procs: ids.length, black: ids.filter(function (k) { return procs[k] === 'black'; }).length,
+          return { at: at, loose: loose, blackLeft: blackLeft, marked: svg.querySelectorAll('[data-ov-line]').length, procs: ids.length, black: ids.filter(function (k) { return procs[k] === 'black'; }).length,
             greyStrokes: Object.keys(colours), lines: { black: lines.filter(function (x) { return x === 'black'; }).length, grey: lines.filter(function (x) { return x === 'grey'; }).length, none: lines.filter(function (x) { return !x; }).length } };
         });
       });
@@ -56,6 +58,7 @@ var LINE = 'rgb(140,140,140)';
     await page.waitForFunction(function () { return /^blob:/.test(document.getElementById('m2-img').src); }, null, { timeout: 30000 }); await settle(page, 1500);
     var r = await read();
     ok('every line marked grey, none black or left out (' + JSON.stringify(r.lines) + ')', r.lines.grey > 0 && r.lines.black === 0 && r.lines.none === 0);
+    ok('a head drawn outside its line\'s group grey too (' + r.loose + ' left)', r.loose === 0);
     ok('every process and gate mark grey (' + r.procs + ')', r.procs > 0 && Object.keys(r.at).every(function (k) { return r.at[k] === 'grey'; }), JSON.stringify(r.at));
     ok('lines, heads and marks drawn #8C8C8C', r.greyStrokes.length > 0 && r.greyStrokes.every(function (x) { return x.replace(/\s/g, '') === LINE; }), r.greyStrokes.join(','));
     ok('no black left in a line or a mark', r.blackLeft === 0, String(r.blackLeft));

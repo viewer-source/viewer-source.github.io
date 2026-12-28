@@ -853,9 +853,9 @@
     var seq = [G].concat(gbend.map(function (p) { return fromFrame(G, B, p); }), [B]), L = seq.length;
     seq[L - 1] = B = this.clip(pa, B, Bb[1], seq[L - 2]);
     var u = unit(B[0] - seq[L - 2][0], B[1] - seq[L - 2][1]);
+    this.open(this.cur + '|a');   // before the head, so the head is in its line's group (greyed and selected with it)
     var ot = get(top[0], 'modificationType'), o0 = String(ot).replace(/^UNKNOWN_/, ''), stop = this.head(GATE_HEAD[ot] || REDUCED_HEAD[o0] || 'stimulation', B, u, col);   // a dashed output's head as its plain type's
     var u0 = unit(seq[1][0] - G[0], seq[1][1] - G[1]);
-    this.open(this.cur + '|a');
     this.path([[G[0] + 6 * u0[0], G[1] + 6 * u0[1]]].concat(seq.slice(1, -1), [stop]), col, wd, false, false, true);
     this.close();
     this.hit(this.cur).at = [round(G[0], 1), round(G[1], 1)];
@@ -944,8 +944,8 @@
         });
         seq = [G].concat(gbend.map(function (p) { return fromFrame(G, T, p); }), [T]);
         u = unit(seq[seq.length - 1][0] - seq[seq.length - 2][0], seq[seq.length - 1][1] - seq[seq.length - 2][1]);
+        self.open(self.cur + '|m' + n);   // before the head, so the head is in its line's group (greyed and selected with it)
         stop = self.head(HEADS[get(m, 'modificationType')] || 'stimulation', T, u, gcol);
-        self.open(self.cur + '|m' + n);
         self.path(seq.slice(0, -1).concat([stop]), gcol, wd, false, false, false);
         self.close();
         squares.push(self.gate(G, t, self.cur + '|g' + n, gcol));

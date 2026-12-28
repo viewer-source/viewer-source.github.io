@@ -365,14 +365,21 @@
   function greyLines(svg, els) {
     var isEl = new Set(els.map(function (e) { return e.g; }));
     var all = function (g) { return Array.prototype.slice.call(g.querySelectorAll('path,rect,ellipse,circle,polygon,polyline,line')); };
-    var grey = function (g) {
-      all(g).forEach(function (x) {
+    var greyOne = function (x) {
         var st = x.getAttribute('stroke') || getComputedStyle(x).stroke; if (st && st !== 'none' && !/^(#fff|#ffffff|white|rgb\(255, ?255, ?255\))$/i.test(st)) set(x, 'stroke', LINE_GREY);
         var f = getComputedStyle(x).fill; if (f && f !== 'none' && !/^(#fff|#ffffff|white|rgb\(255, ?255, ?255\))$/i.test(f.replace(/\s/g, '')) && !/^rgba\(.*,\s*0\)$/.test(f)) set(x, 'fill', LINE_GREY);
-      });
+    };
+    var grey = function (g) {
+      all(g).forEach(greyOne);
       Array.prototype.forEach.call(g.querySelectorAll('text,tspan'), function (t) { set(t, 'fill', LINE_GREY); });
     };
     Array.prototype.forEach.call(svg.querySelectorAll('g[data-e]'), function (g) { g.setAttribute('data-ov-line', 'grey'); grey(g); });
+    // a line's head drawn outside its line's group (pictures drawn before the renderer kept a gate's head in its group):
+    // greyed with the lines, as a head always takes its line's colour
+    Array.prototype.forEach.call(svg.querySelectorAll('polygon,polyline,line'), function (x) {
+      if (x.closest('g[data-n],g[data-e],defs,[data-ov-band]')) return;
+      x.setAttribute('data-ov-line', 'grey'); greyOne(x);
+    });
     Array.prototype.forEach.call(svg.querySelectorAll('g[data-n]'), function (g) {
       if (isEl.has(g) || g.querySelector('[class*="c-compartment"]') || !all(g).length) return;
       var n = ownName(g); if (n && !GATE.test(n)) return;   // a process or a gate: no name, or a gate's word
