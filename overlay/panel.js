@@ -28,7 +28,7 @@
 // as well, a fill-only one, as an Unknown, filled light grey #E4E4E4: quiet); a measured one filled on its main shape
 // (a multimer's copies too), opaque, by its state, its state variables and units white, its labels black; several
 // datasets in equal vertical bands, left to right in the panel's order, a band with no value white; compartments
-// without their fill; processes and lines untouched.
+// without their fill; processes and their lines black or grey together by rule G2 (greyLines).
 (function () {
   'use strict';
   var T = window.FreshOverlayTable, O = window.FreshOverlay, C = window.FreshOverlayColour, M = window.FreshOverlayMatch;
@@ -305,6 +305,99 @@
       });
     });
   }
+  // Lines and processes (book #/viewer/overlays-11, rule G2, the owner's rule; #/viewer/overlays-14): a process and
+  // every one of its lines are black or grey together, never one line alone. Black is the default; a process is grey
+  // when nothing in it is measured, and also when its measured elements sit on one side only (inputs or outputs; a
+  // measured modifier keeps it black) and each of them keeps another black process. Resolved in one pass, the weakest
+  // first (fewest measured participants, then most participants, then the process's id), so no measured element is
+  // left without lines and the same map and data give the same picture. A process: CellDesigner's reaction, its lines
+  // named by the renderer (data-e <reaction>|a, b, r, p, m: inputs, outputs, modifiers) and its mark <reaction>|proc;
+  // in a picture without such names (SBGN-ML, GraphML) the nameless marks (process, gate) joined by lines into one,
+  // each line's side read from its ends: a head at the element an output, a head at the mark other than a filled
+  // arrow a modifier, else an input; a line between two elements is a process of its own. Each g gets data-ov-line
+  // black or grey (the test reads them).
+  var LINE_GREY = FADED, BLACKS = /^(#000|#000000|black|rgb\(0, ?0, ?0\))$/i;
+  function ptsOf(x) {   // a line shape's two ends in the picture's units
+    var m; try { m = x.getCTM(); } catch (e) { return []; }
+    if (!m) return [];
+    var raw = [];
+    if (x.localName === 'path') { var L = x.getTotalLength(); raw = [x.getPointAtLength(0), x.getPointAtLength(L)]; }
+    else if ((x.localName === 'polyline' || x.localName === 'line') && x.points && x.points.numberOfItems) raw = [x.points.getItem(0), x.points.getItem(x.points.numberOfItems - 1)];
+    else if (x.localName === 'line') raw = [{ x: x.x1.baseVal.value, y: x.y1.baseVal.value }, { x: x.x2.baseVal.value, y: x.y2.baseVal.value }];
+    return raw.map(function (q) { return [m.a * q.x + m.c * q.y + m.e, m.b * q.x + m.d * q.y + m.f]; });
+  }
+  function inBox(b, p, pad) { return p[0] >= b[0] - pad && p[0] <= b[0] + b[2] + pad && p[1] >= b[1] - pad && p[1] <= b[1] + b[3] + pad; }
+  function nearest(list, p, pad) { var best = null, ba = 1e18; list.forEach(function (e) { if (e.box && inBox(e.box, p, pad)) { var a = e.box[2] * e.box[3]; if (a < ba) { ba = a; best = e; } } }); return best; }
+  function greyLines(svg, els) {
+    var all = function (g) { return Array.prototype.slice.call(g.querySelectorAll('path,rect,ellipse,circle,polygon,polyline,line')); };
+    var E = els.filter(function (e) { return e.role !== 'compartment' && e.g.hasAttribute('data-ov'); }).map(function (e) { return { g: e.g, on: e.g.getAttribute('data-ov') === 'on', box: rootBox(e.g) }; });
+    var isEl = new Set(els.map(function (e) { return e.g; }));
+    var marks = Array.prototype.filter.call(svg.querySelectorAll('g[data-n]'), function (g) {
+      if (isEl.has(g) || g.querySelector('[class*="c-compartment"]') || !all(g).length) return false;
+      var n = ownName(g); return !n || GATE.test(n);   // a process or a gate: no name, or a gate's word
+    }).map(function (g) { return { g: g, id: g.getAttribute('data-n'), box: rootBox(g), lines: [] }; });
+    var named = Array.prototype.some.call(svg.querySelectorAll('g[data-e]'), function (g) { return /\|(a|b|r|p|m)\d*$/.test(g.getAttribute('data-e')); });
+    var P = {}, proc = function (id) { return P[id] || (P[id] = { id: id, marks: [], lines: [], ins: [], outs: [], mods: [] }); };
+    var side = function (q, r, el) { if (el) q[r === 'in' ? 'ins' : r === 'out' ? 'outs' : 'mods'].push(el); };
+    var arcs = Array.prototype.map.call(svg.querySelectorAll('g[data-e]'), function (g) {
+      var sh = all(g), ln = sh.filter(function (x) { return /^(path|polyline|line)$/.test(x.localName) && !filled(x); });
+      var ends = ln.length ? ptsOf(ln[0]).slice(0, 1).concat(ptsOf(ln[ln.length - 1]).slice(-1)) : [];
+      var heads = sh.filter(function (x) { return ln.indexOf(x) < 0; }).map(function (x) { var b = rootBox(x); return b ? { box: b, at: [b[0] + b[2] / 2, b[1] + b[3] / 2], arrow: filled(x) && BLACKS.test(getComputedStyle(x).fill.replace(/\s/g, '')) && /^(path|polygon)$/.test(x.localName) } : null; }).filter(Boolean);
+      var touch = function (list, b) { var best = null, ba = 1e18; list.forEach(function (e) { var q = e.box; if (q && b[0] <= q[0] + q[2] + 6 && b[0] + b[2] >= q[0] - 6 && b[1] <= q[1] + q[3] + 6 && b[1] + b[3] >= q[1] - 6) { var a = q[2] * q[3]; if (a < ba) { ba = a; best = e; } } }); return best; };
+      var at = ends.map(function (p) {   // the element or mark at an end: by the line's end, else by its head (a line stops where its head begins)
+        var x = { p: p, el: nearest(E, p, 7), mk: nearest(marks, p, 9) };
+        if (!x.el && !x.mk) heads.forEach(function (h) { if (Math.abs(h.at[0] - p[0]) + Math.abs(h.at[1] - p[1]) < 30) { x.el = x.el || touch(E, h.box); if (!x.el) x.mk = x.mk || touch(marks, h.box); } });
+        return x;
+      });
+      return { g: g, id: g.getAttribute('data-e'), ends: at, heads: heads };
+    });
+    if (named) {
+      marks.forEach(function (m) { var r = /^(.*)\|proc$/.exec(m.id || ''); if (r) proc(r[1]).marks.push(m); });
+      arcs.forEach(function (a) {
+        var r = /^(.*)\|(a|b|r|p|m)\d*$/.exec(a.id || ''); if (!r) return;
+        var q = proc(r[1]), el = null; a.ends.forEach(function (x) { el = el || x.el; });
+        q.lines.push(a); side(q, { a: 'in', r: 'in', b: 'out', p: 'out', m: 'mod' }[r[2]], el);
+        a.ends.forEach(function (x) { if (x.mk && q.marks.indexOf(x.mk) < 0 && !/\|proc$/.test(x.mk.id || '')) q.marks.push(x.mk); });   // a gate on the reaction's lines
+      });
+    } else {
+      var up = {}, root = function (i) { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+      marks.forEach(function (m, i) { m.i = i; up[i] = i; });
+      arcs.forEach(function (a) { var ms = a.ends.filter(function (x) { return x.mk && !x.el; }).map(function (x) { return x.mk; }); if (ms.length === 2) up[root(ms[0].i)] = root(ms[1].i); });
+      marks.forEach(function (m) { proc('m' + root(m.i)).marks.push(m); });
+      arcs.forEach(function (a) {
+        var endEl = a.ends.filter(function (x) { return x.el; })[0], endMk = a.ends.filter(function (x) { return x.mk && !x.el; })[0];
+        var headNear = function (x) { return x && a.heads.filter(function (h) { return Math.abs(h.at[0] - x.p[0]) + Math.abs(h.at[1] - x.p[1]) < 30; }); };
+        if (endMk) {
+          var q = proc('m' + root(endMk.mk.i)), hm = headNear(endMk) || [], he = headNear(endEl) || [];
+          q.lines.push(a);
+          if (endEl) side(q, he.length ? 'out' : hm.length && !hm.every(function (h) { return h.arrow; }) ? 'mod' : 'in', endEl.el);
+        } else if (a.ends.length === 2 && a.ends[0].el && a.ends[1].el && a.ends[0].el !== a.ends[1].el) {   // a line between two elements, a process of its own
+          var t = headNear(a.ends[0]).length && !headNear(a.ends[1]).length ? 0 : 1, q2 = proc('e:' + a.id);
+          q2.lines.push(a); side(q2, 'in', a.ends[1 - t].el); side(q2, 'out', a.ends[t].el);
+        }
+      });
+    }
+    var ids = Object.keys(P).filter(function (id) { return P[id].lines.length; }), on = function (l) { return l.filter(function (e) { return e.on; }); }, black = {};
+    ids.forEach(function (id) { var q = P[id]; black[id] = on(q.ins).length + on(q.outs).length + on(q.mods).length > 0; });
+    var where = new Map();
+    ids.forEach(function (id) { var q = P[id]; q.ins.concat(q.outs, q.mods).forEach(function (e) { if (!e.on) return; if (!where.has(e)) where.set(e, []); if (where.get(e).indexOf(id) < 0) where.get(e).push(id); }); });
+    var w = function (id) { var q = P[id]; return [on(q.ins).length + on(q.outs).length + on(q.mods).length, -(q.ins.length + q.outs.length + q.mods.length)]; };
+    ids.filter(function (id) { if (!black[id]) return false; var q = P[id], si = on(q.ins).length > 0, so = on(q.outs).length > 0; return !on(q.mods).length && si !== so; })
+      .sort(function (a, b) { var x = w(a), y = w(b); return x[0] - y[0] || x[1] - y[1] || (a < b ? -1 : 1); })
+      .forEach(function (id) { var q = P[id]; if (on(q.ins.concat(q.outs)).every(function (e) { return where.get(e).some(function (r) { return r !== id && black[r]; }); })) black[id] = false; });
+    var grey = function (g) {
+      all(g).forEach(function (x) {
+        var st = x.getAttribute('stroke') || getComputedStyle(x).stroke; if (st && st !== 'none' && !/^(#fff|#ffffff|white|rgb\(255, ?255, ?255\))$/i.test(st)) set(x, 'stroke', LINE_GREY);
+        var f = getComputedStyle(x).fill; if (f && BLACKS.test(f.replace(/\s/g, ''))) set(x, 'fill', LINE_GREY);
+      });
+      Array.prototype.forEach.call(g.querySelectorAll('text,tspan'), function (t) { set(t, 'fill', LINE_GREY); });
+    };
+    ids.forEach(function (id) {
+      var q = P[id], k = black[id] ? 'black' : 'grey';
+      q.lines.forEach(function (a) { a.g.setAttribute('data-ov-line', k); if (k === 'grey') grey(a.g); });
+      q.marks.forEach(function (m) { m.g.setAttribute('data-ov-line', k); m.g.setAttribute('data-ov-proc', id); if (k === 'grey') grey(m.g); });
+    });
+  }
   function own2(t) { return Array.prototype.slice.call(t.querySelectorAll('tspan')); }
   // The build's click data leaves out an element with no identifiers (build.py: a CellDesigner species or a GraphML node
   // without annotations), so a map drawn by the site matched nothing that a reader's own copy of it matched (own.js
@@ -346,6 +439,7 @@
       var o = compute(all);
       if (!o) return text;
       paintSvg(svg, els, o);
+      greyLines(svg, els);
       return new XMLSerializer().serializeToString(svg);
     }
     catch (e) { S().say = 'The data could not be drawn: ' + e.message; return text; }
