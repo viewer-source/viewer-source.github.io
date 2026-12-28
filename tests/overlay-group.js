@@ -67,13 +67,13 @@ function viewerHunks() {
   var v = await view(), g = v.groups[0];
   ok('a four-column file is one section titled by the file', v.groups.length === 1 && g && g.title === 'time-course.csv' && g.file === 'time-course.csv', JSON.stringify(v));
   ok('its four datasets under it, by their columns', g && g.rows.join('|') === '1 h|4 h|12 h|24 h', g && g.rows.join('|'));
-  ok('the first ticked on adding, the section half-ticked, "1 of 4"', g && v.ticked === 1 && g.half && !g.checked && g.n === '1 of 4', JSON.stringify(g));
+  ok('the first ticked on adding, the section half-ticked', g && v.ticked === 1 && g.half && !g.checked && g.n === '4 datasets', JSON.stringify(g));
   await page.click('#m2-info .m2-ov-add'); await settle(page, 300);
   await page.setInputFiles('#m2-info .m2-ov-file', one); await settle(page, 1500);
   v = await view();
   ok('a file of one dataset stays a single row, no section', v.groups.length === 1 && v.single.join() === 'one-set.csv', JSON.stringify(v.single));
   await gtick('time-course.csv'); v = await view(); g = v.groups[0];
-  ok('the section\'s tick ticks the rest of its datasets', g.checked && !g.half && g.n === '4 of 4' && v.ticked === 5, JSON.stringify(g) + ' ticked ' + v.ticked);
+  ok('the section\'s tick ticks the rest of its datasets', g.checked && !g.half && g.n === '4 datasets' && v.ticked === 5, JSON.stringify(g) + ' ticked ' + v.ticked);
   await gtick('time-course.csv'); v = await view(); g = v.groups[0];
   ok('ticked again, it unticks all four', !g.checked && !g.half && g.n === '4 datasets' && v.ticked === 1, JSON.stringify(g) + ' ticked ' + v.ticked);
   await page.click('#m2-info .m2-ov-add'); await settle(page, 300);
@@ -83,7 +83,7 @@ function viewerHunks() {
   ok('the section\'s tick stops at eight ticked across the panel (' + v.ticked + ')', v.ticked === 8 && fv && fv.half, JSON.stringify(fv));
   await page.click('#m2-info .m2-ov-group[data-file="time-course.csv"] .m2-ov-gmore'); await settle(page, 400);
   v = await view(); g = v.groups.filter(function (x) { return x.file === 'time-course.csv'; })[0];
-  ok('the chevron hides the section\'s rows', g.open === 'false' && g.rows.length === 0 && g.n === '4 of 4', JSON.stringify(g));
+  ok('the chevron hides the section\'s rows', g.open === 'false' && g.rows.length === 0 && g.n === '4 datasets', JSON.stringify(g));
   await load();
   v = await view(); g = v.groups.filter(function (x) { return x.file === 'time-course.csv'; })[0];
   ok('closed and ticked kept over a reload', g && g.open === 'false' && g.checked && v.groups.length === 2, JSON.stringify(v.groups));
