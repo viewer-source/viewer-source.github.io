@@ -68,6 +68,7 @@ function viewerHunks() {
   ok('a four-column file is one section titled by the file', v.groups.length === 1 && g && g.title === 'time-course.csv' && g.file === 'time-course.csv', JSON.stringify(v));
   ok('its four datasets under it, by their columns', g && g.rows.join('|') === '1 h|4 h|12 h|24 h', g && g.rows.join('|'));
   ok('the first ticked on adding, the section half-ticked', g && v.ticked === 1 && g.half && !g.checked && g.n === '4 datasets', JSON.stringify(g));
+  ok('half-ticked drawn as such: the ticked fill with a dash', await page.evaluate(function () { var t = document.querySelector('#m2-info .m2-ov-gtick'); return /M3 6h6/.test(getComputedStyle(t).backgroundImage); }));
   await page.click('#m2-info .m2-ov-add'); await settle(page, 300);
   await page.setInputFiles('#m2-info .m2-ov-file', one); await settle(page, 1500);
   v = await view();
