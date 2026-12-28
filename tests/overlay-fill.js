@@ -6,7 +6,7 @@
 //      band of a copy behind shows through it;
 //   2. a named kind of the role white (CellDesigner's Unknown and Phenotype, SBGN's unspecified entity and phenotype,
 //      on the asthma map in its three formats): while not measured, one with a colour of its own (an Unknown) is filled
-//      #E4E4E4, opaque, its border and label in the faded grey; a white bordered one (a phenotype) is drawn as a faded
+//      #F2F2F2, opaque, its border and label in the faded grey; a white bordered one (a phenotype) is drawn as a faded
 //      element (no fill, grey border and label); a white fill-only one (a text label drawn as an Unknown) and a process,
 //      a gate or a source and sink are left as drawn; with Overlays off each has its own look back.
 //   node tests/overlay-fill.js [base] [--local]
@@ -19,7 +19,7 @@ var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://vie
 var MAPS = ['test-asthmamap-mast-cell-celldesigner', 'test-asthmamap-mast-cell-graphml', 'test-glycolysis-sbgn', 'test-asthmamap-mast-cell-sbgn'];
 var MULTI = { 'test-asthmamap-mast-cell-celldesigner': 'FCER1G', 'test-asthmamap-mast-cell-graphml': 'FCER1G', 'test-glycolysis-sbgn': 'PFKFB2' };   // a multimer in the second dataset only
 var DATA = 'name,first,second\nFCER1G,,0.8\nPFKFB2,,0.8\nLYN,-0.6,0.5\nSYK,0.7,-0.4\nhexokinase,0.5,0.6\n';
-var GREY = '#e4e4e4', FADED = '#a6a6a6';
+var GREY = '#f2f2f2', FADED = '#a6a6a6';
 (async function () {
   var b = await chromium.launch(), page = await (await b.newContext({ viewport: { width: 1500, height: 950 } })).newPage(), errs = [], bad = 0;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };

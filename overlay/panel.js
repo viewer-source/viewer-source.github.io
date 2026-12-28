@@ -25,7 +25,7 @@
 // heading Datasets opens the area to add a file (open at once with no data). The method: a person's choice kept with
 // the file (methods), else As given for a dataset between -1 and 1, else Automatic (colour.js defaultMethod).
 // The drawing: an element in no drawn dataset faded (no fill, border and labels grey; a named kind of the role white
-// as well, a fill-only one, as an Unknown, filled light grey #E4E4E4: quiet); a measured one filled on its main shape
+// as well, a fill-only one, as an Unknown, filled light grey #F2F2F2: quiet); a measured one filled on its main shape
 // (a multimer's copies too), opaque, by its state, its state variables and units white, its labels black; several
 // datasets in equal vertical bands, left to right in the panel's order, a band with no value white; compartments
 // without their fill; processes and their lines black or grey together by rule G2 (greyLines).
@@ -221,7 +221,7 @@
   // white shape with no border, a text label drawn as an Unknown. quiet(g, cs) -> 'fill' (a colour of its own, as the
   // Unknowns and yellow phenotypes: filled GREY, its border and label faded), 'border' (white and bordered: faded as a
   // data kind is) or '' (left as drawn)
-  var GATE = /^(and|or|not|&|\||!|\\+|\/+|\?)$/i, GREY = '#E4E4E4';
+  var GATE = /^(and|or|not|&|\||!|\\+|\/+|\?)$/i, GREY = '#F2F2F2';
   function ownName(g) {
     var ts = own(g, 'text'), size = function (t) { return parseFloat(t.getAttribute('font-size')) || 0; }, big = Math.max.apply(null, ts.map(size).concat(0));
     return ts.filter(function (t) { return size(t) === big; }).map(function (t) { return t.textContent.trim(); }).join(' ').trim();
