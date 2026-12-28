@@ -76,7 +76,7 @@ import { box, on } from './core.js';
       helpBox = document.createElement('div');
       helpBox.id = 'm2-ed-help-box'; helpBox.setAttribute('role', 'dialog'); helpBox.setAttribute('aria-label', 'How to edit'); helpBox.hidden = true;
       var table = function (head, rows) { return '<table>' + (head ? '<tr>' + head.map(function (h) { return '<th>' + e(h) + '</th>'; }).join('') + '</tr>' : '') + rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td>' + (i ? e(c) : V.keyCaps(e(c))) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'; };
-      helpBox.innerHTML = '<button type="button" class="m2-info-close m2-ed-help-x" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button><h3>How to edit</h3>' + helpList().map(function (s) { return '<h4>' + e(s[0]) + '</h4>' + table(s[1], s[2]); }).join('');
+      helpBox.innerHTML = '<button type="button" class="m2-info-close m2-ui-close m2-ed-help-x" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button><h3>How to edit</h3>' + helpList().map(function (s) { return '<h4>' + e(s[0]) + '</h4>' + table(s[1], s[2]); }).join('');
       document.body.appendChild(helpBox);
       helpBox.querySelector('.m2-ed-help-x').addEventListener('click', function () { help(false); });
     }

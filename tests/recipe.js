@@ -1,5 +1,5 @@
 // The interface recipe holds by machine (_includes/recipe.css, one class per kind of control). Reads the code, no browser, under a second:
-//  1. controls made without their kind's class: every <button>, <select> and <input> written as markup or made by
+//  1. controls made without their kind's class: every <button> and <input> (text, number, radio) written as markup or made by
 //     el()/createElement() in atlas-app.html, editor/src/ and overlay/, counted per file and kind when it carries no
 //     class of a kind (KIND_CLASSES); a count may not rise over tests/recipe-baseline.json;
 //  2. looks written as numbers: colour, background, border, outline, font-size and border-radius declarations in the
@@ -42,6 +42,9 @@ function measure() {
       while ((k = MARK.exec(code))) {
         var tag = k[1] || k[3], ctx = code.slice(k.index, k.index + 400), t = ctx.match(TYPE), ty = t ? (t[1] || t[2]) : '';
         if (tag === 'input' && /^(hidden|file|password|color)$/.test(ty)) continue;
+        // drop-downs, tick boxes and sliders take their kind from one rule for the element itself (atlas-app.html:
+        // Every drop-down's arrow, the tick boxes' one rule, Map size's track), so they need no class
+        if (tag === 'select' || /^(checkbox|range)$/.test(ty)) continue;
         var kind = tag === 'select' ? 'drop-down' : tag === 'button' ? 'button' : ty === 'checkbox' ? 'tick box' : ty === 'range' ? 'slider' : ty === 'radio' ? 'radio' : ty === 'number' ? 'number box' : 'text field';
         var cls = (k[2] || '').match(/class=\\?["']([^"'\\]*)/), c = cls ? cls[1] : (k[4] || '');
         if (!c) { var near = ctx.match(/className\s*=\s*'([^']*)'|classList\.add\('([^']*)'/); if (near) c = near[1] || near[2]; }

@@ -28365,7 +28365,7 @@
         }).join("") + "</tr>";
       }).join("") + "</table>";
     };
-    helpBox.innerHTML = '<button type="button" class="m2-info-close m2-ed-help-x" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button><h3>How to edit</h3>' + helpList().map(function(s) {
+    helpBox.innerHTML = '<button type="button" class="m2-info-close m2-ui-close m2-ed-help-x" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button><h3>How to edit</h3>' + helpList().map(function(s) {
       return "<h4>" + e(s[0]) + "</h4>" + table2(s[1], s[2]);
     }).join("");
     document.body.appendChild(helpBox);
