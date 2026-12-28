@@ -141,6 +141,7 @@ hidden-live.js	3	-	--data={data}
 holding-live.js	4	-	LIVE=1 --data={data}
 hostile-files.js	5	-	{data}
 hover.js	6	-	
+icon-grid.js	8	-	
 icon-props-live.js	7	3	
 identifiers.js	8	-	
 ids-versions.js	9	-	
@@ -235,8 +236,8 @@ original-folder.js	3	-
 original-github.js	4	-	{base} '' {data}
 original.js	5	-	
 outside-files.js	manual	-	run by the test sets (tools/test-set/run_set.sh)
-overlay-view.js	5	-	{base}
 overlay-unannotated.js	5	-	{base}
+overlay-view.js	5	-	{base}
 own-map-menu.js	6	-	--data={data}
 own-to-github.js	7	-	
 pad-away.js	8	-	
@@ -268,6 +269,7 @@ publish.js	9	-
 quick-leave.js	10	-	
 rail-same-set.js	10	-	{base}
 rail-stays.js	10	-	
+rate-limit.js	1	-	
 records-by-id.js	8	-	
 references.js	1	-	
 repack-bottom.js	2	-	--data={data}

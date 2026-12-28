@@ -21495,6 +21495,7 @@
   }
   function privClick(c, id, cl, st) {
     var name2 = id + "." + c.sha + ".json", s = cl[name2];
+    if (!s && c.ext === ".sbml") return null;
     if (!s) {
       st.missing++;
       if (c.click) {
@@ -21527,10 +21528,7 @@
     var list3 = privEntries(now), sig = privSigOf(list3);
     clearTimeout(privPollT);
     privPollT = null;
-    if (missing && Date.now() - privSince < 9e5) privPollT = setTimeout(function() {
-      privPollT = null;
-      privClicks();
-    }, 3e4);
+    if (missing && Date.now() - privSince < 9e5) privPollT = setTimeout(privPoll, 3e4);
     if (missing) privBuild();
     if (privShown && sig === privSig) return;
     privShown = true;
@@ -21575,14 +21573,20 @@
       return gh(siteRepo() + "/actions/workflows/build.yml/dispatches", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: "main" }) }).then(function(q) {
         if (!q.ok) return;
         privSince = Date.now();
-        if (!privPollT) privPollT = setTimeout(function() {
-          privPollT = null;
-          privClicks();
-        }, 3e4);
+        if (!privPollT) privPollT = setTimeout(privPoll, 3e4);
       });
     }).catch(function() {
     }).then(function() {
       privBuilding = false;
+    });
+  }
+  function privPoll() {
+    privPollT = null;
+    if (!document.hidden) return privClicks();
+    document.addEventListener("visibilitychange", function back2() {
+      if (document.hidden) return;
+      document.removeEventListener("visibilitychange", back2);
+      if (!privPollT && Date.now() - privSince < 9e5) privClicks();
     });
   }
   function privClicks() {
@@ -21602,10 +21606,7 @@
     }).then(function() {
       if (privNow === now && privOn()) privShow(now, st.news, st.missing);
     }, function() {
-      if (privNow === now && Date.now() - privSince < 9e5) privPollT = setTimeout(function() {
-        privPollT = null;
-        privClicks();
-      }, 3e4);
+      if (privNow === now && Date.now() - privSince < 9e5) privPollT = setTimeout(privPoll, 3e4);
     });
   }
   function privSaved(path, sha, text, drawn) {
@@ -29479,11 +29480,35 @@
       return "";
     }
   }
+  function ghWait() {
+    var t = 0;
+    try {
+      t = +localStorage.getItem("atlas-gh-wait") || 0;
+    } catch (e) {
+    }
+    return t > Date.now() ? t : 0;
+  }
+  function ghLimited(until) {
+    var d = new Date(until), msg = "GitHub's hourly allowance for this token is spent; GitHub is asked again at " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return new Response(JSON.stringify({ message: msg }), { status: 429, statusText: "Rate limit", headers: { "Content-Type": "application/json", "x-ratelimit-reset": String(Math.floor(until / 1e3)) } });
+  }
   function gh(full2, opt) {
     opt = opt || {};
     opt.headers = Object.assign({ Authorization: "Bearer " + token(), Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }, opt.headers || {});
     opt.cache = "no-store";
-    return fetch("https://api.github.com/repos/" + full2, opt);
+    var w = ghWait();
+    if (w) return Promise.resolve(ghLimited(w));
+    return fetch("https://api.github.com/repos/" + full2, opt).then(function(r) {
+      if (r.status !== 403 && r.status !== 429) return r;
+      var spent = r.headers.get("x-ratelimit-remaining") === "0", after2 = parseInt(r.headers.get("retry-after"), 10), reset2 = parseInt(r.headers.get("x-ratelimit-reset"), 10);
+      if (!spent && !(after2 > 0)) return r;
+      var until = spent && reset2 > 0 ? reset2 * 1e3 : Date.now() + (after2 > 0 ? after2 : 60) * 1e3;
+      try {
+        localStorage.setItem("atlas-gh-wait", String(until));
+      } catch (e) {
+      }
+      return ghLimited(until);
+    });
   }
   function api(path, opt) {
     var r = gh((/^\/contents\/published\//.test(path) ? siteRepo() : repo()) + path, opt), write2 = opt && opt.method && opt.method !== "GET";

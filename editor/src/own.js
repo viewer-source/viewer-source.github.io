@@ -4896,6 +4896,7 @@ import Places from '../../places.js';
     function privRaw(path, ref) { return api('/contents/' + path.split('/').map(encodeURIComponent).join('/') + '?ref=' + (ref || 'main'), { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) { if (!r.ok) throw r.status; return r.text(); }); }
     function privClick(c, id, cl, st) {   // a map's click data: the file of its very version (cl: the branch's files by name), read when not kept already
       var name = id + '.' + c.sha + '.json', s = cl[name];
+      if (!s && c.ext === '.sbml') return null;   // the build draws no SBML map, so none ever comes: not waited for
       if (!s) { st.missing++; if (c.click) { delete c.click; st.news = true; } return null; }
       if (c.click && c.click.sha === s) return null;
       return privRaw(filePath('atlas-data', name), 'click-data').then(function (t) { JSON.parse(t); c.click = { sha: s, text: t }; st.news = true; }).catch(function () { st.missing++; });
@@ -4908,7 +4909,7 @@ import Places from '../../places.js';
       Object.keys(privURLs).forEach(function (id) { if (!now[id]) { privLetGo(privURLs[id]); delete privURLs[id]; } });
       var list = privEntries(now), sig = privSigOf(list);
       clearTimeout(privPollT); privPollT = null;
-      if (missing && Date.now() - privSince < 900000) privPollT = setTimeout(function () { privPollT = null; privClicks(); }, 30000);   // the build of a save still writing it
+      if (missing && Date.now() - privSince < 900000) privPollT = setTimeout(privPoll, 30000);   // the build of a save still writing it
       if (missing) privBuild();
       if (privShown && sig === privSig) return;   // nothing new: the list left as it is
       privShown = true; privSig = sig;
@@ -4933,9 +4934,18 @@ import Places from '../../places.js';
         return gh(siteRepo() + '/actions/workflows/build.yml/dispatches', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }) }).then(function (q) {
           if (!q.ok) return;
           privSince = Date.now();   // its click data looked for every 30 s for the next 15 minutes
-          if (!privPollT) privPollT = setTimeout(function () { privPollT = null; privClicks(); }, 30000);
+          if (!privPollT) privPollT = setTimeout(privPoll, 30000);
         });
       }).catch(function () {}).then(function () { privBuilding = false; });
+    }
+    function privPoll() {   // the 30 s wait for click data over: read now if the tab is seen, else once it is seen again
+      privPollT = null;
+      if (!document.hidden) return privClicks();
+      document.addEventListener('visibilitychange', function back() {
+        if (document.hidden) return;
+        document.removeEventListener('visibilitychange', back);
+        if (!privPollT && Date.now() - privSince < 900000) privClicks();
+      });
     }
     function privClicks() {   // the click data alone read again: the branch's listing, then only the files come since
       if (!privOn()) return privOff(false);
@@ -4945,7 +4955,7 @@ import Places from '../../places.js';
         var cl = {}; (Array.isArray(fs) ? fs : []).forEach(function (f) { if (f.type === 'file') cl[f.name] = f.sha; });
         return Promise.all(Object.keys(now).map(function (id) { return privClick(now[id], id, cl, st); }));
       }).then(function () { if (privNow === now && privOn()) privShow(now, st.news, st.missing); }, function () {
-        if (privNow === now && Date.now() - privSince < 900000) privPollT = setTimeout(function () { privPollT = null; privClicks(); }, 30000);   // not reached: tried again
+        if (privNow === now && Date.now() - privSince < 900000) privPollT = setTimeout(privPoll, 30000);   // not reached: tried again
       });
     }
     // a map's file saved by the editor (core.js sendOne): its row follows from what the save knows, the file's new blob

@@ -191,11 +191,29 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     function repoWord() { return V.oneRepo ? 'repository' : 'data repository'; }   // in the texts that name where maps are saved
     function siteRepo() { var o = owner(); return o ? o + '/' + o + '.github.io' : null; }   // the site's own repository: the maps kept in published/ (a new site's examples)
     function token() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } }
+    // GitHub's hourly allowance (5,000 requests) is the token owner's, shared by every page and tool reading with their
+    // tokens. Once GitHub says it is spent (403 or 429 with x-ratelimit-remaining 0, or a retry-after), no request is
+    // sent until the time it gives (x-ratelimit-reset), in every tab of this site (atlas-gh-wait in this browser), and the
+    // answer is a 429 made here: never a 403, which the callers take as a token refused (the private maps let go)
+    function ghWait() { var t = 0; try { t = +localStorage.getItem('atlas-gh-wait') || 0; } catch (e) {} return t > Date.now() ? t : 0; }
+    function ghLimited(until) {
+      var d = new Date(until), msg = 'GitHub\'s hourly allowance for this token is spent; GitHub is asked again at ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return new Response(JSON.stringify({ message: msg }), { status: 429, statusText: 'Rate limit', headers: { 'Content-Type': 'application/json', 'x-ratelimit-reset': String(Math.floor(until / 1000)) } });
+    }
     function gh(full, opt) {
       opt = opt || {};
       opt.headers = Object.assign({ Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, opt.headers || {});
       opt.cache = 'no-store';
-      return fetch('https://api.github.com/repos/' + full, opt);
+      var w = ghWait();
+      if (w) return Promise.resolve(ghLimited(w));
+      return fetch('https://api.github.com/repos/' + full, opt).then(function (r) {
+        if (r.status !== 403 && r.status !== 429) return r;
+        var spent = r.headers.get('x-ratelimit-remaining') === '0', after = parseInt(r.headers.get('retry-after'), 10), reset = parseInt(r.headers.get('x-ratelimit-reset'), 10);
+        if (!spent && !(after > 0)) return r;   // a refusal of its own (a token without the right), as GitHub gave it
+        var until = spent && reset > 0 ? reset * 1000 : Date.now() + (after > 0 ? after : 60) * 1000;
+        try { localStorage.setItem('atlas-gh-wait', String(until)); } catch (e) {}
+        return ghLimited(until);
+      });
     }
     // the data repository, or for the files of a map kept in published/ the site repository, so such a map
     // opened from the list is edited and saved in place; a write that went through starts the site's build
