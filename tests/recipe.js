@@ -8,7 +8,7 @@
 // A count that falls (a place moved onto its class) is said, and lowered in the same commit: node tests/recipe.js --write.
 // A rise is refused; a control that is a written exception takes the class m2-ui-own and its line in
 // tests/recipe-exceptions.tsv (place, reason, where it was asked), never a look of its own unlisted.
-//   node tests/recipe.js [--write]
+//   node tests/recipe.js [--write] [--list: each control not yet on a kind's class, file:line]
 var fs = require('fs'), path = require('path');
 var V = path.join(__dirname, '..'), BASE = path.join(__dirname, 'recipe-baseline.json'), EXC = path.join(__dirname, 'recipe-exceptions.tsv');
 // the classes that name a kind: the recipe's m2-ui-*, and the kinds already one class (rail icons, circled i, the
@@ -50,11 +50,13 @@ function measure() {
         if (!c) { var near = ctx.match(/className\s*=\s*'([^']*)'|classList\.add\('([^']*)'/); if (near) c = near[1] || near[2]; }
         if (KIND_CLASSES.test(c)) continue;
         (unclassed[f] = unclassed[f] || {})[kind] = ((unclassed[f] || {})[kind] || 0) + 1;
+        if (LIST) console.log(f + ':' + (lines.indexOf(line) + 1) + '\t' + kind + '\t' + (c || '(no class)') + '\t' + code.slice(k.index, k.index + 90).trim());
       }
     });
   });
   return { unclassed: unclassed, numbers: numbers };
 }
+var LIST = process.argv.includes('--list');
 var now = measure();
 if (process.argv.includes('--write')) {
   var head = 'counts of tests/recipe.js (the interface recipe): controls with no class of a kind, per file and kind; looks written as numbers, per file. They may only fall; lowered with node tests/recipe.js --write in the commit that moves a place onto its class.';

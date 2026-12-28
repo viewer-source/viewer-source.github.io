@@ -42,4 +42,10 @@
 .m2-ui-map { min-width: 28px; padding: 2px 8px; font-size: var(--m2-type); color: var(--m2-button); background: var(--m2-control-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius); cursor: pointer; }
 .m2-ui-map:hover { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }
 
-:is(.m2-ui-sign, .m2-ui-text, .m2-ui-quiet, .m2-ui-close, .m2-ui-map)[hidden] { display: none; }
+/* A window's action (Connect, Save): the whole width, its name at the left, 14 px; the light grey square under the
+   pointer, the text and edge unchanged (the Edit window's greys). */
+.m2-ui-action { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 4px 10px; font: inherit; font-size: var(--m2-type-big); line-height: 20px; text-align: left; background: var(--m2-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius-button); color: var(--m2-button); cursor: pointer; }
+.m2-ui-action:hover:not(:disabled) { background: var(--m2-soft); }
+.m2-ui-action:disabled { opacity: .4; cursor: default; }
+
+:is(.m2-ui-sign, .m2-ui-text, .m2-ui-quiet, .m2-ui-close, .m2-ui-map, .m2-ui-action)[hidden] { display: none; }
