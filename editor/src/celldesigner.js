@@ -189,12 +189,13 @@ import { cdBreaks, cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCh
       if (old) Object.keys(old).forEach(function (i) { if (!out[i]) { var g = gN[nodes2[i].id]; if (g) g.removeAttribute('transform'); } });
       if (!any) return;
       shared.liveG = out; shared.live = shared.live || new Set();
+      var linesAt = new Map();   // each glyph's lines in their order, read once (a select-all moves every glyph: a scan of every line per glyph)
+      edges2.forEach(function (e, k) { [e.s, e.t].forEach(function (n, j) { if (n == null || (j && e.t === e.s)) return; var l = linesAt.get(n); if (l) l.push(k); else linesAt.set(n, [k]); }); });
       Object.keys(out).forEach(function (i) {
         var o2 = out[i], c0 = toPic(o2[4]), g = gN[nodes2[i].id];   // moved with its middle and turned with its segment (about its middle on the picture)
         if (g) g.setAttribute('transform', 'translate(' + f1(c0[0] + o2[0]) + ' ' + f1(c0[1] + o2[1]) + ') rotate(' + f1(o2[2] * 180 / Math.PI) + ') translate(' + f1(-c0[0]) + ' ' + f1(-c0[1]) + ')');
-        edges2.forEach(function (e, k) {
-          if (e.s !== +i && e.t !== +i) return;
-          var gs = gE[e.id]; if (gs) gs.forEach(function (x) { x.style.display = 'none'; });
+        (linesAt.get(+i) || []).forEach(function (k) {
+          var gs = gE[edges2[k].id]; if (gs) gs.forEach(function (x) { x.style.display = 'none'; });
           shared.live.add(k);
         });
       });
@@ -467,7 +468,8 @@ import { cdBreaks, cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCh
       if (q[2] !== shared.text && !drag) {   // the same map, its new bend points (a glyph moved) now its own
         var ids = shared.selN.map(function (i) { return nodes2[i].id; }), np = points.length;
         setText(q[2]); parse();
-        shared.selN = ids.map(function (id) { return nodes2.findIndex(function (n) { return n.id === id; }); }).filter(function (i) { return i >= 0; });
+        var at = new Map(); nodes2.forEach(function (n, j) { if (!at.has(n.id)) at.set(n.id, j); });   // the first glyph of each id, as findIndex finds it, read once
+        shared.selN = ids.map(function (id) { return at.has(id) ? at.get(id) : -1; }).filter(function (i) { return i >= 0; });
         if (points.length !== np) { shared.selP = []; shared.selE = []; }
       }
       return [q[0], []];

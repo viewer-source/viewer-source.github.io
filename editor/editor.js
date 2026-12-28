@@ -821,11 +821,11 @@
           function cdOwn(i) {
             return !!M.cd && nodes[i].id.indexOf("|") >= 0;
           }
-          function holder2(b, not, B) {
+          function holder2(b, not, B, cs) {
             var best = null, area = Infinity;
             B = B || boxOf2;
-            nodes.forEach(function(n, k) {
-              if (!n.comp || not(k)) return;
+            (cs || comps()).forEach(function(k) {
+              if (not(k)) return;
               var c = B(k);
               if (inBox3(b, c) && c[2] * c[3] < area) {
                 area = c[2] * c[3];
@@ -833,6 +833,13 @@
               }
             });
             return best;
+          }
+          function comps() {
+            var cs = [];
+            nodes.forEach(function(n, k) {
+              if (n.comp) cs.push(k);
+            });
+            return cs;
           }
           function tops2(set, alone) {
             return Array.from(set).filter(function(i) {
@@ -893,11 +900,12 @@
           function regroup2(how, set, B, B0) {
             B = B || boxOf2;
             B0 = B0 || boxOf2;
+            var cs = comps();
             var out = /* @__PURE__ */ new Map(), fixed = function(k) {
               return nodes[k].hub || cdOwn(k);
             }, changed2 = [];
             var away2 = function(k, b, not) {
-              if (!fixed(k)) return holder2(b, not, B);
+              if (!fixed(k)) return holder2(b, not, B, cs);
               for (var u = nodes[k].up; u != null; u = nodes[u].up) if (nodes[u].comp && !not(u) && inBox3(b, B(u))) return u;
               return null;
             };
@@ -913,10 +921,10 @@
                 return;
               }
               if (p != null && (how === "plain" ? true : how === "alone" ? overlap3(b, B(p)) : inBox3(b, B(p)))) {
-                t = holder2(b, not, B);
+                t = holder2(b, not, B, cs);
                 if (t == null || t === p || !under2(t, p) || fixed(i) || inBox3(B0(i), B0(t))) return;
               } else if (p == null) {
-                t = holder2(b, not, B);
+                t = holder2(b, not, B, cs);
                 if (t == null || fixed(i) || how === "box" && inBox3(B0(i), B0(t))) return;
               } else t = away2(i, b, not);
               if (t !== p) out.set(i, t);
@@ -936,7 +944,7 @@
                 if (!inBox3(jb, b) || inBox3(jb, b0)) return;
                 var t = holder2(jb, function(k) {
                   return k !== i && (k === j || under2(k, j));
-                }, B);
+                }, B, cs);
                 if (t !== m.up && (t === i || t != null && under2(t, i))) out.set(j, t);
               });
             });
@@ -6567,12 +6575,20 @@
     if (!any) return;
     shared.liveG = out;
     shared.live = shared.live || /* @__PURE__ */ new Set();
+    var linesAt3 = /* @__PURE__ */ new Map();
+    edges2.forEach(function(e, k) {
+      [e.s, e.t].forEach(function(n, j) {
+        if (n == null || j && e.t === e.s) return;
+        var l = linesAt3.get(n);
+        if (l) l.push(k);
+        else linesAt3.set(n, [k]);
+      });
+    });
     Object.keys(out).forEach(function(i) {
       var o2 = out[i], c0 = toPic(o2[4]), g = gN[nodes2[i].id];
       if (g) g.setAttribute("transform", "translate(" + f1(c0[0] + o2[0]) + " " + f1(c0[1] + o2[1]) + ") rotate(" + f1(o2[2] * 180 / Math.PI) + ") translate(" + f1(-c0[0]) + " " + f1(-c0[1]) + ")");
-      edges2.forEach(function(e, k) {
-        if (e.s !== +i && e.t !== +i) return;
-        var gs = gE[e.id];
+      (linesAt3.get(+i) || []).forEach(function(k) {
+        var gs = gE[edges2[k].id];
         if (gs) gs.forEach(function(x) {
           x.style.display = "none";
         });
@@ -6955,10 +6971,12 @@
       }), np = points.length;
       setText(q[2]);
       parse();
+      var at2 = /* @__PURE__ */ new Map();
+      nodes2.forEach(function(n, j) {
+        if (!at2.has(n.id)) at2.set(n.id, j);
+      });
       shared.selN = ids.map(function(id) {
-        return nodes2.findIndex(function(n) {
-          return n.id === id;
-        });
+        return at2.has(id) ? at2.get(id) : -1;
       }).filter(function(i) {
         return i >= 0;
       });
@@ -31206,10 +31224,10 @@
     });
     return { n: all, p: ps, dx: 0, dy: 0 };
   }
-  function twinsOf(list3) {
+  function twinsOf(list3, lineOf) {
     var out = list3.slice();
     list3.forEach(function(pi) {
-      var k = edges2.findIndex(function(e2) {
+      var k = lineOf ? lineOf.has(pi) ? lineOf.get(pi) : -1 : edges2.findIndex(function(e2) {
         return e2.pts.indexOf(pi) >= 0;
       }), e = edges2[k], pl = e && e.path && e.path.parentNode;
       if (!pl || pl.localName !== "QuadCurveEdge") return;
@@ -34570,6 +34588,17 @@
     });
     var L = lit(), hlE = L.e, glyphs = L.g;
     var copiesOf = null;
+    var lineOfPt = null, ptLine = function() {
+      if (!lineOfPt) {
+        lineOfPt = /* @__PURE__ */ new Map();
+        edges2.forEach(function(e, k) {
+          e.pts.forEach(function(p) {
+            if (!lineOfPt.has(p)) lineOfPt.set(p, k);
+          });
+        });
+      }
+      return lineOfPt;
+    };
     var blueG = function(g) {
       if (!copiesOf) {
         copiesOf = /* @__PURE__ */ new Map();
@@ -34611,8 +34640,8 @@
         if (drag && drag.port && (drag.port.to || drag.port.home) && drag.port.k === k && j === (drag.port.end ? all.length - 1 : 0)) return;
         var bi = j - 1, inner = bi >= 0 && bi < e.pts.length;
         if (inner && bendLocked(e.id)) return;
-        if (inner && bi > 0 && twinsOf([e.pts[bi - 1]]).indexOf(e.pts[bi]) >= 0) return;
-        if (inner && bi + 1 < e.pts.length && twinsOf([e.pts[bi]]).indexOf(e.pts[bi + 1]) >= 0) q = [(q[0] + all[j + 1][0]) / 2, (q[1] + all[j + 1][1]) / 2];
+        if (inner && bi > 0 && twinsOf([e.pts[bi - 1]], ptLine()).indexOf(e.pts[bi]) >= 0) return;
+        if (inner && bi + 1 < e.pts.length && twinsOf([e.pts[bi]], ptLine()).indexOf(e.pts[bi + 1]) >= 0) q = [(q[0] + all[j + 1][0]) / 2, (q[1] + all[j + 1][1]) / 2];
         over.push('<rect class="m2-ed-bend"' + sw(0.5) + ' x="' + f1(sx(q[0]) - sq() / 2) + '" y="' + f1(sy(q[1]) - sq() / 2) + '" width="' + f1(sq()) + '" height="' + f1(sq()) + '"/>');
       });
     });

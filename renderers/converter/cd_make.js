@@ -1188,9 +1188,13 @@
   function siteEnc(s) { return s.replace(/%/g, '%25').replace(/\s/g, function (c) { return c === ' ' ? '%20' : encodeURIComponent(c); }); }
   function siteDec(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
   function notesTags(inc) { return inc ? [NOTES0.replace('<notes>', '<celldesigner:notes>'), NOTES1.replace('</notes>', '</celldesigner:notes>'), '<celldesigner:notes>', '</celldesigner:notes>'] : [NOTES0, NOTES1, '<notes>', '</notes>']; }
+  function idxIn(t, s, a, b) {   // indexOf(s, a) for a start before b, else -1: a species with no notes is not searched on to the next one in the file
+    var i = t.slice(a, b + s.length - 1).indexOf(s);
+    return i < 0 ? -1 : a + i;
+  }
   function notesAt(t, sp, inc) {   // an element's own notes (an included species' or a protein's celldesigner:notes): [start, end] or null
-    var N = notesTags(inc), h = t.indexOf('>', sp[0]) + 1, an = inc ? null : span(t, '<annotation[\\s>]', h, sp[1]), n = t.indexOf(N[2], h);
-    if (an && n >= 0 && n > an[0] && n < an[1]) n = t.indexOf(N[2], an[1]);
+    var N = notesTags(inc), h = t.indexOf('>', sp[0]) + 1, an = inc ? null : span(t, '<annotation[\\s>]', h, sp[1]), n = idxIn(t, N[2], h, sp[1]);
+    if (an && n >= 0 && n > an[0] && n < an[1]) n = idxIn(t, N[2], an[1], sp[1]);
     return n >= 0 && n < sp[1] ? [n, t.indexOf(N[3], n) + N[3].length] : null;
   }
   function lineIn(t, n, key, ok) {   // the notes' line key: { a, b (its entries' text in t), items }, or null
@@ -1760,8 +1764,8 @@
     return A.s.sp;
   }
   function notesIn(t, sp) {   // the element's own notes, before or after its annotation (not inside it): [start, end] in t, or null
-    var h = t.indexOf('>', sp[0]) + 1, an = span(t, '<annotation[\\s>]', h, sp[1]), n = t.indexOf('<notes>', h);
-    if (n >= 0 && an && n > an[0] && n < an[1]) n = t.indexOf('<notes>', an[1]);
+    var h = t.indexOf('>', sp[0]) + 1, an = span(t, '<annotation[\\s>]', h, sp[1]), n = idxIn(t, '<notes>', h, sp[1]);
+    if (n >= 0 && an && n > an[0] && n < an[1]) n = idxIn(t, '<notes>', an[1], sp[1]);
     return n >= 0 && n < sp[1] ? [n, t.indexOf('</notes>', n) + 8] : null;
   }
   function pictureOf(t, id) { var n = notesIn(t, picOwner(t, id)), m = n && GLYPH.exec(t.slice(n[0], n[1])); return m ? unesc(m[1]) : null; }

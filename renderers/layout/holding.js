@@ -41,12 +41,13 @@
     function notIn(i) { return function (k) { return k === i || under(k, i); }; }   // neither the node nor what it holds
     function inComplex(i) { for (var u = nodes[i].up; u != null; u = nodes[u].up) if (nodes[u].shape.kind === 'Complex') return true; return false; }
     function cdOwn(i) { return !!M.cd && nodes[i].id.indexOf('|') >= 0; }   // a CellDesigner process glyph or gate
-    function holder(b, not, B) {   // the innermost compartment whose box holds box b fully, none for which not() holds
+    function holder(b, not, B, cs) {   // the innermost compartment whose box holds box b fully, none for which not() holds; cs: the compartments' indices in order, when the caller listed them
       var best = null, area = Infinity;
       B = B || boxOf;
-      nodes.forEach(function (n, k) { if (!n.comp || not(k)) return; var c = B(k); if (inBox(b, c) && c[2] * c[3] < area) { area = c[2] * c[3]; best = k; } });
+      (cs || comps()).forEach(function (k) { if (not(k)) return; var c = B(k); if (inBox(b, c) && c[2] * c[3] < area) { area = c[2] * c[3]; best = k; } });
       return best;
     }
+    function comps() { var cs = []; nodes.forEach(function (n, k) { if (n.comp) cs.push(k); }); return cs; }   // a regroup asks a holder per node moved: the compartments listed once, not every node scanned each time
     function tops(set, alone) {   // the nodes a move grows round: those not moving with their holder; with Shift only compartments (rule 2)
       return Array.from(set).filter(function (i) { return !cdOwn(i) && (alone ? nodes[i].comp : !(nodes[i].up != null && set.has(nodes[i].up))); });
     }
@@ -112,9 +113,10 @@
     // themselves), 'box' (set: a compartment resized or made); B: the boxes now, B0: before the change
     function regroup(how, set, B, B0) {
       B = B || boxOf; B0 = B0 || boxOf;
+      var cs = comps();
       var out = new Map(), fixed = function (k) { return nodes[k].hub || cdOwn(k); }, changed = [];
       var away = function (k, b, not) {   // where node k goes once it leaves its holder
-        if (!fixed(k)) return holder(b, not, B);
+        if (!fixed(k)) return holder(b, not, B, cs);
         for (var u = nodes[k].up; u != null; u = nodes[u].up) if (nodes[u].comp && !not(u) && inBox(b, B(u))) return u;   // a process or gate: a compartment already round it
         return null;
       };
@@ -125,10 +127,10 @@
         var not = how === 'plain' ? function (k) { return set.has(k); } : notIn(i), t;
         if (p != null && how === 'alone' && nodes[p].shape.kind === 'Complex') { if (!inBox(b, B(p))) out.set(i, away(i, b, not)); return; }   // out of its complex once not fully inside
         if (p != null && (how === 'plain' ? true : how === 'alone' ? overlap(b, B(p)) : inBox(b, B(p)))) {   // stays: only into a compartment it newly lies fully in, deeper inside
-          t = holder(b, not, B);
+          t = holder(b, not, B, cs);
           if (t == null || t === p || !under(t, p) || fixed(i) || inBox(B0(i), B0(t))) return;
         } else if (p == null) {
-          t = holder(b, not, B);
+          t = holder(b, not, B, cs);
           if (t == null || fixed(i) || (how === 'box' && inBox(B0(i), B0(t)))) return;
         } else t = away(i, b, not);   // fully out with Shift; a compartment resized past its holder's edge
         if (t !== p) out.set(i, t);
@@ -146,7 +148,7 @@
           if (j === i || set.has(j) || out.has(j) || fixed(j) || inComplex(j) || under(j, i) || j === nu || (nu != null && under(nu, j))) return;
           var jb = B(j);
           if (!inBox(jb, b) || inBox(jb, b0)) return;
-          var t = holder(jb, function (k) { return k !== i && (k === j || under(k, j)); }, B);
+          var t = holder(jb, function (k) { return k !== i && (k === j || under(k, j)); }, B, cs);
           if (t !== m.up && (t === i || (t != null && under(t, i)))) out.set(j, t);
         });
       });

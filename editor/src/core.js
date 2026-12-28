@@ -1188,10 +1188,10 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     }
     // a sharp corner on a curved line is kept as two points half a unit apart (sbgn_edit bendKinds, yEd's Quadratic
     // curve): the two move and go as one bend point
-    function twinsOf(list) {
+    function twinsOf(list, lineOf) {   // lineOf: a Map from a point to the first line holding it, when the caller asks for many (paint)
       var out = list.slice();
       list.forEach(function (pi) {
-        var k = edges2.findIndex(function (e) { return e.pts.indexOf(pi) >= 0; }), e = edges2[k], pl = e && e.path && e.path.parentNode;
+        var k = lineOf ? (lineOf.has(pi) ? lineOf.get(pi) : -1) : edges2.findIndex(function (e) { return e.pts.indexOf(pi) >= 0; }), e = edges2[k], pl = e && e.path && e.path.parentNode;
         if (!pl || pl.localName !== 'QuadCurveEdge') return;
         var j = e.pts.indexOf(pi), X = num(points[pi], 'x'), Y = num(points[pi], 'y');
         [e.pts[j - 1], e.pts[j + 1]].forEach(function (o) { if (o != null && out.indexOf(o) < 0 && Math.hypot(num(points[o], 'x') - X, num(points[o], 'y') - Y) <= 1.01) out.push(o); });
@@ -3524,6 +3524,11 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       // the copies by their original, read once per paint (a select-all on Recon2 lights 5,535 reactions: a scan of
       // every copy per lit line froze the page)
       var copiesOf = null;
+      // each point's first line, read once per paint (a select-all lights every bend: a search of every line per bend)
+      var lineOfPt = null, ptLine = function () {
+        if (!lineOfPt) { lineOfPt = new Map(); edges2.forEach(function (e, k) { e.pts.forEach(function (p) { if (!lineOfPt.has(p)) lineOfPt.set(p, k); }); }); }
+        return lineOfPt;
+      };
       var blueG = function (g) {
         if (!copiesOf) { copiesOf = new Map(); shared.copies.forEach(function (c) { var l = copiesOf.get(c[1]); if (l) l.push(c); else copiesOf.set(c[1], [c]); }); }
         var cs = copiesOf.get(g) || [];
@@ -3554,8 +3559,8 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
           // a sharp corner on a curved line is two points (twinsOf), one bend point to the person: one square, at their middle
           var bi = j - 1, inner = bi >= 0 && bi < e.pts.length;
           if (inner && bendLocked(e.id)) return;   // a line held by a part (a circle's): its bend points not its own to drag
-          if (inner && bi > 0 && twinsOf([e.pts[bi - 1]]).indexOf(e.pts[bi]) >= 0) return;
-          if (inner && bi + 1 < e.pts.length && twinsOf([e.pts[bi]]).indexOf(e.pts[bi + 1]) >= 0) q = [(q[0] + all[j + 1][0]) / 2, (q[1] + all[j + 1][1]) / 2];
+          if (inner && bi > 0 && twinsOf([e.pts[bi - 1]], ptLine()).indexOf(e.pts[bi]) >= 0) return;
+          if (inner && bi + 1 < e.pts.length && twinsOf([e.pts[bi]], ptLine()).indexOf(e.pts[bi + 1]) >= 0) q = [(q[0] + all[j + 1][0]) / 2, (q[1] + all[j + 1][1]) / 2];
           over.push('<rect class="m2-ed-bend"' + sw(0.5) + ' x="' + f1(sx(q[0]) - sq() / 2) + '" y="' + f1(sy(q[1]) - sq() / 2) + '" width="' + f1(sq()) + '" height="' + f1(sq()) + '"/>');
         });
       });
