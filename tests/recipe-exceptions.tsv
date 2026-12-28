@@ -4,3 +4,4 @@ place	reason	where it was asked
 .m2-cx-open	a menu's row whose submenu is open keeps the menu's mark	Menus, two marks only, 2026-12-17
 .m2-me-pickmenu.m2-on	the right-click menus editor: the chosen menu marked as a menu's row	Menus, two marks only, 2026-12-17
 .m2-ed-pdd	Style and Colours keep their own open list, for the colour squares the browser's list cannot draw	Settings look from Fresh, 2026-12-28
+.m2-set-row .m2-ui-text.m2-on	Settings' chosen choice (the side, the icons' place) in the accent: Settings is not the editing view, where blue distracts	Owner, 2026-12-28: "in settings, it used to be blue buttons because it's not something like editor type of an environment where it's a distraction. So blue is fine in the settings"
