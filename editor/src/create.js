@@ -183,7 +183,7 @@ import { annotateItem } from './annotate.js';
     }
     function palKeep() { var all = palStore(), id = palId(); if (!id) return; all[id] = palSet; try { localStorage.setItem(PAL_KEY, JSON.stringify(RK.out(all))); } catch (e) {} }
     function palSign(q) {
-      return '<button type="button" data-make="' + q[0] + '" title="' + q[1] + ((q[0] === 'and' || q[0] === 'or') && !noteSays('fan').refuse ? ', several lines out (experimental)' : '') + (ARCS[q[0]] ? ': drag from one node to another (click: once; double click: several)' : CD_GATE[q[0]] ? (/^(NOT|UNKNOWN)$/.test(CD_GATE[q[0]]) ? ': drag from the input to the reaction\u2019s square or the target species, or click one then the other' : ': click the inputs, then the reaction\u2019s square or the target species') + ' (double click: several)' : ' (click: once; double click: several)') + '" aria-label="' + q[1] + '" aria-pressed="false">' +
+      return '<button type="button" class="m2-ui-sign" data-make="' + q[0] + '" title="' + q[1] + ((q[0] === 'and' || q[0] === 'or') && !noteSays('fan').refuse ? ', several lines out (experimental)' : '') + (ARCS[q[0]] ? ': drag from one node to another (click: once; double click: several)' : CD_GATE[q[0]] ? (/^(NOT|UNKNOWN)$/.test(CD_GATE[q[0]]) ? ': drag from the input to the reaction\u2019s square or the target species, or click one then the other' : ': click the inputs, then the reaction\u2019s square or the target species') + ' (double click: several)' : ' (click: once; double click: several)') + '" aria-label="' + q[1] + '" aria-pressed="false">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + q[2] + '</svg></button>';
     }
     // the one list in blocks: a group marked as starting a block (its third item, true) begins a new row, so the list reads
@@ -421,7 +421,7 @@ import { annotateItem } from './annotate.js';
     // the view is the file's form (sbcreate.js sbFormAf): SBGN AF view on a file written as Activity Flow, the reduced
     // notation view on one written as Process Description (entities linked directly); a click turns the file (sbLookSet)
     function palLookNow() { return palViews() && sbFormAf() ? 'sbgn' : 'rn'; }
-    function palBtn(attr, title, sign) { return '<button type="button" ' + attr + ' title="' + title + '" aria-label="' + title + '" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + sign + '</svg></button>'; }
+    function palBtn(attr, title, sign) { return '<button type="button" class="m2-ui-sign" ' + attr + ' title="' + title + '" aria-label="' + title + '" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + sign + '</svg></button>'; }
     function palTab(lang, title, name) { return '<button type="button" role="tab" data-lang="' + lang + '" title="' + title + '" aria-label="' + title + '" aria-selected="false" tabindex="-1">' + name + '</button>'; }
     function palTabLine() { var t = pal.querySelector('.m2-ed-pnot'); if (t && V.tabLine && t.offsetWidth) V.tabLine(t); }   // redrawn when the open tab changes or the strip is shown or resized
     function palView(look, name, title) { return '<button type="button" role="radio" data-look="' + look + '" title="' + title + '" aria-label="' + title + '" aria-checked="false"><span class="m2-ed-radio" aria-hidden="true"></span>' + name + '</button>'; }

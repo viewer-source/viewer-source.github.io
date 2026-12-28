@@ -1,8 +1,9 @@
 // Overlays, the compact panel (notes/overlays-compact-panel.md, book #/viewer/overlays-13): with no data the area to add
 // a file open at once (the upload arrow, one line, the formats, Paste cells instead), Esc and its × close it, + opens it;
 // one line per dataset with its name (the file's when the column is value), its method and its count; a file between
-// -1 and 1 drawn as given, a wider one automatic; the menu Scale redraws the map, its choice and the open details
-// kept over a reload. Played on the demo's eNOS CellDesigner map with two stand-in files.
+// -1 and 1 drawn as given; two ticked on one scale, fitted to the larger; the one menu Scale of the view (As given,
+// Fit to the largest value, Log scale, book #/viewer/overlays-scale-3) redraws the map and its method line, kept over a
+// reload with the open details. Played on the demo's eNOS CellDesigner map with two stand-in files.
 //   node tests/overlay-methods.js [base] [--local] [--data=<the data clone>]
 //   --local: the working tree's atlas-app.html (its changes since origin/main, or REV) and overlay/ routed in
 var mapAddr = require('./lib/map-id.js');
@@ -43,7 +44,7 @@ function viewerHunks() {
     return page.$$eval('#m2-info .m2-ov-set', function (l) { return l.map(function (x) {
       var q = function (s) { var e = x.querySelector(s); return e ? e.textContent : null; };
       return { file: x.dataset.file, title: q('.m2-ov-title'), method: q('.m2-ov-method'), n: q('.m2-ov-n'), open: !!x.querySelector('.m2-ov-details'),
-        colours: (x.querySelector('.m2-ov-scale') || {}).value || null };
+        colours: null };
     }); });
   };
   var stem = 'test-enos-celldesigner';
@@ -84,46 +85,59 @@ function viewerHunks() {
   await page.setInputFiles('#m2-info .m2-ov-file', wide);
   await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-set').length === 2; }, null, { timeout: 30000 }); await settle(page, 1500);
   L = await lines();
-  ok('the wider one: fitted (' + L[1].method + ')', L[1].title === 'day 3' && /^fitted to [0-9.]+/.test(L[1].method || ''));
+  ok('both ticked, on one scale: each line fitted to the largest of the two (' + L.map(function (x) { return x.method; }).join(', ') + ')', L[1].title === 'day 3' && L[0].method === 'fitted to 2.2' && L[1].method === 'fitted to 2.2');
   ok('details closed by default', !L[0].open && !L[1].open);
-  console.log('-- the menu Scale');
+  console.log('-- the menu Scale, one for the view (book overlays-scale-3)');
+  var opts = await page.$$eval('#m2-info .m2-ov-scale', function (l) { return l.map(function (x) { return { inside: !!x.closest('.m2-ov-set'), o: Array.prototype.map.call(x.options, function (o) { return o.textContent; }).join(' | '), v: x.value }; }); });
+  ok('one menu, under the list, not in a dataset (' + opts.length + ')', opts.length === 1 && !opts[0].inside);
+  ok('its three entries, the default marked (' + (opts[0] || {}).o + ')', opts[0] && opts[0].o === 'As given (\u22121 to 1) | Fit to the largest value (automatic) | Log scale' && opts[0].v === 'linear to max');
+  var ml = async function () {   // the method lines, in the legend behind the (i) at the heading
+    if (!(await page.$('#m2-info .m2-ov-strip'))) { await page.click('#m2-info .m2-ov-key'); await settle(page, 300); }
+    return page.$$eval('#m2-info .m2-ov-methodline', function (l) { return l.map(function (x) { return x.textContent; }); });
+  };
+  var M = await ml();
+  ok('the method line under the legend (' + M.join(' / ') + ')', M.length === 1 && /^Colour: fit to the largest value \(2\.2\) across 2 datasets; shades 20 to 80% of full colour; values under 1\/20 of 2\.2 white; 0 white\.$/.test(M[0]));
   await page.click('#m2-info .m2-ov-set[data-file="wide-set.csv"] .m2-ov-more'); await settle(page, 400);
   L = await lines();
-  ok('▸ opens the details, the menu Scale on the fit today\'s rule picks', L[1].open && /^linear to (max|p95)$/.test(L[1].colours || '') && !L[0].open);
-  var opts = await page.$$eval('#m2-info .m2-ov-scale option', function (l) { return l.map(function (o) { return o.textContent; }).join(' | '); });
-  ok('the five entries, the default marked (' + opts + ')', /^As given \(\u22121 to 1\) \| Fit to the largest value( \(automatic\))? \| Fit to the 95th percentile( \(automatic\))? \| Signed log \| Equal shares$/.test(opts) && (opts.match(/\(automatic\)/g) || []).length === 1);
+  ok('▸ opens the details', L[1].open && !L[0].open);
   var dt = await page.evaluate(function () {
     var d = document.querySelector('#m2-info .m2-ov-details'), q = function (s) { return d.querySelector(s); };
     var bars = Array.prototype.map.call(d.querySelectorAll('.m2-ov-dist span'), function (b) { return +b.dataset.n; });
-    return { type: q('.m2-ov-auto') && q('.m2-ov-auto').textContent, change: !!q('.m2-ov-change'), sig: !!q('.m2-ov-sig'), bars: bars,
+    return { type: q('.m2-ov-auto') && q('.m2-ov-auto').textContent, change: !!q('.m2-ov-change'), sig: !!q('.m2-ov-sig'), bars: bars, menu: !!q('.m2-ov-scale'),
       file: (q('.m2-ov-distline') || { dataset: {} }).dataset.file, ends: Array.prototype.map.call(d.querySelectorAll('.m2-ov-ends span'), function (x) { return x.textContent; }) };
   });
-  ok('value type in one grey line with change (' + dt.type + ')', dt.type === 'Read as log ratios change' && dt.change);
+  ok('no menu Scale inside the details', !dt.menu);
+  ok('value type in one grey line with change (' + dt.type + ')', dt.type === 'Numbers read as changes: blue down, red up. Not right? change' && dt.change);
   ok('no Significance row for a file of two columns', !dt.sig);
   ok('the distribution: 13 bars, every element drawn of the rows found counted (' + dt.bars.join(',') + ')', dt.bars.length === 13 && dt.bars.reduce(function (a, b) { return a + b; }, 0) >= +L[1].n.split(' ')[0]);
   ok('the whole file\'s numbers kept for the hover (' + dt.file + ')', dt.file && dt.file.split(',').map(Number).reduce(function (a, b) { return a + b; }, 0) === 5);
-  ok('the legend\'s ends are the values at full colour (' + dt.ends.join(' ') + ')', dt.ends[0] === '\u2212' + L[1].method.replace(/^fitted to ([0-9.]+).*$/, '$1') && dt.ends[1] === '0');
+  ok('the legend\'s ends are the shared end (' + dt.ends.join(' ') + ')', dt.ends[0] === '\u22122.2' && dt.ends[1] === '0');
   await page.click('#m2-info .m2-ov-change'); await settle(page, 300);
+  ok('the choices named for biologists', (await page.$$eval('#m2-info .m2-ov-type', function (l) { return l.map(function (x) { return x.textContent; }).join(' | '); })) === 'changes around 0 | ratios around 1 | amounts');
   await page.click('#m2-info .m2-ov-type[data-type="level"]'); await settle(page, 1200);
-  ok('change: read as levels, drawn white to red', await page.evaluate(function () { var t = document.querySelector('#m2-info .m2-ov-details .m2-ov-auto'); return t && /^Read as levels/.test(t.textContent) && document.querySelectorAll('#m2-info .m2-ov-details .m2-ov-swatches span').length === 7; }));
+  ok('change: read as amounts, drawn white to red', await page.evaluate(function () { var t = document.querySelector('#m2-info .m2-ov-details .m2-ov-auto'); return t && /^Numbers read as amounts: white low to red high\./.test(t.textContent) && document.querySelectorAll('#m2-info .m2-ov-details .m2-ov-swatches span').length === 7; }));
+  M = await ml();
+  ok('amounts keep their own end: two method lines (' + M.length + ')', M.length === 2);
   await page.click('#m2-info .m2-ov-change'); await settle(page, 300);
   await page.click('#m2-info .m2-ov-type[data-type="log ratio"]'); await settle(page, 1200);
   var p2 = await pic();
   await page.selectOption('#m2-info .m2-ov-scale', 'as given'); await settle(page, 1500);
   L = await lines();
-  ok('As given chosen: the line says it (' + L[1].method + ')', L[1].method === 'as given, \u22121 to 1');
+  ok('As given chosen: both lines say it (' + L.map(function (x) { return x.method; }).join(', ') + ')', L[0].method === 'as given, \u22121 to 1' && L[1].method === 'as given, \u22121 to 1');
+  M = await ml();
+  ok('its method line (' + M[0] + ')', M.length === 1 && M[0] === 'Colour: as given, full colour at \u22121 and 1, beyond held at full colour; 0 white.');
   var p3 = await pic();
   ok('the map drawn again with it', p3 !== p2 && /data-ov="/.test(p3));
-  await page.click('#m2-info .m2-ov-set[data-file="narrow-set.csv"] .m2-ov-more'); await settle(page, 300);
-  await page.selectOption('#m2-info .m2-ov-scale', 'linear to max'); await settle(page, 1200);
+  await page.selectOption('#m2-info .m2-ov-scale', 'log'); await settle(page, 1500);
   L = await lines();
-  ok('one open at a time: the last opened', L[0].open && !L[1].open);
-  ok('Fit to the largest value on the narrow one (' + L[0].method + ')', L[0].method === 'fitted to 1');
+  ok('Log scale chosen: both lines say it (' + L.map(function (x) { return x.method; }).join(', ') + ')', L[0].method === 'log scale to 2.2' && L[1].method === L[0].method);
+  M = await ml();
+  ok('its method line (' + M[0] + ')', M.length === 1 && /^Colour: log scale, sign\(x\)\u00B7log10\(1\+\|x\|\), fit to the largest \(2\.2\) across 2 datasets; shades 20 to 80%/.test(M[0]));
   console.log('-- after a reload');
   await load();
   L = await lines();
-  ok('the methods kept with the files (' + L.map(function (x) { return x.method; }).join(', ') + ')', L.length === 2 && L[0].method === 'fitted to 1' && L[1].method === 'as given, \u22121 to 1');
-  ok('the last details opened still open', L[0].open && L[0].colours === 'linear to max' && !L[1].open);
+  ok('the view\'s scale kept (' + L.map(function (x) { return x.method; }).join(', ') + ')', L.length === 2 && /^log scale/.test(L[0].method) && (await page.$eval('#m2-info .m2-ov-scale', function (x) { return x.value; })) === 'log');
+  ok('the last details opened still open', L[1].open && !L[0].open);
   ok('drawn at once with them', /data-ov="/.test(await pic()));
   ok('the area closed while there is data', !(await page.$('#m2-info .m2-ov-drop')));
   await page.click('#m2-info .m2-ov-add'); await settle(page, 200);

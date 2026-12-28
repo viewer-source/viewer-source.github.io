@@ -20,11 +20,13 @@
 //     env: { nodes() -> the map's click data or null, editing() -> true in edit mode, redraw() redraws the map,
 //            again() fills the panel again }
 // The panel (book #/viewer/overlays-13, notes/overlays-compact-panel.md): one line per dataset, its tick, name, count on
-// this map and ▸, under the name its colour method in one grey line; ▸ opens its details (the menu Colours, its legend,
-// its file, the rows not on the map, remove), one open at a time, its colours with their distribution; the legend (the colours with their
-// end numbers, the bands named, the faded key) under the list behind an (i) at the heading, closed until opened; a + at the
-// heading Datasets opens the area to add a file (open at once with no data). The method: a person's choice kept with
-// the file (methods), else As given for a dataset between -1 and 1, else Automatic (colour.js defaultMethod).
+// this map and ▸, under the name its colour method in one grey line; ▸ opens its details (its legend, its file, the
+// rows not on the map, remove), one open at a time, its colours with their distribution; under the list the menu Scale,
+// one for the view; the legend (the bands named, the faded key, the method line) under it behind an (i) at the heading,
+// closed until opened; a + at the heading Datasets opens the area to add a file (open at once with no data). The method
+// (book #/viewer/overlays-scale-3): the view's, kept with the view (method): As given, Fit to the largest value or Log
+// scale, the last two on one scale pooled over every ticked dataset of a value type and in the 20 to 80% band; else As
+// given when every ticked value is between -1 and 1, else Fit to the largest value (colour.js defaultMethod).
 // The drawing: an element in no drawn dataset faded (no fill, border and labels grey; a named kind of the role white
 // as well, a fill-only one, as an Unknown, filled light grey #F2F2F2: quiet); a measured one filled on its main shape
 // (a multimer's copies too), opaque, by its state, its state variables and units white, its labels black; several
@@ -67,7 +69,7 @@
     try { if (ks.length) localStorage.setItem(KEY, JSON.stringify(ks)); else localStorage.removeItem(KEY); } catch (e) {}
     var at = function (t) { return [s.files.indexOf(fileOf(s, t[0])), t[1]]; };
     var rec = { files: s.files.map(function (f) { return { name: f.name, src: f.src, names: f.names, methods: f.methods || {}, types: f.types || {} }; }),
-      ticked: s.ticked.map(at), line: s.line && fileOf(s, s.line[0]) ? at(s.line) : null };
+      ticked: s.ticked.map(at), line: s.line && fileOf(s, s.line[0]) ? at(s.line) : null, method: s.method || null };
     return idb('readwrite', function (o) { return s.files.length ? o.put(rec, id) : o['delete'](id); }).catch(function () {
       s.say = 'The data could not be kept in this browser: it stays until the page closes'; again();
     });
@@ -116,6 +118,7 @@
         });
         s.ticked = (rec.ticked || []).filter(function (t) { return ids[t[0]] != null; }).map(function (t) { return [ids[t[0]], t[1]]; }).slice(0, 4);
         s.line = rec.line && ids[rec.line[0]] != null ? [ids[rec.line[0]], rec.line[1]] : null;
+        s.method = rec.method || null;
         ver++;
         return k === key && on();
       });
@@ -143,10 +146,28 @@
     return { glyphs: glyphs, group: function () { return null; } };
   }
   function on() { var s = S(); return !!(s.files.length && s.ticked.length); }
-  // a dataset's colour method: the one chosen in its menu Scale, else as given between -1 and 1, else automatic (the
-  // spread today's rule picks); picked() says whether the reader chose it
-  function picked(f, i) { var m = f.methods && f.methods[i]; return m && m !== 'automatic' && C.METHODS.indexOf(m) >= 0 ? m : null; }
-  function methodOf(f, i) { return picked(f, i) || C.defaultMethod(f.table.sets[i].values); }
+  // the view's colour method, one for every ticked dataset (book #/viewer/overlays-scale-3): the one chosen in the menu
+  // Scale, else as given when every ticked value lies between -1 and 1, else Fit to the largest value; picked() says
+  // whether the reader chose it. A method kept per file from before (f.methods) is no longer read.
+  function picked() { var m = S().method; return m && C.METHODS.indexOf(m) >= 0 ? m : null; }
+  function viewDefault() {
+    var s = S(), v = [];
+    s.ticked.forEach(function (t) { var f = fileOf(s, t[0]); if (f && f.table && f.table.sets[t[1]]) v = v.concat(f.table.sets[t[1]].values); });
+    return C.defaultMethod(v);
+  }
+  function methodOf() { return picked() || viewDefault(); }
+  // the significant values of every ticked dataset by value type, all files together: the view's one scale (amounts
+  // keep their own end, as they are another type)
+  function pooled(m) {
+    var s = S(), by = {};
+    s.ticked.forEach(function (t) {
+      var f = fileOf(s, t[0]); if (!f || !f.table || !f.table.sets[t[1]]) return;
+      var o = optsOf(f, m, [t[1]]), vals = f.table.sets[t[1]].values, type = o.types[t[1]] || C.valueType(vals), v = C.transform(vals, type);
+      var sig = C.significant(v, { q: f.table.q, p: f.table.p, alpha: o.alpha == null ? 0.05 : o.alpha, t: o.t });
+      by[type] = (by[type] || []).concat(v.filter(function (x, j) { return sig[j]; }));
+    });
+    return by;
+  }
   function typeOf(f, i) { var t = f.types && f.types[i]; return TYPES[t] ? t : null; }
   // the core's options for datasets of one file drawn with one method: as given takes the values as they are (no log;
   // with a minus diverging, else white to red), a spread named is used for every value type
@@ -158,6 +179,7 @@
       else if (m === 'as given') o.types[i] = f.table.sets[i].values.some(function (v) { return v != null && v < 0; }) ? 'log ratio' : 'level';
     });
     if (m !== 'automatic') o.spread = { 'log ratio': m, ratio: m, level: m };
+    o.band = m !== 'as given';
     return o;
   }
   var memo = { nodes: null, key: '', o: null };
@@ -165,15 +187,16 @@
   // joined in the order ticked
   function compute(nodes) {
     if (!on() || !nodes) return null;
-    var s = S(), mk = key + '|' + ver + '|' + JSON.stringify(s.ticked) + '|' + s.files.map(function (f) { return f.id + ':' + f.names + ':' + JSON.stringify(f.methods || {}) + JSON.stringify(f.types || {}); }).join(',');
+    var s = S(), mk = key + '|' + ver + '|' + s.method + '|' + JSON.stringify(s.ticked) + '|' + s.files.map(function (f) { return f.id + ':' + f.names + ':' + JSON.stringify(f.methods || {}) + JSON.stringify(f.types || {}); }).join(',');
     if (memo.nodes === nodes && memo.key === mk) return memo.o;
     var o = null;
     try {
-      var d = drawing(nodes), per = {}, sets = [], fills = {}, first = null, n = s.ticked.length;
-      s.ticked.forEach(function (t, b) { var f = fileOf(s, t[0]); var g = t[0] + '|' + methodOf(f, t[1]) + '|' + (typeOf(f, t[1]) || ''); (per[g] = per[g] || []).push([t[1], b]); });
+      var d = drawing(nodes), per = {}, sets = [], fills = {}, first = null, n = s.ticked.length, m = methodOf(), pool = pooled(m);
+      s.ticked.forEach(function (t, b) { var f = fileOf(s, t[0]); var g = t[0] + '|' + (typeOf(f, t[1]) || ''); (per[g] = per[g] || []).push([t[1], b]); });
       Object.keys(per).forEach(function (g) {
         var f = fileOf(s, Number(g.split('|')[0])), list = per[g], idx = list.map(function (x) { return x[0]; });
-        var r = O.compute(f.table, idx, d, optsOf(f, g.split('|')[1], idx));
+        var op = optsOf(f, m, idx); op.pooled = pool; op.sets = n;
+        var r = O.compute(f.table, idx, d, op);
         f.used = r.names; first = first || r;
         r.sets.forEach(function (x, j) { x.file = f; sets[list[j][1]] = x; });
         Object.keys(r.fills).forEach(function (h) {
@@ -191,7 +214,7 @@
     return o;
   }
   function matchOf(nodes, f, i, all) {   // one dataset alone on this map: its matching and legend (all: with its fills)
-    try { var r = O.compute(f.table, [i], drawing(nodes), optsOf(f, methodOf(f, i), [i])); return all ? { x: r.sets[0], fills: r.fills, b: 0 } : r.sets[0]; } catch (e) { return null; }
+    try { var r = O.compute(f.table, [i], drawing(nodes), optsOf(f, methodOf(), [i])); return all ? { x: r.sets[0], fills: r.fills, b: 0 } : r.sets[0]; } catch (e) { return null; }
   }
 
   // ---------- the drawing ----------
@@ -499,10 +522,12 @@
   var INFO = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.15" fill="currentColor"/></svg>';
   var UP = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 16V4M6.5 9.5 12 4l5.5 5.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var MENU = { 'as given': 'As given (\u22121 to 1)', 'linear to max': 'Fit to the largest value',
-    'linear to p95': 'Fit to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares' };
-  var SCALE = ['as given', 'linear to max', 'linear to p95', 'signed log', 'equal shares'];
+    'linear to p95': 'Fit to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares', 'log': 'Log scale' };
+  var SCALE = C.METHODS;
   var TYPES = { 'log ratio': 'log ratios', 'ratio': 'ratios, log2 taken', 'level': 'levels' };
-  var TYPE_MENU = { 'log ratio': 'log ratio', 'ratio': 'ratio, to log2', 'level': 'level' };
+  var TYPE_MENU = { 'log ratio': 'changes around 0', 'ratio': 'ratios around 1', 'level': 'amounts' };
+  var TYPE_SAYS = { 'log ratio': 'Numbers read as changes: blue down, red up.', 'ratio': 'Numbers read as ratios around 1, log2 taken: blue down, red up.',
+    'level': 'Numbers read as amounts: white low to red high.' };
   function panel(box, e) {
     env = e;
     var nodes = withPic(e.nodes()), s = S();
@@ -546,6 +571,7 @@
       f.table.sets.forEach(function (ds, i) { list.appendChild(line(nodes, s, f, i, o0, full)); });
     });
     box.appendChild(list);
+    if (s.files.length) scaleMenu(box, s);
     others(box);
     if (s.files.length && keyOpen) strip(box, o0);
   }
@@ -578,11 +604,11 @@
     if (!lg) return m === 'automatic' ? 'fitted' : MENU[m].toLowerCase();
     var L = lg.ends[1], sp = lg.spread;
     var w = sp === 'as given' ? 'as given, \u22121 to 1' : sp === 'linear to p95' ? 'fitted to ' + L + ' (95th percentile)'
-      : sp === 'signed log' ? 'signed log to ' + L : sp === 'equal shares' ? 'equal shares' : 'fitted to ' + L;
+      : sp === 'signed log' ? 'signed log to ' + L : sp === 'log' ? 'log scale to ' + L : sp === 'equal shares' ? 'equal shares' : 'fitted to ' + L;
     return w.replace(/(^|[^0-9])-(?=\d)/g, '$1\u2212');
   }
   function line(nodes, s, f, i, o0, full) {   // one dataset: tick, name, its method, the count on this map, ▸; its details
-    var t = f.table, ds = t.sets[i], ticked = isTicked(s, f, i), m = methodOf(f, i);
+    var t = f.table, ds = t.sets[i], ticked = isTicked(s, f, i), m = methodOf();
     var dx = drawnOf(o0, f, i), mo = dx ? { x: dx, fills: o0.fills, b: o0.sets.indexOf(dx) } : nodes ? matchOf(nodes, f, i, true) : null;
     var x = mo && mo.x, lg = x ? x.legend : null;
     var row = el('div', 'm2-ov-set'), top = el('div', 'm2-ov-line'), lab = el('label'), tick = el('input'), nm = el('span', 'm2-ov-name');
@@ -609,14 +635,17 @@
     if (isOpen) row.appendChild(details(nodes, s, f, i, m, x, mo));
     return row;
   }
-  function details(nodes, s, f, i, m, x, mo) {   // the menu Scale, the legend and its distribution, the value type, significance, the file, the rows not on the map, remove
-    var t = f.table, d = el('div', 'm2-ov-details'), lg = x ? x.legend : null, mine = picked(f, i);
-    var auto = mine ? null : m === 'automatic' ? (lg ? lg.spread : 'linear to max') : m;
-    var sel = el('select', 'm2-ov-scale'), lab = el('label', 'm2-ov-row', 'Scale ');
-    sel.setAttribute('aria-label', 'Scale');
+  // the menu Scale, one for the whole view: every ticked dataset is coloured by it, on one scale (book overlays-scale-3)
+  function scaleMenu(box, s) {
+    var mine = picked(), auto = viewDefault();
+    var sel = el('select', 'm2-ov-scale'), lab = el('label', 'm2-ov-row m2-ov-scalerow', 'Scale ');
+    sel.setAttribute('aria-label', 'Scale'); sel.title = 'One scale for every ticked dataset';
     SCALE.forEach(function (k) { var op = el('option', null, MENU[k] + (k === auto ? ' (automatic)' : '')); op.value = k; if (k === (mine || auto)) op.selected = true; sel.appendChild(op); });
-    sel.addEventListener('change', function () { f.methods = f.methods || {}; f.methods[i] = sel.value; ver++; save(key); redraw(); });
-    lab.appendChild(sel); d.appendChild(lab);
+    sel.addEventListener('change', function () { s.method = sel.value; ver++; save(key); redraw(); });
+    lab.appendChild(sel); box.appendChild(lab);
+  }
+  function details(nodes, s, f, i, m, x, mo) {   // the legend and its distribution, the value type, significance, the file, the rows not on the map, remove
+    var t = f.table, d = el('div', 'm2-ov-details'), lg = x ? x.legend : null;
     if (lg) {
       var fl = dist(d, lg, x, f, i, mo);
       swatches(d, lg); d.appendChild(fl);
@@ -624,7 +653,7 @@
       lg.lines.slice(2).filter(function (l) { return l !== 'faded: not in the data' && l.indexOf('bands, left to right: ') !== 0 && l.indexOf('spread: ') !== 0 && !/^(blue: down|white to red)/.test(l); }).forEach(function (l) { ul.appendChild(el('li', null, l)); });
       if (ul.children.length) d.appendChild(ul);
       var ty = el('p', 'm2-ov-auto'), ch = el('button', 'm2-ov-change', 'change');
-      ty.appendChild(document.createTextNode('Read as ' + TYPES[x.type] + ' '));
+      ty.appendChild(document.createTextNode(TYPE_SAYS[x.type] + ' Not right? '));
       ch.type = 'button'; ch.setAttribute('aria-expanded', String(!!f.typing));
       ch.addEventListener('click', function () { f.typing = !f.typing; again(); });
       ty.appendChild(ch); d.appendChild(ty);
@@ -753,6 +782,9 @@
     if (o.sets.length > 1) st.appendChild(el('p', 'm2-ov-bands', 'Bands, left to right: ' + o.sets.map(function (x) { return shown(x.file, x.index); }).join(', ')));
     var fd = el('p', 'm2-ov-faded'); fd.appendChild(el('span')); fd.appendChild(document.createTextNode('faded: not in the data'));
     st.appendChild(fd);
+    // the method line, to copy into a paper's methods (one per value type, as amounts keep their own end)
+    var said = {};
+    o.sets.forEach(function (x) { var w = x.legend && x.legend.method; if (w && !said[w]) { said[w] = 1; st.appendChild(el('p', 'm2-ov-methodline', w)); } });
     box.appendChild(st);
   }
   var css = document.createElement('style');
@@ -796,6 +828,7 @@
     '.m2-ov-sig { margin: 0 0 6px; font-size: 11px; }' +
     '.m2-ov-others { margin: 10px 0 0; font-size: 12px; } .m2-ov-others summary { cursor: pointer; } .m2-ov-other { display: flex; gap: 6px; justify-content: space-between; margin: 3px 0; } .m2-ov-other span { min-width: 0; overflow-wrap: anywhere; }' +
     '.m2-ov-addhere { border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; padding: 0; flex: none; }' +
+    '.m2-ov-scalerow { margin: 8px 0 0; font-size: 12px; } .m2-ov-methodline { margin: 4px 0 0; font-size: 11px; opacity: .75; user-select: text; }' +
     '.m2-ov-strip { margin: 10px 0 0; padding-top: 6px; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-bands { margin: 4px 0 0; font-size: 11px; }' +
     '.m2-ov-faded { font-size: 11px; margin: 4px 0; } .m2-ov-faded span { display: inline-block; width: 12px; height: 10px; border: 1px solid ' + FADED + '; margin-right: 6px; vertical-align: -1px; }' +
     '.m2-ov-data { margin: 0; padding: 0; list-style: none; } .m2-ov-data span { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1px solid ' + FADED + '; }' +

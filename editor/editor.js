@@ -22127,7 +22127,7 @@
     }
   }
   function palSign(q) {
-    return '<button type="button" data-make="' + q[0] + '" title="' + q[1] + ((q[0] === "and" || q[0] === "or") && !noteSays("fan").refuse ? ", several lines out (experimental)" : "") + (ARCS[q[0]] ? ": drag from one node to another (click: once; double click: several)" : CD_GATE[q[0]] ? (/^(NOT|UNKNOWN)$/.test(CD_GATE[q[0]]) ? ": drag from the input to the reaction\u2019s square or the target species, or click one then the other" : ": click the inputs, then the reaction\u2019s square or the target species") + " (double click: several)" : " (click: once; double click: several)") + '" aria-label="' + q[1] + '" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + q[2] + "</svg></button>";
+    return '<button type="button" class="m2-ui-sign" data-make="' + q[0] + '" title="' + q[1] + ((q[0] === "and" || q[0] === "or") && !noteSays("fan").refuse ? ", several lines out (experimental)" : "") + (ARCS[q[0]] ? ": drag from one node to another (click: once; double click: several)" : CD_GATE[q[0]] ? (/^(NOT|UNKNOWN)$/.test(CD_GATE[q[0]]) ? ": drag from the input to the reaction\u2019s square or the target species, or click one then the other" : ": click the inputs, then the reaction\u2019s square or the target species") + " (double click: several)" : " (click: once; double click: several)") + '" aria-label="' + q[1] + '" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + q[2] + "</svg></button>";
   }
   function palSigns(set) {
     var blocks = [];

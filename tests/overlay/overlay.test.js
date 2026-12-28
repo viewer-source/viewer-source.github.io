@@ -235,7 +235,7 @@ test('step 9\'s files, as Excel, R, pandas, GEO2R, Expression Atlas, LibreOffice
         t = T.withNames(t, M.names(t, G));
         assert.strictEqual(t.rows.length, w.rows, f + ' rows');
         assert.strictEqual(t.titles[t.names], L['names column'] || w['names column'], f + ' names column');
-        assert.deepStrictEqual(t.sets.map(function (x) { return x.title; }), L['datasets'] || w['datasets'], f + ' datasets');
+        assert.deepStrictEqual(t.sets.map(function (x) { return x.title; }), L['datasets'] || w['data sets'], f + ' datasets');   // w['data sets']: the key as reader-results.jsonl writes it
         assert.strictEqual(t.p ? 'p' : null, (L.p || w['p column']) ? 'p' : null, f + ' p');
         assert.strictEqual(t.q ? 'q' : null, (L.q || w['q column']) ? 'q' : null, f + ' q');
         assert.strictEqual(t.decimal === ',' ? 'comma' : 'point', w['decimal sign'], f + ' decimal');
@@ -379,7 +379,7 @@ test('Table 1 of the methods statement: every fill and the contrast of a black l
 // ---- 6. the spreads -----------------------------------------------------------------------------------------------
 function page5() {
   var page = fs.readFileSync(path.join(ROOT, 'notes/book/data-visualisation-5.md'), 'utf8').split('\n');
-  var at = page.indexOf('| Dataset | n | tail | range | linear to max | linear to p95 | signed log | entropy picks | ratios pick |'), rows = [];
+  var at = page.indexOf('| Data set | n | tail | range | linear to max | linear to p95 | signed log | entropy picks | ratios pick |'), rows = [];   // the header as the page writes it
   for (var i = at + 2; page[i] && page[i][0] === '|'; i++) rows.push(page[i]);
   return rows;
 }
@@ -431,7 +431,7 @@ test('the four states as fills; one scale pooled by value type; four at most; th
     assert.ok(L.lines.indexOf('faded: not in the data') >= 0);
     assert.ok(L.lines.indexOf('significant: q under 0.05') >= 0);
     assert.strictEqual(L.counts, '3 of 4 rows on the map');
-    assert.ok(L.lines.indexOf('Values on this map: up to 4 of the dataset\'s 4') >= 0, L.lines.join(' / '));
+    assert.ok(L.lines.indexOf('Full colour at 4') >= 0 && !L.lines.some(function (l) { return /^On this map/.test(l); }), L.lines.join(' / '));
     assert.throws(function () { O.compute(t, [0, 1, 2, 0, 1], d); }, /four at most/);
   });
 });
@@ -440,7 +440,7 @@ test('S: the significant rows of the whole dataset; Scaled to this map only on t
     var t = ok(r), whole = O.compute(t, [0], drawing()), here = O.compute(t, [0], drawing(), { onMap: true });
     assert.strictEqual(whole.sets[0].scale.L, 8);                                  // NOPE's 8, on no element, counts
     assert.deepStrictEqual(whole.fills.a, ['#FDE4DF']);                            // TP53's 1 of 8: up 1, the data's paleness
-    assert.ok(whole.sets[0].legend.lines.indexOf('Values on this map: up to 1 of the dataset\'s 8') >= 0);
+    assert.ok(whole.sets[0].legend.lines.indexOf('Full colour at 8') >= 0 && whole.sets[0].legend.lines.indexOf('On this map the largest is 1') >= 0, whole.sets[0].legend.lines.join(' / '));
     assert.strictEqual(here.sets[0].scale.L, 1); assert.deepStrictEqual(here.fills.a, ['#D6604D']);
     assert.ok(here.sets[0].legend.lines.indexOf('Scaled to this map') >= 0);
   });
@@ -463,13 +463,6 @@ test('the legend gives the spread in the words of the ratio rule and the limit i
   assert.ok(L.beyond > 0 && L.lines.some(function (l) { return l === '\u25B2 ' + L.beyond + ' values beyond ' + L.ends[1]; }));
 });
 
-test('the default method: as given for a dataset between -1 and 1, automatic for a wider one (overlays-13)', function () {
-  assert.strictEqual(C.defaultMethod([-1, -0.4, 0.8, null, 1]), 'as given');
-  assert.strictEqual(C.defaultMethod([0.2, 0.6, 0.9]), 'as given');
-  assert.strictEqual(C.defaultMethod([-1.6, 1.4, 0.2]), 'automatic');
-  assert.strictEqual(C.defaultMethod([null]), 'automatic');
-  assert.deepStrictEqual(C.METHODS, ['automatic', 'as given', 'linear to max', 'linear to p95', 'signed log', 'equal shares']);
-});
 test('as given: the values drawn directly, limit 1, beyond held at full colour and counted (overlays-13)', function () {
   return read('name\tv\nTP53\t0.8\nAkt 1\t-1.4\nMAPK1\t0.1\nEGFR\t-0.5', null).then(function (r) {
     var t = ok(r), o = O.compute(t, [0], drawing(), { spread: { 'log ratio': 'as given' } }), x = o.sets[0];
@@ -480,6 +473,48 @@ test('as given: the values drawn directly, limit 1, beyond held at full colour a
     assert.deepStrictEqual(x.legend.ends, ['-1', '1']);
     assert.strictEqual(x.legend.beyond, 1);
     assert.ok(x.legend.lines.indexOf('spread: as given, -1 to 1, beyond held at full colour') >= 0, x.legend.lines.join('\n'));
+  });
+});
+
+// ---- 8. the scale for the view (book #/viewer/overlays-scale-3): three choices, the band, white near 0 --------------
+test('the menu Scale: As given, Fit to the largest value, Log scale; as given between -1 and 1, else fitted (overlays-scale-3)', function () {
+  assert.deepStrictEqual(C.METHODS, ['as given', 'linear to max', 'log']);
+  assert.strictEqual(C.defaultMethod([-1, -0.4, 0.8, null, 1]), 'as given');
+  assert.strictEqual(C.defaultMethod([-1.6, 1.4, 0.2]), 'linear to max');
+  assert.strictEqual(C.defaultMethod([null]), 'linear to max');
+});
+test('the band: a fitted value in steps 1 to 5 of 6, never the darkest; under 1/20 of the end white (step 0)', function () {
+  var s = C.stats([5.8, 3.1, 1.9, 0.7, 0.2]);
+  assert.strictEqual(C.bandStep(5.8, 'linear to max', s), 5);
+  assert.strictEqual(C.bandStep(-5.8, 'linear to max', s), -5);
+  assert.strictEqual(C.bandStep(3.1, 'linear to max', s), 3);       // 0.53 of the end
+  assert.strictEqual(C.bandStep(0.7, 'linear to max', s), 1);       // 0.12
+  assert.strictEqual(C.bandStep(0.2, 'linear to max', s), 0);       // 0.034, under 1/20: white
+  assert.strictEqual(C.bandStep(0.9, 'as given', C.stats([0.9])), 6); // as given keeps its own steps, no band
+});
+test('Log scale: sign(x) log10(1 + |x|), fitted to the largest', function () {
+  var s = C.stats([12, 3.1, 1.9, 0.7]);
+  assert.ok(Math.abs(C.limit('log', s) - Math.log10(13)) < 1e-12);
+  assert.strictEqual(C.bandStep(12, 'log', s), 5);
+  assert.strictEqual(C.bandStep(3.1, 'log', s), 3);                 // 0.55 of the end (linear: 0.26, step 2)
+  assert.strictEqual(C.bandStep(-1.9, 'log', s), -3);               // 0.42
+  assert.strictEqual(C.bandStep(0.7, 'log', s), 2);                 // 0.21
+});
+test('compute with the band and a pooled scale: the end shared across files, the method line, the two lines reworded', function () {
+  return read('name\tv\nTP53\t1.45\nAkt 1\t-0.8\nMAPK1\t0.01\nEGFR\t0.5', null).then(function (r) {
+    var t = ok(r), o = O.compute(t, [0], drawing(), { spread: { 'log ratio': 'linear to max' }, band: true, pooled: { 'log ratio': [5.8, 1.45, -0.8, 0.5] }, sets: 2 }), x = o.sets[0];
+    assert.strictEqual(x.scale.L, 5.8);
+    assert.deepStrictEqual(o.fills.a, [C.COLOURS[6 + 2]]);              // 1.45 of 5.8: 0.25, step 2
+    assert.deepStrictEqual(o.fills.c, [C.COLOURS[6]]);                  // 0.01: white
+    assert.deepStrictEqual(x.legend.ends, ['-5.8', '5.8']);
+    assert.ok(x.legend.lines.indexOf('Darkest colour at 5.8') >= 0, x.legend.lines.join('\n'));
+    assert.ok(x.legend.lines.indexOf('On this map the largest is 1.45') >= 0, x.legend.lines.join('\n'));
+    assert.strictEqual(x.legend.method, 'Colour: fit to the largest value (5.8) across 2 datasets; shades 20 to 80% of full colour; values under 1/20 of 5.8 white; 0 white.');
+    var g = O.compute(t, [0], drawing(), { spread: { 'log ratio': 'log' }, band: true }).sets[0];
+    assert.strictEqual(g.legend.method, 'Colour: log scale, sign(x)\u00B7log10(1+|x|), fit to the largest (1.45); shades 20 to 80% of full colour; values under 1/20 of 1.45 white; 0 white.');
+    var a = O.compute(t, [0], drawing(), { spread: { 'log ratio': 'as given' } }).sets[0];
+    assert.ok(a.legend.lines.indexOf('Full colour at 1') >= 0, a.legend.lines.join('\n'));
+    assert.strictEqual(a.legend.method, 'Colour: as given, full colour at \u22121 and 1, beyond held at full colour; 0 white.');
   });
 });
 
