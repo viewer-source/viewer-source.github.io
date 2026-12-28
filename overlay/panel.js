@@ -49,7 +49,7 @@
   // area's state (null: open while there is no data) and the message
   var maps = {}, key = '', here = { map: '', folder: '' }, env = null, ver = 0;
   var KEY = 'atlas-overlays:' + location.pathname, DB = 'atlas-overlays', DS = 'ds';
-  var store = { files: [], ticked: [], opens: [], next: 1, method: null, loading: null, read: false };
+  var store = { files: [], ticked: [], opens: [], shut: [], next: 1, method: null, loading: null, read: false };
   function covers(f, at) {
     at = at || here;
     var h = f.home || {};
@@ -94,7 +94,8 @@
     try { if (ks.length) localStorage.setItem(KEY, JSON.stringify(ks)); else localStorage.removeItem(KEY); } catch (e) {}
     var at = function (t) { return [store.files.indexOf(fileOf(store, t[0])), t[1]]; }, has = function (t) { return fileOf(store, t[0]); };
     var rec = { files: store.files.map(function (f) { return { name: f.name, src: f.src, names: f.names, methods: f.methods || {}, types: f.types || {}, scope: f.scope, home: f.home }; }),
-      ticked: store.ticked.filter(has).map(at), opens: store.opens.filter(has).map(at), method: store.method || null };
+      ticked: store.ticked.filter(has).map(at), opens: store.opens.filter(has).map(at), method: store.method || null,
+      shut: store.shut.filter(function (id) { return fileOf(store, id); }).map(function (id) { return store.files.indexOf(fileOf(store, id)); }) };
     return idb('readwrite', function (o) { return store.files.length ? o.put(rec, id) : o['delete'](id); }).catch(function () {
       S().say = 'The data could not be kept in this browser: it stays until the page closes'; again();
     });
@@ -131,6 +132,7 @@
       store.ticked = store.ticked.concat((rec.ticked || []).map(map).filter(Boolean));
       store.opens = store.opens.concat((rec.opens || (rec.line ? [rec.line] : [])).map(map).filter(Boolean));   // an older record's one open card read as the list
       if (from === DS || store.method == null) store.method = rec.method || store.method || null;
+      store.shut = store.shut.concat((rec.shut || []).map(function (i) { return ids[i]; }).filter(function (x) { return x != null; }));   // the sections closed
     });
   }
   function read() {   // the store, then each record of before still listed (once: taken off the list, the record kept)
@@ -466,6 +468,7 @@
     s.files = s.files.filter(function (x) { return x !== f; });
     s.ticked = s.ticked.filter(function (t) { return t[0] !== f.id; });
     s.opens = s.opens.filter(function (t) { return t[0] !== f.id; });
+    store.shut = store.shut.filter(function (id) { return id !== f.id; });
     if (!s.files.length) s.adding = null;   // no data left: the area open again
     ver++; save(); redraw();
   }
@@ -534,6 +537,7 @@
     var list = el('div', 'm2-ov-list');
     s.files.forEach(function (f) {
       if (!f.table) { list.appendChild(unread(f)); return; }
+      if (f.table.sets.length > 1) { list.appendChild(section(nodes, s, f, o0, full)); return; }   // datasets added together: a section of their own
       f.table.sets.forEach(function (ds, i) { list.appendChild(line(nodes, s, f, i, o0, full)); });
     });
     box.appendChild(list);
@@ -556,6 +560,42 @@
     drop.addEventListener('click', function () { file.click(); });
     return drop;
   }
+  // a file of several datasets (columns): a section titled by the file, made when it is added, as MINERVA's overlay
+  // groups (Add group beside Add overlay, the overlays under their group; book overlays-groups-1); its chevron opens and
+  // closes it (kept as the ticks are), its tick ticks every dataset of the file (up to the eight) or unticks them all
+  function section(nodes, s, f, o0, full) {
+    var sets = f.table.sets, n = sets.length, on = sets.filter(function (d, i) { return isTicked(s, f, i); }).length;
+    var shut = store.shut.indexOf(f.id) >= 0, g = el('div', 'm2-ov-group'), top = el('div', 'm2-ov-line m2-ov-ghead');
+    var chev = el('button', 'm2-ui-sign m2-ov-more m2-ov-gmore', shut ? '\u25B8' : '\u25BE'), lab = el('label'), nm = el('span', 'm2-ov-name m2-ov-gname');
+    g.setAttribute('data-file', f.name); g.setAttribute('data-sets', String(n));
+    if (s.lit === f.id) g.classList.add('m2-ov-lit');
+    chev.type = 'button'; chev.setAttribute('aria-expanded', String(!shut));
+    chev.title = shut ? 'Show its datasets' : 'Hide its datasets'; chev.setAttribute('aria-label', (shut ? 'Show the datasets of ' : 'Hide the datasets of ') + f.name);
+    chev.addEventListener('click', function () {
+      store.shut = store.shut.filter(function (id) { return id !== f.id; });
+      if (!shut) store.shut.push(f.id);
+      save(); again();
+    });
+    var tick = el('input'); tick.type = 'checkbox'; tick.className = 'm2-ov-gtick'; tick.checked = on === n; tick.indeterminate = on > 0 && on < n;
+    tick.setAttribute('aria-label', 'Tick every dataset of ' + f.name);
+    if (!on && full) { tick.disabled = true; g.classList.add('m2-ov-off'); top.title = 'Eight at most: untick one'; }
+    tick.addEventListener('change', function () {
+      if (on === n) s.ticked = s.ticked.filter(function (y) { return y[0] !== f.id; });   // all ticked: untick them all
+      else sets.forEach(function (d, i) { if (!isTicked(s, f, i) && s.ticked.length < 8) store.ticked.push([f.id, i]); });   // else the rest, in their order, up to eight
+      save(); redraw();
+    });
+    nm.appendChild(el('span', 'm2-ov-title', f.name)); nm.title = f.name;
+    lab.appendChild(tick); lab.appendChild(nm);
+    top.appendChild(chev); top.appendChild(lab);
+    var c = el('span', 'm2-ov-n', on ? on + ' of ' + n + ' ticked' : n + ' datasets'); c.title = 'Datasets in this file'; top.appendChild(c);
+    g.appendChild(top);
+    if (!shut) {
+      var body = el('div', 'm2-ov-gbody');
+      sets.forEach(function (ds, i) { body.appendChild(line(nodes, s, f, i, o0, full, true)); });
+      g.appendChild(body);
+    }
+    return g;
+  }
   function isTicked(s, f, i) { return s.ticked.some(function (t) { return t[0] === f.id && t[1] === i; }); }
   function shown(f, i) { var t = f.table.sets[i].title; return /^\s*values?\s*$/i.test(t || '') || !t ? f.name : t; }
   function drawnOf(o, f, i) { return o ? o.sets.filter(function (x) { return x.file === f && x.index === i; })[0] || null : null; }
@@ -567,13 +607,13 @@
       : sp === 'signed log' ? 'signed log to ' + L : sp === 'log' ? 'log scale to ' + L : sp === 'equal shares' ? 'equal shares' : 'fitted to ' + L;
     return w.replace(/(^|[^0-9])-(?=\d)/g, '$1\u2212');
   }
-  function line(nodes, s, f, i, o0, full) {   // one dataset: tick, name, its method, the count on this map, ▸; its details
+  function line(nodes, s, f, i, o0, full, inGroup) {   // one dataset: tick, name, its method, the count on this map, ▸; its details
     var t = f.table, ds = t.sets[i], ticked = isTicked(s, f, i), m = methodOf();
     var dx = drawnOf(o0, f, i), mo = dx ? { x: dx, fills: o0.fills, b: o0.sets.indexOf(dx) } : nodes ? matchOf(nodes, f, i, true) : null;
     var x = mo && mo.x, lg = x ? x.legend : null;
     var row = el('div', 'm2-ov-set'), top = el('div', 'm2-ov-line'), lab = el('label'), tick = el('input'), nm = el('span', 'm2-ov-name');
     row.setAttribute('data-file', f.name); row.setAttribute('data-set', String(i));
-    if (s.lit === f.id) row.classList.add('m2-ov-lit');
+    if (s.lit === f.id && !inGroup) row.classList.add('m2-ov-lit');
     tick.type = 'checkbox'; tick.checked = ticked; tick.setAttribute('data-set', String(i)); tick.setAttribute('data-file', f.name);
     if (!ticked && full) { tick.disabled = true; row.classList.add('m2-ov-off'); row.title = 'Eight at most: untick one'; }
     tick.addEventListener('change', function () {
@@ -762,6 +802,8 @@
     '.m2-ov-set { margin: 1px -4px; padding: 2px 4px; border-radius: 4px; transition: background .6s; } .m2-ov-lit { background: var(--m2-soft); }' +
     '.m2-ov-line { display: flex; align-items: flex-start; gap: 6px; } .m2-ov-line label { flex: 1; min-width: 0; display: flex; gap: 6px; cursor: pointer; } .m2-ov-line input { margin: 2px 0 0; flex: none; }' +
     '.m2-ov-off .m2-ov-line label { opacity: .5; cursor: default; }' +
+    '.m2-ov-group { margin: 4px -4px 2px; padding: 2px 4px; border-radius: var(--m2-radius); transition: background .6s; } .m2-ov-ghead { align-items: center; } .m2-ov-ghead .m2-ov-gmore { margin-left: -2px; } .m2-ov-ghead input { margin: 0; } .m2-ov-gname { font-weight: 600; }' +   // a section: the file's name in the list's text, bolder; its chevron the sign kind (recipe.css)
+    '.m2-ov-gbody { margin: 1px 0 4px 18px; padding-left: 4px; border-left: 1px solid var(--m2-frame); }' +
     '.m2-ov-name { min-width: 0; } .m2-ov-title { display: block; overflow-wrap: anywhere; } .m2-ov-method { display: block; font-size: 11px; opacity: .6; }' +
     '.m2-ov-n { flex: none; font-size: 11px; opacity: .72; margin-top: 1px; white-space: nowrap; }' +
     '.m2-ov-more { font-size: 12px; line-height: 1; width: 18px; height: 18px; }' +
