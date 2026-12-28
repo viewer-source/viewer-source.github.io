@@ -803,9 +803,7 @@ page, so its styles keep the base they were made on).
      an endless space, as a GraphML map; white hides the grid): the file keeps its canvas size */
   .m2-editing svg#m2-img > rect[width="100%"][height="100%"] { display: none; }
   /* the download buttons of the page under the map, full width, as on the default page */
-  #m2-dlwin a, #m2-extwin a { display: block; box-sizing: border-box; font-size: 14px; line-height: 20px; padding: 4px 10px; margin: 0 0 8px;   /* 8 px apart */
-    background: var(--m2-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius-button); color: var(--m2-button); text-decoration: none; }
-  #m2-dlwin a:hover, #m2-extwin a:hover { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }   /* a strong fill, never a light tint */
+  #m2-dlwin a, #m2-extwin a { text-decoration: none; }   /* the action kind (recipe.css), 8 px apart */
   #m2-dlwin a svg, #m2-extwin a svg { display: none; }
   #m2-dlwin a.m2-bad { color: var(--m2-error); cursor: help; }
   #m2-dlwin .m2-sep { border-top: 1px solid var(--m2-line); margin: 6px 0; }
@@ -1930,6 +1928,7 @@ page, so its styles keep the base they were made on).
       b.className = c.classList.contains('m2-bad') ? 'm2-bad' : '';
       if (c.classList.contains('m2-ext')) b.classList.add('m2-x');   // the Downloads window: Open in links, --m2-dl-ext
       if (b.className) b.addEventListener('click', function (e) { e.preventDefault(); });
+      b.classList.add('m2-ui-action');   // the kind of a window's action (recipe.css)
       menuList.appendChild(b);
     });
   }
