@@ -59,6 +59,14 @@ function read(s) {   // glyphs by id: { el, box, cls, icon, act, up }; arcs [{ e
   });
   return { G: G, P: P, A: A, ports: ports, font: font, bold: bold };
 }
+function isTerm(a) { return a.cls === 'terminal' && a.up && a.up.localName === 'glyph' && a.up.getAttribute('class') === 'submap'; }
+// a terminal's side of its submap (0 left, 1 right, 2 top, 3 bottom): the one its way points away from, else the nearest
+function sideOf(a) {
+  var w = { right: 0, left: 1, down: 2, up: 3 }[a.el.getAttribute('orientation') || ''];
+  if (w != null) return w;
+  var b = a.box, q = box(a.up), d = [b[0] - q[0], q[0] + q[2] - b[0] - b[2], b[1] - q[1], q[1] + q[3] - b[1] - b[3]].map(Math.abs);
+  return d.indexOf(Math.min.apply(null, d));
+}
 function median(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2; }
 function near(a, b, e) { return Math.abs(a - b) <= (e || 0.0002) * Math.max(1, Math.abs(a)); }
 function d2(svg) { return svg.replace(/-?\d+\.\d+/g, function (v) { return String(Math.round(parseFloat(v) * 100) / 100); }); }
@@ -69,7 +77,7 @@ function checkFile(s, r, name) {
   // 1
   var kinds = ['macromolecule', 'biological activity', 'simple chemical'], k = kinds.filter(function (c) { return Object.keys(Z.G).some(function (id) { return Z.G[id].cls === c && Z.G[id].box && Z.G[id].box[3] > 0; }); })[0];
   if (!k) ok(f0 === 1, name + ': f 1 with no protein, activity or chemical');
-  var off = Object.keys(A.G).filter(function (id) { var a = A.G[id], z = Z.G[id]; return a.box && !a.icon && !ROW[a.cls] && !FIXED[a.cls] && !(z && z.box && a.box.every(function (v, j) { return near(v * f0, z.box[j], 0.0005) || Math.abs(v * f0 - z.box[j]) < 0.001; })); });
+  var off = Object.keys(A.G).filter(function (id) { var a = A.G[id], z = Z.G[id]; return a.box && !a.icon && !ROW[a.cls] && !FIXED[a.cls] && !isTerm(a) && !(z && z.box && a.box.every(function (v, j) { return near(v * f0, z.box[j], 0.0005) || Math.abs(v * f0 - z.box[j]) < 0.001; })); });
   ok(!off.length, name + ': compartments, complexes and the rest times f (' + off.slice(0, 3).join(', ') + ')');
   // 2
   var wrong = [];
@@ -82,6 +90,29 @@ function checkFile(s, r, name) {
     if (!okc || !oks) wrong.push(id + ' ' + z.box.join(','));
   });
   ok(!wrong.length, name + ': every kind at its row, its centre kept (' + wrong.slice(0, 3).join('; ') + ')');
+  // 2b: a submap's terminals on the edge of its new box: inside it, touching the side they sat on (its way), at the same
+  // place along that side (as a share of the side, the scaled box's), the lines at them moved with them
+  var term = [];
+  Object.keys(A.G).forEach(function (id) {
+    var a = A.G[id], z = Z.G[id];
+    if (!isTerm(a) || !a.box || !z || !z.box) return;
+    var o = box(a.up), q = box(z.up), b = z.box, s = sideOf(a);
+    if (!o || !q) return;
+    var e = 0.01, inside = b[0] >= q[0] - e && b[1] >= q[1] - e && b[0] + b[2] <= q[0] + q[2] + e && b[1] + b[3] <= q[1] + q[3] + e;
+    var touch = [Math.abs(b[0] - q[0]), Math.abs(q[0] + q[2] - b[0] - b[2]), Math.abs(b[1] - q[1]), Math.abs(q[1] + q[3] - b[1] - b[3])][s] < e;
+    var ra = s < 2 ? (a.box[1] + a.box[3] / 2 - o[1]) / o[3] : (a.box[0] + a.box[2] / 2 - o[0]) / o[2];
+    var lo = s < 2 ? q[1] + b[3] / 2 : q[0] + b[2] / 2, hi = s < 2 ? q[1] + q[3] - b[3] / 2 : q[0] + q[2] - b[2] / 2;
+    var want = Math.max(lo, Math.min(hi, (s < 2 ? q[1] + ra * q[3] : q[0] + ra * q[2])));
+    var along = Math.abs((s < 2 ? b[1] + b[3] / 2 : b[0] + b[2] / 2) - want) < 0.01;
+    if (!inside || !touch || !along) term.push(id + ' ' + b.join(',') + ' in ' + q.join(','));
+    var dx = b[0] + b[2] / 2 - (a.box[0] + a.box[2] / 2) * f0, dy = b[1] + b[3] / 2 - (a.box[1] + a.box[3] / 2) * f0;
+    A.A.forEach(function (x, j) { [['source', 'start'], ['target', 'end']].forEach(function (k) {
+      var e0 = x[k[0]] === id && kids(x.el, k[1])[0], e1 = e0 && kids(Z.A[j].el, k[1])[0];
+      if (!e1) return;
+      if (Math.abs(parseFloat(e1.getAttribute('x')) - parseFloat(e0.getAttribute('x')) * f0 - dx) > 0.01 || Math.abs(parseFloat(e1.getAttribute('y')) - parseFloat(e0.getAttribute('y')) * f0 - dy) > 0.01) term.push(id + ' line ' + x.el.getAttribute('id'));
+    }); });
+  });
+  ok(!term.length, name + ': terminals on their submap\'s edge, the lines at them with them (' + term.slice(0, 3).join('; ') + ')');
   // 3
   var icons = [], touch = [];
   Object.keys(Z.G).forEach(function (id) { var z = Z.G[id]; if (z.icon && !z.act && z.box && !(z.box[3] === 15)) icons.push(id + ' ' + z.box[3]); });

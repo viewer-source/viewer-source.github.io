@@ -316,6 +316,7 @@ stack-live.js	6	-
 standard-sizes-live.js	7	-	{data}
 states-crowd.js	8	-	
 strict-sbgn.js	9	-	
+submap-terminals-live.js	7	-	{data}
 sv-shared.js	10	-	--data={data}
 switch-look.js	1	-	
 tab-drag.js	2	-	

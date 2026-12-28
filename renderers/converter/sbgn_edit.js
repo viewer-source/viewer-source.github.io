@@ -2107,7 +2107,8 @@
   //   variables SV_H and units UNIT_H high, widths from their text (fileIconSize's rule; a state variable of up to two
   //   characters a circle SV_H across), at the same place relative to
   //   their glyph's box (a side's icons that would touch laid along it 2 apart); an activity's unit where the editor
-  //   draws it (afUnitBox). A process's or gate's ports ANT from its side; a line's end at a resized box on the same side of
+  //   draws it (afUnitBox). A submap's terminals on the edge of its new box (the box wide or high enough for each), on their side, at
+  //   their place along it scaled. A process's or gate's ports ANT from its side; a line's end at a resized box on the same side of
   //   it (edgeEnd), one at a moved port moved with it. Line and border widths in
   //   the styles: 2 where the commonest width times f is 1.5 or more, else 1; a width 2.5 times the commonest or more
   //   keeps its weight, times f, as a whole number. Fonts: a name NAME_FONT plain, a state variable's and a unit's text
@@ -2117,6 +2118,14 @@
   var STD_ROW = /^(macromolecule|nucleic acid feature|unspecified entity|perturbing agent|biological activity|simple chemical|phenotype|submap|tag)$/;
   var STD_NAMED = /^(macromolecule|nucleic acid feature|unspecified entity|perturbing agent|biological activity|simple chemical|phenotype|submap|tag|complex|terminal)$/;
   function nameFits(txt) { return Math.ceil(Math.max.apply(null, String(txt || '').split('\n').map(function (x) { return nameWidth(x.trim(), NAME_FONT); })) + 2 * NAME_PAD * NAME_FONT); }
+  // a submap's terminal's side (0 left, 1 right, 2 top, 3 bottom): the one its way points away from, else the side of box o
+  // nearest it
+  function tSide(c, b, o) {
+    var k = { right: 0, left: 1, down: 2, up: 3 }[c.getAttribute('orientation') || ''];
+    if (k != null) return k;
+    var d = [b[0] - o[0], o[0] + o[2] - b[0] - b[2], b[1] - o[1], o[1] + o[3] - b[1] - b[3]].map(Math.abs);
+    return d.indexOf(Math.min.apply(null, d));
+  }
   function standardSizes(t, opt) {
     var S = sbgn(t, opt), all = S.doc.getElementsByTagName('*'), T = new Tags(t, S.doc), ns = S.doc.documentElement.namespaceURI;
     var cls = function (el) { return (el.getAttribute('class') || '').replace(/ multimer$/, ''); };
@@ -2157,9 +2166,11 @@
         (ry < 0.25 ? side.t : ry > 0.75 ? side.b : side.o).push({ bb: kid(c, 'bbox'), w: sz[0], h: sz[1], rx: rx, ry: ry });
       });
       var need = function (L) { return L.reduce(function (s, q) { return s + q.w; }, 0) + 2 * (L.length + 1); };
-      if (P && STD_ROW.test(cls(el))) {   // wide enough for the icons along its top and bottom
-        var wn = Math.ceil(Math.max(need(side.t), need(side.b))), n0 = P[1];
-        if (wn > n0[2]) P[1] = [n0[0] + n0[2] / 2 - wn / 2, n0[1], wn, n0[3]];
+      if (P && STD_ROW.test(cls(el))) {   // wide enough for the icons along its top and bottom (a submap: and high and wide enough for each terminal on its side)
+        var tl = [0, 0];
+        if (cls(el) === 'submap') kids(el, 'glyph').forEach(function (c) { var b = c.getAttribute('class') === 'terminal' && B(c); if (b && b[2] > 0 && b[3] > 0) { var j = tSide(c, b, pb) < 2 ? 0 : 1; tl[j] = Math.max(tl[j], Math.ceil(Math.max(b[2], b[3]))); } });
+        var wn = Math.max(Math.ceil(Math.max(need(side.t), need(side.b))), tl[0]), hn = Math.max(P[1][3], tl[1]), n0 = P[1];
+        if (wn > n0[2] || hn > n0[3]) P[1] = [n0[0] + n0[2] / 2 - Math.max(wn, n0[2]) / 2, n0[1] + n0[3] / 2 - hn / 2, Math.max(wn, n0[2]), hn];
       }
       var pn = P ? P[1] : pb;
       if (act) { var z = afUnitBox(pn, fileUnit(el), unitText(act)); if (z) own.set(kid(act, 'bbox'), z); }
@@ -2174,6 +2185,23 @@
       });
     });
     nb.forEach(function (P, el) { own.set(kid(el, 'bbox'), P[1]); });
+    // a resized submap's terminals on the edge of its new box, as the editor keeps them through a resize (termScaled, onSide):
+    // its place along the side scaled with the box, on the side its way points away from (the nearest where the file
+    // gives none), inside and touching it; tsh: each one's shift, the ends of its lines moved with it
+    var tsh = {};
+    nb.forEach(function (P, el) {
+      if (cls(el) !== 'submap') return;
+      var o = P[0], q = P[1];
+      kids(el, 'glyph').forEach(function (c) {
+        var b = c.getAttribute('class') === 'terminal' && B(c);
+        if (!b || !(b[2] > 0 && b[3] > 0)) return;
+        var rx = o[2] ? (b[0] + b[2] / 2 - o[0]) / o[2] : 0.5, ry = o[3] ? (b[1] + b[3] / 2 - o[1]) / o[3] : 0.5, s = [q[0] + rx * q[2] - b[2] / 2, q[1] + ry * q[3] - b[3] / 2, b[2], b[3]];
+        var k = tSide(c, b, o), L = Math.max(b[2], b[3]), S = Math.min(b[2], b[3]), clamp = function (v, lo, hi) { return Math.max(lo, Math.min(v, Math.max(lo, hi))); };
+        var nt = k < 2 ? [k ? q[0] + q[2] - L : q[0], clamp(s[1] + s[3] / 2 - S / 2, q[1], q[1] + q[3] - S), L, S] : [clamp(s[0] + s[2] / 2 - S / 2, q[0], q[0] + q[2] - S), k === 3 ? q[1] + q[3] - L : q[1], S, L];
+        own.set(kid(c, 'bbox'), nt);
+        if (c.getAttribute('id')) tsh[c.getAttribute('id')] = [nt[0] + nt[2] / 2 - b[0] - b[2] / 2, nt[1] + nt[3] / 2 - b[1] - b[3] / 2];
+      });
+    });
     // a resized process's or gate's ports ANT from its side; the lines' ends at a resized box or a moved port
     var moved = {}, glyphOf = {};
     nb.forEach(function (P, el) {
@@ -2196,6 +2224,7 @@
         var x = sc(e.getAttribute('x')), y = sc(e.getAttribute('y'));
         if (moved[id] && Math.abs(moved[id][1][0] - moved[id][0][0]) + Math.abs(moved[id][1][1] - moved[id][0][1]) > 5e-4) { var m = moved[id]; pts.set(e, Math.abs(x - m[0][0]) < 1 && Math.abs(y - m[0][1]) < 1 ? m[1] : [x + m[1][0] - m[0][0], y + m[1][1] - m[0][1]]); }
         else if (P) pts.set(e, edgeEnd(x, y, P[0], P[1]));
+        else if (tsh[id]) pts.set(e, [x + tsh[id][0], y + tsh[id][1]]);
       });
     });
     // every other place and size times f

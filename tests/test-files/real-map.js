@@ -12,7 +12,7 @@
 // --local: the editor and the renderers of the working tree routed into the live page (bundled from editor/src/).
 var fs = require('fs'), path = require('path'), os = require('os');
 var { chromium } = require('playwright');
-var D = require('./draw.js'), OM = require('../lib/open-map.js'), settle = require('../lib/settle.js');
+var D = require('./draw.js'), OM = require('../lib/open-map.js'), settle = require('../lib/settle.js'), menuRead = require('../lib/menu-read.js');
 var args = process.argv.slice(2), pos = args.filter(function (a) { return !a.startsWith('--'); });
 var root = pos[0], which = pos[1] || 'sbgn', base = pos[2] || 'https://viewer-source.github.io/', local = args.indexOf('--local') >= 0;
 var MAPS = {
@@ -86,9 +86,9 @@ var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
     ok('3. Cmd+Shift+Z: the dragged file again', (await now()) === T1);
     await page.click('.m2-ri[data-win="list"]'); await settle(page, 1500);   // edit mode left, as a person downloads
     await page.click('#m2-list .m2-item[data-key~="' + s.id + '"]', { button: 'right' }); await settle(page, 400);
-    var item = await page.$('.m2-cx button:text-matches("^Download (CellDesigner XML|SBGN-ML|GraphML)$")');
+    var item = (await menuRead.items(page)).filter(function (n) { return /^Download (CellDesigner XML|SBGN-ML|GraphML)$/.test(n); })[0];   // in the Download submenu
     var dl = page.waitForEvent('download', { timeout: 10000 }).catch(function () { return null; });
-    if (item) await item.click();
+    if (item) await menuRead.click(page, item);
     var got = await dl, text = null;
     if (got) { var p = path.join(tmp, 'download'); await got.saveAs(p); text = fs.readFileSync(p, 'utf8'); }
     ok('4. Download on the map\'s row gives that file, byte for byte', text === T1, item ? (got ? 'differs (' + (text || '').length + ' against ' + T1.length + ' characters)' : 'no download') : 'no Download <format> in the row\'s menu');
