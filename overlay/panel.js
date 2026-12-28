@@ -21,7 +21,7 @@
 //            again() fills the panel again }
 // The panel (book #/viewer/overlays-13, notes/overlays-compact-panel.md): one line per dataset, its tick, name, count on
 // this map and ▸, under the name its colour method in one grey line; ▸ opens its details (the menu Colours, its legend,
-// its file, the rows not on the map, remove), one open at a time; a strip of the colours under the list; a + at the
+// its file, the rows not on the map, remove), one open at a time, its colours with their distribution the legend; under the list the bands named and the faded key, in text; a + at the
 // heading Datasets opens the area to add a file (open at once with no data). The method: a person's choice kept with
 // the file (methods), else As given for a dataset between -1 and 1, else Automatic (colour.js defaultMethod).
 // The drawing: an element in no drawn dataset faded (no fill, border and labels grey; a named kind of the role white
@@ -724,15 +724,10 @@
     [minus(lg.ends[0]), lg.colours.length === 13 ? '0' : '', minus(lg.ends[1]) + (lg.beyond ? ' \u25B2' : '')].forEach(function (v) { ends.appendChild(el('span', null, v)); });
     box.appendChild(ends);
   }
-  function strip(box, o) {   // under the list: the colours once per value type, the bands named once, faded
+  function strip(box, o) {   // under the list: two lines of text, the bands named (two or more ticked) and faded; the
+    // colours and their numbers are each dataset's card, with its distribution, which is the legend (book overlays-14)
     var st = el('div', 'm2-ov-strip');
     if (!o) { st.appendChild(el('p', 'm2-ov-note', 'Tick a dataset to draw it.')); box.appendChild(st); return; }
-    var groups = [];   // one bar per colours and ends, named by its datasets when they differ
-    o.sets.forEach(function (x) {
-      var k = x.legend.colours.length + '|' + x.legend.ends.join('|') + '|' + x.legend.beyond, g = groups.filter(function (y) { return y.k === k; })[0];
-      if (g) g.names.push(shown(x.file, x.index)); else groups.push({ k: k, lg: x.legend, names: [shown(x.file, x.index)] });
-    });
-    groups.forEach(function (g) { if (groups.length > 1) st.appendChild(el('p', 'm2-ov-lgt', g.names.join(', '))); swatches(st, g.lg); });
     if (o.sets.length > 1) st.appendChild(el('p', 'm2-ov-bands', 'Bands, left to right: ' + o.sets.map(function (x) { return shown(x.file, x.index); }).join(', ')));
     var fd = el('p', 'm2-ov-faded'); fd.appendChild(el('span')); fd.appendChild(document.createTextNode('faded: not in the data'));
     st.appendChild(fd);
@@ -776,7 +771,7 @@
     '.m2-ov-sig { margin: 0 0 6px; font-size: 11px; }' +
     '.m2-ov-others { margin: 10px 0 0; font-size: 12px; } .m2-ov-others summary { cursor: pointer; } .m2-ov-other { display: flex; gap: 6px; justify-content: space-between; margin: 3px 0; } .m2-ov-other span { min-width: 0; overflow-wrap: anywhere; }' +
     '.m2-ov-addhere { border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; padding: 0; flex: none; }' +
-    '.m2-ov-lgt { margin: 6px 0 0; font-size: 11px; } .m2-ov-strip { margin: 10px 0 0; padding-top: 6px; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-bands { margin: 4px 0 0; font-size: 11px; }' +
+    '.m2-ov-strip { margin: 10px 0 0; padding-top: 6px; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-bands { margin: 4px 0 0; font-size: 11px; }' +
     '.m2-ov-faded { font-size: 11px; margin: 4px 0; } .m2-ov-faded span { display: inline-block; width: 12px; height: 10px; border: 1px solid ' + FADED + '; margin-right: 6px; vertical-align: -1px; }' +
     '.m2-ov-data { margin: 0; padding: 0; list-style: none; } .m2-ov-data span { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1px solid ' + FADED + '; }' +
     '.m2-ov-data li { margin: 2px 0; }';

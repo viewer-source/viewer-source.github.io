@@ -128,6 +128,25 @@ var GREY = '#e4e4e4', FADED = '#a6a6a6';
     if (await page.$eval('#m2-info .m2-ov-set input[data-set="0"]', function (x) { return !x.checked; })) await page.check('#m2-info .m2-ov-set input[data-set="0"]');
     await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-set input:checked').length === 2 && /^blob:/.test(document.getElementById('m2-img').src); }, null, { timeout: 30000 });
     await settle(page, 1500);
+    if (mi === 0) {   // the legend lives in each dataset's card: under the list two lines of text, no colours (book overlays-14)
+      var foot = await page.evaluate(function () {
+        var st = document.querySelector('#m2-info .m2-ov-strip');
+        return st ? { swatches: st.querySelectorAll('.m2-ov-swatches, .m2-ov-ends').length, bands: (st.querySelector('.m2-ov-bands') || {}).textContent || '', faded: (st.querySelector('.m2-ov-faded') || {}).textContent || '' } : null;
+      });
+      ok('under the list: no colour strip, no end numbers', foot && foot.swatches === 0, JSON.stringify(foot));
+      ok('under the list: the bands named, two datasets ticked (' + (foot && foot.bands) + ')', foot && /^Bands, left to right: .+, .+$/.test(foot.bands));
+      ok('under the list: the faded key', foot && foot.faded === 'faded: not in the data');
+      for (var k = 0; k < 2; k++) {
+        await page.click('#m2-info .m2-ov-set:nth-of-type(' + (k + 1) + ') .m2-ov-more').catch(function () {});
+        await page.evaluate(function (k) { var b = document.querySelectorAll('#m2-info .m2-ov-set .m2-ov-more')[k]; if (b && !document.querySelectorAll('#m2-info .m2-ov-set')[k].querySelector('.m2-ov-details')) b.click(); }, k);
+        await settle(page, 400);
+        var card = await page.evaluate(function (k) {
+          var d = document.querySelectorAll('#m2-info .m2-ov-set')[k].querySelector('.m2-ov-details');
+          return d ? { sw: d.querySelectorAll('.m2-ov-swatches span').length, dist: d.querySelectorAll('.m2-ov-dist span').length, ends: Array.prototype.map.call(d.querySelectorAll('.m2-ov-ends span'), function (x) { return x.textContent; }) } : null;
+        }, k);
+        ok('dataset ' + (k + 1) + '\'s card: its colours with the distribution and end numbers (' + (card && card.ends.join(' ')) + ')', card && card.sw > 0 && card.dist === card.sw && card.ends.length === 3 && card.ends[0] && card.ends[2], JSON.stringify(card));
+      }
+    }
     var mm = MULTI[id], r = await read(mm || '');
     if (process.env.DUMP) console.log(JSON.stringify(r, null, 1));
     var f = r.front;
