@@ -57,12 +57,14 @@
     }); });
   }
   function listed() { try { return JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { return []; } }
-  function save(k) {   // the map's files and ticks kept in this browser, or let go when it has none
-    var s = S(k), id = location.pathname + '|' + k, ks = listed().filter(function (x) { return x !== k; });
+  function save(k) {   // the map's files and ticks kept in this browser, or let go when it has none (the reader removed them)
+    var s0 = S(k);
+    if (s0.loading) return s0.loading.then(function () { return save(k); });   // never written over what is still being read
+    var s = s0, id = location.pathname + '|' + k, ks = listed().filter(function (x) { return x !== k; });
     if (s.files.length) ks.push(k);
     try { if (ks.length) localStorage.setItem(KEY, JSON.stringify(ks)); else localStorage.removeItem(KEY); } catch (e) {}
     var at = function (t) { return [s.files.indexOf(fileOf(s, t[0])), t[1]]; };
-    var rec = { files: s.files.map(function (f) { return { name: f.name, src: f.src, names: f.names, methods: f.methods || {} }; }),
+    var rec = { files: s.files.map(function (f) { return { name: f.name, src: f.src, names: f.names, methods: f.methods || {}, types: f.types || {} }; }),
       ticked: s.ticked.map(at), line: s.line && fileOf(s, s.line[0]) ? at(s.line) : null };
     return idb('readwrite', function (o) { return s.files.length ? o.put(rec, id) : o['delete'](id); }).catch(function () {
       s.say = 'The data could not be kept in this browser: it stays until the page closes'; again();
@@ -72,17 +74,19 @@
     var top = String(group || '').split('/')[0].trim();
     return top ? { key: 'folder:' + top, say: 'For every map in ' + top } : { key: 'map:' + (mapKey == null ? '' : mapKey), say: 'For this map only' };
   }
-  var OLD = 'all';   // the one set of the whole page kept before the files went per top folder
-  function moveOld(k) {   // the old set given, once, to the first key used after the change
+  var OLD = 'all';
+  function moved() { try { return !!localStorage.getItem(KEY + ':moved'); } catch (e) { return false; } }   // the one set of the whole page kept before the files went per top folder
+  function moveOld(k) {   // the old set copied, once, to the first key used after the change; the old record kept
     var ks = listed();
-    if (k === OLD || ks.indexOf(OLD) < 0 || ks.indexOf(k) >= 0) return Promise.resolve();
+    if (k === OLD || ks.indexOf(OLD) < 0 || ks.indexOf(k) >= 0 || moved()) return Promise.resolve();
+    try { localStorage.setItem(KEY + ':moved', '1'); } catch (e) {}
     var from = location.pathname + '|' + OLD;
     return idb('readwrite', function (o) {
       var q = o.get(from);
-      q.onsuccess = function () { if (q.result) o.put(q.result, location.pathname + '|' + k); o['delete'](from); };
+      q.onsuccess = function () { if (q.result) o.put(q.result, location.pathname + '|' + k); };   // copied; the old record stays, listed under Kept for other folders
       return null;
     }).then(function () {
-      var now = listed().filter(function (x) { return x !== OLD && x !== k; }); now.push(k);
+      var now = listed().filter(function (x) { return x !== k; }); now.push(k);
       try { localStorage.setItem(KEY, JSON.stringify(now)); } catch (e) {}
     }, function () {});
   }
@@ -91,7 +95,7 @@
     if (say != null) says[k] = say;
     if (k === key && maps[k]) return Promise.resolve(false);
     key = k; memo = { nodes: null, key: '', o: null };
-    var old = !maps[k] && k !== OLD && listed().indexOf(OLD) >= 0 && listed().indexOf(k) < 0;
+    var old = !maps[k] && k !== OLD && listed().indexOf(OLD) >= 0 && listed().indexOf(k) < 0 && !moved();
     if (!old && (maps[k] || listed().indexOf(k) < 0)) { S(k); return Promise.resolve(false); }   // nothing to read: the map is drawn as it is put on screen
     var s = S(k);
     s.loading = (old ? moveOld(k) : Promise.resolve()).then(function () { return read(k, s); });
@@ -100,12 +104,13 @@
   function read(k, s) {   // the key's files and ticks kept in this browser, read into s
     return idb('readonly', function (o) { return o.get(location.pathname + '|' + k); }).then(function (rec) {
       if (!rec || !rec.files) return false;
-      return Promise.all(rec.files.map(function (f) { return T.read(f.src, f.name).then(function (r) { return r.ok ? r.table : null; }, function () { return null; }); })).then(function (ts) {
+      return Promise.all(rec.files.map(function (f) { return T.read(f.src, f.name).then(function (r) { return r.ok ? r : { message: r.message }; }, function (e) { return { message: e.message }; }); })).then(function (ts) {
         var ids = [];
-        rec.files.forEach(function (f, i) {
-          if (!ts[i]) { ids.push(null); return; }
-          var id = s.next++; ids.push(id);
-          s.files.push({ id: id, name: f.name, src: f.src, table: ts[i], names: f.names == null ? null : f.names, open: {}, methods: f.methods || {} });
+        rec.files.forEach(function (f, i) {   // a file that is not read again is kept, named, and says why (never dropped)
+          var id = s.next++; ids.push(ts[i].ok ? id : null);
+          var g = { id: id, name: f.name, src: f.src, table: ts[i].ok ? ts[i].table : null, names: f.names == null ? null : f.names, open: {}, methods: f.methods || {}, types: f.types || {} };
+          if (!ts[i].ok) g.err = ts[i].message || 'not read';
+          s.files.push(g);
         });
         s.ticked = (rec.ticked || []).filter(function (t) { return ids[t[0]] != null; }).map(function (t) { return [ids[t[0]], t[1]]; }).slice(0, 4);
         s.line = rec.line && ids[rec.line[0]] != null ? [ids[rec.line[0]], rec.line[1]] : null;
@@ -136,18 +141,21 @@
     return { glyphs: glyphs, group: function () { return null; } };
   }
   function on() { var s = S(); return !!(s.files.length && s.ticked.length); }
-  // a data set's colour method: the one chosen in its menu, else as given between -1 and 1, else automatic
-  function methodOf(f, i) { var m = f.methods && f.methods[i]; return C.METHODS.indexOf(m) >= 0 ? m : C.defaultMethod(f.table.sets[i].values); }
+  // a data set's colour method: the one chosen in its menu Scale, else as given between -1 and 1, else automatic (the
+  // spread today's rule picks); picked() says whether the reader chose it
+  function picked(f, i) { var m = f.methods && f.methods[i]; return m && m !== 'automatic' && C.METHODS.indexOf(m) >= 0 ? m : null; }
+  function methodOf(f, i) { return picked(f, i) || C.defaultMethod(f.table.sets[i].values); }
+  function typeOf(f, i) { var t = f.types && f.types[i]; return TYPES[t] ? t : null; }
   // the core's options for data sets of one file drawn with one method: as given takes the values as they are (no log;
   // with a minus diverging, else white to red), a spread named is used for every value type
   function optsOf(f, m, idx) {
-    var o = { names: f.names == null ? undefined : f.names };
-    if (m === 'automatic') return o;
-    o.spread = { 'log ratio': m, ratio: m, level: m };
-    if (m === 'as given') {
-      o.types = {};
-      idx.forEach(function (i) { o.types[i] = f.table.sets[i].values.some(function (v) { return v != null && v < 0; }) ? 'log ratio' : 'level'; });
-    }
+    var o = { names: f.names == null ? undefined : f.names, types: {} };
+    idx.forEach(function (i) {
+      var t = typeOf(f, i);
+      if (t) o.types[i] = t;
+      else if (m === 'as given') o.types[i] = f.table.sets[i].values.some(function (v) { return v != null && v < 0; }) ? 'log ratio' : 'level';
+    });
+    if (m !== 'automatic') o.spread = { 'log ratio': m, ratio: m, level: m };
     return o;
   }
   var memo = { nodes: null, key: '', o: null };
@@ -155,15 +163,15 @@
   // joined in the order ticked
   function compute(nodes) {
     if (!on() || !nodes) return null;
-    var s = S(), mk = key + '|' + ver + '|' + JSON.stringify(s.ticked) + '|' + s.files.map(function (f) { return f.id + ':' + f.names + ':' + JSON.stringify(f.methods || {}); }).join(',');
+    var s = S(), mk = key + '|' + ver + '|' + JSON.stringify(s.ticked) + '|' + s.files.map(function (f) { return f.id + ':' + f.names + ':' + JSON.stringify(f.methods || {}) + JSON.stringify(f.types || {}); }).join(',');
     if (memo.nodes === nodes && memo.key === mk) return memo.o;
     var o = null;
     try {
       var d = drawing(nodes), per = {}, sets = [], fills = {}, first = null, n = s.ticked.length;
-      s.ticked.forEach(function (t, b) { var g = t[0] + '|' + methodOf(fileOf(s, t[0]), t[1]); (per[g] = per[g] || []).push([t[1], b]); });
+      s.ticked.forEach(function (t, b) { var f = fileOf(s, t[0]); var g = t[0] + '|' + methodOf(f, t[1]) + '|' + (typeOf(f, t[1]) || ''); (per[g] = per[g] || []).push([t[1], b]); });
       Object.keys(per).forEach(function (g) {
         var f = fileOf(s, Number(g.split('|')[0])), list = per[g], idx = list.map(function (x) { return x[0]; });
-        var r = O.compute(f.table, idx, d, optsOf(f, g.slice(g.indexOf('|') + 1), idx));
+        var r = O.compute(f.table, idx, d, optsOf(f, g.split('|')[1], idx));
         f.used = r.names; first = first || r;
         r.sets.forEach(function (x, j) { x.file = f; sets[list[j][1]] = x; });
         Object.keys(r.fills).forEach(function (h) {
@@ -180,8 +188,8 @@
     memo = { nodes: nodes, key: mk, o: o };
     return o;
   }
-  function matchOf(nodes, f, i) {   // one data set's matching on this map, for its count
-    try { return O.compute(f.table, [i], drawing(nodes), optsOf(f, methodOf(f, i), [i])).sets[0]; } catch (e) { return null; }
+  function matchOf(nodes, f, i, all) {   // one data set alone on this map: its matching and legend (all: with its fills)
+    try { var r = O.compute(f.table, [i], drawing(nodes), optsOf(f, methodOf(f, i), [i])); return all ? { x: r.sets[0], fills: r.fills, b: 0 } : r.sets[0]; } catch (e) { return null; }
   }
 
   // ---------- the drawing ----------
@@ -338,7 +346,7 @@
     return T.read(input, name).then(function (r) {
       var s = S(k);
       if (!r.ok) { s.say = r.message; again(); return; }
-      var f = { id: s.next++, name: from, src: input, table: r.table, names: null, open: {} };
+      var f = { id: s.next++, name: from, src: input, table: r.table, names: null, open: {}, types: {} };
       s.say = ''; s.files.push(f); f.methods = {}; s.adding = false; s.pasting = false; lit(s, f.id);
       if (r.table.sets.length && s.ticked.length < 4) s.ticked.push([f.id, 0]);
       ver++; save(k); if (k === key) redraw();
@@ -361,8 +369,11 @@
   function redraw() { memo = { nodes: null, key: '', o: null }; if (env) { env.redraw(); env.again(); } }
   function again() { if (env) env.again(); }
   var UP = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 16V4M6.5 9.5 12 4l5.5 5.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var MENU = { 'automatic': 'Automatic', 'as given': 'As given (\u22121 to 1)', 'linear to max': 'Linear to the largest value',
-    'linear to p95': 'Linear to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares' };
+  var MENU = { 'as given': 'As given (\u22121 to 1)', 'linear to max': 'Fit to the largest value',
+    'linear to p95': 'Fit to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares' };
+  var SCALE = ['as given', 'linear to max', 'linear to p95', 'signed log', 'equal shares'];
+  var TYPES = { 'log ratio': 'log ratios', 'ratio': 'ratios, log2 taken', 'level': 'levels' };
+  var TYPE_MENU = { 'log ratio': 'log ratio', 'ratio': 'ratio, to log2', 'level': 'level' };
   function panel(box, e) {
     env = e;
     var nodes = withPic(e.nodes()), s = S();
@@ -393,8 +404,12 @@
     if (open) box.appendChild(dropArea(s, file));
     var o0 = compute(nodes), full = s.ticked.length >= 4;
     var list = el('div', 'm2-ov-list');
-    s.files.forEach(function (f) { f.table.sets.forEach(function (ds, i) { list.appendChild(line(nodes, s, f, i, o0, full)); }); });
+    s.files.forEach(function (f) {
+      if (!f.table) { list.appendChild(unread(f)); return; }
+      f.table.sets.forEach(function (ds, i) { list.appendChild(line(nodes, s, f, i, o0, full)); });
+    });
     box.appendChild(list);
+    others(box);
     if (s.files.length) strip(box, o0);
   }
   function dropArea(s, file) {   // the area to add a file: the upload arrow (the picker), one line, the formats, pasting
@@ -421,17 +436,18 @@
   function isTicked(s, f, i) { return s.ticked.some(function (t) { return t[0] === f.id && t[1] === i; }); }
   function shown(f, i) { var t = f.table.sets[i].title; return /^\s*values?\s*$/i.test(t || '') || !t ? f.name : t; }
   function drawnOf(o, f, i) { return o ? o.sets.filter(function (x) { return x.file === f && x.index === i; })[0] || null : null; }
-  // the method in words with its limit, the word automatic before it when it was not chosen
+  // the method in words with its limit, as the menu Scale names it
   function methodWords(m, lg) {
-    if (!lg) return m === 'automatic' ? 'automatic' : MENU[m].toLowerCase();
+    if (!lg) return m === 'automatic' ? 'fitted' : MENU[m].toLowerCase();
     var L = lg.ends[1], sp = lg.spread;
-    var w = sp === 'as given' ? 'as given, \u22121 to 1' : sp === 'linear to p95' ? 'linear to ' + L + ' (95th percentile)'
-      : sp === 'signed log' ? 'signed log to ' + L : sp === 'equal shares' ? 'equal shares' : 'linear to ' + L;
-    return (m === 'automatic' ? 'automatic: ' : '') + w.replace(/(^|[^0-9])-(?=\d)/g, '$1\u2212');
+    var w = sp === 'as given' ? 'as given, \u22121 to 1' : sp === 'linear to p95' ? 'fitted to ' + L + ' (95th percentile)'
+      : sp === 'signed log' ? 'signed log to ' + L : sp === 'equal shares' ? 'equal shares' : 'fitted to ' + L;
+    return w.replace(/(^|[^0-9])-(?=\d)/g, '$1\u2212');
   }
   function line(nodes, s, f, i, o0, full) {   // one data set: tick, name, its method, the count on this map, ▸; its details
     var t = f.table, ds = t.sets[i], ticked = isTicked(s, f, i), m = methodOf(f, i);
-    var x = drawnOf(o0, f, i) || (nodes ? matchOf(nodes, f, i) : null), lg = x ? x.legend : null;
+    var dx = drawnOf(o0, f, i), mo = dx ? { x: dx, fills: o0.fills, b: o0.sets.indexOf(dx) } : nodes ? matchOf(nodes, f, i, true) : null;
+    var x = mo && mo.x, lg = x ? x.legend : null;
     var row = el('div', 'm2-ov-set'), top = el('div', 'm2-ov-line'), lab = el('label'), tick = el('input'), nm = el('span', 'm2-ov-name');
     row.setAttribute('data-file', f.name); row.setAttribute('data-set', String(i));
     if (s.lit === f.id) row.classList.add('m2-ov-lit');
@@ -453,22 +469,38 @@
     more.addEventListener('click', function () { s.line = isOpen ? null : [f.id, i]; save(key); again(); });
     top.appendChild(more);
     row.appendChild(top);
-    if (isOpen) row.appendChild(details(nodes, s, f, i, m, x));
+    if (isOpen) row.appendChild(details(nodes, s, f, i, m, x, mo));
     return row;
   }
-  function details(nodes, s, f, i, m, x) {   // the menu Colours, the automatic line, the legend, the file, the rows not on the map, remove
-    var t = f.table, d = el('div', 'm2-ov-details'), lg = x ? x.legend : null;
-    var sel = el('select', 'm2-ov-colours'), lab = el('label', 'm2-ov-row', 'Colours ');
-    sel.setAttribute('aria-label', 'Colours');
-    C.METHODS.forEach(function (k) { var op = el('option', null, MENU[k]); op.value = k; if (k === m) op.selected = true; sel.appendChild(op); });
+  function details(nodes, s, f, i, m, x, mo) {   // the menu Scale, the legend and its distribution, the value type, significance, the file, the rows not on the map, remove
+    var t = f.table, d = el('div', 'm2-ov-details'), lg = x ? x.legend : null, mine = picked(f, i);
+    var auto = mine ? null : m === 'automatic' ? (lg ? lg.spread : 'linear to max') : m;
+    var sel = el('select', 'm2-ov-scale'), lab = el('label', 'm2-ov-row', 'Scale ');
+    sel.setAttribute('aria-label', 'Scale');
+    SCALE.forEach(function (k) { var op = el('option', null, MENU[k] + (k === auto ? ' (automatic)' : '')); op.value = k; if (k === (mine || auto)) op.selected = true; sel.appendChild(op); });
     sel.addEventListener('change', function () { f.methods = f.methods || {}; f.methods[i] = sel.value; ver++; save(key); redraw(); });
     lab.appendChild(sel); d.appendChild(lab);
     if (lg) {
-      d.appendChild(el('p', 'm2-ov-auto', lg.lines[0].replace(/^values: /, 'Values: ') + '; ' + lg.lines[1]));
+      dist(d, lg, x, f, i, mo);
       swatches(d, lg);
       var ul = el('ul', 'm2-ov-lines');
-      lg.lines.slice(2).filter(function (l) { return l !== 'faded: not in the data' && l.indexOf('bands, left to right: ') !== 0; }).forEach(function (l) { ul.appendChild(el('li', null, l)); });
-      d.appendChild(ul);
+      lg.lines.slice(2).filter(function (l) { return l !== 'faded: not in the data' && l.indexOf('bands, left to right: ') !== 0 && l.indexOf('spread: ') !== 0 && !/^(blue: down|white to red)/.test(l); }).forEach(function (l) { ul.appendChild(el('li', null, l)); });
+      if (ul.children.length) d.appendChild(ul);
+      var ty = el('p', 'm2-ov-auto'), ch = el('button', 'm2-ov-change', 'change');
+      ty.appendChild(document.createTextNode('Read as ' + TYPES[x.type] + ' '));
+      ch.type = 'button'; ch.setAttribute('aria-expanded', String(!!f.typing));
+      ch.addEventListener('click', function () { f.typing = !f.typing; again(); });
+      ty.appendChild(ch); d.appendChild(ty);
+      if (f.typing) {
+        var tm = el('div', 'm2-ov-types');
+        Object.keys(TYPE_MENU).forEach(function (k) {
+          var b = el('button', 'm2-ov-type' + (k === x.type ? ' m2-ov-on' : ''), TYPE_MENU[k]); b.type = 'button'; b.setAttribute('data-type', k);
+          b.addEventListener('click', function () { f.types = f.types || {}; f.types[i] = k; f.typing = false; ver++; save(key); redraw(); });
+          tm.appendChild(b);
+        });
+        d.appendChild(tm);
+      }
+      if (t.q || t.p) d.appendChild(el('p', 'm2-ov-sig', 'Significance: ' + lg.lines[1].replace(/^significant: /, '') + ' (' + (t.q ? 'q' : 'p') + ' column)'));
     }
     var from = el('p', 'm2-ov-from'), fn = el('span', 'm2-ov-fname');
     fn.appendChild(document.createTextNode('From ')); fn.appendChild(el('b', null, f.name));
@@ -501,6 +533,67 @@
     rm.addEventListener('click', function () { remove(f); });
     d.appendChild(rm);
     return d;
+  }
+  // the elements of this map in each colour, as thin bars above the legend's colours; numbers on hover, the whole file's
+  // in one line under it
+  function dist(box, lg, x, f, i, mo) {
+    var n = lg.colours.length, here = [], file = [], at = function (c) { return lg.colours.indexOf(c); };
+    for (var k = 0; k < n; k++) { here.push(0); file.push(0); }
+    if (mo && mo.fills) Object.keys(mo.fills).forEach(function (h) { var c = mo.fills[h][mo.b], j = c ? at(c) : -1; if (j >= 0) here[j]++; });
+    var t = f.table, v = C.transform(t.sets[i].values, x.type), sig = C.significant(v, { q: t.q, p: t.p });
+    v.forEach(function (y, r) {
+      if (y == null) return;
+      var c = C.COLOURS[6];
+      if (sig[r]) { var st = x.scale.stepOf(y); if (x.type === 'level') st = Math.abs(st); c = C.COLOURS[6 + st]; }
+      var j = at(c); if (j >= 0) file[j]++;
+    });
+    var top = Math.max.apply(null, here.concat(1)), bars = el('div', 'm2-ov-dist');
+    here.forEach(function (c, j) {
+      var b = el('span'); b.style.height = (c ? Math.max(1, Math.round(16 * c / top)) : 0) + 'px'; b.style.background = lg.colours[j] === '#FFFFFF' ? '#d0d0d0' : lg.colours[j];
+      b.title = c + (c === 1 ? ' element' : ' elements') + ' of this map, ' + file[j] + ' of the file\'s rows'; b.setAttribute('data-n', String(c));
+      bars.appendChild(b);
+    });
+    box.appendChild(bars);
+    var sum = here.reduce(function (a, b) { return a + b; }, 0), fl = el('p', 'm2-ov-distline', sum + ' elements of this map in colour; the whole file');
+    fl.title = 'The file\'s rows in each colour, full down to full up: ' + file.join(', ');
+    fl.setAttribute('data-file', file.join(','));
+    box.appendChild(fl);
+  }
+  function unread(f) {   // a kept file that could not be read again: named, why, and its remove
+    var row = el('div', 'm2-ov-set m2-ov-unread'), p = el('p', 'm2-ov-say', f.name + ': kept, not read again (' + f.err + ')'), rm = el('button', 'm2-ov-remove', 'Remove ' + f.name);
+    row.setAttribute('data-file', f.name);
+    rm.type = 'button'; rm.addEventListener('click', function () { remove(f); });
+    row.appendChild(p); row.appendChild(rm);
+    return row;
+  }
+  // the data sets kept under the other keys of this page (other folders, maps in no folder, the old one set of the site):
+  // listed so none is lost, each added here by a click (a copy; the other key keeps its own)
+  var otherRecs = { at: '', list: [] };
+  function others(box) {
+    var ks = listed().filter(function (k) { return k !== key; });
+    if (!ks.length) return;
+    var stamp = ver + '|' + key + '|' + ks.join(',');
+    if (otherRecs.at !== stamp) {
+      otherRecs.at = stamp; otherRecs.list = [];
+      Promise.all(ks.map(function (k) { return idb('readonly', function (o) { return o.get(location.pathname + '|' + k); }).then(function (r) { return [k, r]; }, function () { return [k, null]; }); })).then(function (rs) {
+        if (otherRecs.at !== stamp) return;
+        rs.forEach(function (x) { ((x[1] && x[1].files) || []).forEach(function (f) { otherRecs.list.push({ key: x[0], f: f }); }); });
+        if (otherRecs.list.length) again();
+      });
+    }
+    var here = S().files.map(function (f) { return f.name; }), list = otherRecs.list.filter(function (o) { return here.indexOf(o.f.name) < 0; });
+    if (!list.length) return;
+    var det = el('details', 'm2-ov-others'), sm = el('summary', null, 'Kept for other folders (' + list.length + ')');
+    det.appendChild(sm); det.open = !!S().othersOpen;
+    det.addEventListener('toggle', function () { S().othersOpen = det.open; });
+    list.forEach(function (o) {
+      var r = el('div', 'm2-ov-other'), where = o.key === OLD ? 'kept before the folders' : /^map:/.test(o.key) ? 'a map in no folder' : o.key.replace(/^folder:/, '');
+      r.appendChild(el('span', null, o.f.name + ' (' + where + ')'));
+      var b = el('button', 'm2-ov-addhere', 'Add here'); b.type = 'button';
+      b.addEventListener('click', function () { add(o.f.src, o.f.name, o.f.name); });
+      r.appendChild(b); det.appendChild(r);
+    });
+    box.appendChild(det);
   }
   function swatches(box, lg) {
     var sw = el('div', 'm2-ov-swatches');
@@ -546,7 +639,7 @@
     '.m2-ov-name { min-width: 0; } .m2-ov-title { display: block; overflow-wrap: anywhere; } .m2-ov-method { display: block; font-size: 11px; opacity: .6; }' +
     '.m2-ov-n { flex: none; font-size: 11px; opacity: .72; margin-top: 1px; white-space: nowrap; }' +
     '.m2-ov-more { flex: none; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; line-height: 1; width: 18px; height: 18px; padding: 0; cursor: pointer; opacity: .7; border-radius: 3px; } .m2-ov-more:hover, .m2-ov-more:focus-visible { opacity: 1; background: rgba(0,0,0,.07); }' +
-    '.m2-ov-details { margin: 6px 0 4px 20px; font-size: 12px; } .m2-ov-details .m2-ov-row { display: block; margin: 0 0 3px; } .m2-ov-colours, .m2-ov-names { font: inherit; max-width: 100%; }' +
+    '.m2-ov-details { margin: 6px 0 4px 20px; font-size: 12px; } .m2-ov-details .m2-ov-row { display: block; margin: 0 0 3px; } .m2-ov-scale, .m2-ov-names { font: inherit; max-width: 100%; }' +
     '.m2-ov-auto { margin: 0 0 6px; font-size: 11px; opacity: .6; }' +
     '.m2-ov-from { margin: 6px 0 3px; overflow-wrap: anywhere; } .m2-ov-from b { font-weight: 600; }' +
     '.m2-ov-count, .m2-ov-remove { display: block; margin: 3px 0 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: inherit; text-decoration: underline; cursor: pointer; text-align: left; }' +
@@ -555,6 +648,13 @@
     '.m2-ov-swatches { display: flex; height: 12px; margin: 4px 0 2px; } .m2-ov-swatches span { flex: 1; }' +
     '.m2-ov-ends { display: flex; justify-content: space-between; font-size: 11px; }' +
     '.m2-ov-lines { margin: 4px 0; padding: 0; list-style: none; font-size: 11px; opacity: .8; }' +
+    '.m2-ov-dist { display: flex; align-items: flex-end; height: 17px; margin: 6px 0 0; } .m2-ov-dist span { flex: 1; margin: 0 1px; }' +
+    '.m2-ov-distline { margin: 2px 0 0; font-size: 11px; opacity: .6; cursor: help; }' +
+    '.m2-ov-change { border: 0; background: none; color: inherit; font: inherit; padding: 0; text-decoration: underline; cursor: pointer; }' +
+    '.m2-ov-types { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 6px; } .m2-ov-type { border: 1px solid #c8c8c8; border-radius: 3px; background: none; color: inherit; font: inherit; font-size: 11px; padding: 1px 6px; cursor: pointer; } .m2-ov-type.m2-ov-on { border-color: #1a73e8; color: #1a73e8; }' +
+    '.m2-ov-sig { margin: 0 0 6px; font-size: 11px; }' +
+    '.m2-ov-others { margin: 10px 0 0; font-size: 12px; } .m2-ov-others summary { cursor: pointer; } .m2-ov-other { display: flex; gap: 6px; justify-content: space-between; margin: 3px 0; } .m2-ov-other span { min-width: 0; overflow-wrap: anywhere; }' +
+    '.m2-ov-addhere { border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; padding: 0; flex: none; }' +
     '.m2-ov-lgt { margin: 6px 0 0; font-size: 11px; } .m2-ov-strip { margin: 10px 0 0; padding-top: 6px; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-bands { margin: 4px 0 0; font-size: 11px; }' +
     '.m2-ov-faded { font-size: 11px; margin: 4px 0; } .m2-ov-faded span { display: inline-block; width: 12px; height: 10px; border: 1px solid ' + FADED + '; margin-right: 6px; vertical-align: -1px; }' +
     '.m2-ov-data { margin: 0; padding: 0; list-style: none; } .m2-ov-data span { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1px solid ' + FADED + '; }' +

@@ -90,6 +90,9 @@ function viewerHunks() {
   ok('Tests after a reload: drawn at once', await drawn());
   p = await panel();
   ok('Tests after a reload: the file listed', p.files.join(',') === 'enos-folder.csv');
+  await open('glycolysis'); await panel();
+  await open('test-enos-graphml'); p = await panel();
+  ok('after a reload, another folder and back: still listed and ticked', p.files.join(',') === 'enos-folder.csv' && await page.$$eval('#m2-info .m2-ov-set input:checked', function (l) { return l.length; }) === 1);
   console.log('-- keys');
   var keys = await page.evaluate(function () { var k = window.ViewerOverlay.keyOf; return [k('Tests/Sub/Deeper', 'a1b2c3d4'), k('Tests', 'x'), k('', 'a1b2c3d4'), k(null, 'z')]; });
   ok('a subfolder\'s map keeps its top folder\'s files', keys[0].key === keys[1].key && keys[0].key === 'folder:Tests');
@@ -111,11 +114,15 @@ function viewerHunks() {
   }, DATA);
   await open('test-enos-celldesigner', true);
   ok('the old set drawn on the first map shown', await drawn());
-  ok('moved to its top folder, all gone', await page.evaluate(function () { return JSON.parse(localStorage.getItem('atlas-overlays:' + location.pathname) || '[]').join(',') === 'folder:Tests'; }));
+  ok('copied to its top folder, the old record kept (never deleted)', await page.evaluate(function () { var l = JSON.parse(localStorage.getItem('atlas-overlays:' + location.pathname) || '[]'); return l.indexOf('folder:Tests') >= 0 && l.indexOf('all') >= 0; }));
   p = await panel();
   ok('listed there (' + p.files.join(',') + ')', p.files.join(',') === 'old-set.csv');
   await open('glycolysis');
   ok('not on another folder', !(await drawn()));
+  await panel(); await settle(page, 800);
+  ok('there: listed under Kept for other folders, to add', await page.evaluate(function () {
+    var d = document.querySelector('#m2-info .m2-ov-others'); return !!d && /old-set\.csv/.test(d.textContent) && !!d.querySelector('.m2-ov-addhere');
+  }));
   await open('test-enos-celldesigner');
   await panel();
   await rm(); await settle(page, 1000);
