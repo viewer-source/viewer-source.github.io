@@ -5,6 +5,10 @@
 //  2. looks written as numbers: colour, background, border, outline, font-size and border-radius declarations in the
 //     page's styles and recipe.css that give a colour or a size in px with no named value (var(--m2-...)), and inline
 //     colours or sizes in the scripts, counted per file; a count may not rise either.
+//  3. pressed or open looks in the accent: a rule for a pressed, open or chosen state (aria-pressed, aria-expanded, m2-on,
+//     m2-open, ...) that paints it with the accent or a colour written as a number is refused: the pressed look is the
+//     light grey square (--m2-soft) behind the control's own colour, unless the rule's selector holds a place written in
+//     tests/recipe-exceptions.tsv.
 // A count that falls (a place moved onto its class) is said, and lowered in the same commit: node tests/recipe.js --write.
 // A rise is refused; a control that is a written exception takes the class m2-ui-own and its line in
 // tests/recipe-exceptions.tsv (place, reason, where it was asked), never a look of its own unlisted.
@@ -57,6 +61,33 @@ function measure() {
   return { unclassed: unclassed, numbers: numbers };
 }
 var LIST = process.argv.includes('--list');
+var PRESSED = /aria-pressed="true"|aria-expanded="true"|aria-selected="true"|aria-checked="true"|\.m2-on\b|\.m2-open\b|\.m2-leg-on\b|\.m2-plug-on\b|-open\b/;
+var PAINT = /^\s*(color|background(?:-color)?|border(?:-color)?|fill|stroke)\s*:\s*([\s\S]*)$/;
+function grey(v) {   // a colour written as a number that is a grey: no colour of its own (counted with the numbers, not here)
+  var h = v.match(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/), c;
+  if (h) { var x = h[1].length === 3 ? h[1].replace(/(.)/g, '$1$1') : h[1]; c = [0, 2, 4].map(function (i) { return parseInt(x.substr(i, 2), 16); }); }
+  else { var r = v.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/); if (!r) return !/#|rgb/.test(v); c = [+r[1], +r[2], +r[3]]; }
+  return Math.max.apply(null, c) - Math.min.apply(null, c) <= 16;
+}
+function pressedLooks(places) {   // the rules that mark a pressed or open state with the accent or a number
+  var out = [];
+  files().forEach(function (f) {
+    if (!/\.(html|css)$/.test(f)) return;
+    var t = fs.readFileSync(path.join(V, f), 'utf8'), css = f.endsWith('.css') ? t : (t.match(/<style\b[^>]*>[\s\S]*?<\/style>/g) || []).join('\n');
+    css = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<\/?style\b[^>]*>/g, '').replace(/\{%[\s\S]*?%\}/g, '');
+    var m, R = /([^{}]+)\{([^{}]*)\}/g;
+    while ((m = R.exec(css))) {
+      var sel = m[1].trim().replace(/\s+/g, ' ');
+      // each selector of the list on its own: one that names no pressed state is no pressed look
+      var parts = sel.split(/,(?![^(]*\))/).map(function (x) { return x.trim(); }).filter(function (x) { return PRESSED.test(x); });
+      if (!parts.length) continue;
+      var blue = m[2].split(';').some(function (d) { var q = d.match(PAINT); return q && (/--m2-(on-)?accent\b/.test(q[2]) || (literal(q[2]) && !grey(q[2]))); });
+      if (!blue) continue;
+      parts.forEach(function (x) { if (!places.some(function (p) { return x.indexOf(p) >= 0; })) out.push(f + ': ' + x); });
+    }
+  });
+  return out;
+}
 var now = measure();
 if (process.argv.includes('--write')) {
   var head = 'counts of tests/recipe.js (the interface recipe): controls with no class of a kind, per file and kind; looks written as numbers, per file. They may only fall; lowered with node tests/recipe.js --write in the commit that moves a place onto its class.';
@@ -75,6 +106,7 @@ Object.keys(was.unclassed).forEach(function (f) { Object.keys(was.unclassed[f]).
 Object.keys(was.numbers).forEach(function (f) { var a = now.numbers[f] || 0; if (a < was.numbers[f]) fell.push(f + ' numbers ' + was.numbers[f] + ' -> ' + a); });
 var exc = fs.existsSync(EXC) ? fs.readFileSync(EXC, 'utf8').split('\n').filter(function (l) { return l && !/^#|^place\t/.test(l); }) : [];
 exc.forEach(function (l) { if (l.split('\t').length < 3) bad.push('tests/recipe-exceptions.tsv: a line without its place, reason and where it was asked: ' + l); });
+pressedLooks(exc.map(function (l) { return l.split('\t')[0]; })).forEach(function (x) { bad.push(x + ': a pressed or open state in the accent or a number; give it the light grey square behind its own colour (background: var(--m2-soft)), or write the place in tests/recipe-exceptions.tsv'); });
 bad.forEach(function (b) { console.log('red: ' + b); });
 if (fell.length) console.log('fallen, lower the baseline in this commit (node tests/recipe.js --write): ' + fell.join('; '));
 var tu = 0, tn = 0; Object.keys(now.unclassed).forEach(function (f) { Object.keys(now.unclassed[f]).forEach(function (k) { tu += now.unclassed[f][k]; }); }); Object.keys(now.numbers).forEach(function (f) { tn += now.numbers[f]; });

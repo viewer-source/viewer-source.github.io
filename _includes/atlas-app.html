@@ -491,7 +491,8 @@ page, so its styles keep the base they were made on).
      (the grey is not for the selection) */
   .m2-ri { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--m2-sign); cursor: pointer; }
   .m2-ri svg { width: 23px; height: 23px; stroke-width: 1.6; }
-  .m2-ri:hover, .m2-ri.m2-open, .m2-ri.m2-leg-on, .m2-ri.m2-plug-on { background: var(--m2-accent); color: var(--m2-on-accent); }
+  .m2-ri:hover { background: var(--m2-accent); color: var(--m2-on-accent); }
+  .m2-ri.m2-open, .m2-ri.m2-leg-on, .m2-ri.m2-plug-on { background: var(--m2-soft); color: var(--m2-sign-on); }   /* open: the pressed look of the recipe, never the accent */
   .m2-ri:focus { outline: none; }
   /* plain links in the Downloads and Open in windows, no button look and no download or outside sign on each, the
      window's icon says it already */
@@ -702,13 +703,11 @@ page, so its styles keep the base they were made on).
   /* + by References or Identifiers, a square button opening the row to add; the cross on each row a quiet sign. Both 22 px
      square at the column's right edge, so the + stands over the crosses; the sign drawn in the middle of its square */
   #m2-editwin .m2-ed-prefs button.m2-ed-pplus, #m2-editwin .m2-ed-prefs button.m2-ed-px { display: flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box;
-    width: 22px; height: 22px; margin: 0; padding: 0; border-radius: 4px; color: var(--m2-sign-on); cursor: pointer; }
-  #m2-editwin .m2-ed-prefs button.m2-ed-pplus { float: right; margin-top: -3px; border: 1px solid var(--m2-button); background: var(--m2-bg); color: var(--m2-button); }
-  #m2-editwin .m2-ed-prefs button.m2-ed-px { border: 0; background: none; }
+    width: 22px; height: 22px; margin: 0; padding: 0; }   /* the sign kind (+) and the close kind (×), recipe.css */
+  #m2-editwin .m2-ed-prefs button.m2-ed-pplus { float: right; margin-top: -3px; }
   #m2-editwin .m2-ed-prefs .m2-ed-pfold td { padding: 2px 0 0; }
   #m2-editwin .m2-ed-prefs button.m2-ed-pmore { width: auto; height: 22px; margin: 0 0 0 -4px; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--m2-faint); font: inherit; font-size: 12px; cursor: pointer; }   /* Show all N under a folded list, Show fewer under the open one, on the left in the labels' column */
   #m2-editwin .m2-ed-prefs button.m2-ed-pmore:hover { background: var(--m2-soft); }
-  #m2-editwin .m2-ed-prefs button.m2-ed-pplus:hover, #m2-editwin .m2-ed-prefs button.m2-ed-px:hover { background: var(--m2-soft); color: var(--m2-sign-strong); }
   #m2-editwin .m2-ed-prefs tr.m2-ed-pnew > th, #m2-editwin .m2-ed-prefs tr.m2-ed-pnew > td { background: var(--m2-soft); transition: background 0.8s; }   /* a row just added, where it landed in the list; faded out after a moment */
   #m2-editwin .m2-ed-prefs tr.m2-ed-pnew.m2-ed-pfade > th, #m2-editwin .m2-ed-prefs tr.m2-ed-pnew.m2-ed-pfade > td { background: none; }
   #m2-editwin .m2-ed-prefs button svg { display: block; }
@@ -840,7 +839,7 @@ page, so its styles keep the base they were made on).
   #m2-legend .m2-leg-tabs { display: inline-flex; margin: 0 10px; vertical-align: 2px; border: 1px solid var(--m2-button, var(--m2-line)); border-radius: var(--m2-radius-button, 6px); overflow: hidden; }
   #m2-legend .m2-leg-tabs button { font: inherit; font-size: 12px; padding: 2px 10px; border: 0; background: none; color: var(--m2-text); cursor: pointer; }
   #m2-legend .m2-leg-tabs button + button { border-left: 1px solid var(--m2-button, var(--m2-line)); }
-  #m2-legend .m2-leg-tabs button.m2-on { background: var(--m2-accent); color: var(--m2-on-accent, #fff); }
+  #m2-legend .m2-leg-tabs button.m2-on { background: var(--m2-soft); }   /* chosen: the pressed look of the recipe, the text unchanged */
   #m2-legend [data-leg]:not(button):not(.m2-on) { display: none; }
   #m2-setwin { padding: 0; font-size: 12px; line-height: 1.45; color: var(--m2-ed-name);
     max-height: calc(100vh / var(--zoom, 1) - 110px); overflow-y: auto; overscroll-behavior: contain; }   /* scrolls inside the panel, as the Edit window; the wheel over it never moves the page, at its end or when it fits */
@@ -918,7 +917,7 @@ page, so its styles keep the base they were made on).
   #m2-pm .m2-pm-sep { height: 1px; background: var(--m2-frame, #dadce0); margin: 6px 0; }
   #m2-pm button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   #m2-pm .m2-pm-r { flex: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--m2-sign, #80868b); }
-  #m2-pm button[aria-checked="true"] .m2-pm-r { border: 6px solid var(--m2-pm-on, var(--m2-accent)); }
+  #m2-pm button[aria-checked="true"] .m2-pm-r { border: 6px solid var(--m2-pm-on, var(--m2-sign-edge)); }
   #m2-pm .m2-pm-size { display: flex; align-items: center; gap: 10px; padding: 10px 16px; }
   #m2-pm .m2-pm-size input { flex: 1; }
   #m2-pm .m2-pm-size span { color: var(--m2-ed-name, #5f6368); font-size: 14px; min-width: 3em; text-align: right; }
@@ -1200,7 +1199,7 @@ page, so its styles keep the base they were made on).
   /* back to the cards: a square button with an undo sign, in thin lines as the close cross */
   .m2-chip.m2-all { box-sizing: border-box; width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .m2-all svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .m2-chip.m2-on { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); } /* as the chosen map in the list */
+  .m2-chip.m2-on { background: var(--m2-soft); border-color: var(--m2-sign-edge); } /* chosen: the pressed look of the recipe, the text unchanged */
   .m2-chip:focus, .m2-card:focus { outline: none; }
   /* the right-click menu over the map (--m2-context): the look of the Downloads menu, a submenu beside its row */
   /* the info window of every circled i (.m2-itip, its text in data-info): a small window under the sign, the right-click

@@ -17,7 +17,7 @@
    "button": 4
   },
   "editor/src/create.js": {
-   "button": 17,
+   "button": 15,
    "text field": 8,
    "number box": 2
   },
@@ -30,7 +30,7 @@
   }
  },
  "numbers": {
-  "_includes/atlas-app.html": 195,
+  "_includes/atlas-app.html": 194,
   "editor/src/create.js": 2
  }
 }

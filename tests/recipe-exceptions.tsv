@@ -1,1 +1,6 @@
 place	reason	where it was asked
+.m2-item.m2-on	the list's chosen map in the accent	The look, 2026-11-13
+.m2-on .m2-n	the chosen map's count, light on its accent	The look, 2026-11-13
+.m2-cx-open	a menu's row whose submenu is open keeps the menu's mark	Menus, two marks only, 2026-12-17
+.m2-me-pickmenu.m2-on	the right-click menus editor: the chosen menu marked as a menu's row	Menus, two marks only, 2026-12-17
+.m2-ed-pdd	Style and Colours keep their own open list, for the colour squares the browser's list cannot draw	Settings look from Fresh, 2026-12-28

@@ -3449,12 +3449,12 @@ import { annotateItem } from './annotate.js';
       prefsKey = key;
       var order = R.dbs.concat(R.items.map(function (x) { return x.db; })), rows = R.items.map(function (x, j) { return [x, j]; }).sort(function (a, b) { return (order.indexOf(a[0].db) - order.indexOf(b[0].db)) || a[1] - b[1]; }).map(function (r) { return r[0]; });   // grouped by database, the item's own first in the list's order, each group as the file has it
       prefs.querySelector('.m2-ed-pfold').innerHTML = rows.length < 2 ? '' : '<tr><td colspan="2"><button type="button" class="m2-ed-pmore" aria-expanded="' + prefsOpen + '">' + (prefsOpen ? 'Show fewer' : 'Show all ' + rows.length) + '</button></td></tr>';   // under the list, on the left: the total when folded to its first row
-      prefs.querySelector('.m2-ed-prefh').innerHTML = '<tr><th colspan="2">' + escHtml(R.title) + '<button type="button" class="m2-ed-pplus" title="Add ' + (R.kind ? 'identifiers' : 'references') + '" aria-label="Add ' + (R.kind ? 'identifiers' : 'references') + '">' + signPlus() + '</button></th></tr>';
+      prefs.querySelector('.m2-ed-prefh').innerHTML = '<tr><th colspan="2">' + escHtml(R.title) + '<button type="button" class="m2-ui-sign m2-ed-pplus" title="Add ' + (R.kind ? 'identifiers' : 'references') + '" aria-label="Add ' + (R.kind ? 'identifiers' : 'references') + '">' + signPlus() + '</button></th></tr>';
       prefs.querySelector('.m2-ed-prefl').innerHTML = rows.map(function (x, j) {
         if (!prefsOpen && j > 0) return '';   // a long list folded to its first row, Show all under it opening the rest
         var name = REF_DB[x.db] || x.db || 'Link', tip = name + ' ' + x.val + (x.own ? '' : ', ' + x.q + (x.about ? ': about the map as a model, kept as written' : ', kept as written'));
         return '<tr title="' + escAttr(tip) + '"' + (prefsNew && prefsNew[0] === R.at && prefsNew[1].indexOf(x.key) >= 0 ? ' class="m2-ed-pnew"' : '') + '><th>' + escHtml(name) + '</th><td><span class="m2-ed-ppic"><span class="m2-ed-ppicname">' + escHtml(x.val) + (x.about ? ' <span class="m2-ed-pabout">about the map</span>' : '') + '</span>' +
-          (x.own ? '<button type="button" class="m2-ed-px" data-key="' + escAttr(x.key) + '" title="Remove ' + escAttr(name + ' ' + x.val) + '" aria-label="Remove">' + signX() + '</button>' : '') + '</span></td></tr>';
+          (x.own ? '<button type="button" class="m2-ui-close m2-ed-px" data-key="' + escAttr(x.key) + '" title="Remove ' + escAttr(name + ' ' + x.val) + '" aria-label="Remove">' + signX() + '</button>' : '') + '</span></td></tr>';
       }).join('');
       var fresh = prefsNew && prefs.querySelector('.m2-ed-pnew');
       if (fresh) fresh.scrollIntoView({ block: 'nearest' });
