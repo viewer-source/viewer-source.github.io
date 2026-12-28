@@ -2604,7 +2604,7 @@ page, so its styles keep the base they were made on).
   // where a site has none
   var MOVED = null, movedAsk = null;
   function loadMoved() {
-    if (!movedAsk) movedAsk = fetch(CLOSED ? CLOSED_BASE + 'atlas-data/moved.json' : "{{ '/atlas-data/moved.json' | relative_url }}").then(function (r) { return r.ok ? r.json() : {}; })
+    if (!movedAsk) movedAsk = fetch("{{ '/atlas-data/moved.json' | relative_url }}").then(function (r) { return r.ok ? r.json() : {}; })
       .then(function (o) { return (MOVED = o && typeof o === 'object' ? o : {}); }, function () { return (MOVED = {}); });
     return movedAsk;
   }
@@ -2612,7 +2612,7 @@ page, so its styles keep the base they were made on).
   // moment (loadLists): an address that names one, or an old ID moved to one, says the map was deleted (goneOf, idLine)
   var GONE = null, goneAsk = null;
   function loadLists() {
-    if (!goneAsk) goneAsk = fetch((CLOSED ? CLOSED_BASE : CLOSED_BASE.slice(0, CLOSED_BASE.length - CLOSED.length - 1)) + 'atlas-data/gone.json').then(function (r) { return r.ok ? r.json() : {}; })   // the site's base, as relative_url gives it
+    if (!goneAsk) goneAsk = fetch(CLOSED_BASE.slice(0, CLOSED_BASE.length - CLOSED.length - 1) + 'atlas-data/gone.json').then(function (r) { return r.ok ? r.json() : {}; })   // the site's base, as relative_url gives it
       .then(function (o) { return (GONE = o && typeof o === 'object' ? o : {}); }, function () { return (GONE = {}); });
     return Promise.all([loadMoved(), goneAsk]);
   }
@@ -2624,15 +2624,15 @@ page, so its styles keep the base they were made on).
   // an address whose ID is of a map deleted forever, or an old ID moved to one: {id: the ID to say (the site's form of a
   // gone ID, an old ID as typed), date}; null otherwise, and while the lists are not read
   function goneOf(h) {
-    if (!MOVED || !GONE || !MAP_IDS || !/^[0-9A-Za-z]{6,}$/.test(h || '')) return null;
+    if (!MOVED || !GONE || !MAP_IDS || !/^[0-9A-Za-z][0-9A-Za-z-]*$/.test(h || '')) return null;   // an old ID or an old file name
     var lo = h.toLowerCase(), ia = idAddr(h), k = isGone(lo) ? lo : ia && isGone(ia.id) ? ia.id : null, say = k;
     if (!k) { k = MOVED[lo] || (ia && MOVED[ia.id]) || null; say = h; }
     return isGone(k) ? { id: say, date: GONE[k] || '' } : null;
   }
   // the ID an address moved to, as written in the list (the old ID as typed, small letters; then as idAddr reads it, i
   // and l as 1, o as 0); 'wait' while the list is being read (the address routed as it is meanwhile); null when the address names a map or folder, or no ID
-  function movedAddr(h) {   // an old ID, or an old address of a map's file name (small letters, digits and hyphens) the list names
-    if (!MAP_IDS || !/^[0-9A-Za-z][0-9A-Za-z-]{5,}$/.test(h || '')) return null;
+  function movedAddr(h) {   // an old ID, or an old address of a map's file name (letters, digits and hyphens, any length) the list names
+    if (!MAP_IDS || !/^[0-9A-Za-z][0-9A-Za-z-]*$/.test(h || '')) return null;
     var lo = h.toLowerCase(), ia = idAddr(h);
     if (MOVED && GONE) { var to = MOVED[lo] || (ia && MOVED[ia.id]) || null; return isGone(to) ? null : to; }   // moved to a map deleted forever: the address kept as typed, said deleted (goneOf)
     if (named(h) || (ia && byId[idTo(ia.id)]) || folderOf(h) !== null) return null;
@@ -6593,7 +6593,7 @@ page, so its styles keep the base they were made on).
   // Map IDs, on by default (book Map identity): every map has a short ID from the moment it enters GitHub (own.js
   // toSiteMany; the working repository's tools/map-ids/give.py for the maps without one), which alone opens it (#cxnegq)
   // and shows under its title; map_ids: no in _config.yml goes without
-  var MAP_IDS = CLOSED ? {{ include.map_ids | jsonify }} === 'yes' : [false, 'no', 'false'].indexOf({{ site.map_ids | jsonify }}) < 0;   // YAML reads no as false; no line: on; a closed page only with map_ids="yes" on its include, its data's places.tsv giving the IDs
+  var MAP_IDS = !CLOSED && [false, 'no', 'false'].indexOf({{ site.map_ids | jsonify }}) < 0;   // YAML reads no as false; no line: on
   var PUBLISH_ALL = !!CLOSED || ONE_REPO || {{ site.publish | jsonify }} === 'all', privList = [], privIn = PUBLISH_ALL || !(function () { try { return localStorage.getItem('atlas-edit-token'); } catch (e) { return null; } })();
   // the owner's list waits for their private maps (setPrivate), at most 3 s, so a reload never shows the list without them
   // first (the site's maps alone, their own groups empty, no Website | GitHub) and then jumps to the right one; the map is shown meanwhile

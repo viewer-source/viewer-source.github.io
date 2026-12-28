@@ -612,7 +612,8 @@ def every_id():
 
 def moved():
     # map-ids/moved.tsv of the data repository (two columns, old and new; book/map-ids-book/build.md, piece 4c): the IDs
-    # maps and folders had before, each to the ID it has now, a list no line is ever taken out of; each line points at today's ID and is pointed again by script when that ID moves. Published
+    # maps and folders had before (an old ID, or an old address of a map's file name: small letters, digits, hyphens),
+    # each to the ID it has now, a list no line is ever taken out of; each line points at today's ID and is pointed again by script when that ID moves. Published
     # as atlas-data/moved.json ({old: new}), which the page reads only for an address whose ID no map or folder has.
     # Refused: an old ID that a row of places.tsv holds now (it would name two things), a new ID no row holds (each
     # line points straight at today's ID, no chains), an old ID given twice. A row deleted forever still counts as
@@ -627,7 +628,7 @@ def moved():
         if not l.strip():
             continue
         c = l.split('\t')
-        if len(c) < 2 or not re.match(r'^[0-9a-z][0-9a-z-]{5,}$', c[0]) or not re.match(ID_FORM, c[1]):
+        if len(c) < 2 or not re.match(r'^[0-9a-z][0-9a-z-]*$', c[0]) or not re.match(ID_FORM, c[1]):
             bad.append('line %d: not an old and a new ID' % k)
         elif c[0] in live:
             bad.append('line %d: %s is a map or folder ID today' % (k, c[0]))

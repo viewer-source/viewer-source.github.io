@@ -3,7 +3,7 @@
 //   1. no map_ids line: IDs on
 //   2. map_ids: yes (or true, or quoted): on
 //   3. map_ids: no (or false, or quoted): off
-//   4. a closed page (closed= on the include): off, unless map_ids="yes" on the include
+//   4. a closed page (closed= on the include): off, as before
 // The Liquid line is played here as Jekyll fills it ({{ site.map_ids | jsonify }}: null, true, false or a string).
 //   node tests/map-ids-default.js
 var fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
@@ -12,14 +12,12 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
 var html = fs.readFileSync(path.join(V, '_includes', 'atlas-app.html'), 'utf8');
 var line = (html.match(/^\s*var MAP_IDS = .*$/m) || [''])[0].replace(/\/\/.*$/, '');
 ok('the page has its MAP_IDS line', !!line, 'none found');
-var page = function (json, closed, inc) { return Function('CLOSED', line.replace('{{ site.map_ids | jsonify }}', json).replace('{{ include.map_ids | jsonify }}', inc || 'null') + '; return MAP_IDS;')(closed || ''); };
+var page = function (json, closed) { return Function('CLOSED', line.replace('{{ site.map_ids | jsonify }}', json) + '; return MAP_IDS;')(closed || ''); };
 // Jekyll's YAML: yes and true are true, no and false are false, quoted words strings, no line nil (jsonify: null)
 var cases = [['no line', 'null', true], ['map_ids: yes', 'true', true], ['map_ids: "yes"', '"yes"', true],
   ['map_ids: no', 'false', false], ['map_ids: "no"', '"no"', false], ['map_ids: "false"', '"false"', false]];
 cases.forEach(function (c) { ok('page, ' + c[0] + ': IDs ' + (c[2] ? 'on' : 'off'), page(c[1]) === c[2], 'got ' + page(c[1])); });
 ok('page, a closed page: IDs off', page('true', 'tests') === false);
-ok('page, a closed page with map_ids="yes": IDs on', page('null', 'tests', '"yes"') === true);
-ok('page, a closed page with map_ids="no": IDs off', page('true', 'tests', '"no"') === false);
 // the build: the same reading of the same file
 var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mapids-'));
 var build = function (cfg) {

@@ -10,6 +10,8 @@
 //      only as an old ID in the list gets another (book Map IDs, step 4, the one list of taken IDs: the editor counts
 //      both columns of moved.tsv, as the Python tools did).
 //   5. Signed out, the live site's maps: the three kinds of old ID each open their map, the address its ID now.
+//   5b. Signed out, old addresses of a map's file name, of any length (an atlas addressed by names before its IDs:
+//      #core, #ras-cycle): each opens its map, the address its ID now.
 //   6. An ID no map has and the list does not name: said under the title, as before.
 //   7. A map kept in this browser (IndexedDB) under an old ID: its record holds the ID now, and that ID opens it; the
 //      same for an old ID of today's form, eight characters (review of 24 December 2026, point 5: the list asked for any
@@ -170,7 +172,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   // 5.
   var idx = await (await fetch(new URL('/index.json', base).href)).json();
   var pub = idx.filter(function (m) { return m.mapId && !m.deleted && !/^Tests/.test(m.group || ''); }).slice(0, 3);
-  MOVED = { 'b2c3d4e5f6': pub[0].mapId, 'r7old0': pub[1].mapId, 'v3lj296c': pub[2].mapId };
+  MOVED = { 'b2c3d4e5f6': pub[0].mapId, 'r7old0': pub[1].mapId, 'v3lj296c': pub[2].mapId, 'core': pub[0].mapId, 'ras-cycle': pub[1].mapId };   // 5b's names too: the page reads the list once
   var ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, serviceWorkers: 'block' }), vp = await ctx.newPage();
   vp.on('pageerror', function (e) { errs.push(e.message); });
   await vp.route(new URL(base).origin + '/**', async function (route) {
@@ -189,6 +191,12 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   for (var i = 0; i < 3; i++) {
     var v = await vshown(names[i][0]);
     ok('5. signed out, an old ' + names[i][1] + ' ID opens ' + pub[i].title + ', the address its ID now', v[0] === pub[i].mapId && v[1].indexOf(pub[i].mapId) >= 0, v.join(' | '));
+  }
+  // 5b.
+  var olds = [['core', 0], ['ras-cycle', 1]];
+  for (var j = 0; j < olds.length; j++) {
+    var vb = await vshown(olds[j][0]);
+    ok('5b. signed out, the old name #' + olds[j][0] + ' opens ' + pub[olds[j][1]].title + ', the address its ID now', vb[0] === pub[olds[j][1]].mapId, vb.join(' | '));
   }
   // 6.
   var v6 = await vshown('zzzz9999');
