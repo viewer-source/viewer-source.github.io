@@ -4720,16 +4720,16 @@ page, so its styles keep the base they were made on).
     var v = !!plugMark.on && !(eRight() && eRight.open);
     document.querySelectorAll('#m2-rail .m2-ri[data-win="plug"]').forEach(function (b) { b.classList.toggle('m2-plug-on', v); b.setAttribute('aria-pressed', String(v)); });
   }
-  function plugWin() {
+  function plugWin(show) {   // show: from leaving edit mode, where the press was meant to show the panel underneath
     if (grid.classList.contains('m2-editing')) {   // while editing: view mode first (the plugins' panel draws in view mode), then the panel
       if (eRight() && eRight.open) eRight.open = false; else win = 'list';
       railMark(); window.dispatchEvent(new Event('resize'));
       var n = 0;
-      (function viewed() { if (!grid.classList.contains('m2-editing')) plugWin(); else if (n++ < 50) setTimeout(viewed, 100); })();
+      (function viewed() { if (!grid.classList.contains('m2-editing')) plugWin(true); else if (n++ < 50) setTimeout(viewed, 100); })();
       return;
     }
     var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
-    if (b && b.classList.contains('m2-plug-on') && info.childNodes.length) { closeInfo(); return; }   // its panel shows: the press closes it, as its cross
+    if (!show && b && b.classList.contains('m2-plug-on') && info.childNodes.length) { closeInfo(); return; }   // its panel shows: the press closes it, as its cross
     var h = infoHead(plugLast) || HEADS.filter(function (x) { return x.body; })[0];
     if (!h) return;
     infoOn = plugShown = h.id; renderInfo();

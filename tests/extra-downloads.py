@@ -38,7 +38,8 @@ open(conf, 'w').write(re.sub(r'(?m)^publish:.*\n', '', open(conf).read()) + '\np
 m = os.path.join(site, 'maps')
 os.makedirs(os.path.join(m, 'extra', 'one'))
 sbgn = os.path.join(DATA, 'maps', 'test-annotate-sbgn.sbgn')
-model = os.path.join(DATA, 'examples', 'sbml', 'sbmlnetwork-repressilator.xml')
+model = os.path.join(DATA, 'maps', 'w-sbml-sbmlnetwork-repressilator.sbml')   # in maps/, which Compare renderers copies (examples/ it does not)
+if not os.path.exists(model): model = os.path.join(DATA, 'examples', 'sbml', 'sbmlnetwork-repressilator.xml')
 graph = sorted(glob.glob(os.path.join(DATA, 'maps', '*.graphml')), key=os.path.getsize)[0]
 shutil.copy(sbgn, os.path.join(m, 'one.sbgn'))
 QUAL = ('<?xml version="1.0" encoding="UTF-8"?>\n<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" '

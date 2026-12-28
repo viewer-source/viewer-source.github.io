@@ -109,8 +109,9 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   // E: online again, nothing grey
   await ctx.setOffline(false);
-  await page.waitForFunction(function () { return !document.querySelector('#m2-list .m2-map.m2-off'); }, null, { timeout: 10000 }).catch(function () {});
-  ok('E online, nothing grey', (await rows()).every(function (x) { return !x.off; }));
+  await page.waitForFunction(function () { return !document.querySelector('#m2-list .m2-map.m2-off'); }, null, { timeout: 30000 }).catch(function () {});   // 10 s was short on GitHub's machines (Compare renderers 52388011095, green here)
+  var greyE = (await rows()).filter(function (x) { return x.off; });
+  ok('E online, nothing grey', !greyE.length, JSON.stringify(greyE).slice(0, 300));
 
   // F: a new page taken at the next load with a connection (the page marked by this script), kept for offline
   var mark = 'm2-test-' + Date.now();

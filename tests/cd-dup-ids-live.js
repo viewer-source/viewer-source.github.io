@@ -10,7 +10,7 @@
 // --local: the editor and the renderers of the working tree routed into the live page.
 var fs = require('fs'), path = require('path'), os = require('os');
 var { chromium } = require('playwright');
-var OM = require('./lib/open-map.js'), settle = require('./lib/settle.js');
+var OM = require('./lib/open-map.js'), settle = require('./lib/settle.js'), menuRead = require('./lib/menu-read.js');
 var here = path.join(__dirname, '..'), ed = require(path.join(here, 'renderers/converter/cd_edit.js'));
 var DP = require('@xmldom/xmldom').DOMParser;
 var args = process.argv.slice(2), pos = args.filter(function (a) { return !a.startsWith('--'); });
@@ -51,9 +51,9 @@ function rxs(s) { var out = [], i = 0, o; while ((o = s.indexOf('<reaction ', i)
   ok('1. both reactions as they were: neither took the other\'s bend', R1.length === 2 && R1[0] === R0[0] && R1[1] === R0[1], R1.join('\n----\n'));
   await page.click('.m2-ri[data-win="list"]'); await settle(page, 1500);
   await page.click('#m2-list .m2-item[data-key~="' + s.id + '"]', { button: 'right' }); await settle(page, 400);
-  var item = await page.$('.m2-cx button:text-matches("^Download CellDesigner XML$")');
+  var item = (await menuRead.items(page)).indexOf('Download CellDesigner XML') >= 0;   // in the Download submenu
   var dl = page.waitForEvent('download', { timeout: 10000 }).catch(function () { return null; });
-  if (item) await item.click();
+  if (item) await menuRead.click(page, 'Download CellDesigner XML');
   var got = await dl, text = null, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cd-dup-'));
   if (got) { var p = path.join(tmp, 'download.xml'); await got.saveAs(p); text = fs.readFileSync(p, 'utf8'); }
   ok('2. Download CellDesigner XML gives that file, byte for byte', text === T1, item ? (got ? 'differs' : 'no download') : 'no Download CellDesigner XML in the row\'s menu');

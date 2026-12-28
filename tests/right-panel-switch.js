@@ -2,7 +2,7 @@
 // the same on every switch, and a width dragged on either separator is the width of both, kept over a reload; with two
 // different widths kept from before, the wider one. A rail button shows its panel: Overlays pressed while the Edit window
 // shows switches to Overlays, Edit pressed while Overlays shows switches to the Edit window, Overlays pressed while its
-// own panel shows keeps it (its cross closes it); the pencil is the one mode switch, so pressed while editing it leaves
+// own panel shows closes it, as its cross (61639c21); the pencil is the one mode switch, so pressed while editing it leaves
 // edit mode and the panel underneath (Overlays, here) shows. Only the button of the panel in view looks pressed.
 //   node tests/right-panel-switch.js [base] [--local]
 //   --local: the working tree's atlas-app.html (its changes since origin/main, or REV) routed in
@@ -54,17 +54,18 @@ function viewerHunks() {
   };
   await page.goto(await mapAddr.url(base + '#' + MAP), { waitUntil: 'load' });
   await page.waitForFunction(function () { return /\.svg|^blob:/.test(document.getElementById('m2-img').src || ''); }, null, { timeout: 30000 }); await settle(page, 1500);
-  var widths = [], steps = [['edit', 'edit'], ['plug', 'ovl'], ['edit', 'edit'], ['plug', 'ovl'], ['plug', 'ovl'], ['edit', 'edit'], ['edit', 'ovl'], ['edit', 'edit'], ['plug', 'ovl']];
+  var widths = [], steps = [['edit', 'edit'], ['plug', 'ovl'], ['edit', 'edit'], ['plug', 'ovl'], ['plug', 'none'], ['plug', 'ovl'], ['edit', 'edit'], ['edit', 'ovl'], ['edit', 'edit'], ['plug', 'ovl']];
   for (var i = 0; i < steps.length; i++) {
     var s = await click(steps[i][0]); if (steps[i][1] === 'ovl') { await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 20000 }).catch(function () {}); s = await state(); }
     var want = steps[i][1], shown = want === 'edit' ? s.edit : s.info;
     var label = (i + 1) + '. ' + (steps[i][0] === 'plug' ? 'Overlays' : 'Edit') + ' pressed: ';
+    if (want === 'none') { ok(label + 'its own panel showing, the press closes it', !s.info && !s.edit && !s.editing && !s.pp && !s.pe, JSON.stringify(s)); continue; }
     ok(label + (want === 'edit' ? 'the Edit window shows, editing' : 'the Overlays panel shows, view mode'), want === 'edit' ? s.edit > 0 && s.editing && !s.info : s.ovl && !s.editing && !s.edit, JSON.stringify(s));
     ok(label + 'only its button pressed', want === 'edit' ? s.pe && !s.pp : s.pp && !s.pe, JSON.stringify(s));
     if (shown) widths.push(Math.round(shown));
   }
   var lo = Math.min.apply(null, widths), hi = Math.max.apply(null, widths);
-  ok('one width on every switch (' + widths.join(',') + ')', widths.length === steps.length && hi - lo <= 1);
+  ok('one width on every switch (' + widths.join(',') + ')', widths.length === steps.filter(function (x) { return x[1] !== 'none'; }).length && hi - lo <= 1);
   ok('the wider of the two widths kept from before (300 at the page zoom)', Math.abs(hi - 300 * (await page.evaluate(function () { return parseFloat(getComputedStyle(document.documentElement).zoom) || 1; }))) <= 2, String(hi));
   // the Overlays panel's cross closes it
   var x = await page.$('#m2-info .m2-info-close');
@@ -77,7 +78,8 @@ function viewerHunks() {
   var d1 = await state(), d2 = await click('plug');
   ok('dragged wider on the Edit window, the Overlays panel as wide (' + Math.round(d1.edit) + ', ' + Math.round(d2.info) + ')', d1.edit - hi > 30 && Math.abs(d1.edit - d2.info) <= 1);
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(function () { return /\.svg|^blob:/.test(document.getElementById('m2-img').src || ''); }, null, { timeout: 30000 }); await settle(page, 1500);
-  var r = await click('plug');
+  var r = await state();   // the Overlays panel shown before the reload opens again by itself (ovlKeep); a press now would close it
+  if (!r.info) { r = await click('plug'); await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 20000 }).catch(function () {}); r = await state(); }
   ok('the width kept over a reload (' + Math.round(r.info) + ')', Math.abs(r.info - d2.info) <= 1, JSON.stringify(r));
   ok('no page errors', !errs.length, errs.join(' | '));
   await b.close();
