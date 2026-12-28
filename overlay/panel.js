@@ -592,8 +592,9 @@
     });
     nm.appendChild(el('span', 'm2-ov-title', f.name)); nm.title = f.name;
     lab.appendChild(tick); lab.appendChild(nm);
-    top.appendChild(chev); top.appendChild(lab);
-    var c = el('span', 'm2-ov-n', on ? on + ' of ' + n + ' ticked' : n + ' datasets'); c.title = 'Datasets in this file'; top.appendChild(c);
+    top.appendChild(lab);
+    var c = el('span', 'm2-ov-n', on ? on + ' of ' + n : n + ' datasets'); c.title = on ? on + ' of its ' + n + ' datasets ticked' : 'Datasets in this file'; top.appendChild(c);
+    top.appendChild(chev);   // at the right, as a row's \u25B8
     g.appendChild(top);
     if (!shut) {
       var body = el('div', 'm2-ov-gbody');
@@ -808,7 +809,7 @@
     '.m2-ov-set { margin: 1px -4px; padding: 2px 4px; border-radius: 4px; transition: background .6s; } .m2-ov-lit { background: var(--m2-soft); }' +
     '.m2-ov-line { display: flex; align-items: flex-start; gap: 6px; } .m2-ov-line label { flex: 1; min-width: 0; display: flex; gap: 6px; cursor: pointer; } .m2-ov-line input { margin: 2px 0 0; flex: none; }' +
     '.m2-ov-off .m2-ov-line label { opacity: .5; cursor: default; }' +
-    '.m2-ov-group { margin: 4px -4px 2px; padding: 2px 4px; border-radius: var(--m2-radius); transition: background .6s; } .m2-ov-ghead { align-items: center; } .m2-ov-ghead .m2-ov-gmore { margin-left: -2px; } .m2-ov-ghead input { margin: 0; } .m2-ov-gname { font-weight: 600; }' +   // a section: the file's name in the list's text, bolder; its chevron the sign kind (recipe.css)
+    '.m2-ov-group { margin: 4px -4px 2px; padding: 2px 4px; border-radius: var(--m2-radius); transition: background .6s; } .m2-ov-ghead input { margin: 2px 0 0; } .m2-ov-gname { font-weight: 600; }' +   // a section: the file's name in the list's text, bolder; its chevron the sign kind (recipe.css)
     '.m2-ov-gbody { margin: 1px 0 4px 18px; padding-left: 4px; border-left: 1px solid var(--m2-frame); }' +
     '.m2-ov-name { min-width: 0; } .m2-ov-title { display: block; overflow-wrap: anywhere; } .m2-ov-method { display: block; font-size: 11px; opacity: .6; }' +
     '.m2-ov-n { flex: none; font-size: 11px; opacity: .72; margin-top: 1px; white-space: nowrap; }' +
