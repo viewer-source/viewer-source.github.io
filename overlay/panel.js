@@ -527,8 +527,8 @@
     if (s.files.length && keyOpen) strip(box, o0);
   }
   function dropArea(s, file) {   // the area to add a file: the upload arrow (the picker), one line, the formats, pasting
-    var drop = el('div', 'm2-ov-drop'), x = el('button', 'm2-ov-drop-x', '\u00D7'), pick = el('button', 'm2-ov-pick');
-    x.type = 'button'; x.title = 'Close'; x.setAttribute('aria-label', 'Close');
+    var drop = el('div', 'm2-ov-drop'), x = el('button', 'm2-ui-close m2-ov-drop-x'), pick = el('button', 'm2-ui-sign m2-ov-pick');
+    x.type = 'button'; x.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg>'; x.title = 'Close'; x.setAttribute('aria-label', 'Close');
     x.addEventListener('click', function (ev) { ev.stopPropagation(); s.adding = false; again(); });
     pick.type = 'button'; pick.innerHTML = UP; pick.title = 'Choose a file'; pick.setAttribute('aria-label', 'Choose a file');
     pick.addEventListener('click', function (ev) { ev.stopPropagation(); file.click(); });
@@ -573,7 +573,7 @@
     lab.appendChild(tick); lab.appendChild(nm);
     top.appendChild(lab);
     if (x) { var n = el('span', 'm2-ov-n', x.match.matched + ' of ' + t.rows.length); n.title = 'Rows found on this map'; top.appendChild(n); }
-    var isOpen = s.opens.some(function (t) { return t[0] === f.id && t[1] === i; }), more = el('button', 'm2-ov-more', isOpen ? '\u25BE' : '\u25B8');
+    var isOpen = s.opens.some(function (t) { return t[0] === f.id && t[1] === i; }), more = el('button', 'm2-ui-sign m2-ov-more', isOpen ? '\u25BE' : '\u25B8');
     more.type = 'button'; more.setAttribute('aria-expanded', String(isOpen)); more.title = isOpen ? 'Close the details' : 'Details';
     more.setAttribute('aria-label', (isOpen ? 'Close the details of ' : 'Details of ') + shown(f, i));
     more.addEventListener('click', function () {   // each card opens and closes on its own; the open ones kept as the ticks are
@@ -627,7 +627,7 @@
       if (f.typing) {
         var tm = el('div', 'm2-ov-types');
         Object.keys(TYPE_MENU).forEach(function (k) {
-          var b = el('button', 'm2-ov-type' + (k === x.type ? ' m2-ov-on' : ''), TYPE_MENU[k]); b.type = 'button'; b.setAttribute('data-type', k);
+          var b = el('button', 'm2-ui-text m2-ov-type' + (k === x.type ? ' m2-ov-on m2-on' : ''), TYPE_MENU[k]); b.type = 'button'; b.setAttribute('data-type', k);
           b.addEventListener('click', function () { f.types = f.types || {}; f.types[i] = k; f.typing = false; ver++; save(); redraw(); });
           tm.appendChild(b);
         });
@@ -702,7 +702,7 @@
     return fl;   // put under the colours by the caller, so the bars stand right above them
   }
   function unread(f) {   // a kept file that could not be read again: named, why, and its remove
-    var row = el('div', 'm2-ov-set m2-ov-unread'), p = el('p', 'm2-ov-say', f.name + ': kept, not read again (' + f.err + ')'), rm = el('button', 'm2-ov-remove', 'Remove ' + f.name);
+    var row = el('div', 'm2-ov-set m2-ov-unread'), p = el('p', 'm2-ov-say', f.name + ': kept, not read again (' + f.err + ')'), rm = el('button', 'm2-ui-quiet m2-ov-remove', 'Remove ' + f.name);
     row.setAttribute('data-file', f.name);
     rm.type = 'button'; rm.addEventListener('click', function () { remove(f); });
     row.appendChild(p); row.appendChild(rm);
@@ -757,9 +757,8 @@
     '.m2-ov-signs { display: flex; align-items: center; gap: 2px; } .m2-ov-key { width: 24px; height: 24px; }' +
     '.m2-ov-lgt { margin: 6px 0 0; font-size: 11px; opacity: .72; }' +
     '.m2-ov-drop { caret-color: transparent; outline: none; position: relative; border: 1px dashed #a6a6a6; border-radius: 6px; padding: 14px 10px 10px; min-height: 100px; text-align: center; cursor: pointer; margin: 2px 0 10px; }' +
-    '.m2-ov-drop-x { position: absolute; top: 2px; right: 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; line-height: 1; padding: 2px; cursor: pointer; opacity: .6; } .m2-ov-drop-x:hover { opacity: 1; }' +
-    '.m2-ov-pick { display: block; margin: 0 auto 6px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; padding: 8px; }' +
-    '.m2-ov-pick:hover, .m2-ov-pick:focus-visible { background: rgba(0,0,0,.07); }' +
+    '.m2-ov-drop-x { position: absolute; top: 6px; right: 6px; }' +   // its look: the close kind (recipe.css)
+    '.m2-ov-pick { display: flex; margin: 0 auto 6px; width: 44px; height: 44px; padding: 8px; box-sizing: border-box; }' +   // its look: the sign kind (recipe.css)
     '.m2-ov-drop-main, .m2-ov-drop-sub { display: block; } .m2-ov-drop-sub { font-size: 11px; opacity: .6; margin-top: 3px; }' +
     '.m2-ov-over .m2-ov-drop, .m2-ov-drop:hover { background: rgba(0,0,0,.03); } .m2-ov-over .m2-ov-drop { border: 1px solid #1a73e8; background: rgba(26,115,232,.06); }' +
     '.m2-ov-h { text-transform: none; }' +
@@ -770,23 +769,22 @@
     '.m2-ov-off .m2-ov-line label { opacity: .5; cursor: default; }' +
     '.m2-ov-name { min-width: 0; } .m2-ov-title { display: block; overflow-wrap: anywhere; } .m2-ov-method { display: block; font-size: 11px; opacity: .6; }' +
     '.m2-ov-n { flex: none; font-size: 11px; opacity: .72; margin-top: 1px; white-space: nowrap; }' +
-    '.m2-ov-more { flex: none; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; line-height: 1; width: 18px; height: 18px; padding: 0; cursor: pointer; opacity: .7; border-radius: 3px; } .m2-ov-more:hover, .m2-ov-more:focus-visible { opacity: 1; background: rgba(0,0,0,.07); }' +
+    '.m2-ov-more { font-size: 12px; line-height: 1; width: 18px; height: 18px; }' +
     '.m2-ov-details { margin: 3px 0 2px 20px; font-size: 12px; } .m2-ov-acts { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; } .m2-ov-acts .m2-ov-count { margin: 0; } .m2-ov-cardinfo { width: 20px; height: 20px; margin-left: auto; } .m2-ov-info { margin: 4px 0 0; padding: 4px 0 0; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-details .m2-ov-row { display: block; margin: 0 0 3px; } .m2-ov-scale, .m2-ov-names, .m2-ov-shownon { font: inherit; font-size: 11px; width: 100%; max-width: 100%; box-sizing: border-box; }' +
     '.m2-ov-auto { margin: 0 0 6px; font-size: 11px; opacity: .6; }' +
     '.m2-ov-from { margin: 6px 0 3px; overflow-wrap: anywhere; } .m2-ov-from b { font-weight: 600; }' +
-    '.m2-ov-count, .m2-ov-remove { display: block; margin: 3px 0 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: inherit; text-decoration: underline; cursor: pointer; text-align: left; }' +
-    '.m2-ov-remove { margin-top: 4px; opacity: .8; } .m2-ov-remove:hover { opacity: 1; }' +
+    '.m2-ov-count, .m2-ov-remove { display: block; margin: 3px 0 0; text-align: left; }' +   // their look: the quiet kind (recipe.css)
+    '.m2-ov-remove { margin-top: 4px; }' +
     '.m2-ov-lost { margin: 4px 0; padding: 0; list-style: none; font-size: 12px; }' +
     '.m2-ov-swatches { display: flex; height: 12px; margin: 4px 0 2px; } .m2-ov-swatches span { flex: 1; }' +
     '.m2-ov-ends { display: flex; justify-content: space-between; font-size: 11px; }' +
     '.m2-ov-lines { margin: 4px 0; padding: 0; list-style: none; font-size: 11px; opacity: .8; }' +
     '.m2-ov-dist { display: flex; align-items: flex-end; height: 17px; margin: 8px 0 1px; } .m2-ov-dist span { flex: 1; margin: 0 1px; }' +
     '.m2-ov-distline { margin: 2px 0 0; font-size: 11px; opacity: .6; cursor: help; }' +
-    '.m2-ov-change { border: 0; background: none; color: inherit; font: inherit; padding: 0; text-decoration: underline; cursor: pointer; }' +
-    '.m2-ov-types { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 6px; } .m2-ov-type { border: 1px solid #c8c8c8; border-radius: 3px; background: none; color: inherit; font: inherit; font-size: 11px; padding: 1px 6px; cursor: pointer; } .m2-ov-type.m2-ov-on { border-color: #1a73e8; color: #1a73e8; }' +
+        '.m2-ov-types { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 6px; } .m2-ov-type { min-width: 0; padding: 1px 6px; line-height: 16px; }' +   // its look: the text kind, chosen the grey square (recipe.css)
     '.m2-ov-sig { margin: 0 0 6px; font-size: 11px; }' +
     '.m2-ov-others { margin: 10px 0 0; font-size: 12px; } .m2-ov-others summary { cursor: pointer; } .m2-ov-other { display: flex; gap: 6px; justify-content: space-between; margin: 3px 0; } .m2-ov-other span { min-width: 0; overflow-wrap: anywhere; }' +
-    '.m2-ov-addhere { text-decoration: underline; flex: none; } .m2-ov-details .m2-ov-scoperow { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; white-space: nowrap; } .m2-ov-scoperow select { flex: 1; min-width: 0; }' +
+    '.m2-ov-addhere { flex: none; } .m2-ov-details .m2-ov-scoperow { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; white-space: nowrap; } .m2-ov-scoperow select { flex: 1; min-width: 0; }' +
     '.m2-ov-scalerow { margin: 8px 0 0; font-size: 12px; } .m2-ov-methodline { margin: 4px 0 0; font-size: 11px; opacity: .75; user-select: text; }' +
     '.m2-ov-strip { margin: 10px 0 0; padding-top: 6px; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-bands { margin: 4px 0 0; font-size: 11px; }' +
     '.m2-ov-faded { font-size: 11px; margin: 4px 0; }' +
