@@ -712,7 +712,7 @@
     if (lg && !x.scale.stats.n) nm.appendChild(el('span', 'm2-ov-method', 'no value is significant'));   // the scale itself is said by the menu Scale
     lab.appendChild(tick); lab.appendChild(nm);
     top.appendChild(lab);
-    if (x) { var n = el('span', 'm2-ov-n', x.match.matched + ' of ' + t.rows.length); n.title = 'Rows found on this map'; top.appendChild(n); }
+    if (x) { var n = el('span', 'm2-ov-n m2-ov-parked', x.match.matched + ' of ' + t.rows.length); n.title = 'Rows found on this map'; top.appendChild(n); }   // the rows found, kept in the page but not shown (parked): no use for it on the row yet
     var isOpen = s.opens.some(function (t) { return t[0] === f.id && t[1] === i; }), more = el('button', 'm2-ui-sign m2-ov-more');
     more.innerHTML = isOpen ? CHEV_OPEN : CHEV_SHUT;
     more.type = 'button'; more.setAttribute('aria-expanded', String(isOpen)); more.title = isOpen ? 'Close the details' : 'Details';
@@ -886,7 +886,7 @@
     '.m2-ov-drop-main, .m2-ov-drop-sub { display: block; } .m2-ov-drop-sub { font-size: 11px; opacity: .6; margin-top: 3px; }' +
     '.m2-ov-over .m2-ov-drop, .m2-ov-drop:hover { background: rgba(0,0,0,.03); } .m2-ov-over .m2-ov-drop { border: 1px solid var(--m2-sign-edge); background: var(--m2-soft); }' +
     '.m2-ov-h { text-transform: none; }' +
-    '.m2-ov-note { margin: 4px 0; }' +
+    '.m2-ov-note { margin: 4px 0; }' + '.m2-ov-parked { display: none; }' +
     '.m2-ov-say { color: #b3261e; margin: 4px 0; }' +
     '.m2-ov-set { margin: 1px -4px; padding: 5px 4px; border-radius: 4px; transition: background .6s; } .m2-ov-lit { background: var(--m2-soft); }' +
     '.m2-ov-line { display: flex; align-items: flex-start; gap: 6px; } .m2-ov-line label { flex: 1; min-width: 0; display: flex; gap: 6px; cursor: pointer; } .m2-ov-line input { margin: 2px 0 0; flex: none; }' +
