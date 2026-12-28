@@ -106,13 +106,13 @@ function viewerHunks() {
   var sr = await page.$eval('#m2-info .m2-ov-scalerow', function (r) { var l = document.querySelector('#m2-info .m2-ov-list'), sel = r.querySelector('select');
     var a = r.getBoundingClientRect(), b = sel.getBoundingClientRect(); return { above: !!l && !!(r.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING), oneRow: Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 3 && a.height < 40 }; });
   ok('Scale above the list, its label and menu on one row (' + JSON.stringify(sr) + ')', sr.above && sr.oneRow);
-  ok('its three entries, no (automatic) mark (' + (opts[0] || {}).o + ')', opts[0] && opts[0].o === 'As given (\u22121 to 1) | Fit to the largest value | Log scale' && opts[0].v === 'linear to max');
+  ok('its three entries, no (automatic) mark (' + (opts[0] || {}).o + ')', opts[0] && opts[0].o === 'As given (\u22121 to 1) | Linear, normalised to the largest | Log, normalised to the largest' && opts[0].v === 'linear to max');
   var ml = async function () {   // the method lines, in the legend behind the (i) at the heading
     if (!(await page.$('#m2-info .m2-ov-strip'))) { await page.click('#m2-info .m2-ov-key'); await settle(page, 300); }
     return page.$$eval('#m2-info .m2-ov-methodline', function (l) { return l.map(function (x) { return x.textContent; }); });
   };
   var M = await ml();
-  ok('the method line under the legend (' + M.join(' / ') + ')', M.length === 1 && /^Colour: fit to the largest value \(2\.2\) across 2 datasets; shades 20 to 80% of full colour; values under 1\/20 of 2\.2 white; 0 white\.$/.test(M[0]));
+  ok('the method line under the legend (' + M.join(' / ') + ')', M.length === 1 && /^Colour: linear, normalised to the largest absolute value \(2\.2\) across 2 datasets; shades 20 to 80% of full colour; values under 1\/20 of 2\.2 white; 0 white\.$/.test(M[0]));
   await page.click('#m2-info .m2-ov-set[data-file="wide-set.csv"] .m2-ov-more'); await settle(page, 400);
   L = await lines();
   ok('▸ opens the details', L[1].open && !L[0].open);
@@ -149,7 +149,7 @@ function viewerHunks() {
   L = await lines();
   ok('Log scale chosen: in the menu, no line repeats it (' + L.map(function (x) { return x.method; }).join(', ') + ')', L[0].method === null && L[1].method === null && (await page.$eval('#m2-info .m2-ov-scale', function (x) { return x.value; })) === 'log');
   M = await ml();
-  ok('its method line (' + M[0] + ')', M.length === 1 && /^Colour: log scale, sign\(x\)\u00B7log10\(1\+\|x\|\), fit to the largest \(2\.2\) across 2 datasets; shades 20 to 80%/.test(M[0]));
+  ok('its method line (' + M[0] + ')', M.length === 1 && /^Colour: log, sign\(x\)\u00B7log10\(1\+\|x\|\), normalised to the largest absolute value \(2\.2\) across 2 datasets; shades 20 to 80%/.test(M[0]));
   console.log('-- after a reload');
   await load();
   L = await lines();

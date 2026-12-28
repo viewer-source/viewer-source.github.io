@@ -29,9 +29,9 @@
 // remove; the rest behind its (i)), several open at once; above the list the menu Scale (its label and menu on one row),
 // one for the view; the legend (the bands named, the faded key, the method line) under it behind an (i) at the heading,
 // closed until opened; a + under the panel's title (no heading: Overlays says it) opens the area to add a file (open at once with no data). The method
-// (book #/viewer/overlays-scale-3): the view's, kept with the view (method): As given, Fit to the largest value or Log
+// (book #/viewer/overlays-scale-3): the view's, kept with the view (method): As given, Linear or Log (both normalised to the largest value)
 // scale, the last two on one scale pooled over every ticked dataset of a value type and in the 20 to 80% band; else As
-// given when every ticked value is between -1 and 1, else Fit to the largest value (colour.js defaultMethod).
+// given when every ticked value is between -1 and 1, else Linear, normalised to the largest (colour.js defaultMethod).
 // The drawing: an element in no drawn dataset faded (no fill, border and labels grey; a named kind of the role white
 // as well, a fill-only one, as an Unknown, filled light grey #F2F2F2: quiet); a measured one filled on its main shape
 // (a multimer's copies too), opaque, by its state, its state variables and units white, its labels black; several
@@ -183,7 +183,7 @@
   }
   function on() { var s = S(); return !!(s.files.length && s.ticked.length); }
   // the view's colour method, one for every ticked dataset (book #/viewer/overlays-scale-3): the one chosen in the menu
-  // Scale, else as given when every ticked value lies between -1 and 1, else Fit to the largest value; picked() says
+  // Scale, else as given when every ticked value lies between -1 and 1, else Linear; picked() says
   // whether the reader chose it. A method kept per file from before (f.methods) is no longer read.
   function picked() { var m = S().method; return m && C.METHODS.indexOf(m) >= 0 ? m : null; }
   function viewDefault() {
@@ -569,8 +569,8 @@
   var CHEV_OPEN = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="var(--m2-cross)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var CHEV_SHUT = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="var(--m2-cross)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var UP = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 16V4M6.5 9.5 12 4l5.5 5.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var MENU = { 'as given': 'As given (\u22121 to 1)', 'linear to max': 'Fit to the largest value',
-    'linear to p95': 'Fit to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares', 'log': 'Log scale' };
+  var MENU = { 'as given': 'As given (\u22121 to 1)', 'linear to max': 'Linear, normalised to the largest',
+    'linear to p95': 'Fit to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares', 'log': 'Log, normalised to the largest' };
   var SCALE = C.METHODS;
   var TYPES = { 'log ratio': 'log ratios', 'ratio': 'ratios, log2 taken', 'level': 'levels' };
   var TYPE_MENU = { 'log ratio': 'changes around 0', 'ratio': 'ratios around 1', 'level': 'amounts' };
