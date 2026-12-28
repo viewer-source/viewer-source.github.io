@@ -37,4 +37,9 @@
   .m2-ui-label { font-size: var(--m2-type); color: var(--m2-ed-name, #5f6368); }
   .m2-ui-note { font-size: var(--m2-type); color: var(--m2-muted); }
   /* a control hidden by its attribute stays hidden whatever its kind's display */
-  :is(.m2-ui-sign, .m2-ui-text, .m2-ui-quiet, .m2-ui-close)[hidden] { display: none; }
+  /* Over the map (the zoom row): a text button on the map's own ground; each map style may restyle it
+   (html .m2-ctrl button), so its weight stays one class. */
+.m2-ui-map { min-width: 28px; padding: 2px 8px; font-size: var(--m2-type); color: var(--m2-button); background: var(--m2-control-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius); cursor: pointer; }
+.m2-ui-map:hover { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }
+
+:is(.m2-ui-sign, .m2-ui-text, .m2-ui-quiet, .m2-ui-close, .m2-ui-map)[hidden] { display: none; }

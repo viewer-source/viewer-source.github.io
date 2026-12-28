@@ -1119,8 +1119,6 @@ page, so its styles keep the base they were made on).
   #m2-keepbar button[hidden] { display: none; }
   #m2-keepbar .m2-kb-x { margin-left: auto; padding: 0 8px; align-self: center; }   /* the close kind (recipe.css) */
   .m2-kb-on .m2-ctrl { top: calc(var(--m2-kb-h, 36px) + 8px); }
-  .m2-ctrl button { font-size: 13px; min-width: 28px; padding: 2px 8px; color: var(--m2-button); background: var(--m2-control-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius); cursor: pointer; }
-  .m2-ctrl button:hover { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }   /* a text button over the map: the accent fill, as every style's own (default-base.css, look-lines.css) */
   #m2-out, #m2-in { box-sizing: border-box; width: 21px; height: 21px; min-width: 0; padding: 0; } /* square */
   /* one button for both modes: it shows the current one */
   #m2-mode { box-sizing: border-box; width: 44px; height: 21px; padding: 0; }
@@ -1410,10 +1408,10 @@ page, so its styles keep the base they were made on).
 <div id="m2-keepbar" role="status" hidden><span class="m2-kb-say"></span><span class="m2-kb-do"><button type="button" class="m2-ui-text" data-k="folder">Choose a folder</button><button type="button" class="m2-ui-text" data-k="dl">Download</button><button type="button" class="m2-ui-text" data-k="back">Back to the website's version</button><button type="button" class="m2-ui-text" data-k="off">Don't show again</button></span><button type="button" class="m2-kb-x m2-ui-close" data-k="x" title="Close for this visit" aria-label="Close for this visit"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div>
 <div class="m2-ctrl">
 <span id="m2-zoom"></span>
-<button type="button" id="m2-out" title="Zoom out (−)">&minus;</button>
-<button type="button" id="m2-in" title="Zoom in (+)">+</button>
-<button type="button" id="m2-mode"></button>
-<button type="button" id="m2-full" title="Full screen" aria-label="Full screen"></button>
+<button type="button" class="m2-ui-map" id="m2-out" title="Zoom out (−)">&minus;</button>
+<button type="button" class="m2-ui-map" id="m2-in" title="Zoom in (+)">+</button>
+<button type="button" class="m2-ui-map" id="m2-mode"></button>
+<button type="button" class="m2-ui-map" id="m2-full" title="Full screen" aria-label="Full screen"></button>
 </div>
 </div>
 <div id="m2-downloads"></div>
