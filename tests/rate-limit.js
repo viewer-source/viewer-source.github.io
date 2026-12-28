@@ -23,8 +23,8 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   await page.route('https://api.github.com/**', function (route) {   // after gh-mock's, so asked first
     asked++;
     var rq = route.request(), u = new URL(rq.url());
-    if (!limited && tags && /\/contents\/maps$/.test(u.pathname) && rq.method() === 'GET') {   // the listing with an ETag, 304 when asked with it
-      var body = JSON.stringify(S.listing.map(function (k) { return { type: 'file', name: k.slice(5), path: k, sha: S.gitSha(S.files[k]) }; })), etag = '"' + S.gitSha(body) + '"';
+    if (!limited && tags && /\/contents\/atlas-data$/.test(u.pathname) && rq.method() === 'GET') {   // the click data's listing, empty (no build yet), with an ETag: 304 when asked with it
+      var body = '[]', etag = '"empty-click-data"';
       var H = { etag: etag, 'access-control-expose-headers': 'etag' };
       if (rq.headers()['if-none-match'] === etag) { n304++; return route.fulfill({ status: 304, headers: H }); }
       return route.fulfill({ status: 200, contentType: 'application/json', headers: H, body: body });
@@ -54,8 +54,8 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   ok('6. once the time has passed, GitHub read again', asked > a1 && (await own()) === 1, (asked - a1) + ' asked');
   tags = true;
   await load();
-  await settle(page, 2000);
-  ok('7. the listing asked again within the page: "changed since?", answered 304, the owner\'s map still listed', n304 > 0 && (await own()) === 1, n304 + ' answered 304');
+  await page.waitForTimeout(36000);   // the click data missing: its listing read again after 30 s
+  ok('7. the click data\'s listing asked again 30 s later: "changed since?", answered 304, the owner\'s map still listed', n304 > 0 && (await own()) === 1, n304 + ' answered 304');
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');
