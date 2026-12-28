@@ -10,8 +10,8 @@ var { chromium } = require('playwright'), fs = require('fs'), path = require('pa
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var CASES = [
-  { map: 'test-enos-celldesigner', file: path.join(here, '..', 'tools', 'overlays7', 'enos.csv') },
-  { map: 'sbgn-glycolysis-lines-2', file: path.join(here, '..', 'tools', 'overlays7', 'glyco11.csv') },
+  { map: 'test-enos-celldesigner', file: path.join(__dirname, 'overlay', 'data', 'enos.csv') },
+  { map: 'sbgn-glycolysis-lines-2', file: path.join(__dirname, 'overlay', 'data', 'glyco11.csv') },
   { map: 'inos-pathway', file: path.join(here, 'overlay', 'test-data', 'inos', 'artificial-1-lps-ifng-fold-change.tsv') }
 ];
 var LINE = 'rgb(140,140,140)';
