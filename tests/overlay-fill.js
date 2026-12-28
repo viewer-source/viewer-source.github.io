@@ -124,6 +124,11 @@ var GREY = '#f2f2f2', FADED = '#a6a6a6';
     await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 });
     if (mi === 0) await page.setInputFiles('#m2-info .m2-ov-file', csv);
     await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-set').length === 2; }, null, { timeout: 30000 });
+    if (mi === 0) {   // shown on this folder (Tests, every map here): a new file starts on this map alone
+      await page.click('#m2-info .m2-ov-set .m2-ov-more'); await page.waitForTimeout(300);
+      await page.selectOption('#m2-info .m2-ov-set .m2-ov-shownon', 'folder'); await page.waitForTimeout(800);
+      await page.click('#m2-info .m2-ov-set .m2-ov-more'); await page.waitForTimeout(400);
+    }
     if (await page.$eval('#m2-info .m2-ov-set input[data-set="1"]', function (x) { return !x.checked; })) await page.check('#m2-info .m2-ov-set input[data-set="1"]');
     if (await page.$eval('#m2-info .m2-ov-set input[data-set="0"]', function (x) { return !x.checked; })) await page.check('#m2-info .m2-ov-set input[data-set="0"]');
     await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-set input:checked').length === 2 && /^blob:/.test(document.getElementById('m2-img').src); }, null, { timeout: 30000 });

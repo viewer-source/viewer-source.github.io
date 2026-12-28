@@ -1,7 +1,7 @@
 // Overlays across a reload and a close (book #/viewer/overlays-panel-1, section 4): with a dataset ticked and the Overlays
 // panel open, a reload opens the panel again with the same tick and the map coloured; closing the panel (its cross; the rail button keeps it open)
 // draws the map plain and keeps the tick; opening it brings the colours back; a reload with the panel closed shows
-// the map plain, and opening the panel colours it.
+// the map plain, and opening the panel colours it. A ratio dataset's legend has 1 in its middle.
 //   node tests/overlay-reload.js [base] [--local]   (--local: the working tree's overlay/ and its changes to
 //   _includes/atlas-app.html since REV, default origin/main, put into the live page)
 var mapAddr = require('./lib/map-id.js'), settle = require('./lib/settle.js');
@@ -61,6 +61,14 @@ var MAP = 'inos-pathway', DATA = path.join(here, 'overlay', 'test-data', 'inos',
   ok('the panel closed, the map plain', !s.panel && !s.coloured, JSON.stringify(s));
   await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 }); await settle(page, 3000); s = await state();
   ok('opened: the tick kept, the map coloured', s.panel && s.ticked === 1 && s.coloured, JSON.stringify(s));
+  console.log('-- a ratio dataset: its legend\'s middle');
+  await page.click('#m2-info .m2-ov-add'); await settle(page, 300);
+  await page.setInputFiles('#m2-info .m2-ov-file', path.join(here, 'overlay', 'test-data', 'inos', 'artificial-5-knockout-ratio-pvalue.csv'));
+  await page.waitForSelector('#m2-info .m2-ov-set[data-file="artificial-5-knockout-ratio-pvalue.csv"]', { timeout: 30000 }); await settle(page, 1500);
+  await page.click('#m2-info .m2-ov-set[data-file="artificial-5-knockout-ratio-pvalue.csv"] .m2-ov-more'); await settle(page, 600);
+  var ends = await page.$$eval('#m2-info .m2-ov-set[data-file="artificial-5-knockout-ratio-pvalue.csv"] .m2-ov-ends span', function (l) { return l.map(function (x) { return x.textContent; }); });
+  ok('ratios: the middle of the colours is 1 (' + ends.join(' ') + ')', ends.length === 3 && ends[1] === '1' && Number(ends[0]) > 0 && Number(ends[0]) < 1);
+  await page.click('#m2-info .m2-ov-set[data-file="artificial-5-knockout-ratio-pvalue.csv"] .m2-ov-remove'); await settle(page, 800);
   await page.click('#m2-info .m2-ov-more').catch(function () {}); await settle(page, 300); await page.click('#m2-info .m2-ov-remove').catch(function () {}); await settle(page, 800);
   ok('no page errors', !errs.length, errs.slice(0, 2).join(' | '));
   console.log(bad ? bad + ' WRONG' : 'all ok');

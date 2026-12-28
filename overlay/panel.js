@@ -731,7 +731,7 @@
     lg.colours.forEach(function (c) { var sp = el('span'); sp.style.background = c; sw.appendChild(sp); });
     box.appendChild(sw);
     var ends = el('div', 'm2-ov-ends'), minus = function (v) { return v == null ? '' : String(v).replace(/^-/, '\u2212'); };
-    [minus(lg.ends[0]), lg.colours.length === 13 ? '0' : '', minus(lg.ends[1]) + (lg.beyond ? ' \u25B2' : '')].forEach(function (v) { ends.appendChild(el('span', null, v)); });
+    [minus(lg.ends[0]), lg.colours.length === 13 ? (Number(lg.ends[0]) > 0 ? '1' : '0') : '', minus(lg.ends[1]) + (lg.beyond ? ' \u25B2' : '')].forEach(function (v) { ends.appendChild(el('span', null, v)); });   // the middle: 1 for ratios (both ends above 0), else 0
     box.appendChild(ends);
   }
   function strip(box, o) {   // the legend, under the list while the (i) is open: the colours once per scale with their
@@ -787,7 +787,7 @@
     '.m2-ov-types { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 6px; } .m2-ov-type { border: 1px solid #c8c8c8; border-radius: 3px; background: none; color: inherit; font: inherit; font-size: 11px; padding: 1px 6px; cursor: pointer; } .m2-ov-type.m2-ov-on { border-color: #1a73e8; color: #1a73e8; }' +
     '.m2-ov-sig { margin: 0 0 6px; font-size: 11px; }' +
     '.m2-ov-others { margin: 10px 0 0; font-size: 12px; } .m2-ov-others summary { cursor: pointer; } .m2-ov-other { display: flex; gap: 6px; justify-content: space-between; margin: 3px 0; } .m2-ov-other span { min-width: 0; overflow-wrap: anywhere; }' +
-    '.m2-ov-addhere { text-decoration: underline; flex: none; } .m2-ov-scoperow { margin: 4px 0 0; }' +
+    '.m2-ov-addhere { text-decoration: underline; flex: none; } .m2-ov-details .m2-ov-scoperow { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; white-space: nowrap; } .m2-ov-scoperow select { flex: 1; min-width: 0; }' +
     '.m2-ov-scalerow { margin: 8px 0 0; font-size: 12px; } .m2-ov-methodline { margin: 4px 0 0; font-size: 11px; opacity: .75; user-select: text; }' +
     '.m2-ov-strip { margin: 10px 0 0; padding-top: 6px; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-bands { margin: 4px 0 0; font-size: 11px; }' +
     '.m2-ov-faded { font-size: 11px; margin: 4px 0; }' +
