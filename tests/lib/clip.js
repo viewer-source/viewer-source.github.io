@@ -7,7 +7,9 @@
 //   await clip.cutPaste(page, '#m2-list .m2-map[data-key~="x"]', 'Outer/Mid');
 var settle = require('./settle.js');   // waits for the page's pending work, the fixed time its limit
 async function pick(page, label) {   // the open menu's item whose name is label (or starts with label + ' ', e.g. Cut 3 maps)
+  if (/^Download ./.test(label) && !/^Download( \d+ maps)?$/.test(label) && await dlOpen(page)) label = '\u0000' + label;   // a download: in the Download submenu, found by its whole name
   var hit = await page.evaluateHandle(function (n) {
+    if (n[0] === '\u0000') { n = n.slice(1); var subs = document.querySelectorAll('.m2-cx[role="menu"]'); return Array.prototype.filter.call(subs[subs.length - 1].querySelectorAll('button[data-full]'), function (x) { var f = x.dataset.full; return f === n || f.indexOf(n + ' ') === 0 || f.replace(/^Download \d+ maps /, 'Download ') === n; })[0] || null; }
     var bs = document.querySelectorAll('.m2-cx[role="menu"]'), box = bs[0];
     if (!box) return null;
     return Array.prototype.filter.call(box.querySelectorAll('button'), function (x) {
@@ -19,6 +21,14 @@ async function pick(page, label) {   // the open menu's item whose name is label
   if (!el) { await page.keyboard.press('Escape'); return false; }
   if (await el.isDisabled()) { await page.keyboard.press('Escape'); return 'off'; }
   await el.click(); return true;
+}
+// the open menu's Download submenu opened (the menus fold two or more downloads into it); false where the menu has none
+async function dlOpen(page) {
+  var b = await page.evaluateHandle(function () { var box = document.querySelectorAll('.m2-cx[role="menu"]')[0]; return box ? Array.prototype.filter.call(box.querySelectorAll('button[aria-haspopup]'), function (x) { return /^Download( \d+ maps)?$/.test(x.firstChild && x.firstChild.textContent.trim()); })[0] || null : null; });
+  var el = b.asElement(); if (!el) return false;
+  if (await el.isDisabled()) return false;
+  await el.hover(); await el.click(); await page.waitForTimeout(250);
+  return true;
 }
 function headSel(g) { return '#m2-list .m2-group:not(.m2-link-group)[data-group=' + JSON.stringify(g) + ']'; }
 async function openTo(page, g) {   // every group above g opened, so g's heading shows
@@ -57,4 +67,4 @@ async function cutPaste(page, from, to, wait) {
   if (c !== true) return c;
   return paste(page, to, wait);
 }
-module.exports = { cutPaste: cutPaste, cut: cut, paste: paste, pick: pick, headSel: headSel, openTo: openTo, menuOn: pasteAt };   // menuOn(page, g): the menu of g's heading, or of the empty space ('')
+module.exports = { dlOpen: dlOpen, cutPaste: cutPaste, cut: cut, paste: paste, pick: pick, headSel: headSel, openTo: openTo, menuOn: pasteAt };   // menuOn(page, g): the menu of g's heading, or of the empty space ('')

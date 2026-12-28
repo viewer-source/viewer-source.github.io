@@ -2679,12 +2679,9 @@ page, so its styles keep the base they were made on).
   var MENU_SAME = [
     [/^Switch to (view|edit) mode$/, 'Switch to view or edit mode'],
     [/^(Full screen with tools|Exit full screen)$/, 'Full screen with tools'],
-    [/^Download (PNG|SVG)$/, ''],
-    [/^Download (annotation table|references) \(CSV\)$/, ''],   // before Download <its format>
-    [/^Download (\d+ maps )?as MINERVA zip$/, 'Download as MINERVA zip'],
-    [/^Download (\d+ maps )?as COMBINE archive$/, 'Download as COMBINE archive'],
+    [/^Download (dataset|file)$/, ''],   // an overlay's own, not a map's download
+    [/^Download( |$)|^Making the /, 'Download'],   // the Download submenu (dlFold, dlSub), or a download left alone in its place
     [/^(Set|Replace) image…$/, 'Set or replace image'],
-    [/^Download /, 'Download <its format>'],
     [/^Turn (process|logic gate)$/, 'Turn process or logic gate'],
     [/^Make main (reactant|product)$/, 'Make main reactant or product'],
     [/^Make line (curved|straight)$/, 'Make line curved or straight'],
@@ -2707,7 +2704,7 @@ page, so its styles keep the base they were made on).
     [/^Unit of information ct:/, 'Unit of information ct:mRNA or ct:gene']
   ];
   var MENU_MODE = ['Switch to view or edit mode', 'Full screen with tools'];
-  var MENU_FILES = ['Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download as COMBINE archive', 'Download annotation table (CSV)', 'Download references (CSV)', 'Copy image as PNG', 'Copy image as SVG', '|', 'Open in Newt', 'Open in MINERVA', '|', "Back to the website's version"];
+  var MENU_FILES = ['Download', 'Copy image as PNG', 'Copy image as SVG', '|', 'Open in Newt', 'Open in MINERVA', '|', "Back to the website's version"];
   var MENU_PAGE = MENU_MODE.concat('|', MENU_FILES);
   var MENU_MAPTOOLS = ['Snap map to grid', 'Repack all complexes', 'Show grid', 'Snap to grid', 'Add text', 'Add background image…', 'Replace with SBGN glyphs', 'Standard sizes', 'Annotate'];
   var MENU_EDITPAGE = MENU_MODE.concat('|', MENU_MAPTOOLS, '|', MENU_FILES, '|', 'Add circle (experimental)', '|', 'Remove all bend points');
@@ -2737,9 +2734,9 @@ page, so its styles keep the base they were made on).
     { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', '|'].concat(MENU_EDITPAGE) },
     { id: 'overlay-dataset', head: 'Overlays', name: 'A dataset', items: ['Rename dataset', 'Download dataset', '|', 'Remove dataset'] },
     { id: 'overlay-section', head: 'Overlays', name: 'A file of several datasets', items: ['Rename', 'Download file', '|', 'Remove file'] },
-    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Cut', 'Copy', 'Paste', 'Make a copy', 'Set as top level', "Back to the website's version", 'Move to website', 'Move to GitHub', '|', 'New folder', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download as COMBINE archive', 'Download annotation table (CSV)', 'Download references (CSV)', 'Copy link', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
-    { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Cut', 'Copy', 'Paste', 'Move to website', 'Move to GitHub', '|', 'New folder', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|', 'Delete map'] },
-    { id: 'list-group', head: 'Map list', name: 'A folder\'s heading', items: ['Rename folder', 'New folder inside', 'Cut', 'Paste', 'Make a copy', 'Move out of this folder', 'Move to website', 'Move to GitHub', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|'].concat(MENU_LISTNEW, '|', 'Copy link', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete folder') },
+    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Cut', 'Copy', 'Paste', 'Make a copy', 'Set as top level', "Back to the website's version", 'Move to website', 'Move to GitHub', '|', 'New folder', '|', 'Download', 'Copy link', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
+    { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Cut', 'Copy', 'Paste', 'Move to website', 'Move to GitHub', '|', 'New folder', '|', 'Download', '|', 'Delete map'] },
+    { id: 'list-group', head: 'Map list', name: 'A folder\'s heading', items: ['Rename folder', 'New folder inside', 'Cut', 'Paste', 'Make a copy', 'Move out of this folder', 'Move to website', 'Move to GitHub', '|', 'Download', '|'].concat(MENU_LISTNEW, '|', 'Copy link', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete folder') },
     { id: 'list-empty', head: 'Map list', name: 'Empty list space', items: ['Paste', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW) },
     { id: 'list-deleted-map', head: 'Map list', name: 'A map in Deleted', items: ['Restore', '|', 'Delete forever'] },
     { id: 'list-deleted-head', head: 'Map list', name: 'Deleted\'s heading', items: ['Delete all forever'] }
@@ -3134,8 +3131,26 @@ page, so its styles keep the base they were made on).
     if (!items.length) { if (inBin) e.preventDefault(); return; }   // an empty Deleted: no menu, not the browser's either
     e.preventDefault();
     var lid = inBin ? (row ? 'list-deleted-map' : 'list-deleted-head') : row ? (picked.length > 1 && picked.indexOf(row.dataset.id) >= 0 ? 'list-several' : 'list-map') : e.target.closest('.m2-group') ? 'list-group' : 'list-empty';   // which of the list's menus, for the reader's order (menuArrange)
-    listMenu(e.clientX, e.clientY, items, lid);
+    listMenu(e.clientX, e.clientY, items.length ? dlFold(items) : items, lid);
   });
+  // a run of two or more downloads in a menu, folded into one item Download (Download N maps for a selection) whose
+  // formats open beside it, as File > Download in Google Docs: one row in the menu, the formats named without the word
+  // (SBGN-ML, PNG, MINERVA zip); each keeps its whole name in data-full for the menus' tests. A single download stays as it is
+  function dlShort(t) { var s = String(t).replace(/^Download (\d+ maps )?(as )?/, ''); return s === t ? t : s.charAt(0).toUpperCase() + s.slice(1); }
+  function isDl(it) { return !!it && typeof it[0] === 'string' && !it[4] && !it[3] && !it[5] && (/^Download /.test(it[0]) || /^Making the /.test(it[0])); }
+  function dlFold(items) {
+    var out = [], i = 0;
+    while (i < items.length) {
+      var j = i; while (j < items.length && isDl(items[j])) j++;
+      if (j - i >= 2) {
+        var run = items.slice(i, j), n = null;
+        run.forEach(function (d) { n = n || /^Download (\d+ maps) /.exec(d[0]); });   // the count from any of them: a zip being made names none
+        out.push([n ? 'Download ' + n[1] : 'Download', null, run.every(function (d) { return !!d[2]; }), null, run.map(function (d) { var q = [dlShort(d[0]), d[1], d[2]]; q.full = d[0]; return q; })]);
+        i = j;
+      } else out.push(items[i++]);
+    }
+    return out;
+  }
   // [name, action, greyed, key shown beside it, submenu] or null for a line. An item with a submenu (a list of groups
   // with groups inside them) shows an arrow; its list opens beside it on hovering, the right arrow key or a click on the
   // arrow, and closes with the left arrow key; an item with its own action as well (a group) is chosen by a click on it
@@ -3165,6 +3180,8 @@ page, so its styles keep the base they were made on).
       list.forEach(function (it) {
         if (!it) return into.appendChild(el('div', 'm2-sep'));
         var b = el('button', null, it[0]); b.type = 'button'; b.disabled = !!it[2] && !it[4] && !it[5];   // it[5]: why it is greyed, on hover (a disabled button gets no hover in every browser)
+        if (it.full) b.dataset.full = it.full;   // a download in the Download submenu: its whole name (dlFold)
+        if (it[4] && it[4][0] && it[4][0].full) b.dataset.dl = it[4].map(function (d) { return d.full; }).join('\n');   // the Download item: its formats' whole names, one a line, read without opening it
         if (it[5]) b.title = it[5];
         if (it[3]) b.dataset.key = it[3];   // shown by the menu's style beside the name, as the map menu's Delete key
         var host = b;
@@ -6963,8 +6980,9 @@ page, so its styles keep the base they were made on).
       });
       return best;
     }
+    function itemButton(text) { var b = el('button', null, text); b.type = 'button'; return b; }   // a menu's item, the map menu's and its Download list's
     function item(box, text, act, icon) {
-      var b = el('button', null, text); b.type = 'button';
+      var b = itemButton(text);
       if (icon) b.insertAdjacentHTML('beforeend', icon);
       if (act.sub) {
         var w = el('div', 'm2-cx-sub'); w.appendChild(b);
@@ -6985,6 +7003,36 @@ page, so its styles keep the base they were made on).
         subT = setTimeout(function () { subT = 0; if (sub && sub.isConnected && sub.m2close) sub.m2close(); }, 300);
       });
       box.appendChild(b); return b;
+    }
+    // the Download submenu's list (dlFold): each format by its short name, its whole name in data-full; up and down walk
+    // it, Enter chooses, Escape or the left arrow close it back on its item, as Change identity's list
+    function dlSub(list) {
+      var act = function (r, done) {
+        var box = el('div', 'm2-cx'); box.setAttribute('role', 'menu'); box.setAttribute('aria-label', 'Download');
+        list.forEach(function (d) {
+          var b = itemButton(dlShort(d[0])); b.dataset.full = d[0]; b.disabled = !!d[2];
+          b.addEventListener('click', function (e) { e.stopPropagation(); var rr = b.getBoundingClientRect(); done(); d[1](rr); });
+          box.appendChild(b);
+        });
+        document.body.appendChild(box);
+        var k = pz(), w = box.offsetWidth * k, h = box.offsetHeight * k;
+        var x = r.mright - 2 + w <= winW() - 4 ? r.mright - 2 : r.mleft + 2 - w >= 4 ? r.mleft + 2 - w : winW() - 4 - w;
+        box.style.left = Math.max(4, x) / k + 'px'; box.style.top = Math.max(4, Math.min(r.top - 5, winH() - 4 - h)) / k + 'px';
+        var keys = function (e) {
+          if (!box.isConnected) { document.removeEventListener('keydown', keys, true); return; }
+          if (e.key === 'Escape' || e.key === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); box.m2close(); if (r.by && r.by.isConnected) r.by.focus(); return; }
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+          e.preventDefault(); e.stopImmediatePropagation();
+          var bs = Array.prototype.slice.call(box.querySelectorAll('button:not(:disabled)')), i = bs.indexOf(document.activeElement), dd = e.key === 'ArrowDown' ? 1 : -1;
+          if (bs.length) bs[i < 0 ? (dd > 0 ? 0 : bs.length - 1) : (i + dd + bs.length) % bs.length].focus();
+        };
+        document.addEventListener('keydown', keys, true);
+        box.m2close = function () { document.removeEventListener('keydown', keys, true); box.remove(); if (r.shut) r.shut(); };
+        box.m2first = function () { var f = box.querySelector('button:not(:disabled)'); if (f) f.focus(); };
+        return box;
+      };
+      act.sub = true;
+      return act;
     }
     function link(box, text, href, download) {
       var a = el('a', null, text); a.href = href;
@@ -7260,7 +7308,9 @@ page, so its styles keep the base they were made on).
       // holds no New document
       gap();
       var sh = shown(m);   // a reader's own map: its drawing (sh.svg), as Download SVG takes it
-      mapDownloads(m).forEach(function (d) { item(box, d[0], d[1]).disabled = !!d[2]; });
+      var dls = mapDownloads(m);
+      if (dls.length > 1) { var dlIt = item(box, 'Download', dlSub(dls)); dlIt.dataset.dl = dls.map(function (d) { return d[0]; }).join('\n'); }   // one row, its formats beside it (dlFold); data-dl as the list's
+      else dls.forEach(function (d) { item(box, d[0], d[1]).disabled = !!d[2]; });
       if (!m.imageError) item(box, 'Copy image as PNG', function (r) { copyPicture(m, url, r, sh); });
       if (!m.imageError && (svgOf(m, url) || sh && sh.svg)) item(box, 'Copy image as SVG', function (r) { copySvg(m, url, r, sh); });
       gap();

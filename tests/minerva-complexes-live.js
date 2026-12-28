@@ -37,7 +37,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     await mark();
     await page.click('#m2-list .m2-map[data-key~="' + id + '"]', { button: 'right' }); await settle(page, 400);
     var dl = page.waitForEvent('download', { timeout: 120000 }).catch(function () { return null; });
-    await page.click('.m2-cx button:text-is("Download as MINERVA zip")');
+    await require('./lib/menu-read.js').click(page, 'Download as MINERVA zip');
     var d = await dl, f = d ? path.join(tmp, d.suggestedFilename()) : null; if (d) await d.saveAs(f);
     await settle(page, 1500); await hear();
     return { file: f, said: said.join(' | ') };

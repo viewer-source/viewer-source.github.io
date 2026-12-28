@@ -17,17 +17,19 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   var row = '#m2-list .m2-map[data-key~="test-colour-test"]';
   await page.waitForSelector(row, { state: 'visible', timeout: 30000 });
-  var menu = async function () { await page.click(row, { button: 'right' }); await page.waitForSelector('.m2-cx', { timeout: 5000 }); return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return [x.textContent, x.disabled]; }); }); };
+  // the menu's items as [name, greyed], the Download submenu opened (its m2open) and read by its formats' whole names
+  var menu = async function () { await page.click(row, { button: 'right' }); await page.waitForSelector('.m2-cx', { timeout: 5000 }); return page.evaluate(function () { var h = document.querySelector('.m2-cx button[data-dl]'); if (h && h.m2open) h.m2open(); return Array.prototype.map.call(document.querySelectorAll('.m2-cx button'), function (x) { return [x.dataset.full || x.textContent, x.disabled]; }); }); };
   var it0 = await menu();
   ok('1. the item there, open', it0.some(function (x) { return x[0] === 'Download as MINERVA zip' && !x[1]; }), JSON.stringify(it0));
   var dl = page.waitForEvent('download', { timeout: 120000 }).catch(function () { return null; });
   // the click and a second right-click in the same moment, before the zip (fast for one small map) is done
   var it1 = await page.evaluate(function (row) {
-    var go = Array.prototype.filter.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent === 'Download as MINERVA zip'; })[0];
+    var go = Array.prototype.filter.call(document.querySelectorAll('.m2-cx button'), function (x) { return (x.dataset.full || x.textContent) === 'Download as MINERVA zip'; })[0];
     go.click();
     var r = document.querySelector(row), bx = r.getBoundingClientRect();
     r.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: bx.left + 10, clientY: bx.top + 5 }));
-    return Array.prototype.map.call(document.querySelectorAll('.m2-cx button'), function (x) { return [x.textContent, x.disabled]; });
+    var h = document.querySelector('.m2-cx button[data-dl]'); if (h && h.m2open) h.m2open();
+    return Array.prototype.map.call(document.querySelectorAll('.m2-cx button'), function (x) { return [x.dataset.full || x.textContent, x.disabled]; });
   }, row);
   ok('2. while the zip is made: greyed, saying so', it1.some(function (x) { return x[0] === 'Making the MINERVA zip...' && x[1]; }) && !it1.some(function (x) { return x[0] === 'Download as MINERVA zip'; }), JSON.stringify(it1));
   await page.keyboard.press('Escape');

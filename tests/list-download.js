@@ -43,7 +43,7 @@ function viewerHunks() {
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
-  var menu = function () { return page.$$eval('.m2-cx > button, .m2-cx > a, .m2-cx > .m2-sep, .m2-cx > .m2-cx-sub > button', function (l) { return l.map(function (x) { return x.classList.contains('m2-sep') ? '|' : x.textContent; }); }); };
+  var menuRead = require('./lib/menu-read.js'), menu = function () { return menuRead.items(page); };   // the Download submenu read as its formats' whole names
   // a map not shown: a CellDesigner one
   var row = '#m2-list .m2-map[data-stem$="-celldesigner"]:not(.m2-on):not(.m2-binned) >> nth=0';
   if (!(await page.$(row))) row = '#m2-list .m2-map:not(.m2-on):not(.m2-binned) >> nth=0';
@@ -56,7 +56,7 @@ function viewerHunks() {
   for (var i = 0; i < dl.length; i++) {
     if (i) { await page.click(row, { button: 'right' }); await settle(page, 300); }
     var w = page.waitForEvent('download', { timeout: 20000 }).catch(function () { return null; });
-    await page.click('.m2-cx button:text-is("' + dl[i] + '")');
+    await menuRead.click(page, dl[i]);
     var d = await w, p = d && await d.path().catch(function () { return null; }), size = p ? fs.statSync(p).size : 0;
     got.push(d ? d.suggestedFilename() + ' ' + size : 'none');
     ok('2. ' + dl[i] + ' gives a file', !!d && size > 500, d ? d.suggestedFilename() + ', ' + size + ' bytes' : 'no download');
@@ -85,7 +85,7 @@ function viewerHunks() {
   if (dlIcon && !(await page.$('#m2-dlwin a:visible'))) { await page.click('.m2-ri[data-win="dl"]'); await settle(page, 300); }
   if (!dlIcon) { await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=1'); await settle(page, 500); await page.click('#m2-list .m2-map.m2-on .m2-more'); await settle(page, 300); }   // the shown map alone selected again (4 left two)
   var w5 = page.waitForEvent('download', { timeout: 20000 }).catch(function () { return null; });
-  await page.click(dlIcon ? '#m2-dlwin a:text-is("PNG")' : '.m2-cx button:text-is("Download PNG")');
+  if (dlIcon) await page.click('#m2-dlwin a:text-is("PNG")'); else await menuRead.click(page, 'Download PNG');
   var d5 = await w5, p5 = d5 && await d5.path().catch(function () { return null; });
   ok('5. ' + (dlIcon ? 'the window\'s' : 'the shown map\'s ···') + ' PNG gives a PNG', !!p5 && fs.readFileSync(p5).slice(1, 4).toString() === 'PNG', d5 ? d5.suggestedFilename() : 'no download');
   // 6. a draft: glycolysis GraphML edited (every node one step right), then another map shown
@@ -100,7 +100,7 @@ function viewerHunks() {
   await page.click('#m2-list .m2-map:not(.m2-binned):not([data-key~="test-glycolysis-graphml"]) >> nth=0'); await settle(page, 2000);
   await page.click('#m2-list .m2-map[data-key~="test-glycolysis-graphml"]', { button: 'right' }); await settle(page, 300);
   var w6 = page.waitForEvent('download', { timeout: 20000 }).catch(function () { return null; });
-  await page.click('.m2-cx button:text-is("Download GraphML")').catch(function () {});
+  await menuRead.click(page, 'Download GraphML').catch(function () {});
   var d6 = await w6, p6 = d6 && await d6.path().catch(function () { return null; }), t6 = p6 ? fs.readFileSync(p6, 'utf8') : '';
   ok('6. the edited map\'s draft downloaded from the list', !!t6 && !!site6 && t6 !== site6 && /<graphml/.test(t6), (d6 ? d6.suggestedFilename() : 'no download') + ', ' + t6.length + ' vs ' + site6.length);
   ok('no script errors', !errs.length, errs.join(' | '));

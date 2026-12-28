@@ -188,20 +188,20 @@ function viewerHunks() {
   // Here only after Reset all menus offers nothing
   await page.click('.m2-me-foot button:text-is("Reset all menus")'); await settle(page, 300);
   ok('3. Reset all menus: no Here only left', !(await page.$('.m2-me-say button')));
-  // a move next to a line stays in its group in the other menus: Download PNG moved to the top of the page's items
+  // a move next to a line stays in its group in the other menus: Download (the submenu of downloads) moved to the top of the page's items
   await page.click('.m2-me-pickmenu[data-id="edit-empty"]'); await settle(page, 200);   // Map, edit mode: Empty map space
   var name = await page.textContent('.m2-me-main .m2-me-name');
   var o = await page.$$eval('.m2-me-main .m2-me-row, .m2-me-main .m2-me-line', function (l) { return l.map(function (r) { return r.dataset.k; }); });
   var to = o.indexOf('Switch to view or edit mode');
-  src = await (await page.$('.m2-me-main .m2-me-row:text-is("Download PNG")')).boundingBox(); dst = await (await page.$('.m2-me-main .m2-me-row:text-is("Switch to view or edit mode")')).boundingBox();
+  src = await (await page.$('.m2-me-main .m2-me-row:text-is("Download")')).boundingBox(); dst = await (await page.$('.m2-me-main .m2-me-row:text-is("Switch to view or edit mode")')).boundingBox();
   await page.mouse.move(src.x + 40, src.y + src.height / 2); await page.mouse.down();
   for (st = 1; st <= 10; st++) await page.mouse.move(src.x + 40, src.y + src.height / 2 + (dst.y + 3 - src.y - src.height / 2) * st / 10);
   await page.mouse.up(); await settle(page, 300);
   var orders = await page.evaluate(function () { return JSON.parse(localStorage.getItem('atlas-menus') || '{}'); });
   var cmp = orders['edit-compartment'] || [], view = orders['view-empty'] || [], lst = orders['list-map'];
-  ok('3. ' + name + ': Download PNG first of the page\'s items', (orders['edit-empty'] || [])[to] === 'Download PNG', (orders['edit-empty'] || []).join(' / '));
-  ok('3. inside a compartment too, under the line, not among the map\'s tools', cmp[cmp.indexOf('Download PNG') - 1] === '|' && cmp[cmp.indexOf('Download PNG') + 1] === 'Switch to view or edit mode', cmp.join(' / '));
-  ok('3. view mode\'s empty map space: first', view[0] === 'Download PNG', view.join(' / '));
+  ok('3. ' + name + ': Download first of the page\'s items', (orders['edit-empty'] || [])[to] === 'Download', (orders['edit-empty'] || []).join(' / '));
+  ok('3. inside a compartment too, under the line, not among the map\'s tools', cmp[cmp.indexOf('Download') - 1] === '|' && cmp[cmp.indexOf('Download') + 1] === 'Switch to view or edit mode', cmp.join(' / '));
+  ok('3. view mode\'s empty map space: first', view[0] === 'Download', view.join(' / '));
   ok('3. the list\'s menus left alone', !lst, String(lst));
   await page.click('.m2-me-foot button:text-is("Reset all menus")'); await settle(page, 300);
   // keys do not reach the page behind the window

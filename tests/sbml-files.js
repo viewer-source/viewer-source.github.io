@@ -120,7 +120,7 @@ var fmtTag = function (p) { return p.evaluate(function () { var r = document.que
       await B.p.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(B.p, 800);
       var row = await B.p.$('#m2-list .m2-map:has-text("' + name.replace(/\.[^.]+$/, '') + '")');
       if (row) { await row.click({ button: 'right' }); await settle(B.p, 600); }
-      var items = await B.p.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent.trim(); }); }).catch(function () { return []; });
+      var items = await require('./lib/menu-read.js').items(B.p, '.m2-cx button').catch(function () { return []; });
       ok('B. Move to website on its right-click, its file downloaded as SBML', row && items.length && items.indexOf('Move to website') >= 0 && items.indexOf('Download SBML') >= 0, items.join('|'));
     }
     await B.ctx.close();

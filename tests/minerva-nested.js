@@ -54,7 +54,7 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
   var download = async function (sel) {   // right-click sel, Download as MINERVA zip: the names in the zip
     await page.click(sel, { button: 'right' }); await wait(400);
     var dl = page.waitForEvent('download', { timeout: 60000 }).catch(function () { return null; });
-    await page.click('.m2-cx button:text-is("Download as MINERVA zip")');
+    await require('./lib/menu-read.js').click(page, 'Download as MINERVA zip');
     var d = await dl; if (!d) return [];
     var f = path.join(tmp, d.suggestedFilename()); await d.saveAs(f);
     var all = names(f), arc = ['manifest.xml', '.minervaignore'];   // a pack is a COMBINE archive too: its manifest, which .minervaignore hides from MINERVA

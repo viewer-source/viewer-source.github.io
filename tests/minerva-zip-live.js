@@ -181,9 +181,9 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
   var gAD = (await groups()).filter(function (g) { return /^AD_UC_comparison/.test(g); })[0];
   await page.evaluate(function () { return new Promise(function (res) { setTimeout(res, 61000); }); });   // the records read a minute ago read again
   await page.click('#m2-list .m2-group[data-group="' + gAD + '"]', { button: 'right' }); await idle(page, 400);
-  var it5 = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); });
+  var it5 = await require('./lib/menu-read.js').items(page, '.m2-cx button');
   var dl5 = page.waitForEvent('download', { timeout: 120000 }).catch(function () { return null; });
-  if (it5.indexOf('Download as MINERVA zip') >= 0) await page.click('.m2-cx button:text-is("Download as MINERVA zip")'); else await page.keyboard.press('Escape');
+  if (it5.indexOf('Download as MINERVA zip') >= 0) await require('./lib/menu-read.js').click(page, 'Download as MINERVA zip'); else await page.keyboard.press('Escape');
   var d5 = await dl5, z5 = d5 && path.join(require('os').tmpdir(), 'mzl5-' + Date.now() + '.zip'); if (d5) await d5.saveAs(z5);
   var n5 = z5 ? cp.spawnSync('python3', ['-I', '-c', 'import sys,zipfile; print("|".join(zipfile.ZipFile(sys.argv[1]).namelist()))', z5], { encoding: 'utf8' }).stdout.trim().split('|') : [];
   if (z5) fs.rmSync(z5, { force: true });

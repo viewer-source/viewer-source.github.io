@@ -34,7 +34,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     await el.scrollIntoViewIfNeeded(); await wait(150);
     var r = await el.boundingBox();
     await page.mouse.click(r.x + Math.min(40, r.width / 2), r.y + r.height / 2, { button: 'right' }); await wait(300);
-    return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); });
+    return require('./lib/menu-read.js').items(page, '.m2-cx button');
   };
   var pick = async function (name) { await page.click('.m2-cx button:has-text("' + name + '")'); await wait(300); };
   var offItem = function (items) { return items.filter(function (t) { return /offline/.test(t); }); };
@@ -104,7 +104,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   var all = size(list.filter(function (m) { return !m.mine; }));
   var lr = await page.$eval('#m2-list', function (l) { var r = l.getBoundingClientRect(); return [r.left + 40, r.bottom + 30]; });
   await page.keyboard.press('Escape'); await page.mouse.click(lr[0], lr[1], { button: 'right' }); await wait(300);
-  it = offItem(await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }));
+  it = offItem(await require('./lib/menu-read.js').items(page, '.m2-cx button'));
   ok('D the list (' + (all / 1048576).toFixed(0) + ' MB): Keep for offline (<size>)', all > 10 * 1048576 ? /^Keep for offline \(/.test(it[0] || '') : !it.length, it.join(' | '));
   await page.keyboard.press('Escape');
   ok('no script errors', !errs.length, errs.join(' | '));

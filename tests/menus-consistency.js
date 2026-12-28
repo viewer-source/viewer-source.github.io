@@ -42,7 +42,7 @@ function pageHunks() {   // [old, new] pieces of the page's include changed sinc
     });
     return page;
   };
-  var menu = function (page) { return page.$$eval('.m2-cx:not(.m2-me-card) button', function (l) { return l.map(function (x) { return x.textContent.trim(); }); }).catch(function () { return []; }); };
+  var menu = function (page) { return require('./lib/menu-read.js').items(page, '.m2-cx:not(.m2-me-card) button').catch(function () { return []; }); };   // the Download submenu by its formats' whole names
   var rclick = async function (page, x, y) { if (await page.$('.m2-cx')) { await page.keyboard.press('Escape'); await settle(page, 100); } await page.mouse.click(x, y, { button: 'right' }); await settle(page, 400); return menu(page); };
   var rclickEl = async function (page, sel) { var e = await page.$(sel); if (!e) return null; await e.scrollIntoViewIfNeeded(); var r = await e.boundingBox(); return rclick(page, r.x + Math.min(30, r.width / 2), r.y + r.height / 2); };
   var zip = function (m) { return (m || []).some(function (t) { return /MINERVA zip/.test(t); }); };

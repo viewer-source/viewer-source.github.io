@@ -85,7 +85,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       if (!(await page.$(sel))) return 'no row ' + sel;
       await page.click(sel, { button: 'right' }); await settle(page, 300);
       var btn = await page.$('.m2-cx button:text-is("' + item + '")');
-      if (!btn) { var have = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); await page.keyboard.press('Escape'); return 'no item (' + have.join(' / ') + ')'; }
+      if (!btn) { var have = await require('./lib/menu-read.js').items(page, '.m2-cx button'); await page.keyboard.press('Escape'); return 'no item (' + have.join(' / ') + ')'; }
       await btn.click(); await settle(page, 400); return '';
     };
     T.status = function () { return M.status(page); };

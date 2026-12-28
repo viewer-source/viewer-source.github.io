@@ -66,12 +66,12 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
   var marks = function () { return page.$$eval('#m2-list .m2-map .m2-top', function (l) { return l.map(function (x) { var m = x.closest('.m2-map'); return m.dataset.group + '/' + m.querySelector('.m2-name').textContent + ':' + x.textContent; }); }); };
   var settle = async function (until, ms) { var s = Date.now(); while (Date.now() - s < (ms || 120000)) { if (await until()) return true; await idle(page, 1000); } return false; };
   var row = function (g, name) { return '#m2-list .m2-map[data-group="' + g + '"]:has(.m2-name:text-is("' + name + '"))'; };
-  var menuItems = function () { return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); };
+  var menuItems = function () { return require('./lib/menu-read.js').items(page, '.m2-cx button'); };
   var download = async function (sel, item, opts) {   // right-click sel, choose item: the file downloaded, or null
     await page.click(sel, Object.assign({ button: 'right' }, opts || {})); await idle(page, 400);
     var items = await menuItems(), dl = page.waitForEvent('download', { timeout: 120000 }).catch(function () { return null; });
     if (items.indexOf(item) < 0) { await page.keyboard.press('Escape'); return { file: null, items: items }; }
-    await page.click('.m2-cx button:text-is("' + item + '")');
+    await require('./lib/menu-read.js').click(page, item);
     var d = await dl; if (!d) return { file: null, items: items };
     var f = path.join(tmp, d.suggestedFilename()); await d.saveAs(f); return { file: f, name: d.suggestedFilename(), items: items };
   };
