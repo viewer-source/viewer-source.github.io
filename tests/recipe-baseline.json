@@ -2,7 +2,7 @@
  "_": "counts of tests/recipe.js (the interface recipe): controls with no class of a kind, per file and kind; looks written as numbers, per file. They may only fall; lowered with node tests/recipe.js --write in the commit that moves a place onto its class.",
  "unclassed": {
   "_includes/atlas-app.html": {
-   "button": 41,
+   "button": 37,
    "text field": 5
   },
   "editor/src/cdcreate.js": {

@@ -1116,8 +1116,6 @@ page, so its styles keep the base they were made on).
     min-height: 34px; padding: 4px 6px 4px 14px; background: var(--m2-soft); border-bottom: 1px solid var(--m2-frame); color: var(--m2-text-soft); font-size: 13px; line-height: 18px; }
   #m2-keepbar[hidden] { display: none; }
   #m2-keepbar .m2-kb-do { display: flex; flex-wrap: wrap; gap: 6px; }
-  #m2-keepbar button:where(:not([class*="m2-ui-"])) { font: inherit; color: var(--m2-button); background: var(--m2-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius); padding: 2px 10px; cursor: pointer; }
-  #m2-keepbar button:where(:not([class*="m2-ui-"])):hover { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }   /* the page's text buttons */
   #m2-keepbar button[hidden] { display: none; }
   #m2-keepbar .m2-kb-x { margin-left: auto; padding: 0 8px; align-self: center; }   /* the close kind (recipe.css) */
   .m2-kb-on .m2-ctrl { top: calc(var(--m2-kb-h, 36px) + 8px); }
@@ -1409,7 +1407,7 @@ page, so its styles keep the base they were made on).
 <svg id="m2-edit-layer" aria-hidden="true"></svg>
 <div id="m2-area" aria-hidden="true"></div>
 <svg id="m2-pin" viewBox="0 0 24 32" aria-hidden="true"><path d="M12 31C12 31 2 18.5 2 11.5a10 10 0 0 1 20 0C22 18.5 12 31 12 31z" style="fill: var(--m2-accent)"/><circle cx="12" cy="11.5" r="3.6" fill="#fff"/></svg>
-<div id="m2-keepbar" role="status" hidden><span class="m2-kb-say"></span><span class="m2-kb-do"><button type="button" data-k="folder">Choose a folder</button><button type="button" data-k="dl">Download</button><button type="button" data-k="back">Back to the website's version</button><button type="button" data-k="off">Don't show again</button></span><button type="button" class="m2-kb-x m2-ui-close" data-k="x" title="Close for this visit" aria-label="Close for this visit"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div>
+<div id="m2-keepbar" role="status" hidden><span class="m2-kb-say"></span><span class="m2-kb-do"><button type="button" class="m2-ui-text" data-k="folder">Choose a folder</button><button type="button" class="m2-ui-text" data-k="dl">Download</button><button type="button" class="m2-ui-text" data-k="back">Back to the website's version</button><button type="button" class="m2-ui-text" data-k="off">Don't show again</button></span><button type="button" class="m2-kb-x m2-ui-close" data-k="x" title="Close for this visit" aria-label="Close for this visit"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div>
 <div class="m2-ctrl">
 <span id="m2-zoom"></span>
 <button type="button" id="m2-out" title="Zoom out (−)">&minus;</button>
