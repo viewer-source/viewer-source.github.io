@@ -558,6 +558,9 @@
   var keyOpen = false;
   var PLUS = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   var INFO = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.15" fill="currentColor"/></svg>';
+  // open and closed: the thin grey chevrons of the list's folders (atlas-app .m2-gx), never a filled black triangle
+  var CHEV_OPEN = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="var(--m2-cross)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var CHEV_SHUT = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="var(--m2-cross)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var UP = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 16V4M6.5 9.5 12 4l5.5 5.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var MENU = { 'as given': 'As given (\u22121 to 1)', 'linear to max': 'Fit to the largest value',
     'linear to p95': 'Fit to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares', 'log': 'Log scale' };
@@ -641,10 +644,10 @@
   function section(nodes, s, f, o0, full) {
     var idx = live(f), n = idx.length, on = idx.filter(function (i) { return isTicked(s, f, i); }).length;
     var shut = store.shut.indexOf(f.id) >= 0, g = el('div', 'm2-ov-group'), top = el('div', 'm2-ov-line m2-ov-ghead');
-    var chev = el('button', 'm2-ui-sign m2-ov-more m2-ov-gmore', shut ? '\u25B8' : '\u25BE'), lab = el('label'), nm = el('span', 'm2-ov-name m2-ov-gname');
+    var chev = el('button', 'm2-ui-sign m2-ov-more m2-ov-gmore'), lab = el('label'), nm = el('span', 'm2-ov-name m2-ov-gname');
     g.setAttribute('data-file', f.name); g.setAttribute('data-sets', String(n));
     if (s.lit === f.id) g.classList.add('m2-ov-lit');
-    chev.type = 'button'; chev.setAttribute('aria-expanded', String(!shut));
+    chev.innerHTML = shut ? CHEV_SHUT : CHEV_OPEN; chev.type = 'button'; chev.setAttribute('aria-expanded', String(!shut));
     chev.title = shut ? 'Show its datasets' : 'Hide its datasets'; chev.setAttribute('aria-label', (shut ? 'Show the datasets of ' : 'Hide the datasets of ') + f.name);
     chev.addEventListener('click', function () {
       store.shut = store.shut.filter(function (id) { return id !== f.id; });
@@ -703,7 +706,8 @@
     lab.appendChild(tick); lab.appendChild(nm);
     top.appendChild(lab);
     if (x) { var n = el('span', 'm2-ov-n', x.match.matched + ' of ' + t.rows.length); n.title = 'Rows found on this map'; top.appendChild(n); }
-    var isOpen = s.opens.some(function (t) { return t[0] === f.id && t[1] === i; }), more = el('button', 'm2-ui-sign m2-ov-more', isOpen ? '\u25BE' : '\u25B8');
+    var isOpen = s.opens.some(function (t) { return t[0] === f.id && t[1] === i; }), more = el('button', 'm2-ui-sign m2-ov-more');
+    more.innerHTML = isOpen ? CHEV_OPEN : CHEV_SHUT;
     more.type = 'button'; more.setAttribute('aria-expanded', String(isOpen)); more.title = isOpen ? 'Close the details' : 'Details';
     more.setAttribute('aria-label', (isOpen ? 'Close the details of ' : 'Details of ') + shown(f, i));
     more.addEventListener('click', function () {   // each card opens and closes on its own; the open ones kept as the ticks are
