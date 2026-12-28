@@ -593,7 +593,7 @@
     nm.appendChild(el('span', 'm2-ov-title', f.name)); nm.title = f.name;
     lab.appendChild(tick); lab.appendChild(nm);
     top.appendChild(lab);
-    var c = el('span', 'm2-ov-n', n + ' datasets'); c.title = on + ' of its ' + n + ' datasets ticked';   // the rows' "4 of 4" is rows found, so the section says its count alone top.appendChild(c);
+    var c = el('span', 'm2-ov-n', n + ' datasets'); c.title = on + ' of its ' + n + ' datasets ticked'; top.appendChild(c);   // the rows' "4 of 4" is rows found, so the section says its count alone
     top.appendChild(chev);   // at the right, as a row's \u25B8
     g.appendChild(top);
     if (!shut) {
