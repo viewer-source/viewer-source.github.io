@@ -23,9 +23,10 @@
   function DP(opt) { return (opt && opt.DOMParser) || root.DOMParser; }
   // a CellDesigner text parsed (cdrender.parse: the notes' XHTML titles renamed first), as it is where a page's cdrender is older
   function parsed(t, opt) { return cdr.parse ? cdr.parse(t, DP(opt)) : new (DP(opt))().parseFromString(t, 'application/xml'); }
-  // a reaction's id: one with a metaid and no id (SBML requires one) is read by its metaid, as the converter reads it;
-  // rxOpen finds its start tag in the text by either
-  function rxid(rx) { return get(rx, 'id') || get(rx, 'metaid'); }
+  // a reaction's key: its id, one with a metaid and no id (SBML requires one) by its metaid, as the converter reads it, and
+  // a second reaction of the same id by '~2' after it (cdrender.rxKey); rxOpen finds its start tag in the text by either,
+  // Text.at the n-th of that id
+  function rxid(rx) { return cdr.rxKey ? cdr.rxKey(rx) : get(rx, 'id') || get(rx, 'metaid'); }
   // the box the editor edits: an ion's circle's own square (cdrender ionBox), so its handles sit on the circle; place()
   // writes the file's box back from it (ionBack); every other kind its box
   function shown(A) { return A[0] === 'ION' ? cdr.ionBox(A[1]) : A[1]; }
@@ -41,7 +42,7 @@
   // ACSN's global master, may keep a complex's alias as a plain speciesAlias)
   function spKind(T, d, i) { var k = d.alias.get(i)[0] === 'COMPLEX' ? 'complexSpeciesAlias' : 'speciesAlias', o = k === 'speciesAlias' ? 'complexSpeciesAlias' : 'speciesAlias'; return T.at(k, i) == null && T.at(o, i) != null ? o : k; }
   function aliasOpen(kind, id) { return '<celldesigner:' + kind + '\\s[^>]*?\\bid="' + reEscape(id) + '"'; }   // an alias's opening tag, its id anywhere among the attributes
-  function rxOpen(rid) { return '<reaction [^>]*\\b(?:meta)?id="' + reEscape(rid) + '"'; }
+  function rxOpen(rid) { return '<reaction [^>]*\\b(?:meta)?id="' + reEscape(String(rid).replace(/~\d+$/, '')) + '"'; }   // a key's '~n' left out: Text.at gives where the n-th starts
 
   function drawing(t, opt) { return new cdr.Drawing(opt && opt.doc ? opt.doc : t, { DOMParser: DP(opt) }); }
   function num(v) { return repr(round(F(v), 6)); }
@@ -434,7 +435,7 @@
   // one reading of the file, not one per reaction. A reaction is found by its id or its metaid, as rxOpen
   Text.prototype.at = function (kind, id) {
     if (!this.ix) {
-      var ix = this.ix = new Map(), re = /<(reaction|species) [^>]*>/g, m, metas = [];
+      var ix = this.ix = new Map(), re = /<(reaction|species) [^>]*>/g, m, metas = [], seen = {};
       var keep = function (k, v) { if (!ix.has(k)) ix.set(k, v); };
       // a reaction by its id first, by its metaid only where no reaction has that id: a file merged from several maps
       // (ACSN's masters) may give one reaction metaid="re266" id="re210" and another id="re266"
@@ -442,6 +443,8 @@
         var a = /\sid="([^"]*)"/.exec(m[0]), b = m[1] === 'reaction' ? /\smetaid="([^"]*)"/.exec(m[0]) : null;
         if (a) keep(m[1] + ' ' + a[1], m.index);
         if (b) metas.push([m[1] + ' ' + b[1], m.index]);
+        var base = m[1] === 'reaction' ? (a || b) : null;   // the second reaction of one id (or metaid where it has none) by '~2', as rxid keys it
+        if (base) { var k = has(seen, base[1]) ? ++seen[base[1]] : (seen[base[1]] = 1); if (k > 1) keep('reaction ' + base[1] + '~' + k, m.index); }
       }
       metas.forEach(function (q) { keep(q[0], q[1]); });
       // the aliases, as aliasOpen() finds them: their id anywhere among the attributes (Newt writes compartment= or

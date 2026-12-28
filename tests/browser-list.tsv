@@ -34,6 +34,7 @@ cd-colours-default.js	8	-
 cd-comp-name.js	9	-	
 cd-compatible-file.js	10	-	--data={data}
 cd-curve-live.js	1	-	
+cd-dup-ids-live.js	7	-	
 cd-fit-live.js	2	-	
 cd-hold-live.js	3	-	
 cd-line-own.js	4	-	

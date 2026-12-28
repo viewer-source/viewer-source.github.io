@@ -129,6 +129,25 @@
     return el.hasAttribute(a) ? el.getAttribute(a) : (dflt === undefined ? null : dflt);
   }
   var xml = { NS: NS, find: find, findall: findall, text: text, findtext: findtext, get: get, kids: kids };
+  // a reaction's key in the drawing and the editor: its id (its metaid where it has none); where an earlier reaction of the
+  // file carries the same, '~2', '~3' ... after it, by the file's order (a file may give two reactions one id, which
+  // SBML forbids: VMH's nucleus map). '~' is in no SBML id or XML ID, so a key never meets an id; cd_edit (rxOpen,
+  // Text.at) and cd_make (rspan) find the n-th reaction of that id by it, so each is written back to its own element
+  var RXKEY = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function rxKey(rx) {
+    var base = get(rx, 'id') || get(rx, 'metaid'), up = rx.parentNode, m = up && RXKEY ? RXKEY.get(up) : null;
+    if (!up || !RXKEY) return base;
+    if (!m || !m.has(rx)) {   // every reaction of the list keyed once, in one pass
+      m = new Map(); RXKEY.set(up, m);
+      var n = {};
+      for (var c = up.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType !== 1 || c.localName !== 'reaction') continue;
+        var b = get(c, 'id') || get(c, 'metaid'), k = Object.prototype.hasOwnProperty.call(n, b) ? ++n[b] : (n[b] = 1);
+        m.set(c, k > 1 ? b + '~' + k : b);
+      }
+    }
+    return m.has(rx) ? m.get(rx) : base;
+  }
 
   // ---- the converter's helpers (cd_layout, celldesigner) ----
   var SQUARE = { 2: [0, -1], 3: [0, 1], 4: [-1, -1], 5: [1, -1], 6: [-1, 1], 7: [1, 1] };
@@ -712,9 +731,9 @@
   D.reactions = function () {
     var self = this;
     findall(this.model, 's:listOfReactions/s:reaction').forEach(function (rx) {
-      self.cur = (get(rx, 'id') || get(rx, 'metaid'));
+      self.cur = rxKey(rx);
       try { self.reaction(rx); }
-      catch (e) { self.log((get(rx, 'id') || get(rx, 'metaid')) + ': ' + e.message); }
+      catch (e) { self.log(self.cur + ': ' + e.message); }
     });
   };
   var REDUCED_HEAD = { PHYSICAL_STIMULATION: 'stimulation-reduced', REDUCED_PHYSICAL_STIMULATION: 'stimulation-reduced', NEGATIVE_INFLUENCE: 'inhibition',
@@ -1043,7 +1062,7 @@
   function elements(src, opt) {
     var d = new Drawing(src, Object.assign({}, opt || {}, { groups: true })), cas = {}, rxs = {};
     findall(d.ext, 'cd:listOfCompartmentAliases/cd:compartmentAlias').forEach(function (a) { if (find(a, 'cd:bounds')) cas[get(a, 'id')] = a; });
-    findall(d.model, 's:listOfReactions/s:reaction').forEach(function (r) { rxs[get(r, 'id') || get(r, 'metaid')] = r; });
+    findall(d.model, 's:listOfReactions/s:reaction').forEach(function (r) { rxs[rxKey(r)] = r; });
     return { one: function (id) {
       d.out = []; d.halo = []; d.lines = []; d.hitReactions = new Map(); d.cur = null;
       var rid = String(id).split('|')[0];
@@ -1071,7 +1090,7 @@
   }
   function stamp(svg) { return svg.indexOf('<svg data-drawn="') >= 0 ? svg : svg.replace('<svg ', '<svg data-drawn="' + version() + '" '); }
   function drawnBy(svg) { var m = / data-drawn="([^"]*)"/.exec(String(svg || '').slice(0, 400)); return m ? m[1] : null; }
-  var api = { version: version, parse: parse, stamp: stamp, drawnBy: drawnBy, render: render, renderHits: renderHits, elements: elements, one: one, Drawing: Drawing, py: py, xml: xml, FT_KEY: FT_KEY, SQUARE: SQUARE, ANCHOR: ANCHOR, fromFrame: fromFrame, toFrame: toFrame,
+  var api = { version: version, rxKey: rxKey, parse: parse, stamp: stamp, drawnBy: drawnBy, render: render, renderHits: renderHits, elements: elements, one: one, Drawing: Drawing, py: py, xml: xml, FT_KEY: FT_KEY, SQUARE: SQUARE, ANCHOR: ANCHOR, fromFrame: fromFrame, toFrame: toFrame,
     editPoints: editPoints, unit: unit, onBorder: onBorder, width: width, target: target, plainName: plainName, NAME: NAME, SUB: SUB, SUP: SUP, GATE: GATE, SYMBOL: SYMBOL, ROLE: ROLE, anchorAt: anchorAt, portClass: portClass, kindOf: kindOf, ionBox: ionBox, PROTEIN_TYPES: PROTEIN_TYPES, frontBox: frontBox, compartmentShape: compartmentShape, nameLeft: nameLeft, NAME_PLACES: NAME_PLACES, namePoint: namePoint, namePlaceOf: namePlaceOf };   // GATE: the editor's palette checks its signs against it   // NAME: cd_make.js writes names
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.cdrender = api;
 

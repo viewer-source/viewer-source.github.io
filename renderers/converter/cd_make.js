@@ -179,13 +179,20 @@
     return out;
   }
   function centre(A) { return [A.box[0] + A.box[2] / 2, A.box[1] + A.box[3] / 2]; }
-  // a reaction by its id, else by the metaid of one with no id (SBML requires an id; read so as cd_edit's rxid reads it)
+  // a reaction by its id, else by the metaid of one with no id (SBML requires an id; read so as cd_edit's rxid reads it);
+  // a key 'id~n' (cdrender.rxKey: the n-th reaction of a file that gives several one id) by where cd_edit's Text.at finds
+  // the n-th; null where there is none
+  function rid0(rid) { return String(rid).replace(/~\d+$/, ''); }   // the id a key stands for, as the file writes it
+  function rfind(t, rid) {
+    if (rid0(rid) !== String(rid)) { var T = new ed.Text(t), p = T.at('reaction', rid); return p === undefined ? null : T.span('<reaction(?=\\s)', p); }
+    return spanAt(t, 'reaction', rid, '<reaction(?=\\s)[^>]*\\sid="' + q(rid) + '"') || span(t, '<reaction(?=\\s)(?![^>]*\\sid=")[^>]*\\smetaid="' + q(rid) + '"');
+  }
   function rspan(t, rid) {
-    var s = spanAt(t, 'reaction', rid, '<reaction(?=\\s)[^>]*\\sid="' + q(rid) + '"') || span(t, '<reaction(?=\\s)(?![^>]*\\sid=")[^>]*\\smetaid="' + q(rid) + '"');
+    var s = rfind(t, rid);
     if (!s) fail('No reaction ' + rid + ' on the map.');
     return s;
   }
-  function isReaction(t, id) { return !!spanAt(t, 'reaction', id, '<reaction(?=\\s)[^>]*\\sid="' + q(id) + '"'); }
+  function isReaction(t, id) { return rid0(id) !== String(id) ? !!rfind(t, id) : !!spanAt(t, 'reaction', id, '<reaction(?=\\s)[^>]*\\sid="' + q(id) + '"'); }
   function isGate(m) { return /^BOOLEAN_LOGIC_GATE_/.test(at(m.tag, 'type')); }
   function parts(t, rid) {   // a reaction's participants as its text has them, each { sp, tag }
     var rs = rspan(t, rid), x = span(t, '<celldesigner:extension[\\s>]', rs[0], rs[1]) || span(t, '<annotation[\\s>]', rs[0], rs[1]);   // CellDesigner 4.0's layout: the annotation itself
@@ -661,12 +668,12 @@
     return t;
   }
   function catalyze(t, sid, rid) {
-    var S = species(t, sid), item = '<celldesigner:catalyzed reaction="' + rid + '"/>';
+    var S = species(t, sid), item = '<celldesigner:catalyzed reaction="' + rid0(rid) + '"/>';
     if (S.inc || t.slice(S.sp[0], S.sp[1]).indexOf(item) >= 0) return t;   // an included species has no such list
     return add(t, CD + 'listOfCatalyzedReactions', item, S.sp[0], S.sp[1], after(t, '</celldesigner:speciesIdentity>', S.sp[0]));
   }
   function uncatalyze(t, sid, rid) {
-    var S = species(t, sid), item = '<celldesigner:catalyzed reaction="' + rid + '"/>', i = t.indexOf(item, S.sp[0]);
+    var S = species(t, sid), item = '<celldesigner:catalyzed reaction="' + rid0(rid) + '"/>', i = t.indexOf(item, S.sp[0]);
     return i >= 0 && i < S.sp[1] ? drop(t, [i, i + item.length], [CD + 'listOfCatalyzedReactions']) : t;
   }
   function modifier(t, rid, id, type, spot) {   // spot: its place at the square, 2 to 7 (cdrender SQUARE; none: the side facing it)
@@ -767,7 +774,8 @@
   }
   function dropReaction(t, rid) {
     t = drop(t, rspan(t, rid), ['listOfReactions']);
-    var item = '<celldesigner:catalyzed reaction="' + rid + '"/>', i;
+    var item = '<celldesigner:catalyzed reaction="' + rid0(rid) + '"/>', i;
+    if (rid0(rid) !== String(rid) || isReaction(t, rid0(rid))) return t;   // another reaction of the same id left: the list names it still
     while ((i = t.indexOf(item)) >= 0) t = drop(t, [i, i + item.length], [CD + 'listOfCatalyzedReactions']);
     return t;
   }
@@ -914,7 +922,13 @@
     });
     // only the reactions whose text names a removed alias
     var named = new RegExp('["\',>](?:' + Array.from(S).map(q).join('|') + ')["\',<]'), rids = [], i = 0, o;
-    while ((o = t.indexOf('<reaction ', i)) >= 0) { var e = t.indexOf('</reaction>', o); if (named.test(t.slice(o, e))) rids.push(at(head(t, [o]), 'id') || at(head(t, [o]), 'metaid')); i = e; }
+    var seen = {}, keyed = false;   // each by its key (cdrender.rxKey), a second reaction of one id by 'id~2'
+    while ((o = t.indexOf('<reaction ', i)) >= 0) {
+      var e = t.indexOf('</reaction>', o), b = at(head(t, [o]), 'id') || at(head(t, [o]), 'metaid'), k = seen[b] = (seen[b] || 0) + 1;
+      if (named.test(t.slice(o, e))) { rids.push(k > 1 ? b + '~' + k : b); keyed = keyed || k > 1; }
+      i = e;
+    }
+    if (keyed) rids.reverse();   // the last first, so a reaction taken out leaves the keys of those before it as they were
     rids.forEach(function (rid) {
       var R = parts(t, rid), al = function (p) { return at(p.tag, 'alias'); };
       if (R.type === 'BOOLEAN_LOGIC_GATE' && !R.bp.map(al).some(S.has, S)) {
@@ -2153,7 +2167,7 @@
   var BRANCHED = ['HETERODIMER_ASSOCIATION', 'DISSOCIATION', 'TRUNCATION'];
   function keptArms(t, t0) {
     var o = { DOMParser: DP }, D0 = new cdr.Drawing(t0, o), D1 = new cdr.Drawing(t, o), E = [];
-    var rxs = function (D) { var m = {}; X.findall(D.model, 's:listOfReactions/s:reaction').forEach(function (rx) { m[X.get(rx, 'id') || X.get(rx, 'metaid')] = rx; }); return m; };
+    var rxs = function (D) { var m = {}; X.findall(D.model, 's:listOfReactions/s:reaction').forEach(function (rx) { m[cdr.rxKey ? cdr.rxKey(rx) : X.get(rx, 'id') || X.get(rx, 'metaid')] = rx; }); return m; };
     var R0 = rxs(D0), R1 = rxs(D1), near = function (a, b) { return Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9; };
     var ends = function (x) { return X.findall(x, 'cd:baseReactants/cd:baseReactant').concat(X.findall(x, 'cd:baseProducts/cd:baseProduct')); };
     Object.keys(R1).forEach(function (rid) {
@@ -2174,7 +2188,7 @@
         at += n[k];
       });
       if (!moved) return;
-      var r = span(t, '<reaction(?=\\s)[^>]*\\sid="' + q(rid) + '"');
+      var r = rid0(rid) !== rid ? rfind(t, rid) : span(t, '<reaction(?=\\s)[^>]*\\sid="' + q(rid) + '"');
       var s1 = r && span(t, '<celldesigner:editPoints\\s[^>]*num0=', r[0], r[1]);
       if (s1) { var c = t.indexOf('>', s1[0]) + 1, d = t.indexOf('<', c); E.push([c, d, toks.join(' ')]); }
     });
