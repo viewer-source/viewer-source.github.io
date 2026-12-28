@@ -83,16 +83,21 @@ function viewerHunks() {
       });
     }, [name, !!drawn]);
   };
-  var narrow = async function () {   // at the default panel width: the Overlays button last, the one the row drops; Full screen shown before it
+  var narrow = async function () {   // at the default panel width: Maps, Search, Edit, About, Overlays, then Settings after a gap; Full screen, last, the one the row drops
     var r = await page.evaluate(function () {
       var rail = document.getElementById('m2-rail'), rr = rail.getBoundingClientRect();
       var seen = function (b) { var q = b && b.getBoundingClientRect(); return !!(b && b.offsetParent && q.width && q.right <= rr.right + 1 && q.bottom <= rr.bottom + 1); };
       var all = Array.prototype.map.call(rail.querySelectorAll('.m2-ri'), function (b) { return b.dataset.win; });
       return { order: all.join(','), row: document.querySelector('.m2').classList.contains('m2-icon-row'),
-        full: seen(rail.querySelector('.m2-ri[data-win="full"]')), plug: seen(rail.querySelector('.m2-ri[data-win="plug"]')) };
+        full: seen(rail.querySelector('.m2-ri[data-win="full"]')), plug: seen(rail.querySelector('.m2-ri[data-win="plug"]')),
+        gap: (function () { var s = rail.querySelector('.m2-ri[data-win="set"]'), p = rail.querySelector('.m2-ri[data-win="plug"]');
+          return s && p ? Math.round(s.getBoundingClientRect().left - p.getBoundingClientRect().right) : null; })(),
+        step: (function () { var a = rail.querySelector('.m2-ri[data-win="list"]'), q = rail.querySelector('.m2-ri[data-win="search"]');
+          return Math.round(q.getBoundingClientRect().left - a.getBoundingClientRect().right); })() };
     });
-    ok('the Overlays button the last button, after Full screen (' + r.order + ')', /,full,plug$/.test(r.order));
-    ok('the row at the default width: Full screen shown, the Overlays button the one dropped', r.row && r.full && !r.plug, JSON.stringify(r));
+    ok('Overlays before Settings and Full screen (' + r.order + ')', /,text,info,plug,set,full$/.test(r.order));
+    ok('the row at the default width: Overlays shown, Full screen the one dropped', r.row && r.plug && !r.full, JSON.stringify(r));
+    ok('a wider gap before Settings than between the others (' + r.gap + ' px against ' + r.step + ')', r.gap > r.step + 4, JSON.stringify(r));
   };
   var wide = async function (url) {   // the panel widened (as by its separator), so the row holds every tab and the Overlays button can be clicked
     await page.evaluate(function () { localStorage.setItem('atlas-list-width:' + location.pathname, '440'); });
@@ -108,7 +113,7 @@ function viewerHunks() {
         colour: p && getComputedStyle(p).color, search: s && getComputedStyle(s).color, fill: f && getComputedStyle(f).stroke,
         theme: document.documentElement.getAttribute('data-theme') || 'white' };
     });
-    ok(theme + ': the Overlays button in the rail, last (' + r.order + ')', /^list,search,edit,dl,ext,.*,full,plug$/.test(r.order) && r.title === 'Overlays' && r.shown);
+    ok(theme + ': the Overlays button in the rail, before Settings (' + r.order + ')', /^list,search,edit,dl,ext,info,plug,set,full$/.test(r.order) && r.title === 'Overlays' && r.shown);
     ok(theme + ': its sign drawn in the neighbours\' colour (' + r.colour + ', theme ' + r.theme + ')', (theme === 'dark') === (r.theme === 'dark-flat') && r.colour === r.search && r.fill === r.colour, JSON.stringify(r));
     await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
     await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 });
@@ -126,10 +131,11 @@ function viewerHunks() {
       return i.classList.contains('m2-plug') && getComputedStyle(i).fontSize === '12px' && getComputedStyle(i.querySelector('h3')).fontSize === '13px';
     }));
     await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
-    ok(theme + ': a second click keeps it (tests/right-panel-switch.js)', await page.evaluate(function () {
+    ok(theme + ': a second click closes it', await page.evaluate(function () {
       var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
-      return !!document.querySelector('#m2-info .m2-ov-head') && b.classList.contains('m2-plug-on');
+      return !document.querySelector('#m2-info .m2-ov-head') && !b.classList.contains('m2-plug-on');
     }));
+    await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
     await page.click('#m2-info .m2-info-close'); await settle(page, 300);
     ok(theme + ': its cross closes it', await page.evaluate(function () {
       var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
