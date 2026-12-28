@@ -106,7 +106,7 @@ function viewerHunks() {
   var sr = await page.$eval('#m2-info .m2-ov-scalerow', function (r) { var l = document.querySelector('#m2-info .m2-ov-list'), sel = r.querySelector('select');
     var a = r.getBoundingClientRect(), b = sel.getBoundingClientRect(); return { above: !!l && !!(r.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING), oneRow: Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 3 && a.height < 40 }; });
   ok('Scale above the list, its label and menu on one row (' + JSON.stringify(sr) + ')', sr.above && sr.oneRow);
-  ok('its three entries, no (automatic) mark (' + (opts[0] || {}).o + ')', opts[0] && opts[0].o === 'Untransformed (\u22121 to 1) | Linear, normalised to the maximum absolute value | Log, normalised to the maximum absolute value' && opts[0].v === 'linear to max');
+  ok('its three entries, no (automatic) mark (' + (opts[0] || {}).o + ')', opts[0] && opts[0].o === 'Untransformed (\u22121 to 1) | Linear, normalised to the maximum absolute value | Log, normalised to max |value|' && opts[0].v === 'linear to max');
   var ml = async function () {   // the method lines, in the legend behind the (i) at the heading
     if (!(await page.$('#m2-info .m2-ov-strip'))) { await page.click('#m2-info .m2-ov-key'); await settle(page, 300); }
     return page.$$eval('#m2-info .m2-ov-methodline', function (l) { return l.map(function (x) { return x.textContent; }); });

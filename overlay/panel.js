@@ -601,8 +601,8 @@
   var CHEV_OPEN = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="var(--m2-cross)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var CHEV_SHUT = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="var(--m2-cross)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var UP = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 16V4M6.5 9.5 12 4l5.5 5.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var MENU = { 'as given': 'Untransformed (\u22121 to 1)', 'linear to max': 'Linear, normalised to the maximum absolute value',
-    'linear to p95': 'Fit to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares', 'log': 'Log, normalised to the maximum absolute value' };
+  var MENU = { 'as given': 'Untransformed (\u22121 to 1)', 'linear to max': 'Linear, normalised to max |value|',
+    'linear to p95': 'Fit to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares', 'log': 'Log, normalised to max |value|' };
   var SCALE = C.METHODS;
   var TYPES = { 'log ratio': 'log ratios', 'ratio': 'ratios, log2 taken', 'level': 'levels' };
   var TYPE_MENU = { 'log ratio': 'changes around 0', 'ratio': 'ratios around 1', 'level': 'amounts' };
