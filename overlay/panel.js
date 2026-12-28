@@ -44,7 +44,7 @@
   // while there is no data)
   var maps = {}, key = '', env = null, ver = 0;
   var KEY = 'atlas-overlays:' + location.pathname, DB = 'atlas-overlays';
-  function S(k) { k = k == null ? key : k; return maps[k] || (maps[k] = { files: [], ticked: [], say: '', next: 1, line: null, adding: null, lit: null }); }
+  function S(k) { k = k == null ? key : k; return maps[k] || (maps[k] = { files: [], ticked: [], say: '', next: 1, opens: [], adding: null, lit: null }); }
   function fileOf(s, id) { return s.files.filter(function (f) { return f.id === id; })[0] || null; }
   var db = null;
   function idb(mode, f) {
@@ -69,7 +69,7 @@
     try { if (ks.length) localStorage.setItem(KEY, JSON.stringify(ks)); else localStorage.removeItem(KEY); } catch (e) {}
     var at = function (t) { return [s.files.indexOf(fileOf(s, t[0])), t[1]]; };
     var rec = { files: s.files.map(function (f) { return { name: f.name, src: f.src, names: f.names, methods: f.methods || {}, types: f.types || {} }; }),
-      ticked: s.ticked.map(at), line: s.line && fileOf(s, s.line[0]) ? at(s.line) : null, method: s.method || null };
+      ticked: s.ticked.map(at), opens: s.opens.filter(function (t) { return fileOf(s, t[0]); }).map(at), method: s.method || null };
     return idb('readwrite', function (o) { return s.files.length ? o.put(rec, id) : o['delete'](id); }).catch(function () {
       s.say = 'The data could not be kept in this browser: it stays until the page closes'; again();
     });
@@ -116,7 +116,7 @@
           s.files.push(g);
         });
         s.ticked = (rec.ticked || []).filter(function (t) { return ids[t[0]] != null; }).map(function (t) { return [ids[t[0]], t[1]]; }).slice(0, 4);
-        s.line = rec.line && ids[rec.line[0]] != null ? [ids[rec.line[0]], rec.line[1]] : null;
+        s.opens = (rec.opens || (rec.line ? [rec.line] : [])).filter(function (t) { return ids[t[0]] != null; }).map(function (t) { return [ids[t[0]], t[1]]; });   // an older record's one open card read as the list
         s.method = rec.method || null;
         ver++;
         return k === key && on();
@@ -429,7 +429,7 @@
     var s = S();
     s.files = s.files.filter(function (x) { return x !== f; });
     s.ticked = s.ticked.filter(function (t) { return t[0] !== f.id; });
-    if (s.line && s.line[0] === f.id) s.line = null;
+    s.opens = s.opens.filter(function (t) { return t[0] !== f.id; });
     if (!s.files.length) s.adding = null;   // no data left: the area open again
     ver++; save(key); redraw();
   }
@@ -540,14 +540,18 @@
     });
     nm.appendChild(el('span', 'm2-ov-title', shown(f, i)));
     nm.title = f.name + (shown(f, i) === f.name ? '' : ': ' + ds.title);
-    nm.appendChild(el('span', 'm2-ov-method', lg && !x.scale.stats.n ? 'no value is significant' : methodWords(m, lg)));
+    if (lg && !x.scale.stats.n) nm.appendChild(el('span', 'm2-ov-method', 'no value is significant'));   // the scale itself is said by the menu Scale
     lab.appendChild(tick); lab.appendChild(nm);
     top.appendChild(lab);
     if (x) { var n = el('span', 'm2-ov-n', x.match.matched + ' of ' + t.rows.length); n.title = 'Rows found on this map'; top.appendChild(n); }
-    var isOpen = !!(s.line && s.line[0] === f.id && s.line[1] === i), more = el('button', 'm2-ov-more', isOpen ? '\u25BE' : '\u25B8');
+    var isOpen = s.opens.some(function (t) { return t[0] === f.id && t[1] === i; }), more = el('button', 'm2-ov-more', isOpen ? '\u25BE' : '\u25B8');
     more.type = 'button'; more.setAttribute('aria-expanded', String(isOpen)); more.title = isOpen ? 'Close the details' : 'Details';
     more.setAttribute('aria-label', (isOpen ? 'Close the details of ' : 'Details of ') + shown(f, i));
-    more.addEventListener('click', function () { s.line = isOpen ? null : [f.id, i]; save(key); again(); });
+    more.addEventListener('click', function () {   // each card opens and closes on its own; the open ones kept as the ticks are
+      s.opens = s.opens.filter(function (t) { return !(t[0] === f.id && t[1] === i); });
+      if (!isOpen) s.opens.push([f.id, i]);
+      save(key); again();
+    });
     top.appendChild(more);
     row.appendChild(top);
     if (isOpen) row.appendChild(details(nodes, s, f, i, m, x, mo));
@@ -562,19 +566,22 @@
     sel.addEventListener('change', function () { s.method = sel.value; ver++; save(key); redraw(); });
     lab.appendChild(sel); box.appendChild(lab);
   }
-  function details(nodes, s, f, i, m, x, mo) {   // the legend and its distribution, the value type, significance, the file, the rows not on the map, remove
-    var t = f.table, d = el('div', 'm2-ov-details'), lg = x ? x.legend : null;
+  // a card's details: its distribution with the end numbers, the rows not on this map, Remove; the rest (the counts in
+  // words, the values on this map, the value type, significance, the file, its names column) behind the card's (i)
+  function details(nodes, s, f, i, m, x, mo) {
+    var t = f.table, d = el('div', 'm2-ov-details'), lg = x ? x.legend : null, info = el('div', 'm2-ov-info');
+    f.info = f.info || {};
     if (lg) {
       var fl = dist(d, lg, x, f, i, mo);
-      swatches(d, lg); d.appendChild(fl);
+      swatches(d, lg); info.appendChild(fl);
       var ul = el('ul', 'm2-ov-lines');
       lg.lines.slice(2).filter(function (l) { return l !== 'faded: not in the data' && l.indexOf('bands, left to right: ') !== 0 && l.indexOf('spread: ') !== 0 && !/^(blue: down|white to red)/.test(l); }).forEach(function (l) { ul.appendChild(el('li', null, l)); });
-      if (ul.children.length) d.appendChild(ul);
-      var ty = el('p', 'm2-ov-auto'), ch = el('button', 'm2-ov-change', 'change');
+      if (ul.children.length) info.appendChild(ul);
+      var ty = el('p', 'm2-ov-auto'), ch = el('button', 'm2-ui-quiet m2-ov-change', 'change');
       ty.appendChild(document.createTextNode(TYPE_SAYS[x.type] + ' Not right? '));
       ch.type = 'button'; ch.setAttribute('aria-expanded', String(!!f.typing));
       ch.addEventListener('click', function () { f.typing = !f.typing; again(); });
-      ty.appendChild(ch); d.appendChild(ty);
+      ty.appendChild(ch); info.appendChild(ty);
       if (f.typing) {
         var tm = el('div', 'm2-ov-types');
         Object.keys(TYPE_MENU).forEach(function (k) {
@@ -582,37 +589,45 @@
           b.addEventListener('click', function () { f.types = f.types || {}; f.types[i] = k; f.typing = false; ver++; save(key); redraw(); });
           tm.appendChild(b);
         });
-        d.appendChild(tm);
+        info.appendChild(tm);
       }
-      if (t.q || t.p) d.appendChild(el('p', 'm2-ov-sig', 'Significance: ' + lg.lines[1].replace(/^significant: /, '') + ' (' + (t.q ? 'q' : 'p') + ' column)'));
+      if (t.q || t.p) info.appendChild(el('p', 'm2-ov-sig', 'Significance: ' + lg.lines[1].replace(/^significant: /, '') + ' (' + (t.q ? 'q' : 'p') + ' column)'));
     }
     var from = el('p', 'm2-ov-from'), fn = el('span', 'm2-ov-fname');
     fn.appendChild(document.createTextNode('From ')); fn.appendChild(el('b', null, f.name));
     fn.appendChild(document.createTextNode(', ' + t.rows.length + ' rows' + (t.q ? ', q values' : t.p ? ', p values' : '')));
-    from.appendChild(fn); d.appendChild(from);
+    from.appendChild(fn); info.appendChild(from);
     if (t.texts.length > 1) {
       var ns = el('select', 'm2-ov-names'), used = f.names != null ? f.names : f.used != null ? f.used : t.names;
       ns.setAttribute('aria-label', 'Names column');
       t.texts.forEach(function (c) { var op = el('option', null, t.titles[c] || ('column ' + (c + 1))); op.value = String(c); if (c === used) op.selected = true; ns.appendChild(op); });
       ns.addEventListener('change', function () { f.names = Number(ns.value); ver++; save(key); redraw(); });
-      var nl = el('label', 'm2-ov-row', 'Names column '); nl.appendChild(ns); d.appendChild(nl);
+      var nl = el('label', 'm2-ov-row', 'Names column '); nl.appendChild(ns); info.appendChild(nl);
     }
+    var acts = el('div', 'm2-ov-acts'), open = !!f.info[i];
     if (x) {
       var mm = x.match, off = t.rows.length - mm.matched;
-      var c = el('button', 'm2-ov-count', off ? off + (off === 1 ? ' row' : ' rows') + ' not on this map' : 'Every row found an element');
+      var c = el('button', 'm2-ui-quiet m2-ov-count', off ? off + (off === 1 ? ' row' : ' rows') + ' not on this map' : 'Every row found an element');
       c.type = 'button'; c.setAttribute('aria-expanded', String(!!f.open[i]));
       c.addEventListener('click', function () { f.open[i] = !f.open[i]; again(); });
-      d.appendChild(c);
-      if (f.open[i]) {
-        var lost = el('ul', 'm2-ov-lost');
-        mm.unmatched.forEach(function (r) { lost.appendChild(el('li', null, (t.rows[r].name || '(no name)') + ': not on this map')); });
-        mm.missing.forEach(function (r) { lost.appendChild(el('li', null, (t.rows[r].name || '(no name)') + ': no value')); });
-        mm.dates.forEach(function (r) { lost.appendChild(el('li', null, t.rows[r].name + ': a date, as spreadsheets turn some gene names into one')); });
-        if (!lost.children.length) lost.appendChild(el('li', null, 'Every row found an element.'));
-        d.appendChild(lost);
-      }
+      acts.appendChild(c);
     }
-    var more = t.sets.length - 1, rm = el('button', 'm2-ov-remove', 'Remove ' + f.name + (more ? ' and its ' + (more === 1 ? 'other dataset' : more + ' other datasets') : ''));
+    var ib = el('button', 'm2-ui-sign m2-ov-cardinfo' + (open ? ' m2-on' : ''));
+    ib.type = 'button'; ib.innerHTML = INFO; ib.setAttribute('aria-expanded', String(open));
+    ib.title = open ? 'Fewer details' : 'More about this dataset'; ib.setAttribute('aria-label', (open ? 'Fewer details of ' : 'More about ') + shown(f, i));
+    ib.addEventListener('click', function () { f.info[i] = !open; again(); });
+    acts.appendChild(ib);
+    d.appendChild(acts);
+    if (x && f.open[i]) {
+      var lost = el('ul', 'm2-ov-lost');
+      mm.unmatched.forEach(function (r) { lost.appendChild(el('li', null, (t.rows[r].name || '(no name)') + ': not on this map')); });
+      mm.missing.forEach(function (r) { lost.appendChild(el('li', null, (t.rows[r].name || '(no name)') + ': no value')); });
+      mm.dates.forEach(function (r) { lost.appendChild(el('li', null, t.rows[r].name + ': a date, as spreadsheets turn some gene names into one')); });
+      if (!lost.children.length) lost.appendChild(el('li', null, 'Every row found an element.'));
+      d.appendChild(lost);
+    }
+    if (open) d.appendChild(info);
+    var more = t.sets.length - 1, rm = el('button', 'm2-ui-quiet m2-ov-remove', 'Remove ' + f.name + (more ? ' and its ' + (more === 1 ? 'other dataset' : more + ' other datasets') : ''));
     rm.type = 'button'; rm.setAttribute('aria-label', 'Remove ' + f.name);
     rm.addEventListener('click', function () { remove(f); });
     d.appendChild(rm);
@@ -719,17 +734,17 @@
     '.m2-ov-h { text-transform: none; }' +
     '.m2-ov-note { margin: 4px 0; }' +
     '.m2-ov-say { color: #b3261e; margin: 4px 0; }' +
-    '.m2-ov-set { margin: 2px -4px; padding: 3px 4px; border-radius: 4px; transition: background .6s; } .m2-ov-lit { background: rgba(26,115,232,.1); }' +
+    '.m2-ov-set { margin: 1px -4px; padding: 2px 4px; border-radius: 4px; transition: background .6s; } .m2-ov-lit { background: rgba(26,115,232,.1); }' +
     '.m2-ov-line { display: flex; align-items: flex-start; gap: 6px; } .m2-ov-line label { flex: 1; min-width: 0; display: flex; gap: 6px; cursor: pointer; } .m2-ov-line input { margin: 2px 0 0; flex: none; }' +
     '.m2-ov-off .m2-ov-line label { opacity: .5; cursor: default; }' +
     '.m2-ov-name { min-width: 0; } .m2-ov-title { display: block; overflow-wrap: anywhere; } .m2-ov-method { display: block; font-size: 11px; opacity: .6; }' +
     '.m2-ov-n { flex: none; font-size: 11px; opacity: .72; margin-top: 1px; white-space: nowrap; }' +
     '.m2-ov-more { flex: none; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; line-height: 1; width: 18px; height: 18px; padding: 0; cursor: pointer; opacity: .7; border-radius: 3px; } .m2-ov-more:hover, .m2-ov-more:focus-visible { opacity: 1; background: rgba(0,0,0,.07); }' +
-    '.m2-ov-details { margin: 6px 0 4px 20px; font-size: 12px; } .m2-ov-details .m2-ov-row { display: block; margin: 0 0 3px; } .m2-ov-scale, .m2-ov-names { font: inherit; font-size: 11px; width: 100%; max-width: 100%; box-sizing: border-box; }' +
+    '.m2-ov-details { margin: 3px 0 2px 20px; font-size: 12px; } .m2-ov-acts { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; } .m2-ov-acts .m2-ov-count { margin: 0; } .m2-ov-cardinfo { width: 20px; height: 20px; margin-left: auto; } .m2-ov-info { margin: 4px 0 0; padding: 4px 0 0; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-details .m2-ov-row { display: block; margin: 0 0 3px; } .m2-ov-scale, .m2-ov-names { font: inherit; font-size: 11px; width: 100%; max-width: 100%; box-sizing: border-box; }' +
     '.m2-ov-auto { margin: 0 0 6px; font-size: 11px; opacity: .6; }' +
     '.m2-ov-from { margin: 6px 0 3px; overflow-wrap: anywhere; } .m2-ov-from b { font-weight: 600; }' +
     '.m2-ov-count, .m2-ov-remove { display: block; margin: 3px 0 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: inherit; text-decoration: underline; cursor: pointer; text-align: left; }' +
-    '.m2-ov-remove { margin-top: 6px; opacity: .8; } .m2-ov-remove:hover { opacity: 1; }' +
+    '.m2-ov-remove { margin-top: 4px; opacity: .8; } .m2-ov-remove:hover { opacity: 1; }' +
     '.m2-ov-lost { margin: 4px 0; padding: 0; list-style: none; font-size: 12px; }' +
     '.m2-ov-swatches { display: flex; height: 12px; margin: 4px 0 2px; } .m2-ov-swatches span { flex: 1; }' +
     '.m2-ov-ends { display: flex; justify-content: space-between; font-size: 11px; }' +

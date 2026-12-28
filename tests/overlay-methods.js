@@ -1,6 +1,6 @@
 // Overlays, the compact panel (notes/overlays-compact-panel.md, book #/viewer/overlays-13): with no data the area to add
 // a file open at once (the upload arrow, one line, the formats; pasting quiet: no link, a paste event on the area adds the cells), Esc and its × close it, + opens it;
-// one line per dataset with its name (the file's when the column is value), its method and its count; a file between
+// one line per dataset with its name (the file's when the column is value) and its count, the scale said by the menu alone; a file between
 // -1 and 1 drawn as given; two ticked on one scale, fitted to the larger; the one menu Scale of the view (As given,
 // Fit to the largest value, Log scale, book #/viewer/overlays-scale-3) redraws the map and its method line, kept over a
 // reload with the open details. Played on the demo's eNOS CellDesigner map with two stand-in files.
@@ -86,14 +86,14 @@ function viewerHunks() {
   ok('a file read: the area closed', !(await page.$('#m2-info .m2-ov-drop')));
   var L = await lines();
   ok('one line, named by its file as its column is value (' + L[0].title + ')', L.length === 1 && L[0].title === 'narrow-set.csv');
-  ok('its method: as given (' + L[0].method + ')', L[0].method === 'as given, \u22121 to 1');
+  ok('no method line under the name, the menu says the scale (' + L[0].method + ')', L[0].method === null && (await page.$eval('#m2-info .m2-ov-scale', function (x) { return x.value; })) === 'as given');
   ok('its count on this map (' + L[0].n + ')', /^\d+ of 5$/.test(L[0].n || ''));
   var p1 = await pic();
   await page.click('#m2-info .m2-ov-add'); await settle(page, 200);
   await page.setInputFiles('#m2-info .m2-ov-file', wide);
   await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-set').length === 2; }, null, { timeout: 30000 }); await settle(page, 1500);
   L = await lines();
-  ok('both ticked, on one scale: each line fitted to the largest of the two (' + L.map(function (x) { return x.method; }).join(', ') + ')', L[1].title === 'day 3' && L[0].method === 'fitted to 2.2' && L[1].method === 'fitted to 2.2');
+  ok('both ticked, on one scale: no line repeats it (' + L.map(function (x) { return x.method; }).join(', ') + ')', L[1].title === 'day 3' && L[0].method === null && L[1].method === null);
   ok('details closed by default', !L[0].open && !L[1].open);
   console.log('-- the menu Scale, one for the view (book overlays-scale-3)');
   var opts = await page.$$eval('#m2-info .m2-ov-scale', function (l) { return l.map(function (x) { return { inside: !!x.closest('.m2-ov-set'), o: Array.prototype.map.call(x.options, function (o) { return o.textContent; }).join(' | '), v: x.value }; }); });
@@ -108,8 +108,9 @@ function viewerHunks() {
   await page.click('#m2-info .m2-ov-set[data-file="wide-set.csv"] .m2-ov-more'); await settle(page, 400);
   L = await lines();
   ok('▸ opens the details', L[1].open && !L[0].open);
+  await page.click('#m2-info .m2-ov-set[data-file="wide-set.csv"] .m2-ov-cardinfo'); await settle(page, 300);   // the type, the file and the counts in words behind the card's (i)
   var dt = await page.evaluate(function () {
-    var d = document.querySelector('#m2-info .m2-ov-details'), q = function (s) { return d.querySelector(s); };
+    var d = document.querySelector('#m2-info .m2-ov-set[data-file="wide-set.csv"] .m2-ov-details'), q = function (s) { return d.querySelector(s); };
     var bars = Array.prototype.map.call(d.querySelectorAll('.m2-ov-dist span'), function (b) { return +b.dataset.n; });
     return { type: q('.m2-ov-auto') && q('.m2-ov-auto').textContent, change: !!q('.m2-ov-change'), sig: !!q('.m2-ov-sig'), bars: bars, menu: !!q('.m2-ov-scale'),
       file: (q('.m2-ov-distline') || { dataset: {} }).dataset.file, ends: Array.prototype.map.call(d.querySelectorAll('.m2-ov-ends span'), function (x) { return x.textContent; }) };
@@ -131,20 +132,20 @@ function viewerHunks() {
   var p2 = await pic();
   await page.selectOption('#m2-info .m2-ov-scale', 'as given'); await settle(page, 1500);
   L = await lines();
-  ok('As given chosen: both lines say it (' + L.map(function (x) { return x.method; }).join(', ') + ')', L[0].method === 'as given, \u22121 to 1' && L[1].method === 'as given, \u22121 to 1');
+  ok('As given chosen: in the menu, no line repeats it (' + L.map(function (x) { return x.method; }).join(', ') + ')', L[0].method === null && L[1].method === null && (await page.$eval('#m2-info .m2-ov-scale', function (x) { return x.value; })) === 'as given');
   M = await ml();
   ok('its method line (' + M[0] + ')', M.length === 1 && M[0] === 'Colour: as given, full colour at \u22121 and 1, beyond held at full colour; 0 white.');
   var p3 = await pic();
   ok('the map drawn again with it', p3 !== p2 && /data-ov="/.test(p3));
   await page.selectOption('#m2-info .m2-ov-scale', 'log'); await settle(page, 1500);
   L = await lines();
-  ok('Log scale chosen: both lines say it (' + L.map(function (x) { return x.method; }).join(', ') + ')', L[0].method === 'log scale to 2.2' && L[1].method === L[0].method);
+  ok('Log scale chosen: in the menu, no line repeats it (' + L.map(function (x) { return x.method; }).join(', ') + ')', L[0].method === null && L[1].method === null && (await page.$eval('#m2-info .m2-ov-scale', function (x) { return x.value; })) === 'log');
   M = await ml();
   ok('its method line (' + M[0] + ')', M.length === 1 && /^Colour: log scale, sign\(x\)\u00B7log10\(1\+\|x\|\), fit to the largest \(2\.2\) across 2 datasets; shades 20 to 80%/.test(M[0]));
   console.log('-- after a reload');
   await load();
   L = await lines();
-  ok('the view\'s scale kept (' + L.map(function (x) { return x.method; }).join(', ') + ')', L.length === 2 && /^log scale/.test(L[0].method) && (await page.$eval('#m2-info .m2-ov-scale', function (x) { return x.value; })) === 'log');
+  ok('the view\'s scale kept (' + L.map(function (x) { return x.method; }).join(', ') + ')', L.length === 2 && L[0].method === null && (await page.$eval('#m2-info .m2-ov-scale', function (x) { return x.value; })) === 'log');
   ok('the last details opened still open', L[1].open && !L[0].open);
   ok('drawn at once with them', /data-ov="/.test(await pic()));
   ok('the area closed while there is data', !(await page.$('#m2-info .m2-ov-drop')));

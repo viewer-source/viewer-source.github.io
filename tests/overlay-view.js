@@ -6,7 +6,7 @@
 // multimer's unit) with one dataset and with two (two bands), its labels black, an element not in the data faded;
 // the count opens the rows that matched nothing; a click on CYGB shows its values in a section Data above Annotations;
 // unticking every dataset gives the map's own picture back; a second file kept beside the first, both kept in this
-// browser over a reload (the panel shown again and the map drawn with the ticked one at once), each removed by its x; no request leaves the page
+// browser over a reload (the panel shown again and the map drawn with the ticked one at once), two cards open at once and kept so over the reload, a card's file and type behind its (i), each removed by its x; no request leaves the page
 // carrying the data.
 //   node tests/overlay-view.js [base] [--local] [--data=<data clone>]
 //   --local: the working tree's atlas-app.html (its changes since origin/main, or REV) and overlay/ routed in
@@ -249,6 +249,21 @@ function viewerHunks() {
   };
   ok('a second file kept beside the first', (await names()).join(',') === 'enos-study.csv,enos-study-b.csv', (await names()).join(','));
   ok('its first dataset ticked, the first file\'s left as they were', await page.$$eval('#m2-info .m2-ov-set input:checked', function (l) { return l.map(function (x) { return x.dataset.file + ':' + x.dataset.set; }).join(','); }) === 'enos-study-b.csv:0');
+  var opened = function () { return page.$$eval('#m2-info .m2-ov-set', function (l) { return l.filter(function (x) { return x.querySelector('.m2-ov-details'); }).map(function (x) { return x.dataset.file + ':' + x.dataset.set; }).join(','); }); };
+  var opener = async function (file) { if (!(await page.$('#m2-info .m2-ov-set[data-file="' + file + '"][data-set="0"] .m2-ov-details'))) { await page.click('#m2-info .m2-ov-set[data-file="' + file + '"][data-set="0"] .m2-ov-more'); await settle(page, 300); } };
+  await opener('enos-study.csv'); await opener('enos-study-b.csv');
+  ok('two cards open at once: opening one leaves the other open', (await opened()) === 'enos-study.csv:0,enos-study-b.csv:0', await opened());
+  ok('a card compact: its (i) closed, the file and the type behind it', await page.evaluate(function () {
+    var d = document.querySelector('#m2-info .m2-ov-set[data-file="enos-study-b.csv"] .m2-ov-details');
+    return !!d.querySelector('.m2-ov-swatches') && !!d.querySelector('.m2-ov-count') && !!d.querySelector('.m2-ov-remove') && !d.querySelector('.m2-ov-from') && !d.querySelector('.m2-ov-auto') &&
+      d.querySelector('.m2-ov-cardinfo.m2-ui-sign').getAttribute('aria-expanded') === 'false';
+  }));
+  await page.click('#m2-info .m2-ov-set[data-file="enos-study-b.csv"] .m2-ov-cardinfo'); await settle(page, 300);
+  ok('its (i) opened: the file, its rows and the type shown', await page.evaluate(function () {
+    var d = document.querySelector('#m2-info .m2-ov-set[data-file="enos-study-b.csv"] .m2-ov-details');
+    return !!d.querySelector('.m2-ov-info .m2-ov-from') && /, \d+ rows/.test(d.querySelector(".m2-ov-from").textContent) && !!d.querySelector('.m2-ov-info .m2-ov-auto') && d.querySelector('.m2-ov-cardinfo').getAttribute('aria-expanded') === 'true';
+  }));
+  await page.click('#m2-info .m2-ov-set[data-file="enos-study-b.csv"] .m2-ov-cardinfo'); await settle(page, 300);
   await settle(page, 800);
   await page.goto('about:blank');
   await page.goto(await mapAddr.url(base + '#' + MAPS[0]), { waitUntil: 'load' });
@@ -260,6 +275,7 @@ function viewerHunks() {
   await page.waitForSelector('#m2-info .m2-ov-set', { timeout: 30000 }).catch(function () {});   // the panel shown again, as it was before the reload
   ok('after a reload: both files still listed', (await names()).join(',') === 'enos-study.csv,enos-study-b.csv', (await names()).join(','));
   ok('after a reload: the ticks as they were left', await page.$$eval('#m2-info .m2-ov-set input:checked', function (l) { return l.map(function (x) { return x.dataset.file + ':' + x.dataset.set; }).join(','); }) === 'enos-study-b.csv:0');
+  ok('after a reload: both cards still open', (await opened()) === 'enos-study.csv:0,enos-study-b.csv:0', await opened());
   await rm(); await settle(page, 600);
   ok('the x removes its file alone', (await names()).join(',') === 'enos-study-b.csv', (await names()).join(','));
   await rm(); await settle(page, 1500);
