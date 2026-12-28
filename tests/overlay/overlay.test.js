@@ -477,7 +477,7 @@ test('as given: the values drawn directly, limit 1, beyond held at full colour a
 });
 
 // ---- 8. the scale for the view (book #/viewer/overlays-scale-3): three choices, the band, white near 0 --------------
-test('the menu Scale: As given, Linear and Log normalised to the largest; as given between -1 and 1, else fitted (overlays-scale-3)', function () {
+test('the menu Scale: Not normalised, Linear and Log normalised to the largest; as given between -1 and 1, else fitted (overlays-scale-3)', function () {
   assert.deepStrictEqual(C.METHODS, ['as given', 'linear to max', 'log']);
   assert.strictEqual(C.defaultMethod([-1, -0.4, 0.8, null, 1]), 'as given');
   assert.strictEqual(C.defaultMethod([-1.6, 1.4, 0.2]), 'linear to max');
@@ -514,7 +514,7 @@ test('compute with the band and a pooled scale: the end shared across files, the
     assert.strictEqual(g.legend.method, 'Colour: log, sign(x)\u00B7log10(1+|x|), normalised to the largest absolute value (1.45); shades 20 to 80% of full colour; values under 1/20 of 1.45 white; 0 white.');
     var a = O.compute(t, [0], drawing(), { spread: { 'log ratio': 'as given' } }).sets[0];
     assert.ok(a.legend.lines.indexOf('Full colour at 1') >= 0, a.legend.lines.join('\n'));
-    assert.strictEqual(a.legend.method, 'Colour: as given, full colour at \u22121 and 1, beyond held at full colour; 0 white.');
+    assert.strictEqual(a.legend.method, 'Colour: not normalised, full colour at \u22121 and 1, beyond held at full colour; 0 white.');
   });
 });
 
