@@ -733,7 +733,7 @@
     var mine = picked(), auto = viewDefault();
     var sel = el('select', 'm2-ov-scale'), lab = el('label', 'm2-ov-row m2-ov-scalerow', 'Scale ');
     sel.setAttribute('aria-label', 'Scale'); sel.title = 'One scale for every ticked dataset';
-    SCALE.forEach(function (k) { var op = el('option', null, MENU[k] + (k === auto ? ' (automatic)' : '')); op.value = k; if (k === (mine || auto)) op.selected = true; sel.appendChild(op); });
+    SCALE.forEach(function (k) { var op = el('option', null, MENU[k]); op.value = k; if (k === (mine || auto)) op.selected = true; sel.appendChild(op); });
     sel.addEventListener('change', function () { s.method = sel.value; ver++; save(); redraw(); });
     lab.appendChild(sel); box.appendChild(lab);
   }
