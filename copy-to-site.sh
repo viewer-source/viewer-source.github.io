@@ -7,7 +7,9 @@ site=$1
 here=$(dirname "$0")
 # each entry's stem, the name its files are stored under (build.py): the editor finds a map's files by it, never by its
 # key in the list, which is the map's ID once the key is turned (map IDs piece 4b); a site whose index lacks it gets no copy
-if ! grep -q '"stem":' "$site"/pages/*index.json "$site"/index.json 2>/dev/null; then
+# a closed page (closed= on its include) keeps its index in the private data repository, written by the site's own build,
+# which carries stem there; it is not here to check
+if ! grep -q 'closed="' "$site"/index.html 2>/dev/null && ! grep -q '"stem":' "$site"/pages/*index.json "$site"/index.json 2>/dev/null; then
   echo 'refused: the site'"'"'s map index has no "stem" field (the name each map'"'"'s files are stored under); add it as in index.json here' >&2
   exit 1
 fi

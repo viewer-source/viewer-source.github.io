@@ -627,7 +627,7 @@ def moved():
         if not l.strip():
             continue
         c = l.split('\t')
-        if len(c) < 2 or not re.match(r'^[0-9a-z]{6,}$', c[0]) or not re.match(ID_FORM, c[1]):
+        if len(c) < 2 or not re.match(r'^[0-9a-z][0-9a-z-]{5,}$', c[0]) or not re.match(ID_FORM, c[1]):
             bad.append('line %d: not an old and a new ID' % k)
         elif c[0] in live:
             bad.append('line %d: %s is a map or folder ID today' % (k, c[0]))
