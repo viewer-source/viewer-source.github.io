@@ -1,30 +1,30 @@
-// Overlays in the viewer's view mode: the panel (add data, the data sets, the unmatched rows, the legend), the map's
+// Overlays in the viewer's view mode: the panel (add data, the datasets, the unmatched rows, the legend), the map's
 // picture drawn with the data, and a clicked element's values. The core (table.js, match.js, colour.js, overlay.js) is
 // loaded before this file. Nothing read is sent anywhere: the files added are kept in this browser under a key the page
 // gives (IndexedDB atlas-overlays; the keys with data listed under localStorage atlas-overlays:<page>) and come back
 // on the next visit, ticked as they were left, one set per top folder (keyOf), every file added kept beside the others until removed with its x;
 // nothing is written into a map file
 // (the drawing changes a copy of the picture only).
-//   ViewerOverlay.keyOf(group, mapKey) -> { key, say }: the key a map's data sets are kept under, its top folder's
+//   ViewerOverlay.keyOf(group, mapKey) -> { key, say }: the key a map's datasets are kept under, its top folder's
 //     (folder:<the first part of group>) or, for a map in no folder, its own (map:<mapKey>), and the panel's line
-//   ViewerOverlay.use(key, say) -> Promise of true when the map key's kept data sets were read from this browser and some are ticked (the
-//     page draws the map again); the map's data sets are those of the key from the call on; say: the panel's line
+//   ViewerOverlay.use(key, say) -> Promise of true when the map key's kept datasets were read from this browser and some are ticked (the
+//     page draws the map again); the map's datasets are those of the key from the call on; say: the panel's line
 //   ViewerOverlay.KEY: the localStorage key of the list of maps with data (the page loads this code for them)
-//   ViewerOverlay.on() -> true while a data set is ticked
-//   ViewerOverlay.paint(svgText, nodes) -> the picture's text drawn with the ticked data sets (unchanged when none is)
+//   ViewerOverlay.on() -> true while a dataset is ticked
+//   ViewerOverlay.paint(svgText, nodes) -> the picture's text drawn with the ticked datasets (unchanged when none is)
 //     nodes: the map's click data ([{ label, class, box [x, y, w, h], props [[name, value]] }]), joined to the
 //     picture's elements (g[data-n], their main shape c-<kind>) by the box of that shape, of a multimer's copies together
 //     or of the whole element
-//   ViewerOverlay.values(nodes, node) -> [{ title, text, colour }] a node's value in each ticked data set
+//   ViewerOverlay.values(nodes, node) -> [{ title, text, colour }] a node's value in each ticked dataset
 //   ViewerOverlay.panel(box, env) fills box with the Overlays panel
 //     env: { nodes() -> the map's click data or null, editing() -> true in edit mode, redraw() redraws the map,
 //            again() fills the panel again }
-// The panel (book #/viewer/overlays-13, notes/overlays-compact-panel.md): one line per data set, its tick, name, count on
+// The panel (book #/viewer/overlays-13, notes/overlays-compact-panel.md): one line per dataset, its tick, name, count on
 // this map and ▸, under the name its colour method in one grey line; ▸ opens its details (the menu Colours, its legend,
 // its file, the rows not on the map, remove), one open at a time; a strip of the colours under the list; a + at the
-// heading Data sets opens the area to add a file (open at once with no data). The method: a person's choice kept with
-// the file (methods), else As given for a data set between -1 and 1, else Automatic (colour.js defaultMethod).
-// The drawing: an element in no drawn data set faded (no fill, border and labels grey); a measured one filled on its main
+// heading Datasets opens the area to add a file (open at once with no data). The method: a person's choice kept with
+// the file (methods), else As given for a dataset between -1 and 1, else Automatic (colour.js defaultMethod).
+// The drawing: an element in no drawn dataset faded (no fill, border and labels grey); a measured one filled on its main
 // shape (a multimer's copies too) by its state, its state variables and units white, its labels black; several data
 // sets in equal vertical bands, left to right in the panel's order; compartments without their fill; processes and
 // lines untouched.
@@ -35,8 +35,8 @@
   var ELEMENT = { protein: 1, hlprotein: 1, complex: 1, metabolite: 1, gene: 1 };
   var NOT_DATA = /process|association|dissociation/i;
   // per map: its files ({ id, name, src: the bytes or the pasted text, table, names: the names column chosen or null,
-  // used: the one used, open: the data sets whose unmatched rows are shown, methods: { set: the method chosen } }), its
-  // ticked data sets [file id, set], the line whose details are open [file id, set] and the add area's state (null: open
+  // used: the one used, open: the datasets whose unmatched rows are shown, methods: { set: the method chosen } }), its
+  // ticked datasets [file id, set], the line whose details are open [file id, set] and the add area's state (null: open
   // while there is no data)
   var maps = {}, key = '', env = null, ver = 0, says = {};
   var KEY = 'atlas-overlays:' + location.pathname, DB = 'atlas-overlays';
@@ -141,12 +141,12 @@
     return { glyphs: glyphs, group: function () { return null; } };
   }
   function on() { var s = S(); return !!(s.files.length && s.ticked.length); }
-  // a data set's colour method: the one chosen in its menu Scale, else as given between -1 and 1, else automatic (the
+  // a dataset's colour method: the one chosen in its menu Scale, else as given between -1 and 1, else automatic (the
   // spread today's rule picks); picked() says whether the reader chose it
   function picked(f, i) { var m = f.methods && f.methods[i]; return m && m !== 'automatic' && C.METHODS.indexOf(m) >= 0 ? m : null; }
   function methodOf(f, i) { return picked(f, i) || C.defaultMethod(f.table.sets[i].values); }
   function typeOf(f, i) { var t = f.types && f.types[i]; return TYPES[t] ? t : null; }
-  // the core's options for data sets of one file drawn with one method: as given takes the values as they are (no log;
+  // the core's options for datasets of one file drawn with one method: as given takes the values as they are (no log;
   // with a minus diverging, else white to red), a spread named is used for every value type
   function optsOf(f, m, idx) {
     var o = { names: f.names == null ? undefined : f.names, types: {} };
@@ -159,7 +159,7 @@
     return o;
   }
   var memo = { nodes: null, key: '', o: null };
-  // the ticked data sets drawn: each file's computed apart, those of one method together (a scale shared within them),
+  // the ticked datasets drawn: each file's computed apart, those of one method together (a scale shared within them),
   // joined in the order ticked
   function compute(nodes) {
     if (!on() || !nodes) return null;
@@ -188,7 +188,7 @@
     memo = { nodes: nodes, key: mk, o: o };
     return o;
   }
-  function matchOf(nodes, f, i, all) {   // one data set alone on this map: its matching and legend (all: with its fills)
+  function matchOf(nodes, f, i, all) {   // one dataset alone on this map: its matching and legend (all: with its fills)
     try { var r = O.compute(f.table, [i], drawing(nodes), optsOf(f, methodOf(f, i), [i])); return all ? { x: r.sets[0], fills: r.fills, b: 0 } : r.sets[0]; } catch (e) { return null; }
   }
 
@@ -340,7 +340,7 @@
   function short(v) { return String(Number(Number(v).toPrecision(3))); }
 
   // ---------- the panel ----------
-  // a file added beside those already there; its first data set ticked while fewer than four are
+  // a file added beside those already there; its first dataset ticked while fewer than four are
   function add(input, name, from) {
     var k = key;
     return T.read(input, name).then(function (r) {
@@ -395,7 +395,7 @@
     if (s.loading) { box.appendChild(el('p', 'm2-ov-note', 'Reading the data kept for this map\u2026')); return; }
     var open = s.adding == null ? !s.files.length : s.adding;
     var head = el('div', 'm2-ov-head'), plus = el('button', 'm2-ov-add', '+');
-    head.appendChild(el('h4', 'm2-ov-h', 'Data sets'));
+    head.appendChild(el('h4', 'm2-ov-h', 'Datasets'));
     plus.type = 'button'; plus.title = 'Add data'; plus.setAttribute('aria-label', 'Add data'); plus.setAttribute('aria-expanded', String(open));
     if (open) plus.classList.add('m2-ov-on');
     plus.addEventListener('click', function () { s.adding = !open; again(); });
@@ -444,7 +444,7 @@
       : sp === 'signed log' ? 'signed log to ' + L : sp === 'equal shares' ? 'equal shares' : 'fitted to ' + L;
     return w.replace(/(^|[^0-9])-(?=\d)/g, '$1\u2212');
   }
-  function line(nodes, s, f, i, o0, full) {   // one data set: tick, name, its method, the count on this map, ▸; its details
+  function line(nodes, s, f, i, o0, full) {   // one dataset: tick, name, its method, the count on this map, ▸; its details
     var t = f.table, ds = t.sets[i], ticked = isTicked(s, f, i), m = methodOf(f, i);
     var dx = drawnOf(o0, f, i), mo = dx ? { x: dx, fills: o0.fills, b: o0.sets.indexOf(dx) } : nodes ? matchOf(nodes, f, i, true) : null;
     var x = mo && mo.x, lg = x ? x.legend : null;
@@ -528,7 +528,7 @@
         d.appendChild(lost);
       }
     }
-    var more = t.sets.length - 1, rm = el('button', 'm2-ov-remove', 'Remove ' + f.name + (more ? ' and its ' + (more === 1 ? 'other data set' : more + ' other data sets') : ''));
+    var more = t.sets.length - 1, rm = el('button', 'm2-ov-remove', 'Remove ' + f.name + (more ? ' and its ' + (more === 1 ? 'other dataset' : more + ' other datasets') : ''));
     rm.type = 'button'; rm.setAttribute('aria-label', 'Remove ' + f.name);
     rm.addEventListener('click', function () { remove(f); });
     d.appendChild(rm);
@@ -566,7 +566,7 @@
     row.appendChild(p); row.appendChild(rm);
     return row;
   }
-  // the data sets kept under the other keys of this page (other folders, maps in no folder, the old one set of the site):
+  // the datasets kept under the other keys of this page (other folders, maps in no folder, the old one set of the site):
   // listed so none is lost, each added here by a click (a copy; the other key keeps its own)
   var otherRecs = { at: '', list: [] };
   function others(box) {
@@ -605,8 +605,8 @@
   }
   function strip(box, o) {   // under the list: the colours once per value type, the bands named once, faded
     var st = el('div', 'm2-ov-strip');
-    if (!o) { st.appendChild(el('p', 'm2-ov-note', 'Tick a data set to draw it.')); box.appendChild(st); return; }
-    var groups = [];   // one bar per colours and ends, named by its data sets when they differ
+    if (!o) { st.appendChild(el('p', 'm2-ov-note', 'Tick a dataset to draw it.')); box.appendChild(st); return; }
+    var groups = [];   // one bar per colours and ends, named by its datasets when they differ
     o.sets.forEach(function (x) {
       var k = x.legend.colours.length + '|' + x.legend.ends.join('|') + '|' + x.legend.beyond, g = groups.filter(function (y) { return y.k === k; })[0];
       if (g) g.names.push(shown(x.file, x.index)); else groups.push({ k: k, lg: x.legend, names: [shown(x.file, x.index)] });

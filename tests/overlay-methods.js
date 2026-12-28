@@ -1,6 +1,6 @@
 // Overlays, the compact panel (notes/overlays-compact-panel.md, book #/viewer/overlays-13): with no data the area to add
 // a file open at once (the upload arrow, one line, the formats, Paste cells instead), Esc and its × close it, + opens it;
-// one line per data set with its name (the file's when the column is value), its method and its count; a file between
+// one line per dataset with its name (the file's when the column is value), its method and its count; a file between
 // -1 and 1 drawn as given, a wider one automatic; the menu Scale redraws the map, its choice and the open details
 // kept over a reload. Played on the demo's eNOS CellDesigner map with two stand-in files.
 //   node tests/overlay-methods.js [base] [--local] [--data=<the data clone>]
@@ -64,7 +64,7 @@ function viewerHunks() {
       sub: d && d.querySelector('.m2-ov-drop-sub').textContent, paste: !!(d && d.querySelector('.m2-ov-paste')), plus: p && p.getAttribute('aria-expanded'),
       h: (document.querySelector('#m2-info .m2-ov-head h4') || {}).textContent, size: d ? [d.offsetWidth, d.offsetHeight] : null };
   });
-  ok('the heading Data sets with its + (' + st.h + ')', st.h === 'Data sets' && st.plus === 'true');
+  ok('the heading Datasets with its + (' + st.h + ')', st.h === 'Datasets' && st.plus === 'true');
   ok('the area: the upload arrow, one line, the formats, Paste cells instead', st.drop && st.pick && st.main === 'Drop a file here, or click the arrow to choose one' && st.sub === 'Excel, CSV or TSV' && st.paste, JSON.stringify(st));
   ok('the area at least 100 by 100 px (' + st.size + ')', st.size && st.size[0] >= 100 && st.size[1] >= 100);
   await page.keyboard.press('Escape'); await settle(page, 300);
@@ -155,7 +155,7 @@ function viewerHunks() {
     if (!(await page.$('#m2-info .m2-ov-head'))) await page.click('#m2-rail .m2-ri[data-win="plug"]');
     await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 }); await settle(page, 1200);
     L = await lines();
-    ok('the own map\'s data set still listed after a reload (' + keyOwn + ')', L.length === 1 && L[0].file === 'narrow-set.csv' && /^map:/.test(keyOwn));
+    ok('the own map\'s dataset still listed after a reload (' + keyOwn + ')', L.length === 1 && L[0].file === 'narrow-set.csv' && /^map:/.test(keyOwn));
     if (!(await page.$('#m2-info .m2-ov-remove'))) await page.click('#m2-info .m2-ov-more');
     await settle(page, 200); await page.click('#m2-info .m2-ov-remove'); await settle(page, 800);
   }

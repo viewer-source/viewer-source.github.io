@@ -3,9 +3,9 @@
 // opens the right panel on Overlays with nothing chosen and closes it on a second click, in the light and the dark theme,
 // its sign the colour of its neighbours'; no tabs: a click on an element shows its record alone, the Overlays button brings Overlays back, Overlays in Settings' type (12 px, its title 13 px); a data file added there (13 rows, 11 names on the map) draws the map:
 // an element in the data filled on its main shape, every other filled shape of it white (state variables, units, a
-// multimer's unit) with one data set and with two (two bands), its labels black, an element not in the data faded;
+// multimer's unit) with one dataset and with two (two bands), its labels black, an element not in the data faded;
 // the count opens the rows that matched nothing; a click on CYGB shows its values in a section Data above Annotations;
-// unticking every data set gives the map's own picture back; a second file kept beside the first, both kept in this
+// unticking every dataset gives the map's own picture back; a second file kept beside the first, both kept in this
 // browser over a reload (the map drawn with the ticked one at once), each removed by its x; no request leaves the page
 // carrying the data.
 //   node tests/overlay-view.js [base] [--local] [--data=<data clone>]
@@ -116,7 +116,7 @@ function viewerHunks() {
       var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
       return document.querySelector('#m2-info h3').textContent === 'Overlays' && !document.querySelector('#m2-info [role="tablist"]') && b.classList.contains('m2-plug-on') && b.getAttribute('aria-pressed') === 'true';
     }));
-    ok(theme + ': nothing loaded: the heading and the area to add data open, no data set', await page.evaluate(function () {
+    ok(theme + ': nothing loaded: the heading and the area to add data open, no dataset', await page.evaluate(function () {
       var d = document.querySelector('#m2-info .m2-ov-drop'), m = d && d.querySelector('.m2-ov-drop-main'), s = d && d.querySelector('.m2-ov-drop-sub');
       return m && s && m.textContent === 'Drop a file here, or click the arrow to choose one' && s.textContent === 'Excel, CSV or TSV' &&
         parseFloat(getComputedStyle(s).fontSize) < parseFloat(getComputedStyle(m).fontSize) && !document.querySelector('#m2-info .m2-ov-set') && !document.querySelector('#m2-info .m2-ov-note');
@@ -173,7 +173,7 @@ function viewerHunks() {
     if (mi === 0) {
       await page.setInputFiles('#m2-info .m2-ov-file', csv);
     } else {   // the data stays from the map before
-      ok('the data set stays loaded on the next map', await page.$$eval('#m2-info .m2-ov-set input', function (l) { return l.length; }) === 2);
+      ok('the dataset stays loaded on the next map', await page.$$eval('#m2-info .m2-ov-set input', function (l) { return l.length; }) === 2);
     }
     await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-set').length === 2 && /^blob:/.test(document.getElementById('m2-img').src); }, null, { timeout: 30000 });
     await settle(page, 1000);
@@ -181,9 +181,9 @@ function viewerHunks() {
     var named = function (p, n) { return p.on.filter(function (e) { return e.label.split(/\s+/).indexOf(n) >= 0; }); };
     ['eNOS', 'NOSTRIN'].forEach(function (n) {
       var es = named(one, n);
-      ok('one data set: ' + n + ' filled on its main shape (' + es.length + ' drawn)', es.length > 0 && es.every(function (e) { return e.body.length && e.body.every(function (f) { return f && !white(f) && f !== 'none'; }); }), JSON.stringify(es[0]));
-      ok('one data set: every other shape of ' + n + ' white', es.every(function (e) { return e.others.every(white); }), JSON.stringify(es.map(function (e) { return e.others; })));
-      ok('one data set: ' + n + "'s labels black", es.every(function (e) { return e.texts.every(black); }), JSON.stringify(es.map(function (e) { return e.texts; })));
+      ok('one dataset: ' + n + ' filled on its main shape (' + es.length + ' drawn)', es.length > 0 && es.every(function (e) { return e.body.length && e.body.every(function (f) { return f && !white(f) && f !== 'none'; }); }), JSON.stringify(es[0]));
+      ok('one dataset: every other shape of ' + n + ' white', es.every(function (e) { return e.others.every(white); }), JSON.stringify(es.map(function (e) { return e.others; })));
+      ok('one dataset: ' + n + "'s labels black", es.every(function (e) { return e.texts.every(black); }), JSON.stringify(es.map(function (e) { return e.texts; })));
     });
     ok('elements not in the data faded', one.faded > 0, String(one.faded));
     var count = await page.$eval('#m2-info .m2-ov-set .m2-ov-n', function (x) { return x.textContent; });
@@ -194,15 +194,15 @@ function viewerHunks() {
     }
     var lost = await page.$$eval('#m2-info .m2-ov-lost li', function (l) { return l.map(function (x) { return x.textContent; }); });
     ok('the rows that matched nothing listed with why', lost.indexOf('ZZTP53: not on this map') >= 0 && lost.indexOf('ZZMYC: not on this map') >= 0, lost.join(' | '));
-    // two data sets: two bands, the rest still white
+    // two datasets: two bands, the rest still white
     await page.check('#m2-info .m2-ov-set input[data-set="1"]');
     await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-set input:checked').length === 2; });
     await settle(page, 1500);
     var two = await shownPic();
     ['eNOS', 'NOSTRIN'].forEach(function (n) {
       var es = named(two, n);
-      ok('two data sets: ' + n + ' in two bands', es.length > 0 && es.every(function (e) { return e.bands === 2; }), JSON.stringify(es.map(function (e) { return e.bands; })));
-      ok('two data sets: every other shape of ' + n + ' white', es.every(function (e) { return e.others.every(white); }), JSON.stringify(es.map(function (e) { return e.others; })));
+      ok('two datasets: ' + n + ' in two bands', es.length > 0 && es.every(function (e) { return e.bands === 2; }), JSON.stringify(es.map(function (e) { return e.bands; })));
+      ok('two datasets: every other shape of ' + n + ' white', es.every(function (e) { return e.others.every(white); }), JSON.stringify(es.map(function (e) { return e.others; })));
     });
     // a click on CYGB: its values in Data, above Annotations
     var at = await labelAt('CYGB', true);
@@ -223,7 +223,7 @@ function viewerHunks() {
     if (mi === MAPS.length - 1) {
       await page.uncheck('#m2-info .m2-ov-set input[data-set="0"]'); await page.uncheck('#m2-info .m2-ov-set input[data-set="1"]'); await settle(page, 1500);
       var none = await shownPic();
-      ok('every data set unticked: the map as it was', none.on.length === 0 && none.faded === 0);
+      ok('every dataset unticked: the map as it was', none.on.length === 0 && none.faded === 0);
     } else {
       await page.uncheck('#m2-info .m2-ov-set input[data-set="1"]'); await settle(page, 600);
     }
@@ -243,7 +243,7 @@ function viewerHunks() {
     await page.click('#m2-info .m2-ov-remove');
   };
   ok('a second file kept beside the first', (await names()).join(',') === 'enos-study.csv,enos-study-b.csv', (await names()).join(','));
-  ok('its first data set ticked, the first file\'s left as they were', await page.$$eval('#m2-info .m2-ov-set input:checked', function (l) { return l.map(function (x) { return x.dataset.file + ':' + x.dataset.set; }).join(','); }) === 'enos-study-b.csv:0');
+  ok('its first dataset ticked, the first file\'s left as they were', await page.$$eval('#m2-info .m2-ov-set input:checked', function (l) { return l.map(function (x) { return x.dataset.file + ':' + x.dataset.set; }).join(','); }) === 'enos-study-b.csv:0');
   await settle(page, 800);
   await page.goto('about:blank');
   await page.goto(await mapAddr.url(base + '#' + MAPS[0]), { waitUntil: 'load' });
@@ -251,14 +251,14 @@ function viewerHunks() {
   await page.waitForFunction(function () { return /^blob:/.test(document.getElementById('m2-img').src || ''); }, null, { timeout: 30000 }).catch(function () {});
   await settle(page, 1500);
   var kept = await shownPic();
-  ok('after a reload: the map drawn with the ticked data set at once', kept.on.length > 0 && kept.on.every(function (e) { return e.bands === 0 || e.bands === 1; }), JSON.stringify({ on: kept.on.length, faded: kept.faded }));
+  ok('after a reload: the map drawn with the ticked dataset at once', kept.on.length > 0 && kept.on.every(function (e) { return e.bands === 0 || e.bands === 1; }), JSON.stringify({ on: kept.on.length, faded: kept.faded }));
   await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForSelector('#m2-info .m2-ov-set', { timeout: 30000 }).catch(function () {});
   ok('after a reload: both files still listed', (await names()).join(',') === 'enos-study.csv,enos-study-b.csv', (await names()).join(','));
   ok('after a reload: the ticks as they were left', await page.$$eval('#m2-info .m2-ov-set input:checked', function (l) { return l.map(function (x) { return x.dataset.file + ':' + x.dataset.set; }).join(','); }) === 'enos-study-b.csv:0');
   await rm(); await settle(page, 600);
   ok('the x removes its file alone', (await names()).join(',') === 'enos-study-b.csv', (await names()).join(','));
   await rm(); await settle(page, 1500);
-  ok('every file removed: the area to add data open, no data set, the map as it was', !!(await page.$('#m2-info .m2-ov-drop')) && !(await page.$('#m2-info .m2-ov-set')) && (await shownPic()).on.length === 0);
+  ok('every file removed: the area to add data open, no dataset, the map as it was', !!(await page.$('#m2-info .m2-ov-drop')) && !(await page.$('#m2-info .m2-ov-set')) && (await shownPic()).on.length === 0);
   await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'dark-flat'); });
   await page.goto('about:blank');   // the same address with its hash: a new load, not a move inside the page

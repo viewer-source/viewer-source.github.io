@@ -4,7 +4,7 @@
 //   1. Files accepted as the design's section 3 says (with step 9's findings, 73962745), step 9's 27 files among them: comma, semicolon and tab text, a decimal comma where it can be told,
 //      a quoted "1,5", the typographic minus, scientific notation, UTF-8 and UTF-16, pasted cells, no header, missing
 //      values, names Excel turned into dates, p and q columns, an overlay file with # lines at its top, an .xlsx workbook
-//      (its first sheet, shared strings, a date-styled name, an error cell), and the ten data sets of step 5 (cached in
+//      (its first sheet, shared strings, a date-styled name, an error cell), and the ten datasets of step 5 (cached in
 //      notes/dataviz-trials/cache/), each read through the reader.
 //   2. Files refused, each with its line from the design's table of refusals.
 //   3. Matching (section 4): label with case and spaces ignored, identifiers, several elements, several rows (the
@@ -14,7 +14,7 @@
 //      contrast of a black label on each (Table 1 of the methods statement, read from the page), the faded label.
 //   6. The spreads and their automatic choice (section 8): the table of step 5 (data-visualisation-5.md) reproduced from
 //      the cached data, every count, H, tail, range and pick; equal shares; values beyond the limit counted.
-//   7. Several data sets (section 9): one scale pooled by value type, four at most, the legend's lines (section 10).
+//   7. Several datasets (section 9): one scale pooled by value type, four at most, the legend's lines (section 10).
 //   node tests/overlay/overlay.test.js
 var assert = require('assert'), fs = require('fs'), path = require('path');
 var ROOT = process.env.OVERLAY_DATA || path.join(process.env.VIEWER_DATA || (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '--data=../data').slice(7), 'test-maps/overlay');   // the data clone's test-maps/overlay: the trials' files and caches, the two book pages whose tables are checked
@@ -36,7 +36,7 @@ function refused(r, words) {
   assert.ok(r.message.indexOf(words) >= 0, 'the message "' + r.message + '" does not say "' + words + '"');
 }
 var read = function (data, name) { return T.read(data, name); };
-var set = function (t, title) { var s = t.sets.filter(function (x) { return x.title === title; })[0]; assert.ok(s, 'no data set ' + title); return s; };
+var set = function (t, title) { var s = t.sets.filter(function (x) { return x.title === title; })[0]; assert.ok(s, 'no dataset ' + title); return s; };
 
 // ---- 1. accepted --------------------------------------------------------------------------------------------------
 test('comma-separated, header, as R write.csv writes a DESeq2 table (quoted names, row names first)', function () {
@@ -82,7 +82,7 @@ test('UTF-8 with its mark', function () {
 test('cells pasted from a spreadsheet: tab-separated text, no file', function () {
   return read('Gene\tDay 3\tDay 7\nTP53\t1.2\t-0.4\nAKT1\t0.3\t2.1', null).then(function (r) {
     var t = ok(r); assert.strictEqual(t.separator, '\t');
-    assert.deepStrictEqual(t.sets.map(function (x) { return x.title; }), ['Day 3', 'Day 7']);   // each value column a data set
+    assert.deepStrictEqual(t.sets.map(function (x) { return x.title; }), ['Day 3', 'Day 7']);   // each value column a dataset
     assert.deepStrictEqual(set(t, 'Day 7').values, [-0.4, 2.1]);
   });
 });
@@ -112,7 +112,7 @@ test('p and q columns: titled p, pval, q, padj or FDR, case ignored, every value
     assert.deepStrictEqual(t.p, [0.01, 0.5]); assert.deepStrictEqual(t.q, [0.04, 0.9]);
     assert.deepStrictEqual(t.sets.map(function (x) { return x.title; }), ['fc']);
   }).then(function () {
-    return read(enc('name,fc,p\nA,1,3\nB,-1,0.5\n'), 'p.csv');   // a p column with a value past 1 is a data set
+    return read(enc('name,fc,p\nA,1,3\nB,-1,0.5\n'), 'p.csv');   // a p column with a value past 1 is a dataset
   }).then(function (r) {
     var t = ok(r); assert.strictEqual(t.p, null); assert.deepStrictEqual(t.sets.map(function (x) { return x.title; }), ['fc', 'p']);
   });
@@ -184,7 +184,7 @@ test('.xlsx: the first sheet (by the workbook, not the file name), shared string
 var CACHE = path.join(ROOT, 'notes/dataviz-trials/cache');
 var SETS = ['dex', 'dexalb', 'crc', 'lung', 'mliver', 'ad-prot', 'rcc-prot', 'lym-prot', 'lung-t', 'flux'];
 var cached = {};
-test('the ten data sets of step 5, read through the reader as the files are kept', function () {
+test('the ten datasets of step 5, read through the reader as the files are kept', function () {
   return SETS.reduce(function (p, id) {
     return p.then(function () {
       return read(fs.readFileSync(path.join(CACHE, id + '.tsv')), id + '.tsv').then(function (r) {
@@ -203,13 +203,13 @@ test('the ten data sets of step 5, read through the reader as the files are kept
 // read as p and q, pandas' row number left out, the names column by the most matches on a map of the twelve genes.
 var FILES = path.join(ROOT, 'notes/dataviz-trials/files');
 var LATER = {
-  '04-r-write-csv.csv': { 'data sets': ['baseMean', 'log2FoldChange', 'lfcSE', 'stat'], p: 'pvalue' },
-  '05-pandas-to-csv.csv': { 'data sets': ['logFC'], p: 'PValue' },
-  '06-geo2r.tsv': { 'data sets': ['t', 'B', 'logFC'], p: 'P.Value', q: 'adj.P.Val', 'names column': 'Gene.symbol' },
+  '04-r-write-csv.csv': { 'datasets': ['baseMean', 'log2FoldChange', 'lfcSE', 'stat'], p: 'pvalue' },
+  '05-pandas-to-csv.csv': { 'datasets': ['logFC'], p: 'PValue' },
+  '06-geo2r.tsv': { 'datasets': ['t', 'B', 'logFC'], p: 'P.Value', q: 'adj.P.Val', 'names column': 'Gene.symbol' },
   // Windows-1252 read when a file is not UTF-8: Excel's French CSV with accents in its titles
-  '03-excel-fr-semicolon-accents.csv': { accepted: true, rows: 12, 'names column': 'G\u00e8ne', 'data sets': ['Expression (\u00e9pith\u00e9lium)'],
+  '03-excel-fr-semicolon-accents.csv': { accepted: true, rows: 12, 'names column': 'G\u00e8ne', 'datasets': ['Expression (\u00e9pith\u00e9lium)'],
     q: 'padj', 'decimal sign': 'comma', 'missing values': 0, 'names that look like Excel dates': 0, 'first values': { 'Expression (\u00e9pith\u00e9lium)': [0.3101, -1.4342, -0.9512] } },
-  '22-expression-atlas.tsv': { 'data sets': ['g2_g3.log2foldchange'], p: 'g2_g3.p-value', 'names column': 'Gene Name' }
+  '22-expression-atlas.tsv': { 'datasets': ['g2_g3.log2foldchange'], p: 'g2_g3.p-value', 'names column': 'Gene Name' }
 };
 var REFUSED = { '13': 'ambiguous', '14': 'thousands', '15': 'mixed', '16': 'columns', '17': 'columns',
   '18': 'columns', '21': 'columns', '23': 'format', '24': 'format', '25': 'format' };
@@ -235,7 +235,7 @@ test('step 9\'s files, as Excel, R, pandas, GEO2R, Expression Atlas, LibreOffice
         t = T.withNames(t, M.names(t, G));
         assert.strictEqual(t.rows.length, w.rows, f + ' rows');
         assert.strictEqual(t.titles[t.names], L['names column'] || w['names column'], f + ' names column');
-        assert.deepStrictEqual(t.sets.map(function (x) { return x.title; }), L['data sets'] || w['data sets'], f + ' data sets');
+        assert.deepStrictEqual(t.sets.map(function (x) { return x.title; }), L['datasets'] || w['datasets'], f + ' datasets');
         assert.strictEqual(t.p ? 'p' : null, (L.p || w['p column']) ? 'p' : null, f + ' p');
         assert.strictEqual(t.q ? 'q' : null, (L.q || w['q column']) ? 'q' : null, f + ' q');
         assert.strictEqual(t.decimal === ',' ? 'comma' : 'point', w['decimal sign'], f + ' decimal');
@@ -379,7 +379,7 @@ test('Table 1 of the methods statement: every fill and the contrast of a black l
 // ---- 6. the spreads -----------------------------------------------------------------------------------------------
 function page5() {
   var page = fs.readFileSync(path.join(ROOT, 'notes/book/data-visualisation-5.md'), 'utf8').split('\n');
-  var at = page.indexOf('| Data set | n | tail | range | linear to max | linear to p95 | signed log | entropy picks | ratios pick |'), rows = [];
+  var at = page.indexOf('| Dataset | n | tail | range | linear to max | linear to p95 | signed log | entropy picks | ratios pick |'), rows = [];
   for (var i = at + 2; page[i] && page[i][0] === '|'; i++) rows.push(page[i]);
   return rows;
 }
@@ -411,7 +411,7 @@ test('values beyond the limit take step 6 and are counted; c = 0 leaves the sign
   assert.notStrictEqual(C.choose([0, 0, 0, 0.001, 50]), 'signed log');
 });
 
-// ---- 7. several data sets, the fills, the legend -----------------------------------------------------------------
+// ---- 7. several datasets, the fills, the legend -----------------------------------------------------------------
 test('the four states as fills; one scale pooled by value type; four at most; the legend', function () {
   return read('name\tDay 3\tDay 7\tlevel\tq\nTP53\t2\t-1\t50\t0.01\nAKT1\t-4\t0.5\t10\t0.01\nMAPK1\t1\t1\t5\t0.2\nEGFR\tNA\t1\t1\t0.01', null).then(function (r) {
     var t = ok(r), d = drawing();
@@ -431,21 +431,21 @@ test('the four states as fills; one scale pooled by value type; four at most; th
     assert.ok(L.lines.indexOf('faded: not in the data') >= 0);
     assert.ok(L.lines.indexOf('significant: q under 0.05') >= 0);
     assert.strictEqual(L.counts, '3 of 4 rows on the map');
-    assert.ok(L.lines.indexOf('Values on this map: up to 4 of the data set\'s 4') >= 0, L.lines.join(' / '));
+    assert.ok(L.lines.indexOf('Values on this map: up to 4 of the dataset\'s 4') >= 0, L.lines.join(' / '));
     assert.throws(function () { O.compute(t, [0, 1, 2, 0, 1], d); }, /four at most/);
   });
 });
-test('S: the significant rows of the whole data set; Scaled to this map only on the reader\'s choice, said', function () {
+test('S: the significant rows of the whole dataset; Scaled to this map only on the reader\'s choice, said', function () {
   return read('name\tv\nTP53\t1\nAKT1\t-0.5\nNOPE\t8', null).then(function (r) {
     var t = ok(r), whole = O.compute(t, [0], drawing()), here = O.compute(t, [0], drawing(), { onMap: true });
     assert.strictEqual(whole.sets[0].scale.L, 8);                                  // NOPE's 8, on no element, counts
     assert.deepStrictEqual(whole.fills.a, ['#FDE4DF']);                            // TP53's 1 of 8: up 1, the data's paleness
-    assert.ok(whole.sets[0].legend.lines.indexOf('Values on this map: up to 1 of the data set\'s 8') >= 0);
+    assert.ok(whole.sets[0].legend.lines.indexOf('Values on this map: up to 1 of the dataset\'s 8') >= 0);
     assert.strictEqual(here.sets[0].scale.L, 1); assert.deepStrictEqual(here.fills.a, ['#D6604D']);
     assert.ok(here.sets[0].legend.lines.indexOf('Scaled to this map') >= 0);
   });
 });
-test('a data set with no significant value says so in its legend', function () {
+test('a dataset with no significant value says so in its legend', function () {
   return read('name\tv\tq\nTP53\t1\t0.5\nAKT1\t-1\t0.9', null).then(function (r) {
     var o = O.compute(ok(r), [0], drawing());
     assert.ok(o.sets[0].legend.lines.indexOf('no value is significant') >= 0);
@@ -463,7 +463,7 @@ test('the legend gives the spread in the words of the ratio rule and the limit i
   assert.ok(L.beyond > 0 && L.lines.some(function (l) { return l === '\u25B2 ' + L.beyond + ' values beyond ' + L.ends[1]; }));
 });
 
-test('the default method: as given for a data set between -1 and 1, automatic for a wider one (overlays-13)', function () {
+test('the default method: as given for a dataset between -1 and 1, automatic for a wider one (overlays-13)', function () {
   assert.strictEqual(C.defaultMethod([-1, -0.4, 0.8, null, 1]), 'as given');
   assert.strictEqual(C.defaultMethod([0.2, 0.6, 0.9]), 'as given');
   assert.strictEqual(C.defaultMethod([-1.6, 1.4, 0.2]), 'automatic');

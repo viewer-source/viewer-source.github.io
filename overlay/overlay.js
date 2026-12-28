@@ -1,20 +1,20 @@
 // The master of the overlay code for the first edition; begun as the rebuilt editor's lib/overlay/overlay.js at e7b0be5d, which takes it back later.
-// Data visualisation: the data sets drawn on a drawing, as fills and legends, with no screen (build plan row DV1; book
+// Data visualisation: the datasets drawn on a drawing, as fills and legends, with no screen (build plan row DV1; book
 // #/viewer-from-scratch/data-visualisation-design, sections 6 to 10). The trial page and the panel draw from this.
 //   FreshOverlay.compute(table, sets, d, opts) -> { sets: [{ index, title, type, scale, legend, match }],
-//     fills: { glyph id: [a fill or null (faded) per data set drawn, in the order given] }, faded: { border, label },
+//     fills: { glyph id: [a fill or null (faded) per dataset drawn, in the order given] }, faded: { border, label },
 //     label }
-//     sets: the indices in table.sets of the data sets drawn, four at most (more throws 'four at most: untick one')
+//     sets: the indices in table.sets of the datasets drawn, four at most (more throws 'four at most: untick one')
 //     opts: { types: { index: type }, spread: { type: spread }, alpha (0.05), t (a threshold on |v| with no p or q),
 //             names (the names column; by default the text column matching the most elements, match.js names),
 //             onMap (S from the significant rows that found an element on the open map: the reader's Scaled to this map) }
 //     names: the names column used; units: the fill of state variables and units of information, white (the fill
-//     goes on an element's body only, step 9); several data sets drawn: the legend says the order of the bands
-//   A glyph no drawn data set names is in no entry of fills: faded in every band. One scale for the data sets drawn
+//     goes on an element's body only, step 9); several datasets drawn: the legend says the order of the bands
+//   A glyph no drawn dataset names is in no entry of fills: faded in every band. One scale for the datasets drawn
 //   together that share a value type: the limit and the spread on their pooled significant values (S). S is taken over
-//   the significant rows of the whole data set, so a colour means the same value on every map (
+//   the significant rows of the whole dataset, so a colour means the same value on every map (
 //   reversing the open map's rows the same night: design section 8, cbeed127); opts.onMap scales to this map, said.
-//   The legend then says 'Scaled to this map'; else 'Values on this map: up to X of the data set Y'.
+//   The legend then says 'Scaled to this map'; else 'Values on this map: up to X of the dataset Y'.
 (function () {
   'use strict';
   var req = typeof require === 'function';
@@ -80,7 +80,7 @@
     if (opts.onMap) lines.push('Scaled to this map');
     else if (x.here.length && st.n) {
       var top = Math.max.apply(null, x.here.map(Math.abs)), lim = sc.spread === 'signed log' || sc.spread === 'equal shares' ? st.max : sc.L;
-      lines.push('Values on this map: up to ' + short(units(top)) + ' of the data set\'s ' + short(units(lim)));
+      lines.push('Values on this map: up to ' + short(units(top)) + ' of the dataset\'s ' + short(units(lim)));
     }
     lines.push(level ? 'white to red: low to high' : 'blue: down, red: up');
     lines.push('faded: not in the data');

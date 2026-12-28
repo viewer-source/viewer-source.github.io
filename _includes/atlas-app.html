@@ -1819,7 +1819,7 @@ page, so its styles keep the base they were made on).
     if (!darkMap() && !ov) { if (pic.src === base) { pic.dataset.dkBase = base; return Promise.resolve(pic); } return decoded(base).then(function (i) { i.dataset.dkBase = base; return i; }); }
     return fetch(base).then(function (r) { if (!r.ok) throw r.status; return r.blob(); }).then(function (b) {
       if (b.type && !/svg/.test(b.type) && !/\.svg\b/.test(base)) { pic.dataset.dkBase = base; return pic; }   // a PNG kept as it is
-      return b.text().then(function (t) {   // with data sets ticked: drawn with them (overlay/panel.js), in a copy of the picture
+      return b.text().then(function (t) {   // with datasets ticked: drawn with them (overlay/panel.js), in a copy of the picture
         return ov && m ? ovlNodes(m).then(function (ns) { return ns ? window.ViewerOverlay.paint(t, ns) : t; }) : t;
       }).then(function (t) {
         var u = URL.createObjectURL(new Blob([darkSvg(noPage(t))], { type: 'image/svg+xml' }));
@@ -1925,7 +1925,7 @@ page, so its styles keep the base they were made on).
       requestAnimationFrame(function () { due = false; var q = document.getElementById('m2-img'); if (q && q.localName === 'svg') dkMark(q); });
     }).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['fill', 'stroke'] });
   })();
-  function darkSwitched() {   // into or out of the dark map window, or a data set ticked: the picture on screen drawn again (dkPic), nothing else
+  function darkSwitched() {   // into or out of the dark map window, or a dataset ticked: the picture on screen drawn again (dkPic), nothing else
     var pic = document.getElementById('m2-img'), m = current, seq = ++putSeq;
     if (pic && pic.localName === 'svg') { if (darkMap()) dkMark(pic); }   // the editor's drawing: the page's rules follow the theme
     else if (pic && pic.dataset.dkBase) dkPic(pic).then(function (p) {
@@ -4742,7 +4742,7 @@ page, so its styles keep the base they were made on).
     ovlWait.then(function () { if (window.ViewerOverlay) then(); });
   }
   function ovlOn() { return !!(window.ViewerOverlay && window.ViewerOverlay.on()); }
-  // the data sets added (overlay/panel.js keeps them in this browser): one set per top folder, shown on every map of
+  // the datasets added (overlay/panel.js keeps them in this browser): one set per top folder, shown on every map of
   // that folder and its subfolders and on no other, as MINERVA's overlays belong to the project (a zip opens as one
   // folder); a map in no folder has its own; the code loaded at a map whose key has some kept (or the page's older one
   // set, 'all', moved to the first key shown), the map drawn again with them once read
@@ -4769,7 +4769,7 @@ page, so its styles keep the base they were made on).
     if (m.annotation) return get(m.annotation + ver(m)).then(function (d) { return d ? d.nodes : null; });
     return m.clickOwn ? m.clickOwn().catch(function () { return null; }) : Promise.resolve(null);
   }
-  function ovlData() {   // a chosen item's value in each data set drawn
+  function ovlData() {   // a chosen item's value in each dataset drawn
     if (!ovlOn() || !sel) return;
     var vs = window.ViewerOverlay.values(nodes, sel);
     if (!vs.length) return;
@@ -6385,7 +6385,7 @@ page, so its styles keep the base they were made on).
     var kp = ed && !m.shownAs ? ed.keep(m) : null;   // a map just edited: its edited drawing until the site's build catches up
     if (kp) m = Object.assign({}, m, { width: kp.width, height: kp.height });
     current = m;
-    ovlUse(m);   // the overlay data sets kept in this browser, read at the first map shown
+    ovlUse(m);   // the overlay datasets kept in this browser, read at the first map shown
     keepBar();   // changes kept in this browser only: said by the bar at the map's top
     sourceRow();
     if (ed) ed.left(m);

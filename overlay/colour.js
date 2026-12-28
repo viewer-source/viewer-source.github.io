@@ -8,7 +8,7 @@
 //   significant(v, { q, p, alpha, t }) -> [true or false]
 //   SPREADS: 'linear to max', 'linear to p95', 'signed log' (the automatic three); 'equal shares' and 'as given' (the
 //     values drawn directly, limit 1, beyond held at full colour) by the reader only
-//   METHODS: the menu Colours of a data set, 'automatic' (choose) first;  defaultMethod(values) -> 'as given' when every
+//   METHODS: the menu Colours of a dataset, 'automatic' (choose) first;  defaultMethod(values) -> 'as given' when every
 //     value lies between -1 and 1, else 'automatic' (book #/viewer/overlays-13)
 //   stats(S) -> { n, max, p95, med } of |v|;  percentile(sorted, q) type 7 of Hyndman and Fan
 //   step(v, spread, stats) -> -6 .. -1 or 1 .. 6, the step on the side of the sign (a significant value never white)

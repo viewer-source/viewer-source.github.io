@@ -7,7 +7,7 @@
 //   FreshOverlayMatch.names(table, d) -> the text column matching the most elements of d (the names column)
 //   FreshOverlayMatch.match(table, set, d, v, sig) -> { byGlyph: { glyph id: row }, matched, unmatched [rows],
 //     missing [rows], dates [rows], rows }
-//     set: the data set's index in table.sets; v: its values after the value type (the table's by default), used to
+//     set: the dataset's index in table.sets; v: its values after the value type (the table's by default), used to
 //     break ties; sig: [true or false] a row's significance (unused here, kept with the result's caller)
 //   A row matching several elements is drawn on each. Several rows on one element: the smallest q value (p with no q),
 //   ties broken by the largest |v|. Rows matching nothing are listed; a row with no value leaves its elements faded.
