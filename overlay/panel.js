@@ -193,7 +193,8 @@
     var drop = el('div', 'm2-ov-drop'), file = el('input');
     file.type = 'file'; file.accept = '.xlsx,.csv,.tsv,.txt'; file.className = 'm2-ov-file'; file.hidden = true;
     drop.tabIndex = 0; drop.setAttribute('role', 'button');
-    drop.appendChild(document.createTextNode('Add data: choose a file or drop one here'));
+    drop.appendChild(el('span', 'm2-ov-drop-main', 'Add data: drop a file here or click to choose'));
+    drop.appendChild(el('span', 'm2-ov-drop-sub', 'Excel, CSV or TSV, one file at a time'));
     drop.appendChild(file);
     drop.addEventListener('click', function () { file.click(); });
     drop.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); file.click(); } });
@@ -276,6 +277,7 @@
   }
   var css = document.createElement('style');
   css.textContent = '.m2-ov-drop { border: 1px dashed #a6a6a6; border-radius: 4px; padding: 12px; text-align: center; cursor: pointer; margin: 4px 0 8px; }' +
+    '.m2-ov-drop-main, .m2-ov-drop-sub { display: block; } .m2-ov-drop-sub { font-size: 11px; opacity: .72; margin-top: 3px; }' +
     '.m2-ov-drop:hover, .m2-ov-drop.m2-ov-over, .m2-ov-drop:focus-visible { background: rgba(0,0,0,.05); }' +
     '.m2-ov-h { text-transform: none; }' +
     '.m2-ov-note { margin: 4px 0; }' +

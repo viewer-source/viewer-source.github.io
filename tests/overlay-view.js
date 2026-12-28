@@ -115,8 +115,9 @@ function viewerHunks() {
       return document.querySelector('#m2-info h3').textContent === 'Overlays' && !document.querySelector('#m2-info [role="tablist"]') && b.classList.contains('m2-plug-on') && b.getAttribute('aria-pressed') === 'true';
     }));
     ok(theme + ': nothing loaded: the box to add data alone, no list heading', await page.evaluate(function () {
-      var d = document.querySelector('#m2-info .m2-ov-drop');
-      return d.textContent.trim() === 'Add data: choose a file or drop one here' && !document.querySelector('#m2-info .m2-ov-h') && !document.querySelector('#m2-info .m2-ov-note');
+      var d = document.querySelector('#m2-info .m2-ov-drop'), m = d && d.querySelector('.m2-ov-drop-main'), s = d && d.querySelector('.m2-ov-drop-sub');
+      return m && s && m.textContent === 'Add data: drop a file here or click to choose' && s.textContent === 'Excel, CSV or TSV, one file at a time' &&
+        parseFloat(getComputedStyle(s).fontSize) < parseFloat(getComputedStyle(m).fontSize) && !document.querySelector('#m2-info .m2-ov-h') && !document.querySelector('#m2-info .m2-ov-note');
     }));
     ok(theme + ': Overlays in Settings\' type: 12 px, its title 13 px', await page.evaluate(function () {
       var i = document.getElementById('m2-info');
