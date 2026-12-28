@@ -24,10 +24,11 @@
 // its file, the rows not on the map, remove), one open at a time; a strip of the colours under the list; a + at the
 // heading Datasets opens the area to add a file (open at once with no data). The method: a person's choice kept with
 // the file (methods), else As given for a dataset between -1 and 1, else Automatic (colour.js defaultMethod).
-// The drawing: an element in no drawn dataset faded (no fill, border and labels grey); a measured one filled on its main
-// shape (a multimer's copies too) by its state, its state variables and units white, its labels black; several data
-// sets in equal vertical bands, left to right in the panel's order; compartments without their fill; processes and
-// lines untouched.
+// The drawing: an element in no drawn dataset faded (no fill, border and labels grey; a named kind of the role white
+// as well, a fill-only one, as an Unknown, filled light grey #E4E4E4: quiet); a measured one filled on its main shape
+// (a multimer's copies too), opaque, by its state, its state variables and units white, its labels black; several
+// datasets in equal vertical bands, left to right in the panel's order, a band with no value white; compartments
+// without their fill; processes and lines untouched.
 (function () {
   'use strict';
   var T = window.FreshOverlayTable, O = window.FreshOverlay, C = window.FreshOverlayColour, M = window.FreshOverlayMatch;
@@ -213,17 +214,39 @@
     return [x0, y0, x1 - x0, y1 - y0];
   }
   function far(a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) + Math.abs(a[3] - b[3]); }
+  // A kind no data role names (CellDesigner's Unknown and Phenotype, SBGN's unspecified entity, perturbing agent and
+  // phenotype, drawn with the role white) that carries a name: drawn by the data as any element, and while not measured
+  // greyed so its own colour does not read as a value (book #/viewer/overlays-11, Elements Overlays does not fade;
+  // #/viewer/overlays-14). Left out: a process, a logic gate or a source and sink (no name, or a gate's word) and a
+  // white shape with no border, a text label drawn as an Unknown. quiet(g, cs) -> 'fill' (a colour of its own, as the
+  // Unknowns and yellow phenotypes: filled GREY, its border and label faded), 'border' (white and bordered: faded as a
+  // data kind is) or '' (left as drawn)
+  var GATE = /^(and|or|not|&|\||!|\\+|\/+|\?)$/i, GREY = '#E4E4E4';
+  function ownName(g) {
+    var ts = own(g, 'text'), size = function (t) { return parseFloat(t.getAttribute('font-size')) || 0; }, big = Math.max.apply(null, ts.map(size).concat(0));
+    return ts.filter(function (t) { return size(t) === big; }).map(function (t) { return t.textContent.trim(); }).join(' ').trim();
+  }
+  function quiet(g, cs) {
+    if (!cs.length || roleOf(cs[0]) !== 'white') return '';
+    var name = ownName(g);
+    if (!name || GATE.test(name)) return '';
+    var shapes = own(g, 'path,rect,ellipse,circle,polygon,polyline');
+    var white = function (x) { var f = String(getComputedStyle(x).fill || '').replace(/\s/g, '').toLowerCase(); return f === 'rgb(255,255,255)' || f === '#ffffff' || f === 'white'; };
+    if (shapes.filter(filled).some(function (x) { return !white(x); })) return 'fill';
+    return shapes.some(stroked) ? 'border' : '';
+  }
   // the picture's elements, each with its main shapes and boxes; the click data's nodes joined to them by box
   function elements(svg, nodes) {
     var out = [];
     Array.prototype.forEach.call(svg.querySelectorAll('g[data-n]'), function (g) {
       var cs = own(g, '[class^="c-"], [class*=" c-"]'), role = cs.length ? roleOf(cs[0]) : '';
       if (role === 'compartment') { out.push({ g: g, role: role }); return; }
-      if (!ELEMENT[role]) return;
+      var other = !ELEMENT[role] && quiet(g, cs);
+      if (!ELEMENT[role] && !other) return;
       var main = cs.filter(function (x) { return roleOf(x) === role; }), boxes = main.map(rootBox).filter(Boolean), whole = rootBox(g);
       if (boxes.length > 1) boxes.push(union(boxes));   // a multimer: the click data's box spans its copies
       if (whole) boxes.push(whole);
-      out.push({ g: g, role: role, main: main, boxes: boxes, node: null });
+      out.push({ g: g, role: role, main: main, boxes: boxes, node: null, other: other });
     });
     var cells = {}, CELL = 40, key = function (x, y) { return Math.floor(x / CELL) + ',' + Math.floor(y / CELL); };
     out.forEach(function (e, k) { (e.boxes || []).forEach(function (b) { var c = key(b[0] + b[2] / 2, b[1] + b[3] / 2); (cells[c] = cells[c] || []).push(k); }); });
@@ -250,7 +273,10 @@
       if (e.node != null) g.setAttribute('data-ov-node', String(e.node));
       if (!measured) {
         g.setAttribute('data-ov', 'faded');
-        shapes.forEach(function (x) { if (filled(x)) set(x, 'fill', 'none'); if (stroked(x)) set(x, 'stroke', FADED); });
+        shapes.forEach(function (x) {   // a quiet kind with a colour of its own: light grey, so it is still seen
+          if (filled(x)) { if (e.other === 'fill') { set(x, 'fill', GREY); set(x, 'fill-opacity', '1'); } else set(x, 'fill', 'none'); }
+          if (stroked(x)) set(x, 'stroke', FADED);
+        });
         texts.forEach(function (t) { set(t, 'fill', FADED); own2(t).forEach(function (sp) { set(sp, 'fill', FADED); }); });
         return;
       }
@@ -260,14 +286,15 @@
       texts.forEach(function (t) { set(t, 'fill', o.label); own2(t).forEach(function (sp) { set(sp, 'fill', o.label); }); });
       bodies.forEach(function (x, bi) {
         x.setAttribute('data-ov-body', '');
-        if (fills.length === 1) { set(x, 'fill', fills[0] || 'none'); return; }
+        set(x, 'fill-opacity', '1');   // opaque: nothing behind (a multimer's copies, lines) shows through
+        if (fills.length === 1) { set(x, 'fill', fills[0] || o.units); return; }
         var b = x.getBBox(), id = 'ov-clip-' + (n++), cp = document.createElementNS(SVGNS, 'clipPath'), shape = x.cloneNode(false);
         cp.setAttribute('id', id); shape.removeAttribute('data-ov-body'); shape.removeAttribute('class'); cp.appendChild(shape); defs.appendChild(cp);
         var band = document.createElementNS(SVGNS, 'g'); band.setAttribute('clip-path', 'url(#' + id + ')');
         fills.forEach(function (f, i) {
           var r = document.createElementNS(SVGNS, 'rect'), w = b.width / fills.length;
           r.setAttribute('x', b.x + i * w); r.setAttribute('y', b.y); r.setAttribute('width', w); r.setAttribute('height', b.height);
-          r.setAttribute('fill', f || 'none'); r.setAttribute('stroke', 'none');
+          r.setAttribute('fill', f || o.units); r.setAttribute('stroke', 'none');   // a band with no value white, never empty
           r.setAttribute('data-ov-band', String(i));
           band.appendChild(r);
         });
@@ -308,7 +335,7 @@
       var els = elements(svg, nodes), extra = [];
       els.forEach(function (e) {
         if (e.role === 'compartment' || e.node != null) return;
-        var label = nameOf(e.g), b = rootBox(e.g);
+        var label = e.other ? ownName(e.g) : nameOf(e.g), b = rootBox(e.g);   // a quiet kind's name is drawn in the role white
         if (!label || !b) return;
         e.node = nodes.length + extra.length;
         extra.push({ label: label, 'class': KIND[e.role] || '', box: b, props: [] });
