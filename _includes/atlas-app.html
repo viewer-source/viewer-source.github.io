@@ -4740,8 +4740,19 @@ page, so its styles keep the base they were made on).
     ovlWait.then(function () { if (window.ViewerOverlay) then(); });
   }
   function ovlOn() { return !!(window.ViewerOverlay && window.ViewerOverlay.on()); }
+  // the data sets added (overlay/panel.js keeps them in this browser): one set for the whole site page, shown on every
+  // map as before, as MINERVA's overlays belong to the project; the code loaded at the first map when some are kept, the
+  // map drawn again with them once read
+  function ovlUse(m) {
+    var k = 'all';
+    if (!m) return;
+    var go = function () { if (current !== m) return; window.ViewerOverlay.use(k).then(function (drawn) { if (drawn && current === m) { darkSwitched(); renderInfo(); } }); };
+    if (window.ViewerOverlay) { go(); return; }
+    var ks; try { ks = JSON.parse(localStorage.getItem('atlas-overlays:' + location.pathname) || '[]') || []; } catch (e) { ks = []; }
+    if (ks.indexOf(k) >= 0) ovlLoad(go);
+  }
   function ovlBody() {
-    if (!window.ViewerOverlay) { ovlLoad(renderInfo); return; }
+    if (!window.ViewerOverlay) { ovlLoad(function () { ovlUse(current); renderInfo(); }); return; }
     var box = el('div', 'm2-ov');
     info.appendChild(box);
     window.ViewerOverlay.panel(box, { nodes: function () { return nodes; }, editing: function () { return grid.classList.contains('m2-editing'); },
@@ -6367,6 +6378,7 @@ page, so its styles keep the base they were made on).
     var kp = ed && !m.shownAs ? ed.keep(m) : null;   // a map just edited: its edited drawing until the site's build catches up
     if (kp) m = Object.assign({}, m, { width: kp.width, height: kp.height });
     current = m;
+    ovlUse(m);   // the overlay data sets kept in this browser, read at the first map shown
     keepBar();   // changes kept in this browser only: said by the bar at the map's top
     sourceRow();
     if (ed) ed.left(m);

@@ -1,7 +1,13 @@
 // Overlays in the viewer's view mode: the panel (add data, the data sets, the unmatched rows, the legend), the map's
 // picture drawn with the data, and a clicked element's values. The core (table.js, match.js, colour.js, overlay.js) is
-// loaded before this file. Nothing read is sent anywhere: the data stays in the page and is forgotten when it closes;
-// nothing is written into a map file (the drawing changes a copy of the picture only).
+// loaded before this file. Nothing read is sent anywhere: the files added are kept in this browser under a key the page
+// gives (IndexedDB atlas-overlays; the keys with data listed under localStorage atlas-overlays:<page>) and come back
+// on the next visit, ticked as they were left, every file added kept beside the others until removed with its x;
+// nothing is written into a map file
+// (the drawing changes a copy of the picture only).
+//   ViewerOverlay.use(key) -> Promise of true when the map key's kept data sets were read and some are ticked (the
+//     page draws the map again); the map's data sets are those of the key from the call on
+//   ViewerOverlay.KEY: the localStorage key of the list of maps with data (the page loads this code for them)
 //   ViewerOverlay.on() -> true while a data set is ticked
 //   ViewerOverlay.paint(svgText, nodes) -> the picture's text drawn with the ticked data sets (unchanged when none is)
 //     nodes: the map's click data ([{ label, class, box [x, y, w, h], props [[name, value]] }]), joined to the
@@ -21,8 +27,59 @@
   var FADED = C.FADED, SVGNS = 'http://www.w3.org/2000/svg';
   var ELEMENT = { protein: 1, hlprotein: 1, complex: 1, metabolite: 1, gene: 1 };
   var NOT_DATA = /process|association|dissociation/i;
-  var st = { table: null, from: '', ticked: [], names: null, say: '', open: {} };
-  var env = null;
+  // per map: its files ({ id, name, src: the bytes or the pasted text, table, names: the names column chosen or null,
+  // used: the one used, open: the data sets whose unmatched rows are shown }) and its ticked data sets [file id, set]
+  var maps = {}, key = '', env = null, ver = 0;
+  var KEY = 'atlas-overlays:' + location.pathname, DB = 'atlas-overlays';
+  function S(k) { k = k == null ? key : k; return maps[k] || (maps[k] = { files: [], ticked: [], say: '', next: 1 }); }
+  function fileOf(s, id) { return s.files.filter(function (f) { return f.id === id; })[0] || null; }
+  var db = null;
+  function idb(mode, f) {
+    if (!window.indexedDB) return Promise.reject(new Error('no IndexedDB'));
+    if (!db) db = new Promise(function (res, rej) {
+      var r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains('maps')) r.result.createObjectStore('maps'); };
+      r.onsuccess = function () { var d = r.result; d.onversionchange = function () { d.close(); db = null; }; res(d); };
+      r.onerror = function () { db = null; rej(r.error); };
+    });
+    return db.then(function (d) { return new Promise(function (res, rej) {
+      var t = d.transaction('maps', mode), q = f(t.objectStore('maps'));
+      t.oncomplete = function () { res(q && q.result); }; t.onerror = t.onabort = function () { rej(t.error); };
+    }); });
+  }
+  function listed() { try { return JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { return []; } }
+  function save(k) {   // the map's files and ticks kept in this browser, or let go when it has none
+    var s = S(k), id = location.pathname + '|' + k, ks = listed().filter(function (x) { return x !== k; });
+    if (s.files.length) ks.push(k);
+    try { if (ks.length) localStorage.setItem(KEY, JSON.stringify(ks)); else localStorage.removeItem(KEY); } catch (e) {}
+    var rec = { files: s.files.map(function (f) { return { name: f.name, src: f.src, names: f.names }; }),
+      ticked: s.ticked.map(function (t) { return [s.files.indexOf(fileOf(s, t[0])), t[1]]; }) };
+    return idb('readwrite', function (o) { return s.files.length ? o.put(rec, id) : o['delete'](id); }).catch(function () {
+      s.say = 'The data could not be kept in this browser: it stays until the page closes'; again();
+    });
+  }
+  function use(k) {
+    k = k == null ? '' : String(k);
+    if (k === key && maps[k]) return Promise.resolve(false);
+    key = k; memo = { nodes: null, key: '', o: null };
+    if (maps[k] || listed().indexOf(k) < 0) { S(k); return Promise.resolve(on()); }
+    var s = S(k);
+    s.loading = idb('readonly', function (o) { return o.get(location.pathname + '|' + k); }).then(function (rec) {
+      if (!rec || !rec.files) return false;
+      return Promise.all(rec.files.map(function (f) { return T.read(f.src, f.name).then(function (r) { return r.ok ? r.table : null; }, function () { return null; }); })).then(function (ts) {
+        var ids = [];
+        rec.files.forEach(function (f, i) {
+          if (!ts[i]) { ids.push(null); return; }
+          var id = s.next++; ids.push(id);
+          s.files.push({ id: id, name: f.name, src: f.src, table: ts[i], names: f.names == null ? null : f.names, open: {} });
+        });
+        s.ticked = (rec.ticked || []).filter(function (t) { return ids[t[0]] != null; }).map(function (t) { return [ids[t[0]], t[1]]; }).slice(0, 4);
+        ver++;
+        return k === key && on();
+      });
+    }, function () { return false; });
+    return s.loading.then(function (v) { s.loading = null; if (k === key) again(); return v; });
+  }
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -44,20 +101,38 @@
     });
     return { glyphs: glyphs, group: function () { return null; } };
   }
-  function on() { return !!(st.table && st.ticked.length); }
+  function on() { var s = S(); return !!(s.files.length && s.ticked.length); }
   var memo = { nodes: null, key: '', o: null };
+  // the ticked data sets drawn: each file's computed apart (a scale shared within a file), joined in the order ticked
   function compute(nodes) {
     if (!on() || !nodes) return null;
-    var key = st.ticked.join(',') + '|' + st.names;
-    if (memo.nodes === nodes && memo.key === key && memo.table === st.table) return memo.o;
+    var s = S(), mk = key + '|' + ver + '|' + JSON.stringify(s.ticked) + '|' + s.files.map(function (f) { return f.id + ':' + f.names; }).join(',');
+    if (memo.nodes === nodes && memo.key === mk) return memo.o;
     var o = null;
-    try { o = O.compute(st.table, st.ticked, drawing(nodes), { names: st.names == null ? undefined : st.names }); }
-    catch (e) { st.say = e.message; }
-    memo = { nodes: nodes, key: key, table: st.table, o: o };
+    try {
+      var d = drawing(nodes), per = {}, sets = [], fills = {}, first = null, n = s.ticked.length;
+      s.ticked.forEach(function (t, b) { (per[t[0]] = per[t[0]] || []).push([t[1], b]); });
+      Object.keys(per).forEach(function (fid) {
+        var f = fileOf(s, Number(fid)), list = per[fid];
+        var r = O.compute(f.table, list.map(function (x) { return x[0]; }), d, { names: f.names == null ? undefined : f.names });
+        f.used = r.names; first = first || r;
+        r.sets.forEach(function (x, j) { x.file = f; sets[list[j][1]] = x; });
+        Object.keys(r.fills).forEach(function (h) {
+          if (!fills[h]) fills[h] = s.ticked.map(function () { return null; });
+          r.fills[h].forEach(function (c, j) { fills[h][list[j][1]] = c; });
+        });
+      });
+      sets.forEach(function (x) {
+        x.legend.lines = x.legend.lines.filter(function (l) { return l.indexOf('bands, left to right: ') !== 0; });
+        if (n > 1) x.legend.lines.push('bands, left to right: ' + sets.map(function (y) { return y.title; }).join(', '));
+      });
+      o = { sets: sets, fills: fills, units: first.units, label: first.label, faded: first.faded };
+    } catch (e) { s.say = e.message; }
+    memo = { nodes: nodes, key: mk, o: o };
     return o;
   }
-  function matchOf(nodes, i) {   // one data set's matching on this map, for its count
-    try { return O.compute(st.table, [i], drawing(nodes), { names: st.names == null ? undefined : st.names }).sets[0]; } catch (e) { return null; }
+  function matchOf(nodes, f, i) {   // one data set's matching on this map, for its count
+    try { return O.compute(f.table, [i], drawing(nodes), { names: f.names == null ? undefined : f.names }).sets[0]; } catch (e) { return null; }
   }
 
   // ---------- the drawing ----------
@@ -158,7 +233,7 @@
     var svg = document.importNode(r, true);
     box.appendChild(svg);
     try { paintSvg(svg, nodes, o); return new XMLSerializer().serializeToString(svg); }
-    catch (e) { st.say = 'The data could not be drawn: ' + e.message; return text; }
+    catch (e) { S().say = 'The data could not be drawn: ' + e.message; return text; }
     finally { box.remove(); }
   }
 
@@ -166,8 +241,8 @@
   function values(nodes, node) {
     var o = compute(nodes), i = nodes ? nodes.indexOf(node) : -1;
     if (!o || i < 0) return [];
-    var t = st.table;
     return o.sets.map(function (x, b) {
+      var t = x.file.table;
       var row = x.match.byGlyph[i], v = row == null ? null : t.sets[x.index].values[row];
       var sig = row == null ? '' : t.q ? ', q ' + t.q[row] : t.p ? ', p ' + t.p[row] : '';
       return { title: x.title, text: row == null ? 'not in the data' : v == null ? 'no value' : short(v) + sig, colour: row == null ? null : (o.fills[i] || [])[b] };
@@ -176,19 +251,30 @@
   function short(v) { return String(Number(Number(v).toPrecision(3))); }
 
   // ---------- the panel ----------
+  // a file added beside those already there; its first data set ticked while fewer than four are
   function add(input, name, from) {
+    var k = key;
     return T.read(input, name).then(function (r) {
-      if (!r.ok) { st.say = r.message; again(); return; }
-      st.say = ''; st.table = r.table; st.from = from; st.ticked = r.table.sets.length ? [0] : []; st.names = null; st.open = {};
-      redraw();
-    }, function (e) { st.say = 'Not read: ' + e.message; again(); });
+      var s = S(k);
+      if (!r.ok) { s.say = r.message; again(); return; }
+      var f = { id: s.next++, name: from, src: input, table: r.table, names: null, open: {} };
+      s.say = ''; s.files.push(f);
+      if (r.table.sets.length && s.ticked.length < 4) s.ticked.push([f.id, 0]);
+      ver++; save(k); if (k === key) redraw();
+    }, function (e) { S(k).say = 'Not read: ' + e.message; again(); });
+  }
+  function remove(f) {
+    var s = S();
+    s.files = s.files.filter(function (x) { return x !== f; });
+    s.ticked = s.ticked.filter(function (t) { return t[0] !== f.id; });
+    ver++; save(key); redraw();
   }
   function addFile(f) { if (f) f.arrayBuffer().then(function (b) { return add(new Uint8Array(b), f.name, f.name); }); }
   function redraw() { memo = { nodes: null, key: '', o: null }; if (env) { env.redraw(); env.again(); } }
   function again() { if (env) env.again(); }
   function panel(box, e) {
     env = e;
-    var nodes = e.nodes();
+    var nodes = e.nodes(), s = S();
     if (e.editing()) box.appendChild(el('p', 'm2-ov-note', 'Shown in view mode.'));
     var drop = el('div', 'm2-ov-drop'), file = el('input');
     file.type = 'file'; file.accept = '.xlsx,.csv,.tsv,.txt'; file.className = 'm2-ov-file'; file.hidden = true;
@@ -209,39 +295,48 @@
       ev.preventDefault(); add(t, null, 'pasted cells');
     });
     box.appendChild(drop);
-    if (st.say) box.appendChild(el('p', 'm2-ov-say', st.say));
-    var t = st.table;
-    if (!t) return;   // nothing loaded: the box to add data alone
+    if (s.say) box.appendChild(el('p', 'm2-ov-say', s.say));
+    if (s.loading) { box.appendChild(el('p', 'm2-ov-note', 'Reading the data kept for this map\u2026')); return; }
+    if (!s.files.length) return;   // nothing loaded: the box to add data alone
     box.appendChild(el('h4', 'm2-ov-h', 'Data sets'));
-    var from = el('p', 'm2-ov-from');
-    from.appendChild(el('b', null, st.from));
-    from.appendChild(document.createTextNode(' ' + t.rows.length + ' rows' + (t.q ? ', q values' : t.p ? ', p values' : '')));
+    var o0 = compute(nodes), full = s.ticked.length >= 4;
+    s.files.forEach(function (f) { fileRows(box, nodes, s, f, o0, full); });
+    legendRows(box, nodes);
+  }
+  function isTicked(s, f, i) { return s.ticked.some(function (t) { return t[0] === f.id && t[1] === i; }); }
+  function fileRows(box, nodes, s, f, o0, full) {   // one file: its name, rows and remove button, its names column, its data sets
+    var t = f.table, from = el('div', 'm2-ov-from'), nm = el('span', 'm2-ov-fname');
+    nm.appendChild(el('b', null, f.name));
+    nm.appendChild(document.createTextNode(' ' + t.rows.length + ' rows' + (t.q ? ', q values' : t.p ? ', p values' : '')));
+    from.appendChild(nm);
+    var x = el('button', 'm2-ov-remove', '\u00D7'); x.type = 'button'; x.title = 'Remove ' + f.name; x.setAttribute('aria-label', 'Remove ' + f.name);
+    x.addEventListener('click', function () { remove(f); });
+    from.appendChild(x);
     box.appendChild(from);
     if (t.texts.length > 1) {
-      var o0 = compute(nodes), sel = el('select', 'm2-ov-names'), used = st.names != null ? st.names : o0 ? o0.names : t.names;
+      var sel = el('select', 'm2-ov-names'), used = f.names != null ? f.names : f.used != null ? f.used : t.names;
       sel.setAttribute('aria-label', 'Names column');
       t.texts.forEach(function (c) { var op = el('option', null, t.titles[c] || ('column ' + (c + 1))); op.value = String(c); if (c === used) op.selected = true; sel.appendChild(op); });
-      sel.addEventListener('change', function () { st.names = Number(sel.value); redraw(); });
+      sel.addEventListener('change', function () { f.names = Number(sel.value); ver++; save(key); redraw(); });
       var lab = el('label', 'm2-ov-row', 'Names column '); lab.appendChild(sel); box.appendChild(lab);
     }
-    var full = st.ticked.length >= 4;
-    t.sets.forEach(function (s, i) {
-      var ticked = st.ticked.indexOf(i) >= 0, row = el('div', 'm2-ov-set'), lab = el('label'), tick = el('input');
-      tick.type = 'checkbox'; tick.checked = ticked; tick.setAttribute('data-set', String(i));
+    t.sets.forEach(function (ds, i) {
+      var ticked = isTicked(s, f, i), row = el('div', 'm2-ov-set'), lab = el('label'), tick = el('input');
+      tick.type = 'checkbox'; tick.checked = ticked; tick.setAttribute('data-set', String(i)); tick.setAttribute('data-file', f.name);
       if (!ticked && full) { tick.disabled = true; row.classList.add('m2-ov-off'); row.title = 'Four at most: untick one'; }
       tick.addEventListener('change', function () {
-        if (tick.checked) { if (st.ticked.length < 4) st.ticked.push(i); } else st.ticked = st.ticked.filter(function (x) { return x !== i; });
-        redraw();
+        if (tick.checked) { if (s.ticked.length < 4) s.ticked.push([f.id, i]); } else s.ticked = s.ticked.filter(function (x) { return !(x[0] === f.id && x[1] === i); });
+        save(key); redraw();
       });
-      lab.appendChild(tick); lab.appendChild(document.createTextNode(' ' + s.title + ' '));
-      lab.appendChild(el('span', 'm2-ov-type', C.valueType(s.values)));
+      lab.appendChild(tick); lab.appendChild(document.createTextNode(' ' + ds.title + ' '));
+      lab.appendChild(el('span', 'm2-ov-type', C.valueType(ds.values)));
       row.appendChild(lab);
-      var m = nodes ? matchOf(nodes, i) : null;
+      var m = nodes ? matchOf(nodes, f, i) : null;
       if (m) {
-        var c = el('button', 'm2-ov-count', m.legend.counts); c.type = 'button'; c.setAttribute('aria-expanded', !!st.open[i]);
-        c.addEventListener('click', function () { st.open[i] = !st.open[i]; again(); });
+        var c = el('button', 'm2-ov-count', m.legend.counts); c.type = 'button'; c.setAttribute('aria-expanded', !!f.open[i]);
+        c.addEventListener('click', function () { f.open[i] = !f.open[i]; again(); });
         row.appendChild(c);
-        if (st.open[i]) {
+        if (f.open[i]) {
           var ul = el('ul', 'm2-ov-lost'), mm = m.match;
           mm.unmatched.forEach(function (r) { ul.appendChild(el('li', null, (t.rows[r].name || '(no name)') + ': not on this map')); });
           mm.missing.forEach(function (r) { ul.appendChild(el('li', null, (t.rows[r].name || '(no name)') + ': no value')); });
@@ -252,6 +347,8 @@
       }
       box.appendChild(row);
     });
+  }
+  function legendRows(box, nodes) {
     box.appendChild(el('h4', 'm2-ov-h', 'Legend'));
     var o = compute(nodes);
     if (!o) { box.appendChild(el('p', 'm2-ov-note', 'Tick a data set to draw it.')); return; }
@@ -282,7 +379,8 @@
     '.m2-ov-h { text-transform: none; }' +
     '.m2-ov-note { margin: 4px 0; }' +
     '.m2-ov-say { color: #b3261e; margin: 4px 0; }' +
-    '.m2-ov-from { margin: 4px 0; } .m2-ov-from b { font-weight: 600; }' +
+    '.m2-ov-from { margin: 10px 0 4px; display: flex; align-items: flex-start; gap: 6px; } .m2-ov-fname { flex: 1; min-width: 0; overflow-wrap: anywhere; } .m2-ov-from b { font-weight: 600; }' +
+    '.m2-ov-remove { border: 0; background: none; color: inherit; font: inherit; font-size: 16px; line-height: 1; padding: 0 2px; cursor: pointer; opacity: .6; } .m2-ov-remove:hover, .m2-ov-remove:focus-visible { opacity: 1; }' +
     '.m2-ov-set { margin: 6px 0; } .m2-ov-set label { display: block; cursor: pointer; } .m2-ov-off label { opacity: .5; cursor: default; }' +
     '.m2-ov-type { font-size: 12px; }' +
     '.m2-ov-count { display: block; margin: 0 0 0 22px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: inherit; text-decoration: underline; cursor: pointer; }' +
@@ -295,5 +393,5 @@
     '.m2-ov-data { margin: 0; padding: 0; list-style: none; } .m2-ov-data span { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1px solid ' + FADED + '; }' +
     '.m2-ov-data li { margin: 2px 0; }';
   document.head.appendChild(css);
-  window.ViewerOverlay = { on: on, paint: paint, values: values, panel: panel };
+  window.ViewerOverlay = { on: on, paint: paint, values: values, panel: panel, use: use, KEY: KEY };
 })();

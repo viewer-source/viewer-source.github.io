@@ -5,7 +5,9 @@
 // an element in the data filled on its main shape, every other filled shape of it white (state variables, units, a
 // multimer's unit) with one data set and with two (two bands), its labels black, an element not in the data faded;
 // the count opens the rows that matched nothing; a click on CYGB shows its values in a section Data above Annotations;
-// unticking every data set gives the map's own picture back; no request leaves the page carrying the data.
+// unticking every data set gives the map's own picture back; a second file kept beside the first, both kept in this
+// browser over a reload (the map drawn with the ticked one at once), each removed by its x; no request leaves the page
+// carrying the data.
 //   node tests/overlay-view.js [base] [--local] [--data=<data clone>]
 //   --local: the working tree's atlas-app.html (its changes since origin/main, or REV) and overlay/ routed in
 var mapAddr = require('./lib/map-id.js');
@@ -170,7 +172,7 @@ function viewerHunks() {
     var start = sent.length;
     if (mi === 0) {
       await page.setInputFiles('#m2-info .m2-ov-file', csv);
-    } else {   // pasted cells, as from a spreadsheet: the data stays from the map before (one table at a time)
+    } else {   // the data stays from the map before
       ok('the data set stays loaded on the next map', await page.$$eval('#m2-info .m2-ov-set input', function (l) { return l.length; }) === 2);
     }
     await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-set').length === 2 && /^blob:/.test(document.getElementById('m2-img').src); }, null, { timeout: 30000 });
@@ -227,10 +229,37 @@ function viewerHunks() {
     var leak = sent.slice(start).filter(function (s) { return /ZZTP53|ZZMYC|day%203|day 3/.test(s); });
     ok('no request carries the data (' + (sent.length - start) + ' requests)', !leak.length, leak.slice(0, 2).join(' | '));
   }
+  // a second file added: kept beside the first (it replaced it before); both kept in this browser over a reload, the
+  // ticked one drawn on the map again; each removed by its x
+  console.log('-- kept');
+  var csv2 = path.join(require('os').tmpdir(), 'enos-study-b.csv');
+  fs.writeFileSync(csv2, 'name,week 2\nCAV1,0.8\neNOS,-1.1\nCYGB,0.4\n');
+  await page.setInputFiles('#m2-info .m2-ov-file', csv2);
+  await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-remove').length === 2; }, null, { timeout: 30000 }).catch(function () {});
+  var names = function () { return page.$$eval('#m2-info .m2-ov-fname b', function (l) { return l.map(function (x) { return x.textContent; }); }); };
+  ok('a second file kept beside the first', (await names()).join(',') === 'enos-study.csv,enos-study-b.csv', (await names()).join(','));
+  ok('its first data set ticked, the first file\'s left as they were', await page.$$eval('#m2-info .m2-ov-set input:checked', function (l) { return l.map(function (x) { return x.dataset.file + ':' + x.dataset.set; }).join(','); }) === 'enos-study-b.csv:0');
+  await settle(page, 800);
+  await page.goto('about:blank');
+  await page.goto(await mapAddr.url(base + '#' + MAPS[0]), { waitUntil: 'load' });
+  await page.waitForSelector('#m2-rail .m2-ri[data-win="search"]', { state: 'attached', timeout: 30000 });
+  await page.waitForFunction(function () { return /^blob:/.test(document.getElementById('m2-img').src || ''); }, null, { timeout: 30000 }).catch(function () {});
+  await settle(page, 1500);
+  var kept = await shownPic();
+  ok('after a reload: the map drawn with the ticked data set at once', kept.on.length > 0 && kept.on.every(function (e) { return e.bands === 0 || e.bands === 1; }), JSON.stringify({ on: kept.on.length, faded: kept.faded }));
+  await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForSelector('#m2-info .m2-ov-remove', { timeout: 30000 }).catch(function () {});
+  ok('after a reload: both files still listed', (await names()).join(',') === 'enos-study.csv,enos-study-b.csv', (await names()).join(','));
+  ok('after a reload: the ticks as they were left', await page.$$eval('#m2-info .m2-ov-set input:checked', function (l) { return l.map(function (x) { return x.dataset.file + ':' + x.dataset.set; }).join(','); }) === 'enos-study-b.csv:0');
+  await page.click('#m2-info .m2-ov-remove'); await settle(page, 600);
+  ok('the x removes its file alone', (await names()).join(',') === 'enos-study-b.csv', (await names()).join(','));
+  await page.click('#m2-info .m2-ov-remove'); await settle(page, 1500);
+  ok('every file removed: the box to add data alone, the map as it was', !(await page.$('#m2-info .m2-ov-h')) && (await shownPic()).on.length === 0);
+  await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'dark-flat'); });
   await page.goto('about:blank');   // the same address with its hash: a new load, not a move inside the page
   await page.goto(await mapAddr.url(base + '#' + MAPS[0]), { waitUntil: 'load' });
   await page.waitForSelector('#m2-rail .m2-ri[data-win="search"]', { state: 'attached', timeout: 30000 }); await settle(page, 2500);
+  ok('nothing kept once every file is removed', await page.evaluate(function () { return !localStorage.getItem('atlas-overlays:' + location.pathname); }));
   await plugins('dark');
   await page.evaluate(function () { localStorage.removeItem('atlas-theme'); });
   if (local) ok('every change of the page applied', missed === 0, missed + ' hunks not found');
