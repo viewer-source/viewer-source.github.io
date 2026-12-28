@@ -148,6 +148,7 @@ var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' 
   ok('4. D edited', await editing());
   ok('4. Delete folder on Delete after while D is edited', await headMenu('Delete after', 'Delete folder'));
   await settle(page, 8000);
+  for (var t4 = 0; t4 < 22 && (await shown()) === N[3]; t4++) await page.waitForTimeout(1000);   // GitHub's machines took longer than 8 s to leave the map (Compare renderers 52398622042)
   ok('4. D in Deleted, its row gone, no longer shown', gone(3) && !(await rowThere(P[3])) && (await shown()) !== N[3], String(gone(3)) + ' ' + (await shown()));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
