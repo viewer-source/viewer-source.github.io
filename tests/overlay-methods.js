@@ -178,7 +178,7 @@ function viewerHunks() {
     if (!(await page.$('#m2-info .m2-ov-head'))) await page.click('#m2-rail .m2-ri[data-win="plug"]');
     await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 }); await settle(page, 1200);
     L = await lines();
-    ok('the own map\'s dataset still listed after a reload (' + keyOwn + ')', L.length === 1 && L[0].file === 'narrow-set.csv' && /^map:/.test(keyOwn));
+    ok('the own map\'s dataset still listed after a reload (' + keyOwn + ')', L.length === 1 && L[0].file === 'narrow-set.csv' && keyOwn === 'ds');
     if (!(await page.$('#m2-info .m2-ov-remove'))) await page.click('#m2-info .m2-ov-more');
     await settle(page, 200); await page.click('#m2-info .m2-ov-remove'); await settle(page, 800);
   }

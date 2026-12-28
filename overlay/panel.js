@@ -1,14 +1,18 @@
 // Overlays in the viewer's view mode: the panel (add data, the datasets, the unmatched rows, the legend), the map's
 // picture drawn with the data, and a clicked element's values. The core (table.js, match.js, colour.js, overlay.js) is
 // loaded before this file. Nothing read is sent anywhere: the files added are kept in this browser under a key the page
-// gives (IndexedDB atlas-overlays; the keys with data listed under localStorage atlas-overlays:<page>) and come back
-// on the next visit, ticked as they were left, one set per top folder (keyOf), every file added kept beside the others until removed with its x;
-// nothing is written into a map file
+// gives (IndexedDB atlas-overlays, one record ds for the page; localStorage atlas-overlays:<page> lists it) and come back
+// on the next visit, ticked as they were left, every file added kept beside the others until removed. Each file has its
+// scope, chosen on its card (Shown on): this map, this folder (the map's top folder and its subfolders) or every map in
+// the list, with the map and folder it was set on (home); a map shows the files whose scope covers it, the others are
+// listed under Kept for other folders. A new file starts on this map. The records of before (one per top folder,
+// folder:<top>, one per map in no folder, map:<key>, and the one of the whole page, all) are read into ds once, each
+// file keeping its scope (folder or map), and kept as they were; nothing is written into a map file
 // (the drawing changes a copy of the picture only).
-//   ViewerOverlay.keyOf(group, mapKey) -> { key }: the key a map's datasets are kept under, its top folder's
-//     (folder:<the first part of group>) or, for a map in no folder, its own (map:<mapKey>)
-//   ViewerOverlay.use(key) -> Promise of true when the map key's kept datasets were read from this browser and some are ticked (the
-//     page draws the map again); the map's datasets are those of the key from the call on
+//   ViewerOverlay.keyOf(group, mapKey) -> { key, map, folder }: the map's place: its top folder (folder:<the first part
+//     of group>, the key of before) or, for a map in no folder, its own (map:<mapKey>)
+//   ViewerOverlay.use(place) -> Promise of true when the kept datasets were read from this browser and some shown on
+//     this map are ticked (the page draws the map again); the map's datasets are those covering the place from the call on
 //   ViewerOverlay.KEY: the localStorage key of the list of maps with data (the page loads this code for them)
 //   ViewerOverlay.on() -> true while a dataset is ticked
 //   ViewerOverlay.paint(svgText, nodes) -> the picture's text drawn with the ticked datasets (unchanged when none is)
@@ -20,8 +24,8 @@
 //     env: { nodes() -> the map's click data or null, editing() -> true in edit mode, redraw() redraws the map,
 //            again() fills the panel again }
 // The panel (book #/viewer/overlays-13, notes/overlays-compact-panel.md): one line per dataset, its tick, name, count on
-// this map and ▸, under the name its colour method in one grey line; ▸ opens its details (its legend, its file, the
-// rows not on the map, remove), one open at a time, its colours with their distribution; under the list the menu Scale,
+// this map and ▸; ▸ opens its details (its colours with their distribution and ends, the rows not on the map, Shown on,
+// remove; the rest behind its (i)), several open at once; under the list the menu Scale,
 // one for the view; the legend (the bands named, the faded key, the method line) under it behind an (i) at the heading,
 // closed until opened; a + at the heading Datasets opens the area to add a file (open at once with no data). The method
 // (book #/viewer/overlays-scale-3): the view's, kept with the view (method): As given, Fit to the largest value or Log
@@ -38,13 +42,35 @@
   var FADED = C.FADED, SVGNS = 'http://www.w3.org/2000/svg';
   var ELEMENT = { protein: 1, hlprotein: 1, complex: 1, metabolite: 1, gene: 1 };
   var NOT_DATA = /process|association|dissociation/i;
-  // per map: its files ({ id, name, src: the bytes or the pasted text, table, names: the names column chosen or null,
-  // used: the one used, open: the datasets whose unmatched rows are shown, methods: { set: the method chosen } }), its
-  // ticked datasets [file id, set], the line whose details are open [file id, set] and the add area's state (null: open
-  // while there is no data)
-  var maps = {}, key = '', env = null, ver = 0;
-  var KEY = 'atlas-overlays:' + location.pathname, DB = 'atlas-overlays';
-  function S(k) { k = k == null ? key : k; return maps[k] || (maps[k] = { files: [], ticked: [], say: '', next: 1, opens: [], adding: null, lit: null }); }
+  // the page's one store: its files ({ id, name, src: the bytes or the pasted text, table, names: the names column
+  // chosen or null, used: the one used, open: the datasets whose unmatched rows are shown, scope: map, folder or list,
+  // home: { map, folder } where the scope was set }), the ticked datasets [file id, set], the open cards [file id, set]
+  // and the view's scale; per place (a map's key) a view of it holding the files covering the place, with the add
+  // area's state (null: open while there is no data) and the message
+  var maps = {}, key = '', here = { map: '', folder: '' }, env = null, ver = 0;
+  var KEY = 'atlas-overlays:' + location.pathname, DB = 'atlas-overlays', DS = 'ds';
+  var store = { files: [], ticked: [], opens: [], next: 1, method: null, loading: null, read: false };
+  function covers(f, at) {
+    at = at || here;
+    var h = f.home || {};
+    return f.scope === 'list' || (f.scope === 'folder' ? !!at.folder && h.folder === at.folder : h.map === at.map);
+  }
+  function seen(id) { var f = fileOf(store, id); return !!f && covers(f); }
+  function part(name) {   // a view's list: the store's entries covering the place; set, it replaces only those
+    return { get: function () { return store[name].filter(function (x) { return name === 'files' ? covers(x) : seen(x[0]); }); },
+      set: function (v) {
+        var mine = function (x) { return name === 'files' ? covers(x) : seen(x[0]); };
+        store[name] = store[name].filter(function (x) { return !mine(x) || v.indexOf(x) >= 0; }).concat(v.filter(function (x) { return store[name].indexOf(x) < 0; }));
+      } };
+  }
+  function S(k) {
+    k = k == null ? key : k;
+    if (maps[k]) return maps[k];
+    var v = maps[k] = { say: '', adding: null, lit: null };
+    ['files', 'ticked', 'opens'].forEach(function (n) { Object.defineProperty(v, n, part(n)); });
+    ['next', 'method', 'loading'].forEach(function (n) { Object.defineProperty(v, n, { get: function () { return store[n]; }, set: function (x) { store[n] = x; } }); });
+    return v;
+  }
   function fileOf(s, id) { return s.files.filter(function (f) { return f.id === id; })[0] || null; }
   var db = null;
   function idb(mode, f) {
@@ -61,69 +87,72 @@
     }); });
   }
   function listed() { try { return JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { return []; } }
-  function save(k) {   // the map's files and ticks kept in this browser, or let go when it has none (the reader removed them)
-    var s0 = S(k);
-    if (s0.loading) return s0.loading.then(function () { return save(k); });   // never written over what is still being read
-    var s = s0, id = location.pathname + '|' + k, ks = listed().filter(function (x) { return x !== k; });
-    if (s.files.length) ks.push(k);
+  function save() {   // the store kept in this browser, or let go when it has no file (the reader removed them all)
+    if (store.loading) return store.loading.then(function () { return save(); });   // never written over what is still being read
+    var id = location.pathname + '|' + DS, ks = listed().filter(function (x) { return x !== DS; });
+    if (store.files.length) ks.push(DS);
     try { if (ks.length) localStorage.setItem(KEY, JSON.stringify(ks)); else localStorage.removeItem(KEY); } catch (e) {}
-    var at = function (t) { return [s.files.indexOf(fileOf(s, t[0])), t[1]]; };
-    var rec = { files: s.files.map(function (f) { return { name: f.name, src: f.src, names: f.names, methods: f.methods || {}, types: f.types || {} }; }),
-      ticked: s.ticked.map(at), opens: s.opens.filter(function (t) { return fileOf(s, t[0]); }).map(at), method: s.method || null };
-    return idb('readwrite', function (o) { return s.files.length ? o.put(rec, id) : o['delete'](id); }).catch(function () {
-      s.say = 'The data could not be kept in this browser: it stays until the page closes'; again();
+    var at = function (t) { return [store.files.indexOf(fileOf(store, t[0])), t[1]]; }, has = function (t) { return fileOf(store, t[0]); };
+    var rec = { files: store.files.map(function (f) { return { name: f.name, src: f.src, names: f.names, methods: f.methods || {}, types: f.types || {}, scope: f.scope, home: f.home }; }),
+      ticked: store.ticked.filter(has).map(at), opens: store.opens.filter(has).map(at), method: store.method || null };
+    return idb('readwrite', function (o) { return store.files.length ? o.put(rec, id) : o['delete'](id); }).catch(function () {
+      S().say = 'The data could not be kept in this browser: it stays until the page closes'; again();
     });
   }
   function keyOf(group, mapKey) {
-    var top = String(group || '').split('/')[0].trim();
-    return top ? { key: 'folder:' + top } : { key: 'map:' + (mapKey == null ? '' : mapKey) };
+    var top = String(group || '').split('/')[0].trim(), m = mapKey == null ? '' : String(mapKey);
+    return { key: top ? 'folder:' + top : 'map:' + m, map: m, folder: top };
   }
   var OLD = 'all';
-  function moved() { try { return !!localStorage.getItem(KEY + ':moved'); } catch (e) { return false; } }   // the one set of the whole page kept before the files went per top folder
-  function moveOld(k) {   // the old set copied, once, to the first key used after the change; the old record kept
-    var ks = listed();
-    if (k === OLD || ks.indexOf(OLD) < 0 || ks.indexOf(k) >= 0 || moved()) return Promise.resolve();
-    try { localStorage.setItem(KEY + ':moved', '1'); } catch (e) {}
-    var from = location.pathname + '|' + OLD;
-    return idb('readwrite', function (o) {
-      var q = o.get(from);
-      q.onsuccess = function () { if (q.result) o.put(q.result, location.pathname + '|' + k); };   // copied; the old record stays, listed under Kept for other folders
-      return null;
-    }).then(function () {
-      var now = listed().filter(function (x) { return x !== k; }); now.push(k);
-      try { localStorage.setItem(KEY, JSON.stringify(now)); } catch (e) {}
-    }, function () {});
+  function moved() { try { return !!localStorage.getItem(KEY + ':moved'); } catch (e) { return false; } }   // the old set of the whole page already copied to a folder's record
+  function use(p) {
+    if (typeof p === 'string') p = /^folder:/.test(p) ? { key: p, map: '', folder: p.slice(7) } : { key: p, map: p.replace(/^map:/, ''), folder: '' };
+    p = p || { key: '', map: '', folder: '' };
+    var k = p.key + '|' + p.map, same = k === key;
+    key = k; here = { map: p.map || '', folder: p.folder || '' };
+    if (!same) memo = { nodes: null, key: '', o: null };
+    if (store.read && !listed().some(function (x) { return x !== DS; })) return Promise.resolve(false);   // read already: the map is drawn as it is put on screen
+    if (store.loading) return store.loading.then(function () { return false; });
+    store.loading = read();
+    return store.loading.then(function (v) { store.loading = null; store.read = true; if (v) save(); again(); return k === key && on(); },
+      function () { store.loading = null; store.read = true; return false; });
   }
-  function use(k) {
-    k = k == null ? '' : String(k);
-    if (k === key && maps[k]) return Promise.resolve(false);
-    key = k; memo = { nodes: null, key: '', o: null };
-    var old = !maps[k] && k !== OLD && listed().indexOf(OLD) >= 0 && listed().indexOf(k) < 0 && !moved();
-    if (!old && (maps[k] || listed().indexOf(k) < 0)) { S(k); return Promise.resolve(false); }   // nothing to read: the map is drawn as it is put on screen
-    var s = S(k);
-    s.loading = (old ? moveOld(k) : Promise.resolve()).then(function () { return read(k, s); });
-    return s.loading.then(function (v) { s.loading = null; if (k === key) again(); return v; });
-  }
-  function read(k, s) {   // the key's files and ticks kept in this browser, read into s
-    return idb('readonly', function (o) { return o.get(location.pathname + '|' + k); }).then(function (rec) {
-      if (!rec || !rec.files) return false;
-      return Promise.all(rec.files.map(function (f) { return T.read(f.src, f.name).then(function (r) { return r.ok ? r : { message: r.message }; }, function (e) { return { message: e.message }; }); })).then(function (ts) {
-        var ids = [];
-        rec.files.forEach(function (f, i) {   // a file that is not read again is kept, named, and says why (never dropped)
-          var id = s.next++; ids.push(ts[i].ok ? id : null);
-          var g = { id: id, name: f.name, src: f.src, table: ts[i].ok ? ts[i].table : null, names: f.names == null ? null : f.names, open: {}, methods: f.methods || {}, types: f.types || {} };
-          if (!ts[i].ok) g.err = ts[i].message || 'not read';
-          s.files.push(g);
-        });
-        s.ticked = (rec.ticked || []).filter(function (t) { return ids[t[0]] != null; }).map(function (t) { return [ids[t[0]], t[1]]; }).slice(0, 4);
-        s.opens = (rec.opens || (rec.line ? [rec.line] : [])).filter(function (t) { return ids[t[0]] != null; }).map(function (t) { return [ids[t[0]], t[1]]; });   // an older record's one open card read as the list
-        s.method = rec.method || null;
-        ver++;
-        return k === key && on();
+  function grab(rec, scope, home, from) {   // a record's files into the store, read again from the bytes kept; its ticks and open cards with them
+    if (!rec || !rec.files) return Promise.resolve();
+    return Promise.all(rec.files.map(function (f) { return T.read(f.src, f.name).then(function (r) { return r.ok ? r : { message: r.message }; }, function (e) { return { message: e.message }; }); })).then(function (ts) {
+      var ids = [];
+      rec.files.forEach(function (f, i) {   // a file that is not read again is kept, named, and says why (never dropped)
+        var g = { id: store.next++, name: f.name, src: f.src, table: ts[i].ok ? ts[i].table : null, names: f.names == null ? null : f.names, open: {}, methods: f.methods || {}, types: f.types || {},
+          scope: f.scope || scope, home: f.home || home };
+        if (!ts[i].ok) g.err = ts[i].message || 'not read';
+        ids.push(g.id); store.files.push(g);
       });
-    }, function () { return false; });
+      var map = function (t) { return ids[t[0]] != null ? [ids[t[0]], t[1]] : null; };
+      store.ticked = store.ticked.concat((rec.ticked || []).map(map).filter(Boolean));
+      store.opens = store.opens.concat((rec.opens || (rec.line ? [rec.line] : [])).map(map).filter(Boolean));   // an older record's one open card read as the list
+      if (from === DS || store.method == null) store.method = rec.method || store.method || null;
+    });
   }
-
+  function read() {   // the store, then each record of before still listed (once: taken off the list, the record kept)
+    var at = location.pathname + '|', get = function (k) { return idb('readonly', function (o) { return o.get(at + k); }).catch(function () { return null; }); };
+    var ks = listed(), first = !store.read, old = ks.filter(function (x) { return x !== DS; }), took = false;
+    var go = (first && ks.indexOf(DS) >= 0 ? get(DS).then(function (r) { return grab(r, 'map', { map: here.map, folder: here.folder }, DS); }) : Promise.resolve());
+    old.forEach(function (k) {
+      go = go.then(function () {
+        if (k === OLD && moved()) return null;   // its copy is in a folder's record, read in its turn
+        return get(k).then(function (r) {
+          var scope = /^folder:/.test(k) ? 'folder' : k === OLD ? (here.folder ? 'folder' : 'map') : 'map';
+          var home = /^folder:/.test(k) ? { map: '', folder: k.slice(7) } : k === OLD ? { map: here.map, folder: here.folder } : { map: k.replace(/^map:/, ''), folder: '' };
+          return grab(r, scope, home, k).then(function () { took = true; });
+        });
+      });
+    });
+    return go.then(function () {
+      if (old.length) { var now = listed().filter(function (x) { return old.indexOf(x) < 0; }); try { if (now.length) localStorage.setItem(KEY, JSON.stringify(now)); else localStorage.removeItem(KEY); } catch (e) {} }
+      ver++;
+      return took || old.length > 0;
+    });
+  }
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -414,15 +443,15 @@
 
   // ---------- the panel ----------
   // a file added beside those already there; its first dataset ticked while fewer than four are
-  function add(input, name, from) {
-    var k = key;
+  function add(input, name, from) {   // a new file starts on this map (its scope map, set on this map and folder)
+    var k = key, at = { map: here.map, folder: here.folder };
     return T.read(input, name).then(function (r) {
       var s = S(k);
       if (!r.ok) { s.say = r.message; again(); return; }
-      var f = { id: s.next++, name: from, src: input, table: r.table, names: null, open: {}, types: {} };
-      s.say = ''; s.files.push(f); f.methods = {}; s.adding = false; lit(s, f.id);
-      if (r.table.sets.length && s.ticked.length < 4) s.ticked.push([f.id, 0]);
-      ver++; save(k); if (k === key) redraw();
+      var f = { id: store.next++, name: from, src: input, table: r.table, names: null, open: {}, types: {}, methods: {}, scope: 'map', home: at };
+      s.say = ''; store.files.push(f); s.adding = false; lit(s, f.id);
+      if (r.table.sets.length && s.ticked.length < 4) store.ticked.push([f.id, 0]);
+      ver++; save(); if (k === key) redraw();
     }, function (e) { S(k).say = 'Not read: ' + e.message; again(); });
   }
   function remove(f) {
@@ -431,7 +460,7 @@
     s.ticked = s.ticked.filter(function (t) { return t[0] !== f.id; });
     s.opens = s.opens.filter(function (t) { return t[0] !== f.id; });
     if (!s.files.length) s.adding = null;   // no data left: the area open again
-    ver++; save(key); redraw();
+    ver++; save(); redraw();
   }
   function lit(s, id) { s.lit = id; setTimeout(function () { if (s.lit === id) { s.lit = null; again(); } }, 1600); }
   document.addEventListener('keydown', function (ev) {   // Esc closes the area to add data
@@ -535,8 +564,8 @@
     tick.type = 'checkbox'; tick.checked = ticked; tick.setAttribute('data-set', String(i)); tick.setAttribute('data-file', f.name);
     if (!ticked && full) { tick.disabled = true; row.classList.add('m2-ov-off'); row.title = 'Four at most: untick one'; }
     tick.addEventListener('change', function () {
-      if (tick.checked) { if (s.ticked.length < 4) s.ticked.push([f.id, i]); } else s.ticked = s.ticked.filter(function (y) { return !(y[0] === f.id && y[1] === i); });
-      save(key); redraw();
+      if (tick.checked) { if (s.ticked.length < 4) store.ticked.push([f.id, i]); } else s.ticked = s.ticked.filter(function (y) { return !(y[0] === f.id && y[1] === i); });
+      save(); redraw();
     });
     nm.appendChild(el('span', 'm2-ov-title', shown(f, i)));
     nm.title = f.name + (shown(f, i) === f.name ? '' : ': ' + ds.title);
@@ -549,8 +578,8 @@
     more.setAttribute('aria-label', (isOpen ? 'Close the details of ' : 'Details of ') + shown(f, i));
     more.addEventListener('click', function () {   // each card opens and closes on its own; the open ones kept as the ticks are
       s.opens = s.opens.filter(function (t) { return !(t[0] === f.id && t[1] === i); });
-      if (!isOpen) s.opens.push([f.id, i]);
-      save(key); again();
+      if (!isOpen) store.opens.push([f.id, i]);
+      save(); again();
     });
     top.appendChild(more);
     row.appendChild(top);
@@ -563,8 +592,21 @@
     var sel = el('select', 'm2-ov-scale'), lab = el('label', 'm2-ov-row m2-ov-scalerow', 'Scale ');
     sel.setAttribute('aria-label', 'Scale'); sel.title = 'One scale for every ticked dataset';
     SCALE.forEach(function (k) { var op = el('option', null, MENU[k] + (k === auto ? ' (automatic)' : '')); op.value = k; if (k === (mine || auto)) op.selected = true; sel.appendChild(op); });
-    sel.addEventListener('change', function () { s.method = sel.value; ver++; save(key); redraw(); });
+    sel.addEventListener('change', function () { s.method = sel.value; ver++; save(); redraw(); });
     lab.appendChild(sel); box.appendChild(lab);
+  }
+  // where a file is shown: this map, this folder (left out for a map in no folder) or every map of the list; set on this
+  // map, so the file stays on screen; a change never drops a file
+  function scopeMenu(f) {
+    var sel = el('select', 'm2-ov-shownon'), lab = el('label', 'm2-ov-row m2-ov-scoperow', 'Shown on ');
+    sel.setAttribute('aria-label', 'Shown on');
+    [['map', 'This map'], ['folder', 'This folder'], ['list', 'Every map in this list']].forEach(function (o) {
+      if (o[0] === 'folder' && !here.folder) return;
+      var op = el('option', null, o[1]); op.value = o[0]; if (o[0] === f.scope || (o[0] === 'map' && f.scope === 'folder' && !here.folder)) op.selected = true; sel.appendChild(op);
+    });
+    sel.addEventListener('change', function () { f.scope = sel.value; f.home = { map: here.map, folder: here.folder }; ver++; save(); redraw(); });
+    lab.appendChild(sel);
+    return lab;
   }
   // a card's details: its distribution with the end numbers, the rows not on this map, Remove; the rest (the counts in
   // words, the values on this map, the value type, significance, the file, its names column) behind the card's (i)
@@ -586,7 +628,7 @@
         var tm = el('div', 'm2-ov-types');
         Object.keys(TYPE_MENU).forEach(function (k) {
           var b = el('button', 'm2-ov-type' + (k === x.type ? ' m2-ov-on' : ''), TYPE_MENU[k]); b.type = 'button'; b.setAttribute('data-type', k);
-          b.addEventListener('click', function () { f.types = f.types || {}; f.types[i] = k; f.typing = false; ver++; save(key); redraw(); });
+          b.addEventListener('click', function () { f.types = f.types || {}; f.types[i] = k; f.typing = false; ver++; save(); redraw(); });
           tm.appendChild(b);
         });
         info.appendChild(tm);
@@ -601,7 +643,7 @@
       var ns = el('select', 'm2-ov-names'), used = f.names != null ? f.names : f.used != null ? f.used : t.names;
       ns.setAttribute('aria-label', 'Names column');
       t.texts.forEach(function (c) { var op = el('option', null, t.titles[c] || ('column ' + (c + 1))); op.value = String(c); if (c === used) op.selected = true; ns.appendChild(op); });
-      ns.addEventListener('change', function () { f.names = Number(ns.value); ver++; save(key); redraw(); });
+      ns.addEventListener('change', function () { f.names = Number(ns.value); ver++; save(); redraw(); });
       var nl = el('label', 'm2-ov-row', 'Names column '); nl.appendChild(ns); info.appendChild(nl);
     }
     var acts = el('div', 'm2-ov-acts'), open = !!f.info[i];
@@ -627,6 +669,7 @@
       d.appendChild(lost);
     }
     if (open) d.appendChild(info);
+    d.appendChild(scopeMenu(f));
     var more = t.sets.length - 1, rm = el('button', 'm2-ui-quiet m2-ov-remove', 'Remove ' + f.name + (more ? ' and its ' + (more === 1 ? 'other dataset' : more + ' other datasets') : ''));
     rm.type = 'button'; rm.setAttribute('aria-label', 'Remove ' + f.name);
     rm.addEventListener('click', function () { remove(f); });
@@ -665,31 +708,20 @@
     row.appendChild(p); row.appendChild(rm);
     return row;
   }
-  // the datasets kept under the other keys of this page (other folders, maps in no folder, the old one set of the site):
-  // listed so none is lost, each added here by a click (a copy; the other key keeps its own)
-  var otherRecs = { at: '', list: [] };
+  // the files kept whose scope does not cover this map: listed so none is lost (no folder named), each added here by a
+  // click (a copy on this map; the kept one stays as it is)
   function others(box) {
-    var ks = listed().filter(function (k) { return k !== key; });
-    if (!ks.length) return;
-    var stamp = ver + '|' + key + '|' + ks.join(',');
-    if (otherRecs.at !== stamp) {
-      otherRecs.at = stamp; otherRecs.list = [];
-      Promise.all(ks.map(function (k) { return idb('readonly', function (o) { return o.get(location.pathname + '|' + k); }).then(function (r) { return [k, r]; }, function () { return [k, null]; }); })).then(function (rs) {
-        if (otherRecs.at !== stamp) return;
-        rs.forEach(function (x) { ((x[1] && x[1].files) || []).forEach(function (f) { otherRecs.list.push({ key: x[0], f: f }); }); });
-        if (otherRecs.list.length) again();
-      });
-    }
-    var here = S().files.map(function (f) { return f.name; }), list = otherRecs.list.filter(function (o) { return here.indexOf(o.f.name) < 0; });
+    var names = S().files.map(function (f) { return f.name; });
+    var list = store.files.filter(function (f) { return !covers(f) && names.indexOf(f.name) < 0; });
     if (!list.length) return;
     var det = el('details', 'm2-ov-others'), sm = el('summary', null, 'Kept for other folders (' + list.length + ')');
     det.appendChild(sm); det.open = !!S().othersOpen;
     det.addEventListener('toggle', function () { S().othersOpen = det.open; });
-    list.forEach(function (o) {
-      var r = el('div', 'm2-ov-other'), where = o.key === OLD ? 'kept before the folders' : /^map:/.test(o.key) ? 'a map in no folder' : o.key.replace(/^folder:/, '');
-      r.appendChild(el('span', null, o.f.name + ' (' + where + ')'));
-      var b = el('button', 'm2-ov-addhere', 'Add here'); b.type = 'button';
-      b.addEventListener('click', function () { add(o.f.src, o.f.name, o.f.name); });
+    list.forEach(function (f) {
+      var r = el('div', 'm2-ov-other'), where = f.scope === 'map' && (!f.home || f.home.folder === here.folder) ? 'another map' : 'another folder';
+      r.appendChild(el('span', null, f.name + ' (' + where + ')'));
+      var b = el('button', 'm2-ui-quiet m2-ov-addhere', 'Add here'); b.type = 'button';
+      b.addEventListener('click', function () { add(f.src, f.name, f.name); });
       r.appendChild(b); det.appendChild(r);
     });
     box.appendChild(det);
@@ -740,7 +772,7 @@
     '.m2-ov-name { min-width: 0; } .m2-ov-title { display: block; overflow-wrap: anywhere; } .m2-ov-method { display: block; font-size: 11px; opacity: .6; }' +
     '.m2-ov-n { flex: none; font-size: 11px; opacity: .72; margin-top: 1px; white-space: nowrap; }' +
     '.m2-ov-more { flex: none; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; line-height: 1; width: 18px; height: 18px; padding: 0; cursor: pointer; opacity: .7; border-radius: 3px; } .m2-ov-more:hover, .m2-ov-more:focus-visible { opacity: 1; background: rgba(0,0,0,.07); }' +
-    '.m2-ov-details { margin: 3px 0 2px 20px; font-size: 12px; } .m2-ov-acts { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; } .m2-ov-acts .m2-ov-count { margin: 0; } .m2-ov-cardinfo { width: 20px; height: 20px; margin-left: auto; } .m2-ov-info { margin: 4px 0 0; padding: 4px 0 0; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-details .m2-ov-row { display: block; margin: 0 0 3px; } .m2-ov-scale, .m2-ov-names { font: inherit; font-size: 11px; width: 100%; max-width: 100%; box-sizing: border-box; }' +
+    '.m2-ov-details { margin: 3px 0 2px 20px; font-size: 12px; } .m2-ov-acts { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; } .m2-ov-acts .m2-ov-count { margin: 0; } .m2-ov-cardinfo { width: 20px; height: 20px; margin-left: auto; } .m2-ov-info { margin: 4px 0 0; padding: 4px 0 0; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-details .m2-ov-row { display: block; margin: 0 0 3px; } .m2-ov-scale, .m2-ov-names, .m2-ov-shownon { font: inherit; font-size: 11px; width: 100%; max-width: 100%; box-sizing: border-box; }' +
     '.m2-ov-auto { margin: 0 0 6px; font-size: 11px; opacity: .6; }' +
     '.m2-ov-from { margin: 6px 0 3px; overflow-wrap: anywhere; } .m2-ov-from b { font-weight: 600; }' +
     '.m2-ov-count, .m2-ov-remove { display: block; margin: 3px 0 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: inherit; text-decoration: underline; cursor: pointer; text-align: left; }' +
@@ -755,7 +787,7 @@
     '.m2-ov-types { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 6px; } .m2-ov-type { border: 1px solid #c8c8c8; border-radius: 3px; background: none; color: inherit; font: inherit; font-size: 11px; padding: 1px 6px; cursor: pointer; } .m2-ov-type.m2-ov-on { border-color: #1a73e8; color: #1a73e8; }' +
     '.m2-ov-sig { margin: 0 0 6px; font-size: 11px; }' +
     '.m2-ov-others { margin: 10px 0 0; font-size: 12px; } .m2-ov-others summary { cursor: pointer; } .m2-ov-other { display: flex; gap: 6px; justify-content: space-between; margin: 3px 0; } .m2-ov-other span { min-width: 0; overflow-wrap: anywhere; }' +
-    '.m2-ov-addhere { border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; padding: 0; flex: none; }' +
+    '.m2-ov-addhere { text-decoration: underline; flex: none; } .m2-ov-scoperow { margin: 4px 0 0; }' +
     '.m2-ov-scalerow { margin: 8px 0 0; font-size: 12px; } .m2-ov-methodline { margin: 4px 0 0; font-size: 11px; opacity: .75; user-select: text; }' +
     '.m2-ov-strip { margin: 10px 0 0; padding-top: 6px; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-bands { margin: 4px 0 0; font-size: 11px; }' +
     '.m2-ov-faded { font-size: 11px; margin: 4px 0; }' +

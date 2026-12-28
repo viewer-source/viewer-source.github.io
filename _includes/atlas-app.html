@@ -4735,21 +4735,15 @@ page, so its styles keep the base they were made on).
     try { if (now) localStorage.setItem(OVL_OPEN, '1'); else localStorage.removeItem(OVL_OPEN); } catch (e) {}
     if (window.ViewerOverlay && window.ViewerOverlay.on()) setTimeout(darkSwitched, 0);
   }
-  // the datasets added (overlay/panel.js keeps them in this browser): one set per top folder, shown on every map of
-  // that folder and its subfolders and on no other, as MINERVA's overlays belong to the project (a zip opens as one
-  // folder); a map in no folder has its own; the code loaded at a map whose key has some kept (or the page's older one
-  // set, 'all', moved to the first key shown), the map drawn again with them once read
-  function ovlKey(m) {   // as overlay/panel.js keyOf
-    var top = String(m.group || '').split('/')[0].trim();
-    return top ? 'folder:' + top : 'map:' + m.id;
-  }
+  // the datasets added (overlay/panel.js keeps them in this browser), each shown on this map, this folder or every map
+  // of the list as its card says; the code loaded at the first map shown when anything is kept, the map drawn again
+  // with them once read
   function ovlUse(m) {
     if (!m) return;
-    var k = ovlKey(m);
-    var go = function () { if (current !== m) return; var o = window.ViewerOverlay.keyOf(m.group, m.id); window.ViewerOverlay.use(o.key).then(function (drawn) { if (drawn && current === m) { darkSwitched(); renderInfo(); } }); };
+    var go = function () { if (current !== m) return; var o = window.ViewerOverlay.keyOf(m.group, m.id); window.ViewerOverlay.use(o).then(function (drawn) { if (drawn && current === m) { darkSwitched(); renderInfo(); } }); };
     if (window.ViewerOverlay) { go(); return; }
     var ks; try { ks = JSON.parse(localStorage.getItem('atlas-overlays:' + location.pathname) || '[]') || []; } catch (e) { ks = []; }
-    if (ks.indexOf(k) >= 0 || ks.indexOf('all') >= 0) ovlLoad(go);
+    if (ks.length) ovlLoad(go);   // anything kept: a file's scope may cover this map whatever its folder
   }
   function ovlBody() {
     if (!window.ViewerOverlay) { ovlLoad(function () { ovlUse(current); renderInfo(); }); return; }

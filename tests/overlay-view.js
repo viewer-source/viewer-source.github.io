@@ -1,7 +1,7 @@
 // Overlays in view mode, on the eNOS maps of the test set (CellDesigner and GraphML): the rail's the Overlays button, the last
 // button of the row (after Full screen, so at the default panel width the Overlays button is the tab the row drops, Full screen shown),
 // opens the right panel on Overlays with nothing chosen, keeps it on a second click and closes it by its cross, in the light and the dark theme,
-// its sign the colour of its neighbours'; no tabs: a click on an element shows its record alone, the Overlays button brings Overlays back, Overlays in Settings' type (12 px, its title 13 px); a data file added there (13 rows, 11 names on the map) draws the map:
+// its sign the colour of its neighbours'; no tabs: a click on an element shows its record alone, the Overlays button brings Overlays back, Overlays in Settings' type (12 px, its title 13 px); a data file added there (13 rows, 11 names on the map), set to Shown on This folder, draws the map and the next one:
 // an element in the data filled on its main shape, every other filled shape of it white (state variables, units, a
 // multimer's unit) with one dataset and with two (two bands), its labels black, an element not in the data faded;
 // the count opens the rows that matched nothing; a click on CYGB shows its values in a section Data above Annotations;
@@ -182,6 +182,11 @@ function viewerHunks() {
     }
     await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-set').length === 2 && /^blob:/.test(document.getElementById('m2-img').src); }, null, { timeout: 30000 });
     await settle(page, 1000);
+    if (mi === 0) {   // shown on this folder (Tests, both eNOS maps): a new file starts on this map alone
+      await page.click('#m2-info .m2-ov-set .m2-ov-more'); await settle(page, 300);
+      await page.selectOption('#m2-info .m2-ov-set .m2-ov-shownon', 'folder'); await settle(page, 800);
+      await page.click('#m2-info .m2-ov-set .m2-ov-more'); await settle(page, 600);
+    }
     var one = await shownPic();
     var named = function (p, n) { return p.on.filter(function (e) { return e.label.split(/\s+/).indexOf(n) >= 0; }); };
     ['eNOS', 'NOSTRIN'].forEach(function (n) {
@@ -266,7 +271,7 @@ function viewerHunks() {
   await page.click('#m2-info .m2-ov-set[data-file="enos-study-b.csv"] .m2-ov-cardinfo'); await settle(page, 300);
   await settle(page, 800);
   await page.goto('about:blank');
-  await page.goto(await mapAddr.url(base + '#' + MAPS[0]), { waitUntil: 'load' });
+  await page.goto(await mapAddr.url(base + '#' + MAPS[MAPS.length - 1]), { waitUntil: 'load' });   // the map the second file was added on (shown on that map alone)
   await page.waitForSelector('#m2-rail .m2-ri[data-win="search"]', { state: 'attached', timeout: 30000 });
   await page.waitForFunction(function () { return /^blob:/.test(document.getElementById('m2-img').src || ''); }, null, { timeout: 30000 }).catch(function () {});
   await settle(page, 1500);
