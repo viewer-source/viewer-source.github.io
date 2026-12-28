@@ -387,21 +387,21 @@ page, so its styles keep the base they were made on).
     #m2-view { order: 2; } #m2-split-h { order: 3; } #m2-downloads { order: 4; }
     #m2-title, #m2-mapid { order: 5; } #m2-title { margin-top: 12px; } .m2-nav { order: 6; margin: 10px 0 0; } #m2-text { order: 7; }
     #m2-search { margin-bottom: 8px; }
-    #m2-list { max-height: 110px; border-bottom: 1px solid #eee; }   /* ended at a whole row by listHeight */
+    #m2-list { max-height: 110px; border-bottom: var(--m2-hair) solid #eee; }   /* ended at a whole row by listHeight */
     .m2 #m2-list, .m2 #m2-setwin, .m2 #m2-editwin, .m2 #m2-infowin, .m2 .m2-info { overscroll-behavior: auto; }   /* in the page's flow on a phone: a swipe over them goes on to the page */
     #m2-split { display: none; }
     .m2-list-shut .m2-nav { display: block; }
     /* the molecule's panel on narrow windows: a sheet at the screen's foot, in view however the page is scrolled;
        its head (name, cross) stays at its top while the rest scrolls inside, dragged by the head to be taller or shorter */
     .m2 .m2-info.m2-over.m2-sheet { position: fixed; z-index: 20; left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none;
-      height: var(--m2-sheet-h, 40vh); max-height: none; box-sizing: border-box; padding: 0 16px 16px; border: 1px solid var(--m2-line); border-bottom: 0;
+      height: var(--m2-sheet-h, 40vh); max-height: none; box-sizing: border-box; padding: 0 16px 16px; border: var(--m2-hair) solid var(--m2-line); border-bottom: 0;
       border-radius: 12px 12px 0 0; box-shadow: 0 -2px 10px #0002; overscroll-behavior: contain; animation: none; }
     .m2-sheet .m2-info-head { position: sticky; top: 0; z-index: 1; margin: 0 -16px 8px; padding: 18px 16px 8px; background: var(--m2-pop); touch-action: none; cursor: ns-resize; }
     .m2-sheet .m2-info-head::before { content: ''; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: #d0d0d0; }
     .m2-sheet .m2-info-close { padding: 8px; margin: -8px -8px -8px 0; }
   }
 
-  #m2-search { width: 100%; box-sizing: border-box; background-color: var(--m2-bg); font-size: 14px; padding: 4px 6px; border: 1px solid var(--m2-line); border-radius: var(--m2-radius); margin-bottom: 16px; }
+  #m2-search { width: 100%; box-sizing: border-box; background-color: var(--m2-bg); font-size: 14px; padding: 4px 6px; border: var(--m2-hair) solid var(--m2-line); border-radius: var(--m2-radius); margin-bottom: 16px; }
   /* no blue focus ring: while typing, the edge only gets darker, as buttons on hover */
   #m2-search:focus { outline: none; border-color: #999; }
   #m2-search::placeholder { color: #a8a8a8; } /* between #999 and the soft grey of the chevrons (#b4b4b4) */
@@ -423,7 +423,7 @@ page, so its styles keep the base they were made on).
   @media (min-width: 941px) {
     .m2.m2-icons-on { box-sizing: border-box; padding-left: 52px; }
     .m2-icons-on #m2-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; position: absolute; left: 0; top: 0; bottom: 0; width: 52px;
-      box-sizing: border-box; padding-top: 8px; border-right: 1px solid var(--m2-frame); }
+      box-sizing: border-box; padding-top: 8px; border-right: var(--m2-hair) solid var(--m2-frame); }
     .m2-icons-on:not(.m2-icon-row) #m2-rail { background: var(--m2-side); }
     /* the icon column stays when the list's separator is dragged out of sight; a second drag further left
        from the closed list hides it too; a click on the separator brings both back */
@@ -448,7 +448,7 @@ page, so its styles keep the base they were made on).
     @keyframes m2-slide-l { from { opacity: 0; transform: translateX(-16px); } }
     /* annotations on the left (Settings, as MINERVA): the panel in the left window's place, its width,
        the window under it out of sight until the panel closes; the right side stays free */
-    .m2-info-left.m2-info-float .m2-info.m2-over { left: 0; right: auto; width: var(--m2-float-w, 240px); border-left: 0; border-right: 1px solid var(--m2-frame); animation: m2-slide-l .16s ease-out; }
+    .m2-info-left.m2-info-float .m2-info.m2-over { left: 0; right: auto; width: var(--m2-float-w, 240px); border-left: 0; border-right: var(--m2-hair) solid var(--m2-frame); animation: m2-slide-l .16s ease-out; }
     .m2-info-left-open .m2-nav, .m2-info-left-open #m2-split { visibility: hidden; }
     .m2-info-left-open .m2-ri.m2-open { background: none; color: var(--m2-sign); }
     @media (prefers-reduced-motion: reduce) { .m2-nav-float .m2-nav { animation: none; } }
@@ -463,7 +463,7 @@ page, so its styles keep the base they were made on).
        onto a second line, 10 px down so it starts below the 6 px under the row, where the row's overflow hides it */
     .m2-icon-row #m2-rail { position: static; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; width: auto; gap: 10px 6px;
       box-sizing: border-box; height: 43px; overflow: hidden; padding: 0 0 6px; margin-bottom: 8px; border-right: 0;
-      border-bottom: 1px solid var(--m2-frame); }
+      border-bottom: var(--m2-hair) solid var(--m2-frame); }
     .m2-icon-row .m2-ri { flex: none; width: 36px; min-width: 0; height: 36px; }
     .m2-icon-row .m2-ri svg { width: 21px; height: 21px; }
     .m2-bar-tabs .m2-ri[data-win="leg"]:not([data-opt="c2"]) { display: none; }
@@ -516,12 +516,12 @@ page, so its styles keep the base they were made on).
   #m2-editwin { padding: 0; font-size: 14px; line-height: 1.45; color: var(--m2-text-soft);
     max-height: calc(100vh / var(--zoom, 1) - 110px); overflow-y: auto; overscroll-behavior: contain; }   /* scrolls as the list does, its foot level with the map window's (so Properties stays on screen); menus go to the body, not clipped */
   #m2-editwin button:where(:not([class*="m2-ui-"])) { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; line-height: 20px; padding: 4px 10px; margin: 0 0 8px; text-align: left;
-    background: var(--m2-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius-button); color: var(--m2-button); cursor: pointer; }
+    background: var(--m2-bg); border: var(--m2-hair) solid var(--m2-button); border-radius: var(--m2-radius-button); color: var(--m2-button); cursor: pointer; }
   #m2-editwin button:where(:not([class*="m2-ui-"])):hover:not(:disabled) { background: var(--m2-soft); border-color: var(--m2-button); color: var(--m2-button); }   /* the light grey square, text and edge unchanged */
   #m2-editwin button:disabled { opacity: .4; cursor: default; }
   #m2-editwin button[hidden] { display: none; }
   #m2-ed-this, #m2-ed-back, #m2-ed-stop { display: none !important; }   /* silent editing: the tab is the switch */
-  #m2-editwin input[type="password"] { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 4px 8px; margin: 0 0 8px; border: 1px solid var(--m2-button, #777); border-radius: var(--m2-radius-button, 4px); }
+  #m2-editwin input[type="password"] { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 4px 8px; margin: 0 0 8px; border: var(--m2-hair) solid var(--m2-button, #777); border-radius: var(--m2-radius-button, 4px); }
   #m2-ed-gh[hidden], #m2-ed-gh .m2-tok-classic[hidden], .m2-ask-how[hidden] { display: none; }
   /* the Edit window's text in two colours, on every format: names, headings and tick boxes' labels in one grey, a value
      in a field or a dropdown darker */
@@ -537,7 +537,7 @@ page, so its styles keep the base they were made on).
      within the default panel size): every block keeps the width it has in the panel at its
      usual 258 px, so the tools, the palette and the fields stay where they are; tests/panel-width.js */
   #m2-editwin > *, #m2-setwin > .m2-set-tools { max-width: 320px; }   /* the window's whole width at the usual 258 px, up to the scrollbar; capped when the panel is dragged wider */
-  #m2-editwin .m2-ed-tools, #m2-setwin .m2-set-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2.3px; margin: 0 0 10px; padding: 0 0 8px; border-bottom: 1px solid var(--m2-frame); }
+  #m2-editwin .m2-ed-tools, #m2-setwin .m2-set-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2.3px; margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-frame); }
   #m2-editwin .m2-ed-tools button, #m2-setwin .m2-set-tools button { display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; margin: 0; }   /* the tools' size; their look, at rest, under the pointer and on, is the sign kind's (.m2-ui-sign, recipe.css) */
   #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign)):hover:not(:disabled) { background: var(--m2-soft); border-color: transparent; color: var(--m2-sign-hover); }   /* the one hover of the sign buttons, as .m2-ui-sign's */
   #m2-editwin .m2-ed-tools svg, #m2-setwin .m2-set-tools svg { width: 21px; height: 21px; stroke-width: 1.6; }
@@ -545,12 +545,12 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-pdd svg path { stroke-width: 1.2; }   /* the small arrow at the signs' outline weight */
   /* the palette (the full editor, as yEd's and Newt's): signs under the tools, shown at the full level (every map but an SBML map and a page whose include says edit="layout"); a sign in hand on the
      tools' grey square, one kept in hand for several (a double click) with a darker edge as well */
-  #m2-editwin .m2-ed-palette { margin: 0 0 10px; padding: 0 0 8px; border-bottom: 1px solid var(--m2-frame); }
+  #m2-editwin .m2-ed-palette { margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-frame); }
   #m2-editwin .m2-ed-palette p { margin: 2px 0 2px; font-size: 12px; line-height: 16px; color: var(--m2-ed-name); }
   #m2-editwin .m2-ed-prow { display: flex; flex-wrap: wrap; gap: 4px 2.3px;   /* six 32 px signs across the 204 px, half a pixel to spare: at a zoom Firefox rounds the row past 204 and wraps the sixth */ margin: 0 0 4px; }
   #m2-editwin .m2-ed-pbr { flex-basis: 100%; height: 0; }   /* a block of the one list starts a row (palSigns), its gap one row gap more */
   #m2-editwin .m2-ed-pflat .m2-ed-pbr { display: none; }   /* the plain list where the blocks would cost a row (palBlocks) */   /* on the tools' grid (the palette's signs in the tools' columns): the same button, gap and sign box */
-  #m2-editwin .m2-ed-palette button { display: flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 32px; height: 32px; padding: 0; margin: 0; border: 1px solid transparent; }   /* the palette's size; the edge kept for a sign kept in hand */
+  #m2-editwin .m2-ed-palette button { display: flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 32px; height: 32px; padding: 0; margin: 0; border: var(--m2-hair) solid transparent; }   /* the palette's size; the edge kept for a sign kept in hand */
   #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign)) { border-radius: 6px; background: none; color: var(--m2-sign); }   /* the palette's other buttons; its signs take the sign kind's look (.m2-ui-sign, recipe.css) */
   #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign))[aria-pressed="true"], #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign))[aria-pressed="true"]:hover { background: var(--m2-soft); color: var(--m2-sign-on); }
   #m2-editwin .m2-ed-palette button.m2-ed-sticky, #m2-editwin .m2-ed-palette button.m2-ed-sticky:hover { border-color: var(--m2-sign-edge); }
@@ -627,11 +627,11 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-psec .m2-ed-ptab[hidden] { display: none; }
   #m2-editwin .m2-ed-psec .m2-ed-pc input[type="text"] { width: 72px; }   /* #RRGGBB whole */
   #m2-editwin .m2-ed-poff .m2-ed-phyb, #m2-editwin .m2-ed-poff .m2-ed-phyb input { opacity: .45; cursor: default; }   /* a tick box out of use (Reduced notation under Strict SBGN): pale, not clickable, its tick kept */
-  #m2-editwin .m2-ed-pmap { margin: 0 0 10px; padding: 0 0 8px; border-bottom: 1px solid var(--m2-frame); font-size: 12px; line-height: 16px; color: var(--m2-ed-name); }   /* the map's choices for new nodes (palDrop, create.js), under the palette's own line, a line under them as under Properties (Switch where maps are saved below it) */
+  #m2-editwin .m2-ed-pmap { margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-frame); font-size: 12px; line-height: 16px; color: var(--m2-ed-name); }   /* the map's choices for new nodes (palDrop, create.js), under the palette's own line, a line under them as under Properties (Switch where maps are saved below it) */
   #m2-editwin .m2-ed-pmap[hidden] { display: none; }
   .m2.m2-ed-between:not(.m2-editing) #m2-editwin { pointer-events: none; }   /* held through a map switch (core.js between): shown as it was, no clicks until editing is on the next map */
   #m2-editwin .m2-ed-pmap .m2-ed-ptab { margin: 0; }
-  #m2-editwin .m2-ed-pmap .m2-ed-pdd { display: flex; align-items: center; gap: 4px; width: 100%; height: 22px; box-sizing: border-box; margin: 0; padding: 0 4px; border: 1px solid var(--m2-dd-edge, var(--m2-button)); border-radius: var(--m2-radius-button); background: var(--m2-dd-bg, var(--m2-bg)); color: var(--m2-ed-value); font: inherit; text-align: left; cursor: pointer; }   /* a Properties field with its arrow */
+  #m2-editwin .m2-ed-pmap .m2-ed-pdd { display: flex; align-items: center; gap: 4px; width: 100%; height: 22px; box-sizing: border-box; margin: 0; padding: 0 4px; border: var(--m2-hair) solid var(--m2-dd-edge, var(--m2-button)); border-radius: var(--m2-radius-button); background: var(--m2-dd-bg, var(--m2-bg)); color: var(--m2-ed-value); font: inherit; text-align: left; cursor: pointer; }   /* a Properties field with its arrow */
   #m2-editwin .m2-ed-pmap .m2-ed-pdd:hover:not(:disabled), #m2-editwin .m2-ed-pmap .m2-ed-pdd[aria-expanded="true"] { border-color: var(--m2-sign-edge); background: var(--m2-bg); color: var(--m2-ed-value); }   /* a field, not a button: no accent */
   #m2-editwin .m2-ed-pmap .m2-ed-pdd span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #m2-editwin .m2-ed-pmap .m2-ed-pdd svg { flex: none; width: 10px; height: 6px; color: var(--m2-sign); }
@@ -640,7 +640,7 @@ page, so its styles keep the base they were made on).
   .m2-cx.m2-ed-pdl button span:first-child { flex: 1 1 auto; }
   .m2-cx.m2-ed-pdl button[aria-selected="true"] { font-weight: 500; }
   .m2-cs-sw { display: flex; flex-direction: row-reverse; flex: none; gap: 2px; }   /* five at most, the first at the right; in the lists only */
-  .m2-cs-sw i { width: 12px; height: 12px; border-radius: 2px; border: 1px solid #0002; box-sizing: border-box; }
+  .m2-cs-sw i { width: 12px; height: 12px; border-radius: 2px; border: var(--m2-hair) solid #0002; box-sizing: border-box; }
   /* Change identity's list (core.js kindWindow: species, modulations, reactions): a submenu beside its item, the menu's look,
      each kind by its name, the own kind greyed out */
   .m2-cx.m2-ci { min-width: 0; }
@@ -652,7 +652,7 @@ page, so its styles keep the base they were made on).
   .m2-safari .m2-set-tick, .m2-sitewarn .m2-set-tick { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; color: var(--m2-muted); }
   .m2-cdsv label span { flex: 0 0 88px; color: var(--m2-text-soft); }
   .m2-cdsv select { flex: 1 1 auto; min-width: 0; }
-  .m2-cdsv input { flex: 1 1 auto; min-width: 0; font: inherit; padding: 2px 4px; border: 1px solid var(--m2-line); border-radius: 4px; background-color: var(--m2-bg); color: inherit; }
+  .m2-cdsv input { flex: 1 1 auto; min-width: 0; font: inherit; padding: 2px 4px; border: var(--m2-hair) solid var(--m2-line); border-radius: 4px; background-color: var(--m2-bg); color: inherit; }
   .m2-cdsv, .m2-cdsv:focus, .m2-cdsv input:focus, .m2-cdsv select:focus, .m2-cdsv button:focus { outline: none; box-shadow: none; }   /* quiet: no focus ring or highlight */
   .m2-cdsv input:focus { border-color: #888; }
   .m2-cdsv ::selection { background: #ddd; color: inherit; }
@@ -666,7 +666,7 @@ page, so its styles keep the base they were made on).
   /* Properties (compact, as graph editors show them): yEd's two columns under the palette, the names on
      the left in the palette's grey, small plain fields with a light edge on the right; a colour as its swatch (the picker)
      beside its hex; Size step last, the step of a resize by the handles */
-  #m2-editwin .m2-ed-props { margin: 0 0 10px; padding: 0 0 8px; border-bottom: 1px solid var(--m2-frame); font-size: 12px; line-height: 16px; color: var(--m2-ed-name); }
+  #m2-editwin .m2-ed-props { margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-frame); font-size: 12px; line-height: 16px; color: var(--m2-ed-name); }
   #m2-editwin .m2-ed-props[hidden], #m2-editwin .m2-ed-props tr[hidden], #m2-editwin .m2-ed-props table[hidden] { display: none; }
   #m2-editwin .m2-ed-props p { margin: 2px 0 4px; }
   #m2-editwin .m2-ed-ptab { width: 100%; border-collapse: collapse; margin: 0 0 8px; }
@@ -675,7 +675,7 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-pcard th[colspan] { padding-top: 8px; }
   #m2-editwin .m2-ed-ptab td { height: 24px; padding: 1px 0; vertical-align: middle; }
   #m2-editwin .m2-ed-ptab input[type="text"], #m2-editwin .m2-ed-ptab input[type="number"] { box-sizing: border-box; width: 100%; min-width: 0; height: 22px; margin: 0; padding: 0 4px;
-    border: 1px solid var(--m2-frame); border-radius: 4px; background: var(--m2-bg); color: var(--m2-ed-value); font: inherit; -moz-appearance: textfield; }
+    border: var(--m2-hair) solid var(--m2-frame); border-radius: 4px; background: var(--m2-bg); color: var(--m2-ed-value); font: inherit; -moz-appearance: textfield; }
   #m2-editwin .m2-ed-ptab input[type="number"], #m2-editwin .m2-ed-ptab input.m2-ed-card, #m2-editwin .m2-ed-pc input[type="text"] { width: 64px; }   /* a number or a hex colour needs no more */
   #m2-editwin .m2-ed-ptab input:focus { outline: none; border-color: var(--m2-sign-edge); }
   #m2-editwin .m2-ed-ptab select { width: 100%; margin: 0; }   /* a choice in a row (a tag's Orientation): the value cell's width, as the text fields; the look is the shared drop-down rule's */
@@ -684,13 +684,13 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-ptab input::-webkit-inner-spin-button, #m2-editwin .m2-ed-ptab input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   #m2-editwin .m2-ed-ptab input[type="checkbox"] { display: block; margin: 0; accent-color: var(--m2-faint); --m2-tick: var(--m2-faint); }   /* as the palette's tick boxes: the Edit window's tick the light grey #888, as Fresh's */
   #m2-editwin .m2-ed-pc { display: flex; gap: 4px; align-items: center; }
-  #m2-editwin .m2-ed-pc input[type="color"] { flex: none; width: 22px; height: 22px; margin: 0; padding: 0; border: 1px solid var(--m2-frame); border-radius: 4px; background: none; cursor: pointer; }
+  #m2-editwin .m2-ed-pc input[type="color"] { flex: none; width: 22px; height: 22px; margin: 0; padding: 0; border: var(--m2-hair) solid var(--m2-frame); border-radius: 4px; background: none; cursor: pointer; }
   #m2-editwin .m2-ed-pc input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
   #m2-editwin .m2-ed-pc input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 2px; }
   #m2-editwin .m2-ed-pc input[type="color"]::-moz-color-swatch { border: 0; border-radius: 2px; }
   /* a picture's row (CellDesigner's Picture, MINERVA's glyph): a small preview, its file's name cut to the panel, Upload and Remove as text buttons */
   #m2-editwin .m2-ed-ppic { display: flex; gap: 4px; align-items: center; min-width: 0; }
-  #m2-editwin .m2-ed-ppic img { flex: none; width: 22px; height: 22px; object-fit: contain; border: 1px solid var(--m2-frame); border-radius: 4px; background: #fff; }
+  #m2-editwin .m2-ed-ppic img { flex: none; width: 22px; height: 22px; object-fit: contain; border: var(--m2-hair) solid var(--m2-frame); border-radius: 4px; background: #fff; }
   #m2-editwin .m2-ed-ppic img[hidden], #m2-editwin .m2-ed-ppic button[hidden] { display: none; }
   #m2-editwin .m2-ed-ppicname { flex: 1 1 auto; width: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--m2-ed-value); }
   #m2-editwin .m2-ed-ppic button { flex: none; width: auto; margin: 0; padding: 1px 6px; font-size: 12px; }
@@ -728,7 +728,7 @@ page, so its styles keep the base they were made on).
      Gestures and keys (the ? at the top of Settings, or the ? key outside editing): the frame, place and width of the map's
      description window (bigPut, as twPlace), a tool's look inside: small grey section labels, rows with light lines, keys as key caps */
   #m2-ed-help-box, #m2-tips { position: fixed; z-index: 60; overflow: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 20px 28px 24px;
-    background: var(--m2-view-bg, var(--m2-bg)); border: 1px solid var(--m2-frame, var(--m2-line)); border-radius: 10px; box-shadow: 0 8px 32px #0000002e; animation: m2-pop .14s ease-out;
+    background: var(--m2-view-bg, var(--m2-bg)); border: var(--m2-hair) solid var(--m2-frame, var(--m2-line)); border-radius: 10px; box-shadow: 0 8px 32px #0000002e; animation: m2-pop .14s ease-out;
     font-size: 15px; line-height: 1.45; color: var(--m2-text-soft); }
   #m2-tips { z-index: 70; }
   #m2-ed-help-box[hidden], #m2-tips[hidden] { display: none; }
@@ -737,13 +737,13 @@ page, so its styles keep the base they were made on).
   :is(#m2-tips, #m2-ed-help-box) h4 { margin: 22px 0 6px; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--m2-muted); }
   :is(#m2-tips, #m2-ed-help-box) h3 + h4 { margin-top: 4px; }
   :is(#m2-tips, #m2-ed-help-box) table { width: 100%; border-collapse: collapse; }
-  :is(#m2-tips, #m2-ed-help-box) th { text-align: left; font-size: 12px; font-weight: 500; color: var(--m2-muted); padding: 4px 14px 6px 0; border-bottom: 1px solid var(--m2-line); }
-  :is(#m2-tips, #m2-ed-help-box) td { vertical-align: top; padding: 7px 14px 7px 0; border-bottom: 1px solid #0000000f; }
+  :is(#m2-tips, #m2-ed-help-box) th { text-align: left; font-size: 12px; font-weight: 500; color: var(--m2-muted); padding: 4px 14px 6px 0; border-bottom: var(--m2-hair) solid var(--m2-line); }
+  :is(#m2-tips, #m2-ed-help-box) td { vertical-align: top; padding: 7px 14px 7px 0; border-bottom: var(--m2-hair) solid #0000000f; }
   :is(#m2-tips, #m2-ed-help-box) tr:last-child td { border-bottom: 0; }
   :is(#m2-tips, #m2-ed-help-box) td:first-child { color: var(--m2-text); }
   :is(#m2-tips, #m2-ed-help-box) tr > td:first-child:nth-last-child(2) { white-space: nowrap; }   /* a two-column table: the gesture on one line */
   :is(#m2-tips, #m2-ed-help-box) kbd { font: 12.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--m2-text); background: #0000000a;
-    border: 1px solid #0000001f; border-bottom-width: 2px; border-radius: 4px; padding: 2px 5px; }   /* a key (keyCaps) */
+    border: var(--m2-hair) solid #0000001f; border-bottom-width: 2px; border-radius: 4px; padding: 2px 5px; }   /* a key (keyCaps) */
   :is(#m2-tips, #m2-ed-help-box) .m2-info-close { position: absolute; top: 14px; right: 14px; padding: 4px; }   /* the description window's cross */
   #m2-editwin .m2-set-row { display: flex; gap: 6px; margin: 0 0 12px; }
   #m2-editwin .m2-set-row button { display: inline-block; width: auto; min-width: 46px; margin: 0; font-size: 12px; line-height: 18px; padding: 4px 8px; text-align: center; }
@@ -805,7 +805,7 @@ page, so its styles keep the base they were made on).
   #m2-dlwin a, #m2-extwin a { text-decoration: none; }   /* the action kind (recipe.css), 8 px apart */
   #m2-dlwin a svg, #m2-extwin a svg { display: none; }
   #m2-dlwin a.m2-bad { color: var(--m2-error); cursor: help; }
-  #m2-dlwin .m2-sep { border-top: 1px solid var(--m2-line); margin: 6px 0; }
+  #m2-dlwin .m2-sep { border-top: var(--m2-hair) solid var(--m2-line); margin: 6px 0; }
   /* Settings: the reader's map size, what 100% is, and how a map opens; kept in the reader's browser.
      Choices as the page's download buttons in a row, the chosen one in the accent fill */
   /* Legend: SBGN's PD learner's reference card (sbgn.github.io, CC0) in a window over the page, as a
@@ -814,7 +814,7 @@ page, so its styles keep the base they were made on).
   #m2-legend { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; background: #00000033; }
   #m2-legend.m2-open { display: flex; }
   #m2-legend .m2-leg-box { display: flex; flex-direction: column; width: min(1600px, 94vw); max-height: 92vh; box-sizing: border-box;
-    background: var(--m2-bg); border: 1px solid var(--m2-frame, var(--m2-line)); border-radius: 10px; box-shadow: 0 8px 32px #0000002e; animation: m2-pop .14s ease-out; }
+    background: var(--m2-bg); border: var(--m2-hair) solid var(--m2-frame, var(--m2-line)); border-radius: 10px; box-shadow: 0 8px 32px #0000002e; animation: m2-pop .14s ease-out; }
   @keyframes m2-pop { from { opacity: 0; transform: scale(.98); } }
   /* Map description as a floating panel (Settings, Display, Map description): the map's name, ID, text and references moved into a window over
      the page, opened by the (i) in the icons, nothing greyed behind it, in the map window's colour (each theme's --m2-view-bg);
@@ -823,7 +823,7 @@ page, so its styles keep the base they were made on).
   #m2-textwin { position: fixed; z-index: 50; display: none; }
   #m2-textwin.m2-open { display: flex; }
   #m2-textwin .m2-tw-box { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; box-sizing: border-box;
-    background: var(--m2-view-bg, var(--m2-bg)); border: 1px solid var(--m2-frame, var(--m2-line)); border-radius: 10px; box-shadow: 0 8px 32px #0000002e; animation: m2-pop .14s ease-out; }
+    background: var(--m2-view-bg, var(--m2-bg)); border: var(--m2-hair) solid var(--m2-frame, var(--m2-line)); border-radius: 10px; box-shadow: 0 8px 32px #0000002e; animation: m2-pop .14s ease-out; }
   #m2-textwin .m2-tw-body { overflow-y: auto; overscroll-behavior: contain; min-height: 0; flex: 1 1 auto; padding: 0 28px 24px; }
   #m2-textwin .m2-info-close { position: absolute; top: 14px; right: 14px; padding: 4px; }
   #m2-textwin #m2-title { margin: 20px 28px 0 0; padding: 0; }
@@ -836,9 +836,9 @@ page, so its styles keep the base they were made on).
   #m2-legend .m2-leg-body img { display: block; width: 100%; height: auto; }
   /* the switch between the two legends: it opens on the legend that suits the map (SBGN for a
      GraphML map, CellDesigner for a CellDesigner one), the reader switches inside */
-  #m2-legend .m2-leg-tabs { display: inline-flex; margin: 0 10px; vertical-align: 2px; border: 1px solid var(--m2-button, var(--m2-line)); border-radius: var(--m2-radius-button, 6px); overflow: hidden; }
+  #m2-legend .m2-leg-tabs { display: inline-flex; margin: 0 10px; vertical-align: 2px; border: var(--m2-hair) solid var(--m2-button, var(--m2-line)); border-radius: var(--m2-radius-button, 6px); overflow: hidden; }
   #m2-legend .m2-leg-tabs button { font: inherit; font-size: 12px; padding: 2px 10px; border: 0; background: none; color: var(--m2-text); cursor: pointer; }
-  #m2-legend .m2-leg-tabs button + button { border-left: 1px solid var(--m2-button, var(--m2-line)); }
+  #m2-legend .m2-leg-tabs button + button { border-left: var(--m2-hair) solid var(--m2-button, var(--m2-line)); }
   #m2-legend .m2-leg-tabs button.m2-on { background: var(--m2-soft); }   /* chosen: the pressed look of the recipe, the text unchanged */
   #m2-legend [data-leg]:not(button):not(.m2-on) { display: none; }
   #m2-setwin { padding: 0; font-size: 12px; line-height: 1.45; color: var(--m2-ed-name);
@@ -854,7 +854,7 @@ page, so its styles keep the base they were made on).
      --m2-tick is the ticked colour, set beside accent-color where a box has its own. One size for every tick box,
      --m2-tick-size: 13 px as seen (14.44 px under the page's 0.9), the boxes' size in Fresh's Settings; a place never sets its own */
   html { --m2-tick-size: 14.44px; }
-  input[type="checkbox"] { -webkit-appearance: none; appearance: none; box-sizing: border-box; display: inline-block; vertical-align: middle; width: var(--m2-tick-size); height: var(--m2-tick-size); border: 1px solid #767676; border-radius: 2px; background: #fff; }
+  input[type="checkbox"] { -webkit-appearance: none; appearance: none; box-sizing: border-box; display: inline-block; vertical-align: middle; width: var(--m2-tick-size); height: var(--m2-tick-size); border: var(--m2-hair) solid #767676; border-radius: 2px; background: #fff; }
   input[type="checkbox"]:checked { border-color: var(--m2-tick, var(--m2-accent, #0075ff)); background: var(--m2-tick, var(--m2-accent, #0075ff)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3l2.3 2.3 4.6-4.9' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
   input[type="checkbox"]:disabled { opacity: .5; }
   #m2-setwin .m2-set-tick { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--m2-ed-name); cursor: pointer; }
@@ -883,7 +883,7 @@ page, so its styles keep the base they were made on).
      so a place's own class (.m2-ov-scale) sets the width only and never brings back a look of its own.
      Width: a box under its label spans the content's width (Environment, Overlays' Scale); a box beside its label fills
      the row after the label column, up to 13em (Theme); in the Edit window the value cell's width, as the text fields. */
-  :is(#m2-sel, body) select { -webkit-appearance: none; appearance: none; box-sizing: border-box; height: 22px; padding: 0 20px 0 4px; border: 1px solid var(--m2-dd-edge, var(--m2-button)); border-radius: var(--m2-radius-button); background-color: var(--m2-dd-bg, var(--m2-bg)); color: var(--m2-ed-value, inherit); font: inherit; font-size: 12px; line-height: normal; outline: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2380868b' stroke-width='1.2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: 10px 6px; background-position: right 5px center; }
+  :is(#m2-sel, body) select { -webkit-appearance: none; appearance: none; box-sizing: border-box; height: 22px; padding: 0 20px 0 4px; border: var(--m2-hair) solid var(--m2-dd-edge, var(--m2-button)); border-radius: var(--m2-radius-button); background-color: var(--m2-dd-bg, var(--m2-bg)); color: var(--m2-ed-value, inherit); font: inherit; font-size: 12px; line-height: normal; outline: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2380868b' stroke-width='1.2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: 10px 6px; background-position: right 5px center; }
   :is(#m2-sel, body) select:focus, :is(#m2-sel, body) select:focus-visible { outline: none; border-color: var(--m2-sign-edge); }
   #m2-setwin .m2-set-nrow { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; max-width: 320px; margin: 3.33px 0; }   /* 3 px as seen above and below, as Fresh's */
   #m2-setwin .m2-set-nrow .m2-set-tick { margin: 0; flex: 1; align-items: flex-start; }
@@ -910,7 +910,7 @@ page, so its styles keep the base they were made on).
     #m2-pm-btn[aria-expanded="true"] { background: var(--m2-soft, #f1f3f4); }
   }
   #m2-pm { position: fixed; right: 8px; z-index: 60; width: 264px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 6px 0;
-    background: var(--m2-pop, #fff); color: var(--m2-ed-value, #202124); border: 1px solid var(--m2-frame, #dadce0); border-radius: 10px;
+    background: var(--m2-pop, #fff); color: var(--m2-ed-value, #202124); border: var(--m2-hair) solid var(--m2-frame, #dadce0); border-radius: 10px;
     box-shadow: 0 6px 24px rgba(0,0,0,.18); font-size: 15px; }
   #m2-pm[hidden] { display: none; }
   #m2-pm .m2-pm-h { font-size: 12px; letter-spacing: .04em; color: var(--m2-ed-name, #5f6368); padding: 8px 16px 2px; }
@@ -934,15 +934,15 @@ page, so its styles keep the base they were made on).
   .m2-group-edit.m2-map-edit { margin-top: 0; }   /* a map's name in place, where its line was (own.js renameMap) */
   .m2-map-edit.m2-sub { margin-left: calc(var(--m2-lv, 0) * 12px); width: calc(100% - var(--m2-lv, 0) * 12px); }
   .m2-group-edit { display: block; width: calc(100% - var(--m2-lv, 0) * 12px); margin-left: calc(var(--m2-lv, 0) * 12px); box-sizing: border-box; font: inherit; font-size: 12.5px; color: var(--m2-text); padding: 1px var(--m2-row-pad); margin-top: 16px;
-    border: 1px solid var(--m2-accent); border-radius: var(--m2-radius); background: var(--m2-bg); }   /* a reader's group being renamed in place */
+    border: var(--m2-hair) solid var(--m2-accent); border-radius: var(--m2-radius); background: var(--m2-bg); }   /* a reader's group being renamed in place */
   #m2-setwin .m2-set-ticks i { width: 1px; height: 4px; background: var(--m2-muted); }
   #m2-setwin .m2-set-source { margin-bottom: 14px; }
-  .m2-item { display: block; width: 100%; text-align: left; font-size: 14px; line-height: 18px; padding: 4px var(--m2-row-pad); border: 1px solid transparent; border-radius: var(--m2-row-radius); background: none; cursor: pointer; color: var(--m2-text); }
+  .m2-item { display: block; width: 100%; text-align: left; font-size: 14px; line-height: 18px; padding: 4px var(--m2-row-pad); border: var(--m2-hair) solid transparent; border-radius: var(--m2-row-radius); background: none; cursor: pointer; color: var(--m2-text); }
   /* the chosen map: a filled box in the site's link blue, white text */
   /* under the pointer: --m2-hover (none by default) */
   .m2-item:hover { background: var(--m2-hover); }
   /* the page's own hover (listTip), for every title: rounded, a step softer than the browser's tooltip */
-  #m2-tip { position: fixed; z-index: 10000; max-width: 260px; box-sizing: border-box; padding: 6px 10px; background: var(--m2-tip, #555); color: var(--m2-tip-text, #f3f3f3); border: 1px solid var(--m2-tip-edge, #606060); border-radius: 8px; box-shadow: var(--m2-tip-shadow, none); font: 13px/18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; white-space: normal; overflow-wrap: anywhere; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .08s; }
+  #m2-tip { position: fixed; z-index: 10000; max-width: 260px; box-sizing: border-box; padding: 6px 10px; background: var(--m2-tip, #555); color: var(--m2-tip-text, #f3f3f3); border: var(--m2-hair) solid var(--m2-tip-edge, #606060); border-radius: 8px; box-shadow: var(--m2-tip-shadow, none); font: 13px/18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; white-space: normal; overflow-wrap: anywhere; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .08s; }
   #m2-tip.m2-on { opacity: 1; visibility: visible; }
   a.m2-link { text-decoration: none; }   /* a link entry (another page), drawn as a map's entry */
   .m2-item.m2-on { background: var(--m2-accent); color: var(--m2-on-accent); }
@@ -974,7 +974,7 @@ page, so its styles keep the base they were made on).
   .m2-wait-bad { color: var(--m2-error); cursor: pointer; }
   .m2-wait-why { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .m2-pend-n { float: right; font-size: 11px; color: #9aa0a6; }
-  .m2-marq { position: fixed; z-index: 30; border: 1px solid #9aa0a6; background: rgba(154, 160, 166, 0.12); pointer-events: none; }
+  .m2-marq { position: fixed; z-index: 30; border: var(--m2-hair) solid #9aa0a6; background: rgba(154, 160, 166, 0.12); pointer-events: none; }
   /* a row that can be dragged: no text selection or page scroll by touch while it moves */
   /* a row is dragged with Shift held (where the Edit tab is, a map on its name or selected, a group's heading, too), which shows it */
   .m2-grab { touch-action: auto; user-select: none; -webkit-user-select: none; }
@@ -998,7 +998,7 @@ page, so its styles keep the base they were made on).
      triangles use instead: open url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 12 12%22%3E%3Cpath d=%22M1.5 3.5h9L6 9z%22 fill=%22%23888%22/%3E%3C/svg%3E'),
      closed url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 12 12%22%3E%3Cpath d=%22M3.5 1.5v9L9 6z%22 fill=%22%23888%22/%3E%3C/svg%3E') */
   .m2-group .m2-gx { display: inline-block; width: 14px; height: 16px; margin-left: 2px; vertical-align: top; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 12px; background-size: 10px; }
-  .m2-bin-line { border-top: 1px solid var(--m2-line); margin: 10px 0 0; }
+  .m2-bin-line { border-top: var(--m2-hair) solid var(--m2-line); margin: 10px 0 0; }
   .m2-binned .m2-when { margin-left: 6px; font-size: 12px; opacity: .7; }   /* a deleted map looks as any other, chosen too: only its date lighter */
   .m2-group.m2-shut .m2-gx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4 2l4 4-4 4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   /* the arrow is a sign of open or closed, not a button: a click anywhere on the row opens or closes it, so no spot, hand or wider place of its own */
@@ -1038,7 +1038,7 @@ page, so its styles keep the base they were made on).
   .m2-map .m2-edited { flex: none; white-space: nowrap; margin-left: .35em; color: var(--m2-muted); }   /* a website map changed in this view, after the extension */
   .m2-map.m2-on .m2-edited { color: inherit; }
   .m2-map .m2-draft { flex: none; }
-  .m2-spaces { display: flex; gap: 2px; padding: 2px; margin: 0 0 6px; border: 1px solid var(--m2-frame, #dadce0); border-radius: 6px; flex: none; }   /* Website and GitHub: the switch above the list */
+  .m2-spaces { display: flex; gap: 2px; padding: 2px; margin: 0 0 6px; border: var(--m2-hair) solid var(--m2-frame, #dadce0); border-radius: 6px; flex: none; }   /* Website and GitHub: the switch above the list */
   .m2-spaces button { flex: 1; border: 0; border-radius: 4px; background: none; padding: 3px 0; font: inherit; font-size: 13px; color: inherit; cursor: pointer; }
   .m2-spaces button:hover, .m2-spaces button[aria-pressed="true"] { background: var(--m2-soft, #f1f3f4); }
   /* Website and GitHub as tabs: one line across the list's width, ending where the line under the icons ends, rising
@@ -1078,8 +1078,8 @@ page, so its styles keep the base they were made on).
   /* the view spans the middle column. Its height reaches down to the download row, which stays in sight
      (set in the script), and its lower edge
      can be dragged down to the whole window without the header, by the separator under it where a style turns it on */
-  #m2-view { position: relative; width: 100%; height: 504px; min-height: 300px; max-height: calc(100vh / var(--zoom, 1) - var(--m2-below-view, 56px)); overflow: hidden; box-sizing: border-box; border: 1px solid var(--m2-frame); border-radius: var(--m2-radius); background: var(--m2-view-bg, var(--m2-bg)); cursor: default; touch-action: none; user-select: none; }
-  #m2-view.m2-site-edit::before { content: 'Editing the website'; position: absolute; left: 8px; bottom: 8px; z-index: 20; box-sizing: border-box; padding: 2px 9px; font: 13px Arial, Helvetica, sans-serif; color: #fff; background: var(--m2-accent); border: 1px solid var(--m2-accent); border-radius: var(--m2-radius); pointer-events: none; white-space: nowrap; }   /* editing a map visitors see: a tag in the zoom controls' shape (.m2-ctrl button), as far from its corner as they are from theirs, no frame (book/website-look-4.html, K2) */
+  #m2-view { position: relative; width: 100%; height: 504px; min-height: 300px; max-height: calc(100vh / var(--zoom, 1) - var(--m2-below-view, 56px)); overflow: hidden; box-sizing: border-box; border: var(--m2-hair) solid var(--m2-frame); border-radius: var(--m2-radius); background: var(--m2-view-bg, var(--m2-bg)); cursor: default; touch-action: none; user-select: none; }
+  #m2-view.m2-site-edit::before { content: 'Editing the website'; position: absolute; left: 8px; bottom: 8px; z-index: 20; box-sizing: border-box; padding: 2px 9px; font: 13px Arial, Helvetica, sans-serif; color: #fff; background: var(--m2-accent); border: var(--m2-hair) solid var(--m2-accent); border-radius: var(--m2-radius); pointer-events: none; white-space: nowrap; }   /* editing a map visitors see: a tag in the zoom controls' shape (.m2-ctrl button), as far from its corner as they are from theirs, no frame (book/website-look-4.html, K2) */
   #m2-view.m2-drag { cursor: grabbing; }
   #m2-area { position: absolute; left: 0; top: 0; display: none; box-sizing: border-box; border: 1.5px solid #9aa0a6; background: none; pointer-events: none; }   /* as the editor's area being selected */
   /* full screen: the map alone, the annotation over its right side */
@@ -1096,7 +1096,7 @@ page, so its styles keep the base they were made on).
   .m2-ctrl { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; align-items: center; }
   /* the bar at the map's top (keepBar): one look in the page's greys, the zoom controls under it */
   #m2-keepbar { position: absolute; top: 0; left: 0; right: 0; z-index: 7; cursor: default; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; box-sizing: border-box;
-    min-height: 34px; padding: 4px 6px 4px 14px; background: var(--m2-soft); border-bottom: 1px solid var(--m2-frame); color: var(--m2-text-soft); font-size: 13px; line-height: 18px; }
+    min-height: 34px; padding: 4px 6px 4px 14px; background: var(--m2-soft); border-bottom: var(--m2-hair) solid var(--m2-frame); color: var(--m2-text-soft); font-size: 13px; line-height: 18px; }
   #m2-keepbar[hidden] { display: none; }
   #m2-keepbar .m2-kb-do { display: flex; flex-wrap: wrap; gap: 6px; }
   #m2-keepbar button[hidden] { display: none; }
@@ -1113,7 +1113,7 @@ page, so its styles keep the base they were made on).
      map in the list on hover, white text. Order by use:
      the map's own file (GraphML, CellDesigner or SBGN-ML), PNG, SVG, Data (the annotation
      table), then Newt and MINERVA, all at the same spacing */
-  #m2-downloads > a { display: inline-block; font-size: 14px; line-height: 20px; padding: 4px 10px; margin: 4px 4px 0 0; color: var(--m2-button); background: var(--m2-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius-button); text-decoration: none; cursor: pointer; }
+  #m2-downloads > a { display: inline-block; font-size: 14px; line-height: 20px; padding: 4px 10px; margin: 4px 4px 0 0; color: var(--m2-button); background: var(--m2-bg); border: var(--m2-hair) solid var(--m2-button); border-radius: var(--m2-radius-button); text-decoration: none; cursor: pointer; }
   #m2-downloads > a:hover { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }
   /* the online viewers open another site: the usual external-link icon */
   #m2-downloads a.m2-ext svg { width: 13px; height: 13px; margin-left: 5px; vertical-align: -1px; }
@@ -1144,7 +1144,7 @@ page, so its styles keep the base they were made on).
   .m2-editing #m2-hl { display: none !important; }
   #m2-pin { position: absolute; left: 0; top: 0; width: 24px; height: 32px; margin: -32px 0 0 -12px; pointer-events: none; display: none; filter: drop-shadow(0 1px 1px #0005); }
   .m2-info { grid-column: 3; font-size: 14px; line-height: 1.45; color: var(--m2-text-soft); max-height: calc(100vh / var(--zoom, 1) - 140px); overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
-  .m2-info.m2-over { position: absolute; z-index: 2; top: 36px; right: 8px; bottom: 8px; width: min(260px, 70%); max-height: none; padding: 10px 12px; background: var(--m2-pop); border: 1px solid var(--m2-line); border-radius: var(--m2-radius); box-shadow: 0 2px 8px #0002; cursor: auto; user-select: text; }
+  .m2-info.m2-over { position: absolute; z-index: 2; top: 36px; right: 8px; bottom: 8px; width: min(260px, 70%); max-height: none; padding: 10px 12px; background: var(--m2-pop); border: var(--m2-hair) solid var(--m2-line); border-radius: var(--m2-radius); box-shadow: 0 2px 8px #0002; cursor: auto; user-select: text; }
   .m2-info:empty { display: none; }
   /* --m2-info-float: 1: the panel as a card over the map, the list's width (its own --m2-info-w),
      sliding in from the right when it opens; switching molecules keeps it still */
@@ -1172,14 +1172,14 @@ page, so its styles keep the base they were made on).
   .m2-fold { display: flex; align-items: center; gap: 6px; width: fit-content; text-align: left; font: inherit; color: var(--m2-muted); background: none; border: 0; padding: 0; margin: 0 0 8px; cursor: pointer; }
   .m2-fold:not(.m2-shut) { margin-bottom: 2px; }
   .m2-fold:focus { outline: none; }
-  .m2-sq { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; box-sizing: border-box; border: 1px solid var(--m2-line); border-radius: 3px; background: var(--m2-bg); }
+  .m2-sq { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; box-sizing: border-box; border: var(--m2-hair) solid var(--m2-line); border-radius: 3px; background: var(--m2-bg); }
   .m2-sq svg { width: 10px; height: 10px; stroke: var(--m2-muted); stroke-width: 1.5; stroke-linecap: round; }
   .m2-sq .m2-bar { display: none; }
   .m2-fold.m2-shut .m2-bar { display: inline; }
   .m2-fold.m2-shut + p { display: none; }
   .m2-info li { margin: 0 0 3px; }
   /* a reference's role and what it shows, where the map's curation gives them */
-  .m2-info .m2-role { display: inline-block; font-size: 11px; line-height: 15px; padding: 0 4px; border: 1px solid; border-radius: 3px; margin-right: 4px; }
+  .m2-info .m2-role { display: inline-block; font-size: 11px; line-height: 15px; padding: 0 4px; border: var(--m2-hair) solid; border-radius: 3px; margin-right: 4px; }
   .m2-info .m2-role-context { color: #b03a2e; }
   .m2-info .m2-role-step { color: #2e6db0; }
   .m2-info .m2-note { color: var(--m2-muted); font-size: 0.9em; }
@@ -1191,10 +1191,10 @@ page, so its styles keep the base they were made on).
   .m2-ev-rest.m2-shut { display: none; }
   /* a protein family: one card per member, or one member's record under a
      row of member buttons (the undo button returns to the cards) */
-  .m2-card { display: block; box-sizing: border-box; width: 100%; text-align: left; font: inherit; color: inherit; background: var(--m2-bg); border: 1px solid var(--m2-line); border-radius: 6px; padding: 6px 8px; margin: 0 0 6px; cursor: pointer; }
+  .m2-card { display: block; box-sizing: border-box; width: 100%; text-align: left; font: inherit; color: inherit; background: var(--m2-bg); border: var(--m2-hair) solid var(--m2-line); border-radius: 6px; padding: 6px 8px; margin: 0 0 6px; cursor: pointer; }
   .m2-card:hover { background: var(--m2-soft); }   /* the panels' light grey square, edge unchanged */
   .m2-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; }
-  .m2-chip { font: inherit; font-size: 14px; line-height: 20px; padding: 3px 7px 1px; color: var(--m2-text-soft); background: var(--m2-bg); border: 1px solid var(--m2-line); border-radius: var(--m2-radius); cursor: pointer; }
+  .m2-chip { font: inherit; font-size: 14px; line-height: 20px; padding: 3px 7px 1px; color: var(--m2-text-soft); background: var(--m2-bg); border: var(--m2-hair) solid var(--m2-line); border-radius: var(--m2-radius); cursor: pointer; }
   .m2-chip:hover { background: var(--m2-soft); }   /* the panels' light grey square, edge and text unchanged */
   /* back to the cards: a square button with an undo sign, in thin lines as the close cross */
   .m2-chip.m2-all { box-sizing: border-box; width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
@@ -1205,8 +1205,8 @@ page, so its styles keep the base they were made on).
   /* the info window of every circled i (.m2-itip, its text in data-info): a small window under the sign, the right-click
      menu's frame, 240 px wide as the panels; a click elsewhere or Esc closes it, a click inside keeps it (its text can be
      selected), a second click on the sign closes it */
-  .m2-ipop { position: fixed; z-index: 1001; box-sizing: border-box; width: 240px; max-width: calc(100vw / var(--zoom, 1) - 8px); padding: 8px 12px; background: var(--m2-pop); border: 1px solid var(--m2-line); border-radius: var(--m2-radius-button); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); font-size: 13px; line-height: 1.45; color: var(--m2-text-soft); text-align: left; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; cursor: auto; }
-  .m2-cx { position: fixed; z-index: 50; min-width: 190px; max-width: 280px; background: var(--m2-pop); border: 1px solid var(--m2-line); border-radius: var(--m2-radius-button); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); padding: 4px 0; font-size: 14px; line-height: 20px; }
+  .m2-ipop { position: fixed; z-index: 1001; box-sizing: border-box; width: 240px; max-width: calc(100vw / var(--zoom, 1) - 8px); padding: 8px 12px; background: var(--m2-pop); border: var(--m2-hair) solid var(--m2-line); border-radius: var(--m2-radius-button); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); font-size: 13px; line-height: 1.45; color: var(--m2-text-soft); text-align: left; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; cursor: auto; }
+  .m2-cx { position: fixed; z-index: 50; min-width: 190px; max-width: 280px; background: var(--m2-pop); border: var(--m2-hair) solid var(--m2-line); border-radius: var(--m2-radius-button); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); padding: 4px 0; font-size: 14px; line-height: 20px; }
   .m2-cx button, .m2-cx a { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; box-sizing: border-box; padding: 4px 12px; border: 0; background: none; font: inherit; color: var(--m2-text); text-align: left; text-decoration: none; cursor: pointer; }
   .m2-cx:not(.m2-cx-still) button:hover, .m2-cx:not(.m2-cx-still) a:hover, .m2-cx button:focus-visible, .m2-cx a:focus-visible, .m2-cx .m2-cx-open > button { background: var(--m2-accent); color: var(--m2-on-accent); outline: none; }
   .m2-cx svg { width: 13px; height: 13px; flex: none; }
@@ -1218,12 +1218,12 @@ page, so its styles keep the base they were made on).
   .m2-cx .m2-cx-key, .m2-cx button[data-key]::after { flex: none; font-size: 12px; color: var(--m2-muted, #5f6368); }
   .m2-cx button[data-key]::after { content: attr(data-key); }   /* the list menu's key: drawn, not part of the item's text */
   .m2-cx:not(.m2-cx-still) button:hover .m2-cx-key, .m2-cx button:focus-visible .m2-cx-key, .m2-cx:not(.m2-cx-still) button:hover::after, .m2-cx button:focus-visible::after { color: inherit; }
-  .m2-cx .m2-sep { border-top: 1px solid var(--m2-line); margin: 4px 0; }
+  .m2-cx .m2-sep { border-top: var(--m2-hair) solid var(--m2-line); margin: 4px 0; }
   .m2-cx .m2-cx-head { padding: 4px 12px; color: var(--m2-muted, #5f6368); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Settings, Menus: the window arranging the right-click menus (menuEdit) */
   #m2-setwin .m2-set-menus { margin: 14px 0 0; }
   #m2-setwin > div:not(.m2-set-tools):not(.m2-set-ticks) { margin: 0 0 14px !important; }   /* one gap after every section, whatever order they come in (the sections' own and inline margins were set for their earlier places) */
-  #m2-setwin > div:not(.m2-set-tools):not(.m2-set-ticks) { padding-top: 5.56px; border-top: 1px solid var(--m2-frame); }   /* 5 px as seen, as Fresh's; a line above every section's title, so the sections are told apart; Map size has the tools' line above it */
+  #m2-setwin > div:not(.m2-set-tools):not(.m2-set-ticks) { padding-top: 5.56px; border-top: var(--m2-hair) solid var(--m2-frame); }   /* 5 px as seen, as Fresh's; a line above every section's title, so the sections are told apart; Map size has the tools' line above it */
   #m2-setwin .m2-set-row.m2-set-one { grid-template-columns: 1fr; }
   .m2-me-veil { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: center; }
   /* a question that guards a change of setup (Switch where maps are saved; core.js askOff): Cancel first and focused */
@@ -1239,11 +1239,11 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-trouble { font-size: 12px; line-height: 1.4; color: var(--m2-muted); margin: 2px 0 10px; cursor: pointer; overflow-wrap: anywhere; }
   #m2-editwin .m2-ed-trouble.m2-ed-trouble-fault { color: var(--m2-error); }
   #m2-editwin .m2-ed-trouble[hidden] { display: none; }
-  .m2-mnote { position: fixed; z-index: 1001; max-width: 320px; padding: 5px 9px; font-size: 13px; line-height: 1.4; color: var(--m2-error); background: var(--m2-pop); border: 1px solid var(--m2-line); border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); pointer-events: none; overflow-wrap: anywhere; }
+  .m2-mnote { position: fixed; z-index: 1001; max-width: 320px; padding: 5px 9px; font-size: 13px; line-height: 1.4; color: var(--m2-error); background: var(--m2-pop); border: var(--m2-hair) solid var(--m2-line); border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); pointer-events: none; overflow-wrap: anywhere; }
   .m2-mnote.m2-mnote-plain { color: var(--m2-text); }
   .m2-mnote[hidden], .m2-set-folder[hidden] { display: none; }
   .m2-say { max-height: 80vh; overflow-y: auto; }
-  .m2-ask { width: min(420px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px 22px 16px; background: var(--m2-pop); color: var(--m2-text); border: 1px solid var(--m2-line); border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, .18); font-size: 14px; line-height: 1.45; }
+  .m2-ask { width: min(420px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px 22px 16px; background: var(--m2-pop); color: var(--m2-text); border: var(--m2-hair) solid var(--m2-line); border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, .18); font-size: 14px; line-height: 1.45; }
   .m2-ask h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; }
   .m2-ask p { margin: 0 0 10px; }
   .m2-ask-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
@@ -1262,7 +1262,7 @@ page, so its styles keep the base they were made on).
   .m2-ask-switch h3 { margin: 0; }
   .m2-ask-switch .m2-ask-now { margin: 4px 0 14px; font-size: 13px; color: var(--m2-muted); }
   .m2-ask-opt { position: relative; margin: 0 0 8px; }
-  .m2-ask-opt > button:first-child { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 10px 40px 10px 14px; text-align: left; border: 1px solid var(--m2-line); border-radius: 6px; background: var(--m2-bg); color: var(--m2-text); font: inherit; cursor: pointer; }
+  .m2-ask-opt > button:first-child { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 10px 40px 10px 14px; text-align: left; border: var(--m2-hair) solid var(--m2-line); border-radius: 6px; background: var(--m2-bg); color: var(--m2-text); font: inherit; cursor: pointer; }
   .m2-ask-opt > button:first-child:hover:not(:disabled), .m2-ask-opt > button:first-child:focus-visible { background: var(--m2-soft); }
   .m2-ask-opt > button:first-child:disabled { cursor: default; opacity: .55; }
   .m2-ask-opt b { display: block; font-weight: 600; }
@@ -1274,7 +1274,7 @@ page, so its styles keep the base they were made on).
   .m2-ask-switch .m2-ask-no:focus-visible { background: var(--m2-soft); }
   .m2-ask-switch .m2-ask-nowi, .m2-ask-switch .m2-ask-nowi:hover { position: static; transform: none; display: inline-flex; vertical-align: -2px; margin-left: 6px; }   /* the circled i beside Now: the place's own text */
   .m2-ask-switch .m2-ask-tok h3 { margin-bottom: 14px; }   /* Work on GitHub: the token step */
-  .m2-ask-switch .m2-ask-tin { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 6px 8px; font: inherit; font-size: 13px; border: 1px solid var(--m2-line); border-radius: 4px; background: var(--m2-bg); color: var(--m2-text); }
+  .m2-ask-switch .m2-ask-tin { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 6px 8px; font: inherit; font-size: 13px; border: var(--m2-hair) solid var(--m2-line); border-radius: 4px; background: var(--m2-bg); color: var(--m2-text); }
   .m2-ask-switch .m2-ask-tin:focus, .m2-ask-switch .m2-ask-tin:focus-visible { outline: none; border-color: var(--m2-line); box-shadow: none; }   /* the token field: no focus ring, the caret is enough */
   .m2-ask-switch .m2-ask-go { display: block; width: 100%; margin: 0 0 8px; padding: 7px 14px; }   /* the question kind (recipe.css), the whole width */
   .m2-ask-bar { height: 6px; margin: 14px 0 6px; overflow: hidden; border-radius: 3px; background: var(--m2-soft); }
@@ -1282,12 +1282,12 @@ page, so its styles keep the base they were made on).
   .m2-ask-busy .m2-ask-say { text-align: center; margin: 0 0 4px; }
   .m2-ask-done p { margin: 10px 0 0; }
   .m2-ask-ok { display: block; margin: 14px auto 4px; padding: 5px 22px; }   /* the question kind (recipe.css), centred */
-  .m2-me { width: min(1040px, calc(100vw - 32px)); height: min(680px, calc(100vh - 32px)); display: flex; flex-direction: column; background: var(--m2-pop); color: var(--m2-text); border: 1px solid var(--m2-line); border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, .18); font-size: 14px; overflow: hidden; }
-  .m2-me-top { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--m2-line); }
+  .m2-me { width: min(1040px, calc(100vw - 32px)); height: min(680px, calc(100vh - 32px)); display: flex; flex-direction: column; background: var(--m2-pop); color: var(--m2-text); border: var(--m2-hair) solid var(--m2-line); border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, .18); font-size: 14px; overflow: hidden; }
+  .m2-me-top { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: var(--m2-hair) solid var(--m2-line); }
   .m2-me-title { font-weight: 500; }
   .m2-me-x { padding: 2px 6px; }   /* the close kind (recipe.css) */
   .m2-me-body { flex: 1; display: flex; min-height: 0; }
-  .m2-me-nav { width: 240px; flex: none; overflow-y: auto; border-right: 1px solid var(--m2-line); padding: 6px 0; }
+  .m2-me-nav { width: 240px; flex: none; overflow-y: auto; border-right: var(--m2-hair) solid var(--m2-line); padding: 6px 0; }
   .m2-me-h { margin: 10px 16px 4px; font-size: 12px; color: var(--m2-muted); }
   .m2-me-pickmenu { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 4px 16px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--m2-text); text-align: left; cursor: pointer; }
   .m2-me-pickmenu:hover { background: var(--m2-soft); }
@@ -1311,12 +1311,12 @@ page, so its styles keep the base they were made on).
   .m2-cx.m2-me-mini { position: absolute; width: 200px; box-sizing: border-box; cursor: pointer; transition: transform .12s; font-size: 13px; }
   .m2-cx.m2-me-mini .m2-me-row { cursor: pointer; padding: 3px 10px; }
   .m2-cx.m2-me-mini:hover { transform: translateY(-6px); z-index: 500 !important; }
-  .m2-me-foot { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--m2-line); }
+  .m2-me-foot { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: var(--m2-hair) solid var(--m2-line); }
   .m2-me-say { flex: 1; display: flex; align-items: center; gap: 10px; color: var(--m2-muted); font-size: 13px; }
-  .m2-me-btn { font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--m2-button); border-radius: var(--m2-radius-button); background: var(--m2-bg); color: var(--m2-button); cursor: pointer; }
+  .m2-me-btn { font: inherit; font-size: 13px; padding: 4px 10px; border: var(--m2-hair) solid var(--m2-button); border-radius: var(--m2-radius-button); background: var(--m2-bg); color: var(--m2-button); cursor: pointer; }
   .m2-me-btn:hover:not(:disabled) { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }
   .m2-me-btn:disabled { opacity: .4; cursor: default; }
-  @media (max-width: 700px) { .m2-me-body, .m2-me-stage { flex-direction: column; } .m2-me-nav { width: auto; max-height: 30%; border-right: 0; border-bottom: 1px solid var(--m2-line); } }
+  @media (max-width: 700px) { .m2-me-body, .m2-me-stage { flex-direction: column; } .m2-me-nav { width: auto; max-height: 30%; border-right: 0; border-bottom: var(--m2-hair) solid var(--m2-line); } }
   .m2-cx-note { position: fixed; z-index: 51; padding: 4px 10px; font-size: 13px; background: var(--m2-text); color: var(--m2-bg); border-radius: var(--m2-radius-button); pointer-events: none; }
 </style>
 {% unless include.look == "version1" %}<style>
@@ -1329,10 +1329,10 @@ page, so its styles keep the base they were made on).
   #m2-signin { max-width: 360px; margin: 64px auto; padding: 0 16px; font-size: 14px; color: var(--m2-text); }
   #m2-signin p { color: var(--m2-muted); margin: 0 0 14px; }
   #m2-signin label { display: block; }
-  #m2-signin input { display: block; box-sizing: border-box; width: 100%; margin: 4px 0 12px; padding: 6px 8px; border: 1px solid var(--m2-line); border-radius: 4px; font: inherit; }
+  #m2-signin input { display: block; box-sizing: border-box; width: 100%; margin: 4px 0 12px; padding: 6px 8px; border: var(--m2-hair) solid var(--m2-line); border-radius: 4px; font: inherit; }
   #m2-signin input:focus { outline: none; border-color: #999; }
   #m2-signin #m2-si-msg { color: var(--m2-error); min-height: 1.4em; }
-  #m2-signin button { font: inherit; padding: 4px 10px; cursor: pointer; background: var(--m2-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius-button); color: var(--m2-button); }
+  #m2-signin button { font: inherit; padding: 4px 10px; cursor: pointer; background: var(--m2-bg); border: var(--m2-hair) solid var(--m2-button); border-radius: var(--m2-radius-button); color: var(--m2-button); }
   #m2-signin button:hover { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }
   .m2.m2-closed-out { display: none !important; }
 </style>{% endif %}
@@ -1341,10 +1341,10 @@ page, so its styles keep the base they were made on).
   .m2-list-signin { margin: 4px 4px 12px; font-size: 14px; color: var(--m2-text); }
   .m2-list-signin p { color: var(--m2-muted); margin: 0 0 14px; }
   .m2-list-signin label { display: block; }
-  .m2-list-signin input { display: block; box-sizing: border-box; width: 100%; margin: 4px 0 12px; padding: 6px 8px; border: 1px solid var(--m2-line); border-radius: 4px; font: inherit; color: inherit; background: var(--m2-bg); }
+  .m2-list-signin input { display: block; box-sizing: border-box; width: 100%; margin: 4px 0 12px; padding: 6px 8px; border: var(--m2-hair) solid var(--m2-line); border-radius: 4px; font: inherit; color: inherit; background: var(--m2-bg); }
   .m2-list-signin input:focus { outline: none; border-color: #999; }
   .m2-list-signin .m2-si-msg { color: var(--m2-error); min-height: 1.4em; }
-  .m2-list-signin button { font: inherit; padding: 4px 10px; cursor: pointer; background: var(--m2-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius-button); color: var(--m2-button); }
+  .m2-list-signin button { font: inherit; padding: 4px 10px; cursor: pointer; background: var(--m2-bg); border: var(--m2-hair) solid var(--m2-button); border-radius: var(--m2-radius-button); color: var(--m2-button); }
   .m2-list-signin button:hover { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }
 </style>
 <div class="m2">
