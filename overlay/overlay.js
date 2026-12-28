@@ -4,7 +4,7 @@
 //   FreshOverlay.compute(table, sets, d, opts) -> { sets: [{ index, title, type, scale, legend, match }],
 //     fills: { glyph id: [a fill or null (faded) per dataset drawn, in the order given] }, faded: { border, label },
 //     label }
-//     sets: the indices in table.sets of the datasets drawn, four at most (more throws 'four at most: untick one')
+//     sets: the indices in table.sets of the datasets drawn, eight at most (more throws 'eight at most: untick one'; was four)
 //     opts: { types: { index: type }, spread: { type: spread }, alpha (0.05), t (a threshold on |v| with no p or q),
 //             names (the names column; by default the text column matching the most elements, match.js names),
 //             onMap (S from the significant rows that found an element on the open map: the reader's Scaled to this map) }
@@ -28,7 +28,7 @@
     'as given': 'as given, -1 to 1, beyond held at full colour', 'log': 'log scale, sign(x) log10(1 + |x|)' };
   function compute(table, sets, d, opts) {
     opts = opts || {};
-    if (sets.length > 4) throw new Error('four at most: untick one');
+    if (sets.length > 8) throw new Error('eight at most: untick one');
     var alpha = opts.alpha == null ? 0.05 : opts.alpha, T = req ? require('./table.js') : globalThis.FreshOverlayTable;
     var col = opts.names != null ? opts.names : M.names(table, d);
     if (col !== table.names) table = T.withNames(table, col);

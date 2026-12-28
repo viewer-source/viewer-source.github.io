@@ -4,8 +4,8 @@
 // gives (IndexedDB atlas-overlays, one record ds for the page; localStorage atlas-overlays:<page> lists it) and come back
 // on the next visit, ticked as they were left, every file added kept beside the others until removed. Each file has its
 // scope, chosen on its card (Shown on): this map, this folder (the map's top folder and its subfolders) or every map in
-// the list, with the map and folder it was set on (home); a map shows the files whose scope covers it, the others are
-// listed under Kept for other folders. A new file starts on this map. The records of before (one per top folder,
+// the list, with the map and folder it was set on (home); a map shows the files whose scope covers it, the others
+// stay kept unseen until a map they cover is open (the list Kept for other folders taken out on the owner's word). A new file starts on this map. The records of before (one per top folder,
 // folder:<top>, one per map in no folder, map:<key>, and the one of the whole page, all) are read into ds once, each
 // file keeping its scope (folder or map), and kept as they were; nothing is written into a map file
 // (the drawing changes a copy of the picture only).
@@ -25,9 +25,9 @@
 //            again() fills the panel again }
 // The panel (book #/viewer/overlays-13, notes/overlays-compact-panel.md): one line per dataset, its tick, name, count on
 // this map and ▸; ▸ opens its details (its colours with their distribution and ends, the rows not on the map, Shown on,
-// remove; the rest behind its (i)), several open at once; under the list the menu Scale,
+// remove; the rest behind its (i)), several open at once; above the list the menu Scale (its label and menu on one row),
 // one for the view; the legend (the bands named, the faded key, the method line) under it behind an (i) at the heading,
-// closed until opened; a + at the heading Datasets opens the area to add a file (open at once with no data). The method
+// closed until opened; a + under the panel's title (no heading: Overlays says it) opens the area to add a file (open at once with no data). The method
 // (book #/viewer/overlays-scale-3): the view's, kept with the view (method): As given, Fit to the largest value or Log
 // scale, the last two on one scale pooled over every ticked dataset of a value type and in the 20 to 80% band; else As
 // given when every ticked value is between -1 and 1, else Fit to the largest value (colour.js defaultMethod).
@@ -442,7 +442,7 @@
   function short(v) { return String(Number(Number(v).toPrecision(3))); }
 
   // ---------- the panel ----------
-  // a file added beside those already there; its first dataset ticked while fewer than four are
+  // a file added beside those already there; its first dataset ticked while fewer than eight are
   function add(input, name, from) {   // a new file starts on this map (its scope map, set on this map and folder)
     var k = key, at = { map: here.map, folder: here.folder };
     return T.read(input, name).then(function (r) {
@@ -450,7 +450,7 @@
       if (!r.ok) { s.say = r.message; again(); return; }
       var f = { id: store.next++, name: from, src: input, table: r.table, names: null, open: {}, types: {}, methods: {}, scope: 'map', home: at };
       s.say = ''; store.files.push(f); s.adding = false; lit(s, f.id);
-      if (r.table.sets.length && s.ticked.length < 4) store.ticked.push([f.id, 0]);
+      if (r.table.sets.length && s.ticked.length < 8) store.ticked.push([f.id, 0]);
       ver++; save(); if (k === key) redraw();
     }, function (e) { S(k).say = 'Not read: ' + e.message; again(); });
   }
@@ -471,6 +471,7 @@
   function redraw() { memo = { nodes: null, key: '', o: null }; if (env) { env.redraw(); env.again(); } }
   function again() { if (env) env.again(); }
   var keyOpen = false;
+  var PLUS = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   var INFO = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.15" fill="currentColor"/></svg>';
   var UP = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 16V4M6.5 9.5 12 4l5.5 5.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var MENU = { 'as given': 'As given (\u22121 to 1)', 'linear to max': 'Fit to the largest value',
@@ -499,8 +500,8 @@
     if (s.say) box.appendChild(el('p', 'm2-ov-say', s.say));
     if (s.loading) { box.appendChild(el('p', 'm2-ov-note', 'Reading the data kept for this map\u2026')); return; }
     var open = s.adding == null ? !s.files.length : s.adding;
-    var head = el('div', 'm2-ov-head'), plus = el('button', 'm2-ui-sign m2-ov-add', '+');
-    head.appendChild(el('h4', 'm2-ov-h', 'Datasets'));
+    var head = el('div', 'm2-ov-head'), plus = el('button', 'm2-ui-sign m2-ov-add');
+    plus.innerHTML = PLUS;   // a drawn plus, as large as the (i): a typed + came out a third of its size
     plus.type = 'button'; plus.title = 'Add data'; plus.setAttribute('aria-label', 'Add data'); plus.setAttribute('aria-expanded', String(open));
     if (open) plus.classList.add('m2-on');   // open: the grey sign on the pressed square, as the Edit window's tools
     plus.addEventListener('click', function () { s.adding = !open; again(); });
@@ -513,17 +514,22 @@
     }
     signs.appendChild(plus);
     head.appendChild(signs);
-    box.appendChild(head);
+    // the + and the (i) in the panel's title row, before its x (no heading Datasets: Overlays says it);
+    // a box not yet in the panel keeps them on a row of its own
+    var top = box.parentNode && box.parentNode.querySelector('.m2-info-head');
+    if (top) {
+      Array.prototype.forEach.call(top.querySelectorAll('.m2-ov-head'), function (o) { o.remove(); });
+      head.classList.add('m2-ov-intitle'); top.insertBefore(head, top.querySelector('.m2-info-close'));
+    } else box.appendChild(head);
     if (open) box.appendChild(dropArea(s, file));
-    var o0 = compute(nodes), full = s.ticked.length >= 4;
+    var o0 = compute(nodes), full = s.ticked.length >= 8;
+    if (s.files.length) scaleMenu(box, s);   // on top, above the list, its label and menu on one row
     var list = el('div', 'm2-ov-list');
     s.files.forEach(function (f) {
       if (!f.table) { list.appendChild(unread(f)); return; }
       f.table.sets.forEach(function (ds, i) { list.appendChild(line(nodes, s, f, i, o0, full)); });
     });
     box.appendChild(list);
-    if (s.files.length) scaleMenu(box, s);
-    others(box);
     if (s.files.length && keyOpen) strip(box, o0);
   }
   function dropArea(s, file) {   // the area to add a file: the upload arrow (the picker), one line, the formats, pasting
@@ -562,9 +568,9 @@
     row.setAttribute('data-file', f.name); row.setAttribute('data-set', String(i));
     if (s.lit === f.id) row.classList.add('m2-ov-lit');
     tick.type = 'checkbox'; tick.checked = ticked; tick.setAttribute('data-set', String(i)); tick.setAttribute('data-file', f.name);
-    if (!ticked && full) { tick.disabled = true; row.classList.add('m2-ov-off'); row.title = 'Four at most: untick one'; }
+    if (!ticked && full) { tick.disabled = true; row.classList.add('m2-ov-off'); row.title = 'Eight at most: untick one'; }
     tick.addEventListener('change', function () {
-      if (tick.checked) { if (s.ticked.length < 4) store.ticked.push([f.id, i]); } else s.ticked = s.ticked.filter(function (y) { return !(y[0] === f.id && y[1] === i); });
+      if (tick.checked) { if (s.ticked.length < 8) store.ticked.push([f.id, i]); } else s.ticked = s.ticked.filter(function (y) { return !(y[0] === f.id && y[1] === i); });
       save(); redraw();
     });
     nm.appendChild(el('span', 'm2-ov-title', shown(f, i)));
@@ -708,24 +714,6 @@
     row.appendChild(p); row.appendChild(rm);
     return row;
   }
-  // the files kept whose scope does not cover this map: listed so none is lost (no folder named), each added here by a
-  // click (a copy on this map; the kept one stays as it is)
-  function others(box) {
-    var names = S().files.map(function (f) { return f.name; });
-    var list = store.files.filter(function (f) { return !covers(f) && names.indexOf(f.name) < 0; });
-    if (!list.length) return;
-    var det = el('details', 'm2-ov-others'), sm = el('summary', null, 'Kept for other folders (' + list.length + ')');
-    det.appendChild(sm); det.open = !!S().othersOpen;
-    det.addEventListener('toggle', function () { S().othersOpen = det.open; });
-    list.forEach(function (f) {
-      var r = el('div', 'm2-ov-other'), where = f.scope === 'map' && (!f.home || f.home.folder === here.folder) ? 'another map' : 'another folder';
-      r.appendChild(el('span', null, f.name + ' (' + where + ')'));
-      var b = el('button', 'm2-ui-quiet m2-ov-addhere', 'Add here'); b.type = 'button';
-      b.addEventListener('click', function () { add(f.src, f.name, f.name); });
-      r.appendChild(b); det.appendChild(r);
-    });
-    box.appendChild(det);
-  }
   function swatches(box, lg) {
     var sw = el('div', 'm2-ov-swatches');
     lg.colours.forEach(function (c) { var sp = el('span'); sp.style.background = c; sw.appendChild(sp); });
@@ -752,19 +740,19 @@
     box.appendChild(st);
   }
   var css = document.createElement('style');
-  css.textContent = '.m2-ov-head { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 4px; } .m2-info .m2-ov-head .m2-ov-h { margin: 0; text-transform: none; }' +
-    '.m2-ov-add { font-size: 18px; line-height: 1; width: 24px; height: 24px; }' +
-    '.m2-ov-signs { display: flex; align-items: center; gap: 2px; } .m2-ov-key { width: 24px; height: 24px; }' +
+  css.textContent = '.m2-ov-head { display: flex; align-items: center; justify-content: flex-end; margin: 4px 0 4px; } .m2-ov-head.m2-ov-intitle { margin: 0 4px 0 auto; align-self: center; } .m2-info .m2-ov-head .m2-ov-h { margin: 0; text-transform: none; }' +
+    '.m2-ov-add { width: 28px; height: 28px; }' +
+    '.m2-ov-signs { display: flex; align-items: center; gap: 2px; } .m2-ov-key { width: 28px; height: 28px; }' +
     '.m2-ov-lgt { margin: 6px 0 0; font-size: 11px; opacity: .72; }' +
     '.m2-ov-drop { caret-color: transparent; outline: none; position: relative; border: 1px dashed #a6a6a6; border-radius: 6px; padding: 14px 10px 10px; min-height: 100px; text-align: center; cursor: pointer; margin: 2px 0 10px; }' +
     '.m2-ov-drop-x { position: absolute; top: 6px; right: 6px; }' +   // its look: the close kind (recipe.css)
     '.m2-ov-pick { display: flex; margin: 0 auto 6px; width: 44px; height: 44px; padding: 8px; box-sizing: border-box; }' +   // its look: the sign kind (recipe.css)
     '.m2-ov-drop-main, .m2-ov-drop-sub { display: block; } .m2-ov-drop-sub { font-size: 11px; opacity: .6; margin-top: 3px; }' +
-    '.m2-ov-over .m2-ov-drop, .m2-ov-drop:hover { background: rgba(0,0,0,.03); } .m2-ov-over .m2-ov-drop { border: 1px solid #1a73e8; background: rgba(26,115,232,.06); }' +
+    '.m2-ov-over .m2-ov-drop, .m2-ov-drop:hover { background: rgba(0,0,0,.03); } .m2-ov-over .m2-ov-drop { border: 1px solid var(--m2-sign-edge); background: var(--m2-soft); }' +
     '.m2-ov-h { text-transform: none; }' +
     '.m2-ov-note { margin: 4px 0; }' +
     '.m2-ov-say { color: #b3261e; margin: 4px 0; }' +
-    '.m2-ov-set { margin: 1px -4px; padding: 2px 4px; border-radius: 4px; transition: background .6s; } .m2-ov-lit { background: rgba(26,115,232,.1); }' +
+    '.m2-ov-set { margin: 1px -4px; padding: 2px 4px; border-radius: 4px; transition: background .6s; } .m2-ov-lit { background: var(--m2-soft); }' +
     '.m2-ov-line { display: flex; align-items: flex-start; gap: 6px; } .m2-ov-line label { flex: 1; min-width: 0; display: flex; gap: 6px; cursor: pointer; } .m2-ov-line input { margin: 2px 0 0; flex: none; }' +
     '.m2-ov-off .m2-ov-line label { opacity: .5; cursor: default; }' +
     '.m2-ov-name { min-width: 0; } .m2-ov-title { display: block; overflow-wrap: anywhere; } .m2-ov-method { display: block; font-size: 11px; opacity: .6; }' +
@@ -783,9 +771,8 @@
     '.m2-ov-distline { margin: 2px 0 0; font-size: 11px; opacity: .6; cursor: help; }' +
         '.m2-ov-types { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 6px; } .m2-ov-type { min-width: 0; padding: 1px 6px; line-height: 16px; }' +   // its look: the text kind, chosen the grey square (recipe.css)
     '.m2-ov-sig { margin: 0 0 6px; font-size: 11px; }' +
-    '.m2-ov-others { margin: 10px 0 0; font-size: 12px; } .m2-ov-others summary { cursor: pointer; } .m2-ov-other { display: flex; gap: 6px; justify-content: space-between; margin: 3px 0; } .m2-ov-other span { min-width: 0; overflow-wrap: anywhere; }' +
-    '.m2-ov-addhere { flex: none; } .m2-ov-details .m2-ov-scoperow { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; white-space: nowrap; } .m2-ov-scoperow select { flex: 1; min-width: 0; }' +
-    '.m2-ov-scalerow { margin: 8px 0 0; font-size: 12px; } .m2-ov-methodline { margin: 4px 0 0; font-size: 11px; opacity: .75; user-select: text; }' +
+    '.m2-ov-details .m2-ov-scoperow { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; white-space: nowrap; } .m2-ov-scoperow select { flex: 1; min-width: 0; }' +
+    '.m2-ov-scalerow { display: flex; align-items: center; gap: 6px; margin: 2px 0 8px; font-size: 12px; white-space: nowrap; } .m2-ov-scalerow select { flex: 1; min-width: 0; width: auto; } .m2-ov-methodline { margin: 4px 0 0; font-size: 11px; opacity: .75; user-select: text; }' +
     '.m2-ov-strip { margin: 10px 0 0; padding-top: 6px; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-bands { margin: 4px 0 0; font-size: 11px; }' +
     '.m2-ov-faded { font-size: 11px; margin: 4px 0; }' +
     '.m2-ov-data { margin: 0; padding: 0; list-style: none; } .m2-ov-data span { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1px solid ' + FADED + '; }' +

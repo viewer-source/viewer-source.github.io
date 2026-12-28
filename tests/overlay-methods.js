@@ -65,7 +65,7 @@ function viewerHunks() {
       sub: d && d.querySelector('.m2-ov-drop-sub').textContent, paste: /paste cells/i.test(document.querySelector('#m2-info').textContent), editable: d && d.isContentEditable, plus: p && p.getAttribute('aria-expanded'),
       h: (document.querySelector('#m2-info .m2-ov-head h4') || {}).textContent, size: d ? [d.offsetWidth, d.offsetHeight] : null };
   });
-  ok('the heading Datasets with its + (' + st.h + ')', st.h === 'Datasets' && st.plus === 'true');
+  ok('no heading Datasets, the + alone (' + st.h + ')', st.h === undefined && st.plus === 'true');
   ok('the area: the upload arrow, one line, the formats, no Paste cells text', st.drop && st.pick && st.main === 'Drop a file or click to choose' && st.sub === 'Excel, CSV or TSV' && !st.paste && st.editable, JSON.stringify(st));
   var chooser = page.waitForEvent('filechooser', { timeout: 5000 }).then(function () { return true; }, function () { return false; });
   await page.click('#m2-info .m2-ov-drop-sub');
@@ -102,7 +102,10 @@ function viewerHunks() {
   ok('details closed by default', !L[0].open && !L[1].open);
   console.log('-- the menu Scale, one for the view (book overlays-scale-3)');
   var opts = await page.$$eval('#m2-info .m2-ov-scale', function (l) { return l.map(function (x) { return { inside: !!x.closest('.m2-ov-set'), o: Array.prototype.map.call(x.options, function (o) { return o.textContent; }).join(' | '), v: x.value }; }); });
-  ok('one menu, under the list, not in a dataset (' + opts.length + ')', opts.length === 1 && !opts[0].inside);
+  ok('one menu, not in a dataset (' + opts.length + ')', opts.length === 1 && !opts[0].inside);
+  var sr = await page.$eval('#m2-info .m2-ov-scalerow', function (r) { var l = document.querySelector('#m2-info .m2-ov-list'), sel = r.querySelector('select');
+    var a = r.getBoundingClientRect(), b = sel.getBoundingClientRect(); return { above: !!l && !!(r.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING), oneRow: Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 3 && a.height < 40 }; });
+  ok('Scale above the list, its label and menu on one row (' + JSON.stringify(sr) + ')', sr.above && sr.oneRow);
   ok('its three entries, the default marked (' + (opts[0] || {}).o + ')', opts[0] && opts[0].o === 'As given (\u22121 to 1) | Fit to the largest value (automatic) | Log scale' && opts[0].v === 'linear to max');
   var ml = async function () {   // the method lines, in the legend behind the (i) at the heading
     if (!(await page.$('#m2-info .m2-ov-strip'))) { await page.click('#m2-info .m2-ov-key'); await settle(page, 300); }

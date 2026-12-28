@@ -14,7 +14,7 @@
 //      contrast of a black label on each (Table 1 of the methods statement, read from the page), the faded label.
 //   6. The spreads and their automatic choice (section 8): the table of step 5 (data-visualisation-5.md) reproduced from
 //      the cached data, every count, H, tail, range and pick; equal shares; values beyond the limit counted.
-//   7. Several datasets (section 9): one scale pooled by value type, four at most, the legend's lines (section 10).
+//   7. Several datasets (section 9): one scale pooled by value type, eight at most, the legend's lines (section 10).
 //   node tests/overlay/overlay.test.js
 var assert = require('assert'), fs = require('fs'), path = require('path');
 var ROOT = process.env.OVERLAY_DATA || path.join(process.env.VIEWER_DATA || (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '--data=../data').slice(7), 'test-maps/overlay');   // the data clone's test-maps/overlay: the trials' files and caches, the two book pages whose tables are checked
@@ -412,7 +412,7 @@ test('values beyond the limit take step 6 and are counted; c = 0 leaves the sign
 });
 
 // ---- 7. several datasets, the fills, the legend -----------------------------------------------------------------
-test('the four states as fills; one scale pooled by value type; four at most; the legend', function () {
+test('the four states as fills; one scale pooled by value type; eight at most; the legend', function () {
   return read('name\tDay 3\tDay 7\tlevel\tq\nTP53\t2\t-1\t50\t0.01\nAKT1\t-4\t0.5\t10\t0.01\nMAPK1\t1\t1\t5\t0.2\nEGFR\tNA\t1\t1\t0.01', null).then(function (r) {
     var t = ok(r), d = drawing();
     var o = O.compute(t, [0, 1, 2], d);
@@ -432,7 +432,7 @@ test('the four states as fills; one scale pooled by value type; four at most; th
     assert.ok(L.lines.indexOf('significant: q under 0.05') >= 0);
     assert.strictEqual(L.counts, '3 of 4 rows on the map');
     assert.ok(L.lines.indexOf('Full colour at 4') >= 0 && !L.lines.some(function (l) { return /^On this map/.test(l); }), L.lines.join(' / '));
-    assert.throws(function () { O.compute(t, [0, 1, 2, 0, 1], d); }, /four at most/);
+    assert.throws(function () { O.compute(t, [0, 1, 2, 0, 1, 2, 0, 1, 2], d); }, /eight at most/);
   });
 });
 test('S: the significant rows of the whole dataset; Scaled to this map only on the reader\'s choice, said', function () {

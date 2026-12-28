@@ -1,7 +1,7 @@
 // Overlays, each dataset's scope (notes/overlays-compact-panel.md, Scope per dataset): a file added on a map shows on
 // that map alone, its card's Shown on at This map; set to This folder it shows on every map of the map's top folder and
 // not outside; set to Every map in this list it shows on a map of another folder; a reload keeps each file's scope; a
-// map in no folder has no This folder; a file not shown here listed under Kept for other folders with no folder named.
+// map in no folder has no This folder; a file not shown here not listed (Kept for other folders taken out).
 // The records of before: one kept per top folder read once into the one store, folder-scoped, the record left as it was;
 // the one set of the whole page (all) shown at the first map's folder. Played on the demo: Tests (the eNOS maps) and
 // CellDesigner samples (Regulation of glycolysis).
@@ -89,7 +89,7 @@ function viewerHunks() {
   ok('another map of Tests: not listed (' + p.files.join(',') + ')', p.files.length === 0);
   ok('another map of Tests: not drawn', !(await drawn()));
   var k = await kept();
-  ok('there: under Kept for other folders, no folder named (' + k + ')', /enos-folder\.csv \(another map\)/.test(k) && !/Tests/.test(k));
+  ok('there: no list Kept for other folders (' + k + ')', k === '');
   console.log('-- set to This folder');
   await open('test-enos-celldesigner'); await panel();
   await scope('enos-folder.csv', 'folder');
@@ -99,7 +99,7 @@ function viewerHunks() {
   await open('glycolysis');
   p = await panel();
   ok('a map of CellDesigner samples: not listed, not drawn', p.files.length === 0 && !(await drawn()));
-  ok('there: under Kept for other folders as another folder (' + await kept() + ')', /enos-folder\.csv \(another folder\)/.test(await kept()) && !/Tests/.test(await kept()));
+  ok('there: no list Kept for other folders', (await kept()) === '');
   console.log('-- set to Every map in this list');
   await open('test-enos-sbgn'); await panel();
   await scope('enos-folder.csv', 'list');
@@ -164,9 +164,7 @@ function viewerHunks() {
   await open('glycolysis');
   ok('not on another folder', !(await drawn()));
   await panel(); await settle(page, 800);
-  ok('there: listed under Kept for other folders, to add', await page.evaluate(function () {
-    var d = document.querySelector('#m2-info .m2-ov-others'); return !!d && /old-set\.csv \(another folder\)/.test(d.textContent) && !!d.querySelector('.m2-ov-addhere');
-  }));
+  ok('there: no list Kept for other folders', !(await page.$('#m2-info .m2-ov-others')));
   await open('test-enos-celldesigner');
   await panel();
   await rm(); await settle(page, 1000);
