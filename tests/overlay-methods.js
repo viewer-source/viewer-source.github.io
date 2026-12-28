@@ -1,5 +1,5 @@
 // Overlays, the compact panel (notes/overlays-compact-panel.md, book #/viewer/overlays-13): with no data the area to add
-// a file open at once (the upload arrow, one line, the formats, Paste cells instead), Esc and its × close it, + opens it;
+// a file open at once (the upload arrow, one line, the formats; pasting quiet: no link, a paste event on the area adds the cells), Esc and its × close it, + opens it;
 // one line per dataset with its name (the file's when the column is value), its method and its count; a file between
 // -1 and 1 drawn as given; two ticked on one scale, fitted to the larger; the one menu Scale of the view (As given,
 // Fit to the largest value, Log scale, book #/viewer/overlays-scale-3) redraws the map and its method line, kept over a
@@ -62,11 +62,19 @@ function viewerHunks() {
   var st = await page.evaluate(function () {
     var d = document.querySelector('#m2-info .m2-ov-drop'), p = document.querySelector('#m2-info .m2-ov-add');
     return { drop: !!d, pick: !!(d && d.querySelector('.m2-ov-pick svg')), main: d && d.querySelector('.m2-ov-drop-main').textContent,
-      sub: d && d.querySelector('.m2-ov-drop-sub').textContent, paste: !!(d && d.querySelector('.m2-ov-paste')), plus: p && p.getAttribute('aria-expanded'),
+      sub: d && d.querySelector('.m2-ov-drop-sub').textContent, paste: /paste cells/i.test(document.querySelector('#m2-info').textContent), editable: d && d.isContentEditable, plus: p && p.getAttribute('aria-expanded'),
       h: (document.querySelector('#m2-info .m2-ov-head h4') || {}).textContent, size: d ? [d.offsetWidth, d.offsetHeight] : null };
   });
   ok('the heading Datasets with its + (' + st.h + ')', st.h === 'Datasets' && st.plus === 'true');
-  ok('the area: the upload arrow, one line, the formats, Paste cells instead', st.drop && st.pick && st.main === 'Drop a file here, or click the arrow to choose one' && st.sub === 'Excel, CSV or TSV' && st.paste, JSON.stringify(st));
+  ok('the area: the upload arrow, one line, the formats, no Paste cells text', st.drop && st.pick && st.main === 'Drop a file or click to choose' && st.sub === 'Excel, CSV or TSV' && !st.paste && st.editable, JSON.stringify(st));
+  var chooser = page.waitForEvent('filechooser', { timeout: 5000 }).then(function () { return true; }, function () { return false; });
+  await page.click('#m2-info .m2-ov-drop-sub');
+  ok('a click on the area away from the arrow opens the file picker', await chooser);
+  await page.evaluate(function () { var d = document.querySelector('#m2-info .m2-ov-drop'); var dt = new DataTransfer(); dt.setData('text/plain', 'name\tvalue\nNOS3\t0.5\nCAV1\t-0.4\n'); d.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
+  await settle(page, 1500);
+  ok('cells pasted on the area added as a dataset', await page.evaluate(function () { return Array.prototype.some.call(document.querySelectorAll('#m2-info .m2-ov-set'), function (x) { return x.dataset.file === 'pasted cells'; }); }));
+  ok('no text left in the area or the panel from the paste', await page.evaluate(function () { return !/NOS3\s/.test((document.querySelector('#m2-info .m2-ov-drop') || {}).textContent || ''); }));
+  if (!(await page.$('#m2-info .m2-ov-remove'))) await page.click('#m2-info .m2-ov-more'); await settle(page, 300); await page.click('#m2-info .m2-ov-remove'); await settle(page, 800);
   ok('the area at least 100 by 100 px (' + st.size + ')', st.size && st.size[0] >= 100 && st.size[1] >= 100);
   await page.keyboard.press('Escape'); await settle(page, 300);
   ok('Esc closes it', !(await page.$('#m2-info .m2-ov-drop')));

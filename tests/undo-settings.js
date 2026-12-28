@@ -17,16 +17,7 @@ function editorNow() {   // editor.js joined as Jekyll joins it
   return require('./editor-now.js')(here);
 }
 function viewerHunks() {   // [old, new] pieces of the root page's viewer changed since REV (default HEAD), for the live page's text
-  var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
-  var out = [];
-  d.split(/\n(?=@@ )/).slice(1).forEach(function (h) {
-    var o = [], n = [];
-    h.split('\n').slice(1).forEach(function (l) {
-      if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1));
-    });
-    out.push([o.join('\n'), n.join('\n')]);
-  });
-  return out;
+  return require('./lib/page-hunks.js')(here, process.env.REV || 'HEAD');
 }
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
@@ -61,7 +52,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
       await page.keyboard.press('Escape'); await idle(page, 150);
     }
   };
-  var setSize = async function (v) { await page.fill('#m2-ed-gsize', String(v)); await page.press('#m2-ed-gsize', 'Enter'); await idle(page, 400); };
+  var setSize = async function (v) { await page.selectOption('#m2-ed-gsize', String(v)); await idle(page, 400); };   // the browser's own list
 
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); });

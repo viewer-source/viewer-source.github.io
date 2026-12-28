@@ -56,19 +56,9 @@ if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.
 var bad = 0, ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
 var src = fs.readFileSync(path.join(data, 'maps/circle-folate-cycle.sbgn'), 'utf8');
 
-function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed since REV, else since the commit main has on GitHub (what is live), each cut to its changed part and 80 characters round it (a long line holds Liquid the live page no longer has)
+function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed since REV, else since the commit main has on GitHub (what is live), cut to their changed parts (lib/page-hunks.js)
   var rev = process.env.REV; if (!rev) try { rev = cp.execFileSync('git', ['merge-base', 'HEAD', 'origin/main'], { cwd: dir }).toString().trim(); } catch (e) { rev = 'HEAD'; }
-  var d = cp.execFileSync('git', ['diff', '-U1', rev, '--', '_includes/atlas-app.html'], { cwd: dir, maxBuffer: 1 << 26 }).toString(), out = [];
-  d.split(/\n(?=@@ )/).slice(1).forEach(function (h) {
-    var o = [], n = [];
-    h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
-    var A = o.join('\n'), B = n.join('\n'), i = 0, j = 0;
-    while (i < A.length && A[i] === B[i]) i++;
-    while (j < A.length - i && A[A.length - 1 - j] === B[B.length - 1 - j]) j++;
-    var a = Math.max(0, i - 80), e = Math.min(j, 80);
-    out.push([A.slice(a, A.length - j + e), B.slice(a, B.length - j + e)]);
-  });
-  return out;
+  return require('./lib/page-hunks.js')(dir, rev);
 }
 
 // 0. the record, without a window
@@ -356,7 +346,7 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   // 6b. no Ring step in Settings: Grid size 32, the rings every 32 for a drop; Cmd+Z the drop, then Grid size back to 16
   var noRow = await page.evaluate(function () { return !document.getElementById('m2-set-cring') && !document.getElementById('m2-set-crdrop'); });
   ok('6b. no Ring step row in Settings', noRow);
-  var gsz = async function (v) { await page.fill('#m2-ed-gsize', String(v)); await page.press('#m2-ed-gsize', 'Enter'); await settle(page, 800); };
+  var gsz = async function (v) { await page.selectOption('#m2-ed-gsize', String(v)); await settle(page, 800); };   // the browser's own list
   await gsz(32);
   await drag('mthfr', function () { return at(a0, R0 + 52); });
   var d6c = await dist('mthfr');
@@ -369,8 +359,7 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   var ca = function () { return page.evaluate(function () { var f = document.getElementById('m2-set-cang'); return f ? [f.value, localStorage.getItem('atlas-circle-angle'), f.closest('label').style.display !== 'none'] : null; }); };
   var ca0 = await ca();
   ok('15. Settings\' Angle step shown under Circle grid, 5', ca0 && ca0[0] === '5' && ca0[1] == null && ca0[2], JSON.stringify(ca0));
-  await page.evaluate(function () { document.getElementById('m2-set-cadrop').click(); }); await settle(page, 300);
-  await page.evaluate(function () { var b = [].slice.call(document.querySelectorAll('.m2-gs-menu button')).filter(function (x) { return x.textContent === '15'; })[0]; if (b) b.click(); }); await settle(page, 800);
+  await page.evaluate(function () { var f = document.getElementById('m2-set-cang'); f.value = '15'; f.dispatchEvent(new Event('change')); }); await settle(page, 800);   // picked from the browser's own list (Settings closed)
   var ca1 = await ca();
   ok('15. 15 picked from its list, kept in the browser', ca1 && ca1[0] === '15' && ca1[1] === '15', JSON.stringify(ca1));
   var sp15 = -Math.PI / 2 + (Math.round((a0 + Math.PI / 2) / (Math.PI / 12)) + 0.4) * Math.PI / 12;   // 6 degrees past a spoke of 15: 1 past a spoke of 5, 1.5 short of one of 7.5

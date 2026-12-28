@@ -5,10 +5,10 @@
 // on the next visit, ticked as they were left, one set per top folder (keyOf), every file added kept beside the others until removed with its x;
 // nothing is written into a map file
 // (the drawing changes a copy of the picture only).
-//   ViewerOverlay.keyOf(group, mapKey) -> { key, say }: the key a map's datasets are kept under, its top folder's
-//     (folder:<the first part of group>) or, for a map in no folder, its own (map:<mapKey>), and the panel's line
-//   ViewerOverlay.use(key, say) -> Promise of true when the map key's kept datasets were read from this browser and some are ticked (the
-//     page draws the map again); the map's datasets are those of the key from the call on; say: the panel's line
+//   ViewerOverlay.keyOf(group, mapKey) -> { key }: the key a map's datasets are kept under, its top folder's
+//     (folder:<the first part of group>) or, for a map in no folder, its own (map:<mapKey>)
+//   ViewerOverlay.use(key) -> Promise of true when the map key's kept datasets were read from this browser and some are ticked (the
+//     page draws the map again); the map's datasets are those of the key from the call on
 //   ViewerOverlay.KEY: the localStorage key of the list of maps with data (the page loads this code for them)
 //   ViewerOverlay.on() -> true while a dataset is ticked
 //   ViewerOverlay.paint(svgText, nodes) -> the picture's text drawn with the ticked datasets (unchanged when none is)
@@ -31,7 +31,7 @@
 // as well, a fill-only one, as an Unknown, filled light grey #F2F2F2: quiet); a measured one filled on its main shape
 // (a multimer's copies too), opaque, by its state, its state variables and units white, its labels black; several
 // datasets in equal vertical bands, left to right in the panel's order, a band with no value white; compartments
-// without their fill; processes and their lines black or grey together by rule G2 (greyLines).
+// without their fill; every process, gate and line grey (greyLines).
 (function () {
   'use strict';
   var T = window.FreshOverlayTable, O = window.FreshOverlay, C = window.FreshOverlayColour, M = window.FreshOverlayMatch;
@@ -42,7 +42,7 @@
   // used: the one used, open: the datasets whose unmatched rows are shown, methods: { set: the method chosen } }), its
   // ticked datasets [file id, set], the line whose details are open [file id, set] and the add area's state (null: open
   // while there is no data)
-  var maps = {}, key = '', env = null, ver = 0, says = {};
+  var maps = {}, key = '', env = null, ver = 0;
   var KEY = 'atlas-overlays:' + location.pathname, DB = 'atlas-overlays';
   function S(k) { k = k == null ? key : k; return maps[k] || (maps[k] = { files: [], ticked: [], say: '', next: 1, line: null, adding: null, lit: null }); }
   function fileOf(s, id) { return s.files.filter(function (f) { return f.id === id; })[0] || null; }
@@ -76,7 +76,7 @@
   }
   function keyOf(group, mapKey) {
     var top = String(group || '').split('/')[0].trim();
-    return top ? { key: 'folder:' + top, say: 'For every map in ' + top } : { key: 'map:' + (mapKey == null ? '' : mapKey), say: 'For this map only' };
+    return top ? { key: 'folder:' + top } : { key: 'map:' + (mapKey == null ? '' : mapKey) };
   }
   var OLD = 'all';
   function moved() { try { return !!localStorage.getItem(KEY + ':moved'); } catch (e) { return false; } }   // the one set of the whole page kept before the files went per top folder
@@ -94,9 +94,8 @@
       try { localStorage.setItem(KEY, JSON.stringify(now)); } catch (e) {}
     }, function () {});
   }
-  function use(k, say) {
+  function use(k) {
     k = k == null ? '' : String(k);
-    if (say != null) says[k] = say;
     if (k === key && maps[k]) return Promise.resolve(false);
     key = k; memo = { nodes: null, key: '', o: null };
     var old = !maps[k] && k !== OLD && listed().indexOf(OLD) >= 0 && listed().indexOf(k) < 0 && !moved();
@@ -329,102 +328,26 @@
       });
     });
   }
-  // Lines and processes (book #/viewer/overlays-11, rule G2, the owner's rule; #/viewer/overlays-14): a process and
-  // every one of its lines are black or grey together, never one line alone. Black is the default; a process is grey
-  // when nothing in it is measured (a complex counts as measured when one of its members is), and also when its measured elements sit on one side only (inputs or outputs; a
-  // measured modifier keeps it black) and each of them keeps another black process. Resolved in one pass, the weakest
-  // first (fewest measured participants, then most participants, then the process's id), so no measured element is
-  // left without lines and the same map and data give the same picture. A process: CellDesigner's reaction, its lines
-  // named by the renderer (data-e <reaction>|a, b, r, p, m: inputs, outputs, modifiers) and its mark <reaction>|proc;
-  // in a picture without such names (SBGN-ML, GraphML) the nameless marks (process, gate) joined by lines into one,
-  // each line's side read from its ends: a head at the element an output, a head at the mark other than a filled
-  // arrow a modifier, else an input; a line between two elements is a process of its own. Each g gets data-ov-line
-  // black or grey (the test reads them).
-  var LINE_GREY = FADED, BLACKS = /^(#000|#000000|black|rgb\(0, ?0, ?0\))$/i;
-  function ptsOf(x) {   // a line shape's two ends in the picture's units
-    var m; try { m = x.getCTM(); } catch (e) { return []; }
-    if (!m) return [];
-    var raw = [];
-    if (x.localName === 'path') { var L = x.getTotalLength(); raw = [x.getPointAtLength(0), x.getPointAtLength(L)]; }
-    else if ((x.localName === 'polyline' || x.localName === 'line') && x.points && x.points.numberOfItems) raw = [x.points.getItem(0), x.points.getItem(x.points.numberOfItems - 1)];
-    else if (x.localName === 'line') raw = [{ x: x.x1.baseVal.value, y: x.y1.baseVal.value }, { x: x.x2.baseVal.value, y: x.y2.baseVal.value }];
-    return raw.map(function (q) { return [m.a * q.x + m.c * q.y + m.e, m.b * q.x + m.d * q.y + m.f]; });
-  }
-  function inBox(b, p, pad) { return p[0] >= b[0] - pad && p[0] <= b[0] + b[2] + pad && p[1] >= b[1] - pad && p[1] <= b[1] + b[3] + pad; }
-  function nearest(list, p, pad) { var best = null, ba = 1e18; list.forEach(function (e) { if (e.box && inBox(e.box, p, pad)) { var a = e.box[2] * e.box[3]; if (a < ba) { ba = a; best = e; } } }); return best; }
+  // Lines and processes (book #/viewer/overlays-panel-1, section 2): with an overlay on, every line (its path, heads and
+  // label) and every process or gate mark (a g with no name, or a gate's word) grey, a step darker than the faded shapes,
+  // so the colours of the data stand alone. Each such g gets data-ov-line grey (the test reads it) and a mark
+  // data-ov-proc, its own id.
+  var LINE_GREY = '#8C8C8C';
   function greyLines(svg, els) {
-    var all = function (g) { return Array.prototype.slice.call(g.querySelectorAll('path,rect,ellipse,circle,polygon,polyline,line')); };
-    var E = els.filter(function (e) { return e.role !== 'compartment' && e.g.hasAttribute('data-ov'); }).map(function (e) { return { g: e.g, role: e.role, on: e.g.getAttribute('data-ov') === 'on', box: rootBox(e.g) }; });
-    var within = function (q, b) { return q[0] >= b[0] - 1 && q[1] >= b[1] - 1 && q[0] + q[2] <= b[0] + b[2] + 1 && q[1] + q[3] <= b[1] + b[3] + 1; };
-    E.forEach(function (c) {   // a complex counts as measured when one of its members is (a measured element drawn inside it)
-      if (c.on || c.role !== 'complex' || !c.box) return;
-      c.on = E.some(function (m) { return m !== c && m.on && m.box && m.g.getAttribute('data-ov') === 'on' && within(m.box, c.box); });
-    });
     var isEl = new Set(els.map(function (e) { return e.g; }));
-    var marks = Array.prototype.filter.call(svg.querySelectorAll('g[data-n]'), function (g) {
-      if (isEl.has(g) || g.querySelector('[class*="c-compartment"]') || !all(g).length) return false;
-      var n = ownName(g); return !n || GATE.test(n);   // a process or a gate: no name, or a gate's word
-    }).map(function (g) { return { g: g, id: g.getAttribute('data-n'), box: rootBox(g), lines: [] }; });
-    var named = Array.prototype.some.call(svg.querySelectorAll('g[data-e]'), function (g) { return /\|(a|b|r|p|m)\d*$/.test(g.getAttribute('data-e')); });
-    var P = {}, proc = function (id) { return P[id] || (P[id] = { id: id, marks: [], lines: [], ins: [], outs: [], mods: [] }); };
-    var side = function (q, r, el) { if (el) q[r === 'in' ? 'ins' : r === 'out' ? 'outs' : 'mods'].push(el); };
-    var arcs = Array.prototype.map.call(svg.querySelectorAll('g[data-e]'), function (g) {
-      var sh = all(g), ln = sh.filter(function (x) { return /^(path|polyline|line)$/.test(x.localName) && !filled(x); });
-      var ends = ln.length ? ptsOf(ln[0]).slice(0, 1).concat(ptsOf(ln[ln.length - 1]).slice(-1)) : [];
-      var heads = sh.filter(function (x) { return ln.indexOf(x) < 0; }).map(function (x) { var b = rootBox(x); return b ? { box: b, at: [b[0] + b[2] / 2, b[1] + b[3] / 2], arrow: filled(x) && BLACKS.test(getComputedStyle(x).fill.replace(/\s/g, '')) && /^(path|polygon)$/.test(x.localName) } : null; }).filter(Boolean);
-      var touch = function (list, b) { var best = null, ba = 1e18; list.forEach(function (e) { var q = e.box; if (q && b[0] <= q[0] + q[2] + 6 && b[0] + b[2] >= q[0] - 6 && b[1] <= q[1] + q[3] + 6 && b[1] + b[3] >= q[1] - 6) { var a = q[2] * q[3]; if (a < ba) { ba = a; best = e; } } }); return best; };
-      var at = ends.map(function (p) {   // the element or mark at an end: by the line's end, else by its head (a line stops where its head begins)
-        var x = { p: p, el: nearest(E, p, 7), mk: nearest(marks, p, 9) };
-        if (!x.el && !x.mk) heads.forEach(function (h) { if (Math.abs(h.at[0] - p[0]) + Math.abs(h.at[1] - p[1]) < 30) { x.el = x.el || touch(E, h.box); if (!x.el) x.mk = x.mk || touch(marks, h.box); } });
-        return x;
-      });
-      return { g: g, id: g.getAttribute('data-e'), ends: at, heads: heads };
-    });
-    if (named) {
-      marks.forEach(function (m) { var r = /^(.*)\|proc$/.exec(m.id || ''); if (r) proc(r[1]).marks.push(m); });
-      arcs.forEach(function (a) {
-        var r = /^(.*)\|(a|b|r|p|m)\d*$/.exec(a.id || ''); if (!r) return;
-        var q = proc(r[1]), el = null; a.ends.forEach(function (x) { el = el || x.el; });
-        q.lines.push(a); side(q, { a: 'in', r: 'in', b: 'out', p: 'out', m: 'mod' }[r[2]], el);
-        a.ends.forEach(function (x) { if (x.mk && q.marks.indexOf(x.mk) < 0 && !/\|proc$/.test(x.mk.id || '')) q.marks.push(x.mk); });   // a gate on the reaction's lines
-      });
-    } else {
-      var up = {}, root = function (i) { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
-      marks.forEach(function (m, i) { m.i = i; up[i] = i; });
-      arcs.forEach(function (a) { var ms = a.ends.filter(function (x) { return x.mk && !x.el; }).map(function (x) { return x.mk; }); if (ms.length === 2) up[root(ms[0].i)] = root(ms[1].i); });
-      marks.forEach(function (m) { proc('m' + root(m.i)).marks.push(m); });
-      arcs.forEach(function (a) {
-        var endEl = a.ends.filter(function (x) { return x.el; })[0], endMk = a.ends.filter(function (x) { return x.mk && !x.el; })[0];
-        var headNear = function (x) { return x && a.heads.filter(function (h) { return Math.abs(h.at[0] - x.p[0]) + Math.abs(h.at[1] - x.p[1]) < 30; }); };
-        if (endMk) {
-          var q = proc('m' + root(endMk.mk.i)), hm = headNear(endMk) || [], he = headNear(endEl) || [];
-          q.lines.push(a);
-          if (endEl) side(q, he.length ? 'out' : hm.length && !hm.every(function (h) { return h.arrow; }) ? 'mod' : 'in', endEl.el);
-        } else if (a.ends.length === 2 && a.ends[0].el && a.ends[1].el && a.ends[0].el !== a.ends[1].el) {   // a line between two elements, a process of its own
-          var t = headNear(a.ends[0]).length && !headNear(a.ends[1]).length ? 0 : 1, q2 = proc('e:' + a.id);
-          q2.lines.push(a); side(q2, 'in', a.ends[1 - t].el); side(q2, 'out', a.ends[t].el);
-        }
-      });
-    }
-    var ids = Object.keys(P).filter(function (id) { return P[id].lines.length; }), on = function (l) { return l.filter(function (e) { return e.on; }); }, black = {};
-    ids.forEach(function (id) { var q = P[id]; black[id] = on(q.ins).length + on(q.outs).length + on(q.mods).length > 0; });
-    var where = new Map();
-    ids.forEach(function (id) { var q = P[id]; q.ins.concat(q.outs, q.mods).forEach(function (e) { if (!e.on) return; if (!where.has(e)) where.set(e, []); if (where.get(e).indexOf(id) < 0) where.get(e).push(id); }); });
-    var w = function (id) { var q = P[id]; return [on(q.ins).length + on(q.outs).length + on(q.mods).length, -(q.ins.length + q.outs.length + q.mods.length)]; };
-    ids.filter(function (id) { if (!black[id]) return false; var q = P[id], si = on(q.ins).length > 0, so = on(q.outs).length > 0; return !on(q.mods).length && si !== so; })
-      .sort(function (a, b) { var x = w(a), y = w(b); return x[0] - y[0] || x[1] - y[1] || (a < b ? -1 : 1); })
-      .forEach(function (id) { var q = P[id]; if (on(q.ins.concat(q.outs)).every(function (e) { return where.get(e).some(function (r) { return r !== id && black[r]; }); })) black[id] = false; });
+    var all = function (g) { return Array.prototype.slice.call(g.querySelectorAll('path,rect,ellipse,circle,polygon,polyline,line')); };
     var grey = function (g) {
       all(g).forEach(function (x) {
         var st = x.getAttribute('stroke') || getComputedStyle(x).stroke; if (st && st !== 'none' && !/^(#fff|#ffffff|white|rgb\(255, ?255, ?255\))$/i.test(st)) set(x, 'stroke', LINE_GREY);
-        var f = getComputedStyle(x).fill; if (f && BLACKS.test(f.replace(/\s/g, ''))) set(x, 'fill', LINE_GREY);
+        var f = getComputedStyle(x).fill; if (f && f !== 'none' && !/^(#fff|#ffffff|white|rgb\(255, ?255, ?255\))$/i.test(f.replace(/\s/g, '')) && !/^rgba\(.*,\s*0\)$/.test(f)) set(x, 'fill', LINE_GREY);
       });
       Array.prototype.forEach.call(g.querySelectorAll('text,tspan'), function (t) { set(t, 'fill', LINE_GREY); });
     };
-    ids.forEach(function (id) {
-      var q = P[id], k = black[id] ? 'black' : 'grey';
-      q.lines.forEach(function (a) { a.g.setAttribute('data-ov-line', k); if (k === 'grey') grey(a.g); });
-      q.marks.forEach(function (m) { m.g.setAttribute('data-ov-line', k); m.g.setAttribute('data-ov-proc', id); if (k === 'grey') grey(m.g); });
+    Array.prototype.forEach.call(svg.querySelectorAll('g[data-e]'), function (g) { g.setAttribute('data-ov-line', 'grey'); grey(g); });
+    Array.prototype.forEach.call(svg.querySelectorAll('g[data-n]'), function (g) {
+      if (isEl.has(g) || g.querySelector('[class*="c-compartment"]') || !all(g).length) return;
+      var n = ownName(g); if (n && !GATE.test(n)) return;   // a process or a gate: no name, or a gate's word
+      g.setAttribute('data-ov-line', 'grey'); g.setAttribute('data-ov-proc', g.getAttribute('data-n')); grey(g);
     });
   }
   function own2(t) { return Array.prototype.slice.call(t.querySelectorAll('tspan')); }
@@ -497,7 +420,7 @@
       var s = S(k);
       if (!r.ok) { s.say = r.message; again(); return; }
       var f = { id: s.next++, name: from, src: input, table: r.table, names: null, open: {}, types: {} };
-      s.say = ''; s.files.push(f); f.methods = {}; s.adding = false; s.pasting = false; lit(s, f.id);
+      s.say = ''; s.files.push(f); f.methods = {}; s.adding = false; lit(s, f.id);
       if (r.table.sets.length && s.ticked.length < 4) s.ticked.push([f.id, 0]);
       ver++; save(k); if (k === key) redraw();
     }, function (e) { S(k).say = 'Not read: ' + e.message; again(); });
@@ -513,7 +436,7 @@
   function lit(s, id) { s.lit = id; setTimeout(function () { if (s.lit === id) { s.lit = null; again(); } }, 1600); }
   document.addEventListener('keydown', function (ev) {   // Esc closes the area to add data
     if (ev.key !== 'Escape' || !env || !document.querySelector('#m2-info .m2-ov-drop')) return;
-    var s = S(); s.adding = false; s.pasting = false; again();
+    var s = S(); s.adding = false; again();
   });
   function addFile(f) { if (f) f.arrayBuffer().then(function (b) { return add(new Uint8Array(b), f.name, f.name); }); }
   function redraw() { memo = { nodes: null, key: '', o: null }; if (env) { env.redraw(); env.again(); } }
@@ -544,7 +467,6 @@
       if (!t || !t.trim()) return;
       ev.preventDefault(); add(t, null, 'pasted cells');
     });
-    if (says[key]) box.appendChild(el('p', 'm2-ov-scope', says[key]));
     if (s.say) box.appendChild(el('p', 'm2-ov-say', s.say));
     if (s.loading) { box.appendChild(el('p', 'm2-ov-note', 'Reading the data kept for this map\u2026')); return; }
     var open = s.adding == null ? !s.files.length : s.adding;
@@ -578,21 +500,17 @@
   function dropArea(s, file) {   // the area to add a file: the upload arrow (the picker), one line, the formats, pasting
     var drop = el('div', 'm2-ov-drop'), x = el('button', 'm2-ov-drop-x', '\u00D7'), pick = el('button', 'm2-ov-pick');
     x.type = 'button'; x.title = 'Close'; x.setAttribute('aria-label', 'Close');
-    x.addEventListener('click', function (ev) { ev.stopPropagation(); s.adding = false; s.pasting = false; again(); });
+    x.addEventListener('click', function (ev) { ev.stopPropagation(); s.adding = false; again(); });
     pick.type = 'button'; pick.innerHTML = UP; pick.title = 'Choose a file'; pick.setAttribute('aria-label', 'Choose a file');
     pick.addEventListener('click', function (ev) { ev.stopPropagation(); file.click(); });
     drop.appendChild(x); drop.appendChild(pick);
-    drop.appendChild(el('span', 'm2-ov-drop-main', 'Drop a file here, or click the arrow to choose one'));
+    drop.appendChild(el('span', 'm2-ov-drop-main', 'Drop a file or click to choose'));
     drop.appendChild(el('span', 'm2-ov-drop-sub', 'Excel, CSV or TSV'));
-    if (s.pasting) {
-      var ta = el('textarea', 'm2-ov-pastebox'); ta.placeholder = 'Paste cells copied from a spreadsheet'; ta.rows = 3;
-      ta.addEventListener('click', function (ev) { ev.stopPropagation(); });
-      drop.appendChild(ta); setTimeout(function () { ta.focus(); }, 0);
-    } else {
-      var p = el('button', 'm2-ov-paste', 'Paste cells instead'); p.type = 'button';
-      p.addEventListener('click', function (ev) { ev.stopPropagation(); s.pasting = true; again(); });
-      drop.appendChild(p);
-    }
+    // pasting is quiet: Cmd+V, or the browser's own Paste on a right-click, the area taking text it never shows
+    drop.contentEditable = 'true'; drop.spellcheck = false;
+    [x, pick].forEach(function (c) { c.contentEditable = 'false'; });
+    drop.addEventListener('beforeinput', function (ev) { ev.preventDefault(); });   // the paste event reads the cells; nothing is ever typed in
+    drop.addEventListener('keydown', function (ev) { if (!(ev.metaKey || ev.ctrlKey) && ev.key.length === 1) ev.preventDefault(); });
     drop.addEventListener('click', function () { file.click(); });
     return drop;
   }
@@ -792,17 +710,14 @@
     '.m2-ov-add:hover, .m2-ov-add:focus-visible { background: rgba(0,0,0,.07); } .m2-ov-add.m2-ov-on { color: #1a73e8; }' +
     '.m2-ov-signs { display: flex; align-items: center; gap: 2px; } .m2-ov-key { width: 24px; height: 24px; }' +
     '.m2-ov-lgt { margin: 6px 0 0; font-size: 11px; opacity: .72; }' +
-    '.m2-ov-drop { position: relative; border: 1px dashed #a6a6a6; border-radius: 6px; padding: 14px 10px 10px; min-height: 100px; text-align: center; cursor: pointer; margin: 2px 0 10px; }' +
+    '.m2-ov-drop { caret-color: transparent; outline: none; position: relative; border: 1px dashed #a6a6a6; border-radius: 6px; padding: 14px 10px 10px; min-height: 100px; text-align: center; cursor: pointer; margin: 2px 0 10px; }' +
     '.m2-ov-drop-x { position: absolute; top: 2px; right: 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; line-height: 1; padding: 2px; cursor: pointer; opacity: .6; } .m2-ov-drop-x:hover { opacity: 1; }' +
     '.m2-ov-pick { display: block; margin: 0 auto 6px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; padding: 8px; }' +
     '.m2-ov-pick:hover, .m2-ov-pick:focus-visible { background: rgba(0,0,0,.07); }' +
     '.m2-ov-drop-main, .m2-ov-drop-sub { display: block; } .m2-ov-drop-sub { font-size: 11px; opacity: .6; margin-top: 3px; }' +
-    '.m2-ov-paste { border: 0; background: none; color: inherit; font: inherit; font-size: 11px; text-decoration: underline; cursor: pointer; padding: 0; margin-top: 6px; opacity: .8; }' +
-    '.m2-ov-pastebox { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; font: inherit; font-size: 11px; resize: vertical; }' +
     '.m2-ov-over .m2-ov-drop, .m2-ov-drop:hover { background: rgba(0,0,0,.03); } .m2-ov-over .m2-ov-drop { border: 1px solid #1a73e8; background: rgba(26,115,232,.06); }' +
     '.m2-ov-h { text-transform: none; }' +
     '.m2-ov-note { margin: 4px 0; }' +
-    '.m2-ov-scope { margin: 0 0 6px; font-size: 12px; opacity: .72; }' +
     '.m2-ov-say { color: #b3261e; margin: 4px 0; }' +
     '.m2-ov-set { margin: 2px -4px; padding: 3px 4px; border-radius: 4px; transition: background .6s; } .m2-ov-lit { background: rgba(26,115,232,.1); }' +
     '.m2-ov-line { display: flex; align-items: flex-start; gap: 6px; } .m2-ov-line label { flex: 1; min-width: 0; display: flex; gap: 6px; cursor: pointer; } .m2-ov-line input { margin: 2px 0 0; flex: none; }' +

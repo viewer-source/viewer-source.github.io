@@ -3015,7 +3015,7 @@ import Places from '../../places.js';
         (back ? '<p>' + back + (back === 1 ? ' map' : ' maps') + ' back on GitHub.</p>' : '') +
         said.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') +
         (failed.length ? '<p>Not on GitHub yet: ' + failed.map(esc).join(', ') + '. Kept in the folder, sent when you connect.</p>' : '') +
-        '<div class="m2-ask-row"><button type="button" class="m2-ask-no">OK</button></div>';
+        '<div class="m2-ask-row"><button type="button" class="m2-ui-ask m2-ask-no">OK</button></div>';
       veil.appendChild(w); document.body.appendChild(veil);
       var ok = w.querySelector('button');
       var close = function () { veil.remove(); window.removeEventListener('keydown', key, true); if (was && was.isConnected && was.focus) was.focus(); };
@@ -3259,7 +3259,7 @@ import Places from '../../places.js';
               '<select id="m2-from-' + i + '">' + o + '</select></p>';
           }).join('') +
           (open.length ? '<p>Files not chosen here go to GitHub as new maps.</p>' : '') +
-          '<div class="m2-ask-row"><button type="button" class="m2-ask-no m2-from-later">Later</button><button type="button" class="m2-ask-yes m2-from-go">Continue</button></div>';
+          '<div class="m2-ask-row"><button type="button" class="m2-ui-ask m2-ask-no m2-from-later">Later</button><button type="button" class="m2-ui-ask m2-ask-yes m2-from-go">Continue</button></div>';
         veil.appendChild(w); document.body.appendChild(veil);
         var sels = Array.prototype.slice.call(w.querySelectorAll('select')), go = w.querySelector('.m2-from-go'), later = w.querySelector('.m2-from-later');
         var keys = [].concat(sels, [later, go]);

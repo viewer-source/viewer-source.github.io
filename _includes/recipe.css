@@ -48,4 +48,10 @@
 .m2-ui-action:hover:not(:disabled) { background: var(--m2-soft); }
 .m2-ui-action:disabled { opacity: .4; cursor: default; }
 
-:is(.m2-ui-sign, .m2-ui-text, .m2-ui-quiet, .m2-ui-close, .m2-ui-map, .m2-ui-action)[hidden] { display: none; }
+/* A question's answers (the windows that ask: OK, Not now, Continue): 14 px, the edge in the text's grey; the light
+   grey square under the pointer and in focus. */
+.m2-ui-ask { margin: 0; padding: 5px 14px; font: inherit; font-size: var(--m2-type-big); line-height: 20px; background: var(--m2-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius); color: var(--m2-button); cursor: pointer; }
+.m2-ui-ask:hover:not(:disabled), .m2-ui-ask:focus-visible { background: var(--m2-soft); }
+.m2-ui-ask:disabled { opacity: .5; cursor: default; }
+
+:is(.m2-ui-sign, .m2-ui-text, .m2-ui-quiet, .m2-ui-close, .m2-ui-map, .m2-ui-action, .m2-ui-ask)[hidden] { display: none; }

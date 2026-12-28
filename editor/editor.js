@@ -12908,8 +12908,8 @@
       w.innerHTML = (o.title ? '<h3 id="' + h + '">' + esc(o.title) + "</h3>" : "") + String(o.text || "").split(/\n\s*\n/).map(function(p) {
         return "<p>" + esc(p.trim()).replace(/\n/g, "<br>") + "</p>";
       }).join("") + '<div class="m2-ask-row">' + (o.extra || []).map(function(x, i) {
-        return '<button type="button" class="m2-say-x" data-x="' + i + '">' + esc(x.word) + "</button>";
-      }).join("") + (o.no ? '<button type="button" class="m2-say-no">' + esc(o.no) + "</button>" : "") + '<button type="button" class="m2-say-yes">' + esc(o.yes || "OK") + "</button></div>";
+        return '<button type="button" class="m2-ui-ask m2-say-x" data-x="' + i + '">' + esc(x.word) + "</button>";
+      }).join("") + (o.no ? '<button type="button" class="m2-ui-ask m2-say-no">' + esc(o.no) + "</button>" : "") + '<button type="button" class="m2-ui-ask m2-say-yes">' + esc(o.yes || "OK") + "</button></div>";
       if (o.free) {
         veil.classList.add("m2-say-free");
         w.setAttribute("aria-modal", "false");
@@ -18227,7 +18227,7 @@
     w.setAttribute("aria-labelledby", "m2-back-h");
     w.innerHTML = '<h3 id="m2-back-h">Connected to GitHub again</h3>' + (back2 ? "<p>" + back2 + (back2 === 1 ? " map" : " maps") + " back on GitHub.</p>" : "") + said.map(function(l) {
       return "<p>" + esc2(l) + "</p>";
-    }).join("") + (failed.length ? "<p>Not on GitHub yet: " + failed.map(esc2).join(", ") + ". Kept in the folder, sent when you connect.</p>" : "") + '<div class="m2-ask-row"><button type="button" class="m2-ask-no">OK</button></div>';
+    }).join("") + (failed.length ? "<p>Not on GitHub yet: " + failed.map(esc2).join(", ") + ". Kept in the folder, sent when you connect.</p>" : "") + '<div class="m2-ask-row"><button type="button" class="m2-ui-ask m2-ask-no">OK</button></div>';
     veil.appendChild(w);
     document.body.appendChild(veil);
     var ok = w.querySelector("button");
@@ -18661,7 +18661,7 @@
           return '<option value="' + esc2(k) + '">Update it from ' + esc2(f.files[k].name) + "</option>";
         }).join("") + '<option value="keep">Keep it on GitHub as it is</option><option value="bin">Move it to Deleted on GitHub</option>';
         return '<p class="m2-from-row"><label for="m2-from-' + i + '">' + (x.c.length ? "This looks like <b>" + esc2(x.e.name || x.e.title) + "</b> on GitHub (was " + esc2(x.e.file) + ")" : "<b>" + esc2(x.e.name || x.e.title) + "</b> (was " + esc2(x.e.file) + ") is not in the folder") + '</label><br><select id="m2-from-' + i + '">' + o + "</select></p>";
-      }).join("") + (open.length ? "<p>Files not chosen here go to GitHub as new maps.</p>" : "") + '<div class="m2-ask-row"><button type="button" class="m2-ask-no m2-from-later">Later</button><button type="button" class="m2-ask-yes m2-from-go">Continue</button></div>';
+      }).join("") + (open.length ? "<p>Files not chosen here go to GitHub as new maps.</p>" : "") + '<div class="m2-ask-row"><button type="button" class="m2-ui-ask m2-ask-no m2-from-later">Later</button><button type="button" class="m2-ui-ask m2-ask-yes m2-from-go">Continue</button></div>';
       veil.appendChild(w);
       document.body.appendChild(veil);
       var sels = Array.prototype.slice.call(w.querySelectorAll("select")), go = w.querySelector(".m2-from-go"), later = w.querySelector(".m2-from-later");
@@ -32984,7 +32984,7 @@
     var now = (from === "gh" ? "GitHub" + (repo() ? " (" + esc2(repo()) + ")" : "") : from === "folder" ? "Folder (" + esc2(V.folderName()) + ")" : "This browser") + '<button type="button" class="m2-ask-i m2-ask-nowi m2-itip" aria-label="About where maps are saved now" data-info="' + esc2(about[from]) + '" aria-expanded="false">' + info + "</button>";
     var cards = first ? canFolder ? cFolder + cGh + cBrowser : cBrowser + cGh + cFolder : from === "gh" ? (canFolder && !n ? "" : cFolder) + cBrowser : from === "folder" ? cGh + cBrowser : cFolder + cGh;
     var head = first ? "Where should your maps be saved?" : "Switch where maps are saved", nowP = first ? "" : '<p class="m2-ask-now">Now: ' + now + "</p>";
-    w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + "</h3>" + nowP + cards + '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-tok" hidden><h3 id="m2-ask-th">Work on GitHub</h3><p class="m2-ask-how">' + tokHow() + '</p><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><p class="m2-ask-how m2-tok-classic" hidden>' + tokClassic() + '</p><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Back</button></div><div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div><div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder. GitHub is unchanged.</p><button type="button" class="m2-ask-ok">OK</button></div>';
+    w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + "</h3>" + nowP + cards + '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-tok" hidden><h3 id="m2-ask-th">Work on GitHub</h3><p class="m2-ask-how">' + tokHow() + '</p><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><p class="m2-ask-how m2-tok-classic" hidden>' + tokClassic() + '</p><button type="button" class="m2-ui-ask m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Back</button></div><div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div><div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder. GitHub is unchanged.</p><button type="button" class="m2-ui-ask m2-ask-ok">OK</button></div>';
     veil.appendChild(w);
     document.body.appendChild(veil);
     var busy2 = false, cardOpen = false;
@@ -33169,7 +33169,7 @@
   function gridPut(g) {
     Object.assign(gridSet, { shown: g.shown, snap: g.snap, step: g.step });
     gridKeep();
-    inGrid.value = String(gridSet.step);
+    gsOpts();
     gridButtons();
     paint();
   }
@@ -33192,77 +33192,35 @@
     gridDid(was);
   }
   var inGrid;
-  var gsMenu;
+  function gsOpts() {
+    var GS_STEPS = [4, 5, 8, 10, 16, 20, 32, 64], v = gridSet.step, l = GS_STEPS.indexOf(v) < 0 ? GS_STEPS.concat([v]).sort(function(a, b) {
+      return a - b;
+    }) : GS_STEPS;
+    inGrid.innerHTML = l.map(function(x) {
+      return '<option value="' + x + '">' + x + "</option>";
+    }).join("");
+    inGrid.value = String(v);
+  }
   function __run254() {
     box2.querySelector("#m2-ed-grid").addEventListener("click", gridShow);
     box2.querySelector("#m2-ed-snap").addEventListener("click", gridSnap);
     inGrid = box2.querySelector("#m2-ed-gsize");
-    inGrid.value = String(gridSet.step);
+    gsOpts();
     inGrid.addEventListener("change", function() {
       var was = Object.assign({}, gridSet);
       gridSet.step = stepOk(parseFloat(inGrid.value));
       gridKeep();
-      inGrid.value = String(gridSet.step);
+      gsOpts();
       paint();
       gridDid(was);
     });
     inGrid.addEventListener("keydown", function(e) {
       e.stopPropagation();
-      if (e.key === "Enter" || e.key === "Escape") {
-        if (e.key === "Escape") inGrid.value = String(gridSet.step);
-        inGrid.blur();
-      }
     });
-    gsMenu = null;
-  }
-  function gsClose() {
-    if (gsMenu) {
-      gsMenu.remove();
-      gsMenu = null;
-    }
   }
   var kwBox;
   var kwBy;
   function __run264() {
-    box2.querySelector("#m2-ed-gsdrop").addEventListener("click", function(e) {
-      e.stopPropagation();
-      if (gsMenu) {
-        gsClose();
-        return;
-      }
-      var r = inGrid.parentNode.getBoundingClientRect();
-      gsMenu = document.createElement("div");
-      gsMenu.className = "m2-cx m2-gs-menu";
-      gsMenu.setAttribute("role", "menu");
-      [4, 8, 16, 32, 64].forEach(function(v) {
-        var b = document.createElement("button");
-        b.type = "button";
-        b.textContent = String(v);
-        b.setAttribute("role", "menuitemradio");
-        b.setAttribute("aria-checked", String(v === gridSet.step));
-        b.addEventListener("click", function(ev) {
-          ev.stopPropagation();
-          gsClose();
-          inGrid.value = String(v);
-          inGrid.dispatchEvent(new Event("change"));
-        });
-        gsMenu.appendChild(b);
-      });
-      document.body.appendChild(gsMenu);
-      var k = gsMenu.getBoundingClientRect().width / gsMenu.offsetWidth || 1;
-      gsMenu.style.left = r.left / k + "px";
-      gsMenu.style.top = (r.bottom + 2) / k + "px";
-    });
-    document.addEventListener("pointerdown", function(e) {
-      if (gsMenu && !gsMenu.contains(e.target) && !e.target.closest("#m2-ed-gsdrop")) gsClose();
-    }, true);
-    document.addEventListener("keydown", function(e) {
-      if (gsMenu && e.key === "Escape") {
-        e.preventDefault();
-        gsClose();
-      }
-    }, true);
-    window.addEventListener("resize", gsClose);
     gridButtons();
     kwBox = null, kwBy = null;
   }

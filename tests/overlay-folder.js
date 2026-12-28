@@ -54,7 +54,7 @@ function viewerHunks() {
     await settle(page, 600);
     return page.evaluate(function () {
       var s = document.querySelector('#m2-info .m2-ov-scope');
-      return { say: s ? s.textContent : '', files: Array.prototype.map.call(document.querySelectorAll('#m2-info .m2-ov-set'), function (x) { return x.dataset.file; }).filter(function (v, i, a) { return a.indexOf(v) === i; }) };
+      return { say: s ? s.textContent : '', head: (document.querySelector('#m2-info .m2-ov-head') || {}).previousElementSibling ? document.querySelector('#m2-info .m2-ov-head').previousElementSibling.className : '', files: Array.prototype.map.call(document.querySelectorAll('#m2-info .m2-ov-set'), function (x) { return x.dataset.file; }).filter(function (v, i, a) { return a.indexOf(v) === i; }) };
     });
   };
   var rm = async function () {   // the first file's Remove, in its line's details
@@ -66,7 +66,7 @@ function viewerHunks() {
   console.log('-- a file added on a map of Tests');
   await open('test-enos-celldesigner', true);
   var p = await panel();
-  ok('the panel names the folder the files serve (' + p.say + ')', p.say === 'For every map in Tests');
+  ok('no line under Overlays naming a folder (' + p.say + ')', p.say === '');
   await page.setInputFiles('#m2-info .m2-ov-file', csv);
   await page.waitForSelector('#m2-info .m2-ov-set', { timeout: 30000 });
   await settle(page, 1500);
@@ -79,7 +79,7 @@ function viewerHunks() {
   await open('glycolysis');
   p = await panel();
   ok('a map of CellDesigner samples: no file listed (' + p.files.join(',') + ')', p.files.length === 0);
-  ok('a map of CellDesigner samples: its line (' + p.say + ')', p.say === 'For every map in CellDesigner samples');
+  ok('a map of CellDesigner samples: no line naming its folder (' + p.say + ')', p.say === '');
   ok('a map of CellDesigner samples: not drawn with it', !(await drawn()));
   await open('test-enos-sbgn');
   ok('back on Tests (the SBGN-ML map): drawn with it', await drawn());
@@ -96,7 +96,7 @@ function viewerHunks() {
   console.log('-- keys');
   var keys = await page.evaluate(function () { var k = window.ViewerOverlay.keyOf; return [k('Tests/Sub/Deeper', 'a1b2c3d4'), k('Tests', 'x'), k('', 'a1b2c3d4'), k(null, 'z')]; });
   ok('a subfolder\'s map keeps its top folder\'s files', keys[0].key === keys[1].key && keys[0].key === 'folder:Tests');
-  ok('a map in no folder has its own (' + keys[2].key + ', ' + keys[2].say + ')', keys[2].key === 'map:a1b2c3d4' && keys[2].say === 'For this map only' && keys[3].key === 'map:z');
+  ok('a map in no folder has its own (' + keys[2].key + ')', keys[2].key === 'map:a1b2c3d4' && keys[3].key === 'map:z');
   await rm(); await settle(page, 1200);
   ok('removed: nothing kept', await page.evaluate(function () { return !localStorage.getItem('atlas-overlays:' + location.pathname); }));
   console.log('-- the one set kept before (all)');

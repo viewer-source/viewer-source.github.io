@@ -30,8 +30,8 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   // viewer folder, the working tree's changes to atlas-app.html put into the live page (as tests/add-files.js), so the
   // quick check tests the page it would release
   if (local && !process.env.PAGE) {
-    var here = path.resolve(local), d = require('child_process').execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
-    var hunks = d.split(/\n(?=@@ )/).slice(1).map(function (h) { var o = [], n = []; h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); }); return [o.join('\n'), n.join('\n')]; });
+    var here = path.resolve(local);
+    var hunks = require('./lib/page-hunks.js')(here, process.env.REV || 'HEAD');   // each cut to its changed part: a long line holds Liquid the live page no longer has
     if (hunks.length) await ctx.route(function (u) { return u.origin + u.pathname === base.split('#')[0].replace(/\/$/, '') + '/'; }, async function (r) {
       var res = await r.fetch(), t = await res.text(), miss = 0;
       hunks.forEach(function (h) { if (t.indexOf(h[0]) < 0) miss++; else t = t.replace(h[0], function () { return h[1]; }); });

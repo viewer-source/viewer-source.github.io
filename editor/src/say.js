@@ -17,9 +17,9 @@ function win(o) {
     if (o.title) w.setAttribute('aria-labelledby', h);
     w.innerHTML = (o.title ? '<h3 id="' + h + '">' + esc(o.title) + '</h3>' : '') +
       String(o.text || '').split(/\n\s*\n/).map(function (p) { return '<p>' + esc(p.trim()).replace(/\n/g, '<br>') + '</p>'; }).join('') +
-      '<div class="m2-ask-row">' + (o.extra || []).map(function (x, i) { return '<button type="button" class="m2-say-x" data-x="' + i + '">' + esc(x.word) + '</button>'; }).join('') +
-      (o.no ? '<button type="button" class="m2-say-no">' + esc(o.no) + '</button>' : '') +
-      '<button type="button" class="m2-say-yes">' + esc(o.yes || 'OK') + '</button></div>';
+      '<div class="m2-ask-row">' + (o.extra || []).map(function (x, i) { return '<button type="button" class="m2-ui-ask m2-say-x" data-x="' + i + '">' + esc(x.word) + '</button>'; }).join('') +
+      (o.no ? '<button type="button" class="m2-ui-ask m2-say-no">' + esc(o.no) + '</button>' : '') +
+      '<button type="button" class="m2-ui-ask m2-say-yes">' + esc(o.yes || 'OK') + '</button></div>';
     if (o.free) { veil.classList.add('m2-say-free'); w.setAttribute('aria-modal', 'false'); }
     veil.appendChild(w); document.body.appendChild(veil);
     var bs = [].slice.call(w.querySelectorAll('button')), yes = bs[bs.length - 1];
