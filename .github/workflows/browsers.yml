@@ -21,6 +21,7 @@ jobs:
       - uses: actions/checkout@v4   # the maps the save-path test reads, from the site's data repository (as the build)
         with:
           repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
+          ref: main   # named, so checkout asks GitHub's API nothing (its default branch is a REST call on the token's hourly allowance)
           token: ${{ secrets.DATA_TOKEN }}
           path: .data
       - uses: actions/setup-node@v4

@@ -49,6 +49,7 @@ jobs:
       - uses: actions/checkout@v4   # the demo and test maps, from the site's data repository (as the build)
         with:
           repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
+          ref: main   # named, so checkout asks GitHub's API nothing (its default branch is a REST call on the token's hourly allowance)
           token: ${{ secrets.DATA_TOKEN }}
           path: .data
       - run: for d in maps test-maps cache parked; do [ -d .data/$d ] && cp -r .data/$d .; done; rm -rf .data
@@ -109,6 +110,7 @@ jobs:
       - uses: actions/checkout@v4   # the test set's map the test opens (colour-glycolysis-sbgn, kept for tests)
         with:
           repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
+          ref: main   # named, so checkout asks GitHub's API nothing (its default branch is a REST call on the token's hourly allowance)
           token: ${{ secrets.DATA_TOKEN }}
           path: .data
       - uses: actions/setup-node@v4
@@ -132,6 +134,7 @@ jobs:
       - uses: actions/checkout@v4   # the test set's maps the tests add by Add map from file, from the site's data repository
         with:
           repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
+          ref: main   # named, so checkout asks GitHub's API nothing (its default branch is a REST call on the token's hourly allowance)
           token: ${{ secrets.DATA_TOKEN }}
           path: .data
       - uses: actions/setup-node@v4
@@ -164,6 +167,7 @@ jobs:
         uses: actions/checkout@v4   # the test files' folder alone
         with:
           repository: ${{ env.TEST_FILES }}
+          ref: main   # named, so checkout asks GitHub's API nothing (its default branch is a REST call on the token's hourly allowance)
           token: ${{ secrets.TEST_FILES_TOKEN }}
           path: .test-files
           sparse-checkout: test-files
@@ -172,6 +176,7 @@ jobs:
         uses: actions/checkout@v4   # the large maps kept in the site's data repository (catalogue.tsv, kind large)
         with:
           repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
+          ref: main   # named, so checkout asks GitHub's API nothing (its default branch is a REST call on the token's hourly allowance)
           token: ${{ secrets.DATA_TOKEN }}
           path: .data
           sparse-checkout: test-maps
@@ -202,6 +207,7 @@ jobs:
       - uses: actions/checkout@v4   # the test set's maps, as the browser parts
         with:
           repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
+          ref: main   # named, so checkout asks GitHub's API nothing (its default branch is a REST call on the token's hourly allowance)
           token: ${{ secrets.DATA_TOKEN }}
           path: .data
       - uses: actions/setup-node@v4

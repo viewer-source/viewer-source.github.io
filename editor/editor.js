@@ -29498,7 +29498,15 @@
     opt.cache = "no-store";
     var w = ghWait();
     if (w) return Promise.resolve(ghLimited(w));
+    var tags = gh.tags || (gh.tags = {}), key = !opt.method || opt.method === "GET" ? full2 + " " + opt.headers.Accept : null, had = key && !/\/git\/blobs\//.test(full2) ? tags[key] : null;
+    if (had) opt.headers = Object.assign({}, opt.headers, { "If-None-Match": had.etag });
     return fetch("https://api.github.com/repos/" + full2, opt).then(function(r) {
+      if (r.status === 304 && had) return new Response(had.body, { status: 200, headers: { "Content-Type": had.type, ETag: had.etag } });
+      var tag = r.ok && key && !/\/git\/blobs\//.test(full2) ? r.headers.get("etag") : null;
+      if (tag && !(+r.headers.get("content-length") > 1e6)) r.clone().text().then(function(b) {
+        if (b.length <= 1e6) tags[key] = { etag: tag, body: b, type: r.headers.get("content-type") || "application/json" };
+      }, function() {
+      });
       if (r.status !== 403 && r.status !== 429) return r;
       var spent = r.headers.get("x-ratelimit-remaining") === "0", after2 = parseInt(r.headers.get("retry-after"), 10), reset2 = parseInt(r.headers.get("x-ratelimit-reset"), 10);
       if (!spent && !(after2 > 0)) return r;

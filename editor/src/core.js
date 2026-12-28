@@ -206,7 +206,15 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       opt.cache = 'no-store';
       var w = ghWait();
       if (w) return Promise.resolve(ghLimited(w));
+      // a read asked again (a listing, a file by its path) asks "changed since?" with the ETag of its last answer: a 304
+      // is not counted against the allowance and is answered here with the text kept from that answer (this page only;
+      // a blob by its sha never changes, so it is not kept)
+      var tags = gh.tags || (gh.tags = {}), key = !opt.method || opt.method === 'GET' ? full + ' ' + opt.headers.Accept : null, had = key && !/\/git\/blobs\//.test(full) ? tags[key] : null;
+      if (had) opt.headers = Object.assign({}, opt.headers, { 'If-None-Match': had.etag });
       return fetch('https://api.github.com/repos/' + full, opt).then(function (r) {
+        if (r.status === 304 && had) return new Response(had.body, { status: 200, headers: { 'Content-Type': had.type, ETag: had.etag } });
+        var tag = r.ok && key && !/\/git\/blobs\//.test(full) ? r.headers.get('etag') : null;
+        if (tag && !(+r.headers.get('content-length') > 1e6)) r.clone().text().then(function (b) { if (b.length <= 1e6) tags[key] = { etag: tag, body: b, type: r.headers.get('content-type') || 'application/json' }; }, function () {});
         if (r.status !== 403 && r.status !== 429) return r;
         var spent = r.headers.get('x-ratelimit-remaining') === '0', after = parseInt(r.headers.get('retry-after'), 10), reset = parseInt(r.headers.get('x-ratelimit-reset'), 10);
         if (!spent && !(after > 0)) return r;   // a refusal of its own (a token without the right), as GitHub gave it

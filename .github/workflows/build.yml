@@ -49,6 +49,7 @@ jobs:
         if: steps.data.outputs.read
         with:
           repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
+          ref: main   # named, so checkout asks GitHub's API nothing (its default branch is a REST call on the token's hourly allowance)
           token: ${{ secrets.DATA_TOKEN }}
           path: .data
       # only the data's folders, never a file of the code; test-maps/ is published as it is (the demo's external
@@ -129,6 +130,7 @@ jobs:
         if: steps.branch.outputs.go
         with:
           repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
+          ref: main   # named, so checkout asks GitHub's API nothing (its default branch is a REST call on the token's hourly allowance)
           token: ${{ secrets.DATA_TOKEN }}
           path: .data
       - uses: actions/setup-node@v4

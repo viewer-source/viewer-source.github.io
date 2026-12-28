@@ -1,7 +1,8 @@
 // GitHub's hourly allowance spent (a 403 with x-ratelimit-remaining 0): the owner's maps under the GitHub tab stay in the
 // list as last read (never an empty list, as when the answer was taken for a token refused), the time GitHub gives
 // (x-ratelimit-reset) is kept in this browser (atlas-gh-wait) and nothing more is asked of GitHub before it; once that
-// time has passed, GitHub is read again. GitHub played by tests/lib/gh-mock.js.
+// time has passed, GitHub is read again. A read asked again sends If-None-Match with the ETag of its last answer and a
+// 304 (not counted by GitHub) gives the same list. GitHub played by tests/lib/gh-mock.js.
 //   node tests/rate-limit.js [base address] [viewer folder: its editor served in place of the site's]
 var settle = require('./lib/settle.js');
 var mapAddr = require('./lib/map-id.js');
@@ -18,9 +19,16 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   S.files['maps/rate-own.graphml'] = await (await ctx.request.get(new URL(e.downloads[0].url, base).href)).text();
   S.files['maps/rate-own.md'] = '---\ntitle: "Rate own map"\n---\n';
   S.listing = ['maps/rate-own.graphml', 'maps/rate-own.md'];
-  var limited = false, asked = 0, reset = 0;
+  var limited = false, asked = 0, reset = 0, tags = false, n304 = 0;
   await page.route('https://api.github.com/**', function (route) {   // after gh-mock's, so asked first
     asked++;
+    var rq = route.request(), u = new URL(rq.url());
+    if (!limited && tags && /\/contents\/maps$/.test(u.pathname) && rq.method() === 'GET') {   // the listing with an ETag, 304 when asked with it
+      var body = JSON.stringify(S.listing.map(function (k) { return { type: 'file', name: k.slice(5), path: k, sha: S.gitSha(S.files[k]) }; })), etag = '"' + S.gitSha(body) + '"';
+      var H = { etag: etag, 'access-control-expose-headers': 'etag' };
+      if (rq.headers()['if-none-match'] === etag) { n304++; return route.fulfill({ status: 304, headers: H }); }
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: H, body: body });
+    }
     if (!limited) return route.fallback();
     route.fulfill({ status: 403, contentType: 'application/json', headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.floor(reset / 1000)), 'access-control-expose-headers': 'x-ratelimit-remaining, x-ratelimit-reset' }, body: '{"message":"API rate limit exceeded"}' });
   });
@@ -44,6 +52,10 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   var a1 = asked;
   await load();
   ok('6. once the time has passed, GitHub read again', asked > a1 && (await own()) === 1, (asked - a1) + ' asked');
+  tags = true;
+  await load();
+  await settle(page, 2000);
+  ok('7. the listing asked again within the page: "changed since?", answered 304, the owner\'s map still listed', n304 > 0 && (await own()) === 1, n304 + ' answered 304');
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');
