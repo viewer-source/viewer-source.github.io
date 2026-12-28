@@ -367,9 +367,9 @@ page, so its styles keep the base they were made on).
   .m2-nav > :is(#m2-setwin, #m2-editwin) { padding-right: 10px; }   /* Settings and the Edit window on the left end 10 px before the scrollbar, as the Edit window on the right (#m2-epanel-in), not against it */
   /* Edit panel on the right (Settings, the Annotations row, which places both): the Edit window in a column of its own after the map, so the list stays
      on the left while editing; the column takes the annotations' place (no annotations open while editing). Its
-     separator on its left edge sets its width (--m2-edit-w), kept in the browser */
-  #m2-epanel { display: none; grid-column: 3; grid-row: 1; position: relative; min-width: 0; box-sizing: border-box; width: var(--m2-edit-w, 258px); }
-  .m2.m2-edit-right.m2-win-edit:not(.m2-edit-off) { grid-template-columns: var(--m2-list-w, 244px) minmax(600px, 1fr) var(--m2-edit-w, 258px); }
+     separator on its left edge sets its width (--m2-info-w), kept in the browser */
+  #m2-epanel { display: none; grid-column: 3; grid-row: 1; position: relative; min-width: 0; box-sizing: border-box; width: var(--m2-info-w, 258px); }
+  .m2.m2-edit-right.m2-win-edit:not(.m2-edit-off) { grid-template-columns: var(--m2-list-w, 244px) minmax(600px, 1fr) var(--m2-info-w, 258px); }
   .m2-edit-right.m2-win-edit:not(.m2-edit-off) #m2-epanel { display: block; }
   .m2-edit-right.m2-win-edit:not(.m2-edit-off) > .m2-info:not(.m2-over), .m2-edit-right.m2-win-edit:not(.m2-edit-off) #m2-split-r { display: none !important; }
   #m2-epanel #m2-editwin { display: block; max-height: none; overflow: visible; }   /* on the right the panel scrolls, sized to the map window's foot (listHeight); the cap above is the left place's */
@@ -2111,7 +2111,7 @@ page, so its styles keep the base they were made on).
   function eSide() { try { return localStorage.getItem('atlas-info-side') === 'left' ? 'left' : 'right'; } catch (e) { return 'right'; } }
   function eRight() {   // and room for the list, the map's least 600 px and the panel, else Left (no page wider than the window)
     if (eSide() !== 'right' || !setting('icons') || !setting('edit') || !window.matchMedia('(min-width: 941px)').matches) return false;
-    var g = document.querySelector('.m2'), ew = parseFloat(g && g.style.getPropertyValue('--m2-edit-w')) || 258, lw = typeof listW === 'number' ? listW : 244;
+    var g = document.querySelector('.m2'), ew = parseFloat(g && g.style.getPropertyValue('--m2-info-w')) || 258, lw = typeof listW === 'number' ? listW : 244;
     var k = typeof view !== 'undefined' && view ? pz() : 1;
     return document.documentElement.clientWidth >= (lw + 600 + ew + 32) * k;
   }
@@ -3781,7 +3781,7 @@ page, so its styles keep the base they were made on).
     }
     if (info.parentNode !== grid) return 0;   // annotations in the list's panel
     if (eRight() && eRight.open) return 0;   // editing on the right: its column is open
-    var w = Math.max(iw, eRight() ? parseFloat(grid.style.getPropertyValue('--m2-edit-w')) || 258 : 0);
+    var w = Math.max(iw, eRight() ? parseFloat(grid.style.getPropertyValue('--m2-info-w')) || 258 : 0);
     var col = parseFloat((gs.gridTemplateColumns || '').split(' ')[2]) || 0;
     return Math.max(0, Math.min(cap, w - col));
   }
@@ -3914,6 +3914,7 @@ page, so its styles keep the base they were made on).
     if (pc && nm) pc.textContent = nm + (nm === 1 ? ' map' : ' maps');
     var t = document.getElementById('m2-wintitle'); if (t) t.textContent = WIN_NAMES[w];
     document.querySelectorAll('#m2-rail .m2-ri').forEach(function (b) { b.classList.toggle('m2-open', on && ((open && b.dataset.win === w) || (right && edOn && b.dataset.win === 'edit'))); });
+    plugMark();   // the Overlays button pressed only while its panel is in view
   }
   document.querySelectorAll('#m2-rail .m2-ri').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -3949,16 +3950,19 @@ page, so its styles keep the base they were made on).
     });
   }
   document.getElementById('m2-winclose').addEventListener('click', function () { setListWidth(0, true); window.dispatchEvent(new Event('resize')); });
-  // the Edit panel's separator on the right: dragged sideways, the panel's width (200 to 480 px); a double click gives the
-  // usual 258 px (232 as seen at the page zoom 0.9, as Fresh; the list 244, 220 as seen); kept in this browser
+  // the Edit panel's separator on the right: dragged sideways, the width of the one panel on the right (200 to 480 px),
+  // the Edit window's and the annotations' and plugins' alike (--m2-info-w, set by the panel's own separator below,
+  // rightW), so a switch between them never changes the width; a double click gives the usual 258 px (232 as seen at
+  // the page zoom 0.9, as Fresh; the list 244, 220 as seen); kept in this browser under the panel's key. The Edit
+  // window's own key of before (atlas-edit-width:) is read once: the wider of the two widths kept, then dropped
   (function () {
     var rs = document.getElementById('m2-split-e'), panel = document.getElementById('m2-epanel'), key = 'atlas-edit-width:' + location.pathname, drag = null;
-    function setW(w, save) {
-      w = w === null ? null : Math.max(200, Math.min(480, Math.round(w)));
-      if (w === null || w === 258) grid.style.removeProperty('--m2-edit-w'); else grid.style.setProperty('--m2-edit-w', w + 'px');
-      if (save) { try { if (w === null || w === 258) localStorage.removeItem(key); else localStorage.setItem(key, w); } catch (e) {} }
-    }
-    try { var saved = parseFloat(localStorage.getItem(key)); if (saved > 0) setW(saved, false); } catch (e) {}
+    function setW(w, save) { if (rightW) rightW(w === null ? null : Math.max(200, Math.min(480, Math.round(w))), save); }
+    try {
+      var old = parseFloat(localStorage.getItem(key)), ik = 'atlas-info-width:' + location.pathname, iv = localStorage.getItem(ik);
+      if (old > 0) { iv = iv === null ? 258 : parseFloat(iv); if (!(iv >= 60) || old > iv) localStorage.setItem(ik, Math.round(old)); }
+      localStorage.removeItem(key);
+    } catch (e) {}
     rs.addEventListener('pointerdown', function (e) {
       if (e.button !== 0) return;
       e.preventDefault(); rs.setPointerCapture(e.pointerId);
@@ -4068,6 +4072,7 @@ page, so its styles keep the base they were made on).
   // set by the separator beside the panel: brings a panel the reader dragged out of sight back, so a click on an
   // item of the map shows its annotation even then
   var reopenInfo = function () {};
+  var rightW = null;   // sets the one width of the panel on the right (its separator, further down), for the Edit panel's separator
   var KIND = { Macromolecule: 'Protein', SimpleChemical: 'Simple molecule', NucleicAcidFeature: 'Gene', Complex: 'Complex',
     Process: 'Process', OmittedProcess: 'Omitted process', UncertainProcess: 'Uncertain process', Association: 'Association', Dissociation: 'Dissociation' };
   var LINK = {
@@ -4125,7 +4130,8 @@ page, so its styles keep the base they were made on).
   window.addEventListener('resize', function () { if (document.querySelector('.m2').classList.contains('m2-info-float') !== setting('info-float')) placeInfo(); });
   // the separator between the map and the panel beside it: in the gap between them (centred on the line where they
   // touch), from the panel's top to the bottom of the download row; dragged sideways it sets the panel's width
-  // (--m2-info-w, 160 to 600 px), a double click gives the usual width; kept in this browser
+  // (--m2-info-w, 200 to 480 px, the Edit panel's width too: one panel on the right), a double click gives the usual
+  // width; kept in this browser
   (function () {
     var rs = document.createElement('div'), key = 'atlas-info-width:' + location.pathname, drag = null;
     rs.id = 'm2-split-r'; rs.title = 'Drag to change the width of the panel; double-click for the usual width';
@@ -4139,7 +4145,7 @@ page, so its styles keep the base they were made on).
       if (!shut) {
         lastW = w;
         if (w === null) grid.style.removeProperty('--m2-info-w');
-        else grid.style.setProperty('--m2-info-w', Math.max(160, Math.min(600, Math.round(w))) + 'px');
+        else grid.style.setProperty('--m2-info-w', Math.max(200, Math.min(480, Math.round(w))) + 'px');
       }
       if (save) { try { if (w === null) localStorage.removeItem(key); else localStorage.setItem(key, shut ? 0 : Math.round(w)); } catch (e) {} }
       place();
@@ -4166,6 +4172,7 @@ page, so its styles keep the base they were made on).
     }
     try { var saved = localStorage.getItem(key); if (saved !== null && parseFloat(saved) >= 0) setW(parseFloat(saved), false); } catch (e) {}
     reopenInfo = function () { if (shut && info.childNodes.length) setW(lastW, true); };
+    rightW = function (w, save) { setW(w, save); window.dispatchEvent(new Event('resize')); };   // the Edit panel's separator
     rs.addEventListener('pointerdown', function (e) {
       if (e.button !== 0) return;
       e.preventDefault(); rs.setPointerCapture(e.pointerId);
@@ -4391,7 +4398,7 @@ page, so its styles keep the base they were made on).
       return [lf / k, top / k, wf / k, h / k];
     }
     if (eRight()) {   // the same width with the Edit panel open or shut: the map's right side as it is with the panel's column open
-      var gs = getComputedStyle(grid), ew = parseFloat(grid.style.getPropertyValue('--m2-edit-w')) || 258;
+      var gs = getComputedStyle(grid), ew = parseFloat(grid.style.getPropertyValue('--m2-info-w')) || 258;
       right = Math.min(right, grid.getBoundingClientRect().right - (ew + (parseFloat(gs.columnGap) || 0)) * k);
     }
     var mw = right - r.left;
@@ -4481,7 +4488,7 @@ page, so its styles keep the base they were made on).
   function renderInfo() {
     // --m2-info-float read again here: a style's file can arrive after the panel was first placed (the styles page)
     if (wide.matches && !isFull() && (infoTab() ? info.parentNode !== document.querySelector('.m2-nav') : setting('info-float') !== info.classList.contains('m2-over'))) { placeInfo(); return; }
-    info.innerHTML = ''; plugMark(false); info.classList.remove('m2-plug');
+    info.innerHTML = ''; plugMark(false); info.classList.remove('m2-plug'); ovlKeep();
     if (sel !== infoSel) { infoSel = sel; if (sel) infoOn = 'ann'; }   // a click on the map: its annotation
     if (!plugShown && (!nodes || !sel)) return;
     var plug = infoOn !== 'ann' ? infoHead(infoOn) : (!sel || !nodes) ? infoHead(plugShown) : null;   // a plugin's heading shown, else the item's annotation
@@ -4679,8 +4686,15 @@ page, so its styles keep the base they were made on).
   // click on the map shows the item's record, the rail's Overlays button (data-win plug) the plugin's part, which stays shown with no item
   // chosen once opened (plugShown).
   var infoOn = 'ann', infoSel = null, plugShown = null, ovlWait = null, HEADS = [], plugLast = null;
-  // the rail's Overlays button (data-win plug, the one plugin with a panel): opens the panel on the plugin heading shown last (the first plugin's before any), a second click closes it
-  function plugMark(on) { document.querySelectorAll('#m2-rail .m2-ri[data-win="plug"]').forEach(function (b) { b.classList.toggle('m2-plug-on', on); b.setAttribute('aria-pressed', String(on)); }); }
+  // the rail's Overlays button (data-win plug, the one plugin with a panel): opens the panel on the plugin heading shown
+  // last (the first plugin's before any); pressed while that panel shows, it stays (a press shows
+  // a panel, it never takes one away), its cross closes it. Pressed looks only while its
+  // panel is in view: the Edit window on the right covers it (plugMark() with no argument, from railMark)
+  function plugMark(on) {
+    if (on !== undefined) plugMark.on = on;
+    var v = !!plugMark.on && !(eRight() && eRight.open);
+    document.querySelectorAll('#m2-rail .m2-ri[data-win="plug"]').forEach(function (b) { b.classList.toggle('m2-plug-on', v); b.setAttribute('aria-pressed', String(v)); });
+  }
   function plugWin() {
     if (grid.classList.contains('m2-editing')) {   // while editing: view mode first (the plugins' panel draws in view mode), then the panel
       if (eRight() && eRight.open) eRight.open = false; else win = 'list';
@@ -4690,7 +4704,7 @@ page, so its styles keep the base they were made on).
       return;
     }
     var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
-    if (b && b.classList.contains('m2-plug-on') && info.childNodes.length) { closeInfo(); return; }
+    if (b && b.classList.contains('m2-plug-on') && info.childNodes.length) return;   // its panel shows: it stays
     var h = infoHead(plugLast) || HEADS.filter(function (x) { return x.body; })[0];
     if (!h) return;
     infoOn = plugShown = h.id; renderInfo();
@@ -4705,7 +4719,22 @@ page, so its styles keep the base they were made on).
     }, Promise.resolve()).catch(function () { ovlWait = null; });
     ovlWait.then(function () { if (window.ViewerOverlay) then(); });
   }
-  function ovlOn() { return !!(window.ViewerOverlay && window.ViewerOverlay.on()); }
+  // the datasets ticked colour the map only while the Overlays panel is shown (plugShown 'ovl'); closing it draws the map
+  // plain and keeps the ticks; whether it was shown is kept per page, so a reload opens it again (ovlKeep)
+  var OVL_OPEN = 'atlas-overlays-open:' + location.pathname, ovlWas = false;
+  function ovlShown() { return plugShown === 'ovl'; }
+  function ovlOn() { return !!(window.ViewerOverlay && window.ViewerOverlay.on() && ovlShown()); }
+  function ovlReopen() {   // once, at the first map shown: the panel shown again when it was shown before the reload
+    var again = false; try { again = !!localStorage.getItem(OVL_OPEN); } catch (e) {}
+    if (again && !ovlWas && !plugShown && !grid.classList.contains('m2-editing')) { ovlWas = true; infoOn = plugShown = 'ovl'; renderInfo(); }
+  }
+  function ovlKeep() {   // called by renderInfo: the shown state kept, the map drawn again when it changed with data ticked
+    var now = ovlShown();
+    if (now === ovlWas) return;
+    ovlWas = now;
+    try { if (now) localStorage.setItem(OVL_OPEN, '1'); else localStorage.removeItem(OVL_OPEN); } catch (e) {}
+    if (window.ViewerOverlay && window.ViewerOverlay.on()) setTimeout(darkSwitched, 0);
+  }
   // the datasets added (overlay/panel.js keeps them in this browser): one set per top folder, shown on every map of
   // that folder and its subfolders and on no other, as MINERVA's overlays belong to the project (a zip opens as one
   // folder); a map in no folder has its own; the code loaded at a map whose key has some kept (or the page's older one
@@ -6349,7 +6378,7 @@ page, so its styles keep the base they were made on).
     var kp = ed && !m.shownAs ? ed.keep(m) : null;   // a map just edited: its edited drawing until the site's build catches up
     if (kp) m = Object.assign({}, m, { width: kp.width, height: kp.height });
     current = m;
-    ovlUse(m);   // the overlay datasets kept in this browser, read at the first map shown
+    ovlUse(m); ovlReopen();   // the overlay datasets kept in this browser, read at the first map shown; the panel shown again if it was before the reload
     keepBar();   // changes kept in this browser only: said by the bar at the map's top
     sourceRow();
     if (ed) ed.left(m);

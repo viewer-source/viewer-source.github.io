@@ -240,6 +240,7 @@ overlay-fill.js	2	-	{base}
 overlay-folder.js	5	-	{base}
 overlay-lines.js	3	-	{base}
 overlay-methods.js	5	-	{base}
+overlay-reload.js	6	-	
 overlay-unannotated.js	5	-	{base}
 overlay-view.js	5	-	{base}
 own-map-menu.js	6	-	--data={data}
@@ -279,6 +280,7 @@ references.js	1	-
 repack-bottom.js	2	-	--data={data}
 repack-one.js	3	-	
 reversible-many.js	4	-	
+right-panel-switch.js	8	-	{base}
 rounded-bends-live.js	5	-	--data={data}
 routes.js	manual	-	its own job in Compare renderers
 rules-agree.js	6	-	--check

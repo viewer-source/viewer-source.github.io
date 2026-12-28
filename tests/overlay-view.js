@@ -1,12 +1,12 @@
 // Overlays in view mode, on the eNOS maps of the test set (CellDesigner and GraphML): the rail's the Overlays button, the last
 // button of the row (after Full screen, so at the default panel width the Overlays button is the tab the row drops, Full screen shown),
-// opens the right panel on Overlays with nothing chosen and closes it on a second click, in the light and the dark theme,
+// opens the right panel on Overlays with nothing chosen, keeps it on a second click and closes it by its cross, in the light and the dark theme,
 // its sign the colour of its neighbours'; no tabs: a click on an element shows its record alone, the Overlays button brings Overlays back, Overlays in Settings' type (12 px, its title 13 px); a data file added there (13 rows, 11 names on the map) draws the map:
 // an element in the data filled on its main shape, every other filled shape of it white (state variables, units, a
 // multimer's unit) with one dataset and with two (two bands), its labels black, an element not in the data faded;
 // the count opens the rows that matched nothing; a click on CYGB shows its values in a section Data above Annotations;
 // unticking every dataset gives the map's own picture back; a second file kept beside the first, both kept in this
-// browser over a reload (the map drawn with the ticked one at once), each removed by its x; no request leaves the page
+// browser over a reload (the panel shown again and the map drawn with the ticked one at once), each removed by its x; no request leaves the page
 // carrying the data.
 //   node tests/overlay-view.js [base] [--local] [--data=<data clone>]
 //   --local: the working tree's atlas-app.html (its changes since origin/main, or REV) and overlay/ routed in
@@ -118,7 +118,7 @@ function viewerHunks() {
     }));
     ok(theme + ': nothing loaded: the heading and the area to add data open, no dataset', await page.evaluate(function () {
       var d = document.querySelector('#m2-info .m2-ov-drop'), m = d && d.querySelector('.m2-ov-drop-main'), s = d && d.querySelector('.m2-ov-drop-sub');
-      return m && s && m.textContent === 'Drop a file here, or click the arrow to choose one' && s.textContent === 'Excel, CSV or TSV' &&
+      return m && s && m.textContent === 'Drop a file or click to choose' && s.textContent === 'Excel, CSV or TSV' &&
         parseFloat(getComputedStyle(s).fontSize) < parseFloat(getComputedStyle(m).fontSize) && !document.querySelector('#m2-info .m2-ov-set') && !document.querySelector('#m2-info .m2-ov-note');
     }));
     ok(theme + ': Overlays in Settings\' type: 12 px, its title 13 px', await page.evaluate(function () {
@@ -126,7 +126,12 @@ function viewerHunks() {
       return i.classList.contains('m2-plug') && getComputedStyle(i).fontSize === '12px' && getComputedStyle(i.querySelector('h3')).fontSize === '13px';
     }));
     await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
-    ok(theme + ': a second click closes it', await page.evaluate(function () {
+    ok(theme + ': a second click keeps it (tests/right-panel-switch.js)', await page.evaluate(function () {
+      var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
+      return !!document.querySelector('#m2-info .m2-ov-head') && b.classList.contains('m2-plug-on');
+    }));
+    await page.click('#m2-info .m2-info-close'); await settle(page, 300);
+    ok(theme + ': its cross closes it', await page.evaluate(function () {
       var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
       return !document.getElementById('m2-info').childNodes.length && !b.classList.contains('m2-plug-on') && b.getAttribute('aria-pressed') === 'false';
     }));
@@ -138,7 +143,7 @@ function viewerHunks() {
         await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForFunction(function () { return !document.querySelector('.m2').classList.contains('m2-editing'); }, null, { timeout: 30000 });
         await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 }).catch(function () {});
         ok('the Overlays button while editing: view mode, the panel on Overlays', !!(await page.$('#m2-info .m2-ov-head')));
-        await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
+        await page.click('#m2-info .m2-info-close'); await settle(page, 300);
       } else ok('the Edit button shown on the test map', false);
     }
   };
@@ -252,7 +257,7 @@ function viewerHunks() {
   await settle(page, 1500);
   var kept = await shownPic();
   ok('after a reload: the map drawn with the ticked dataset at once', kept.on.length > 0 && kept.on.every(function (e) { return e.bands === 0 || e.bands === 1; }), JSON.stringify({ on: kept.on.length, faded: kept.faded }));
-  await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForSelector('#m2-info .m2-ov-set', { timeout: 30000 }).catch(function () {});
+  await page.waitForSelector('#m2-info .m2-ov-set', { timeout: 30000 }).catch(function () {});   // the panel shown again, as it was before the reload
   ok('after a reload: both files still listed', (await names()).join(',') === 'enos-study.csv,enos-study-b.csv', (await names()).join(','));
   ok('after a reload: the ticks as they were left', await page.$$eval('#m2-info .m2-ov-set input:checked', function (l) { return l.map(function (x) { return x.dataset.file + ':' + x.dataset.set; }).join(','); }) === 'enos-study-b.csv:0');
   await rm(); await settle(page, 600);
