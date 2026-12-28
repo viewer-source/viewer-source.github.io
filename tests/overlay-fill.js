@@ -135,18 +135,22 @@ var GREY = '#f2f2f2', FADED = '#a6a6a6';
     await settle(page, 1500);
     if (mi === 0) {   // the legend under the panel's (i): closed by default, open the colours with their end numbers, the bands named, the faded key
       var foot = async function () { return page.evaluate(function () {
-        var st = document.querySelector('#m2-info .m2-ov-strip'), k = document.querySelector('#m2-info .m2-ov-key');
-        return { key: !!k, open: k ? k.getAttribute('aria-expanded') : null, shown: !!(st && st.offsetParent),
-          swatches: st ? st.querySelectorAll('.m2-ov-swatches span').length : 0, ends: st ? Array.prototype.map.call(st.querySelectorAll('.m2-ov-ends span'), function (x) { return x.textContent; }) : [],
-          bands: st ? (st.querySelector('.m2-ov-bands') || {}).textContent || '' : '', faded: st ? (st.querySelector('.m2-ov-faded') || {}).textContent || '' : '', boxes: st ? st.querySelectorAll('.m2-ov-faded span, .m2-ov-faded input').length : -1 };
+        var st = document.querySelector('#m2-info .m2-ov-keywin'), k = document.querySelector('#m2-info .m2-ov-key'), ft = document.querySelector('#m2-info .m2-ov-foot');
+        var w = st && st.getBoundingClientRect(), l = document.querySelector('#m2-info .m2-ov-list'), lr = l && l.getBoundingClientRect();
+        return { key: !!k, open: k ? k.getAttribute('aria-expanded') : null, shown: !!(st && st.offsetParent), over: !!(w && lr && w.top < lr.bottom && w.bottom > lr.top && getComputedStyle(st).position === 'absolute'),
+          bars: st ? st.querySelectorAll('.m2-ov-swatches, .m2-ov-ends').length : 0, foot: ft ? ft.textContent : '', x: !!(st && st.querySelector('.m2-ov-keyx')),
+          bands: st ? (st.querySelector('.m2-ov-bands') || {}).textContent || '' : '', faded: st ? (st.querySelector('.m2-ov-faded') || {}).textContent || '' : '', method: st ? st.querySelectorAll('.m2-ov-methodline').length : 0, boxes: st ? st.querySelectorAll('.m2-ov-faded span, .m2-ov-faded input').length : -1 };
       }); };
       var f0 = await foot();
-      ok('the legend behind an (i) at the heading, closed by default', f0.key && f0.open === 'false' && !f0.shown, JSON.stringify(f0));
+      ok('the legend behind an (i) at the heading, closed by default; the faded line always at the panel\'s foot', f0.key && f0.open === 'false' && !f0.shown && f0.foot === 'Faded: not in any ticked dataset.', JSON.stringify(f0));
       await page.click('#m2-info .m2-ov-key'); await settle(page, 400);
       var f1 = await foot();
-      ok('(i) open: the colour strip with its end numbers (' + f1.ends.join(' ') + ')', f1.open === 'true' && f1.shown && f1.swatches > 0 && f1.ends.length === 3 && f1.ends[0] && f1.ends[2], JSON.stringify(f1));
-      ok('(i) open: the bands named in a sentence, two datasets ticked (' + f1.bands + ')', /^Bands, left to right: .+, .+\.$/.test(f1.bands));
-      ok('(i) open: the faded key a sentence, no box beside it that reads as a checkbox', f1.faded === 'Faded elements are not in any ticked dataset.' && f1.boxes === 0, JSON.stringify(f1));
+      ok('(i) open: a small window over the panel, words only, no colour bars, its \u00d7', f1.open === 'true' && f1.shown && f1.over && f1.bars === 0 && f1.x, JSON.stringify(f1));
+      ok('(i) open: the bands\' order, two datasets ticked (' + f1.bands + ')', /^Each element's bands, left to right: .+, .+\.$/.test(f1.bands));
+      ok('(i) open: the faded key and the method line', f1.faded === 'Faded: not in any ticked dataset.' && f1.boxes === 0 && f1.method >= 1, JSON.stringify(f1));
+      await page.click('#m2-info .m2-ov-keyx'); await settle(page, 400);
+      ok('its \u00d7 closes it', !(await foot()).shown);
+      await page.click('#m2-info .m2-ov-key'); await settle(page, 400);
       await page.click('#m2-info .m2-ov-key'); await settle(page, 400);
       var f2 = await foot();
       ok('(i) again: the legend closed', f2.open === 'false' && !f2.shown, JSON.stringify(f2));
@@ -197,7 +201,7 @@ var GREY = '#f2f2f2', FADED = '#a6a6a6';
       var back = await read('');
       var fl = function (l) { return JSON.stringify(l.map(function (e) { return e.fills; })); };
       ok('every dataset unticked: these kinds with their own fills again', !back.on && fl(back.others) === fl(was), JSON.stringify({ on: back.on, n: back.others.length, was: was.length }));
-      await page.click('#m2-info .m2-ov-more'); await settle(page, 300); await page.click('#m2-info .m2-ov-remove'); await settle(page, 600);
+      await page.click('#m2-info .m2-ov-set .m2-ov-more'); await settle(page, 300); await page.click('#m2-info .m2-ov-remove'); await settle(page, 600);   // a dataset's own chevron: a group's comes first
     }
   }
   ok('no page errors', !errs.length, errs.slice(0, 2).join(' | '));

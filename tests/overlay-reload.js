@@ -4,7 +4,7 @@
 // the map plain, and opening the panel colours it. A ratio dataset's legend has 1 in its middle.
 //   node tests/overlay-reload.js [base] [--local]   (--local: the working tree's overlay/ and its changes to
 //   _includes/atlas-app.html since REV, default origin/main, put into the live page)
-var mapAddr = require('./lib/map-id.js'), settle = require('./lib/settle.js');
+var mapAddr = require('./lib/map-id.js'), settle = require('./lib/settle.js'), ovAdd = require('./lib/ov-add.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
@@ -62,7 +62,7 @@ var MAP = 'inos-pathway', DATA = path.join(here, 'overlay', 'test-data', 'inos',
   await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 }); await settle(page, 3000); s = await state();
   ok('opened: the tick kept, the map coloured', s.panel && s.ticked === 1 && s.coloured, JSON.stringify(s));
   console.log('-- a ratio dataset: its legend\'s middle');
-  await page.click('#m2-info .m2-ov-add'); await settle(page, 300);
+  await ovAdd(page);
   await page.setInputFiles('#m2-info .m2-ov-file', path.join(here, 'overlay', 'test-data', 'inos', 'artificial-5-knockout-ratio-pvalue.csv'));
   await page.waitForSelector('#m2-info .m2-ov-set[data-file="artificial-5-knockout-ratio-pvalue.csv"]', { timeout: 30000 }); await settle(page, 1500);
   await page.click('#m2-info .m2-ov-set[data-file="artificial-5-knockout-ratio-pvalue.csv"] .m2-ov-more'); await settle(page, 600);

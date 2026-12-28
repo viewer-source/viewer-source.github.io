@@ -8,6 +8,7 @@
 //   --local: the working tree's atlas-app.html (its changes since origin/main, or REV) and overlay/ routed in
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');
+var ovAdd = require('./lib/ov-add.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
@@ -78,13 +79,13 @@ function viewerHunks() {
   ok('the area at least 100 by 100 px (' + st.size + ')', st.size && st.size[0] >= 100 && st.size[1] >= 100);
   await page.keyboard.press('Escape'); await settle(page, 300);
   ok('Esc closes it', !(await page.$('#m2-info .m2-ov-drop')));
-  await page.click('#m2-info .m2-ov-add'); await settle(page, 300);
+  await ovAdd(page);
   ok('+ opens it again', !!(await page.$('#m2-info .m2-ov-drop')));
   var looks = async function () { await page.mouse.move(5, 5); await settle(page, 200); return page.$eval('#m2-info .m2-ov-add', function (b) { var c = getComputedStyle(b); return { color: c.color, bg: c.backgroundColor, sign: b.classList.contains('m2-ui-sign') }; }); };
   var lo = await looks(); await page.keyboard.press('Escape'); await settle(page, 300); var lc = await looks();
   var blue = function (c) { var m = c.match(/\d+/g).map(Number); return m[2] > m[0] + 40; };
   ok('the + grey open and closed (the recipe\'s pressed grey when open), the pressed square when open, never blue (' + JSON.stringify([lo, lc]) + ')', lo.sign && !blue(lo.color) && !blue(lc.color) && lo.bg !== lc.bg && /rgba\(0, 0, 0, 0\)|transparent/.test(lc.bg));
-  await page.click('#m2-info .m2-ov-add'); await settle(page, 300);
+  await ovAdd(page);
   console.log('-- a file between -1 and 1, then a wider one');
   await page.setInputFiles('#m2-info .m2-ov-file', narrow);
   await page.waitForSelector('#m2-info .m2-ov-set', { timeout: 30000 }); await settle(page, 1500);
@@ -94,7 +95,7 @@ function viewerHunks() {
   ok('no method line under the name, the menu says the scale (' + L[0].method + ')', L[0].method === null && (await page.$eval('#m2-info .m2-ov-scale', function (x) { return x.value; })) === 'as given');
   ok('its count on this map (' + L[0].n + ')', /^\d+ of 5$/.test(L[0].n || ''));
   var p1 = await pic();
-  await page.click('#m2-info .m2-ov-add'); await settle(page, 200);
+  await ovAdd(page);
   await page.setInputFiles('#m2-info .m2-ov-file', wide);
   await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-set').length === 2; }, null, { timeout: 30000 }); await settle(page, 1500);
   L = await lines();
@@ -108,8 +109,10 @@ function viewerHunks() {
   ok('Scale above the list, its label and menu on one row (' + JSON.stringify(sr) + ')', sr.above && sr.oneRow);
   ok('its three entries, no (automatic) mark (' + (opts[0] || {}).o + ')', opts[0] && opts[0].o === 'Untransformed (\u22121 to 1) | Linear, normalised to max |value| | Log, normalised to max |value|' && opts[0].v === 'linear to max');
   var ml = async function () {   // the method lines, in the legend behind the (i) at the heading
-    if (!(await page.$('#m2-info .m2-ov-strip'))) { await page.click('#m2-info .m2-ov-key'); await settle(page, 300); }
-    return page.$$eval('#m2-info .m2-ov-methodline', function (l) { return l.map(function (x) { return x.textContent; }); });
+    if (!(await page.$('#m2-info .m2-ov-keywin'))) { await page.click('#m2-info .m2-ov-key'); await settle(page, 300); }
+    var r = await page.$$eval('#m2-info .m2-ov-methodline', function (l) { return l.map(function (x) { return x.textContent; }); });
+    await page.click('#m2-info .m2-ov-keyx'); await settle(page, 300);   // the window closed again: it lies over the list
+    return r;
   };
   var M = await ml();
   ok('the method line under the legend (' + M.join(' / ') + ')', M.length === 1 && /^Colour: linear, normalised to \[\u22121, 1\] by dividing by the largest absolute value \(2\.2\) across 2 datasets; shades 20 to 80% of full colour; values under 1\/20 of 2\.2 white; 0 white\.$/.test(M[0]));
@@ -157,7 +160,7 @@ function viewerHunks() {
   ok('the last details opened still open', L[1].open && !L[0].open);
   ok('drawn at once with them', /data-ov="/.test(await pic()));
   ok('the area closed while there is data', !(await page.$('#m2-info .m2-ov-drop')));
-  await page.click('#m2-info .m2-ov-add'); await settle(page, 200);
+  await ovAdd(page);
   await page.click('#m2-info .m2-ov-drop-x'); await settle(page, 200);
   ok('× closes the area', !(await page.$('#m2-info .m2-ov-drop')));
   for (var k = 0; k < 2; k++) {
@@ -177,7 +180,7 @@ function viewerHunks() {
     var stemOwn = await page.$eval('#m2-list .m2-map.m2-on', function (x) { return x.dataset.stem; });
     if (!(await page.$('#m2-info .m2-ov-head'))) await page.click('#m2-rail .m2-ri[data-win="plug"]');
     await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 });
-    if (!(await page.$('#m2-info .m2-ov-drop'))) await page.click('#m2-info .m2-ov-add');
+    if (!(await page.$('#m2-info .m2-ov-drop'))) await ovAdd(page);
     await page.setInputFiles('#m2-info .m2-ov-file', narrow);
     await page.waitForSelector('#m2-info .m2-ov-set', { timeout: 30000 }); await settle(page, 1200);
     var keyOwn = await page.evaluate(function () { return JSON.parse(localStorage.getItem('atlas-overlays:' + location.pathname) || '[]').join(','); });
