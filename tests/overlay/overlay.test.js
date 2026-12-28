@@ -477,7 +477,7 @@ test('as given: the values drawn directly, limit 1, beyond held at full colour a
 });
 
 // ---- 8. the scale for the view (book #/viewer/overlays-scale-3): three choices, the band, white near 0 --------------
-test('the menu Scale: Not normalised, Linear and Log normalised to the largest; as given between -1 and 1, else fitted (overlays-scale-3)', function () {
+test('the menu Scale: Untransformed, Linear and Log normalised to the largest; as given between -1 and 1, else fitted (overlays-scale-3)', function () {
   assert.deepStrictEqual(C.METHODS, ['as given', 'linear to max', 'log']);
   assert.strictEqual(C.defaultMethod([-1, -0.4, 0.8, null, 1]), 'as given');
   assert.strictEqual(C.defaultMethod([-1.6, 1.4, 0.2]), 'linear to max');
@@ -509,12 +509,12 @@ test('compute with the band and a pooled scale: the end shared across files, the
     assert.deepStrictEqual(x.legend.ends, ['-5.8', '5.8']);
     assert.ok(x.legend.lines.indexOf('Darkest colour at 5.8') >= 0, x.legend.lines.join('\n'));
     assert.ok(x.legend.lines.indexOf('On this map the largest is 1.45') >= 0, x.legend.lines.join('\n'));
-    assert.strictEqual(x.legend.method, 'Colour: linear, normalised to the largest absolute value (5.8) across 2 datasets; shades 20 to 80% of full colour; values under 1/20 of 5.8 white; 0 white.');
+    assert.strictEqual(x.legend.method, 'Colour: linear, normalised to [\u22121, 1] by dividing by the largest absolute value (5.8) across 2 datasets; shades 20 to 80% of full colour; values under 1/20 of 5.8 white; 0 white.');
     var g = O.compute(t, [0], drawing(), { spread: { 'log ratio': 'log' }, band: true }).sets[0];
-    assert.strictEqual(g.legend.method, 'Colour: log, sign(x)\u00B7log10(1+|x|), normalised to the largest absolute value (1.45); shades 20 to 80% of full colour; values under 1/20 of 1.45 white; 0 white.');
+    assert.strictEqual(g.legend.method, 'Colour: log-transformed, sign(x)\u00B7log10(1+|x|), then normalised to [\u22121, 1] by dividing by the largest absolute value (1.45); shades 20 to 80% of full colour; values under 1/20 of 1.45 white; 0 white.');
     var a = O.compute(t, [0], drawing(), { spread: { 'log ratio': 'as given' } }).sets[0];
     assert.ok(a.legend.lines.indexOf('Full colour at 1') >= 0, a.legend.lines.join('\n'));
-    assert.strictEqual(a.legend.method, 'Colour: not normalised, full colour at \u22121 and 1, beyond held at full colour; 0 white.');
+    assert.strictEqual(a.legend.method, 'Colour: untransformed values, full colour at \u22121 and 1; values beyond are held at full colour; 0 white.');
   });
 });
 

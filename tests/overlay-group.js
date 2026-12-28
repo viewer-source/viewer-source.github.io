@@ -98,11 +98,18 @@ function viewerHunks() {
   await page.hover(row + ' .m2-ov-line'); await page.click(row + ' .m2-ov-dots'); await settle(page, 300);
   var dv = await page.evaluate(function (r) { var d = document.querySelector(r + ' .m2-ov-dots'), n = document.querySelector(r + ' .m2-ov-n'); return [getComputedStyle(d).visibility, getComputedStyle(n).visibility]; }, row);
   ok('the ⋯ shown over the count while its menu is open, the count hidden', dv[0] === 'visible' && dv[1] === 'hidden', dv.join());
-  ok('a dataset\'s ⋯ opens Rename dataset, Download dataset, Remove dataset', JSON.stringify(await menu()) === JSON.stringify(['Rename dataset', 'Download dataset', 'Remove dataset']), JSON.stringify(await menu()));
+  ok('a dataset\'s ⋯ opens Rename dataset, Download source file, Download with normalised values, Remove dataset', JSON.stringify(await menu()) === JSON.stringify(['Rename dataset', 'Download source file', 'Download with normalised values', 'Remove dataset']), JSON.stringify(await menu()));
   var dl = page.waitForEvent('download', { timeout: 5000 });
-  await item('Download dataset');
-  var d = await dl, txt = fs.readFileSync(await d.path(), 'utf8');
-  ok('Download dataset: a CSV of its names and values (' + d.suggestedFilename() + ')', d.suggestedFilename() === '4 h.csv' && /^name,4 h\neNOS-?|CAV1,-1.2/m.test(txt) && txt.split('\n')[1] === 'CAV1,-1.2', txt.slice(0, 40));
+  await item('Download with normalised values');
+  var d = await dl, txt = fs.readFileSync(await d.path(), 'utf8'), lines = txt.split('\n').filter(function (l) { return l && l[0] !== '#'; });
+  var cav = (lines.filter(function (l) { return /^CAV1,/.test(l); })[0] || '').split(','), nv = Number(cav[2]);
+  ok('Download with normalised values: a CSV of its names, its values and their normalised values, its method in a # line (' + d.suggestedFilename() + ')',
+    d.suggestedFilename() === '4 h normalised values.csv' && /^# Colour: /.test(txt) && lines[0] === 'name,4 h,4 h normalised' && cav[1] === '-1.2' && cav[2] !== '' && nv < 0 && nv >= -1, txt.slice(0, 300));
+  await page.hover(row + ' .m2-ov-line'); await page.click(row + ' .m2-ov-dots'); await settle(page, 300);
+  var dl2 = page.waitForEvent('download', { timeout: 5000 });
+  await item('Download source file');
+  var d2 = await dl2;
+  ok('Download source file: the file as it came (' + d2.suggestedFilename() + ')', d2.suggestedFilename() === 'time-course.csv', d2.suggestedFilename());
   await page.click(row + ' .m2-ov-line', { button: 'right' }); await settle(page, 300);
   ok('a right-click on the row opens the same menu', (await menu() || [])[0] === 'Rename dataset');
   await item('Rename dataset');
@@ -110,7 +117,7 @@ function viewerHunks() {
   var nm = function () { return page.$eval(row + ' .m2-ov-title', function (x) { return x.textContent; }); };
   ok('Rename dataset in place, Enter keeps it', await nm() === 'four hours', await nm());
   await page.click('#m2-info .m2-ov-group[data-file="time-course.csv"] .m2-ov-ghead', { button: 'right' }); await settle(page, 300);
-  ok('a section\'s menu: Rename, Download file, Remove file', JSON.stringify(await menu()) === JSON.stringify(['Rename', 'Download file', 'Remove file']), JSON.stringify(await menu()));
+  ok('a section\'s menu: Rename, Download source file, Download with normalised values, Remove file', JSON.stringify(await menu()) === JSON.stringify(['Rename', 'Download source file', 'Download with normalised values', 'Remove file']), JSON.stringify(await menu()));
   await item('Rename'); await page.keyboard.type('Time course'); await page.keyboard.press('Enter'); await settle(page, 800);
   await load();
   ok('both names kept over a reload', await nm() === 'four hours' && await page.$eval('#m2-info .m2-ov-group[data-file="time-course.csv"] .m2-ov-ghead .m2-ov-title', function (x) { return x.textContent; }) === 'Time course');

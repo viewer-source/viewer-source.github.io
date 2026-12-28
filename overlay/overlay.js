@@ -100,9 +100,9 @@
   // the method line under the legend, to copy into a paper's methods (book #/viewer/overlays-scale-3)
   function method(sc, end, sets) {
     var across = sets > 1 ? ' across ' + sets + ' datasets' : '';
-    if (sc.spread === 'as given') return 'Colour: not normalised, full colour at \u22121 and 1, beyond held at full colour; 0 white.';
-    var how = sc.spread === 'log' ? 'log, sign(x)\u00B7log10(1+|x|), normalised to the largest absolute value (' + end + ')' + across
-      : sc.spread === 'linear to max' ? 'linear, normalised to the largest absolute value (' + end + ')' + across : WORDS[sc.spread] + ' (' + end + ')' + across;
+    if (sc.spread === 'as given') return 'Colour: untransformed values, full colour at \u22121 and 1; values beyond are held at full colour; 0 white.';
+    var how = sc.spread === 'log' ? 'log-transformed, sign(x)\u00B7log10(1+|x|), then normalised to [\u22121, 1] by dividing by the largest absolute value (' + end + ')' + across
+      : sc.spread === 'linear to max' ? 'linear, normalised to [\u22121, 1] by dividing by the largest absolute value (' + end + ')' + across : WORDS[sc.spread] + ' (' + end + ')' + across;
     return 'Colour: ' + how + (sc.band ? '; shades 20 to 80% of full colour; values under 1/20 of ' + end + ' white' : '') + '; 0 white.';
   }
   var api = { compute: compute };

@@ -503,6 +503,37 @@
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   }
+  // the names, each dataset's values and beside each its normalised value: the number the map's colour stands for, from -1
+  // to 1, on the view's scale (the Scale menu, shared over the ticked datasets of a value type; a dataset not ticked on
+  // its own); empty where a row has no value or is not significant. A # line above says how, as the method line; the
+  // reader skips # lines, so the file opens again, each column a dataset of its own
+  function normalisedOf(f, i) {
+    var o = env ? compute(withPic(env.nodes())) : null, x = o && o.sets.filter(function (y) { return y && y.file === f && y.index === i; })[0];
+    if (!x && env) x = matchOf(withPic(env.nodes()), f, i);
+    if (!x) return null;
+    var sc = x.scale, st = sc.stats, L = C.limit(sc.spread, st), t = f.table;
+    var v = C.transform(t.sets[i].values, x.type), sig = C.significant(v, { q: t.q, p: t.p, alpha: 0.05 });
+    var r = function (n) { return Math.round(n * 1e6) / 1e6; };
+    return { method: x.legend && x.legend.method, values: v.map(function (a, k) {
+      if (a == null || !sig[k] || !(L > 0)) return '';
+      var m = sc.spread === 'log' ? Math.log10(1 + Math.abs(a)) / L : Math.abs(a) / L;
+      return r((a < 0 ? -1 : 1) * Math.min(1, m));
+    }) };
+  }
+  function downloadDrawn(f, idx) {
+    var q = function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var t = f.table, cols = idx.map(function (i) { return { i: i, d: normalisedOf(f, i) }; }).filter(function (c) { return c.d; });
+    if (!cols.length) return;
+    var said = {}, out = [];
+    cols.forEach(function (c) { if (c.d.method && !said[c.d.method]) { said[c.d.method] = 1; out.push('# ' + c.d.method); } });
+    out.push('# normalised: the value as coloured on the map, from -1 to 1 (Untransformed: the value itself); empty where the row has no value or is not significant');
+    var head = [q('name')]; cols.forEach(function (c) { head.push(q(shown(f, c.i)), q(shown(f, c.i) + ' normalised')); }); out.push(head.join(','));
+    t.rows.forEach(function (row, k) { var l = [q(row.name)]; cols.forEach(function (c) { l.push(q(t.sets[c.i].values[k]), q(c.d.values[k])); }); out.push(l.join(',')); });
+    var base = (idx.length === 1 ? shown(f, idx[0]) : fileTitle(f)).replace(/[\\/:*?"<>|]/g, '-').replace(/\.(csv|tsv|txt|xlsx)$/i, '');
+    var blob = new Blob([out.join('\n') + '\n'], { type: 'text/csv' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = base + ' normalised values.csv';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
   // a name renamed where it stands: Enter or a click away keeps it, Esc puts the old one back; empty keeps the old one
   function rename(span, was, done) {
     span.contentEditable = 'true'; span.spellcheck = false; span.classList.add('m2-ov-renaming');
@@ -521,7 +552,7 @@
     span.focus();
     var r = document.createRange(); r.selectNodeContents(span); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
   }
-  // the menu of a dataset (i) or of a file's section (i null): Rename, Download, Remove; the list's own menu (atlas-app.html
+  // the menu of a dataset (i) or of a file's section (i null): Rename, Download source file, Download with normalised values, Remove; the list's own menu (atlas-app.html
   // listMenu), opened by the row's ⋯ or a right-click on the row
   function menuOf(f, i, nameSpan) {
     var one = i != null;
@@ -531,7 +562,8 @@
         if (one) { f.titles = f.titles || {}; f.titles[i] = v; } else f.label = v;
         ver++; save(); redraw();
       }); }],
-      [one ? 'Download dataset' : 'Download file', function () { download(f, one ? i : null); }],
+      ['Download source file', function () { download(f, null); }],   // the file as it came (MINERVA's word)
+      ['Download with normalised values', function () { downloadDrawn(f, one ? [i] : live(f)); }],
       null,
       [one ? 'Remove dataset' : 'Remove file', function () { if (one) dropSet(f, i); else remove(f); }]   // a file's last dataset takes the file with it
     ];
@@ -569,7 +601,7 @@
   var CHEV_OPEN = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="var(--m2-cross)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var CHEV_SHUT = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="var(--m2-cross)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var UP = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 16V4M6.5 9.5 12 4l5.5 5.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var MENU = { 'as given': 'Not normalised (\u22121 to 1)', 'linear to max': 'Linear, normalised to the largest',
+  var MENU = { 'as given': 'Untransformed (\u22121 to 1)', 'linear to max': 'Linear, normalised to the largest',
     'linear to p95': 'Fit to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares', 'log': 'Log, normalised to the largest' };
   var SCALE = C.METHODS;
   var TYPES = { 'log ratio': 'log ratios', 'ratio': 'ratios, log2 taken', 'level': 'levels' };
