@@ -364,7 +364,7 @@ page, so its styles keep the base they were made on).
   :root { --m2-pane-pr: 10px; }   /* the list's room kept before its scrollbar; the line under the icons ends where the tabs' line ends by it */
   @supports selector(::-webkit-scrollbar) { :root { --m2-pane-pr: 0px; --m2-pane-sb: 6px; } #m2-list { scrollbar-gutter: stable; } }   /* the list keeps its 6 px scrollbar's room even when short, so its rows and the tabs' line end in the same place */
   #m2-list, .m2-nav > :is(#m2-infowin, #m2-setwin, #m2-editwin) { padding-right: var(--m2-pane-pr); }   /* Chrome and Safari: the 6 px scrollbar above takes its own room, so the list's rows and the left windows' content run to 1 px before it; Firefox's overlay keeps the 10 px */
-  .m2-nav > :is(#m2-setwin, #m2-editwin) { padding-right: 10px; }   /* Settings and the Edit window on the left end 10 px before the scrollbar, as the Edit window on the right (#m2-epanel-in), not against it */
+  .m2-nav > :is(#m2-setwin, #m2-editwin) { padding-right: 10px; }   /* Settings and the Edit window on the left end 10 px before the scrollbar, not against it */
   /* Edit panel on the right (Settings, the Annotations row, which places both): the Edit window in a column of its own after the map, so the list stays
      on the left while editing; the column takes the annotations' place (no annotations open while editing). Its
      separator on its left edge sets its width (--m2-info-w), kept in the browser */
@@ -374,6 +374,7 @@ page, so its styles keep the base they were made on).
   .m2-edit-right.m2-win-edit:not(.m2-edit-off) > .m2-info:not(.m2-over), .m2-edit-right.m2-win-edit:not(.m2-edit-off) #m2-split-r { display: none !important; }
   #m2-epanel #m2-editwin { display: block; max-height: none; overflow: visible; }   /* on the right the panel scrolls, sized to the map window's foot (listHeight); the cap above is the left place's */
   #m2-epanel-in { max-height: calc(100vh / var(--zoom, 1) - 60px); overflow-y: auto; overscroll-behavior: contain; }   /* not pinned: it goes up with the map window when the page scrolls, as the list's column does */
+  #m2-epanel-in { margin-right: -12px; padding-right: calc(12px - var(--m2-pane-sb, 0px)); scrollbar-gutter: stable; }   /* as narrow on the right as on the left: the content ends 12 px (the panel's padding, look-lines.css) before the panel's right edge, the 6 px scrollbar inside those 12 px at the edge, its room kept when the panel does not scroll so nothing moves when it starts to */
   #m2-split-e { position: absolute; top: 0; left: calc(-1 * var(--m2-split)); width: var(--m2-split); height: 100%; cursor: col-resize; touch-action: none; z-index: 1; }
   #m2-split-e::after { content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 20px; margin: -10px 0 0 -2px;
     background: radial-gradient(circle, var(--m2-grip) 1.5px, transparent 2px) center / 4px 8px repeat-y; }
@@ -541,7 +542,7 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-tools button, #m2-setwin .m2-set-tools button { display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; margin: 0; }   /* the tools' size; their look, at rest, under the pointer and on, is the sign kind's (.m2-ui-sign, recipe.css) */
   #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign)):hover:not(:disabled) { background: var(--m2-soft); border-color: transparent; color: var(--m2-sign-hover); }   /* the one hover of the sign buttons, as .m2-ui-sign's */
   #m2-editwin .m2-ed-tools svg, #m2-setwin .m2-set-tools svg { width: 21px; height: 21px; stroke-width: 1.6; }
-  #m2-editwin #m2-ed-gsize { width: 64px; } #m2-editwin .m2-ed-gsize { order: 99; flex: 0 0 100%; display: flex; align-items: center; gap: 6px; margin: 2px 0 0 4px; font-size: 12px; color: var(--m2-ed-name); white-space: nowrap; }   /* Grid size on its own line at the tools' foot, under the Grid and Snap switches (in the row it broke the signs onto three lines) */
+  #m2-editwin #m2-ed-gsize { width: 64px; } #m2-editwin .m2-ed-gsize { order: 99; flex: 0 0 calc(100% - 4px); display: flex; align-items: center; gap: 6px; margin: 2px 0 0 4px; font-size: 12px; color: var(--m2-ed-name); white-space: nowrap; }   /* Grid size on its own line at the tools' foot, under the Grid and Snap switches (in the row it broke the signs onto three lines) */
   #m2-editwin .m2-ed-pdd svg path { stroke-width: 1.2; }   /* the small arrow at the signs' outline weight */
   /* the palette (the full editor, as yEd's and Newt's): signs under the tools, shown at the full level (every map but an SBML map and a page whose include says edit="layout"); a sign in hand on the
      tools' grey square, one kept in hand for several (a double click) with a darker edge as well */

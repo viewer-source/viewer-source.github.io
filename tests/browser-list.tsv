@@ -105,6 +105,7 @@ edit-reload.js	1	-	{base} {data}
 edit-right-centre.js	2	-	--data={data}
 edit-right-switch.js	3	-	{base} {data}
 edit-side-switch.js	4	-	{base} {data}
+edit-sides.js	4	-	
 edit-text-colours.js	5	-	
 edit-view-rounds.js	6	-	--data={data}
 empty-site.js	10	-	
