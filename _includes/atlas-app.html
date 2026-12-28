@@ -4742,16 +4742,21 @@ page, so its styles keep the base they were made on).
     ovlWait.then(function () { if (window.ViewerOverlay) then(); });
   }
   function ovlOn() { return !!(window.ViewerOverlay && window.ViewerOverlay.on()); }
-  // the data sets added (overlay/panel.js keeps them in this browser): one set for the whole site page, shown on every
-  // map as before, as MINERVA's overlays belong to the project; the code loaded at the first map when some are kept, the
-  // map drawn again with them once read
+  // the data sets added (overlay/panel.js keeps them in this browser): one set per top folder, shown on every map of
+  // that folder and its subfolders and on no other, as MINERVA's overlays belong to the project (a zip opens as one
+  // folder); a map in no folder has its own; the code loaded at a map whose key has some kept (or the page's older one
+  // set, 'all', moved to the first key shown), the map drawn again with them once read
+  function ovlKey(m) {   // as overlay/panel.js keyOf
+    var top = String(m.group || '').split('/')[0].trim();
+    return top ? 'folder:' + top : 'map:' + m.id;
+  }
   function ovlUse(m) {
-    var k = 'all';
     if (!m) return;
-    var go = function () { if (current !== m) return; window.ViewerOverlay.use(k).then(function (drawn) { if (drawn && current === m) { darkSwitched(); renderInfo(); } }); };
+    var k = ovlKey(m);
+    var go = function () { if (current !== m) return; var o = window.ViewerOverlay.keyOf(m.group, m.id); window.ViewerOverlay.use(o.key, o.say).then(function (drawn) { if (drawn && current === m) { darkSwitched(); renderInfo(); } }); };
     if (window.ViewerOverlay) { go(); return; }
     var ks; try { ks = JSON.parse(localStorage.getItem('atlas-overlays:' + location.pathname) || '[]') || []; } catch (e) { ks = []; }
-    if (ks.indexOf(k) >= 0) ovlLoad(go);
+    if (ks.indexOf(k) >= 0 || ks.indexOf('all') >= 0) ovlLoad(go);
   }
   function ovlBody() {
     if (!window.ViewerOverlay) { ovlLoad(function () { ovlUse(current); renderInfo(); }); return; }

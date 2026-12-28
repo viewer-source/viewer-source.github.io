@@ -2,11 +2,13 @@
 // picture drawn with the data, and a clicked element's values. The core (table.js, match.js, colour.js, overlay.js) is
 // loaded before this file. Nothing read is sent anywhere: the files added are kept in this browser under a key the page
 // gives (IndexedDB atlas-overlays; the keys with data listed under localStorage atlas-overlays:<page>) and come back
-// on the next visit, ticked as they were left, every file added kept beside the others until removed with its x;
+// on the next visit, ticked as they were left, one set per top folder (keyOf), every file added kept beside the others until removed with its x;
 // nothing is written into a map file
 // (the drawing changes a copy of the picture only).
-//   ViewerOverlay.use(key) -> Promise of true when the map key's kept data sets were read and some are ticked (the
-//     page draws the map again); the map's data sets are those of the key from the call on
+//   ViewerOverlay.keyOf(group, mapKey) -> { key, say }: the key a map's data sets are kept under, its top folder's
+//     (folder:<the first part of group>) or, for a map in no folder, its own (map:<mapKey>), and the panel's line
+//   ViewerOverlay.use(key, say) -> Promise of true when the map key's kept data sets were read from this browser and some are ticked (the
+//     page draws the map again); the map's data sets are those of the key from the call on; say: the panel's line
 //   ViewerOverlay.KEY: the localStorage key of the list of maps with data (the page loads this code for them)
 //   ViewerOverlay.on() -> true while a data set is ticked
 //   ViewerOverlay.paint(svgText, nodes) -> the picture's text drawn with the ticked data sets (unchanged when none is)
@@ -29,7 +31,7 @@
   var NOT_DATA = /process|association|dissociation/i;
   // per map: its files ({ id, name, src: the bytes or the pasted text, table, names: the names column chosen or null,
   // used: the one used, open: the data sets whose unmatched rows are shown }) and its ticked data sets [file id, set]
-  var maps = {}, key = '', env = null, ver = 0;
+  var maps = {}, key = '', env = null, ver = 0, says = {};
   var KEY = 'atlas-overlays:' + location.pathname, DB = 'atlas-overlays';
   function S(k) { k = k == null ? key : k; return maps[k] || (maps[k] = { files: [], ticked: [], say: '', next: 1 }); }
   function fileOf(s, id) { return s.files.filter(function (f) { return f.id === id; })[0] || null; }
@@ -58,13 +60,37 @@
       s.say = 'The data could not be kept in this browser: it stays until the page closes'; again();
     });
   }
-  function use(k) {
+  function keyOf(group, mapKey) {
+    var top = String(group || '').split('/')[0].trim();
+    return top ? { key: 'folder:' + top, say: 'For every map in ' + top } : { key: 'map:' + (mapKey == null ? '' : mapKey), say: 'For this map only' };
+  }
+  var OLD = 'all';   // the one set of the whole page kept before the files went per top folder
+  function moveOld(k) {   // the old set given, once, to the first key used after the change
+    var ks = listed();
+    if (k === OLD || ks.indexOf(OLD) < 0 || ks.indexOf(k) >= 0) return Promise.resolve();
+    var from = location.pathname + '|' + OLD;
+    return idb('readwrite', function (o) {
+      var q = o.get(from);
+      q.onsuccess = function () { if (q.result) o.put(q.result, location.pathname + '|' + k); o['delete'](from); };
+      return null;
+    }).then(function () {
+      var now = listed().filter(function (x) { return x !== OLD && x !== k; }); now.push(k);
+      try { localStorage.setItem(KEY, JSON.stringify(now)); } catch (e) {}
+    }, function () {});
+  }
+  function use(k, say) {
     k = k == null ? '' : String(k);
+    if (say != null) says[k] = say;
     if (k === key && maps[k]) return Promise.resolve(false);
     key = k; memo = { nodes: null, key: '', o: null };
-    if (maps[k] || listed().indexOf(k) < 0) { S(k); return Promise.resolve(on()); }
+    var old = !maps[k] && k !== OLD && listed().indexOf(OLD) >= 0 && listed().indexOf(k) < 0;
+    if (!old && (maps[k] || listed().indexOf(k) < 0)) { S(k); return Promise.resolve(false); }   // nothing to read: the map is drawn as it is put on screen
     var s = S(k);
-    s.loading = idb('readonly', function (o) { return o.get(location.pathname + '|' + k); }).then(function (rec) {
+    s.loading = (old ? moveOld(k) : Promise.resolve()).then(function () { return read(k, s); });
+    return s.loading.then(function (v) { s.loading = null; if (k === key) again(); return v; });
+  }
+  function read(k, s) {   // the key's files and ticks kept in this browser, read into s
+    return idb('readonly', function (o) { return o.get(location.pathname + '|' + k); }).then(function (rec) {
       if (!rec || !rec.files) return false;
       return Promise.all(rec.files.map(function (f) { return T.read(f.src, f.name).then(function (r) { return r.ok ? r.table : null; }, function () { return null; }); })).then(function (ts) {
         var ids = [];
@@ -78,7 +104,6 @@
         return k === key && on();
       });
     }, function () { return false; });
-    return s.loading.then(function (v) { s.loading = null; if (k === key) again(); return v; });
   }
 
   function el(tag, cls, text) {
@@ -327,6 +352,7 @@
       ev.preventDefault(); add(t, null, 'pasted cells');
     });
     box.appendChild(drop);
+    if (says[key]) box.appendChild(el('p', 'm2-ov-scope', says[key]));
     if (s.say) box.appendChild(el('p', 'm2-ov-say', s.say));
     if (s.loading) { box.appendChild(el('p', 'm2-ov-note', 'Reading the data kept for this map\u2026')); return; }
     if (!s.files.length) return;   // nothing loaded: the box to add data alone
@@ -410,6 +436,7 @@
     '.m2-ov-drop:hover, .m2-ov-drop.m2-ov-over, .m2-ov-drop:focus-visible { background: rgba(0,0,0,.05); }' +
     '.m2-ov-h { text-transform: none; }' +
     '.m2-ov-note { margin: 4px 0; }' +
+    '.m2-ov-scope { margin: 0 0 6px; font-size: 12px; opacity: .72; }' +
     '.m2-ov-say { color: #b3261e; margin: 4px 0; }' +
     '.m2-ov-from { margin: 10px 0 4px; display: flex; align-items: flex-start; gap: 6px; } .m2-ov-fname { flex: 1; min-width: 0; overflow-wrap: anywhere; } .m2-ov-from b { font-weight: 600; }' +
     '.m2-ov-remove { border: 0; background: none; color: inherit; font: inherit; font-size: 16px; line-height: 1; padding: 0 2px; cursor: pointer; opacity: .6; } .m2-ov-remove:hover, .m2-ov-remove:focus-visible { opacity: 1; }' +
@@ -425,5 +452,5 @@
     '.m2-ov-data { margin: 0; padding: 0; list-style: none; } .m2-ov-data span { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1px solid ' + FADED + '; }' +
     '.m2-ov-data li { margin: 2px 0; }';
   document.head.appendChild(css);
-  window.ViewerOverlay = { on: on, paint: paint, values: values, panel: panel, use: use, KEY: KEY };
+  window.ViewerOverlay = { on: on, paint: paint, values: values, panel: panel, use: use, keyOf: keyOf, KEY: KEY };
 })();
