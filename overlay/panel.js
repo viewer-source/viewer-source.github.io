@@ -9,8 +9,9 @@
 // folder:<top>, one per map in no folder, map:<key>, and the one of the whole page, all) are read into ds once, each
 // file keeping its scope (folder or map), and kept as they were; nothing is written into a map file
 // (the drawing changes a copy of the picture only).
-//   ViewerOverlay.keyOf(group, mapKey) -> { key, map, folder }: the map's place: its top folder (folder:<the first part
-//     of group>, the key of before) or, for a map in no folder, its own (map:<mapKey>)
+//   ViewerOverlay.keyOf(group, mapKey, also) -> { key, map, folder, ids }: the map's place: its top folder (folder:<the
+//     first part of group>, the key of before) or, for a map in no folder, its own (map:<mapKey>); map: mapKey without
+//     "@site"; ids: it and the map's other names (also), any of which a file's home may hold
 //   ViewerOverlay.use(place) -> Promise of true when the kept datasets were read from this browser and some shown on
 //     this map are ticked (the page draws the map again); the map's datasets are those covering the place from the call on
 //   ViewerOverlay.KEY: the localStorage key of the list of maps with data (the page loads this code for them)
@@ -50,10 +51,14 @@
   var maps = {}, key = '', here = { map: '', folder: '' }, env = null, ver = 0;
   var KEY = 'atlas-overlays:' + location.pathname, DB = 'atlas-overlays', DS = 'ds';
   var store = { files: [], ticked: [], opens: [], shut: [], next: 1, method: null, loading: null, read: false };
+  // a map's identity: its short ID where it has one, its list key else; "@site" taken off, as the Website row of a map
+  // is <ID>@site while its owner's map with that ID is listed and <ID> while it is not, which changes with what was
+  // loaded first, after a restart above all; a file set on any of the map's names (ids) is the map's
+  function bare(x) { return String(x == null ? '' : x).replace(/@site$/, ''); }
   function covers(f, at) {
     at = at || here;
-    var h = f.home || {};
-    return f.scope === 'list' || (f.scope === 'folder' ? !!at.folder && h.folder === at.folder : h.map === at.map);
+    var h = f.home || {}, ids = (at.ids && at.ids.length ? at.ids : [at.map]).map(bare);
+    return f.scope === 'list' || (f.scope === 'folder' ? !!at.folder && h.folder === at.folder : ids.indexOf(bare(h.map)) >= 0);
   }
   function seen(id) { var f = fileOf(store, id); return !!f && covers(f); }
   function part(name) {   // a view's list: the store's entries covering the place; set, it replaces only those
@@ -100,9 +105,10 @@
       S().say = 'The data could not be kept in this browser: it stays until the page closes'; again();
     });
   }
-  function keyOf(group, mapKey) {
-    var top = String(group || '').split('/')[0].trim(), m = mapKey == null ? '' : String(mapKey);
-    return { key: top ? 'folder:' + top : 'map:' + m, map: m, folder: top };
+  function keyOf(group, mapKey, also) {   // also: the map's other names (its list key, its file name), matched as its own
+    var top = String(group || '').split('/')[0].trim(), m = bare(mapKey), ids = [m];
+    (also || []).forEach(function (x) { x = bare(x); if (x && ids.indexOf(x) < 0) ids.push(x); });
+    return { key: top ? 'folder:' + top : 'map:' + m, map: m, folder: top, ids: ids };
   }
   var OLD = 'all';
   function moved() { try { return !!localStorage.getItem(KEY + ':moved'); } catch (e) { return false; } }   // the old set of the whole page already copied to a folder's record
@@ -110,7 +116,7 @@
     if (typeof p === 'string') p = /^folder:/.test(p) ? { key: p, map: '', folder: p.slice(7) } : { key: p, map: p.replace(/^map:/, ''), folder: '' };
     p = p || { key: '', map: '', folder: '' };
     var k = p.key + '|' + p.map, same = k === key;
-    key = k; here = { map: p.map || '', folder: p.folder || '' };
+    key = k; here = { map: bare(p.map), folder: p.folder || '', ids: p.ids || [bare(p.map)] };
     if (!same) memo = { nodes: null, key: '', o: null };
     if (store.read && !listed().some(function (x) { return x !== DS; })) return Promise.resolve(false);   // read already: the map is drawn as it is put on screen
     if (store.loading) return store.loading.then(function () { return false; });

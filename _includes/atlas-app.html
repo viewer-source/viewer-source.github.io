@@ -4740,7 +4740,7 @@ page, so its styles keep the base they were made on).
   // with them once read
   function ovlUse(m) {
     if (!m) return;
-    var go = function () { if (current !== m) return; var o = window.ViewerOverlay.keyOf(m.group, m.id); window.ViewerOverlay.use(o).then(function (drawn) { if (drawn && current === m) { darkSwitched(); renderInfo(); } }); };
+    var go = function () { if (current !== m) return; var o = window.ViewerOverlay.keyOf(m.group, m.mapId || m.id, [m.id, m.stem]); window.ViewerOverlay.use(o).then(function (drawn) { if (drawn && current === m) { darkSwitched(); renderInfo(); } }); };
     if (window.ViewerOverlay) { go(); return; }
     var ks; try { ks = JSON.parse(localStorage.getItem('atlas-overlays:' + location.pathname) || '[]') || []; } catch (e) { ks = []; }
     if (ks.length) ovlLoad(go);   // anything kept: a file's scope may cover this map whatever its folder
