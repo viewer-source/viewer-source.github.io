@@ -4709,8 +4709,8 @@ page, so its styles keep the base they were made on).
   // chosen once opened (plugShown).
   var infoOn = 'ann', infoSel = null, plugShown = null, ovlWait = null, HEADS = [], plugLast = null;
   // the rail's Overlays button (data-win plug, the one plugin with a panel): opens the panel on the plugin heading shown
-  // last (the first plugin's before any); pressed while that panel shows, it stays (a press shows
-  // a panel, it never takes one away), its cross closes it. Pressed looks only while its
+  // last (the first plugin's before any); pressed while that panel shows, it closes it, as its cross
+  // does. Pressed looks only while its
   // panel is in view: the Edit window on the right covers it (plugMark() with no argument, from railMark)
   function plugMark(on) {
     if (on !== undefined) plugMark.on = on;
@@ -4726,7 +4726,7 @@ page, so its styles keep the base they were made on).
       return;
     }
     var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
-    if (b && b.classList.contains('m2-plug-on') && info.childNodes.length) return;   // its panel shows: it stays
+    if (b && b.classList.contains('m2-plug-on') && info.childNodes.length) { closeInfo(); return; }   // its panel shows: the press closes it, as its cross
     var h = infoHead(plugLast) || HEADS.filter(function (x) { return x.body; })[0];
     if (!h) return;
     infoOn = plugShown = h.id; renderInfo();
