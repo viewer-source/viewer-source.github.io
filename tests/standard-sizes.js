@@ -113,6 +113,14 @@ function checkFile(s, r, name) {
     }); });
   });
   ok(!term.length, name + ': terminals on their submap\'s edge, the lines at them with them (' + term.slice(0, 3).join('; ') + ')');
+  var room = [];   // a submap with terminals on its left or right: wide enough for the deepest of each and its name between them
+  Object.keys(Z.G).forEach(function (id) {
+    var z = Z.G[id]; if (z.cls !== 'submap' || !A.G[id]) return;
+    var d = [0, 0];
+    Object.keys(Z.G).forEach(function (k) { var t = Z.G[k]; if (t.up === z.el && isTerm(t) && A.G[k]) { var s = sideOf(A.G[k]); if (s < 2) d[s] = Math.max(d[s], t.box[2]); } });
+    if ((d[0] || d[1]) && z.box[2] < d[0] + d[1] + nameW(label(z.el)) + 14 - 0.01) room.push(id + ' ' + z.box[2]);
+  });
+  ok(!room.length, name + ': a submap wide enough for its terminals and its name between them (' + room.slice(0, 3).join('; ') + ')');
   // 3
   var icons = [], touch = [];
   Object.keys(Z.G).forEach(function (id) { var z = Z.G[id]; if (z.icon && !z.act && z.box && !(z.box[3] === 15)) icons.push(id + ' ' + z.box[3]); });

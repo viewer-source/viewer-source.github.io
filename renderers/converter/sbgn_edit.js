@@ -2107,8 +2107,8 @@
   //   variables SV_H and units UNIT_H high, widths from their text (fileIconSize's rule; a state variable of up to two
   //   characters a circle SV_H across), at the same place relative to
   //   their glyph's box (a side's icons that would touch laid along it 2 apart); an activity's unit where the editor
-  //   draws it (afUnitBox). A submap's terminals on the edge of its new box (the box wide or high enough for each), on their side, at
-  //   their place along it scaled. A process's or gate's ports ANT from its side; a line's end at a resized box on the same side of
+  //   draws it (afUnitBox). A submap's terminals on the edge of its new box (the box wide or high enough for its terminals on
+  //   opposite sides and its name between them), on their side, at their place along it scaled. A process's or gate's ports ANT from its side; a line's end at a resized box on the same side of
   //   it (edgeEnd), one at a moved port moved with it. Line and border widths in
   //   the styles: 2 where the commonest width times f is 1.5 or more, else 1; a width 2.5 times the commonest or more
   //   keeps its weight, times f, as a whole number. Fonts: a name NAME_FONT plain, a state variable's and a unit's text
@@ -2167,9 +2167,10 @@
       });
       var need = function (L) { return L.reduce(function (s, q) { return s + q.w; }, 0) + 2 * (L.length + 1); };
       if (P && STD_ROW.test(cls(el))) {   // wide enough for the icons along its top and bottom (a submap: and high and wide enough for each terminal on its side)
-        var tl = [0, 0];
-        if (cls(el) === 'submap') kids(el, 'glyph').forEach(function (c) { var b = c.getAttribute('class') === 'terminal' && B(c); if (b && b[2] > 0 && b[3] > 0) { var j = tSide(c, b, pb) < 2 ? 0 : 1; tl[j] = Math.max(tl[j], Math.ceil(Math.max(b[2], b[3]))); } });
-        var wn = Math.max(Math.ceil(Math.max(need(side.t), need(side.b))), tl[0]), hn = Math.max(P[1][3], tl[1]), n0 = P[1];
+        var tl = [0, 0, 0, 0], nm = kid(el, 'label'), nt = nm ? nm.getAttribute('text') || '' : '';   // the deepest terminal on each side (left, right, top, bottom)
+        if (cls(el) === 'submap') kids(el, 'glyph').forEach(function (c) { var b = c.getAttribute('class') === 'terminal' && B(c), j; if (b && b[2] > 0 && b[3] > 0) { j = tSide(c, b, pb); tl[j] = Math.max(tl[j], Math.ceil(Math.max(b[2], b[3]))); } });
+        var nh = Math.ceil((nt.split('\n').length * 1.2 + 2 * NAME_PAD) * NAME_FONT);   // the name's lines, as tall as nameFits is wide
+        var wn = Math.max(Math.ceil(Math.max(need(side.t), need(side.b))), tl[0] || tl[1] ? tl[0] + tl[1] + nameFits(nt) : 0), hn = Math.max(P[1][3], tl[2] || tl[3] ? tl[2] + tl[3] + nh : 0), n0 = P[1];
         if (wn > n0[2] || hn > n0[3]) P[1] = [n0[0] + n0[2] / 2 - Math.max(wn, n0[2]) / 2, n0[1] + n0[3] / 2 - hn / 2, Math.max(wn, n0[2]), hn];
       }
       var pn = P ? P[1] : pb;
