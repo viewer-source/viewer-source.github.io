@@ -275,7 +275,7 @@
       if (!measured) {
         g.setAttribute('data-ov', 'faded');
         shapes.forEach(function (x) {   // a quiet kind with a colour of its own: light grey, so it is still seen
-          if (filled(x)) { if (e.other === 'fill') { set(x, 'fill', GREY); set(x, 'fill-opacity', '1'); } else set(x, 'fill', 'none'); }
+          if (filled(x)) { if (e.other === 'fill') { set(x, 'fill', GREY); set(x, 'fill-opacity', '1'); } else { set(x, 'fill', '#ffffff'); set(x, 'fill-opacity', '1'); } }   // white and opaque: a multimer's back copies never show through
           if (stroked(x)) set(x, 'stroke', FADED);
         });
         texts.forEach(function (t) { set(t, 'fill', FADED); own2(t).forEach(function (sp) { set(sp, 'fill', FADED); }); });

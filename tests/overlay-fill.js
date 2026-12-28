@@ -181,9 +181,9 @@ var GREY = '#f2f2f2', FADED = '#a6a6a6';
       ok('its label in the faded grey', unk.every(function (e) { return e.texts.every(function (x) { return x === FADED; }); }), JSON.stringify(unk.map(function (e) { return e.texts; })));
     }
     if (lbl.length) ok('a white fill-only one (a text label) left as drawn', lbl.every(function (e) { return !e.ov; }), JSON.stringify(lbl.slice(0, 2)));
-    if (bord.length) ok('a white bordered kind (phenotype) faded: no fill, grey border and label: ' + bord.map(function (e) { return e.label; }).join(', '), bord.every(function (e) {
-      return e.ov === 'faded' && e.fills.every(function (x) { return !x || x === 'none'; }) && e.strokes.every(function (s) { return !s || s === 'none' || s === FADED; }) && e.texts.every(function (x) { return x === FADED; });
-    }), JSON.stringify(bord.filter(function (e) { return e.ov !== 'faded' || e.fills.some(function (x) { return x && x !== 'none'; }); }).slice(0, 2)));
+    if (bord.length) ok('a white bordered kind (phenotype) faded: filled white and opaque (no back copy seen through it), grey border and label: ' + bord.map(function (e) { return e.label; }).join(', '), bord.every(function (e) {
+      return e.ov === 'faded' && e.fills.every(function (x) { return !x || x === 'none' || x === '#ffffff'; }) && e.fills.some(function (x) { return x === '#ffffff'; }) && e.opacity.every(function (o) { return o === '1'; }) && e.strokes.every(function (s) { return !s || s === 'none' || s === FADED; }) && e.texts.every(function (x) { return x === FADED; });
+    }), JSON.stringify(bord.filter(function (e) { return e.ov !== 'faded' || e.fills.some(function (x) { return x && x !== 'none' && x !== '#ffffff'; }); }).slice(0, 2)));
     if (rest.length) ok('a process, a gate or a source and sink left as drawn (' + rest.length + ')', rest.every(function (e, k) { return !e.ov; }));
     if (/asthmamap/.test(id)) ok('the map has an Unknown with a colour to read', unk.length > 0);
     if (mi === MAPS.length - 1) {   // Overlays off: each kind with its own look again
