@@ -1,6 +1,6 @@
 #!/bin/sh
 # Gives a site the viewer: sh copy-to-site.sh <clone of the site's repository>
-# Copies only the viewer (atlas-app.html, atlas-tags.css, its look in look-lines.css and look-view.css, the editor's editor/ and the renderers it runs in renderers/ (loaded only where --m2-edit is on), the overlay code in overlay/, and the legend card into images/legend/) into the site's _includes/ and writes _includes/VERSION
+# Copies only the viewer (atlas-app.html, the interface recipe recipe.css, atlas-tags.css, its look in look-lines.css and look-view.css, the editor's editor/ and the renderers it runs in renderers/ (loaded only where --m2-edit is on), the overlay code in overlay/, and the legend card into images/legend/) into the site's _includes/ and writes _includes/VERSION
 # (this repository and its commit). The site's own header, styles, tab icon and pages are not touched.
 set -e
 site=$1
@@ -13,7 +13,7 @@ if ! grep -q '"stem":' "$site"/pages/*index.json "$site"/index.json 2>/dev/null;
 fi
 # the editor built from its sources first, so a stale editor.js is never copied (needs npm ci in the viewer folder)
 if [ -f "$here/editor/build.js" ]; then (cd "$here" && node -e "require.resolve('esbuild')" 2>/dev/null && node editor/build.js >/dev/null) || echo "note: editor/editor.js copied as it is (no esbuild here: npm ci in the viewer folder)"; fi
-cp "$here/_includes/atlas-app.html" "$here/_includes/atlas-tags.css" "$here/_includes/look-lines.css" "$here/_includes/look-view.css" "$site/_includes/"
+cp "$here/_includes/atlas-app.html" "$here/_includes/recipe.css" "$here/_includes/atlas-tags.css" "$here/_includes/look-lines.css" "$here/_includes/look-view.css" "$site/_includes/"
 rm -f "$site/_includes/atlas-edit.js"   # the editor's older single file, from before editor/
 rm -rf "$site/editor" && cp -r "$here/editor" "$site/editor"   # the editor, loaded by the viewer only where --m2-edit is on
 for f in yrender/yrender.js converter/cdrender.js converter/cd_edit.js converter/cd_make.js converter/sbgn_edit.js converter/sbml_edit.js converter/sbgnml_read.js converter/sbml_read.js converter/sbml_first.js layout/layout.js layout/first_layout.js; do   # the renderers the editor runs, of the same commit

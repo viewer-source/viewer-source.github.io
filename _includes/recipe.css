@@ -1,0 +1,38 @@
+  /* THE INTERFACE RECIPE: one class per kind of control, its look from the named values above (the colours, the
+     corners) and the few added here (the type sizes, the cross). A new or changed control takes its kind's class and
+     no look of its own; an exception is a written one (tests/recipe-exceptions.tsv), never made in place.
+     Held by tests/recipe.js (classes and values) and
+     release/hovers.js (every hover here under its kind). Inside the Edit window the accent is redefined as the light
+     grey square (THE EDIT WINDOW'S OWN STYLE), so a page kind used there comes out quiet with no rule of its own. */
+  :where(:root) {
+    --m2-type: 12px;             /* every label, value, field, list, note and text button of the panels */
+    --m2-type-big: 14px;         /* the PD and AF tabs, the Edit window's full-width action buttons, the list's rows */
+    --m2-type-title: 13px;       /* a panel's own title (Overlays) */
+    --m2-cross: #b4b4b4;         /* the close cross, the soft grey of the group chevrons */
+    --m2-radius-sign: 6px;       /* the corners of a sign button's light grey square */
+  }
+  /* sign button: no frame, the sign grey; the light grey square under the pointer; on, the square with a darker sign */
+  .m2-ui-sign { display: inline-flex; align-items: center; justify-content: center; flex: none; margin: 0; padding: 0;
+    border: 0; border-radius: var(--m2-radius-sign); background: none; color: var(--m2-sign); cursor: pointer; font: inherit; }
+  .m2-ui-sign:hover:not(:disabled) { background: var(--m2-soft); color: var(--m2-sign-hover); }
+  .m2-ui-sign[aria-pressed="true"], .m2-ui-sign.m2-on { background: var(--m2-soft); color: var(--m2-sign-on); }
+  .m2-ui-sign:disabled { opacity: .4; cursor: default; }
+  /* text button: the edge in the text's grey; the accent fill with white text under the pointer and when chosen (in the
+     Edit window the light grey square, the accent being redefined there; chosen adds the darker grey edge) */
+  .m2-ui-text { display: inline-block; width: auto; min-width: 46px; box-sizing: border-box; margin: 0; padding: 4px 8px;
+    font: inherit; font-size: var(--m2-type); line-height: 18px; text-align: center; cursor: pointer;
+    background: var(--m2-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius-button); color: var(--m2-button); }
+  .m2-ui-text:hover:not(:disabled), .m2-ui-text.m2-on { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }
+  #m2-editwin .m2-ui-text.m2-on { border-color: var(--m2-sign-edge); color: var(--m2-ed-value); }
+  .m2-ui-text:disabled { opacity: .4; cursor: default; }
+  /* quiet text: a line of text that does something, no button look, no hover */
+  .m2-ui-quiet, .m2-ui-quiet:hover:not(:disabled) { display: inline; width: auto; margin: 0; padding: 0; border: 0; background: none;
+    font: inherit; font-size: var(--m2-type); line-height: 1.4; text-align: left; color: var(--m2-muted); cursor: pointer; }
+  /* close: a thin cross in the cross grey, no square under the pointer */
+  .m2-ui-close { display: flex; align-items: center; flex: none; margin: 0; padding: 0 2px; border: 0; background: none; cursor: pointer; }
+  .m2-ui-close svg { width: 12px; height: 12px; stroke: var(--m2-cross); stroke-width: 1.5; stroke-linecap: round; fill: none; }
+  /* a panel's title, a section's heading, a row's label, a note under it */
+  .m2-ui-title { font-size: var(--m2-type-title); font-weight: 400; color: var(--m2-ed-value, #202124); margin: 0; }
+  .m2-ui-head { font-size: var(--m2-type); font-weight: 400; color: var(--m2-ed-value, #202124); margin: 12px 0 4px; }
+  .m2-ui-label { font-size: var(--m2-type); color: var(--m2-ed-name, #5f6368); }
+  .m2-ui-note { font-size: var(--m2-type); color: var(--m2-muted); }

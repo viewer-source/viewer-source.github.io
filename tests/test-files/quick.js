@@ -130,6 +130,7 @@ function report(r, knownName) {
   };
   var windowless = Promise.all([
     (async function () {
+      report(await run('interface recipe (recipe.js)', [node, 'tests/recipe.js']));   // classes and values, under a second
       report(await run('pictures (pictures.js)', [node, 'tests/test-files/pictures.js', root]));
       report(await run('runner (run.js --draw --edits)', [node, 'tests/test-files/run.js', root, '--draw', '--edits']));
       await slow('sbgn-create sbgn-icon-props cd-make-main cd-live sbgn-names');
