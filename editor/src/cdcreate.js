@@ -1790,13 +1790,13 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
       node: function (i) { return cdProp(i) ? i : -1; },
       off: function (k, i) {   // pNow: look's, read just before; no Text colour or Bold (CellDesigner keeps only a name's size); Picture on a compartment or a species not a member (cdPicAble); no SBGN-ML row (a line's colour, an antenna, a tag's Orientation, a compartment's Shape); a compartment no border width, multimer or font size (CellDesigner keeps none for its name), a complex no multimer, an Unknown no border width
         if (k === 'pic') return !cdPicAble(i);
-        return k === 'line' || k === 'ant' || k === 'way' || k === 'shape' || k === 'tcol' || k === 'bold' || (k === 'ss' && (/^(COMPARTMENT|DEGRADED)$/.test(pNow.cls) || pNow.cls === 'SIMPLE_MOLECULE' && !pNow.ss)) || (/^(mem|outer|inner)$/.test(k) && pNow.cls !== 'COMPARTMENT') || (/^(label|font|fill|multimer)$/.test(k) && pNow.cls === 'DEGRADED') || (/^(width|multimer|def|font)$/.test(k) && pNow.cls === 'COMPARTMENT') || (/^(multimer|def)$/.test(k) && pNow.cls === 'COMPLEX') || (k === 'width' && pNow.cls === 'UNKNOWN');   // an Unknown has no outline in CellDesigner, so no border width
+        return k === 'line' || k === 'ant' || k === 'way' || k === 'shape' || k === 'tcol' || k === 'bold' || (k === 'ss' && (/^(COMPARTMENT|DEGRADED)$/.test(pNow.cls) || pNow.cls === 'SIMPLE_MOLECULE' && !pNow.ss)) || (/^(mem|outer|inner)$/.test(k) && pNow.cls !== 'COMPARTMENT') || (/^(label|font|fill|multimer|mcount)$/.test(k) && pNow.cls === 'DEGRADED') || (/^(width|multimer|mcount|def|font)$/.test(k) && pNow.cls === 'COMPARTMENT') || (/^(multimer|mcount|def)$/.test(k) && pNow.cls === 'COMPLEX') || (k === 'width' && pNow.cls === 'UNKNOWN');   // an Unknown has no outline in CellDesigner, so no border width
       },
       look: function (i) {   // null while the file is behind the map read (an undo not drawn yet); read once per node and file (it runs with every paint)
         var id = nodes2[i].id;
         if (cdLook[0] !== id || cdLook[1] !== shared.cd.now) {
           var L = null;
-          try { L = cdMk.look(shared.cd.now, id); var ss = cdMk.features(shared.cd.now, id).structural; var pn = cdPicOf(id); L = { pic: pn ? { name: pn, src: cdPicUrl(pn) } : null, ss: ss ? ss.text : '', label: cdNameOf(id, true), font: L.font, fill: L.fill, line: '#000000', width: L.width, multimer: L.multimer, cls: L.cls, mem: L.mem, outer: L.outer, inner: L.inner }; } catch (e) { L = null; }
+          try { L = cdMk.look(shared.cd.now, id); var ss = cdMk.features(shared.cd.now, id).structural; var pn = cdPicOf(id); L = { pic: pn ? { name: pn, src: cdPicUrl(pn) } : null, ss: ss ? ss.text : '', label: cdNameOf(id, true), font: L.font, fill: L.fill, line: '#000000', width: L.width, multimer: L.multimer, mcount: String(cdMk.aliasInfo(shared.cd.now, id).homodimer || 1), cls: L.cls, mem: L.mem, outer: L.outer, inner: L.inner }; } catch (e) { L = null; }
           cdLook = [id, shared.cd.now, L];
         }
         var L2 = cdLook[2] && Object.assign({}, cdLook[2]);
@@ -1806,6 +1806,12 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
       set: function (k, v, is) {   // every node of is given the value, one undo step
         var ids = is.map(function (i) { return nodes2[i].id; }), all = function (f) { return cdApply(function (t) { ids.forEach(function (id) { t = f(t, id); }); return t; }, ids); };
         if (k === 'label') return all(function (t, id) { return cdMk.rename(t, id, v.replace(/[\r\n]+/g, ' ')); });
+        if (k === 'mcount') {   // the multimer's count as a number (CellDesigner's homodimer), 1 to 99, the nearest silently; 1 makes it single; from 1, the top made free as Multimer's tick does
+          var mc = parseFloat(v);
+          if (!isFinite(mc)) return false;
+          mc = Math.min(Math.max(Math.round(mc), 1), 99);
+          return all(function (t, id) { var was = cdMk.aliasInfo(t, id).homodimer || 1; if (mc === was) return t; t = cdMk.homodimer(t, id, mc); return was === 1 ? cdTopClear(t, id, true) : t; });
+        }
         if (k === 'multimer') return all(function (t, id) { return !v ? cdMk.homodimer(t, id, 1) : cdMk.aliasInfo(t, id).homodimer > 1 ? t : cdTopClear(cdMk.homodimer(t, id, 2), id, true); });   // a count above 2 kept; the top made free for N:2
         if (k === 'width') { var x = parseFloat(v); return isFinite(x) && all(function (t, id) { return cdMk.restyle(t, id, { width: Math.min(Math.max(x, 0.25), 20) }); }); }   // outside 0.25 to 20: the nearest, silently
         if (k === 'font') { var z = parseFloat(v); return isFinite(z) && all(function (t, id) { return cdMk.restyle(t, id, { font: Math.min(Math.max(Math.round(z), 1), 200) }); }); }   // whole numbers (CellDesigner's), 1 to 200: the nearest, silently

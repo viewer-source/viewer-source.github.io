@@ -4793,7 +4793,7 @@
           wf.title = wf.disabled ? "Set by the side of the submap the terminal sits on" : "";
         }
         var an = hubGroup(i) ? sbAnts()[nodes2[i].id] : null;
-        return { pic: sbPicLook(i), label: nameOf(i), font: o.font, fill: o.fill ? o.fill.slice(0, 7).toLowerCase() : "", line: (o.line || "#000000").slice(0, 7).toLowerCase(), width: o.width, multimer: o.multimer, tcol: (o.text || "#000000").slice(0, 7).toLowerCase(), bold: !!o.bold, way: sbJs.wayOfR && sbJs.wayOfR(r) || "right", shape: sbJs.ovalOfR && sbJs.ovalOfR(r) ? "Oval" : "Rectangle", ant: an == null ? "" : an };
+        return { pic: sbPicLook(i), label: nameOf(i), font: o.font, fill: o.fill ? o.fill.slice(0, 7).toLowerCase() : "", line: (o.line || "#000000").slice(0, 7).toLowerCase(), width: o.width, multimer: o.multimer, mcount: sbMultiCount(i, o.multimer), tcol: (o.text || "#000000").slice(0, 7).toLowerCase(), bold: !!o.bold, way: sbJs.wayOfR && sbJs.wayOfR(r) || "right", shape: sbJs.ovalOfR && sbJs.ovalOfR(r) ? "Oval" : "Rectangle", ant: an == null ? "" : an };
       }
     };
   }
@@ -4948,6 +4948,7 @@
     if (k === "font" && sbJs.GLT.test(c)) return false;
     if (k === "label" || k === "font" || k === "tcol" || k === "bold") return !sbJs.NAMED.test(c);
     if (k === "multimer") return !multiOk(i);
+    if (k === "mcount") return !multiOk(i);
     if (k === "ant") return !hubGroup(i) || sbAnts()[nodes2[i].id] == null;
     if (k === "pic") return !sbPicAble(i);
     if (EXTRA.indexOf(k) >= 0) return true;
@@ -4984,6 +4985,60 @@
       });
     } });
   }
+  function sbMultiCount(i, multi) {
+    if (!multi) return "1";
+    var u = svList(i).filter(function(q) {
+      return q[3] === UI;
+    }).map(function(q) {
+      return /^N:\s*(\d+)$/.exec(q[0]);
+    }).filter(Boolean)[0];
+    return u ? u[1] : "";
+  }
+  function sbMultiCountSet(v, is) {
+    var n = String(v).trim() === "" ? 0 : parseFloat(v), t2 = shared.text, ids = is.map(function(i) {
+      return nodes2[i].id;
+    }), added = [];
+    if (!isFinite(n)) return false;
+    n = n && Math.min(Math.max(Math.round(n), 1), 99);
+    is.forEach(function(i, x) {
+      var id = ids[x], multi = sbJs.lookOf(realizerOf(nodes2[i].el)).multimer;
+      if (n === 1) {
+        if (multi) {
+          t2 = sbJs.multimer(t2, id, false, sbO());
+          t2 = countOff(t2, i);
+        }
+        return;
+      }
+      if (!n) {
+        if (multi) t2 = countOff(t2, i);
+        return;
+      }
+      if (!multi) t2 = sbJs.multimer(t2, id, true, sbO());
+      var js = svList(i).filter(function(q) {
+        return q[3] === UI;
+      }).map(function(q, j) {
+        return /^N:\s*\d*$/.test(q[0]) ? j : -1;
+      }).filter(function(j) {
+        return j >= 0;
+      });
+      if (js.length) t2 = sbJs.unitValue(t2, id, js[0], "N:" + n, sbO());
+      else {
+        t2 = sbJs.unit(t2, id, "N:" + n, sbO());
+        added.push(id);
+      }
+    });
+    if (t2 === shared.text) return false;
+    var was = added.map(function(id) {
+      return [id, boxOf(nodes2.findIndex(function(q) {
+        return q.id === id;
+      }))];
+    });
+    return commit(t2, { name: "multimer count", ids, quiet: true, reparse: true, then: function() {
+      if (!shared.afSbgn) was.forEach(function(w) {
+        if (svSettle(w[0], null)) svHold(w[0], w[1]);
+      });
+    } });
+  }
   function sbSet(k, v, is) {
     var ids = is.map(function(i) {
       return nodes2[i].id;
@@ -4996,6 +5051,7 @@
         return { id: nodes2[i].id, ant: Math.min(Math.max(L, 1), 200) };
       }));
     }
+    if (k === "mcount") return sbMultiCountSet(v, is);
     ids.forEach(function(id) {
       if (k === "label") t2 = sbJs.label(t2, id, v.replace(/[\r\n]+/g, " "));
       else if (k === "multimer") {
@@ -9977,7 +10033,7 @@
       },
       off: function(k, i) {
         if (k === "pic") return !cdPicAble(i);
-        return k === "line" || k === "ant" || k === "way" || k === "shape" || k === "tcol" || k === "bold" || k === "ss" && (/^(COMPARTMENT|DEGRADED)$/.test(pNow.cls) || pNow.cls === "SIMPLE_MOLECULE" && !pNow.ss) || /^(mem|outer|inner)$/.test(k) && pNow.cls !== "COMPARTMENT" || /^(label|font|fill|multimer)$/.test(k) && pNow.cls === "DEGRADED" || /^(width|multimer|def|font)$/.test(k) && pNow.cls === "COMPARTMENT" || /^(multimer|def)$/.test(k) && pNow.cls === "COMPLEX" || k === "width" && pNow.cls === "UNKNOWN";
+        return k === "line" || k === "ant" || k === "way" || k === "shape" || k === "tcol" || k === "bold" || k === "ss" && (/^(COMPARTMENT|DEGRADED)$/.test(pNow.cls) || pNow.cls === "SIMPLE_MOLECULE" && !pNow.ss) || /^(mem|outer|inner)$/.test(k) && pNow.cls !== "COMPARTMENT" || /^(label|font|fill|multimer|mcount)$/.test(k) && pNow.cls === "DEGRADED" || /^(width|multimer|mcount|def|font)$/.test(k) && pNow.cls === "COMPARTMENT" || /^(multimer|mcount|def)$/.test(k) && pNow.cls === "COMPLEX" || k === "width" && pNow.cls === "UNKNOWN";
       },
       look: function(i) {
         var id = nodes2[i].id;
@@ -9987,7 +10043,7 @@
             L = cdMk.look(shared.cd.now, id);
             var ss = cdMk.features(shared.cd.now, id).structural;
             var pn = cdPicOf(id);
-            L = { pic: pn ? { name: pn, src: cdPicUrl(pn) } : null, ss: ss ? ss.text : "", label: cdNameOf(id, true), font: L.font, fill: L.fill, line: "#000000", width: L.width, multimer: L.multimer, cls: L.cls, mem: L.mem, outer: L.outer, inner: L.inner };
+            L = { pic: pn ? { name: pn, src: cdPicUrl(pn) } : null, ss: ss ? ss.text : "", label: cdNameOf(id, true), font: L.font, fill: L.fill, line: "#000000", width: L.width, multimer: L.multimer, mcount: String(cdMk.aliasInfo(shared.cd.now, id).homodimer || 1), cls: L.cls, mem: L.mem, outer: L.outer, inner: L.inner };
           } catch (e) {
             L = null;
           }
@@ -10011,6 +10067,17 @@
         if (k === "label") return all(function(t, id) {
           return cdMk.rename(t, id, v.replace(/[\r\n]+/g, " "));
         });
+        if (k === "mcount") {
+          var mc = parseFloat(v);
+          if (!isFinite(mc)) return false;
+          mc = Math.min(Math.max(Math.round(mc), 1), 99);
+          return all(function(t, id) {
+            var was = cdMk.aliasInfo(t, id).homodimer || 1;
+            if (mc === was) return t;
+            t = cdMk.homodimer(t, id, mc);
+            return was === 1 ? cdTopClear(t, id, true) : t;
+          });
+        }
         if (k === "multimer") return all(function(t, id) {
           return !v ? cdMk.homodimer(t, id, 1) : cdMk.aliasInfo(t, id).homodimer > 1 ? t : cdTopClear(cdMk.homodimer(t, id, 2), id, true);
         });
@@ -26136,7 +26203,8 @@
       ["fill", "Fill colour", "colour"],
       ["line", "Border colour", "colour"],
       ["width", "Border width", "num"],
-      ["multimer", "Multimer", "check"]
+      ["multimer", "Multimer", "check"],
+      ["mcount", "Count", "num", ' min="1" max="99"', "How many copies the multimer holds: CellDesigner\u2019s homodimer, SBGN\u2019s N:n; 1 makes it single"]
     ];
     props = document.createElement("div");
     props.className = "m2-ed-props";

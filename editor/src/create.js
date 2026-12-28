@@ -2984,7 +2984,7 @@ import { annotateItem } from './annotate.js';
     var ROWS, props, EROWS, RROWS, IROWS, AROWS;
     function __run43() {   // run at start, in order (__start)
     ROWS = [['label', 'Label', 'text'], ['font', 'Font size', 'num', ' min="1" max="200"', 'The name\u2019s size'], ['tcol', 'Text colour', 'colour', '', 'The name\u2019s colour'], ['bold', 'Bold', 'check', '', 'The name in bold'], ['w', 'Width', 'num'], ['h', 'Height', 'num'], ['fill', 'Fill colour', 'colour'],
-      ['line', 'Border colour', 'colour'], ['width', 'Border width', 'num'], ['multimer', 'Multimer', 'check']];
+      ['line', 'Border colour', 'colour'], ['width', 'Border width', 'num'], ['multimer', 'Multimer', 'check'], ['mcount', 'Count', 'num', ' min="1" max="99"', 'How many copies the multimer holds: CellDesigner\u2019s homodimer, SBGN\u2019s N:n; 1 makes it single']];
     // a row: [key, name, kind (text, num, colour, check), its input's limits, its title]; a format's part may add its own rows (propRows)
     props = document.createElement('div');
     props.className = 'm2-ed-props'; props.hidden = true;

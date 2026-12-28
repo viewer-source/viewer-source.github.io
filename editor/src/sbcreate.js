@@ -36,7 +36,7 @@ import { liveOff, sizeOff } from './live.js';
         var r = realizerOf(nodes2[i].el), o = sbJs.lookOf(r), wf = field('way');
         if (wf) { wf.disabled = nodes2[i].sub != null; wf.title = wf.disabled ? 'Set by the side of the submap the terminal sits on' : ''; }
         var an = hubGroup(i) ? sbAnts()[nodes2[i].id] : null;   // read only for a process or gate (every antenna in one reading of the text)
-        return { pic: sbPicLook(i), label: nameOf(i), font: o.font, fill: o.fill ? o.fill.slice(0, 7).toLowerCase() : '', line: (o.line || '#000000').slice(0, 7).toLowerCase(), width: o.width, multimer: o.multimer, tcol: (o.text || '#000000').slice(0, 7).toLowerCase(), bold: !!o.bold, way: (sbJs.wayOfR && sbJs.wayOfR(r)) || 'right', shape: sbJs.ovalOfR && sbJs.ovalOfR(r) ? 'Oval' : 'Rectangle', ant: an == null ? '' : an };
+        return { pic: sbPicLook(i), label: nameOf(i), font: o.font, fill: o.fill ? o.fill.slice(0, 7).toLowerCase() : '', line: (o.line || '#000000').slice(0, 7).toLowerCase(), width: o.width, multimer: o.multimer, mcount: sbMultiCount(i, o.multimer), tcol: (o.text || '#000000').slice(0, 7).toLowerCase(), bold: !!o.bold, way: (sbJs.wayOfR && sbJs.wayOfR(r)) || 'right', shape: sbJs.ovalOfR && sbJs.ovalOfR(r) ? 'Oval' : 'Rectangle', ant: an == null ? '' : an };
       } };
     }
     // the SBGN-ML palette on: an SBGN-ML map in Full editing (a CellDesigner map's: cdPal, cdcreate.js)
@@ -141,6 +141,7 @@ import { liveOff, sizeOff } from './live.js';
       if (k === 'font' && sbJs.GLT.test(c)) return false;   // AND, OR and NOT: their letters' size (sbgn_edit writes it as the gate's own font-size)
       if (k === 'label' || k === 'font' || k === 'tcol' || k === 'bold') return !sbJs.NAMED.test(c);   // a name's size, colour and bold where there is a name
       if (k === 'multimer') return !multiOk(i);   // as the menu's Make multimer
+      if (k === 'mcount') return !multiOk(i);   // the count beside it (N:n), for the same kinds
       if (k === 'ant') return !hubGroup(i) || sbAnts()[nodes2[i].id] == null;   // a process's or gate's antenna, once it has ports
       if (k === 'pic') return !sbPicAble(i);   // an image on an entity pool, a complex, a compartment, a phenotype, a submap
       if (EXTRA.indexOf(k) >= 0) return true;   // another format's own rows (propRows)
@@ -163,12 +164,39 @@ import { liveOff, sizeOff } from './live.js';
         shared.selE = []; edges2.forEach(function (q, k) { if (se.indexOf(q.id) >= 0) shared.selE.push(k); });
       } });
     }
+    // a multimer's count (Properties' Count): its unit of information N:n (SBGN's cardinality, as yEd's maps keep it beside
+    // mcount 2); a single glyph 1, a multimer without a count empty. Typed: 1 makes it single (its N:x units with it, as
+    // Make macromolecule), 2 to 99 makes it a multimer whose first N:x unit says the count, added where it has none;
+    // emptied, its N:x units go and it stays a multimer (SBGN's count is optional); one undo step for every node
+    function sbMultiCount(i, multi) {
+      if (!multi) return '1';
+      var u = svList(i).filter(function (q) { return q[3] === UI; }).map(function (q) { return /^N:\s*(\d+)$/.exec(q[0]); }).filter(Boolean)[0];
+      return u ? u[1] : '';
+    }
+    function sbMultiCountSet(v, is) {
+      var n = String(v).trim() === '' ? 0 : parseFloat(v), t2 = shared.text, ids = is.map(function (i) { return nodes2[i].id; }), added = [];
+      if (!isFinite(n)) return false;
+      n = n && Math.min(Math.max(Math.round(n), 1), 99);
+      is.forEach(function (i, x) {
+        var id = ids[x], multi = sbJs.lookOf(realizerOf(nodes2[i].el)).multimer;
+        if (n === 1) { if (multi) { t2 = sbJs.multimer(t2, id, false, sbO()); t2 = countOff(t2, i); } return; }
+        if (!n) { if (multi) t2 = countOff(t2, i); return; }
+        if (!multi) t2 = sbJs.multimer(t2, id, true, sbO());
+        var js = svList(i).filter(function (q) { return q[3] === UI; }).map(function (q, j) { return /^N:\s*\d*$/.test(q[0]) ? j : -1; }).filter(function (j) { return j >= 0; });
+        if (js.length) t2 = sbJs.unitValue(t2, id, js[0], 'N:' + n, sbO());
+        else { t2 = sbJs.unit(t2, id, 'N:' + n, sbO()); added.push(id); }
+      });
+      if (t2 === shared.text) return false;
+      var was = added.map(function (id) { return [id, boxOf(nodes2.findIndex(function (q) { return q.id === id; }))]; });
+      return commit(t2, { name: 'multimer count', ids: ids, quiet: true, reparse: true, then: function () { if (!shared.afSbgn) was.forEach(function (w) { if (svSettle(w[0], null)) svHold(w[0], w[1]); }); } });
+    }
     function sbSet(k, v, is) {   // every node of is given the value, one undo step; true when the text changed
       var ids = is.map(function (i) { return nodes2[i].id; }), t2 = shared.text;
       if (k === 'ant') {   // 1 to 200: the nearest, silently; the processes and gates of them, in one reading (sbgn_edit.fit)
         var L = parseFloat(v);
         return isFinite(L) && fitHubs(is.filter(function (i) { return hubGroup(i); }).map(function (i) { return { id: nodes2[i].id, ant: Math.min(Math.max(L, 1), 200) }; }));
       }
+      if (k === 'mcount') return sbMultiCountSet(v, is);
       ids.forEach(function (id) {
         if (k === 'label') t2 = sbJs.label(t2, id, v.replace(/[\r\n]+/g, ' '));
         else if (k === 'multimer') { t2 = sbJs.multimer(t2, id, v); if (!v) t2 = countOff(t2, is[ids.indexOf(id)]); }   // made single: its count (N:x) goes, as Make macromolecule; ticked: the count typed by Add unit of information
