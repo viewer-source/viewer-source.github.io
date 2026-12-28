@@ -898,7 +898,7 @@
     '.m2-ov-more { font-size: 12px; line-height: 1; width: 18px; height: 18px; }' +
     '.m2-ov-line { position: relative; } .m2-ov-dots { position: absolute; right: 24px; top: 0; width: 18px; height: 18px; visibility: hidden; }' +   // the ⋯ over the count, as the list's ··· over a map's format: no width of its own
     '.m2-ov-line:hover > .m2-ov-dots, .m2-ov-menuopen > .m2-ov-dots, .m2-ov-dots:focus-visible { visibility: visible; } .m2-ov-line:hover > .m2-ov-n, .m2-ov-menuopen > .m2-ov-n { visibility: hidden; }' +
-    '.m2-ov-renaming { outline: 1px solid var(--m2-sign-edge); outline-offset: 1px; cursor: text; }' +   // the ⋯: the sign kind (recipe.css); a name being renamed framed in the fields\' grey
+    '.m2-ov-renaming { box-shadow: 0 0 0 1px var(--m2-sign-edge); border-radius: var(--m2-radius-sign); padding: 0 2px; margin: 0 -2px; cursor: text; }' +   // the ⋯: the sign kind (recipe.css); a name being renamed framed in the fields\' grey
     '.m2-ov-details { margin: 3px 0 2px 20px; font-size: 12px; } .m2-ov-acts { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; } .m2-ov-acts .m2-ov-count { margin: 0; } .m2-ov-cardinfo { width: 20px; height: 20px; margin-left: auto; } .m2-ov-info { margin: 4px 0 0; padding: 4px 0 0; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-details .m2-ov-row { display: block; margin: 0 0 3px; } .m2-ov-scale, .m2-ov-names, .m2-ov-shownon { font: inherit; font-size: 11px; width: 100%; max-width: 100%; box-sizing: border-box; }' +
     '.m2-ov-auto { margin: 0 0 6px; font-size: 11px; opacity: .6; }' +
     '.m2-ov-from { margin: 6px 0 3px; overflow-wrap: anywhere; } .m2-ov-from b { font-weight: 600; }' +
