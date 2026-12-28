@@ -236,6 +236,7 @@ original-github.js	4	-	{base} '' {data}
 original.js	5	-	
 outside-files.js	manual	-	run by the test sets (tools/test-set/run_set.sh)
 overlay-view.js	5	-	{base}
+overlay-unannotated.js	5	-	{base}
 own-map-menu.js	6	-	--data={data}
 own-to-github.js	7	-	
 pad-away.js	8	-	

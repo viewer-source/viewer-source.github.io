@@ -184,9 +184,9 @@
     pairs.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (p) { if (usedN[p[1]] || out[p[2]].node != null) return; usedN[p[1]] = 1; out[p[2]].node = p[1]; });
     return out;
   }
-  function paintSvg(svg, nodes, o) {
+  function paintSvg(svg, els, o) {   // els: elements(svg, nodes), each joined to its node
     var n = 0, defs = svg.querySelector('defs') || svg.insertBefore(document.createElementNS(SVGNS, 'defs'), svg.firstChild);
-    elements(svg, nodes).forEach(function (e) {
+    els.forEach(function (e) {
       var g = e.g, shapes = own(g, 'path,rect,ellipse,circle,polygon,polyline'), texts = own(g, 'text');
       if (e.role === 'compartment') { shapes.forEach(function (x) { if (filled(x)) set(x, 'fill', 'none'); }); return; }
       var fills = e.node != null ? o.fills[e.node] : null, measured = fills && fills.some(function (f) { return f; });
@@ -222,9 +222,24 @@
     });
   }
   function own2(t) { return Array.prototype.slice.call(t.querySelectorAll('tspan')); }
+  // The build's click data leaves out an element with no identifiers (build.py: a CellDesigner species or a GraphML node
+  // without annotations), so a map drawn by the site matched nothing that a reader's own copy of it matched (own.js
+  // clickOf reads every named molecule from the drawing). Here the picture's named elements that have no node are added
+  // after the build's, read as clickOf reads them (its texts of a role, the largest, joined), so the data is matched by
+  // name on every element drawn, as MINERVA matches by name. more: the nodes given and those with the picture's added,
+  // read by the panel's counts and a clicked element's values
+  var more = { base: null, all: null };
+  function withPic(nodes) { return nodes && more.base === nodes ? more.all : nodes; }
+  function nameOf(g) {
+    var size = function (t) { return parseFloat(t.getAttribute('font-size')) || 0; };
+    var ts = own(g, 'text').filter(function (t) { var c = t.getAttribute('class') || ''; return /(?:^| )t-/.test(c) && !/(?:^| )t-white\b/.test(c); });
+    var big = Math.max.apply(null, ts.map(size).concat(0)), label = '';
+    ts.filter(function (t) { return size(t) === big; }).forEach(function (t) { var x = t.textContent.trim(); if (x) label += !label ? x : /-$/.test(label) ? x : ' ' + x; });
+    return label;
+  }
+  var KIND = { protein: 'Macromolecule', hlprotein: 'Macromolecule', metabolite: 'SimpleChemical', gene: 'NucleicAcidFeature', complex: 'Complex' };
   function paint(text, nodes) {
-    var o = compute(nodes);
-    if (!o) return text;
+    if (!on() || !nodes) return text;
     var doc = new DOMParser().parseFromString(text, 'image/svg+xml'), r = doc.documentElement;
     if (!r || r.localName !== 'svg') return text;
     var box = document.createElement('div');
@@ -232,13 +247,30 @@
     document.body.appendChild(box);
     var svg = document.importNode(r, true);
     box.appendChild(svg);
-    try { paintSvg(svg, nodes, o); return new XMLSerializer().serializeToString(svg); }
+    try {
+      var els = elements(svg, nodes), extra = [];
+      els.forEach(function (e) {
+        if (e.role === 'compartment' || e.node != null) return;
+        var label = nameOf(e.g), b = rootBox(e.g);
+        if (!label || !b) return;
+        e.node = nodes.length + extra.length;
+        extra.push({ label: label, 'class': KIND[e.role] || '', box: b, props: [] });
+      });
+      var all = extra.length ? nodes.concat(extra) : nodes, was = more.base === nodes ? more.all.length : -1;
+      more = { base: nodes, all: all };
+      if (was !== all.length) setTimeout(again, 0);   // the counts read again with the picture's names
+      var o = compute(all);
+      if (!o) return text;
+      paintSvg(svg, els, o);
+      return new XMLSerializer().serializeToString(svg);
+    }
     catch (e) { S().say = 'The data could not be drawn: ' + e.message; return text; }
     finally { box.remove(); }
   }
 
   // ---------- a clicked element's values ----------
   function values(nodes, node) {
+    nodes = withPic(nodes);
     var o = compute(nodes), i = nodes ? nodes.indexOf(node) : -1;
     if (!o || i < 0) return [];
     return o.sets.map(function (x, b) {
@@ -274,7 +306,7 @@
   function again() { if (env) env.again(); }
   function panel(box, e) {
     env = e;
-    var nodes = e.nodes(), s = S();
+    var nodes = withPic(e.nodes()), s = S();
     if (e.editing()) box.appendChild(el('p', 'm2-ov-note', 'Shown in view mode.'));
     var drop = el('div', 'm2-ov-drop'), file = el('input');
     file.type = 'file'; file.accept = '.xlsx,.csv,.tsv,.txt'; file.className = 'm2-ov-file'; file.hidden = true;
