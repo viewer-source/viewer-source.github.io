@@ -232,15 +232,30 @@
     return out;
   }
   function ellipse(x, y, w, h, n) {
-    n = n || 48; var o = [];
+    n = n || Math.max(48, Math.ceil(Math.PI * Math.max(w, h) / 6)); var o = [];   // steps of 3 at most along a large one: its chords within 0.1 of the curve
     for (var i = 0; i < n; i++) o.push([x + w / 2 * (1 + Math.cos(2 * Math.PI * i / n)), y + h / 2 * (1 + Math.sin(2 * Math.PI * i / n))]);
     return o;
   }
   function octagon(x, y, w, h, c) { return [[x + c, y], [x + w - c, y], [x + w, y + c], [x + w, y + h - c], [x + w - c, y + h], [x + c, y + h], [x, y + h - c], [x, y + c]]; }
   function hexagon(x, y, w, h) { var c = h / 2; return [[x + c, y], [x + w - c, y], [x + w, y + h / 2], [x + w - c, y + h], [x + c, y + h], [x, y + h / 2]]; }
   function parallelogram(x, y, w, h, s) { return [[x + s, y], [x + w, y], [x + w - s, y + h], [x, y + h]]; }
-  function outline(cls, b) {
+  function rounded(x, y, w, h, r) {   // a box with corners of radius r as drawn, each corner in 12 steps
+    r = Math.min(r, w / 2, h / 2); var o = [], k = 12;
+    [[x + w - r, y + r, -Math.PI / 2], [x + w - r, y + h - r, 0], [x + r, y + h - r, Math.PI / 2], [x + r, y + r, Math.PI]].forEach(function (c) {
+      for (var i = 0; i <= k; i++) { var a = c[2] + Math.PI / 2 * i / k; o.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); }
+    });
+    return o;
+  }
+  function truncated(x, y, w, h) {   // TRUNCATED as drawn (shape): the left corners rounded 5, the right end cut with its notch
+    var left = rounded(x, y, w, h, 5).filter(function (q) { return q[0] < x + w / 2; });   // the bottom-left corner, then the top-left
+    return [[x + w, y], [x + w, y + h * 0.6], [x + w - 8, y + h * 0.4], [x + w - 8, y + h]].concat(left);
+  }
+  // the outline lines are cut at; drawn: the corners as drawn (a protein's radius 5), for the visual end; without it the
+  // plain box, which the reaction's square is placed from (CellDesigner's own ends, unchanged)
+  function outline(cls, b, drawn) {
     var x = b[0], y = b[1], w = b[2], h = b[3];
+    if (drawn && (cls === 'PROTEIN' || cls === 'ION_CHANNEL')) return rounded(x, y, w, h, 5);
+    if (drawn && cls === 'TRUNCATED') return truncated(x, y, w, h);
     if (cls === 'DEGRADED') return ellipse(x + w / 8, y + h / 8, w * 3 / 4, h * 3 / 4);
     if (cls === 'ION') { var q = ionBox(b); return ellipse(q[0], q[1], q[2], q[3]); }
     if (cls === 'DRUG') return capsule(x, y, w, h);
@@ -600,15 +615,42 @@
     return anchorPoint([x, y, w, h], side, ROUND.indexOf(cls) >= 0, cls === 'PHENOTYPE');
   }
   D.clip = function (i, P, anchored, Q, shapeOnly) {   // the visual end (clip in cdrender-rules.md)
-    if (!anchored) P = leave(outline(this.al(i)[0], this.box(i)), P, Q);
+    if (!anchored) P = leave(outline(this.al(i)[0], this.box(i), !shapeOnly), P, Q);
     return shapeOnly ? P : enter(this.extras(i), Q, this.whole(i, P, Q, anchored));
   };
+  function onEdge(p, poly) {
+    for (var i = 0; i < poly.length; i++) {
+      var A = poly[i], B = poly[(i + 1) % poly.length], ex = B[0] - A[0], ey = B[1] - A[1], L = ex * ex + ey * ey;
+      var t = L ? Math.max(0, Math.min(1, ((p[0] - A[0]) * ex + (p[1] - A[1]) * ey) / L)) : 0;
+      if (Math.hypot(A[0] + t * ex - p[0], A[1] + t * ey - p[1]) < 1e-6) return true;
+    }
+    return false;
+  }
+  function within(p, poly) {
+    var c = false;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var a = poly[i], b = poly[j];
+      if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
+    }
+    return c;
+  }
+  // corner_end in cdrender-rules.md: an end off the drawn shape but in its box (a box corner by a rounded corner, an
+  // anchor at one) carried on along the line's own way to where it meets the outline; elsewhere as it is
+  function cornerEnd(poly, P, Q, b) {
+    if (P[0] < b[0] - 0.5 || P[1] < b[1] - 0.5 || P[0] > b[0] + b[2] + 0.5 || P[1] > b[1] + b[3] + 0.5) return P;
+    if (onEdge(P, poly) || within(P, poly)) return P;
+    var dx = P[0] - Q[0], dy = P[1] - Q[1], L = Math.hypot(dx, dy);
+    if (!L) return P;
+    var reach = b[2] + b[3] + 12, far = [P[0] + dx / L * reach, P[1] + dy / L * reach], q = leave(poly, far, P);
+    return q !== far && Math.hypot(q[0] - P[0], q[1] - P[1]) <= Math.min(b[2], b[3]) / 2 ? q : P;
+  }
   D.whole = function (i, P, Q, anchored) {   // a multimer's visual end on the outline of all its copies (whole in cdrender-rules.md)
     var A = this.al(i), b = A[1], f = this.front(i), s = b[2] - f[2], n = Math.round(s / 6) + 1;
+    if (anchored || n < 2) P = cornerEnd(outline(A[0], f, true), P, Q, f);
     if (n < 2) return P;
     var C = anchored ? P : this.centre(i), best = P, d = Infinity;
     for (var k = 0; k < n; k++) {
-      var c = leave(outline(A[0], [f[0] + 6 * k, f[1] + 6 * k, f[2], f[3]]), C, Q), e = Math.hypot(c[0] - Q[0], c[1] - Q[1]);
+      var c = leave(outline(A[0], [f[0] + 6 * k, f[1] + 6 * k, f[2], f[3]], true), C, Q), e = Math.hypot(c[0] - Q[0], c[1] - Q[1]);
       if (c !== C && e < d) { best = c; d = e; }
     }
     return best;

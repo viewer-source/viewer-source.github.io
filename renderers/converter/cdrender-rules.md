@@ -31,7 +31,7 @@ a reactant's or product's stoichiometry other than 1 (SBGN's cardinality), by ('
 
 ## outline
 
-the shape a line stops at, as a polygon
+the shape a line stops at, as a polygon; with drawn (the visual end) a protein's and an ion channel's box with its corners of radius 5 as shape draws them, a truncated protein's left corners so and its cut right end with the notch, an ellipse in steps of 3 at most; without it the plain box (the reaction's square is placed from those ends, as CellDesigner places it)
 
 - `if cls == 'RECEPTOR':`: CellDesigner's receptor: notched at the top, pointed at the bottom
 
@@ -162,11 +162,15 @@ an anchor on the box moved every bend by up to a fifth of its height
 
 ## clip
 
-the line's visual end at alias i: an anchor as it is, else where the line from the centre leaves the shape; on a multimer then where it first meets any copy (whole); then the first state variable or unit of information it meets on its way in (the shape outline)
+the line's visual end at alias i: an anchor as it is, else where the line from the centre leaves the shape as drawn (a protein's, an ion channel's and a truncated protein's rounded corners, radius 5: outline with drawn), carried on to that outline where it stops off it in the box (corner_end); on a multimer then where it first meets any copy (whole); then the first state variable or unit of information it meets on its way in (the shape outline)
 
 ## whole
 
 a multimer's visual end (the line meets the whole shape, the copies over it, not the front copy alone): where the line, coming from its other end Q, first meets the outline of any copy, from the anchor on the front copy or, with no anchor, from the centre of the whole box. Only the drawn end moves: the port (CellDesigner's anchor on the front copy, at), the shape-only ends the square is placed from and the editor's 16 landing places stay CellDesigner's. CellDesigner itself stops the line at the front copy's anchor, or at the whole box with no anchor (a gap by the back copy's corner); this departs from its look on purpose
+
+## corner_end
+
+an end off the drawn shape but within its box (half a unit round it), as a box corner by a rounded corner or an anchor at one (CellDesigner's NW of a protein is the box's corner): carried on along the line's own way, from its other end Q, to where it meets the drawn outline, at most half the box's shorter side further; elsewhere, or where the way misses the shape, as it is (yrender's corner_end does the same on SBGN-ML and yEd maps). On a single shape and on a multimer's front copy for an anchor; the port, the plain-box ends the reaction's square is placed from and the editor's landing places stay CellDesigner's (a line had ended in the empty space of PRDX5's rounded corner on XpoMap; tests/rounded-ends.js)
 
 ## ends
 

@@ -103,6 +103,7 @@ t 6 node tests/cd-rate-laws.js
 t 5 node tests/antenna-turned.js .
 t 5 node tests/bead-outline.js .
 t 5 node tests/cd-antisense.js
+t 5 node tests/rounded-ends.js
 t 5 node tests/cd-free-text.js
 t 5 node tests/cd-hold.js .
 t 5 node tests/cd-influence-mods.js
