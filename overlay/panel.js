@@ -308,7 +308,7 @@
   }
   // Lines and processes (book #/viewer/overlays-11, rule G2, the owner's rule; #/viewer/overlays-14): a process and
   // every one of its lines are black or grey together, never one line alone. Black is the default; a process is grey
-  // when nothing in it is measured, and also when its measured elements sit on one side only (inputs or outputs; a
+  // when nothing in it is measured (a complex counts as measured when one of its members is), and also when its measured elements sit on one side only (inputs or outputs; a
   // measured modifier keeps it black) and each of them keeps another black process. Resolved in one pass, the weakest
   // first (fewest measured participants, then most participants, then the process's id), so no measured element is
   // left without lines and the same map and data give the same picture. A process: CellDesigner's reaction, its lines
@@ -331,7 +331,12 @@
   function nearest(list, p, pad) { var best = null, ba = 1e18; list.forEach(function (e) { if (e.box && inBox(e.box, p, pad)) { var a = e.box[2] * e.box[3]; if (a < ba) { ba = a; best = e; } } }); return best; }
   function greyLines(svg, els) {
     var all = function (g) { return Array.prototype.slice.call(g.querySelectorAll('path,rect,ellipse,circle,polygon,polyline,line')); };
-    var E = els.filter(function (e) { return e.role !== 'compartment' && e.g.hasAttribute('data-ov'); }).map(function (e) { return { g: e.g, on: e.g.getAttribute('data-ov') === 'on', box: rootBox(e.g) }; });
+    var E = els.filter(function (e) { return e.role !== 'compartment' && e.g.hasAttribute('data-ov'); }).map(function (e) { return { g: e.g, role: e.role, on: e.g.getAttribute('data-ov') === 'on', box: rootBox(e.g) }; });
+    var within = function (q, b) { return q[0] >= b[0] - 1 && q[1] >= b[1] - 1 && q[0] + q[2] <= b[0] + b[2] + 1 && q[1] + q[3] <= b[1] + b[3] + 1; };
+    E.forEach(function (c) {   // a complex counts as measured when one of its members is (a measured element drawn inside it)
+      if (c.on || c.role !== 'complex' || !c.box) return;
+      c.on = E.some(function (m) { return m !== c && m.on && m.box && m.g.getAttribute('data-ov') === 'on' && within(m.box, c.box); });
+    });
     var isEl = new Set(els.map(function (e) { return e.g; }));
     var marks = Array.prototype.filter.call(svg.querySelectorAll('g[data-n]'), function (g) {
       if (isEl.has(g) || g.querySelector('[class*="c-compartment"]') || !all(g).length) return false;

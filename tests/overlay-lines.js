@@ -1,7 +1,7 @@
 // Overlays, lines and processes by rule G2 (book #/viewer/overlays-11, the owner's rule; #/viewer/overlays-14): a
 // process and every one of its lines black or grey together; grey when nothing in it is measured, or when its
 // measured elements sit on one side only and each keeps another black process. With the stand-in data of overlays-11
-// (tools/overlays7/enos.csv, glyco11.csv): eNOS (CellDesigner) leaves 5 of 17 processes black, the glycolysis map
+// (tools/overlays7/enos.csv, glyco11.csv): eNOS (CellDesigner) leaves 12 of 17 processes black, the glycolysis map
 // (SBGN-ML) 6 of 10; every line of a process in its state; every measured element keeps a black line; grey drawn
 // #A6A6A6; with Overlays off nothing marked.
 //   node tests/overlay-lines.js [base] [--local]
@@ -11,8 +11,10 @@ var { chromium } = require('playwright'), fs = require('fs'), path = require('pa
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var CASES = [
-  { map: 'test-enos-celldesigner', data: 'enos.csv', black: 5, all: 17 },
-  { map: 'sbgn-glycolysis-lines-2', data: 'glyco11.csv', black: 6, all: 10 }
+  { map: 'test-enos-celldesigner', data: 'enos.csv', black: 12, all: 17 },   // 5 before a complex counted as measured by its members (HSP90, AKT1, CAV1, NOSTRIN sit in most of its complexes)
+  { map: 'sbgn-glycolysis-lines-2', data: 'glyco11.csv', black: 6, all: 10 },
+  // a complex counts as measured when a member is: CaM:iNOS with iNOS measured keeps arginine to NO black
+  { map: 'inos-pathway', file: path.join(here, 'overlay', 'test-data', 'inos', 'artificial-1-lps-ifng-fold-change.tsv'), procs: { re_n15: 'black' }, say: 'arginine to NO, modified by CaM:iNOS with iNOS measured' }
 ];
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
@@ -42,7 +44,8 @@ var CASES = [
           var lines = Array.prototype.map.call(svg.querySelectorAll('g[data-e]'), function (g) { return g.getAttribute('data-ov-line'); });
           var ids = Object.keys(procs);
           box.remove();
-          return { marked: svg.querySelectorAll('[data-ov-line]').length, procs: ids.length, black: ids.filter(function (k) { return procs[k] === 'black'; }).length,
+          var at = {}; Array.prototype.forEach.call(svg.querySelectorAll('g[data-ov-proc]'), function (g) { at[g.getAttribute('data-ov-proc')] = g.getAttribute('data-ov-line'); });
+          return { at: at, marked: svg.querySelectorAll('[data-ov-line]').length, procs: ids.length, black: ids.filter(function (k) { return procs[k] === 'black'; }).length,
             greyStrokes: Object.keys(colours), lines: { black: lines.filter(function (x) { return x === 'black'; }).length, grey: lines.filter(function (x) { return x === 'grey'; }).length, none: lines.filter(function (x) { return !x; }).length } };
         });
       });
@@ -50,10 +53,11 @@ var CASES = [
     var off = await read();
     ok('Overlays off: no line or process marked', off.marked === 0, String(off.marked));
     await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 });
-    await page.setInputFiles('#m2-info .m2-ov-file', path.join(here, '..', 'tools', 'overlays7', c.data));
+    await page.setInputFiles('#m2-info .m2-ov-file', c.file || path.join(here, '..', 'tools', 'overlays7', c.data));
     await page.waitForFunction(function () { return /^blob:/.test(document.getElementById('m2-img').src); }, null, { timeout: 30000 }); await settle(page, 1500);
     var r = await read();
-    ok(c.black + ' of ' + c.all + ' processes left black (' + r.black + ' of ' + r.procs + ')', r.black === c.black && r.procs === c.all, JSON.stringify(r));
+    if (c.black != null) ok(c.black + ' of ' + c.all + ' processes left black (' + r.black + ' of ' + r.procs + ')', r.black === c.black && r.procs === c.all, JSON.stringify(r));
+    Object.keys(c.procs || {}).forEach(function (k) { ok(c.say + ': ' + c.procs[k], r.at[k] === c.procs[k], k + ' ' + r.at[k]); });
     ok('some lines grey, some black, none left out (' + JSON.stringify(r.lines) + ')', r.lines.grey > 0 && r.lines.black > 0);
     ok('grey lines drawn #A6A6A6', r.greyStrokes.length > 0 && r.greyStrokes.every(function (s) { return s.replace(/\s/g, '') === 'rgb(166,166,166)'; }), r.greyStrokes.join(','));
     var each = await page.evaluate(function () {   // every measured element touched by a black line
