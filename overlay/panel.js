@@ -536,15 +536,22 @@
       [one ? 'Remove dataset' : 'Remove file', function () { if (one) dropSet(f, i); else remove(f); }]   // a file's last dataset takes the file with it
     ];
   }
-  function openMenu(x, y, f, i, nameSpan) {
-    if (window.m2ListMenu) window.m2ListMenu(x, y, menuOf(f, i, nameSpan), i == null ? 'overlay-section' : 'overlay-dataset');
+  function openMenu(x, y, f, i, nameSpan, top) {   // top: the row, its ⋯ kept in sight while the menu is open
+    if (!window.m2ListMenu) return;
+    var before = document.querySelectorAll('.m2-cx').length;
+    window.m2ListMenu(x, y, menuOf(f, i, nameSpan), i == null ? 'overlay-section' : 'overlay-dataset');
+    var box = document.querySelectorAll('.m2-cx')[before];
+    if (!box || !top) return;
+    top.classList.add('m2-ov-menuopen');
+    var watch = new MutationObserver(function () { if (!box.isConnected) { watch.disconnect(); top.classList.remove('m2-ov-menuopen'); } });
+    watch.observe(box.parentNode, { childList: true });
   }
   var DOTS = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="6" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18" cy="12" r="1.6" fill="currentColor"/></svg>';
   function dotsFor(top, f, i, nameSpan, label) {   // the row's ⋯ at its right end, and a right-click anywhere on the row: the same menu
     var b = el('button', 'm2-ui-sign m2-ov-dots');
     b.type = 'button'; b.innerHTML = DOTS; b.title = 'More'; b.setAttribute('aria-label', 'More for ' + label); b.setAttribute('aria-haspopup', 'menu');
-    b.addEventListener('click', function (ev) { ev.stopPropagation(); var r = b.getBoundingClientRect(); openMenu(Math.round(r.left), Math.round(r.bottom + 2), f, i, nameSpan); });
-    top.addEventListener('contextmenu', function (ev) { if (nameSpan.isContentEditable) return; ev.preventDefault(); ev.stopPropagation(); openMenu(ev.clientX, ev.clientY, f, i, nameSpan); });
+    b.addEventListener('click', function (ev) { ev.stopPropagation(); var r = b.getBoundingClientRect(); openMenu(Math.round(r.left), Math.round(r.bottom + 2), f, i, nameSpan, top); });
+    top.addEventListener('contextmenu', function (ev) { if (nameSpan.isContentEditable) return; ev.preventDefault(); ev.stopPropagation(); openMenu(ev.clientX, ev.clientY, f, i, nameSpan, top); });
     top.appendChild(b);
   }
   function lit(s, id) { s.lit = id; setTimeout(function () { if (s.lit === id) { s.lit = null; again(); } }, 1600); }
@@ -889,7 +896,9 @@
     '.m2-ov-name { min-width: 0; } .m2-ov-title { display: block; overflow-wrap: anywhere; } .m2-ov-method { display: block; font-size: 11px; opacity: .6; }' +
     '.m2-ov-n { flex: none; font-size: 11px; opacity: .72; margin-top: 1px; white-space: nowrap; }' +
     '.m2-ov-more { font-size: 12px; line-height: 1; width: 18px; height: 18px; }' +
-    '.m2-ov-dots { width: 18px; height: 18px; } .m2-ov-renaming { outline: 1px solid var(--m2-frame); outline-offset: 1px; cursor: text; }' +   // the ⋯: the sign kind (recipe.css); a name being renamed framed in the fields\' grey
+    '.m2-ov-line { position: relative; } .m2-ov-dots { position: absolute; right: 24px; top: 0; width: 18px; height: 18px; visibility: hidden; }' +   // the ⋯ over the count, as the list's ··· over a map's format: no width of its own
+    '.m2-ov-line:hover > .m2-ov-dots, .m2-ov-menuopen > .m2-ov-dots, .m2-ov-dots:focus-visible { visibility: visible; } .m2-ov-line:hover > .m2-ov-n, .m2-ov-menuopen > .m2-ov-n { visibility: hidden; }' +
+    '.m2-ov-renaming { outline: 1px solid var(--m2-sign-edge); outline-offset: 1px; cursor: text; }' +   // the ⋯: the sign kind (recipe.css); a name being renamed framed in the fields\' grey
     '.m2-ov-details { margin: 3px 0 2px 20px; font-size: 12px; } .m2-ov-acts { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; } .m2-ov-acts .m2-ov-count { margin: 0; } .m2-ov-cardinfo { width: 20px; height: 20px; margin-left: auto; } .m2-ov-info { margin: 4px 0 0; padding: 4px 0 0; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-details .m2-ov-row { display: block; margin: 0 0 3px; } .m2-ov-scale, .m2-ov-names, .m2-ov-shownon { font: inherit; font-size: 11px; width: 100%; max-width: 100%; box-sizing: border-box; }' +
     '.m2-ov-auto { margin: 0 0 6px; font-size: 11px; opacity: .6; }' +
     '.m2-ov-from { margin: 6px 0 3px; overflow-wrap: anywhere; } .m2-ov-from b { font-weight: 600; }' +

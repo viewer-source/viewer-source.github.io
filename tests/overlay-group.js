@@ -95,7 +95,9 @@ function viewerHunks() {
   var menu = function () { return page.evaluate(function () { var m = document.querySelectorAll('.m2-cx'); m = m[m.length - 1]; return m ? Array.prototype.map.call(m.querySelectorAll('button'), function (b) { return b.textContent; }) : null; }); };
   var item = async function (t) { await page.evaluate(function (t) { var m = document.querySelectorAll('.m2-cx'); m = m[m.length - 1]; Array.prototype.filter.call(m.querySelectorAll('button'), function (b) { return b.textContent === t; })[0].click(); }, t); await settle(page, 600); };
   var row = '#m2-info .m2-ov-group[data-file="time-course.csv"] .m2-ov-set[data-set="1"]';
-  await page.click(row + ' .m2-ov-dots'); await settle(page, 300);
+  await page.hover(row + ' .m2-ov-line'); await page.click(row + ' .m2-ov-dots'); await settle(page, 300);
+  var dv = await page.evaluate(function (r) { var d = document.querySelector(r + ' .m2-ov-dots'), n = document.querySelector(r + ' .m2-ov-n'); return [getComputedStyle(d).visibility, getComputedStyle(n).visibility]; }, row);
+  ok('the ⋯ shown over the count while its menu is open, the count hidden', dv[0] === 'visible' && dv[1] === 'hidden', dv.join());
   ok('a dataset\'s ⋯ opens Rename dataset, Download dataset, Remove dataset', JSON.stringify(await menu()) === JSON.stringify(['Rename dataset', 'Download dataset', 'Remove dataset']), JSON.stringify(await menu()));
   var dl = page.waitForEvent('download', { timeout: 5000 });
   await item('Download dataset');
@@ -112,13 +114,13 @@ function viewerHunks() {
   await item('Rename'); await page.keyboard.type('Time course'); await page.keyboard.press('Enter'); await settle(page, 800);
   await load();
   ok('both names kept over a reload', await nm() === 'four hours' && await page.$eval('#m2-info .m2-ov-group[data-file="time-course.csv"] .m2-ov-ghead .m2-ov-title', function (x) { return x.textContent; }) === 'Time course');
-  await page.click(row + ' .m2-ov-dots'); await settle(page, 300); await item('Remove dataset');
+  await page.hover(row + ' .m2-ov-line'); await page.click(row + ' .m2-ov-dots'); await settle(page, 300); await item('Remove dataset');
   v = await view(); g = v.groups.filter(function (x) { return x.file === 'time-course.csv'; })[0];
   ok('Remove dataset takes that one only: three left', g && g.rows.join('|') === '1 h|12 h|24 h' && g.n === '3 datasets', JSON.stringify(g));
-  await page.click('#m2-info .m2-ov-group[data-file="time-course.csv"] .m2-ov-dots'); await settle(page, 300); await item('Remove file');
+  await page.hover('#m2-info .m2-ov-group[data-file="time-course.csv"] .m2-ov-ghead'); await page.click('#m2-info .m2-ov-group[data-file="time-course.csv"] .m2-ov-ghead .m2-ov-dots'); await settle(page, 300); await item('Remove file');
   v = await view();
   ok('Remove file takes the section', !v.groups.some(function (x) { return x.file === 'time-course.csv'; }), JSON.stringify(v.groups.map(function (x) { return x.file; })));
-  await page.click('#m2-info .m2-ov-list > .m2-ov-set .m2-ov-dots'); await settle(page, 300); await item('Remove dataset');
+  await page.hover('#m2-info .m2-ov-list > .m2-ov-set .m2-ov-line'); await page.click('#m2-info .m2-ov-list > .m2-ov-set .m2-ov-dots'); await settle(page, 300); await item('Remove dataset');
   v = await view();
   ok('a file\'s only dataset removed takes the file', v.single.length === 0, JSON.stringify(v.single));
   await page.evaluate(function () { localStorage.removeItem('atlas-overlays:' + location.pathname); });
