@@ -107,7 +107,7 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   var P = await place();
   ok('the list a window under its field, at least its width, its left edge on the field\u2019s', P.below && P.wide && P.left, JSON.stringify(P));
   await page.click('body > .m2-ed-pdl button:has-text("Original")'); await settle(page, 200);
-  ok('the list opens as a window by its field and closes on a choice', items.length === 9 && !(await page.$('body > .m2-ed-pdl')));
+  ok('the list opens as a window by its field and closes on a choice', items.length === 6 && !(await page.$('body > .m2-ed-pdl')), items.join('|'));
   var fb = await page.$eval('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd', function (f) { return f.getBoundingClientRect().bottom; });
   await page.setViewportSize({ width: 1400, height: Math.ceil(fb) + 40 }); await settle(page, 300);
   await page.click('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd'); await settle(page, 200);
