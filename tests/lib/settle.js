@@ -7,6 +7,7 @@
 //   await page.mouse.up(); await settle(page, 3000);      in place of   await page.waitForTimeout(3000);
 // SETTLE=0 in the environment: the fixed waits again, to compare a test before and after. SETTLE_LOG=<file>: one line
 // per wait (its limit, the time taken, whether the page went idle, and what was still pending when it did not).
+require('./grid-before.js');   // the grid the tests were written on (8, Snap off), where a test sets none
 module.exports = async function settle(page, maxMs) {
   if (!(maxMs > 0)) return;
   var t0 = Date.now(), ok = false;

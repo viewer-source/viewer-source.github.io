@@ -29489,15 +29489,15 @@
     saveTimer = null, saving = null, saveAgain = false, stuck = false;
     siteRef = null;
     GRID_KEY = "atlas-edit-grid";
-    STEP0 = 8, stepOk = function(v) {
+    STEP0 = 16, stepOk = function(v) {
       return v >= 1 && v <= 100 ? Math.round(v) : STEP0;
     };
     gridSet = function() {
       try {
         var g = JSON.parse(localStorage.getItem(GRID_KEY) || "{}");
-        return { shown: g.shown !== false, snap: g.snap === true, step: stepOk(+g.step) };
+        return { shown: g.shown !== false, snap: g.snap !== false, step: stepOk(+g.step) };
       } catch (e) {
-        return { shown: true, snap: false, step: STEP0 };
+        return { shown: true, snap: true, step: STEP0 };
       }
     }();
   }

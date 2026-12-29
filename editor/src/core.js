@@ -85,18 +85,18 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     // nodes moved since follow them, so a click and the search find a molecule where it is drawn now
     siteRef = null;   // { boxes (per node, yEd units, as in the site's version), x0, y0 (its drawing's frame) }
     // the grid: two settings, kept in this browser: the grid shown or hidden (shown by default, it
-    // also says the map is being edited), snapping to it on or off (off by default; guides come first). The steps are the
-    // layout rules' by default (the layout skill, Grid): node centres on 8 px, bend points on the line step (lineStep), every second
+    // also says the map is being edited), snapping to it on or off (on by default; guides come first). Grid size 16 by default, the lessons' grid
+    // (a multiple of the layout skill's 8): node centres on 16 px, bend points on the line step (lineStep), every second
     // line drawn stronger. The demo's maps are mostly not on any grid: a snapped drag moves a node onto it.
-    // Grid size (near the Grid and Snap switches; multiples of 8 by default, 4 or another step where wanted):
+    // Grid size (near the Grid and Snap switches; 16 by default, 4 or another step where wanted):
     // one setting for the grid drawn, the snapping of nodes, bend points (the line step) and
     // compartment edges, and the widths and heights a node resized by its handles takes (Alt or Ctrl held, any size); a
     // field under the switches, any whole number from 1 to 100 typed, its arrow opening 4, 8, 16, 32 and 64 (the
     // browser's datalist shows only the options starting with the value
     // typed, so 8 alone): a list of the page's own in the right-click menu's look, all of them always
     GRID_KEY = 'atlas-edit-grid';
-    STEP0 = 8, stepOk = function (v) { return v >= 1 && v <= 100 ? Math.round(v) : STEP0; };
-    gridSet = (function () { try { var g = JSON.parse(localStorage.getItem(GRID_KEY) || '{}'); return { shown: g.shown !== false, snap: g.snap === true, step: stepOk(+g.step) }; } catch (e) { return { shown: true, snap: false, step: STEP0 }; } })();
+    STEP0 = 16, stepOk = function (v) { return v >= 1 && v <= 100 ? Math.round(v) : STEP0; };
+    gridSet = (function () { try { var g = JSON.parse(localStorage.getItem(GRID_KEY) || '{}'); return { shown: g.shown !== false, snap: g.snap !== false, step: stepOk(+g.step) }; } catch (e) { return { shown: true, snap: true, step: STEP0 }; } })();
     }
     // the shift out of negative places (drawing.js, cd_edit.place) in whole blocks of the grid: the smallest even number of
     // steps that is 16 or more (16 on 4 and 8), so a map on the grid stays on it, its stronger lines too
