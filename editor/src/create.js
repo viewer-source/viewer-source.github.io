@@ -631,8 +631,8 @@ import { annotateItem } from './annotate.js';
     function __run14() {   // run at start, in order (__start)
     pickSeq = 0;
     SCHEME_MORE = { stone: { protein: '#D9D2C7', metabolite: '#DCE9F0' },   // its compartment Mist and sage's #F7F6F3
-                    lagoon: { protein: '#B9D8D6', metabolite: '#E0EEED', compartment: '#F7F8F8' },
-                    oat: { protein: '#E2D6C0', metabolite: '#F1EBDF', compartment: '#F8F7F4' } };
+                    paper: { protein: '#D3D1CA', metabolite: '#D7E3F1', compartment: '#F8F8F8' },
+                    haze: { protein: '#D4DFED', metabolite: '#E8E6E2', compartment: '#F8F8F8' } };
     }
     function colsPick(v, cur, take, back, recolour) {   // a choice of Colours on the map (cur: the one it shows): take its own colours, put them back, or recolour
       var id = palId(), seq = ++pickSeq;
@@ -699,7 +699,7 @@ import { annotateItem } from './annotate.js';
       return '#' + [f(0), f(8), f(4)].map(function (v) { return ('0' + Math.round(v * 255).toString(16)).slice(-2); }).join('');
     }
     // the schemes beside Mist and sage ('default'): each as Mist and sage but its protein, small molecule and compartment
-    // fills (the Metabolism Regulation Colours page's Stone and mist, Mono teal and Mono sand); an activity as its entity.
+    // fills (the Metabolism Regulation Colours page's Stone and mist, Paper and frost, Haze and silver); an activity as its entity.
     // The one master for both formats (sbcreate.js sbFill, cdcreate.js cdColourIn)
     var SCHEME_MORE;   // set at start (__run14)
     function isScheme(m) { return m === 'default' || !!SCHEME_MORE[m]; }   // Mist and sage or one of its kind
