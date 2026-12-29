@@ -630,7 +630,7 @@ import { annotateItem } from './annotate.js';
     var pickSeq;
     function __run14() {   // run at start, in order (__start)
     pickSeq = 0;
-    SCHEME_MORE = { stone: { protein: '#D9D2C7', metabolite: '#DCE9F0' } };   // its compartment Mist and sage's #F7F6F3
+    SCHEME_MORE = { linen: { protein: '#C1D7CE', metabolite: '#F0EDDE' } };   // its compartment Mist and sage's #F7F6F3
     }
     function colsPick(v, cur, take, back, recolour) {   // a choice of Colours on the map (cur: the one it shows): take its own colours, put them back, or recolour
       var id = palId(), seq = ++pickSeq;
@@ -697,7 +697,7 @@ import { annotateItem } from './annotate.js';
       return '#' + [f(0), f(8), f(4)].map(function (v) { return ('0' + Math.round(v * 255).toString(16)).slice(-2); }).join('');
     }
     // the schemes beside Mist and sage ('default'): each as Mist and sage but its protein, small molecule and compartment
-    // fills (the Metabolism Regulation Colours page's Stone and mist); an activity as its entity.
+    // fills (the Metabolism Regulation Colours page's Colour Scheme #009, complexes white); an activity as its entity.
     // The one master for both formats (sbcreate.js sbFill, cdcreate.js cdColourIn)
     var SCHEME_MORE;   // set at start (__run14)
     function isScheme(m) { return m === 'default' || !!SCHEME_MORE[m]; }   // Mist and sage or one of its kind

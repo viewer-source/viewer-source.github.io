@@ -116,7 +116,7 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   await page.keyboard.press('Escape'); await settle(page, 150);
   ok('Escape closes it', !(await page.$('body > .m2-ed-pdl')));
   await page.setViewportSize({ width: 1400, height: 900 }); await settle(page, 300);
-  ok('its colour menu: Original, Mist and sage, Stone and frost, No colours, Custom default, Confetti', JSON.stringify(items) === JSON.stringify(['Original', 'Mist and sage', 'Stone and frost', 'No colours', 'Custom default', 'Confetti']), JSON.stringify(items));
+  ok('its colour menu: Original, Mist and sage, Sage and linen, No colours, Custom default, Confetti', JSON.stringify(items) === JSON.stringify(['Original', 'Mist and sage', 'Sage and linen', 'No colours', 'Custom default', 'Confetti']), JSON.stringify(items));
   var c1 = await made('cd:PROTEIN', 700, 450), L1 = await cdLook(c1);
   ok('a protein placed, none kept for proteins: the map’s size', L1.w > 0 && L1.h > 0, JSON.stringify(L1));
   var sel = async function (id) { await page.mouse.click.apply(page.mouse, await page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })); await settle(page, 400); };
