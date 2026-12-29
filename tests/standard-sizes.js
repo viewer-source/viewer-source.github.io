@@ -6,8 +6,9 @@
 //   2. every kind at its row, its centre the file's times f: macromolecule, nucleic acid feature, unspecified entity,
 //      perturbing agent, biological activity 40 high, simple chemical 40 high, phenotype 40, submap 64, tag 32, each at
 //      least its standard width and its name's width at 14; process 20, AND, OR, NOT 24, empty set 32;
-//   3. state variables and units of information 15 high (an activity's unit where the editor draws it: 0.3 of the
-//      activity's height); on an entity's top or bottom, never touching (2 apart);
+//   3. state variables 18 high and units of information 15 high (an activity's unit where the editor draws it: 0.3 of
+//      the activity's height); a state variable of up to 8 characters one width over the map (active and inactive
+//      alike), at least its text at 10 and 7 a side; on an entity's top or bottom, never touching (2 apart);
 //   4. a process's or gate's ports 10 from its side, a line's end at such a port there;
 //   5. widths 1 or 2 or a heavy one whole; fonts whole; as the reader takes them, every name 14 plain, every state
 //      variable's and unit's text 10, AND, OR and NOT's letters 10 plain;
@@ -86,7 +87,8 @@ function checkFile(s, r, name) {
     if (!a.box || !(a.box[2] > 0 && a.box[3] > 0) || !(row || fx)) return;
     var c0 = [(a.box[0] + a.box[2] / 2) * f0, (a.box[1] + a.box[3] / 2) * f0], c1 = [z.box[0] + z.box[2] / 2, z.box[1] + z.box[3] / 2];
     var okc = Math.abs(c0[0] - c1[0]) < 0.01 && Math.abs(c0[1] - c1[1]) < 0.01;
-    var oks = row ? z.box[3] === row[1] && z.box[2] >= row[0] && z.box[2] >= nameW(label(a.el)) + 14 - 0.001 : z.box[2] === fx && z.box[3] === fx;
+    var tb = a.cls === 'submap' && kids(a.el, 'glyph').some(function (c) { return c.getAttribute('class') === 'terminal'; });   // a submap grows taller for terminals on its top and bottom (standardSizes)
+    var oks = row ? (tb ? z.box[3] >= row[1] : z.box[3] === row[1]) && z.box[2] >= row[0] && z.box[2] >= nameW(label(a.el)) + 14 - 0.001 : z.box[2] === fx && z.box[3] === fx;
     if (!okc || !oks) wrong.push(id + ' ' + z.box.join(','));
   });
   ok(!wrong.length, name + ': every kind at its row, its centre kept (' + wrong.slice(0, 3).join('; ') + ')');
@@ -123,8 +125,17 @@ function checkFile(s, r, name) {
   ok(!room.length, name + ': a submap wide enough for its terminals and its name between them (' + room.slice(0, 3).join('; ') + ')');
   // 3
   var icons = [], touch = [];
-  Object.keys(Z.G).forEach(function (id) { var z = Z.G[id]; if (z.icon && !z.act && z.box && !(z.box[3] === 15)) icons.push(id + ' ' + z.box[3]); });
-  ok(!icons.length, name + ': state variables and units 15 high (' + icons.slice(0, 3).join(', ') + ')');
+  Object.keys(Z.G).forEach(function (id) { var z = Z.G[id]; if (z.icon && !z.act && z.box && !(z.box[3] === (z.cls === 'state variable' ? 18 : 15))) icons.push(id + ' ' + z.cls + ' ' + z.box[3]); });
+  ok(!icons.length, name + ': state variables 18 high, units 15 high (' + icons.slice(0, 3).join(', ') + ')');
+  var svw = {}, tight = [];   // the widths of the state variables of 3 to 8 characters; any with less than 7 a side
+  Object.keys(Z.G).forEach(function (id) {
+    var z = Z.G[id]; if (z.cls !== 'state variable' || !z.box) return;
+    var st = kids(z.el, 'state')[0], v = st ? (st.getAttribute('value') || '') + (st.getAttribute('variable') ? '@' + st.getAttribute('variable') : '') : '', n = Array.from(v).length;
+    if (n > 2 && n <= 8) svw[z.box[2]] = v;
+    if (n > 2 && z.box[2] < nameW(v) * 10 / 14 + 14 - 0.01) tight.push(id + ' ' + v + ' ' + z.box[2]);
+  });
+  ok(Object.keys(svw).length <= 1, name + ': state variables of 3 to 8 characters one width (' + JSON.stringify(svw) + ')');
+  ok(!tight.length, name + ': 7 a side beside a state variable\'s text (' + tight.slice(0, 3).join(', ') + ')');
   Object.keys(Z.G).forEach(function (id) { var z = Z.G[id], a = z.act && box(z.up); if (a && z.box) ok(near(z.box[3], a[3] * 0.3, 0.001), name + ': ' + id + ' at the editor\'s unit height'); });
   Object.keys(Z.G).forEach(function (id) {
     var z = Z.G[id]; if (!ROW[z.cls]) return;

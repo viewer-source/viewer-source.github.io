@@ -34,6 +34,16 @@
     var w = Math.max.apply(null, texts.filter(function (t) { return len(t) <= SV_SHORT; }).map(need).concat([18]));
     return text == null || len(text) <= SV_SHORT ? w : Math.max(w, need(text));
   }
+  // a state variable's width on an SBGN-ML map at 18 high, text 10 (a new one, Standard sizes): one width for every
+  // text of up to SV_ONE characters (a variable's values alike, as active and inactive), SV_SIDE beside the text on
+  // each side, at least a circle; a longer text its own
+  var SV_ONE = 8, SV_SIDE = 7;
+  function svWidth(texts, text) {
+    var len = function (t) { return Array.from(t).length; };
+    var need = function (t) { var w = 0; Array.from(t).forEach(function (ch) { var c = ch.codePointAt(0); w += c >= 32 && c < 127 ? HELV[c - 32] : 556; }); return Math.max(18, Math.ceil(w / 100 + 2 * SV_SIDE)); };
+    var w = Math.max.apply(null, texts.filter(function (t) { return len(t) <= SV_ONE; }).map(need).concat([18]));
+    return text == null || len(text) <= SV_ONE ? w : Math.max(w, need(text));
+  }
   function DP(opt) { return (opt && opt.DOMParser) || root.DOMParser; }
   function kids(el, name) { var out = []; for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 1 && (!name || c.localName === name)) out.push(c); return out; }
   function kid(el, name) { return kids(el, name)[0] || null; }
@@ -1556,7 +1566,7 @@
   // state variable's and a unit of information's height, ICON_FONT their text; SIGN_FONT: equivalence and delay
   // (Monospaced, as sbgnml_read draws them)
   var ANT = 10, GATE_FONT = 10, GLT = /^(and|or|not)$/;
-  var STD_H = 40, NAME_FONT = 14, SV_H = 15, UNIT_H = 15, ICON_FONT = 10, SIGN_FONT = 18;
+  var STD_H = 40, NAME_FONT = 14, SV_H = 18, UNIT_H = 15, ICON_FONT = 10, SIGN_FONT = 18;
   function antFor(opt, gate) { var a = opt && opt.ant, v = a ? a[gate ? 'gate' : 'process'] : null; return v != null && v >= 1 ? v : ANT; }   // opt.ant: { process, gate }, the editor's choice (Style)
   function isHub(G, id) { return !!G.node[id] && /\.(Process|Operator)$/.test(G.node[id].geo.parentNode.getAttribute('configuration') || ''); }
   // the antenna of an end at offset (x, y) from the centre of box b: its length beyond the box along the nearer axis, or
@@ -2021,12 +2031,12 @@
     var s = top(cnt.sv), h = top(cnt.svH), u = top(cnt.uH);
     return { sv: s ? s.slice(1).split(',').map(Number) : null, svH: h ? +h.slice(1) : null, uH: u ? +u.slice(1) : null };
   }
-  function fileIconSize(G, text, kind, texts, M) {   // texts: the map's state variables' texts (stateWidth), else read; M: mapIconSizes(G), else read
+  function fileIconSize(G, text, kind, texts, M) {   // texts: the map's state variables' texts (svWidth), else read; M: mapIconSizes(G), else read
     text = text || ''; M = M || mapIconSizes(G);
     var r = function (v) { return Math.round(v * 100) / 100; };
     if (kind === 'UnitOfInformation') { var uh = M.uH || UNIT_H; return [r(Math.max(3, text.length) * 7 * uh / 15), uh]; }
     if (!texts) { texts = []; G.ids.forEach(function (id) { if (G.node[id]) labelsOf(G, id).icons.forEach(function (q) { if (q[1].kind === 'StateVariable') texts.push(q[1].text || ''); }); }); }
-    var h = M.svH || SV_H, need = r(stateWidth(texts, text) * h / 18);
+    var h = M.svH || SV_H, need = r(svWidth(texts, text) * h / 18);
     if (Array.from(text).length <= 2 && M.sv) return M.sv.slice();   // a circle's text (P, Ub, none): the map's circle as it is
     return [need, h];
   }
