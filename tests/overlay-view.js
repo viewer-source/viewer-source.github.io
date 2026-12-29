@@ -83,7 +83,7 @@ function viewerHunks() {
       });
     }, [name, !!drawn]);
   };
-  var narrow = async function () {   // at the default panel width: Maps, Search, Edit, About, Overlays, then Settings after a gap; Full screen, last, the one the row drops
+  var narrow = async function () {   // at the default panel width: Maps, Search, Edit, About, Overlays, Settings, evenly spaced (no gap before Settings); Full screen, last, the one the row drops
     var r = await page.evaluate(function () {
       var rail = document.getElementById('m2-rail'), rr = rail.getBoundingClientRect();
       var seen = function (b) { var q = b && b.getBoundingClientRect(); return !!(b && b.offsetParent && q.width && q.right <= rr.right + 1 && q.bottom <= rr.bottom + 1); };
@@ -97,7 +97,7 @@ function viewerHunks() {
     });
     ok('Overlays before Settings and Full screen (' + r.order + ')', /,text,info,plug,set,full$/.test(r.order));
     ok('the row at the default width: Overlays shown, Full screen the one dropped', r.row && r.plug && !r.full, JSON.stringify(r));
-    ok('a wider gap before Settings than between the others (' + r.gap + ' px against ' + r.step + ')', r.gap > r.step + 4, JSON.stringify(r));
+    ok('Settings as far from Overlays as the others are from each other, no extra gap (' + r.gap + ' px against ' + r.step + ')', Math.abs(r.gap - r.step) <= 1, JSON.stringify(r));
   };
   var wide = async function (url) {   // the panel widened (as by its separator), so the row holds every tab and the Overlays button can be clicked
     await page.evaluate(function () { localStorage.setItem('atlas-list-width:' + location.pathname, '440'); });
