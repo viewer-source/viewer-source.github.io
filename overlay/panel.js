@@ -1024,7 +1024,7 @@
     box.appendChild(w);
   }
   var css = document.createElement('style');
-  css.textContent = '.m2-ov-head { display: flex; align-items: center; justify-content: flex-end; margin: 4px 0 4px; } .m2-ov-head.m2-ov-intitle { margin: 0 4px 0 auto; align-self: center; } .m2-info .m2-ov-head .m2-ov-h { margin: 0; text-transform: none; }' +
+  css.textContent = '.m2-ov-head { display: flex; align-items: center; justify-content: flex-end; margin: 4px 0 4px; } .m2-ov-head.m2-ov-intitle { margin: 0 -4px 0 auto; align-self: center; } .m2-info .m2-ov-head .m2-ov-h { margin: 0; text-transform: none; }' +
     '.m2-ov-add { width: 28px; height: 28px; }' +
     '.m2-ov-signs { display: flex; align-items: center; gap: 2px; } .m2-ov-key { width: 28px; height: 28px; }' +
     '.m2-ov-lgt { margin: 6px 0 0; font-size: 11px; opacity: .72; }' +
