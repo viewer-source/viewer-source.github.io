@@ -1858,7 +1858,8 @@ import { annotateItem } from './annotate.js';
       // drawing is there, not whether it has text: an empty glyph has no text to hide and would still get the filled box
       var hid = au0 != null ? Array.prototype.slice.call(gN && gN[id] ? gN[id].querySelectorAll('text.m2-af-ut') : []) : textsOf(i, j);
       hid.forEach(function (el) { el.style.visibility = 'hidden'; });
-      inp.style.background = gN && gN[nodes2[i].id] ? 'transparent' : !sv && fl && fl.getAttribute('hasColor') !== 'false' && fl.getAttribute('color') ? fl.getAttribute('color').slice(0, 7) : '#fff';
+      var drawn = !!(gN && gN[nodes2[i].id]);   // the editor's own drawing in the page: the field stays transparent
+      inp.style.background = drawn ? 'transparent' : !sv && fl && fl.getAttribute('hasColor') !== 'false' && fl.getAttribute('color') ? fl.getAttribute('color').slice(0, 7) : '#fff';
       inp.style.color = lab && lab.getAttribute('textColor') || '#000';
       if (shared.cdPend && sv && !sv[0]) { inp.style.background = '#fff'; inp.style.border = '1px solid #000'; }   // a CellDesigner icon not in the file yet: nothing drawn under the field
       var grow = unit || (!!sv && sv[3] === SS);   // a new CellDesigner structural state grows too (cdrender: its text and 12 a side)
@@ -1871,8 +1872,9 @@ import { annotateItem } from './annotate.js';
         shapesOf(i, j).forEach(function (el) { el.style.visibility = 'hidden'; hid.push(el); });
       }
       // a name longer than its glyph: the field grows with the text round the glyph's middle (from its left where the
-      // name is drawn from there), white past the glyph, so every letter stays in view while typed; back to the glyph
-      // when the text fits again
+      // name is drawn from there), so every letter stays in view while typed; back to the glyph when the text fits again.
+      // Transparent past the glyph too (the owner's word: no box over the shape, the text simply runs past it, as it is
+      // drawn after Enter), the letters in a thin white halo; white with a frame only where the field is filled anyway (the editor's drawing not yet in the page)
       var nm0 = !sv ? at0.slice() : null, bg0 = inp.style.background, cv = !sv && document.createElement('canvas').getContext('2d');
       var place = function () {   // at the glyph in the map's units: again after every zoom or pan (paint), so a pinch keeps it on its glyph
         var st = inp.style, n = inp.value.length;
@@ -1882,7 +1884,8 @@ import { annotateItem } from './annotate.js';
           var tw = Math.ceil(cv.measureText(inp.value).width) + fs + (padL || 0), wide = tw > nm0[2];
           at0[2] = wide ? tw : nm0[2];
           at0[0] = !wide || padL != null ? nm0[0] : nm0[0] + nm0[2] / 2 - tw / 2;
-          st.background = wide ? '#fff' : bg0; st.boxShadow = wide ? '0 0 0 1px #999' : '';
+          var clear = drawn && !own; st.background = wide && !clear ? '#fff' : bg0; st.boxShadow = wide && !clear ? '0 0 0 1px #999' : '';
+          var hz = Math.max(1, 1.5 * V.z); st.textShadow = wide && clear ? '0 0 ' + hz + 'px #fff, 0 0 ' + hz + 'px #fff, 0 0 ' + 2 * hz + 'px #fff' : '';   // a white halo round the letters only, so a line or a neighbour's name under them does not blur them
         }
         if (grow) {   // a unit of information grows with its text round its centre, as the converter sizes it (5.4 a character, 8 more)
           var cx = at0[0] + at0[2] / 2, uw = !own ? Math.max(at0[2], Math.ceil(n * 5.4 + (unit ? 8 : 24)) + 4)

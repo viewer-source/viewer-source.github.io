@@ -24734,7 +24734,8 @@
     hid.forEach(function(el) {
       el.style.visibility = "hidden";
     });
-    inp.style.background = gN && gN[nodes2[i].id] ? "transparent" : !sv && fl && fl.getAttribute("hasColor") !== "false" && fl.getAttribute("color") ? fl.getAttribute("color").slice(0, 7) : "#fff";
+    var drawn = !!(gN && gN[nodes2[i].id]);
+    inp.style.background = drawn ? "transparent" : !sv && fl && fl.getAttribute("hasColor") !== "false" && fl.getAttribute("color") ? fl.getAttribute("color").slice(0, 7) : "#fff";
     inp.style.color = lab && lab.getAttribute("textColor") || "#000";
     if (shared.cdPend && sv && !sv[0]) {
       inp.style.background = "#fff";
@@ -24763,8 +24764,11 @@
         var tw = Math.ceil(cv.measureText(inp.value).width) + fs + (padL || 0), wide = tw > nm0[2];
         at0[2] = wide ? tw : nm0[2];
         at0[0] = !wide || padL != null ? nm0[0] : nm0[0] + nm0[2] / 2 - tw / 2;
-        st.background = wide ? "#fff" : bg0;
-        st.boxShadow = wide ? "0 0 0 1px #999" : "";
+        var clear2 = drawn && !own2;
+        st.background = wide && !clear2 ? "#fff" : bg0;
+        st.boxShadow = wide && !clear2 ? "0 0 0 1px #999" : "";
+        var hz = Math.max(1, 1.5 * V.z);
+        st.textShadow = wide && clear2 ? "0 0 " + hz + "px #fff, 0 0 " + hz + "px #fff, 0 0 " + 2 * hz + "px #fff" : "";
       }
       if (grow2) {
         var cx = at0[0] + at0[2] / 2, uw = !own2 ? Math.max(at0[2], Math.ceil(n * 5.4 + (unit ? 8 : 24)) + 4) : unit ? Math.ceil(Math.max(n, 3) * 5.4 * ik + 8 * ik) : n <= 2 ? 18 * ik : Math.ceil(n * 5.4 * ik + 12 * ik);

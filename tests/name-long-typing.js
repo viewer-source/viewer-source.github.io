@@ -1,7 +1,7 @@
 // A long name typed into a small glyph stays in view while typed (create.js typeIn, the name field's growth): on an
 // SBGN-ML and a CellDesigner map, a double click on a small named glyph opens its name field; a name much longer than
 // the glyph typed into it widens the field round the glyph's middle so the whole text fits (no part scrolled out of the
-// field), white past the glyph; Enter writes the name; the field shrinks back when the text fits again (a short name
+// field), transparent past the glyph (no box over the shape: the text runs past it as drawn); Enter writes the name; the field shrinks back when the text fits again (a short name
 // typed over). No script error. Nothing is saved (no token).
 //   node tests/name-long-typing.js [base address] [--local] [--shots=<folder>]   (--local: the working tree's editor
 //   and renderers routed in)
@@ -36,7 +36,7 @@ var LONG = 'fructose 2,6-bisphosphate long name';
     await settle(page, 2500); if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await settle(page, 4000);
   };
-  var field = function () { return page.$$eval('input.m2-ed-type', function (l) { return l.map(function (x) { var r = x.getBoundingClientRect(); return { v: x.value, w: r.width, l: r.left, sw: x.scrollWidth, cw: x.clientWidth, bg: x.style.background }; })[0] || null; }); };
+  var field = function () { return page.$$eval('input.m2-ed-type', function (l) { return l.map(function (x) { var r = x.getBoundingClientRect(); return { v: x.value, w: r.width, l: r.left, sw: x.scrollWidth, cw: x.clientWidth, bg: x.style.background, bs: x.style.boxShadow, ts: x.style.textShadow }; })[0] || null; }); };
   // the glyphs in view, not groups, smallest first: their middles and widths in the page
   var small = function () { return page.evaluate(function () {
     return Array.prototype.map.call(document.querySelectorAll('#m2-img [data-n]'), function (g) { var r = g.getBoundingClientRect(); return { id: g.getAttribute('data-n'), x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; })
@@ -59,7 +59,7 @@ var LONG = 'fructose 2,6-bisphosphate long name';
     ok(id + ': the field widened past the glyph for the long name', f2.w > g.w + 10, JSON.stringify(f2) + ' glyph ' + g.w);
     ok(id + ': the whole typed text fits in the field (nothing scrolled out of view)', f2.sw <= f2.cw + 1, f2.sw + ' > ' + f2.cw);
     ok(id + ': the widened field round the glyph\'s middle', Math.abs(f2.l + f2.w / 2 - g.x) < 3, (f2.l + f2.w / 2) + ' vs ' + g.x);
-    ok(id + ': white past the glyph', /255, 255, 255|#fff/.test(f2.bg), f2.bg);
+    ok(id + ': transparent past the glyph, no frame, the letters in a white halo', /^(none|transparent|rgba\(0, 0, 0, 0\))$/.test(f2.bg) && !f2.bs && /255, 255, 255|#fff/.test(f2.ts), f2.bg + ' ' + f2.bs + ' ' + f2.ts);
     if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.screenshot({ path: path.join(shots, id + '-typing.png'), clip: { x: Math.max(0, g.x - 250), y: Math.max(0, g.y - 80), width: 500, height: 160 } }); }
     await page.keyboard.press('Control+a'); await page.keyboard.type('X'); await settle(page, 300);
     var f3 = await field();
