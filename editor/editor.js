@@ -5562,7 +5562,7 @@
     });
   }
   function sbCols() {
-    return mapCols(["file", "none", "default", "stone", "paper", "haze", "confetti", "custom"], sbIs);
+    return mapCols(["file", "none", "default", "stone", "haze", "confetti", "custom"], sbIs);
   }
   function sbSquares(mode) {
     if (mode === "confetti") return confettiSquares();
@@ -5738,7 +5738,7 @@
   }
   var SB_COLS;
   function __run33() {
-    SB_COLS = [["file", "Original", "The map\u2019s own colours. New glyphs in the colour most of their kind have."], ["default", "Mist and sage", "The whole map and new glyphs in the starting colours: pale blue proteins, pale green small molecules"], ["stone", "Stone and frost", "The whole map and new glyphs in warm grey proteins, pale blue small molecules"], ["paper", "Paper and frost", "The whole map and new glyphs in paper grey proteins, frost blue small molecules"], ["haze", "Haze and silver", "The whole map and new glyphs in pale blue proteins, silver grey small molecules"], ["none", "No colours", "The whole map and new glyphs unfilled"], ["custom", "Custom default", "The whole map and new glyphs in the colours kept by Set as default"], ["confetti", "Confetti", "Every glyph of the map, and every new one, a pastel of its own"]];
+    SB_COLS = [["file", "Original", "The map\u2019s own colours. New glyphs in the colour most of their kind have."], ["default", "Mist and sage", "The whole map and new glyphs in the starting colours: pale blue proteins, pale green small molecules"], ["stone", "Stone and frost", "The whole map and new glyphs in warm grey proteins, pale blue small molecules"], ["haze", "Haze and silver", "The whole map and new glyphs in pale blue proteins, silver grey small molecules"], ["none", "No colours", "The whole map and new glyphs unfilled"], ["custom", "Custom default", "The whole map and new glyphs in the colours kept by Set as default"], ["confetti", "Confetti", "Every glyph of the map, and every new one, a pastel of its own"]];
   }
   var SB_SQ;
   function __run42() {
@@ -7585,11 +7585,11 @@
   var CD_COLS;
   var CD_COMP_DEFAULT;
   function __run74() {
-    CD_COLS = [["file", "Original", "The map\u2019s own colours, as they were before another choice; new species and compartments in the colour most of their class have on it, Default for a class it has none of"], ["cd", "CellDesigner", "The whole map and new species and compartments in the format\u2019s own colours"], ["default", "Mist and sage", "The whole map and new species and compartments in the viewer\u2019s starting colours: a pale blue for proteins, a pale green for small molecules"], ["stone", "Stone and frost", "The whole map and new species and compartments in warm grey proteins, pale blue small molecules"], ["paper", "Paper and frost", "The whole map and new species and compartments in paper grey proteins, frost blue small molecules"], ["haze", "Haze and silver", "The whole map and new species and compartments in pale blue proteins, silver grey small molecules"], ["none", "No colours", "The whole map and new species and compartments white"], ["custom", "Custom default", "The whole map and new species in the colours kept by Set as default; a class with none as it is"], ["confetti", "Confetti", "Every species of the map, and every new one, a pastel of its own; compartments as they are"]];
+    CD_COLS = [["file", "Original", "The map\u2019s own colours, as they were before another choice; new species and compartments in the colour most of their class have on it, Default for a class it has none of"], ["default", "Mist and sage", "The whole map and new species and compartments in the viewer\u2019s starting colours: a pale blue for proteins, a pale green for small molecules"], ["stone", "Stone and frost", "The whole map and new species and compartments in warm grey proteins, pale blue small molecules"], ["haze", "Haze and silver", "The whole map and new species and compartments in pale blue proteins, silver grey small molecules"], ["none", "No colours", "The whole map and new species and compartments white"], ["custom", "Custom default", "The whole map and new species in the colours kept by Set as default; a class with none as it is"], ["confetti", "Confetti", "Every species of the map, and every new one, a pastel of its own; compartments as they are"]];
     CD_COMP_DEFAULT = "ffdfdbce";
   }
   function cdCols() {
-    return mapCols(["file", "none", "cd", "default", "stone", "paper", "haze", "confetti", "custom"], cdIs);
+    return mapCols(["file", "none", "default", "stone", "haze", "confetti", "custom"], cdIs);
   }
   function cdIs(mode) {
     var t = shared.cd && shared.cd.now;
@@ -22887,7 +22887,6 @@
     SCHEME_MORE = {
       stone: { protein: "#D9D2C7", metabolite: "#DCE9F0" },
       // its compartment Mist and sage's #F7F6F3
-      paper: { protein: "#D3D1CA", metabolite: "#D7E3F1", compartment: "#F8F8F8" },
       haze: { protein: "#D4DFED", metabolite: "#E8E6E2", compartment: "#F8F8F8" }
     };
   }

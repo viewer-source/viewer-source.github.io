@@ -2,7 +2,7 @@
 // has proteins, simple molecules, complexes and compartments but no phenotype, gene or RNA: From map gives the map's
 // colour for a class it has and the Default colour for one it has none of (never CellDesigner's own); a new compartment
 // takes the map's compartment colour under From map, the Default one (#DFDBCE, drawn at a quarter as #F7F6F3) under
-// Default, CellDesigner's yellow under CellDesigner, white under No colours; an Unknown species, drawn with no outline,
+// Default, white under No colours; an Unknown species, drawn with no outline,
 // light grey (#DDDDDD) under From map with none on the map, Default and No colours; the squares of Default and Custom show no
 // CellDesigner colour. Nothing is saved (no token). No script error.
 //   node tests/cd-colours-default.js [base address] [viewer folder: its editor and converter scripts served in place of the page's]
@@ -35,7 +35,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   var CD = /CCFFCC|CCFF66|CC99FF|FFFF66|66FF66/i;
   ok('Mist and sage squares: no CellDesigner colour', S['Mist and sage'] && !CD.test(S['Mist and sage']), S['Mist and sage']);
   ok('Custom default squares (none kept): no CellDesigner colour', S['Custom default'] && !CD.test(S['Custom default']), S['Custom default']);
-  ok('CellDesigner squares: its own', CD.test(S.CellDesigner || ''), S.CellDesigner);
+  ok('no CellDesigner choice in the menu', !('CellDesigner' in S), Object.keys(S).join(', '));
   // From map (the choice when none is kept)
   var pr = await made('cd:PROTEIN', 700, 820), ph = await made('cd:PHENOTYPE', 820, 820), gn = await made('cd:GENE', 940, 820), rn = await made('cd:RNA', 1060, 820), cp = await made('cd:COMPARTMENT', 1180, 760);
   ok('From map: a protein in the map’s blue', await paint(pr) === 'ffc8d8eb', await paint(pr));
@@ -48,10 +48,6 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   // the map's compartments are the Default colour here, so From map's own reading is checked on the map's text recoloured
   var own = await page.evaluate(function () { return window.cd_make.compartmentColour(window.m2EditNow().text.replace(/(<celldesigner:compartmentAlias [\s\S]*?<celldesigner:paint color=")[0-9a-fA-F]{8}/g, '$1FF123456')); });
   ok('From map reads the map’s compartment colour (recoloured: ff123456)', own === 'ff123456', own);
-  await pick('CellDesigner');
-  var ph2 = await made('cd:PHENOTYPE', 820, 700), cp2 = await made('cd:COMPARTMENT', 1180, 560);
-  ok('CellDesigner: a phenotype in its own purple', await paint(ph2) === 'ffcc99ff', await paint(ph2));
-  ok('a compartment in its own yellow', await paint(cp2) === 'ffcccc00', await paint(cp2));
   await pick('Mist and sage');
   var cp3 = await made('cd:COMPARTMENT', 1180, 360), sm = await made('cd:SIMPLE_MOLECULE', 700, 700);
   ok('Default: a compartment #DFDBCE', await paint(cp3) === 'ffdfdbce', await paint(cp3));
