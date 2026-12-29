@@ -80,8 +80,17 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
     CD_GATES.forEach(function (q) { CD_NAME['G_' + q[0]] = q[1]; });
     cdK = function (q) { return ['cd:' + q[0], q[1], q[2]]; };
     }   // the tool kinds, apart from the SBGN palette's
+    // the palette's order is the SBGN-ML PD palette's: each species kind in its SBGN counterpart's place (protein as
+    // macromolecule, simple molecule as simple chemical, gene, RNA as mRNA, unknown as unspecified entity, complex,
+    // degraded as source and sink, phenotype, the compartments), a kind of CellDesigner's own right after its nearest kin
+    // (antisense RNA after RNA, the oval compartment after the square one); the modifiers as SBGN's modulations
+    // (catalysis, stimulation, inhibition, necessary stimulation as trigger, modulation). Only the palette: Change
+    // identity keeps CD_SP's order. A kind missing from an order is kept, last
+    function cdOrder(list, order) { return order.map(function (k) { return list.filter(function (q) { return q[0] === k; })[0]; }).concat(list.filter(function (q) { return order.indexOf(q[0]) < 0; })); }
     function palCd() {   // the set: nodes, the gates, the lines last (as the SBGN palette); three blocks in the one list: species, gates, lines
-      return [['Species', CD_SP.map(cdK)], ['Logic gates', CD_GATES.map(function (q) { return ['cd:G_' + q[0], q[1], q[2]]; }), true], ['Reactions', CD_RX.concat(CD_ADD).map(cdK), true], ['Modifiers', CD_MOD.map(cdK)]];
+      var SP = ['PROTEIN', 'SIMPLE_MOLECULE', 'GENE', 'RNA', 'ANTISENSE_RNA', 'UNKNOWN', 'COMPLEX', 'DEGRADED', 'PHENOTYPE', 'COMPARTMENT', 'OVAL'];
+      var MOD = ['CATALYSIS', 'PHYSICAL_STIMULATION', 'INHIBITION', 'TRIGGER', 'MODULATION'];
+      return [['Species', cdOrder(CD_SP, SP).map(cdK)], ['Logic gates', CD_GATES.map(function (q) { return ['cd:G_' + q[0], q[1], q[2]]; }), true], ['Reactions', CD_RX.concat(CD_ADD).map(cdK), true], ['Modifiers', cdOrder(CD_MOD, MOD).map(cdK)]];
     }
     var CD_GATE;
     function __run3() {   // run at start, in order (__start)

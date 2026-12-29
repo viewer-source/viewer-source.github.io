@@ -47,6 +47,8 @@ var url = args[0] || 'https://viewer-source.github.io/#test-acly-celldesigner';
   };
   await start(url);
   ok('25 CellDesigner signs, no PD and AF', (await page.$$eval('#m2-editwin .m2-ed-psigns button', function (l) { return l.filter(function (x) { return x.offsetParent; }).length; })) === 25 && !(await page.$('#m2-editwin button[data-lang="pd"]:visible')));
+  var palOrder = await page.$$eval('#m2-editwin .m2-ed-prow button[data-make]', function (l) { return l.map(function (b) { return b.dataset.make.replace(/^cd:/, ''); }).join(' '); });
+  ok('the palette in the SBGN-ML palette\u2019s order: species, gates, reactions, modifiers as SBGN\u2019s modulations', palOrder === 'PROTEIN SIMPLE_MOLECULE GENE RNA ANTISENSE_RNA UNKNOWN COMPLEX DEGRADED PHENOTYPE COMPARTMENT OVAL G_AND G_OR G_NOT G_UNKNOWN STATE_TRANSITION KNOWN_TRANSITION_OMITTED UNKNOWN_TRANSITION ADD_REACTANT ADD_PRODUCT CATALYSIS PHYSICAL_STIMULATION INHIBITION TRIGGER MODULATION', palOrder);
   var p = await made('cd:PROTEIN', 1150, 250), m = await made('cd:SIMPLE_MOLECULE', 1150, 420), r = await made('cd:RNA', 1000, 180), g = await made('cd:GENE', 1300, 180);
   var c = await made('cd:COMPARTMENT', 900, 790);
   ok('species and a compartment placed by clicks', !!(p && m && r && g && c));

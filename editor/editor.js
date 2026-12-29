@@ -7369,10 +7369,21 @@
       return ["cd:" + q[0], q[1], q[2]];
     };
   }
+  function cdOrder(list3, order) {
+    return order.map(function(k) {
+      return list3.filter(function(q) {
+        return q[0] === k;
+      })[0];
+    }).concat(list3.filter(function(q) {
+      return order.indexOf(q[0]) < 0;
+    }));
+  }
   function palCd() {
-    return [["Species", CD_SP.map(cdK)], ["Logic gates", CD_GATES.map(function(q) {
+    var SP = ["PROTEIN", "SIMPLE_MOLECULE", "GENE", "RNA", "ANTISENSE_RNA", "UNKNOWN", "COMPLEX", "DEGRADED", "PHENOTYPE", "COMPARTMENT", "OVAL"];
+    var MOD2 = ["CATALYSIS", "PHYSICAL_STIMULATION", "INHIBITION", "TRIGGER", "MODULATION"];
+    return [["Species", cdOrder(CD_SP, SP).map(cdK)], ["Logic gates", CD_GATES.map(function(q) {
       return ["cd:G_" + q[0], q[1], q[2]];
-    }), true], ["Reactions", CD_RX.concat(CD_ADD).map(cdK), true], ["Modifiers", CD_MOD.map(cdK)]];
+    }), true], ["Reactions", CD_RX.concat(CD_ADD).map(cdK), true], ["Modifiers", cdOrder(CD_MOD, MOD2).map(cdK)]];
   }
   var CD_GATE;
   function __run35() {
