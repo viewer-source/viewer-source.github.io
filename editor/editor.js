@@ -24754,8 +24754,18 @@
         hid.push(el);
       });
     }
+    var nm0 = !sv ? at0.slice() : null, bg0 = inp.style.background, cv = !sv && document.createElement("canvas").getContext("2d");
     var place2 = function() {
       var st = inp.style, n = inp.value.length;
+      if (nm0) {
+        var cs = getComputedStyle(inp);
+        cv.font = cs.fontStyle + " " + cs.fontWeight + " " + fs + "px " + cs.fontFamily;
+        var tw = Math.ceil(cv.measureText(inp.value).width) + fs + (padL || 0), wide = tw > nm0[2];
+        at0[2] = wide ? tw : nm0[2];
+        at0[0] = !wide || padL != null ? nm0[0] : nm0[0] + nm0[2] / 2 - tw / 2;
+        st.background = wide ? "#fff" : bg0;
+        st.boxShadow = wide ? "0 0 0 1px #999" : "";
+      }
       if (grow2) {
         var cx = at0[0] + at0[2] / 2, uw = !own2 ? Math.max(at0[2], Math.ceil(n * 5.4 + (unit ? 8 : 24)) + 4) : unit ? Math.ceil(Math.max(n, 3) * 5.4 * ik + 8 * ik) : n <= 2 ? 18 * ik : Math.ceil(n * 5.4 * ik + 12 * ik);
         at0[0] = cx - uw / 2;
@@ -24773,9 +24783,9 @@
         st.paddingLeft = padL * V.z + "px";
       }
     };
-    if (grow2) inp.addEventListener("input", place2);
-    place2();
+    if (grow2 || nm0) inp.addEventListener("input", place2);
     V.view.appendChild(inp);
+    place2();
     shared.typing = {
       done: function(keep3) {
         if (!shared.typing || shared.typing.inp !== inp) return;

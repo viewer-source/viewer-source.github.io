@@ -1870,8 +1870,20 @@ import { annotateItem } from './annotate.js';
         inp.style.background = '#fff'; inp.style.boxSizing = 'border-box'; inp.style.padding = '0';
         shapesOf(i, j).forEach(function (el) { el.style.visibility = 'hidden'; hid.push(el); });
       }
+      // a name longer than its glyph: the field grows with the text round the glyph's middle (from its left where the
+      // name is drawn from there), white past the glyph, so every letter stays in view while typed; back to the glyph
+      // when the text fits again
+      var nm0 = !sv ? at0.slice() : null, bg0 = inp.style.background, cv = !sv && document.createElement('canvas').getContext('2d');
       var place = function () {   // at the glyph in the map's units: again after every zoom or pan (paint), so a pinch keeps it on its glyph
         var st = inp.style, n = inp.value.length;
+        if (nm0) {
+          var cs = getComputedStyle(inp);
+          cv.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + fs + 'px ' + cs.fontFamily;
+          var tw = Math.ceil(cv.measureText(inp.value).width) + fs + (padL || 0), wide = tw > nm0[2];
+          at0[2] = wide ? tw : nm0[2];
+          at0[0] = !wide || padL != null ? nm0[0] : nm0[0] + nm0[2] / 2 - tw / 2;
+          st.background = wide ? '#fff' : bg0; st.boxShadow = wide ? '0 0 0 1px #999' : '';
+        }
         if (grow) {   // a unit of information grows with its text round its centre, as the converter sizes it (5.4 a character, 8 more)
           var cx = at0[0] + at0[2] / 2, uw = !own ? Math.max(at0[2], Math.ceil(n * 5.4 + (unit ? 8 : 24)) + 4)
             : unit ? Math.ceil(Math.max(n, 3) * 5.4 * ik + 8 * ik) : n <= 2 ? 18 * ik : Math.ceil(n * 5.4 * ik + 12 * ik);
@@ -1882,9 +1894,9 @@ import { annotateItem } from './annotate.js';
         if (sv && !unit) st.borderRadius = at0[3] * V.z / 2 + 'px';
         if (padL != null) { st.textAlign = 'left'; st.paddingLeft = padL * V.z + 'px'; }
       };
-      if (grow) inp.addEventListener('input', place);
-      place();
+      if (grow || nm0) inp.addEventListener('input', place);
       V.view.appendChild(inp);
+      place();   // in the page first, so a name's font is read from its style
       shared.typing = {
         done: function (keep) {
           if (!shared.typing || shared.typing.inp !== inp) return;
