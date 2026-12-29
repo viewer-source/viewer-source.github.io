@@ -44,6 +44,8 @@ async function run(b, map, kind) {
   var names = await page.evaluate(function () { return null; });
   await page.click('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd'); await settle(page, 200);
   names = await page.$$eval('body > .m2-ed-pdl button > span:first-child', function (l) { return l.map(function (s) { return s.textContent; }); });
+  var titles = await page.$$eval('body > .m2-ed-pdl button', function (l) { return l.map(function (b) { return b.title; }); });
+  ok(kind + ': every choice\u2019s title filled, no format mark left', titles.length > 0 && titles.every(function (t) { return t && !/%[sd]/.test(t); }), titles.filter(function (t) { return /%[sd]/.test(t); }).join(' | '));
   await page.keyboard.press('Escape'); await page.mouse.click(5, 5); await settle(page, 300);
   var at = names.indexOf('Mist and sage');
   ok(kind + ': Sage and linen after Mist and sage', at >= 0 && names.slice(at + 1, at + 2).join('|') === 'Sage and linen', names.join(', '));

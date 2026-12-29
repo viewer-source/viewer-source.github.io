@@ -626,7 +626,7 @@ import { liveOff, sizeOff } from './live.js';
     }
     var SB_COLS;
     function __run3() {   // run at start, in order (__start)
-    SB_COLS = [['file', 'Original', 'The map\u2019s own colours. New glyphs in the colour most of their kind have.'], ['default', 'Mist and sage', 'The whole map and new glyphs in the starting colours: pale blue proteins, pale green small molecules'], ['linen', 'Sage and linen', 'The whole map and new %s in sage green proteins, linen small molecules'], ['none', 'No colours', 'The whole map and new glyphs unfilled'], ['custom', 'Custom default', 'The whole map and new glyphs in the colours kept by Set as default'], ['confetti', 'Confetti', 'Every glyph of the map, and every new one, a pastel of its own']];
+    SB_COLS = [['file', 'Original', 'The map\u2019s own colours. New glyphs in the colour most of their kind have.'], ['default', 'Mist and sage', 'The whole map and new glyphs in the starting colours: pale blue proteins, pale green small molecules'], ['linen', 'Sage and linen', 'The whole map and new glyphs in sage green proteins, linen small molecules'], ['none', 'No colours', 'The whole map and new glyphs unfilled'], ['custom', 'Custom default', 'The whole map and new glyphs in the colours kept by Set as default'], ['confetti', 'Confetti', 'Every glyph of the map, and every new one, a pastel of its own']];
     }
     var SB_SQ;
     function __run4() {   // run at start, in order (__start)

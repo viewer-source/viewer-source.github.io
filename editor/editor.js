@@ -5742,7 +5742,7 @@
   }
   var SB_COLS;
   function __run33() {
-    SB_COLS = [["file", "Original", "The map\u2019s own colours. New glyphs in the colour most of their kind have."], ["default", "Mist and sage", "The whole map and new glyphs in the starting colours: pale blue proteins, pale green small molecules"], ["linen", "Sage and linen", "The whole map and new %s in sage green proteins, linen small molecules"], ["none", "No colours", "The whole map and new glyphs unfilled"], ["custom", "Custom default", "The whole map and new glyphs in the colours kept by Set as default"], ["confetti", "Confetti", "Every glyph of the map, and every new one, a pastel of its own"]];
+    SB_COLS = [["file", "Original", "The map\u2019s own colours. New glyphs in the colour most of their kind have."], ["default", "Mist and sage", "The whole map and new glyphs in the starting colours: pale blue proteins, pale green small molecules"], ["linen", "Sage and linen", "The whole map and new glyphs in sage green proteins, linen small molecules"], ["none", "No colours", "The whole map and new glyphs unfilled"], ["custom", "Custom default", "The whole map and new glyphs in the colours kept by Set as default"], ["confetti", "Confetti", "Every glyph of the map, and every new one, a pastel of its own"]];
   }
   var SB_SQ;
   function __run42() {
@@ -7589,7 +7589,7 @@
   var CD_COLS;
   var CD_COMP_DEFAULT;
   function __run74() {
-    CD_COLS = [["file", "Original", "The map\u2019s own colours, as they were before another choice; new species and compartments in the colour most of their class have on it, Default for a class it has none of"], ["default", "Mist and sage", "The whole map and new species and compartments in the viewer\u2019s starting colours: a pale blue for proteins, a pale green for small molecules"], ["linen", "Sage and linen", "The whole map and new %s in sage green proteins, linen small molecules"], ["none", "No colours", "The whole map and new species and compartments white"], ["custom", "Custom default", "The whole map and new species in the colours kept by Set as default; a class with none as it is"], ["confetti", "Confetti", "Every species of the map, and every new one, a pastel of its own; compartments as they are"]];
+    CD_COLS = [["file", "Original", "The map\u2019s own colours, as they were before another choice; new species and compartments in the colour most of their class have on it, Default for a class it has none of"], ["default", "Mist and sage", "The whole map and new species and compartments in the viewer\u2019s starting colours: a pale blue for proteins, a pale green for small molecules"], ["linen", "Sage and linen", "The whole map and new species and compartments in sage green proteins, linen small molecules"], ["none", "No colours", "The whole map and new species and compartments white"], ["custom", "Custom default", "The whole map and new species in the colours kept by Set as default; a class with none as it is"], ["confetti", "Confetti", "Every species of the map, and every new one, a pastel of its own; compartments as they are"]];
     CD_COMP_DEFAULT = "ffdfdbce";
   }
   function cdCols() {
