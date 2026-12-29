@@ -32,9 +32,9 @@
 // in the panel's title (no heading: Overlays says it) offers Add dataset (the area to add a file, open at once with no
 // data) and Add group; groups hold datasets, a file of several value columns split into one dataset each in a group named
 // by the file, a dataset moved by dragging it onto a group or by its menu (book #/viewer/overlays-groups-4). The method
-// (book #/viewer/overlays-scale-3): the view's, kept with the view (method): As given, Linear or Log (both normalised to the largest value)
-// scale, the last two on one scale pooled over every ticked dataset of a value type and in the 20 to 80% band; else As
-// given when every ticked value is between -1 and 1, else Linear, normalised to the largest (colour.js defaultMethod).
+// (book #/viewer/overlays-scale-3): the view's, kept with the view (method): Linear or Log, both normalised to the largest
+// value on one scale pooled over every ticked dataset of a value type, the full six steps (no band); Linear by default
+// (colour.js defaultMethod; no Untransformed entry, no 20 to 80% band).
 // The drawing: an element in no drawn dataset faded (no fill, border and labels grey; a named kind of the role white
 // as well, a fill-only one, as an Unknown, filled light grey #F2F2F2: quiet); a measured one filled on its main shape
 // (a multimer's copies too), opaque, by its state, its state variables and units white, its labels black; several
@@ -198,8 +198,8 @@
   }
   function on() { var s = S(); return !!(s.files.length && s.ticked.length); }
   // the view's colour method, one for every ticked dataset (book #/viewer/overlays-scale-3): the one chosen in the menu
-  // Scale, else as given when every ticked value lies between -1 and 1, else Linear; picked() says
-  // whether the reader chose it. A method kept per file from before (f.methods) is no longer read.
+  // Scale, else Linear; picked() says whether the reader chose it (a view kept with As given from before falls back to
+  // Linear). A method kept per file from before (f.methods) is no longer read.
   function picked() { var m = S().method; return m && C.METHODS.indexOf(m) >= 0 ? m : null; }
   function viewDefault() {
     var s = S(), v = [];
@@ -220,17 +220,14 @@
     return by;
   }
   function typeOf(f, i) { var t = f.types && f.types[i]; return TYPES[t] ? t : null; }
-  // the core's options for datasets of one file drawn with one method: as given takes the values as they are (no log;
-  // with a minus diverging, else white to red), a spread named is used for every value type
+  // the core's options for datasets of one file drawn with one method: a spread named is used for every value type
   function optsOf(f, m, idx) {
     var o = { names: f.names == null ? undefined : f.names, types: {} };
     idx.forEach(function (i) {
       var t = typeOf(f, i);
       if (t) o.types[i] = t;
-      else if (m === 'as given') o.types[i] = f.table.sets[i].values.some(function (v) { return v != null && v < 0; }) ? 'log ratio' : 'level';
     });
     if (m !== 'automatic') o.spread = { 'log ratio': m, ratio: m, level: m };
-    o.band = m !== 'as given';
     return o;
   }
   var memo = { nodes: null, key: '', o: null };
@@ -566,7 +563,7 @@
     if (!cols.length) return;
     var said = {}, out = [], names = [], at = {};
     cols.forEach(function (c) { if (c.d.method && !said[c.d.method]) { said[c.d.method] = 1; out.push('# ' + c.d.method); } });
-    out.push('# normalised: the value as coloured on the map, from -1 to 1 (Untransformed: the value itself); empty where the row has no value or is not significant');
+    out.push('# normalised: the value as coloured on the map, from -1 to 1 empty where the row has no value or is not significant');
     cols.forEach(function (c) { c.by = {}; c.f.table.rows.forEach(function (r, k) { if (!(r.name in c.by)) c.by[r.name] = k; if (!(r.name in at)) { at[r.name] = 1; names.push(r.name); } }); });
     var head = [q('name')]; cols.forEach(function (c) { head.push(q(shown(c.f, c.i)), q(shown(c.f, c.i) + ' normalised')); }); out.push(head.join(','));
     names.forEach(function (n) { var l = [q(n)]; cols.forEach(function (c) { var k = c.by[n]; l.push(k == null ? '' : q(c.f.table.sets[c.i].values[k]), k == null ? '' : q(c.d.values[k])); }); out.push(l.join(',')); });
@@ -672,7 +669,7 @@
   var CHEV_OPEN = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="var(--m2-cross)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var CHEV_SHUT = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="var(--m2-cross)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var UP = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 16V4M6.5 9.5 12 4l5.5 5.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var MENU = { 'as given': 'Untransformed (\u22121 to 1)', 'linear to max': 'Linear, normalised to max |value|',
+  var MENU = { 'as given': 'As given (\u22121 to 1)', 'linear to max': 'Linear, normalised to max |value|',
     'linear to p95': 'Fit to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares', 'log': 'Log, normalised to max |value|' };
   var SCALE = C.METHODS;
   var TYPES = { 'log ratio': 'log ratios', 'ratio': 'ratios, log2 taken', 'level': 'levels' };

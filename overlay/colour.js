@@ -8,9 +8,10 @@
 //   significant(v, { q, p, alpha, t }) -> [true or false]
 //   SPREADS: 'linear to max', 'linear to p95', 'signed log' (the automatic three); 'equal shares' and 'as given' (the
 //     values drawn directly, limit 1, beyond held at full colour) by the reader only
-//   METHODS: the menu Scale of the view: 'as given', 'linear to max', 'log' (sign(x) log10(1 + |x|), fitted);
-//     defaultMethod(values) -> 'as given' when every value lies between -1 and 1, else 'linear to max' (book
-//     #/viewer/overlays-scale-3); the other spreads stay for the trials of step 5 only
+//   METHODS: the menu Scale of the view: 'linear to max', 'log' (sign(x) log10(1 + |x|), fitted), both normalised to the
+//     largest, the full six steps; defaultMethod(values) -> 'linear to max' always (one approach for every dataset,
+//     no untransformed entry, no 20 to 80% band: the full colour keeps black labels readable); the other spreads,
+//     'as given' and bandStep stay for the core's trials only
 //   bandStep(v, spread, stats) -> the fitted choices' step: 1 to 5 of 6, 0 (white) under 1/20 of the end
 //   stats(S) -> { n, max, p95, med } of |v|;  percentile(sorted, q) type 7 of Hyndman and Fan
 //   step(v, spread, stats) -> -6 .. -1 or 1 .. 6, the step on the side of the sign (a significant value never white)
@@ -23,10 +24,9 @@
   var COLOURS = ['#278DC1', '#5C9FCB', '#81B2D6', '#A2C4E0', '#C2D8EA', '#E0EBF5', '#FFFFFF',
     '#FDE4DF', '#F9CAC0', '#F3B0A2', '#EB9685', '#E17B68', '#D6604D'];
   var T = 6, DELTA = 0.05 * Math.log(2 * T), SPREADS = ['linear to max', 'linear to p95', 'signed log'];
-  var METHODS = ['as given', 'linear to max', 'log'];
+  var METHODS = ['linear to max', 'log'];
   function defaultMethod(values) {
-    var v = (values || []).filter(function (x) { return x != null; });
-    return v.length && v.every(function (x) { return x >= -1 && x <= 1; }) ? 'as given' : 'linear to max';
+    return 'linear to max';
   }
 
   function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }

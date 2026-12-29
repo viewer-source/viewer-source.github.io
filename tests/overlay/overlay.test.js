@@ -477,9 +477,9 @@ test('as given: the values drawn directly, limit 1, beyond held at full colour a
 });
 
 // ---- 8. the scale for the view (book #/viewer/overlays-scale-3): three choices, the band, white near 0 --------------
-test('the menu Scale: Untransformed, Linear and Log normalised to the largest; as given between -1 and 1, else fitted (overlays-scale-3)', function () {
-  assert.deepStrictEqual(C.METHODS, ['as given', 'linear to max', 'log']);
-  assert.strictEqual(C.defaultMethod([-1, -0.4, 0.8, null, 1]), 'as given');
+test('the menu Scale: Linear and Log normalised to the largest; Linear by default, also between -1 and 1 (owner, 2026-12-29)', function () {
+  assert.deepStrictEqual(C.METHODS, ['linear to max', 'log']);
+  assert.strictEqual(C.defaultMethod([-1, -0.4, 0.8, null, 1]), 'linear to max');
   assert.strictEqual(C.defaultMethod([-1.6, 1.4, 0.2]), 'linear to max');
   assert.strictEqual(C.defaultMethod([null]), 'linear to max');
 });
