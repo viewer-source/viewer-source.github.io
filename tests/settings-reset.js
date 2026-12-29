@@ -1,4 +1,4 @@
-// Reset in Settings (beside the ?): on the demo's SBGN-ML map (Glycolysis) a few settings are changed by hand (Theme,
+// Reset in Settings (a circular arrow beside the ?, as a browser's reload): on the demo's SBGN-ML map (Glycolysis) a few settings are changed by hand (Theme,
 // Map size, Icons, Drag selects an area), Reset asks first in the editor's own window (Cancel keeps everything), and Reset
 // there clears every Settings key (the Edit grid's written again at start with its defaults, as in a fresh browser) and loads the page again with Settings open: each control reads as in a fresh
 // browser, the keys gone, and what is not a setting kept (the order of the list's spaces, the hidden maps, a test's own
@@ -8,7 +8,7 @@ var { chromium } = require('playwright'), fs = require('fs'), path = require('pa
 var settle = require('./lib/settle.js'), OM = require('./lib/open-map.js'), hunks = require('./lib/page-hunks.js');
 var argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1], MAP = 'fncvwrqj';
-var KEYS = ['atlas-map-size', 'atlas-theme', 'atlas-map-text', 'atlas-icon-bar', 'atlas-info-side', 'atlas-map-source', 'atlas-format-ext', 'atlas-drag-moves', 'atlas-work-within', 'atlas-notation', 'atlas-cd-compatible', 'atlas-edit-padding', 'atlas-menus', 'atlas-remind-off', 'atlas-edit-grid', 'atlas-edit-defaults', 'atlas-edit-cd-defaults'];
+var KEYS = ['atlas-map-size', 'atlas-theme', 'atlas-map-text', 'atlas-icon-bar', 'atlas-info-side', 'atlas-map-source', 'atlas-format-ext', 'atlas-drag-moves', 'atlas-work-within', 'atlas-notation', 'atlas-cd-compatible', 'atlas-edit-padding', 'atlas-menus', 'atlas-remind-off', 'atlas-edit-grid', 'atlas-edit-defaults', 'atlas-edit-cd-defaults', 'atlas-view', 'atlas-ed-notation-open'];
 var KEEP = { 'atlas-space-order': '[]', 'atlas-hidden-maps': '[]', 'atlas-reset-test': 'kept' };
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
@@ -42,7 +42,7 @@ var KEEP = { 'atlas-space-order': '[]', 'atlas-hidden-maps': '[]', 'atlas-reset-
   // this browser: settings changed by hand
   var ctx = await b.newContext(), page = await open(ctx);
   await OM.byAddress(page, base, MAP);
-  await page.evaluate(function (K) { localStorage.setItem('atlas-say-test', '1'); for (var k in K) localStorage.setItem(k, K[k]); }, KEEP);
+  await page.evaluate(function (K) { localStorage.setItem('atlas-say-test', '1'); localStorage.setItem('atlas-view', 'read'); localStorage.setItem('atlas-list-width:' + location.pathname, '300'); for (var k in K) localStorage.setItem(k, K[k]); }, KEEP);
   await OM.byAddress(page, base, MAP); await page.waitForSelector('.m2-ri[data-win="set"]', { timeout: 30000 }); await settle(page, 1000);
   await setOpen(page);
   var other = await page.evaluate(function (t) { var o = Array.from(document.getElementById('m2-set-theme').options).map(function (x) { return x.value; }).filter(function (v) { return v !== t; }); return o[o.length - 1]; }, D.theme);
@@ -56,8 +56,8 @@ var KEEP = { 'atlas-space-order': '[]', 'atlas-hidden-maps': '[]', 'atlas-reset-
   var had = await page.evaluate(function (K) { return K.filter(function (k) { return localStorage.getItem(k) != null; }); }, KEYS);
   ok('their keys kept (' + had.join(', ') + ')', had.length >= 3, had.join(', '));
   // the button: beside the ?, in the text buttons' look
-  var R = await page.evaluate(function () { var r = document.getElementById('m2-set-reset'), h = document.getElementById('m2-set-help'); return r && { text: r.textContent.trim(), cls: r.className, next: r.nextElementSibling === h, h: Math.round(r.getBoundingClientRect().height), top: Math.abs(r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2 - h.getBoundingClientRect().top - h.getBoundingClientRect().height / 2) < 1.5 }; });
-  ok('Reset beside the ?, a text button on its line', R && R.text === 'Reset' && /m2-ui-text/.test(R.cls) && R.next && R.top, JSON.stringify(R));
+  var R = await page.evaluate(function () { var r = document.getElementById('m2-set-reset'), h = document.getElementById('m2-set-help'); var a = r && r.getBoundingClientRect(), c = h.getBoundingClientRect(), sv = function (e) { var g = e.querySelector('svg'); return g && [getComputedStyle(g).strokeWidth, getComputedStyle(e).color, Math.round(g.getBoundingClientRect().width)].join(); }; return r && { cls: r.className, title: r.title, path: !!r.querySelector('svg path'), same: Math.round(a.width) === Math.round(c.width) && Math.round(a.height) === Math.round(c.height) && sv(r) === sv(h), next: r.nextElementSibling === h, h: Math.round(a.height), top: Math.abs(r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2 - h.getBoundingClientRect().top - h.getBoundingClientRect().height / 2) < 1.5 }; });
+  ok('Reset beside the ?, a sign of the ?\u2019s size, kind and line weight, titled Reset to defaults', R && R.same && /m2-ui-sign/.test(R.cls) && R.next && R.top && R.title === 'Reset to defaults' && R.path, JSON.stringify(R));
   // Cancel keeps everything
   await page.click('#m2-set-reset');
   await page.waitForSelector('.m2-ask:visible', { timeout: 5000 }).catch(function () {});
@@ -77,6 +77,8 @@ var KEEP = { 'atlas-space-order': '[]', 'atlas-hidden-maps': '[]', 'atlas-reset-
   ok('every control as in a fresh browser', JSON.stringify(N) === JSON.stringify(D), JSON.stringify([D, N]));
   var left = await page.evaluate(function (S) { return Object.keys(S).filter(function (k) { return localStorage.getItem(k) !== S[k]; }); }, S0);
   ok('the Settings keys cleared (or as a fresh browser writes them at start)', !left.length, left.join(', '));
+  var lw = await page.evaluate(function () { return Object.keys(localStorage).filter(function (k) { return k.indexOf('atlas-list-width:') === 0; }); });
+  ok('the list\u2019s width cleared', !lw.length, lw.join(', '));
   var kept = await page.evaluate(function (K) { return Object.keys(K).filter(function (k) { return localStorage.getItem(k) !== K[k]; }); }, KEEP);
   ok('what is not a setting kept (spaces order, hidden maps, a key of its own)', !kept.length, kept.join(', '));
   ok('no script error', !errs.length, errs.join(' | '));
