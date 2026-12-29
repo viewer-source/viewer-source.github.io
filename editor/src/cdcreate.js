@@ -637,7 +637,7 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
         }
         return null;   // a gate's one line out is made with it; CellDesigner checks no reversible reaction
       } });
-      if (no && st && !NT.allowed(cls, ks, kt, { sets: ['pd'].concat(cdStrict() ? [] : ['reduced']), held: !!held, check: function () { return null; } })) no = no.replace(/\.$/, '') + ' (Strict SBGN is set in Settings, Preferred environment).';   // refused by the limit alone: say so
+      if (no && st && !NT.allowed(cls, ks, kt, { sets: ['pd'].concat(cdStrict() ? [] : ['reduced']), held: !!held, check: function () { return null; } })) no = no.replace(/\.$/, '') + ' (Strict SBGN is set in Settings, Environment).';   // refused by the limit alone: say so
       return no;
     }
     // what a CellDesigner map holds beyond Strict SBGN, for create.js mapBreaks through the format's object (line.breaks):
@@ -2122,7 +2122,7 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
         r.addEventListener('click', function (e) { if (!e.target.closest('button')) cdBgSelect(ref); });
         r.querySelector('button').addEventListener('click', function (e) { e.currentTarget.blur(); if (cdBgIs(ref)) cdBg = null; cdBgDo(ref, cdMk.backgroundRemove); });
       });
-      var a = row(bs.length ? '' : 'Background', '<button type="button" class="m2-ed-pbgadd">Upload</button>');
+      var a = row(bs.length ? '' : 'Background', '<button type="button" class="m2-ui-text m2-ed-pbgadd">Upload</button>');
       a.dataset.k = 'bgadd'; a.title = 'A PNG or SVG under the whole map';
       a.querySelector('button').addEventListener('click', function (e) { e.currentTarget.blur(); picChoose(cdBgAdd); });
     }

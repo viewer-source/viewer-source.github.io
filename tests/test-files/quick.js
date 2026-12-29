@@ -74,7 +74,7 @@ var regular = heaps.filter(function (r) { return r.heap === 'browser regular' ||
 var candidates = regular.map(function (r) {
   var shared = r.areas.split(',').filter(function (a) { return areas[a]; }).length;
   return { test: r.test, secs: +r.seconds || 60, shared: shared, named: named[r.test] || 0, areas: r.areas };
-}).filter(function (c) { return c.shared || c.named; });
+}).filter(function (c) { return (c.shared || c.named) && c.test !== 'panel-buttons-look.js'; });   // panel-buttons-look.js runs in every quick check (below)
 candidates.sort(function (a, b) { return (b.named ? 1 : 0) - (a.named ? 1 : 0) || (a.named && b.named ? a.named - b.named : 0) || b.shared - a.shared || a.secs - b.secs || (a.test < b.test ? -1 : 1); });
 
 // how a browser test is served the working tree, from its usage line: [argv] or null (it tests the live site only)
@@ -158,7 +158,9 @@ function report(r, knownName) {
     });
     var queue = [
       { name: 'cards in the browser (browser.js --cards)', argv: [node, 'tests/test-files/browser.js', root, '--local', '--cards'], knownAs: null },
-      { name: 'real map, ' + realFormat + ' (real-map.js)', argv: [node, 'tests/test-files/real-map.js', root, realFormat, '--local'], knownAs: null }
+      { name: 'real map, ' + realFormat + ' (real-map.js)', argv: [node, 'tests/test-files/real-map.js', root, realFormat, '--local'], knownAs: null },
+      // the panels' text buttons in the drop-downs' look, Settings and the Edit window on both formats (book viewer/interface-recipe-4), always, as recipe.js
+      { name: 'panel buttons look (panel-buttons-look.js)', argv: [node, 'tests/panel-buttons-look.js', BASE, VIEWER], knownAs: 'panel-buttons-look.js' }
     ].concat(chosen.map(function (c) { return { name: c.test, argv: [node, path.join('tests', c.test)].concat(c.a.argv), env: c.a.env, knownAs: c.test }; }));
     var nCards = fs.readdirSync(root).filter(function (d) { return fs.statSync(path.join(root, d)).isDirectory(); }).reduce(function (n, d) { return n + fs.readdirSync(path.join(root, d)).filter(function (f) { return /^card.*\.frames\.json$/.test(f); }).length; }, 0);
     console.log('Browser: the ' + nCards + ' cards, the real map, ' + chosen.length + ' area tests in ' + lanes + ' lanes' + (left.length ? '; ' + left.length + ' left to the full run (over the aim)' : '') + (liveOnly.length ? '; ' + liveOnly.length + ' test only the live site, left to the full run' : ''));

@@ -16,7 +16,7 @@ var { chromium } = require('playwright'), fs = require('fs'), path = require('pa
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
-var TIP = 'Set in Settings, Preferred environment';
+var TIP = 'Set in Settings, Environment';
 var EFFECTS = ['hide', 'pale', 'refuse', 'set', 'independent', 'undecided'];
 var LIMITS = ['sbgn', 'cdc'], DRAWN = ['fan', 'bead', 'ring'];
 var IMPLIES = { withinSbgn: ['sbgn'], withinCdc: ['cdc'] };   // Settings' limit puts the map's limit in force (create.js sbgnStrict, compat)

@@ -216,7 +216,7 @@ import { annotateItem } from './annotate.js';
     // has no choice of its own. A page without it (an older page with this editor): none ticked
     var NT0;
     function nt() { return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false, sitesShown: false }, preset: 'Default' }); }
-    function strictWhy() { return within().sbgn && !mapStrict() ? 'Strict SBGN is set in Settings, Preferred environment' : 'Strict SBGN is ticked in the palette'; }
+    function strictWhy() { return within().sbgn && !mapStrict() ? 'Strict SBGN is set in Settings, Environment' : 'Strict SBGN is ticked in the palette'; }
     function redWhy() { return 'Process Description only is ticked in the panel'; }
     // Strict SBGN, unticked by default (per map in this browser, `sbgn`): ticked, what is drawn from then on keeps to the
     // SBGN specification of the map's own notation alone (mapLang; notation.js, the set strict), whatever palette tab is

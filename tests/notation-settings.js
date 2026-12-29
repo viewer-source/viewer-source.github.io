@@ -15,7 +15,7 @@ var { chromium } = require('playwright'), fs = require('fs'), path = require('pa
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
-var TIP = 'Set in Settings, Preferred environment';
+var TIP = 'Set in Settings, Environment';
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
@@ -62,14 +62,14 @@ var TIP = 'Set in Settings, Preferred environment';
   var S = await page.evaluate(function () {
     var not = document.querySelector('.m2-set-not');
     return { eyes: document.querySelectorAll('#m2-setwin .m2-set-eye').length, ext: ['m2-set-fanout', 'm2-set-bead', 'm2-set-ring'].filter(function (i) { return document.getElementById(i); }).length,
-      rows: Array.prototype.map.call(not.querySelectorAll('input[data-n]'), function (c) { return c.dataset.n; }), limits: Array.prototype.map.call(not.querySelectorAll('input[data-w]'), function (c) { return c.dataset.w; }), presetRow: !!document.getElementById('m2-set-preset'), heads: Array.prototype.map.call(not.querySelectorAll('.m2-set-padk, .m2-set-nhead'), function (p) { return p.textContent; }), subs: Array.prototype.map.call(not.querySelectorAll('.m2-set-sub'), function (p) { return p.textContent; }),
+      rows: Array.prototype.map.call(not.querySelectorAll('input[data-n]'), function (c) { return c.dataset.n; }), limits: Array.prototype.map.call(not.querySelectorAll('input[data-w]'), function (c) { return c.dataset.w; }), presetRow: !!document.getElementById('m2-set-preset'), env: (not.querySelector('.m2-set-env > span') || {}).textContent, heads: Array.prototype.map.call(not.querySelectorAll('.m2-set-padk, .m2-set-nhead'), function (p) { return p.textContent; }), subs: Array.prototype.map.call(not.querySelectorAll('.m2-set-sub'), function (p) { return p.textContent; }),
       presets: Array.prototype.map.call(document.querySelectorAll('#m2-set-within option'), function (o) { return o.value; }), preset: document.getElementById('m2-set-within').value };
   });
   ok('2. no Preset row, no eye, no Proposed extensions ticks', !S.presetRow && S.eyes === 0 && S.ext === 0, JSON.stringify(S));
   ok('2. Limits: Strict SBGN, CellDesigner compatible', S.limits.join() === 'sbgn,cdc', S.limits.join());
   ok('2. New maps start with: Process Description only, Association and dissociation, Clone markers, Sites shown', S.rows.join() === 'rn,bind,clone,sitesShown', S.rows.join());
-  ok('2. the heads say which way a tick goes; no On CellDesigner maps', S.heads.join('|') === 'Preferred environment|Limits|New maps', S.heads.join('|'));
-  ok('2b. a grey line under Limits and New maps says which way a tick goes', S.subs.join('|') === 'a tick stops what the limit does not allow|a tick means a new map starts this way', S.subs.join('|'));
+  ok('2. the heads say which way a tick goes; no On CellDesigner maps', S.env === 'Environment' && S.heads.join('|') === 'Limits: a tick stops what the limit does not allow|New maps: a tick means a new map starts this way', S.env + ' ' + S.heads.join('|'));
+  ok('2b. Limits and New maps each one grey line, no line under them (book viewer/interface-recipe-3)', S.subs.length === 0, S.subs.join('|'));
   ok('2. Environment: Default, All allowed, CellDesigner compatible, Strict SBGN (both limits: Custom); Default now', S.presets.join('|') === 'Default|All allowed|CellDesigner compatible|Strict SBGN' && S.preset === 'Default', JSON.stringify(S));
 
   // 3. a preset fills every tick, one undo step each; a tick by hand: Custom

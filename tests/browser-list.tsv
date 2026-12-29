@@ -265,6 +265,7 @@ pairs.js	manual	-	its own job in Compare renderers
 palette-rows.js	4	1	--data={data}
 palette-size.js	5	-	--data={data}
 palette-style.js	6	-	--data={data}
+panel-buttons-look.js	2	1	
 panel-room.js	7	-	{base}
 panel-width.js	8	-	
 panels-foot.js	3	-	

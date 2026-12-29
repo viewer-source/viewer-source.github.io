@@ -8178,7 +8178,7 @@
     } });
     if (no2 && st && !import_notation.default.allowed(cls, ks, kt, { sets: ["pd"].concat(cdStrict() ? [] : ["reduced"]), held: !!held3, check: function() {
       return null;
-    } })) no2 = no2.replace(/\.$/, "") + " (Strict SBGN is set in Settings, Preferred environment).";
+    } })) no2 = no2.replace(/\.$/, "") + " (Strict SBGN is set in Settings, Environment).";
     return no2;
   }
   var cdBrMemo;
@@ -10609,7 +10609,7 @@
         cdBgDo(ref, cdMk.backgroundRemove);
       });
     });
-    var a = row(bs.length ? "" : "Background", '<button type="button" class="m2-ed-pbgadd">Upload</button>');
+    var a = row(bs.length ? "" : "Background", '<button type="button" class="m2-ui-text m2-ed-pbgadd">Upload</button>');
     a.dataset.k = "bgadd";
     a.title = "A PNG or SVG under the whole map";
     a.querySelector("button").addEventListener("click", function(e) {
@@ -22374,7 +22374,7 @@
     return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false, sitesShown: false }, preset: "Default" });
   }
   function strictWhy() {
-    return within().sbgn && !mapStrict() ? "Strict SBGN is set in Settings, Preferred environment" : "Strict SBGN is ticked in the palette";
+    return within().sbgn && !mapStrict() ? "Strict SBGN is set in Settings, Environment" : "Strict SBGN is ticked in the palette";
   }
   function redWhy() {
     return "Process Description only is ticked in the panel";
