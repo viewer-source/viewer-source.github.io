@@ -1,6 +1,6 @@
 // The panels' text buttons in the drop-downs' look (book viewer/interface-recipe-3, fix 1; its built step 4): on an SBGN-ML
 // map (Glycolysis) and a CellDesigner map (iNOS pathway) of the demo, Settings and the Edit window are opened and every
-// text button in sight (.m2-ui-text: Upload, Edit right-click menus, the two-way switches) is read against the drop-down
+// text button in sight (.m2-ui-text: Upload, Switch where maps are saved, Edit right-click menus, the two-way switches) is read against the drop-down
 // of the same window: its text colour, its edge colour, its height and its corners must be the drop-down's. A chosen side
 // of a Settings switch is blue, the written exception (tests/recipe-exceptions.tsv): its colours are not read, its height
 // and corners are. A joined switch's inner corners are square on purpose: only its outer corners are read.
@@ -74,7 +74,9 @@ var MAPS = [['fncvwrqj', 'SBGN-ML', 'Glycolysis'], ['pgrxmagx', 'CellDesigner', 
     if (!(await page.$('#m2-editwin .m2-ed-palette:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin .m2-ed-pmap .m2-ed-pdd', { state: 'visible', timeout: 30000 }); await settle(page, 1000);
     var E = await look('#m2-editwin .m2-ui-text', '#m2-editwin .m2-ed-pmap .m2-ed-pdd');
-    if (M[1] === 'CellDesigner') { ok(at + ', Edit: Upload in sight', E.all.some(function (x) { return x.name === 'Upload'; })); compare(at + ', Edit', E); }
+    ok(at + ', Edit: Switch where maps are saved in sight, the window\u2019s width', E.all.some(function (x) { return x.name === 'Switch where maps are saved'; }) && await page.$eval('#m2-ed-gh-off', function (e) { var p = e.parentNode.getBoundingClientRect(), r = e.getBoundingClientRect(), s = getComputedStyle(e.parentNode); return Math.abs(r.width - (p.width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight))) < 2 || Math.abs(r.width - parseFloat(getComputedStyle(e.parentNode.querySelector('.m2-ed-tools')).width)) < 2; }));
+    if (M[1] === 'CellDesigner') ok(at + ', Edit: Upload in sight', E.all.some(function (x) { return x.name === 'Upload'; }));
+    compare(at + ', Edit', E);
     var T = await page.evaluate(function () {
       var tools = Array.from(document.querySelectorAll('#m2-editwin .m2-ed-tools .m2-ui-sign')).filter(function (e) { return e.offsetParent; });
       var tops = tools.map(function (e) { return Math.round(e.getBoundingClientRect().top); }), x = function (e) { return e && e.offsetParent ? Math.round(e.getBoundingClientRect().left) : null; };
