@@ -14433,12 +14433,12 @@
       return w && !w.binned && (w.group || "") !== (g || "");
     });
   }
-  function webMove(id, g) {
-    var m = V.byId[id];
+  function webMove(id, g, before) {
+    var m = V.byId[id], b = before && before !== id ? V.byId[before] : null;
     if (webOn()) {
       var f = m && placesFolder(g || "", "website");
       if (!f) return;
-      placesStep(f.acts.concat([{ do: "put", kind: "map", id: webRowId(m), space: "website", folder: f.id, before: null, mapId: plMid(webRowId(m)) }]), "Map moved on the website in the viewer: " + webRowId(m));
+      placesStep(f.acts.concat([{ do: "put", kind: "map", id: webRowId(m), space: "website", folder: f.id, before: b && (b.group || "") === (g || "") ? webRowId(b) : null, mapId: plMid(webRowId(m)) }]), "Map moved on the website in the viewer: " + webRowId(m));
       return Promise.resolve();
     }
     var c = m && clipOf([m], true);

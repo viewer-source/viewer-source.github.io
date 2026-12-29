@@ -5451,7 +5451,7 @@ page, so its styles keep the base they were made on).
         return nestAsk(d, mv).then(function (yes) { if (!yes) return; var keep = moving; moving = mv; try { drop(y, d); } finally { moving = keep; } buildList(q); });
       }
       var to = d.into !== undefined ? d.into : d.to, before = d.into !== undefined ? null : d.before;
-      if (moving.map && moving.web && to !== moving.group) return own.webMove(moving.map, to);   // into another group of the website's
+      if (moving.map && moving.web && to !== moving.group) return own.webMove(moving.map, to, before);   // into another group of the website's, at the line shown
       if (moving.map && moving.web && to === moving.group) {   // the order of the website's group, on the website
         var rs = moving.rows.filter(function (id) { return id !== moving.map; });
         if (before === moving.map) return;

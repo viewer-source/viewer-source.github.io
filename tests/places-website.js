@@ -15,6 +15,7 @@
 //  10. A cut and pasted into Other in the GitHub tab: its github row there, its website row and the Website tab unchanged.
 //  11. The folder Tests (hide= on the include), its map live in both tabs: drawn in neither tab, not as an empty folder either.
 //  12. Ghost, a folder whose only row is a map the list does not have: Delete folder leaves the file as it is and says why.
+//  14. A dragged from Folder A onto the upper part of B in Second: website rows A, B there, drawn A, B (not at the end).
 //  13. places.tsv in its newer form (map IDs), Make a copy on B in Website: its copy's website row right after B, before A; drawn B, the copy, A.
 //   9. No page of a map written in 2 to 5, 8; every write a file places.js reads with no problem.
 //   No script error.
@@ -179,6 +180,26 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
   await undo();
   wb = wrow('map', W[1]); d = await drawn('Folder A');
   ok('2. Cmd+Z: B back first in Folder A', !!wb && wb.folder === FW && d.join(',') === [P[1], P[0]].join(','), JSON.stringify(wb) + ' ' + d.join(','));
+
+  // 14. a Website row dragged into another folder, dropped above its first map: first there, not at its end
+  //     (before: dropped on the folder's first line, the map went to the folder's end)
+  ok('14. Cut B, Paste on Second', (await clip.cutPaste(page, R(P[1]), 'Second', 4000)) === true);
+  d = await drawn('Second');
+  ok('14. setup: Second holds B, Folder A holds A', d.join(',') === P[1] && (await drawn('Folder A')).join(',') === P[0], d.join(',') + ' / ' + (await drawn('Folder A')).join(','));
+  var a14 = await page.$(R(P[0]) + ' .m2-name'), z14 = await page.$(R(P[1]));
+  await z14.evaluate(function (e) { e.scrollIntoView({ block: 'center' }); }); await settle(page, 200);
+  var s14 = await a14.boundingBox(), t14 = await z14.boundingBox(), y14 = t14.y + t14.height * 0.2;
+  await page.mouse.move(s14.x + 8, s14.y + s14.height / 2); await page.mouse.down();
+  for (var i14 = 1; i14 <= 12; i14++) await page.mouse.move(s14.x + 8, s14.y + s14.height / 2 + (y14 - s14.y - s14.height / 2) * i14 / 12);
+  await page.mouse.up(); await settle(page, 4000);
+  var w14 = rows().rows.filter(function (r) { return r.kind === 'map' && r.space === 'website' && r.folder === FS && !r.deleted; }).sort(function (x, y) { return x.position - y.position; }).map(function (r) { return r.id; });
+  ok('14. A dropped above B in Second: website rows A, B', w14.join(',') === [W[0], W[1]].join(','), w14.join(','));
+  d = await drawn('Second');
+  ok('14. drawn: A, B', d.join(',') === [P[0], P[1]].join(','), d.join(','));
+
+  await undo(); await undo(); await settle(page, 2000);
+  d = await drawn('Folder A');
+  ok('14. Cmd+Z twice: B, A in Folder A again', d.join(',') === [P[1], P[0]].join(','), d.join(','));
 
   // 3. New folder in Website
   var gj0 = D.files['maps/groups.json'] || '';

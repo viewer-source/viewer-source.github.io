@@ -816,11 +816,11 @@ import Places from '../../places.js';
     }
     // a Website row dragged into another group: as Cut and Paste there (webMoveCan: whether it can go)
     function webMoveCan(id, g) { var m = V.byId[id]; if (webOn()) return !!m && !m.binned && (m.group || "") !== (g || "") && !!(repo() && token()); var c = m && clipOf([m], true); return !!c && c.ids.some(function (x) { var w = V.byId[x]; return w && !w.binned && (w.group || '') !== (g || ''); }); }
-    function webMove(id, g) {
-      var m = V.byId[id];
-      if (webOn()) {   // places.tsv: its website row into the folder, at its end; its working map stays where it is in GitHub
+    function webMove(id, g, before) {   // before: the list row it was dropped before, none: the folder's end
+      var m = V.byId[id], b = before && before !== id ? V.byId[before] : null;
+      if (webOn()) {   // places.tsv: its website row into the folder, before the row it was dropped on, else at its end; its working map stays where it is in GitHub
         var f = m && placesFolder(g || '', 'website'); if (!f) return;
-        placesStep(f.acts.concat([{ do: 'put', kind: 'map', id: webRowId(m), space: 'website', folder: f.id, before: null, mapId: plMid(webRowId(m)) }]), 'Map moved on the website in the viewer: ' + webRowId(m));
+        placesStep(f.acts.concat([{ do: 'put', kind: 'map', id: webRowId(m), space: 'website', folder: f.id, before: b && (b.group || '') === (g || '') ? webRowId(b) : null, mapId: plMid(webRowId(m)) }]), 'Map moved on the website in the viewer: ' + webRowId(m));
         return Promise.resolve();
       }
       var c = m && clipOf([m], true); if (!c || !webMoveCan(id, g)) return; return cutTo(c, c.ids.map(function (x) { return V.byId[x]; }).filter(Boolean), g || ''); }
