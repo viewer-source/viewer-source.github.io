@@ -7128,7 +7128,7 @@ page, so its styles keep the base they were made on).
     keepDl = function (m) {   // the bar's Download: the map's file as on screen
       var sh = shown(m), f = sh && sh.text && (fileName(sh.file) || fileName((m.downloads || [])[0] && m.downloads[0].url));
       if (!f) return;
-      saveBlob(new Blob([sh.text], { type: 'application/xml' }), f);
+      saveBlob(new Blob([own && own.named ? own.named(m, sh.text, f) : sh.text], { type: 'application/xml' }), f);   // its name in the file (own.js named)
       dlMark(m.id);
     };
     function svgOf(m, url) { return url.SVG || (/\.svg(\?|$)/.test(m.image || '') ? m.image : ''); }   // the map's SVG, if it has one
@@ -7161,7 +7161,7 @@ page, so its styles keep the base they were made on).
     mapDownloads = function (m) {
       var url = {}, out = [], sh = shown(m), own1 = ownFile(m);
       (m.downloads || []).forEach(function (d) { url[d.label] = d.url; });
-      if (sh && sh.text && sh.file) out.push(['Download ' + fileKind(sh), function () { saveBlob(new Blob([sh.text], { type: 'application/xml' }), fileName(sh.file)); }]);
+      if (sh && sh.text && sh.file) out.push(['Download ' + fileKind(sh), function () { saveBlob(new Blob([own && own.named ? own.named(m, sh.text, sh.file) : sh.text], { type: 'application/xml' }), fileName(sh.file)); }]);   // its name in the file (own.js named)
       else if (own1) out.push([own1.label === 'CellDesigner' ? 'Download CellDesigner XML' : 'Download ' + own1.label, function () { saveAs(own1.url, fileName(own1.url)); }]);
       if (!m.imageError && (url.PNG || url.SVG || m.image)) out.push(['Download PNG', function (r) { saveImage(m, url, 'png', r, sh); }]);
       if (!m.imageError && (svgOf(m, url) || sh && sh.svg)) out.push(['Download SVG', function (r) { saveImage(m, url, 'svg', r, sh); }]);

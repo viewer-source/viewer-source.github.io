@@ -847,6 +847,56 @@ import Places from '../../places.js';
     function extOfText(t) { return isCd(t) ? '.xml' : (sbOwnKind(t) || { ext: '.graphml' }).ext; }
     function extOf(fmt) { return { 'CellDesigner': '.xml', 'SBGN-ML': '.sbgn', 'SBML': '.sbml' }[fmt] || '.graphml'; }   // a format's name (fmtOf) to the ending a new file of it takes
     function mapName(m) { return m.mine ? m.title : m.topic || m.title; }
+    // A map's name kept in its own file, so a map downloaded and added again is listed by the name it had here. SBGN-ML
+    // has no element for it: the map's drawing extension (name), and Newt's mapName where the file has one; a
+    // CellDesigner or SBML file (no SBGN-ML map in it): its model's name. GraphML has no place for it. Written by a
+    // download (named), read by Add map from file, a drop and a folder's new file (mineAdd, addFiles)
+    function xmlUn(v) { return String(v).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); }
+    function xmlAt(v) { return String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    function sbHead(t) {   // the SBGN-ML map's start tag and what comes before its first glyph or arc: [start, end, selfClosed] in t
+      var m = /<(\w+:)?map\b[^>]*?(\/?)>/.exec(t);
+      if (!m) return null;
+      var a = m.index + m[0].length, rest = t.slice(a), e = rest.search(/<(\w+:)?(glyph|arc|arcgroup|bbox)\b|<\/(\w+:)?map>/);
+      return [m.index, a, a + (e < 0 ? rest.length : e), !!m[2]];
+    }
+    function nameIn(t) {   // the map's name its file holds, '' for none
+      t = String(t || '');
+      var h = sbHead(t);
+      if (!h) { var md = /<model\b[^>]*?\sname="([^"]*)"/.exec(t); return md ? xmlUn(md[1]).trim() : ''; }
+      var seg = t.slice(h[1], h[2]), d = /<(\w+:)?drawing\b[^>]*?\sname="([^"]*)"/.exec(seg), nw = /<(\w+:)?mapName>([^<]*)<\/(\w+:)?mapName>/.exec(seg);
+      if (d && xmlUn(d[2]).trim()) return xmlUn(d[2]).trim();
+      var n = nw ? xmlUn(nw[2]).trim() : '';
+      return /^Pathway #sbgn-network-container/.test(n) ? '' : n;   // Newt's own name of a map not named
+    }
+    function nameOut(t, name, stem) {   // t with the map's name written (where the file says another, or the name is not its file's)
+      t = String(t || ''); name = String(name || '').trim();
+      if (!name || nameIn(t) === name || (!nameIn(t) && name === stem)) return t;
+      var at = xmlAt(name), h = sbHead(t), m;
+      if (!h) {   // a model's file
+        m = /<model\b[^>]*?(\/?)>/.exec(t);
+        if (!m) return t;
+        var tag = /\sname="[^"]*"/.test(m[0]) ? m[0].replace(/\sname="[^"]*"/, ' name="' + at + '"') : m[0].replace(/(\s*\/?>)$/, ' name="' + at + '"$1');
+        return t.slice(0, m.index) + tag + t.slice(m.index + m[0].length);
+      }
+      var seg = t.slice(h[1], h[2]);
+      seg = seg.replace(/(<(\w+:)?mapName>)[^<]*(<\/(\w+:)?mapName>)/, function (all, a, p, b) { return a + name.replace(/&/g, '&amp;').replace(/</g, '&lt;') + b; });   // Newt's too, so Newt shows it
+      var d = /<(\w+:)?drawing\b[^>]*?(\/?)>/.exec(seg), x = /<(\w+:)?extension\s*>/.exec(seg);
+      if (d) {
+        var dt = /\sname="[^"]*"/.test(d[0]) ? d[0].replace(/\sname="[^"]*"/, ' name="' + at + '"') : d[0].replace(/(\s*\/?>)$/, ' name="' + at + '"$1');
+        seg = seg.slice(0, d.index) + dt + seg.slice(d.index + d[0].length);
+      } else {
+        var el = '<drawing xmlns="https://viewer-source.github.io/ns/drawing" name="' + at + '"/>';
+        if (x) seg = seg.slice(0, x.index + x[0].length) + el + seg.slice(x.index + x[0].length);
+        else {
+          var nt = /<\/(\w+:)?notes>/.exec(seg), pre = /<(\w+:)?map\b/.exec(t.slice(h[0]))[1] || '', ind = (/\n([ \t]*)<[^\/]/.exec(t.slice(h[1], h[2] + 40)) || [0, '    '])[1];
+          var put = '\n' + ind + '<' + pre + 'extension>' + el + '</' + pre + 'extension>';
+          if (h[3]) return t.slice(0, h[1] - 2) + '>' + put + '\n</' + pre + 'map>' + t.slice(h[1]);   // an empty map, self-closed
+          seg = nt ? seg.slice(0, nt.index + nt[0].length) + put + seg.slice(nt.index + nt[0].length) : put + seg;
+        }
+      }
+      return t.slice(0, h[1]) + seg + t.slice(h[2]);
+    }
+    function named(m, t, file) { return m ? nameOut(t, mapName(m), String(file || '').split('/').pop().replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, '')) : t; }   // a download of map m's file t: its name in it
     function bare(v) { return String(v || '').replace(/["\\]/g, '').trim(); }   // as a site page keeps a name
     function nameTaken(name, group, fmt, id, tab) {   // another map of this name (and tab, as the list shows them) and format in the group, Deleted left out
       var key = bare(name) + (tab ? ' (' + tab + ')' : ''), seen = {};
@@ -1996,7 +2046,7 @@ import Places from '../../places.js';
     function mineAdd(name, text, d, id, group) {   // group: the reader's group it was added into (undefined: where it was, else at the top)
       var h = textHash(text), old = id ? mine[id] : mineMatch(name, text, h);
       var back = !id && old && old.text !== text && old.src === h;   // the file as first added, the map since edited: the edits kept (an older map, matched by name alone, takes the new file)
-      var r = { id: old ? old.id : newId(), title: old ? old.title : freeTitle(name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ''), group || '', fmtOfText(text)),
+      var r = { id: old ? old.id : newId(), title: old ? old.title : freeTitle(nameIn(text) || name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ''), group || '', fmtOfText(text)),
         file: old ? old.file : name, text: back ? old.text : text, svg: back ? old.svg : d.svg, width: back ? old.width : d.width, height: back ? old.height : d.height,
         at: back ? old.at : Date.now(), src: old ? old.src || (id ? undefined : h) : h, hidden: false, group: group !== undefined ? group : old && old.group || '' };
       if (old && old.site) ['site', 'path', 'sha', 'saved', 'siteTitle'].forEach(function (k) { r[k] = old[k]; });   // on GitHub already: its file there, its new text sent once connected
@@ -2065,7 +2115,7 @@ import Places from '../../places.js';
         return p.then(function () { return f.text(); }).then(sbUpAuto).then(function (t) {
           var drawn = (f.drawn ? Promise.resolve(f.drawn) : drawText(t, null, 'adding')).catch(function (e) { var x = xmlBroken(t); throw x ? new Error(x) : e; });   // a project's maps drawn already (openZip); a file that is not XML said so, not by the reader that stopped on it
           if (gh) return drawn.then(function (d) {   // with a token: to the site, shown from here until built
-            var ext = siteExt(t), title = freeTitle(f.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ''), group || '', fmtOfText(t), out.filter(function (o) { return fmtOfText(o.t) === fmtOfText(t); }).map(function (o) { return o.title; }));
+            var ext = siteExt(t), title = freeTitle(nameIn(t) || f.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ''), group || '', fmtOfText(t), out.filter(function (o) { return fmtOfText(o.t) === fmtOfText(t); }).map(function (o) { return o.title; }));
             if (!ext) throw new Error(siteWhy(t));
             out.push({ f: f, d: d, t: t, ext: ext, title: title });
             b.done++; if (b.shown) addPaint();
@@ -5060,7 +5110,7 @@ import Places from '../../places.js';
       read: function () { return mineIn; },
       here: groupsNow, groups: function () { return groupsHere; }, order: mineGroups, kept: ghKept, placed: placed, placesOn: placesOn, folderId: function (path) { return placesOn() && path ? placesFid(path) : null; }, folderPath: function (id) { if (!placesOn()) return null; var t = Places.tree(plc.rows, 'github'); return t.path[id] != null ? t.path[id] : null; }, webKept: webKept, webOn: webOn, webAt: webAt, webPlaced: webPlaced, webFolderId: function (path) { return webOn() && path ? placesFid(path, 'website') : null; }, webFolderPath: function (id) { if (!webOn()) return null; var t = webTree(); return t.path[id] != null ? t.path[id] : null; },   // kept: the GitHub tab's groups that stay when empty; order: every group the reader made, on the site or not, in their order
       withMine: withMine, addPaint: addPaint, newFolderItem: newFolderItem, ask: ask, isGroup: ownGroup, movable: movable, webOrder: webOrder, webOrderCan: webOrderCan, webGroupOrder: webGroupOrder, webGroupCan: webGroupCan, webMove: webMove, webMoveCan: webMoveCan, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, groupMove: groupMove, groupCan: groupCan, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, webItems: webItems, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
-      rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, goLive: goLive, isLive: isLive, tabHeld: tabHeld, tabDrop: tabDrop, tabOffs: tabOffs, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
+      rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, named: named, nameIn: nameIn, goLive: goLive, isLive: isLive, tabHeld: tabHeld, tabDrop: tabDrop, tabOffs: tabOffs, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
       tool: { kind: function (id) { return fmtOf(V.byId[id] || {}); }, name: function (id) { var m = V.byId[id]; return m ? mapName(m) : ''; }, text: function (id) { var m = V.byId[id]; return m ? textNow(m) : Promise.reject(new Error('the map is no longer in the list')); }, add: fromTool }   // what a tool's run is handed (tools.js)
     };
     mineIn.then(upAll).then(binMigrate);

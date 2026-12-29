@@ -171,6 +171,7 @@ line-width.js	7	-
 lines-many.js	8	-	
 list-clipboard.js	9	-	
 list-download.js	10	-	
+map-name-file.js	10	-	
 list-fold-rebuild.js	1	-	
 list-fold-still.js	2	-	
 list-group-place.js	3	-	--data={data}
