@@ -463,7 +463,7 @@ page, so its styles keep the base they were made on).
        (left-justified, dropped one by one as the panel narrows): they wrap
        onto a second line, 10 px down so it starts below the 6 px under the row, where the row's overflow hides it */
     .m2-icon-row #m2-rail { position: static; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; width: auto; gap: 10px 6px;
-      box-sizing: border-box; height: 43px; overflow: hidden; padding: 0 0 6px; margin-bottom: 8px; border-right: 0;
+      box-sizing: border-box; height: 43px; overflow: hidden; overflow: clip; padding: 0 0 6px; margin-bottom: 8px; border-right: 0;
       border-bottom: var(--m2-hair) solid var(--m2-frame); }
     .m2-icon-row .m2-ri { flex: none; width: 36px; min-width: 0; height: 36px; }
     .m2-icon-row .m2-ri svg { width: 21px; height: 21px; }
@@ -3742,6 +3742,17 @@ page, so its styles keep the base they were made on).
     railShut = v; grid.classList.toggle('m2-rail-shut', v);
     try { if (v) localStorage.setItem(railKey, '1'); else localStorage.removeItem(railKey); } catch (e) {}
   }
+  // in full screen with tools the icon row keeps every tab, the exit sign included: a panel at its usual width
+  // or wider grows, while full screen lasts, to the row's whole width (a panel narrowed by hand drops tabs as before)
+  function fullRowW() {
+    var r = document.getElementById('m2-rail');
+    if (!r || listW < LIST_W || !rowOn() || getComputedStyle(r).flexDirection !== 'row' || (document.fullscreenElement || document.webkitFullscreenElement) !== document.documentElement) return 0;
+    var cs = getComputedStyle(r), gap = parseFloat(cs.columnGap) || 0, need = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), n = 0;
+    [].forEach.call(r.querySelectorAll('.m2-ri'), function (b) { if (getComputedStyle(b).display !== 'none') { need += b.offsetWidth; n++; } });
+    if (n > 1) need += gap * (n - 1);
+    var col = parseFloat(getComputedStyle(grid).getPropertyValue('--m2-list-w')) || LIST_W;
+    return Math.ceil(col + need - r.clientWidth);   // the column less the row's room, plus the row's need
+  }
   function setListWidth(w, save) {
     w = Math.max(0, Math.min(600, Math.round(w)));
     // with the icon column the list is never a narrow strip: under 160 px it closes (two narrow
@@ -3756,7 +3767,8 @@ page, so its styles keep the base they were made on).
     grid.classList.toggle('m2-nav-float', setting('icons') && setting('nav-float'));
     if (!shut) grid.style.setProperty('--m2-float-w', listW + 'px');
     railMark();
-    if (listW === LIST_W) grid.style.removeProperty('--m2-list-w'); else grid.style.setProperty('--m2-list-w', listW + 'px');
+    var useW = Math.max(listW, fullRowW());
+    if (useW === LIST_W) grid.style.removeProperty('--m2-list-w'); else grid.style.setProperty('--m2-list-w', useW + 'px');
     if (save) { try { if (listW === LIST_W) localStorage.removeItem(widthKey); else localStorage.setItem(widthKey, listW); } catch (e) {} }
     listHeight();
     draw();   // the map stays where it is (followPanel)
@@ -4049,7 +4061,11 @@ page, so its styles keep the base they were made on).
     pageSign.innerHTML = (on ? EXIT_ICON : FULL_ICON).replace('<svg ', '<svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ');   // drawn as the column's other signs: grey lines, no fill
     pageSign.title = on ? 'Exit full screen (Esc)' : 'Full screen with tools';
     pageSign.setAttribute('aria-label', pageSign.title);
+    setListWidth(listW, false);   // the panel to the row's whole width in full screen, back after
   }
+  // the icon row clips its tabs: a focused tab past its edge never scrolls the row (overflow: clip, and this where clip is unknown)
+  var railEl = document.getElementById('m2-rail');
+  if (railEl) railEl.addEventListener('scroll', function () { if (railEl.scrollTop || railEl.scrollLeft) { railEl.scrollTop = 0; railEl.scrollLeft = 0; } });
   if (pageSign) {
     if (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) {
       showPageFull();
