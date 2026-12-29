@@ -5599,13 +5599,16 @@
     commit(t2, { name: "colours from a file", sel: [], quiet: true });
     return added;
   }
-  function sbPlan(mode, pick) {
+  function sbConfLine(c) {
+    return /^(process|omitted process|uncertain process|association|dissociation|and|or|not)$/.test(c);
+  }
+  function sbPlan(mode, pick, lh) {
     if (sbActMemo[0] !== shared.text) sbActMemo = [shared.text, sbJs.activities(shared.text)];
     var cls = sbClasses(), acts = sbActMemo[1], kept = mode === "custom" ? defsKept() : {}, hues = [], P = [];
     nodes2.forEach(function(n, i) {
       var c = cls[n.id] || "";
       if (!SB_FILLED.test(c)) {
-        if (sbJs.LOOKS.test(c) && mode !== "custom") P.push([i, { line: null }]);
+        if (sbJs.LOOKS.test(c) && mode !== "custom") P.push([i, { line: mode === "confetti" && pick && sbConfLine(c) ? confettiLine(lh || []).toUpperCase() : null }]);
         return;
       }
       var base2 = c.replace(/ multimer$/, ""), u = acts[n.id], o;
@@ -5652,10 +5655,11 @@
   function sbRecolour(mode) {
     if (mode === "file" || !palOn()) return false;
     var M = {};
-    sbPlan(mode, true).forEach(function(q) {
+    var lh = [];
+    sbPlan(mode, true, lh).forEach(function(q) {
       M[nodes2[q[0]].id] = q[1];
     });
-    var lh = [], t2 = sbJs.restyleAll(shared.text, M, null, mode === "custom" ? null : function() {
+    var t2 = sbJs.restyleAll(shared.text, M, null, mode === "custom" ? null : function() {
       return mode === "confetti" ? confettiLine(lh).toUpperCase() : null;
     });
     return commit(t2, { name: "colours", sel: [], quiet: true });
@@ -27852,7 +27856,7 @@
       D.fill = confettiFill(srcEd());
       D.line = null;
       D.fallback = false;
-    }
+    } else if (cm === "confetti" && /^(process|omitted process|uncertain process|association|dissociation|and|or|not)$/.test(cls)) D.line = confettiLine(confettiHues(srcEd())).toUpperCase();
     if (kind0 === "metabolite activity") D.w = D.h;
     return D;
   }

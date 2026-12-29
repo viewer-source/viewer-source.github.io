@@ -532,13 +532,15 @@ import { liveOff, sizeOff } from './live.js';
     // choice (its border black), as a new one of its kind would get it (defOf); Original puts back the map's own (colsPick); Custom a
     // kind with a kept look its fill, border and width, the rest as they are; Confetti every entity, complexes too, a pastel
     // of its own, one after another (compartments as they are). Every line black, under Confetti a colour of its own
-    // (confettiLine); processes, gates and the other glyphs their border black. One parse (sbgn_edit.restyleAll)
-    function sbPlan(mode, pick) {   // [[node index, its look], ...] under a choice of Colours, as sbRecolour sets them (pick: Confetti's colours picked)
+    // (confettiLine); processes and logic gates (AND, OR, NOT) white with an outline of the lines' kind, a colour of its own
+    // (sbConfLine), the other glyphs their border black. One parse (sbgn_edit.restyleAll)
+    function sbConfLine(c) { return /^(process|omitted process|uncertain process|association|dissociation|and|or|not)$/.test(c); }   // outlined under Confetti
+    function sbPlan(mode, pick, lh) {   // [[node index, its look], ...] under a choice of Colours, as sbRecolour sets them (pick: Confetti's colours picked; lh: the line hues already taken, shared with the map's lines)
       if (sbActMemo[0] !== shared.text) sbActMemo = [shared.text, sbJs.activities(shared.text)];   // one parse per change of the map (sbIs asks for each choice)
       var cls = sbClasses(), acts = sbActMemo[1], kept = mode === 'custom' ? defsKept() : {}, hues = [], P = [];
       nodes2.forEach(function (n, i) {
         var c = cls[n.id] || '';
-        if (!SB_FILLED.test(c)) { if (sbJs.LOOKS.test(c) && mode !== 'custom') P.push([i, { line: null }]); return; }
+        if (!SB_FILLED.test(c)) { if (sbJs.LOOKS.test(c) && mode !== 'custom') P.push([i, { line: mode === 'confetti' && pick && sbConfLine(c) ? confettiLine(lh || []).toUpperCase() : null }]); return; }
         var base = c.replace(/ multimer$/, ''), u = acts[n.id], o;
         var ff = sbJs.fillFor(u != null ? 'biological activity' : base === 'terminal' ? 'tag' : base, u);   // a terminal coloured as a tag
         if (isScheme(mode)) o = { fill: sbFill(mode, u != null ? 'biological activity' : base === 'terminal' ? 'tag' : base, u), line: null };
@@ -569,8 +571,9 @@ import { liveOff, sizeOff } from './live.js';
     function sbRecolour(mode) {
       if (mode === 'file' || !palOn()) return false;
       var M = {};
-      sbPlan(mode, true).forEach(function (q) { M[nodes2[q[0]].id] = q[1]; });
-      var lh = [], t2 = sbJs.restyleAll(shared.text, M, null, mode === 'custom' ? null : function () { return mode === 'confetti' ? confettiLine(lh).toUpperCase() : null; });
+      var lh = [];
+      sbPlan(mode, true, lh).forEach(function (q) { M[nodes2[q[0]].id] = q[1]; });
+      var t2 = sbJs.restyleAll(shared.text, M, null, mode === 'custom' ? null : function () { return mode === 'confetti' ? confettiLine(lh).toUpperCase() : null; });
       return commit(t2, { name: 'colours', sel: [], quiet: true });   // true when the map changed (an undo step made)
     }
     function svBase(i) {

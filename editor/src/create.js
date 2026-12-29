@@ -3902,6 +3902,7 @@ import { annotateItem } from './annotate.js';
       else if (isScheme(cm)) { D.fill = sbFill(cm, u != null ? 'biological activity' : cls, u != null ? u : ACT_UNIT[kind0]); D.line = null; D.fallback = true; }
       else if (cm === 'none') { D.fill = null; D.line = null; D.fallback = false; }
       else if (cm === 'confetti' && cls !== 'compartment' && sbJs.fillFor(u != null ? 'biological activity' : cls, u != null ? u : ACT_UNIT[kind0])) { D.fill = confettiFill(srcEd()); D.line = null; D.fallback = false; }   // entities only: FILL has none for processes, gates and empty sets
+      else if (cm === 'confetti' && /^(process|omitted process|uncertain process|association|dissociation|and|or|not)$/.test(cls)) D.line = confettiLine(confettiHues(srcEd())).toUpperCase();   // a process or logic gate white, its outline a line colour of its own (sbcreate.js sbConfLine)
       // a metabolite's activity is placed square, as tall as the others, in either view (in the reduced
       // notation view a circle 40 by 40, not an 80 by 40 stadium; in the SBGN view a square, its palette sign
       // still a rectangle)
