@@ -1,4 +1,4 @@
-// The two schemes beside Mist and sage in the palette's Colours (create.js SCHEME_MORE): Stone and frost, Haze and silver.
+// The scheme beside Mist and sage in the palette's Colours (create.js SCHEME_MORE): Stone and frost.
 // On SREBP signalling as CellDesigner and as SBGN-ML, each in a fresh page: each scheme gives every protein and every
 // metabolite its own fill and the compartments its own, the rest as Mist and sage; the choice is kept with the map (the
 // field shows it after a reload); one undo takes a choice back. Read from the editor's drawing (the role classes c-<role>).
@@ -11,7 +11,7 @@ var chromium = require('playwright').chromium, fs = require('fs'), path = requir
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
 // name, protein, metabolite, compartment as drawn (a CellDesigner compartment's band at a quarter of its paint)
-var SCHEMES = [['Stone and frost', '#d9d2c7', '#dce9f0', '#f7f6f3'], ['Haze and silver', '#d4dfed', '#e8e6e2', '#f8f8f8']];
+var SCHEMES = [['Stone and frost', '#d9d2c7', '#dce9f0', '#f7f6f3']];
 async function open(b, map) {
   var page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [];
   if (local) {
@@ -46,7 +46,7 @@ async function run(b, map, kind) {
   names = await page.$$eval('body > .m2-ed-pdl button > span:first-child', function (l) { return l.map(function (s) { return s.textContent; }); });
   await page.keyboard.press('Escape'); await page.mouse.click(5, 5); await settle(page, 300);
   var at = names.indexOf('Mist and sage');
-  ok(kind + ': the two after Mist and sage', at >= 0 && names.slice(at + 1, at + 3).join('|') === 'Stone and frost|Haze and silver', names.join(', '));
+  ok(kind + ': Stone and frost after Mist and sage', at >= 0 && names.slice(at + 1, at + 2).join('|') === 'Stone and frost', names.join(', '));
   await pick('Mist and sage'); var fm = await fills();
   for (var s = 0; s < SCHEMES.length; s++) {
     var S = SCHEMES[s], t0 = await text();
@@ -59,22 +59,22 @@ async function run(b, map, kind) {
     ok(kind + ': ' + S[0] + ', the file changed', (await text()) !== t0);
   }
   await page.keyboard.press('Control+z'); await settle(page, 2500);
-  ok(kind + ': one undo, Stone and frost back', (await field()) === 'Stone and frost', await field());
-  await pick('Haze and silver');
+  ok(kind + ': one undo, Mist and sage back', (await field()) === 'Mist and sage', await field());
+  await pick('Stone and frost');
   var choice = await page.evaluate(function () { return localStorage.getItem('atlas-edit-map-choices'); });
-  ok(kind + ': the choice kept with the map', /"cols":"haze"/.test(choice || ''), choice);
+  ok(kind + ': the choice kept with the map', /"cols":"stone"/.test(choice || ''), choice);
   ok(kind + ': no script error', page._errs.length === 0, page._errs.join(' | '));
   await page.close();
 }
 // a CellDesigner map's compartments (Glycogen liver has them): each compartment alias's paint the scheme's compartment as
-// cdrender draws it at a quarter (Stone and frost ffdfdbce as Mist and sage, Haze and silver ffe3e3e3)
+// cdrender draws it at a quarter (Stone and frost ffdfdbce as Mist and sage)
 async function cdComps(b) {
   var page = await open(b, 'test-glycogen-liver-celldesigner');
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-map-choices'); });
   await editOn(page);
   var pick = async function (name) { await page.click('#m2-editwin .m2-ed-pmap tr[data-k="cols"] .m2-ed-pdd'); await settle(page, 200); await page.click('body > .m2-ed-pdl button:has-text("' + name + '")'); await settle(page, 2500); };
   var paints = function () { return page.evaluate(function () { var t = window.m2EditNow().text, o = {}; (t.match(/<celldesigner:compartmentAlias [\s\S]*?<\/celldesigner:compartmentAlias>/g) || []).forEach(function (a) { var m = /<celldesigner:paint color="([0-9a-fA-F]{8})"/.exec(a); if (m) o[m[1].toLowerCase()] = 1; }); return Object.keys(o); }); };
-  var want = [['Stone and frost', 'ffdfdbce'], ['Haze and silver', 'ffe3e3e3']];
+  var want = [['Stone and frost', 'ffdfdbce']];
   for (var i = 0; i < want.length; i++) { await pick(want[i][0]); var p = await paints(); ok('CellDesigner compartments: ' + want[i][0] + ', every one ' + want[i][1], p.length === 1 && p[0] === want[i][1], p.join(' ')); }
   ok('CellDesigner compartments: no script error', page._errs.length === 0, page._errs.join(' | '));
   await page.close();
