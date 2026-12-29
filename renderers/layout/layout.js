@@ -7,6 +7,8 @@
 //            opt.grid and opt.route, JavaScript only: Snap map to grid's steps for nodes and bend points, 8 and 4 by default as snap_grid-rules.md;
 //            opt.tol, opt.link: how close points count as one line and how far off straight a segment is straightened (4 and 12
 //            by default, Snap map to grid's; a first layout uses more);
+//            opt.joined: a port past its node's border keeps a line off the grid only when a segment of that line runs to it (SBGN-ML,
+//            whose process ends stick out 20 from the centre);
 //            opt.hold: { nodes, lines } Snap map to grid leaves in place: the nodes, their ports and the lines' bend points;
 //            whatever lines up with a held node lines up with it where it is)
 //   node:    require('./layout.js').tidy(text, ..., { DOMParser })
@@ -330,7 +332,7 @@
         ['x', 'y'].forEach(function (ax, k) {
           var o = F(get(p, a + ax));
           if (!o) idx.push(at.get(u));
-          else { var free = Math.abs(o) < c[2 + k] / 2 - 0.5; idx.push(pts[k].length); pts[k].push([c[k] + o, 'port', [p, a + ax, u, free]]); }
+          else { var free = Math.abs(o) < c[2 + k] / 2 - 0.5, off = Math.abs(o) > c[2 + k] / 2 + 0.5; idx.push(pts[k].length); pts[k].push([c[k] + o, 'port', [p, a + ax, u, free, off]]); }   // off: past the node's border (an SBGN-ML process's end)
         });
         path.push([c[0] + F(get(p, a + 'x')), c[1] + F(get(p, a + 'y')), idx[0], idx[1]]);
       });
@@ -377,8 +379,9 @@
     keyed.sort(function (a, b) { return a[1] - b[1]; });
     return keyed.map(function (q) { return q[0]; });
   }
-  function targets(values, groups, node, route, fixed) {
-    var res = new Map(), prev = null, moved = new Map();
+  function targets(values, groups, node, route, fixed, links) {   // links: given with opt.joined (SBGN-ML), see holds
+    var res = new Map(), prev = null, moved = new Map(), near = new Map();   // near: the points an almost straight segment joins
+    (links || []).forEach(function (q) { [[q[0], q[1]], [q[1], q[0]]].forEach(function (e) { if (!near.has(e[0])) near.set(e[0], []); near.get(e[0]).push(e[1]); }); });
     var pin = function (gi) {   // a group holding a held node or port: at its value, the held nodes not moved
       var fs = fixed ? gi.filter(function (i) { return fixed(values[i]); }) : [];
       if (!fs.length) return false;
@@ -390,9 +393,13 @@
       var own = new Set(gi.filter(function (i) { return values[i][1] === 'node'; }).map(function (i) { return values[i][2]; }));
       return gi.filter(function (i) { return values[i][1] === 'port' && !values[i][2][3] && !own.has(values[i][2][2]); });
     };
+    var holds = function (gi) {   // the foreign ports that keep a line with a node off the grid: where links are given, a port past its node's border only when a segment of the line runs to it (a turned process's end merely near another process leaves that one to the grid)
+      var inG = new Set(gi), joined = function (i) { return (near.get(i) || []).some(function (j) { return j !== i && inG.has(j); }); };
+      return foreign(gi).filter(function (i) { return !links || !values[i][2][4] || joined(i); });
+    };
     groups.forEach(function (gi) {
       var cs = gi.filter(function (i) { return values[i][1] === 'node'; }).map(function (i) { return values[i][0]; });
-      if (!cs.length || foreign(gi).length) return;
+      if (!cs.length || holds(gi).length) return;
       if (pin(gi)) { var tp = res.get(gi[0]); if (prev === null || tp > prev) prev = tp; return; }
       var t = pyRound(pySum(cs) / cs.length / node, 0) * node;
       if (prev !== null && t <= prev) t = (floorDiv(prev, node) + 1) * node;
@@ -423,14 +430,14 @@
     });
     return out.join(',');
   }
-  function onePass(rootEl, node, route, tol, link, hold) {
+  function onePass(rootEl, node, route, tol, link, hold, loose) {
     pack(rootEl);
     var u2 = units(rootEl), us = u2[0], unitOf = u2[1], centre = new Map();
     us.forEach(function (n, u) { var b = box(n); centre.set(u, [b[0] + b[2] / 2, b[1] + b[3] / 2, b[2], b[3]]); });
     var hn = new Set(hold && hold.nodes || []), hl = new Set(hold && hold.lines || []);
     var c2 = collect(rootEl, centre, unitOf, link, hl), pts = c2[0], lk = c2[1];
     var fixed = function (pv) { return hn.size > 0 && ((pv[1] === 'node' && hn.has(pv[2])) || (pv[1] === 'port' && hn.has(pv[2][2]))); };   // a held node and its ports: targets, never moved
-    var T = [0, 1].map(function (k) { return targets(pts[k], lines(pts[k], tol, lk[k], link), node, route, fixed); });
+    var T = [0, 1].map(function (k) { return targets(pts[k], lines(pts[k], tol, lk[k], link), node, route, fixed, loose && lk[k]); });
     var tx = T[0][0], mx = T[0][1], ty = T[1][0], my = T[1][1];
     us.forEach(function (n, u) { shift(n, mx.get(u), my.get(u)); });
     [[0, tx], [1, ty]].forEach(function (q) {
@@ -455,12 +462,12 @@
     centre.forEach(function (c, u) { most = Math.max(most, Math.max(Math.abs(mx.get(u)), Math.abs(my.get(u)))); });
     return most;
   }
-  function snap(rootEl, grid, route, hold, tol, link) {   // grid: node centres on it (8 by default, the layout rules' step); route: bend
+  function snap(rootEl, grid, route, hold, tol, link, loose) {   // grid: node centres on it (8 by default, the layout rules' step); route: bend
     var most = 0.0, node = grid > 0 ? grid : 8.0, rt = route > 0 ? route : node / 2;   // points on it (half of grid by default); how close points count as one line (4, 12) stays the map's own
     var tl = tol > 0 ? tol : 4.0, lk = link > 0 ? link : 12.0;   // a first layout's wider reach (first_layout.js: 10, 24)
     for (var i = 0; i < 4; i++) {
       var before = numbers(rootEl);
-      most = Math.max(most, onePass(rootEl, node, rt, tl, lk, hold));
+      most = Math.max(most, onePass(rootEl, node, rt, tl, lk, hold, loose));
       if (numbers(rootEl) === before) break;
     }
     return most;
@@ -512,7 +519,7 @@
     var doc = new DP().parseFromString(text, 'application/xml'), rootEl = doc.documentElement;
     var els = [rootEl].concat(Array.prototype.slice.call(rootEl.getElementsByTagName('*')));
     var before = els.map(attrs);
-    if (what === 'grid') snap(rootEl, opt && opt.grid, opt && opt.route, opt && opt.hold, opt && opt.tol, opt && opt.link);
+    if (what === 'grid') snap(rootEl, opt && opt.grid, opt && opt.route, opt && opt.hold, opt && opt.tol, opt && opt.link, opt && opt.joined);
     else if (what === 'fit') fit(rootEl, ids && ids.resize, (ids && ids.moved) || []);
     else pack(rootEl);
     var after = els.map(attrs);

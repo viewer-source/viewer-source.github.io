@@ -3889,9 +3889,12 @@
   var ownMemo;
   var readerP;
   var sbmlP;
+  function hasIcons(t) {
+    return /class\s*=\s*["'](?:state variable|unit of information)["']/.test(t);
+  }
   function sbReader(t) {
     var sbml = isSbml(t);
-    if (madeHere(t) || (sbml ? window.sbml_read && window.sbml_first : window.sbgnml_read)) return Promise.resolve();
+    if (madeHere(t) && !hasIcons(t) || (sbml ? window.sbml_read && window.sbml_first : window.sbgnml_read)) return Promise.resolve();
     readerP = readerP || sbScript("sbgnml_read");
     readerP.catch(function() {
       readerP = null;
@@ -3955,7 +3958,7 @@
   function opening(t, g0, off2) {
     var t0 = t, members = [];
     return sbpy().then(function() {
-      return isSbml(t) ? sbReader(t) : null;
+      return isSbml(t) || hasIcons(t) ? sbReader(t) : null;
     }).then(function() {
       var t1 = sbLaid(t), via = off2 && isSb(t1) && sbJs && sbJs.membersOut ? sbOff() : null;
       var here2 = function() {
@@ -4473,6 +4476,7 @@
       name: "sb",
       load: yr,
       engineCd: false,
+      snapJoined: true,
       now: sbFile,
       nowEd: sbNow,
       ownFrame: false,
@@ -31197,7 +31201,7 @@
       }).map(function(e) {
         return e.id;
       });
-      var r = L.tidy(t1, what, ids || [], shared.F.engineCd, { grid: gridSet.step, route: lineStep(), hold });
+      var r = L.tidy(t1, what, ids || [], shared.F.engineCd, { grid: gridSet.step, route: lineStep(), hold, joined: !!shared.F.snapJoined });
       var own3 = what === "grid" && shared.F.snapOwn ? shared.F.snapOwn(gridSet.step) : null;
       if (r[1] <= 0 && !own3 && !own2.some(function(o) {
         return o.moves();

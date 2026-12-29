@@ -171,7 +171,6 @@ line-width.js	7	-
 lines-many.js	8	-	
 list-clipboard.js	9	-	
 list-download.js	10	-	
-map-name-file.js	10	-	
 list-fold-rebuild.js	1	-	
 list-fold-still.js	2	-	
 list-group-place.js	3	-	--data={data}
@@ -187,6 +186,7 @@ list-select.js	2	-
 live-drag.js	manual	-	compares a commit with the working tree
 live-yed.js	4	-	LIVE=1
 loading-order.js	manual	-	its own job in Compare renderers
+made-here-icons-live.js	2	-	
 make-check-files-lines.js	5	-	{out} --data={data}
 make-check-files.js	6	-	{out}
 manga-seams.js	1	-	
@@ -198,6 +198,7 @@ map-ids-moved.js	2	-
 map-ids-one-commit.js	4	-	
 map-ids-rows.js	3	-	
 map-ids.js	10	-	
+map-name-file.js	10	-	
 map-switch.js	1	-	--data={data}
 map-text-edit-width.js	2	-	{base} {data}
 map-text-window.js	3	-	
@@ -329,6 +330,7 @@ tab-line.js	9	-
 tab-missing-address.js	10	-	--data={data}
 tab-moves.js	9	-	
 tab-row.js	3	-	
+tabs-no-picker.js	1	-	
 tag-colours.js	4	-	--data={data}
 tag-line-move.js	5	-	
 tags-live.js	6	-	
@@ -353,4 +355,3 @@ website-folder-order.js	1	-
 website-order.js	2	-	
 work-within.js	3	-	--data={data}
 zoom-probe.js	4	-	
-tabs-no-picker.js	1	-	

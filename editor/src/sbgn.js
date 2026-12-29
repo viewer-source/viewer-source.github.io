@@ -54,9 +54,10 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
     // drawn (an Entity Relationship map) is refused with what was left out; an empty map is taken
     // An SBML text is read by sbml_read (loaded after sbgnml_read, which it uses), its GraphML the converter's of it
     var ownMemo, readerP, sbmlP;
+    function hasIcons(t) { return /class\s*=\s*["'](?:state variable|unit of information)["']/.test(t); }   // a state variable or a unit of information in the file
     function sbReader(t) {
       var sbml = isSbml(t);
-      if (madeHere(t) || (sbml ? window.sbml_read && window.sbml_first : window.sbgnml_read)) return Promise.resolve();
+      if ((madeHere(t) && !hasIcons(t)) || (sbml ? window.sbml_read && window.sbml_first : window.sbgnml_read)) return Promise.resolve();   // a map made here with state variables or units still needs it: sbgn_edit.graphml takes their places and sizes from it, else every one at the map's width and a unit at its copy's place
       readerP = readerP || sbScript('sbgnml_read');
       readerP.catch(function () { readerP = null; });
       if (!sbml) return readerP;
@@ -98,7 +99,7 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
     var openMemo;
     function opening(t, g0, off) {   // off: made in the read-ahead, its longest steps in the worker where it can (sbOff)
       var t0 = t, members = [];
-      return sbpy().then(function () { return isSbml(t) ? sbReader(t) : null; }).then(function () {
+      return sbpy().then(function () { return isSbml(t) || hasIcons(t) ? sbReader(t) : null; }).then(function () {
         var t1 = sbLaid(t), via = off && isSb(t1) && sbJs && sbJs.membersOut ? sbOff() : null;   // a first layout for a model with none
         var here = function () { var mo = { text: t1, said: [] }; try { if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t1); } catch (e) {} return mo; };   // lines at complex members put right (membersOut); a file it cannot read as it is
         return via ? via('membersOut', [t1]).then(null, here) : here();
@@ -431,7 +432,7 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
       }).catch(function (err) { warn('Not changed (' + (err && err.message || err) + ').'); return false; });
     }
     function sbFormat() {
-      return { name: 'sb', load: yr, engineCd: false, now: sbFile, nowEd: sbNow, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, sbgnLook: true, stacks: true, insets: true, get fileType() { return shared.sb && isSbml(shared.sb.base) ? { description: 'SBML', accept: { 'application/xml': ['.sbml', '.xml'] } } : { description: 'SBGN-ML', accept: { 'application/xml': ['.sbgn', '.nwt'] } }; }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
+      return { name: 'sb', load: yr, engineCd: false, snapJoined: true, now: sbFile, nowEd: sbNow, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, sbgnLook: true, stacks: true, insets: true, get fileType() { return shared.sb && isSbml(shared.sb.base) ? { description: 'SBML', accept: { 'application/xml': ['.sbml', '.xml'] } } : { description: 'SBGN-ML', accept: { 'application/xml': ['.sbgn', '.nwt'] } }; }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
         mapItems: stdItems,   // empty map space's items of its own (core.js m2EditMapItems): Standard sizes
         ports: sbNow,   // the file whose ports give a process's in and out sides (sbgn_edit revSides), for Put on line as for Make reversible
         beads: onSbgnml,

@@ -1102,7 +1102,7 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
         var own2 = what === 'grid' ? (tidyFix || []).map(function (f) { return f(); }).filter(Boolean) : [];   // a part's own grid (circles.js: a circle's partners on its rings): kept out of the square grid, placed after
         own2.forEach(function (o) { hold.nodes = hold.nodes.concat(o.ids); });
         if (hold.nodes.length) hold.lines = edges2.filter(function (e) { return bendLocked(e.id); }).map(function (e) { return e.id; });
-        var r = L.tidy(t1, what, ids || [], shared.F.engineCd, { grid: gridSet.step, route: lineStep(), hold: hold });   // Snap map to grid on Grid size, bend points on the line step
+        var r = L.tidy(t1, what, ids || [], shared.F.engineCd, { grid: gridSet.step, route: lineStep(), hold: hold, joined: !!shared.F.snapJoined });   // Snap map to grid on Grid size, bend points on the line step
         var own = what === 'grid' && shared.F.snapOwn ? shared.F.snapOwn(gridSet.step) : null;   // the format's objects outside the network (CellDesigner: free texts, background images) put on the grid in the same step
         if (r[1] <= 0 && !own && !own2.some(function (o) { return o.moves(); })) return;   // nothing it applies to, or nothing to change: nothing said
         var t2 = r[1] > 0 ? r[0] : t1;
