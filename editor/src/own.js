@@ -1,5 +1,5 @@
 import { formatOfMap, shared, V, stemOf, keyOf as keyIn, byKey, filePath, recInPlace, RK } from './state.js';
-import { dirWhole, answer, dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
+import { dirWhole, answer, dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, sbOwnEntry, sbOwnKind, sbUpAuto } from './sbgn.js';
@@ -2620,6 +2620,12 @@ import Places from '../../places.js';
         return send(part.slice(0, h)).then(function (a) { return send(part.slice(h)).then(function (b) { return a.concat(b); }); });
       };
       var send = function (part) {
+        var big = part.map(function (it) { return ghTooBig(it.text); });   // a file GitHub's API would refuse as too large: not sent, the others go
+        if (big.some(Boolean)) {
+          if (extra) return Promise.resolve(part.map(function (it, i) { return { err: tooLargeErr(big[i] || big.filter(Boolean)[0]) }; }));
+          var rest = part.filter(function (it, i) { return !big[i]; });
+          return (rest.length ? send(rest) : Promise.resolve([])).then(function (out) { var k = 0; return part.map(function (it, i) { return big[i] ? { err: tooLargeErr(big[i]) } : out[k++]; }); });
+        }
         if (!extra && part.length > 1 && part.reduce(function (n, it) { return n + it.text.length; }, 0) > BULK) return halves(part);
         // a project's maps as blobs too, and any map's file over BLOB_AT: the tree then holds shas only, small however large
         // the files (GitHub refuses a tree whose files are given inline past some size, 422 "your input was too large to
@@ -2664,7 +2670,7 @@ import Places from '../../places.js';
               return blobSha(text).then(function (sha) { placesSent(rows, sha, acts); return ids; });
             }).catch(function (e) {
               if (e.tree && !extra && part.length > 1 && e.status !== 401 && e.status !== 403) throw Object.assign(e, { split: true });
-              if ((e.status === 409 || e.status === 422) && ++tries < 3) return new Promise(function (ok) { setTimeout(ok, 500 * tries); }).then(go);
+              if ((e.status === 409 || e.status === 422) && !ghTooLarge(e) && ++tries < 3) return new Promise(function (ok) { setTimeout(ok, 500 * tries); }).then(go);
               throw e;
             });
         };
@@ -2747,6 +2753,7 @@ import Places from '../../places.js';
       }, function (e) {
         var why = whyFailed(e);
         if (why !== 'other') { mineStuck[rid(s.id)] = 1; sendFailed(why); }   // kept in this browser, sent with the connection back (opsDrain)
+        else if (site === s && ghTooLarge(e)) warn('Not on GitHub, kept in this browser only: ' + ((mine[rid(s.id)] || {}).title || s.id) + ' (' + (e.tooLarge ? e.message : 'too large for GitHub') + '). Download it to keep a copy.');
         else if (site === s) warn('Not on GitHub (' + String(e && e.message ? e.message : e).replace(/\.$/, '').replace(/^GitHub refused \((.*)\)$/, '$1') + '). Kept in this browser, sent again with your next change.');
       });
     }
@@ -2760,7 +2767,7 @@ import Places from '../../places.js';
     function upAll() {
       if (!(repo() && token())) return Promise.resolve();
       if (upRun) return upRun;
-      var went = [], failed = [], stuck = null, fail = function (r) { return function (e) { var why = whyFailed(e); if (why !== 'other') { mineStuck[r.id] = 1; stuck = why; } else failed.push(r.title + ' (' + (e && e.message ? e.message : e) + ')'); }; };
+      var went = [], failed = [], big = 0, stuck = null, fail = function (r) { return function (e) { var why = whyFailed(e); if (why !== 'other') { mineStuck[r.id] = 1; stuck = why; } else if (ghTooLarge(e)) { big++; failed.push(r.title + ' (' + (e.tooLarge ? e.message : 'too large for GitHub') + ')'); } else failed.push(r.title + ' (' + (e && e.message ? e.message : e) + ')'); }; };
       var sent = function (r) { return function () { delete mineStuck[r.id]; went.push(r.title); }; };
       var listIn = function (n) { return V.siteList || !n ? Promise.resolve() : new Promise(function (res) { setTimeout(res, 500); }).then(function () { return listIn(n - 1); }); };
       return (upRun = mineIn.then(moveBack).then(function () { return listIn(60); }).then(function () {
@@ -2777,7 +2784,7 @@ import Places from '../../places.js';
         upRun = null;
         if (went.length || failed.length) V.refreshMine();
         if (stuck) sendFailed(stuck);   // the Edit window's line and the clouds (core.js, msgs.js), never red for a lost connection
-        if (failed.length) warn('Not on GitHub, kept in this browser only: ' + failed.join(', ') + '.');
+        if (failed.length) warn('Not on GitHub, kept in this browser only: ' + failed.join(', ') + '.' + (big ? ' Download ' + (big > 1 ? 'them' : 'it') + ' to keep a copy.' : ''));
         else if (went.length && !stuck) note();
       }));
     }
@@ -2785,7 +2792,8 @@ import Places from '../../places.js';
     // learnt by no record, a tab closed meanwhile): GitHub's file read, and if it is already this text only its sha is
     // learnt, else a file changed there since is left and said
     function putMine(r) {
-      var t = r.text, learn = function (sha) { var n = mine[r.id]; if (n) return minePut(Object.assign({}, n, { sha: sha, saved: t })); };
+      var t = r.text, learn = function (sha) { var n = mine[r.id]; if (n) return minePut(Object.assign({}, n, { sha: sha, saved: t })); }, big = ghTooBig(t);
+      if (big) return Promise.reject(tooLargeErr(big));
       return api('/contents/' + r.path, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: 'Moved in the viewer: ' + r.path.split('/').pop(), content: b64(t), sha: r.sha || undefined, branch: 'main' }) })
         .then(function (q) {

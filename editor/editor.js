@@ -17571,6 +17571,23 @@
       });
     };
     var send = function(part) {
+      var big = part.map(function(it) {
+        return ghTooBig(it.text);
+      });
+      if (big.some(Boolean)) {
+        if (extra) return Promise.resolve(part.map(function(it, i) {
+          return { err: tooLargeErr(big[i] || big.filter(Boolean)[0]) };
+        }));
+        var rest = part.filter(function(it, i) {
+          return !big[i];
+        });
+        return (rest.length ? send(rest) : Promise.resolve([])).then(function(out) {
+          var k = 0;
+          return part.map(function(it, i) {
+            return big[i] ? { err: tooLargeErr(big[i]) } : out[k++];
+          });
+        });
+      }
       if (!extra && part.length > 1 && part.reduce(function(n, it) {
         return n + it.text.length;
       }, 0) > BULK) return halves(part);
@@ -17653,7 +17670,7 @@
           });
         }).catch(function(e) {
           if (e.tree && !extra && part.length > 1 && e.status !== 401 && e.status !== 403) throw Object.assign(e, { split: true });
-          if ((e.status === 409 || e.status === 422) && ++tries < 3) return new Promise(function(ok) {
+          if ((e.status === 409 || e.status === 422) && !ghTooLarge(e) && ++tries < 3) return new Promise(function(ok) {
             setTimeout(ok, 500 * tries);
           }).then(go);
           throw e;
@@ -17794,7 +17811,8 @@
       if (why !== "other") {
         mineStuck[rid(s.id)] = 1;
         sendFailed(why);
-      } else if (site === s) warn("Not on GitHub (" + String(e && e.message ? e.message : e).replace(/\.$/, "").replace(/^GitHub refused \((.*)\)$/, "$1") + "). Kept in this browser, sent again with your next change.");
+      } else if (site === s && ghTooLarge(e)) warn("Not on GitHub, kept in this browser only: " + ((mine[rid(s.id)] || {}).title || s.id) + " (" + (e.tooLarge ? e.message : "too large for GitHub") + "). Download it to keep a copy.");
+      else if (site === s) warn("Not on GitHub (" + String(e && e.message ? e.message : e).replace(/\.$/, "").replace(/^GitHub refused \((.*)\)$/, "$1") + "). Kept in this browser, sent again with your next change.");
     });
   }
   var upRun;
@@ -17804,12 +17822,15 @@
   function upAll() {
     if (!(repo() && token())) return Promise.resolve();
     if (upRun) return upRun;
-    var went = [], failed = [], stuck2 = null, fail = function(r) {
+    var went = [], failed = [], big = 0, stuck2 = null, fail = function(r) {
       return function(e) {
         var why = whyFailed(e);
         if (why !== "other") {
           mineStuck[r.id] = 1;
           stuck2 = why;
+        } else if (ghTooLarge(e)) {
+          big++;
+          failed.push(r.title + " (" + (e.tooLarge ? e.message : "too large for GitHub") + ")");
         } else failed.push(r.title + " (" + (e && e.message ? e.message : e) + ")");
       };
     };
@@ -17844,7 +17865,7 @@
       upRun = null;
       if (went.length || failed.length) V.refreshMine();
       if (stuck2) sendFailed(stuck2);
-      if (failed.length) warn("Not on GitHub, kept in this browser only: " + failed.join(", ") + ".");
+      if (failed.length) warn("Not on GitHub, kept in this browser only: " + failed.join(", ") + "." + (big ? " Download " + (big > 1 ? "them" : "it") + " to keep a copy." : ""));
       else if (went.length && !stuck2) note();
     });
   }
@@ -17852,7 +17873,8 @@
     var t = r.text, learn = function(sha) {
       var n = mine[r.id];
       if (n) return minePut(Object.assign({}, n, { sha, saved: t }));
-    };
+    }, big = ghTooBig(t);
+    if (big) return Promise.reject(tooLargeErr(big));
     return api("/contents/" + r.path, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -29795,6 +29817,23 @@
       }
     });
   }
+  function ghMost() {
+    return 5e7;
+  }
+  function ghTooBig(t) {
+    var n = new TextEncoder().encode(t).length;
+    return Math.ceil(n / 3) * 4 > ghMost() ? n : 0;
+  }
+  function tooLargeErr(n) {
+    var mb = function(x) {
+      return Math.round(x / 1e6);
+    }, e = new Error("too large for GitHub: " + mb(n) + " MB, at most " + mb(ghMost() * 3 / 4) + " MB");
+    e.tooLarge = true;
+    return e;
+  }
+  function ghTooLarge(e) {
+    return !!e && (e.tooLarge || e.status === 422 && /too large/i.test(e.message || ""));
+  }
   function b64(t) {
     var u = new TextEncoder().encode(t), s = "";
     for (var i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
@@ -29848,9 +29887,13 @@
       saveTimer = setTimeout(push, 300);
       return Promise.resolve();
     }
-    var target = site, body = src();
+    var target = site, body = src(), big = ghTooBig(body);
     note();
     keepOut(target, body);
+    if (big) {
+      warn("Not saved to GitHub: " + mapName2(target.id, target.id) + " is " + tooLargeErr(big).message + ". Kept in this browser. Download it to keep a copy.");
+      return Promise.resolve();
+    }
     sending[target.id] = body;
     putOpen = target;
     saving = api("/contents/" + target.path, {

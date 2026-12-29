@@ -5,6 +5,9 @@
 //   1. A CellDesigner map of 1.3 MB added from a file with no token: kept in this browser.
 //   2. Connected and reloaded: the file sent as a blob, the tree with its sha and no inline text, the commit on main,
 //      the map's file in maps/; nothing said (no Not on GitHub line).
+//   3. A CellDesigner map of 40 MB (its base64 past what GitHub's API takes in one request): added with no token,
+//      connected and reloaded: never sent (no blob of it), said in red by its name as too large for GitHub, with the
+//      way to keep a copy (Download), kept in this browser.
 //   No script error.
 //   node tests/upload-large.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page, as tests/new-folder-anywhere.js
@@ -50,6 +53,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     if (/\.github\.io$/.test(m[1])) return json(404, { message: 'Not Found' });
     if (rest === '/git/ref/heads/main') return json(200, { object: { sha: G.head } });
     if (/^\/git\/commits\//.test(rest) && meth === 'GET') return json(200, { sha: G.head, tree: { sha: 't-' + G.head } });
+    if (rest === '/git/blobs' && meth === 'POST' && r.postData().length > 56e6) return json(422, { message: 'Sorry, your input was too large to process. Consider creating the blob in a local clone of the repository and then pushing it to GitHub.' });
     if (rest === '/git/blobs' && meth === 'POST') { var bs = 'b' + (++G.n); G.blobs[bs] = JSON.parse(r.postData()).content; return json(201, { sha: bs }); }
     if (rest === '/git/trees' && meth === 'POST') {
       var tr = JSON.parse(r.postData()).tree; tr.forEach(function (x) { if (x.content != null) G.inline.push(x.path); });
@@ -96,6 +100,19 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('its page beside it', !!file && files[file.replace(/\.xml$/, '.md')] != null);
   var said = (await page.evaluate(function () { return window.m2Messages ? window.m2Messages.list() : []; })).map(function (m) { return m.text; });
   ok('nothing said', !said.some(function (t) { return /Not on GitHub|too large/.test(t); }), said.join(' | '));
+  // 3. too large for GitHub's API
+  var huge = cd.slice(0, i) + '<!-- ' + 'x'.repeat(40e6) + ' -->\n' + cd.slice(i), blobsBefore = G.n;
+  await page.evaluate(function () { localStorage.removeItem('atlas-edit-token'); }); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-map'); await settle(page, 3000);
+  await clip.menuOn(page, '');
+  var ch2 = page.waitForEvent('filechooser'); ok('Add map from file (40 MB)', (await clip.pick(page, 'Add map from file')) === true);
+  await (await ch2).setFiles({ name: 'Huge map.xml', mimeType: 'text/xml', buffer: Buffer.from(huge) }); await settle(page, 8000);
+  var logAt = G.log.length;
+  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); }); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-map'); await settle(page, 10000);
+  ok('never sent to GitHub', !G.log.slice(logAt).some(function (l) { return /blobs|trees/.test(l); }), G.log.slice(logAt).join(', '));
+  ok('not in maps/', !Object.keys(files).some(function (p) { return /huge/i.test(p); }));
+  ok('kept in this browser', (await page.$$('#m2-list .m2-map.m2-mine')).length >= 1);
+  var said3 = (await page.evaluate(function () { return window.m2Messages ? window.m2Messages.list() : []; })).map(function (m) { return m.text; });
+  ok('said by its name, too large, with Download', said3.some(function (t) { return /Not on GitHub, kept in this browser only: Huge map \(too large for GitHub: 40 MB, at most 38 MB\)\. Download it to keep a copy\./.test(t); }), said3.join(' | '));
   ok('no script error', errs.length === 0, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok'); process.exit(bad ? 1 : 0);
