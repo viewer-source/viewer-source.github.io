@@ -513,12 +513,13 @@
       // every property SBGN-ML has no element for, as this writer kept it in the glyph's extension (mapconv/sbgnml.py,
       // properties): a statement, its evidence tier, a compartment named in words; read back so an SBGN-ML map
       // opened in the editor keeps them and its panels show the evidence tier.
+      var kept = {};
       own.forEach(function (c) {
         if (c.localName !== 'extension') return;
         kids(c).forEach(function (ps) {
           if (ps.localName !== 'properties' || ps.namespaceURI !== DRAWING) return;
           kids(ps).forEach(function (pr) {
-            if (pr.localName === 'property' && pr.namespaceURI === DRAWING && get(pr, 'name') && pr.textContent) data[get(pr, 'name')] = pr.textContent;
+            if (pr.localName === 'property' && pr.namespaceURI === DRAWING && get(pr, 'name') && pr.textContent) data[get(pr, 'name')] = kept[get(pr, 'name')] = pr.textContent;
           });
         });
       });
@@ -526,6 +527,12 @@
       var ptm = hiddenSites(states, svIds, hidden);
       if (ptm.length) data.PTM = ptm.join('\n');
       data = fromNotes(textOf(g), data);
+      if (kept['Member annotation']) data['Member annotation'] = kept['Member annotation'];   // the members' sites one to a line as kept, not the note's one-line copy
+      if (kept.PTM) {   // a line with no site (Ub) only the property holds: its lines as kept, then each site a link or the note adds
+        var ptmLines = kept.PTM.split('\n');
+        (data.PTM || '').split('\n').forEach(function (x) { if (x && ptmLines.indexOf(x) < 0) ptmLines.push(x); });
+        data.PTM = ptmLines.join('\n');
+      }
       if (sbml === 'truncated protein' && unitsOf(data).indexOf('truncated') < 0) data['Unit of information'] = unitsOf(data).concat(['truncated']).join('\n');   // not drawn: keeps it apart from its protein
       if (sbml === 'drug' && !bags.some(function (b) { return b[2].some(function (u) { return COMPOUND.test(u); }); })) kind = 'UnspecifiedEntity';
       if (has(DRAWN_AS, cls)) data['SBGN class'] = cls;
