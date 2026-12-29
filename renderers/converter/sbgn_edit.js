@@ -1165,7 +1165,7 @@
       // the name's font: written where it differs from the file's (a file stating none drawn at the map's, graphml.write)
       var font = (NAMED.test(cls) || GLT.test(cls)) && want.font != null && want.font !== (have.font != null ? have.font : NAMED.test(cls) ? mapFont() : gateFont()) ? want.font : have.font;   // a name's, or AND, OR and NOT's letters
       var tx = want.font != null ? want.text : have.text, bd = want.font != null ? want.bold : have.bold;   // the name's colour and bold: the GraphML's where it has a name
-      if (want.fill !== have.fill || want.line !== have.line || want.width !== have.width || font !== have.font || tx !== have.text || bd !== have.bold) looks.set(id, { fill: want.fill, line: want.line, width: want.width, font: font, text: tx, bold: bd, cls: cls });
+      if (want.fill !== have.fill || want.line !== have.line || want.width !== have.width || font !== have.font || tx !== have.text || bd !== have.bold) looks.set(id, { fill: want.fill, line: want.line, width: want.width, font: font == null && want.font != null && (NAMED.test(cls) || GLT.test(cls)) ? want.font : font, text: tx, bold: bd, cls: cls });   // a style written states the font it is drawn at (a glyph whose file states none: a pasted one, another tool's), so other tools draw it at that size and not their own default
     });
     if (af) Object.keys(S.glyph).forEach(function (id) {   // an activity's unit with no text: its own look (SBGN unit look) where it is not the file's
       var g = S.glyph[id], u = G.node[id] && g.el.getAttribute('class') === 'biological activity' && !uChanged[id] && aChanged[id] == null ? bareUnit(g.el) : null;
@@ -3584,7 +3584,7 @@
     return T ? T.text() : g;
   }
   // the looks wanted put into the file's render styles: each glyph out of the styles naming it, into a plain style of its
-  // fill, border and font (for a glyph made in the editor, a style with no font as well: the map's own), the one most of
+  // fill, border and font (a named glyph or a gate only into a style stating its font size), the one most of
   // the map's glyphs of its class use; else a style made for it, with the attributes of its old style it does not set
   // (font family, text colour), its colours in the map's colour definitions; a style left naming nothing taken out. Returns
   // the render extension's text when it is new and the map an empty <map/> (write() puts it in with the glyphs made)
@@ -3609,7 +3609,7 @@
       var grad = !!o.fill && o.fill.indexOf('>') > 0, own = grad ? old.filter(function (st) { return st.has.fill && st.fill === o.fill; }).pop() : null;
       var raw = own ? own.raw : grad ? St.grads[o.fill] || null : null;   // a gradient: the glyph's own (another of the same two colours may differ), else the file's first with them
       var cand = St.filter(function (x) { return x.plain && x.fill === o.fill && (!grad || x.raw === raw) && (x.line === '#000000' ? null : x.line) === o.line && (o.width == null ? !x.has.width : (x.has.width ? x.width || 1 : o.cls === 'compartment' ? 2 : 1) === o.width) &&
-        (x.font === o.font || (o.fresh && !o.own && x.font == null)) && (fileLook([{ plain: true, ids: [0], has: x.has, text: x.text }], 0).text === (o.text || null)) && !!x.bold === !!o.bold && x.ids.every(function (i) { return !!S.arc[i] === arc; }) && (!o.whole || (x.has.width && x.has.font)); });   // arcs' styles and glyphs' apart; an icon's whole look (iconLooks) only in a style that gives its width and text size
+        (x.font === o.font || (o.font == null && !(NAMED.test(o.cls) || GLT.test(o.cls)) && x.font == null)) && (fileLook([{ plain: true, ids: [0], has: x.has, text: x.text }], 0).text === (o.text || null)) && !!x.bold === !!o.bold && x.ids.every(function (i) { return !!S.arc[i] === arc; }) && (!o.whole || (x.has.width && x.has.font)); });   // arcs' styles and glyphs' apart; an icon's whole look (iconLooks) only in a style that gives its width and text size
       cand.sort(function (a, b) { return (b.font === o.font) - (a.font === o.font) || cnt(b, o.cls) - cnt(a, o.cls); });
       if (cand[0]) { lists.set(cand[0], (lists.get(cand[0]) || cand[0].ids.slice()).concat(id)); return; }
       var key = [arc, o.fill, raw, o.line, o.width, o.font, o.text || '', !!o.bold, JSON.stringify(carried(o.fresh ? [] : old))].join('\u0000');   // arcs' styles and glyphs' apart   // the same look and the same attributes kept: one style
