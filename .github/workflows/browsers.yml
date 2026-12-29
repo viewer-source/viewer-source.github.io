@@ -1,19 +1,52 @@
-# The browser tests (tests/run-browser.sh) in another engine than Chromium, on the live page: WebKit, Safari's
-# engine, on macOS by default, or Firefox. Runs by hand only.
+# The browser tests in other engines than Chromium, on the live page: WebKit, Safari's engine, on macOS, and Firefox.
+# Runs by hand only, never on a push or a schedule: before a release of the first edition and on demand.
+# set release (the default): the short set for the serious stages (tests/run-release-browsers.sh: a file of each
+# format added, edited, kept, downloaded, the Info window, the folder as each engine has it; save paths; gestures; page
+# width) in Chromium, Firefox and WebKit at once, each engine to its end. set all: the longer list (tests/run-browser.sh)
+# in the browser chosen, on macOS as before. only: one test alone in the browser chosen.
 name: Other browsers
+run-name: ${{ inputs.only && format('Other browsers, {0} in {1}', inputs.only, inputs.browser) || format('Other browsers, set {0}', inputs.set) }}
 on:
   workflow_dispatch:
     inputs:
+      set:
+        description: release (Chromium, Firefox and WebKit) or all (the longer list, in the browser below)
+        default: release
       browser:
-        description: webkit or firefox
+        description: for set all or only, webkit or firefox
         default: webkit
       only:
-        description: one test alone (e.g. page-width.js), empty for the whole list
+        description: one test alone (e.g. page-width.js), empty for a set
         default: ''
 permissions:
   contents: read
 jobs:
+  release-set:
+    if: inputs.set == 'release' && inputs.only == ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {engine: chromium, os: ubuntu-latest}
+          - {engine: firefox, os: ubuntu-latest}
+          - {engine: webkit, os: macos-latest}   # Safari's engine on Safari's system
+    name: release set, ${{ matrix.engine }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4   # the test set's files the set adds by Add map from file, from the site's data repository
+        with:
+          repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
+          ref: main   # named, so checkout asks GitHub's API nothing (its default branch is a REST call on the token's hourly allowance)
+          token: ${{ secrets.DATA_TOKEN }}
+          path: .data
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm ci && npm i --no-save playwright@1.65.2 && npx playwright install --with-deps ${{ matrix.engine }}
+      - run: BROWSER=${{ matrix.engine }} sh tests/run-release-browsers.sh .data
   browsers:
+    if: inputs.set != 'release' || inputs.only != ''
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
