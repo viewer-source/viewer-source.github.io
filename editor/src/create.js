@@ -630,6 +630,9 @@ import { annotateItem } from './annotate.js';
     var pickSeq;
     function __run14() {   // run at start, in order (__start)
     pickSeq = 0;
+    SCHEME_MORE = { stone: { protein: '#D9D2C7', metabolite: '#DCE9F0' },   // its compartment Mist and sage's #F7F6F3
+                    lagoon: { protein: '#B9D8D6', metabolite: '#E0EEED', compartment: '#F7F8F8' },
+                    oat: { protein: '#E2D6C0', metabolite: '#F1EBDF', compartment: '#F8F7F4' } };
     }
     function colsPick(v, cur, take, back, recolour) {   // a choice of Colours on the map (cur: the one it shows): take its own colours, put them back, or recolour
       var id = palId(), seq = ++pickSeq;
@@ -694,6 +697,18 @@ import { annotateItem } from './annotate.js';
     function confettiHex(h) {
       var s = .55, l = .82, f = function (n) { var k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
       return '#' + [f(0), f(8), f(4)].map(function (v) { return ('0' + Math.round(v * 255).toString(16)).slice(-2); }).join('');
+    }
+    // the schemes beside Mist and sage ('default'): each as Mist and sage but its protein, small molecule and compartment
+    // fills (the Metabolism Regulation Colours page's Stone and mist, Mono teal and Mono sand); an activity as its entity.
+    // The one master for both formats (sbcreate.js sbFill, cdcreate.js cdColourIn)
+    var SCHEME_MORE;   // set at start (__run14)
+    function isScheme(m) { return m === 'default' || !!SCHEME_MORE[m]; }   // Mist and sage or one of its kind
+    function schemeRole(m, role) { var S = SCHEME_MORE[m]; return S && S[role] || null; }   // a scheme's own fill for a role (protein, metabolite, compartment), else null: Mist and sage's
+    function sbFill(m, cls, unit) {   // an SBGN glyph's fill under a scheme: Mist and sage's (sbgn_edit.fillFor), a protein's, small molecule's or compartment's the scheme's own
+      var f = sbJs.fillFor(cls, unit);
+      if (!f || !SCHEME_MORE[m]) return f;
+      var c = cls === 'biological activity' ? sbJs.unitClass(unit) : String(cls || '').replace(/ multimer$/, '');
+      return schemeRole(m, c === 'macromolecule' ? 'protein' : c === 'simple chemical' ? 'metabolite' : c === 'compartment' ? 'compartment' : '') || f;
     }
     function confettiFill(text) { return confettiPick(confettiHues(text)); }   // the next confetti colour, #rrggbb, for the map's text (any format: #rrggbb, #rrggbbaa, CellDesigner's ARGB)
     function confettiHues(text) {   // the clearly coloured hues in a text
@@ -3886,7 +3901,7 @@ import { annotateItem } from './annotate.js';
       }
       var kc = cm === 'custom' && !!k;   // Colours: Custom, the look kept
       if (kc) ['fill', 'line', 'width'].forEach(function (q) { if (q in k) D[q] = k[q]; });
-      else if (cm === 'default') { D.fill = sbJs.fillFor(u != null ? 'biological activity' : cls, u != null ? u : ACT_UNIT[kind0]); D.line = null; D.fallback = true; }
+      else if (isScheme(cm)) { D.fill = sbFill(cm, u != null ? 'biological activity' : cls, u != null ? u : ACT_UNIT[kind0]); D.line = null; D.fallback = true; }
       else if (cm === 'none') { D.fill = null; D.line = null; D.fallback = false; }
       else if (cm === 'confetti' && cls !== 'compartment' && sbJs.fillFor(u != null ? 'biological activity' : cls, u != null ? u : ACT_UNIT[kind0])) { D.fill = confettiFill(srcEd()); D.line = null; D.fallback = false; }   // entities only: FILL has none for processes, gates and empty sets
       // a metabolite's activity is placed square, as tall as the others, in either view (in the reduced
@@ -3933,4 +3948,4 @@ import { annotateItem } from './annotate.js';
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run65(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
-    export { afUnitAt, foldName, limitOn, countOff, multiOk, picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };
+    export { isScheme, schemeRole, sbFill, SCHEME_MORE, afUnitAt, foldName, limitOn, countOff, multiOk, picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };

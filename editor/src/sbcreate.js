@@ -2,7 +2,7 @@ import { shared, V } from './state.js';
 import { at, boxOf, commit, edgeAt, edges2, f1, hit, holds, ownCursors, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, roomy, setBoxes, setText, srcEd, warn } from './core.js';
 import { sbJs } from './engines.js';
 import { isSb, sbClasses, sbImages, sbImagesNow, sbKind, sbNow, sbO } from './sbgn.js';
-import { afUnitAt, countOff, multiOk, picChoose, picDims, picFitBox, svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svAt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
+import { isScheme, sbFill, afUnitAt, countOff, multiOk, picChoose, picDims, picFitBox, svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svAt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
 import { liveOff, sizeOff } from './live.js';
 
     // ---------- the SBGN-ML palette's own part (editor/src/sbcreate.js) ----------
@@ -507,12 +507,12 @@ import { liveOff, sizeOff } from './live.js';
     }
     // Colours on SBGN-ML maps, kept per map or read from it (mapCols): the map's own (sbgn_edit.defaults: the fill most glyphs of the
     // kind have; the Default colours for a kind the map lacks), the viewer's Default colours, none, or Confetti
-    function sbCols() { return mapCols(['file', 'none', 'default', 'confetti', 'custom'], sbIs); }
+    function sbCols() { return mapCols(['file', 'none', 'default', 'stone', 'lagoon', 'oat', 'confetti', 'custom'], sbIs); }
     function sbSquares(mode) {   // five at most, the first at the right (row-reverse), each colour once
       if (mode === 'confetti') return confettiSquares();
       var seen = {}, h = '', kept = mode === 'custom' ? defsKept() : {};
       SB_SQ.forEach(function (c) {
-        var k = kept[c], x = mode === 'none' ? '#FFFFFF' : mode === 'default' ? sbJs.fillFor(c) : k && k.fill ? k.fill : sbJs.defaults(srcEd(), null, c).fill || '#FFFFFF';
+        var k = kept[c], x = mode === 'none' ? '#FFFFFF' : isScheme(mode) ? sbFill(mode, c) : k && k.fill ? k.fill : sbJs.defaults(srcEd(), null, c).fill || '#FFFFFF';
         x = String(sbJs.flat(x)).toUpperCase();
         if (seen[x]) return; seen[x] = 1;
         h += '<i style="background:' + x + '" title="' + c + ', ' + x + '"></i>';
@@ -541,7 +541,7 @@ import { liveOff, sizeOff } from './live.js';
         if (!SB_FILLED.test(c)) { if (sbJs.LOOKS.test(c) && mode !== 'custom') P.push([i, { line: null }]); return; }
         var base = c.replace(/ multimer$/, ''), u = acts[n.id], o;
         var ff = sbJs.fillFor(u != null ? 'biological activity' : base === 'terminal' ? 'tag' : base, u);   // a terminal coloured as a tag
-        if (mode === 'default') o = { fill: ff, line: null };
+        if (isScheme(mode)) o = { fill: sbFill(mode, u != null ? 'biological activity' : base === 'terminal' ? 'tag' : base, u), line: null };
         else if (mode === 'none') o = { fill: null, line: null };
         // Custom: a look kept the old way (a share of a size, no w) left out, as defOf
         else if (mode === 'custom') { var k = kept[lookKey(base, u)]; if (!k || !(k.w > 0)) return; o = {}; ['fill', 'line', 'width'].forEach(function (q) { if (q in k) o[q] = k[q]; }); }
@@ -623,7 +623,7 @@ import { liveOff, sizeOff } from './live.js';
     }
     var SB_COLS;
     function __run3() {   // run at start, in order (__start)
-    SB_COLS = [['file', 'Original', 'The map\u2019s own colours. New glyphs in the colour most of their kind have.'], ['default', 'Mist and sage', 'The whole map and new glyphs in the starting colours: pale blue proteins, pale green small molecules'], ['none', 'No colours', 'The whole map and new glyphs unfilled'], ['custom', 'Custom default', 'The whole map and new glyphs in the colours kept by Set as default'], ['confetti', 'Confetti', 'Every glyph of the map, and every new one, a pastel of its own']];
+    SB_COLS = [['file', 'Original', 'The map\u2019s own colours. New glyphs in the colour most of their kind have.'], ['default', 'Mist and sage', 'The whole map and new glyphs in the starting colours: pale blue proteins, pale green small molecules'], ['stone', 'Stone and frost', 'The whole map and new glyphs in warm grey proteins, pale blue small molecules'], ['lagoon', 'Lagoon', 'The whole map and new glyphs in teal proteins, paler teal small molecules'], ['oat', 'Oat', 'The whole map and new glyphs in sand proteins, paler sand small molecules'], ['none', 'No colours', 'The whole map and new glyphs unfilled'], ['custom', 'Custom default', 'The whole map and new glyphs in the colours kept by Set as default'], ['confetti', 'Confetti', 'Every glyph of the map, and every new one, a pastel of its own']];
     }
     var SB_SQ;
     function __run4() {   // run at start, in order (__start)

@@ -5,7 +5,7 @@ import { cdHo, cdJs, cdMk, cdNow, cdPicKeep, cdPicUrl, cdRebuild, nodePlaces } f
 import { glyphMid, nodeCentre } from './geometry.js';
 import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table, as on the SBGN maps (create.js ruleSays)
 import { annotateItem } from './annotate.js';
-import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
+import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
 
     // ---------- the CellDesigner palette (editor/src/cdcreate.js) ----------
     // The CellDesigner palette, writing the CellDesigner file directly: on a CellDesigner map at the full level (every map but an SBML map and a page whose include says edit="layout"), the Edit
@@ -207,12 +207,12 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
     // CellDesigner has no unfilled species), or Confetti (a pastel of its own, create.js confettiFill)
     var CD_COLS, CD_COMP_DEFAULT;
     function __run7() {   // run at start, in order (__start)
-    CD_COLS = [['file', 'Original', 'The map\u2019s own colours, as they were before another choice; new species and compartments in the colour most of their class have on it, Default for a class it has none of'], ['cd', 'CellDesigner', 'The whole map and new species and compartments in the format\u2019s own colours'], ['default', 'Mist and sage', 'The whole map and new species and compartments in the viewer\u2019s starting colours: a pale blue for proteins, a pale green for small molecules'], ['none', 'No colours', 'The whole map and new species and compartments white'], ['custom', 'Custom default', 'The whole map and new species in the colours kept by Set as default; a class with none as it is'], ['confetti', 'Confetti', 'Every species of the map, and every new one, a pastel of its own; compartments as they are']];
+    CD_COLS = [['file', 'Original', 'The map\u2019s own colours, as they were before another choice; new species and compartments in the colour most of their class have on it, Default for a class it has none of'], ['cd', 'CellDesigner', 'The whole map and new species and compartments in the format\u2019s own colours'], ['default', 'Mist and sage', 'The whole map and new species and compartments in the viewer\u2019s starting colours: a pale blue for proteins, a pale green for small molecules'], ['stone', 'Stone and frost', 'The whole map and new species and compartments in warm grey proteins, pale blue small molecules'], ['lagoon', 'Lagoon', 'The whole map and new species and compartments in teal proteins, paler teal small molecules'], ['oat', 'Oat', 'The whole map and new species and compartments in sand proteins, paler sand small molecules'], ['none', 'No colours', 'The whole map and new species and compartments white'], ['custom', 'Custom default', 'The whole map and new species in the colours kept by Set as default; a class with none as it is'], ['confetti', 'Confetti', 'Every species of the map, and every new one, a pastel of its own; compartments as they are']];
     // the Default compartment's paint, the official maps': cdrender draws a compartment's band at a quarter of its colour,
     // so this shows as the Default scheme's compartment (#F7F6F3, sbgn_edit FILL; tests/cd-colours-default.js checks the two agree)
     CD_COMP_DEFAULT = 'ffdfdbce';
     }
-    function cdCols() { return mapCols(['file', 'none', 'cd', 'default', 'confetti', 'custom'], cdIs); }
+    function cdCols() { return mapCols(['file', 'none', 'cd', 'default', 'stone', 'lagoon', 'oat', 'confetti', 'custom'], cdIs); }
     function cdIs(mode) {   // the map's species coloured as the choice colours them (cdFills), or each a confetti pastel, or as kept for Original; null: no species to read or nothing kept (cd_make.classColours, one pass kept per text)
       var t = shared.cd && shared.cd.now;
       if (!t || !cdMk) return false;
@@ -235,6 +235,9 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
     function __run8() {   // run at start, in order (__start)
     CD_UNKNOWN = 'ffdddddd';
     }   // a light grey for Unknown under Default and No colours (CellDesigner's own is cccccc)
+    // the paint whose band cdrender draws at a quarter as the colour shown (#rrggbb): each channel 255 - 4 x (255 - shown),
+    // as CD_COMP_DEFAULT is Mist and sage's #F7F6F3
+    function cdQuarter(x) { return 'ff' + [1, 3, 5].map(function (i) { var v = Math.max(0, 255 - 4 * (255 - parseInt(x.substr(i, 2), 16))); return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
     function cdColour(t, cls) { return cdColourIn(cdCols(), t, cls); }   // eight hex digits for cd_make, or null for CellDesigner's own
     function cdColourIn(m, t, cls) {
       var comp = cdComp(cls);
@@ -243,9 +246,12 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
       if (m === 'custom') { var k = !comp && cdKept()[cls]; if (k && k.fill) return 'ff' + k.fill.slice(1).toLowerCase(); m = 'file'; }   // a class with none kept: From map
       if (m === 'file') { var f = t ? (comp ? cdMk.compartmentColour(t) : cdMk.classColour(t, cls)) : null; if (f) return f; m = 'default'; }   // none of that class on the map (or no file yet): Default
       if (m === 'cd') return comp ? cdMk.COMP.colour : null;
-      if (comp) return CD_COMP_DEFAULT;
+      var sc = isScheme(m) ? m : 'default';   // Mist and sage or a scheme of its kind (create.js SCHEME_MORE)
+      if (comp) return schemeRole(sc, 'compartment') ? cdQuarter(schemeRole(sc, 'compartment')) : CD_COMP_DEFAULT;
       if (cls === 'UNKNOWN') return CD_UNKNOWN;   // Default (also a map with none of its own): no outline, so not white
-      var c = V.schemeFill && window.cdrender ? V.schemeFill('default', window.cdrender.ROLE[cls] || 'white') : null;
+      var role = window.cdrender ? window.cdrender.ROLE[cls] || 'white' : null, own = role && schemeRole(sc, role);
+      if (own) return 'ff' + own.slice(1).toLowerCase();
+      var c = V.schemeFill && role ? V.schemeFill('default', role) : null;
       return c ? 'ff' + c.toLowerCase() : null;
     }
     // the squares of a choice in its list (the field shows its name only: bright colours there would draw the eye from the

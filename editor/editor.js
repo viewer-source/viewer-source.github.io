@@ -5558,13 +5558,13 @@
     });
   }
   function sbCols() {
-    return mapCols(["file", "none", "default", "confetti", "custom"], sbIs);
+    return mapCols(["file", "none", "default", "stone", "lagoon", "oat", "confetti", "custom"], sbIs);
   }
   function sbSquares(mode) {
     if (mode === "confetti") return confettiSquares();
     var seen2 = {}, h = "", kept = mode === "custom" ? defsKept() : {};
     SB_SQ.forEach(function(c) {
-      var k = kept[c], x = mode === "none" ? "#FFFFFF" : mode === "default" ? sbJs.fillFor(c) : k && k.fill ? k.fill : sbJs.defaults(srcEd(), null, c).fill || "#FFFFFF";
+      var k = kept[c], x = mode === "none" ? "#FFFFFF" : isScheme(mode) ? sbFill(mode, c) : k && k.fill ? k.fill : sbJs.defaults(srcEd(), null, c).fill || "#FFFFFF";
       x = String(sbJs.flat(x)).toUpperCase();
       if (seen2[x]) return;
       seen2[x] = 1;
@@ -5606,7 +5606,7 @@
       }
       var base2 = c.replace(/ multimer$/, ""), u = acts[n.id], o;
       var ff = sbJs.fillFor(u != null ? "biological activity" : base2 === "terminal" ? "tag" : base2, u);
-      if (mode === "default") o = { fill: ff, line: null };
+      if (isScheme(mode)) o = { fill: sbFill(mode, u != null ? "biological activity" : base2 === "terminal" ? "tag" : base2, u), line: null };
       else if (mode === "none") o = { fill: null, line: null };
       else if (mode === "custom") {
         var k = kept[lookKey(base2, u)];
@@ -5734,7 +5734,7 @@
   }
   var SB_COLS;
   function __run33() {
-    SB_COLS = [["file", "Original", "The map\u2019s own colours. New glyphs in the colour most of their kind have."], ["default", "Mist and sage", "The whole map and new glyphs in the starting colours: pale blue proteins, pale green small molecules"], ["none", "No colours", "The whole map and new glyphs unfilled"], ["custom", "Custom default", "The whole map and new glyphs in the colours kept by Set as default"], ["confetti", "Confetti", "Every glyph of the map, and every new one, a pastel of its own"]];
+    SB_COLS = [["file", "Original", "The map\u2019s own colours. New glyphs in the colour most of their kind have."], ["default", "Mist and sage", "The whole map and new glyphs in the starting colours: pale blue proteins, pale green small molecules"], ["stone", "Stone and frost", "The whole map and new glyphs in warm grey proteins, pale blue small molecules"], ["lagoon", "Lagoon", "The whole map and new glyphs in teal proteins, paler teal small molecules"], ["oat", "Oat", "The whole map and new glyphs in sand proteins, paler sand small molecules"], ["none", "No colours", "The whole map and new glyphs unfilled"], ["custom", "Custom default", "The whole map and new glyphs in the colours kept by Set as default"], ["confetti", "Confetti", "Every glyph of the map, and every new one, a pastel of its own"]];
   }
   var SB_SQ;
   function __run42() {
@@ -7581,11 +7581,11 @@
   var CD_COLS;
   var CD_COMP_DEFAULT;
   function __run74() {
-    CD_COLS = [["file", "Original", "The map\u2019s own colours, as they were before another choice; new species and compartments in the colour most of their class have on it, Default for a class it has none of"], ["cd", "CellDesigner", "The whole map and new species and compartments in the format\u2019s own colours"], ["default", "Mist and sage", "The whole map and new species and compartments in the viewer\u2019s starting colours: a pale blue for proteins, a pale green for small molecules"], ["none", "No colours", "The whole map and new species and compartments white"], ["custom", "Custom default", "The whole map and new species in the colours kept by Set as default; a class with none as it is"], ["confetti", "Confetti", "Every species of the map, and every new one, a pastel of its own; compartments as they are"]];
+    CD_COLS = [["file", "Original", "The map\u2019s own colours, as they were before another choice; new species and compartments in the colour most of their class have on it, Default for a class it has none of"], ["cd", "CellDesigner", "The whole map and new species and compartments in the format\u2019s own colours"], ["default", "Mist and sage", "The whole map and new species and compartments in the viewer\u2019s starting colours: a pale blue for proteins, a pale green for small molecules"], ["stone", "Stone and frost", "The whole map and new species and compartments in warm grey proteins, pale blue small molecules"], ["lagoon", "Lagoon", "The whole map and new species and compartments in teal proteins, paler teal small molecules"], ["oat", "Oat", "The whole map and new species and compartments in sand proteins, paler sand small molecules"], ["none", "No colours", "The whole map and new species and compartments white"], ["custom", "Custom default", "The whole map and new species in the colours kept by Set as default; a class with none as it is"], ["confetti", "Confetti", "Every species of the map, and every new one, a pastel of its own; compartments as they are"]];
     CD_COMP_DEFAULT = "ffdfdbce";
   }
   function cdCols() {
-    return mapCols(["file", "none", "cd", "default", "confetti", "custom"], cdIs);
+    return mapCols(["file", "none", "cd", "default", "stone", "lagoon", "oat", "confetti", "custom"], cdIs);
   }
   function cdIs(mode) {
     var t = shared.cd && shared.cd.now;
@@ -7627,6 +7627,12 @@
   function __run83() {
     CD_UNKNOWN = "ffdddddd";
   }
+  function cdQuarter(x) {
+    return "ff" + [1, 3, 5].map(function(i) {
+      var v = Math.max(0, 255 - 4 * (255 - parseInt(x.substr(i, 2), 16)));
+      return (v < 16 ? "0" : "") + v.toString(16);
+    }).join("");
+  }
   function cdColour(t, cls) {
     return cdColourIn(cdCols(), t, cls);
   }
@@ -7648,9 +7654,12 @@
       m = "default";
     }
     if (m === "cd") return comp ? cdMk.COMP.colour : null;
-    if (comp) return CD_COMP_DEFAULT;
+    var sc = isScheme(m) ? m : "default";
+    if (comp) return schemeRole(sc, "compartment") ? cdQuarter(schemeRole(sc, "compartment")) : CD_COMP_DEFAULT;
     if (cls === "UNKNOWN") return CD_UNKNOWN;
-    var c = V.schemeFill && window.cdrender ? V.schemeFill("default", window.cdrender.ROLE[cls] || "white") : null;
+    var role = window.cdrender ? window.cdrender.ROLE[cls] || "white" : null, own2 = role && schemeRole(sc, role);
+    if (own2) return "ff" + own2.slice(1).toLowerCase();
+    var c = V.schemeFill && role ? V.schemeFill("default", role) : null;
     return c ? "ff" + c.toLowerCase() : null;
   }
   var CD_SQ;
@@ -22789,6 +22798,12 @@
   var pickSeq;
   function __run144() {
     pickSeq = 0;
+    SCHEME_MORE = {
+      stone: { protein: "#D9D2C7", metabolite: "#DCE9F0" },
+      // its compartment Mist and sage's #F7F6F3
+      lagoon: { protein: "#B9D8D6", metabolite: "#E0EEED", compartment: "#F7F8F8" },
+      oat: { protein: "#E2D6C0", metabolite: "#F1EBDF", compartment: "#F8F7F4" }
+    };
   }
   function colsPick(v, cur, take2, back2, recolour) {
     var id = palId(), seq = ++pickSeq;
@@ -22879,6 +22894,20 @@
     return "#" + [f(0), f(8), f(4)].map(function(v) {
       return ("0" + Math.round(v * 255).toString(16)).slice(-2);
     }).join("");
+  }
+  var SCHEME_MORE;
+  function isScheme(m) {
+    return m === "default" || !!SCHEME_MORE[m];
+  }
+  function schemeRole(m, role) {
+    var S = SCHEME_MORE[m];
+    return S && S[role] || null;
+  }
+  function sbFill(m, cls, unit) {
+    var f = sbJs.fillFor(cls, unit);
+    if (!f || !SCHEME_MORE[m]) return f;
+    var c = cls === "biological activity" ? sbJs.unitClass(unit) : String(cls || "").replace(/ multimer$/, "");
+    return schemeRole(m, c === "macromolecule" ? "protein" : c === "simple chemical" ? "metabolite" : c === "compartment" ? "compartment" : "") || f;
   }
   function confettiFill(text) {
     return confettiPick(confettiHues(text));
@@ -27730,8 +27759,8 @@
     if (kc) ["fill", "line", "width"].forEach(function(q) {
       if (q in k) D[q] = k[q];
     });
-    else if (cm === "default") {
-      D.fill = sbJs.fillFor(u != null ? "biological activity" : cls, u != null ? u : ACT_UNIT[kind0]);
+    else if (isScheme(cm)) {
+      D.fill = sbFill(cm, u != null ? "biological activity" : cls, u != null ? u : ACT_UNIT[kind0]);
       D.line = null;
       D.fallback = true;
     } else if (cm === "none") {

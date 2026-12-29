@@ -78,6 +78,7 @@ circle-urea.js	6	-	--data={data}
 circles.js	7	-	
 clip-live.js	8	-	--data={data}
 clip-select.js	9	-	--data={data}
+colour-schemes-more.js	10	-	
 colours-whole-map.js	10	-	
 combine-live.js	manual	-	needs python-libcombine
 compartment-corners.js	1	-	
