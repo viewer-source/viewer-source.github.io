@@ -5640,7 +5640,9 @@ page, so its styles keep the base they were made on).
   // map in its published state) and one's own (the owner's working versions, a reader's own maps). Tabs (Website, GitHub)
   // only for the owner connected to GitHub, the one person with two places to change; everyone else, the owner after
   // switching to a folder too, has one list, their own maps in their own groups at its top
-  function flow() { return document.documentElement.getAttribute('data-flow') || ''; }
+  // a site without the style picker (an atlas's copy: no styles.json, no picker layout) works as Default does, in spaces;
+  // on the picker's pages (window.spAt, set by its layout) the chosen style decides, a style of one list having none
+  function flow() { var f = document.documentElement.getAttribute('data-flow'); return f || (window.spAt === undefined ? 'spaces' : ''); }
   function spacesFlow() { return flow() === 'spaces'; }
   function inMine(m) { return !!(m.priv || m.mine); }
   // a map of the list's tab in sight: with the Website and GitHub tabs, a group's heading acts on its own tab's maps only
