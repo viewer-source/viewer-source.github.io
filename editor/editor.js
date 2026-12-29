@@ -30433,9 +30433,10 @@
   var canFolder;
   var folderOk;
   var folderRefused;
+  var folderAsking;
   var fq;
   function __run95() {
-    canFolder = "showDirectoryPicker" in window, folderOk = null, folderRefused = false, fq = Promise.resolve();
+    canFolder = "showDirectoryPicker" in window, folderOk = null, folderRefused = false, folderAsking = false, fq = Promise.resolve();
   }
   function folderCheck() {
     folderOk = null;
@@ -30655,6 +30656,7 @@
   }
   function allowFolder() {
     var d = folderNow(), was, q;
+    folderAsking = true;
     if (d) {
       was = Promise.resolve(d.queryPermission({ mode: "readwrite" })).catch(function() {
         return null;
@@ -30668,6 +30670,7 @@
       });
     }
     return Promise.all([q, was]).then(function(r) {
+      folderAsking = false;
       if (r[0] === "granted") {
         folderRefused = false;
         var before = folderOk;
@@ -30680,6 +30683,8 @@
       folderOk = false;
       localBox();
     }).catch(function(e) {
+      folderAsking = false;
+      localBox();
       if (e && e.name === "SecurityError") return;
       lost(e);
     });
@@ -30875,7 +30880,7 @@
   function localBox() {
     var show = !!(on && !(repo() && token()) && (folderRefused || site && site.pending && (undo.length || site.fromDraft))), fn = canFolder ? V.folderName() : "";
     sayFolder(fn && folderOk !== false ? fn : "");
-    if (!fn || folderOk !== false) markOff("folder");
+    if (!fn || folderOk !== false || folderAsking) markOff("folder");
     else if (show) markOn("folder", "Press here to keep saving to " + fn + ".", false);
   }
   function keptHereOnly() {

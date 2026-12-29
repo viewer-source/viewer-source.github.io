@@ -1,6 +1,6 @@
 // The folder to allow again on a later visit (book/keeping.md): Chrome forgets the folder's permission between visits
 // until the person picks Allow on every visit. The pencil's press asks the browser's own question inside the press; no
-// window of the editor's; allowed, saving goes on with nothing shown; closed or refused, the Edit window's line is grey
+// window of the editor's, nothing shown while the question is open; allowed, saving goes on with nothing shown; closed or refused, the Edit window's line is grey
 // (a routine step, not a fault) and its press asks again. The folder is the browser's private file system (as
 // routes.js), the next visit imitated in the page: the handle's permission set back to prompt, Chrome's question
 // answered by a stub that notes whether it was called inside the press (navigator.userActivation.isActive).
@@ -27,7 +27,10 @@ var A = 'test-glycolysis-graphml';
       window.__asked.push(active);
       if (!active) return Promise.reject(new DOMException('User activation is required to request permissions.', 'SecurityError'));
       if (window.__perm === 'granted') return Promise.resolve('granted');   // allowed already: Chrome asks nothing
-      return new Promise(function (r) { setTimeout(function () { window.__perm = window.__answer === 'granted' ? 'granted' : 'prompt'; r(window.__answer); }, 300); });
+      return new Promise(function (r) {
+        var go = function () { window.__perm = window.__answer === 'granted' ? 'granted' : 'prompt'; r(window.__answer); };
+        if (window.__hold) window.__release = go; else setTimeout(go, 300);   // held: the question stays open until released
+      });
     };
     new MutationObserver(function (l) { l.forEach(function (r) { [].forEach.call(r.addedNodes, function (n) {
       if (n.classList && n.classList.contains('m2-me-veil') && !n.querySelector('.m2-ask-switch')) window.__wins = (window.__wins || 0) + 1;
@@ -82,6 +85,17 @@ var A = 'test-glycolysis-graphml';
   var f2 = await files();
   ok('the line\'s press: asked again inside it, no window', s.asked.length === 2 && s.asked[1] === true && s.wins === 0, JSON.stringify(s));
   ok('allowed from the line: the line gone, the map written', !(await line()) && Object.keys(f2).some(function (n) { return /\.graphml$/.test(n) && f2[n] > (f1[n] || 0); }), JSON.stringify(await line()));
+  await editOff();
+
+  // the question still open: nothing of the editor's shown, a move made meanwhile too; the line only once it is refused
+  await p.evaluate(function () { window.__perm = 'prompt'; window.__answer = 'denied'; window.__asked = []; window.__wins = 0; window.__hold = true; });
+  await editOn(); await move();
+  ok('the question open: no line, no window, after a move too', !(await line()) && (await st()).wins === 0, JSON.stringify(await line()));
+  await p.evaluate(function () { window.__hold = false; window.__release(); }); await settle(p, 1500);
+  l = await line();
+  ok('then refused: the grey line', !!l && !l.red, JSON.stringify(l));
+  await p.evaluate(function () { window.__answer = 'granted'; });
+  await p.click('#m2-editwin .m2-ed-trouble'); await settle(p, 2000);
   await editOff();
 
   // already allowed (Allow on every visit): the press asks nothing visible, the browser answers at once

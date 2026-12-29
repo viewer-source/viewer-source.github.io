@@ -604,10 +604,10 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     // moment after the last move. A file this browser did not write is never overwritten: one there already, or changed
     // since by another program, gets the next free name beside it (acly-2.graphml). After a reload the browser may ask
     // again (Allow), unless it keeps the permission (Chrome 122 and later can). Its record: folder() in own.js
-    var canFolder, folderOk, folderRefused, fq;
+    var canFolder, folderOk, folderRefused, folderAsking, fq;
     function __run9() {   // run at start, in order (__start)
-    canFolder = 'showDirectoryPicker' in window, folderOk = null, folderRefused = false, fq = Promise.resolve();
-    }   // folderOk null: not known yet (no text 3 or 4); folderRefused: the browser's question closed or refused in this visit
+    canFolder = 'showDirectoryPicker' in window, folderOk = null, folderRefused = false, folderAsking = false, fq = Promise.resolve();
+    }   // folderOk null: not known yet (no text 3 or 4); folderRefused: the browser's question closed or refused in this visit; folderAsking: its question open now (no line meanwhile)
     function folderCheck() {   // whether the page may write into the folder now (the Edit window's texts follow it)
       folderOk = null; localBox();
       return folder().then(function (f) {
@@ -729,9 +729,11 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     // (closed, Don't allow): the grey line stays, and its press asks again
     function allowFolder() {
       var d = folderNow(), was, q;
+      folderAsking = true;
       if (d) { was = Promise.resolve(d.queryPermission({ mode: 'readwrite' })).catch(function () { return null; }); q = Promise.resolve(d.requestPermission({ mode: 'readwrite' })); }   // both asked in the press: the state before the question, then the question
       else { was = Promise.resolve(null); q = folder().then(function (f) { if (!f) throw new Error('its record lost'); return f.dir.requestPermission({ mode: 'readwrite' }); }); }
       return Promise.all([q, was]).then(function (r) {
+        folderAsking = false;
         if (r[0] === 'granted') {
           folderRefused = false;
           var before = folderOk; folderOk = true; localBox();
@@ -739,7 +741,7 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
           return;
         }
         folderRefused = true; folderOk = false; localBox();
-      }).catch(function (e) { if (e && e.name === 'SecurityError') return; lost(e); });   // no press to ask in (SecurityError): nothing changed; the folder gone or its record lost: Choose a folder again
+      }).catch(function (e) { folderAsking = false; localBox(); if (e && e.name === 'SecurityError') return; lost(e); });   // no press to ask in (SecurityError): nothing changed; the folder gone or its record lost: Choose a folder again
     }
     function folderAsk(e) {   // the pencil pressed to start editing, with a folder chosen and no token: the browser's own question now, if it has one
       var b = e.target && e.target.closest && e.target.closest('.m2-ri[data-win="edit"]');
@@ -887,7 +889,7 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     function localBox() {
       var show = !!(on && !(repo() && token()) && (folderRefused || (site && site.pending && (undo.length || site.fromDraft)))), fn = canFolder ? V.folderName() : '';
       sayFolder(fn && folderOk !== false ? fn : '');
-      if (!fn || folderOk !== false) markOff('folder');   // the line lasts while the folder is not allowed, editing or not
+      if (!fn || folderOk !== false || folderAsking) markOff('folder');   // the line lasts while the folder is not allowed, editing or not; none while the browser's question is open
       else if (show) markOn('folder', 'Press here to keep saving to ' + fn + '.', false);
     }
     // changes to the map being edited kept in this browser only (no token, no folder; a website map's draft or a map of
