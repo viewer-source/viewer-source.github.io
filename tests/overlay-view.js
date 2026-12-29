@@ -136,8 +136,9 @@ function viewerHunks() {
       return !document.querySelector('#m2-info .m2-ov-head') && !b.classList.contains('m2-plug-on');
     }));
     await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
-    await page.click('#m2-info .m2-info-close'); await settle(page, 300);
-    ok(theme + ': its cross closes it', await page.evaluate(function () {
+    ok(theme + ': no cross in its head (closed by its icon)', await page.evaluate(function () { var x = document.querySelector('#m2-info > .m2-info-head > .m2-info-close'); return !x || !x.offsetParent; }));
+    await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
+    ok(theme + ': its icon closes it', await page.evaluate(function () {
       var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
       return !document.getElementById('m2-info').childNodes.length && !b.classList.contains('m2-plug-on') && b.getAttribute('aria-pressed') === 'false';
     }));
@@ -149,7 +150,7 @@ function viewerHunks() {
         await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForFunction(function () { return !document.querySelector('.m2').classList.contains('m2-editing'); }, null, { timeout: 30000 });
         await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 }).catch(function () {});
         ok('the Overlays button while editing: view mode, the panel on Overlays', !!(await page.$('#m2-info .m2-ov-head')));
-        await page.click('#m2-info .m2-info-close'); await settle(page, 300);
+        await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
       } else ok('the Edit button shown on the test map', false);
     }
   };

@@ -33,14 +33,14 @@
 //  10b. ADP dropped near ATP's mirror across the process's radial line (off the rings): on the full mirror, as far from
 //      the process and from the circle's centre as ATP (R0 + 54), not on a ring, a guide shown;
 //  10c. ADP dropped on the mirror line 12 px from the full mirror: on the mirror line's crossing with the nearer ring.
-//  12. spokes every Angle step (5) from the top, across the band of rings; inside, thinned toward the centre as step 2's
+//  12. spokes every 5 degrees from the top, across the band of rings; inside, thinned toward the centre as step 2's
 //      Fig. 47 (book/circle-grid-build1-centre.html): every 10 degrees between rings 56 and 104, every 30 between 24
 //      and 56, the axes alone further in; none unticked (0, 8);
 //  13. MTHFR dropped near a ring's crossing with a spoke: on it;
 //  14. THF, a member, slid on its circle and dropped 1.5 degrees past a spoke: at the spoke;
-//  15. Settings' Angle step (under Circle grid): 5, 15 picked from its list for a drop on a spoke of 7.5 (15 halved outward), Cmd+Z back to 5;
+//  15. no Angle step in Settings; a kept key of 15 not read: a drop lands on a spoke of 5, not of 7.5; Cmd+Z;
 //   7 also: Snap map to grid puts MTHFR on its nearest crossing and leaves every member where it was (off the spokes).
-//  20. Settings' Circle grid: a tick with no look to choose (Grown and Rays taken out), Angle step shown under it;
+//  20. Settings' Circle grid: no look to choose (Grown and Rays taken out), no Angle step;
 //  16 also: the square grid ends on the outermost ring, none between the last two rings;
 //  26. a circle wider than the band (diameter 400): no square grid inside it.
 //  27. a map with no circle, Circle grid ticked and the grid shown: zoomed out and in, clicked, Escape, with no script error
@@ -354,21 +354,17 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   await press('Control+z'); await press('Control+z');
   var gs2 = await page.evaluate(function () { return document.getElementById('m2-ed-gsize').value; });
   ok('6b. Cmd+Z: the drop, then Grid size back to 16', gs2 === '16' && near(await dist('mthfr'), d5), JSON.stringify([gs2, await dist('mthfr')]));
-  // 15. Settings' Angle step: 5 shown under Ring step; 15 picked from its list, a drop between spokes of 5 lands on a spoke of 7.5 (15 halved
-  //     where the cells stay near square, 0.7 to 1.4 ring steps along the ring); Cmd+Z back to 5
-  var ca = function () { return page.evaluate(function () { var f = document.getElementById('m2-set-cang'); return f ? [f.value, localStorage.getItem('atlas-circle-angle'), f.closest('label').style.display !== 'none'] : null; }); };
-  var ca0 = await ca();
-  ok('15. Settings\' Angle step shown under Circle grid, 5', ca0 && ca0[0] === '5' && ca0[1] == null && ca0[2], JSON.stringify(ca0));
-  await page.evaluate(function () { var f = document.getElementById('m2-set-cang'); f.value = '15'; f.dispatchEvent(new Event('change')); }); await settle(page, 800);   // picked from the browser's own list (Settings closed)
-  var ca1 = await ca();
-  ok('15. 15 picked from its list, kept in the browser', ca1 && ca1[0] === '15' && ca1[1] === '15', JSON.stringify(ca1));
-  var sp15 = -Math.PI / 2 + (Math.round((a0 + Math.PI / 2) / (Math.PI / 12)) + 0.4) * Math.PI / 12;   // 6 degrees past a spoke of 15: 1 past a spoke of 5, 1.5 short of one of 7.5
+  // 15. No Angle step to set (the circle grid follows Grid size, nothing set by hand; notes/circle-grid-guides.md): no row in
+  //     Settings; a key a browser kept from before is not read: a drop 6 degrees past a spoke of 15 lands on a spoke of 5
+  //     (1 degree past it); Cmd+Z takes the drop back
+  var ca0 = await page.evaluate(function () { localStorage.setItem('atlas-circle-angle', '15'); window.dispatchEvent(new Event('m2-circle-grid')); return [!!document.getElementById('m2-set-cang'), !!document.getElementById('m2-set-circles')]; }); await settle(page, 800);
+  ok('15. Settings: no Angle step row, no Circles line', !ca0[0] && !ca0[1], JSON.stringify(ca0));
+  var sp15 = -Math.PI / 2 + (Math.round((a0 + Math.PI / 2) / (Math.PI / 12)) + 0.4) * Math.PI / 12;   // 6 degrees past a spoke of 15: 1 past a spoke of 5
   await drag('mthfr', function () { return at(sp15, R0 + 50); });
   var a15 = await angOf('mthfr'), d15 = await dist('mthfr');
-  ok('15. MTHFR on a spoke of 7.5 degrees (' + (Math.abs(spokeOff(a15, 0, 0, 7.5)) * d15).toFixed(3) + ' units off)', near(d15, R0 + 48) && Math.abs(spokeOff(a15, 0, 0, 7.5)) * d15 < 0.1, JSON.stringify([a15, d15]));
-  await press('Control+z'); await press('Control+z');
-  var ca2 = await ca();
-  ok('15. Cmd+Z: the drop, then the Angle step back to 5', ca2 && ca2[0] === '5' && ca2[1] == null, JSON.stringify(ca2));
+  ok('15. a kept Angle step 15 not read: MTHFR on a spoke of 5 degrees (' + (Math.abs(spokeOff(a15, 0, 0, 5)) * d15).toFixed(3) + ' units off), not of 7.5', near(d15, R0 + 48) && Math.abs(spokeOff(a15, 0, 0, 5)) * d15 < 0.1 && Math.abs(spokeOff(a15, 0, 0, 7.5)) * d15 > 0.5, JSON.stringify([a15, d15]));
+  await page.evaluate(function () { localStorage.removeItem('atlas-circle-angle'); });
+  await press('Control+z');
   // 7. Snap map to grid
   await drag('mthfr', function () { return at(a0, R0 + 58); }, true);
   var a7 = await angOf('mthfr'), mtr7 = await mapC('mtr');
@@ -459,9 +455,9 @@ function pageHunks(dir) {   // [old, new] of _includes/atlas-app.html changed si
   await page.keyboard.press('Escape'); await settle(page, 300);
   if (await page.evaluate(function () { var cv = document.querySelector('#m2-ed-gridcv'); return !cv || cv.style.display === 'none'; })) { await page.click('#m2-ed-grid'); await settle(page, 500); }   // the grid shown again (off since 9)
   M = await where(); C = [M.x, M.y]; R0 = M.c.r;
-  var lk = function () { return page.evaluate(function () { var g = document.getElementById('m2-set-cang'); return [!!document.getElementById('m2-set-clook'), localStorage.getItem('atlas-circle-look'), g.closest('label').style.display !== 'none']; }); };
+  var lk = function () { return page.evaluate(function () { return [!!document.getElementById('m2-set-clook'), localStorage.getItem('atlas-circle-look'), !!document.getElementById('m2-set-cang')]; }); };
   var lk0 = await lk();
-  ok('20. Settings\' Circle grid: no look to choose, no key kept, Angle step shown', lk0 && !lk0[0] && lk0[1] == null && lk0[2], JSON.stringify(lk0));
+  ok('20. Settings\' Circle grid: no look to choose, no key kept, no Angle step', lk0 && !lk0[0] && lk0[1] == null && !lk0[2], JSON.stringify(lk0));
   var inkAt = function (P) { return page.evaluate(function (q) {   // the grid canvas's strongest alpha round each map point (3 by 3 pixels), -1 off the canvas
     var cv = document.querySelector('#m2-ed-gridcv'); if (!cv || cv.style.display === 'none') return null;
     var r = cv.getBoundingClientRect(), k = cv.width / r.width, c = cv.getContext('2d');

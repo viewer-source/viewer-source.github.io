@@ -67,10 +67,9 @@ function viewerHunks() {
   var lo = Math.min.apply(null, widths), hi = Math.max.apply(null, widths);
   ok('one width on every switch (' + widths.join(',') + ')', widths.length === steps.filter(function (x) { return x[1] !== 'none'; }).length && hi - lo <= 1);
   ok('the wider of the two widths kept from before (300 at the page zoom)', Math.abs(hi - 300 * (await page.evaluate(function () { return parseFloat(getComputedStyle(document.documentElement).zoom) || 1; }))) <= 2, String(hi));
-  // the Overlays panel's cross closes it
-  var x = await page.$('#m2-info .m2-info-close');
-  if (x) { await x.click(); await settle(page, 400); var c = await state(); ok('the cross closes the Overlays panel', !c.info && !c.pp, JSON.stringify(c)); }
-  else ok('the Overlays panel has its cross', false);
+  // the Overlays panel: no cross in its head; its icon closes it (book viewer/interface-recipe-5)
+  ok('no cross in the Overlays panel\'s head', await page.evaluate(function () { var x = document.querySelector('#m2-info > .m2-info-head > .m2-info-close'); return !x || !x.offsetParent; }));
+  await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 400); var c = await state(); ok('its icon closes the Overlays panel', !c.info && !c.pp, JSON.stringify(c));
   // a width dragged on the Edit window's separator is the Overlays panel's too, and kept over a reload
   await click('edit');
   var sp = await page.$('#m2-split-e'), bb = await sp.boundingBox();

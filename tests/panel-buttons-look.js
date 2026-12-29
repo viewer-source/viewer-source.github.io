@@ -4,7 +4,9 @@
 // of the same window: its text colour, its edge colour, its height and its corners must be the drop-down's. A chosen side
 // of a Settings switch is blue, the written exception (tests/recipe-exceptions.tsv): its colours are not read, its height
 // and corners are. A joined switch's inner corners are square on purpose: only its outer corners are read.
-// The layout of step 3 is read with it: Settings' controls start at one place (the label column), the Edit tools on one
+// Steps 4 and 5 too: Settings' order and Map size row, section names in the list's folder grey, names of items in one grey
+// in Settings and the Edit window, an Edit tick in #5f6368, no Angle step, the search field framed as a drop-down, Overlays
+// with no cross in its head. The layout of step 3 is read with it: Settings' controls start at one place (the label column), the Edit tools on one
 // line with the ? last, Grid size, Style and Colours start at one place. No script error.
 //   node tests/panel-buttons-look.js [base address] [viewer folder: its editor and page's changes served in place of the site's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -69,6 +71,24 @@ var MAPS = [['fncvwrqj', 'SBGN-ML', 'Glycolysis'], ['pgrxmagx', 'CellDesigner', 
     ok(at + ', Settings: Environment named so, in its drop-down\u2019s row', S.envName === 'Environment', S.envName);
     var starts = [S.theme, S.env, S.side, S.bar, S.comp].filter(function (v) { return v !== null; });
     ok(at + ', Settings: every drop-down and switch starts at one place (' + starts.length + ' read)', starts.length >= 3 && starts.every(function (v) { return Math.abs(v - starts[0]) <= 1; }), starts.join());
+    // steps 4 and 5 (book viewer/interface-recipe-4, -5): the order, Map size on one row, the greys, no Angle step, the search field's frame
+    var F = await page.evaluate(function () {
+      var w = document.getElementById('m2-setwin'), c = function (e) { return e ? getComputedStyle(e).color : null; };
+      var order = Array.from(w.children).map(function (e) { var m = (e.className || '').match(/m2-set-(sizerow|disp|list|gest|not|edit|menus|notices)\b/); return m ? m[1] : null; }).filter(Boolean);
+      var row = w.querySelector('.m2-set-sizerow'), parts = row ? Array.from(row.children).map(function (e) { var r = e.getBoundingClientRect(); return r.top + r.height / 2; }) : [];
+      var disp = Array.from(w.querySelectorAll('.m2-set-disp > *')).filter(function (e) { return e.offsetParent; }).map(function (e) { return e.className.replace(/.*m2-set-(bar|side|names|k)\b.*/, '$1'); });
+      var grp = document.querySelector('#m2-list .m2-group'), s = document.getElementById('m2-search'), sel = document.getElementById('m2-set-theme');
+      return { order: order.join(), oneRow: parts.length === 3 && Math.max.apply(null, parts) - Math.min.apply(null, parts) < 3, ticks: !!w.querySelector('.m2-set-ticks'), disp: disp.join(),
+        section: c(w.querySelector('.m2-set-disp > .m2-set-k')), folder: c(grp), name: c(w.querySelector('.m2-set-env > span')), angle: !!document.getElementById('m2-set-cang') || !!document.getElementById('m2-set-circles'),
+        search: s ? [getComputedStyle(s).borderTopColor, getComputedStyle(s).borderTopLeftRadius] : null, dd: [getComputedStyle(sel).borderTopColor, getComputedStyle(sel).borderTopLeftRadius] };
+    });
+    ok(at + ', Settings: Map size, Display, List, Gestures, Notation, Editing, Menus, Warnings', /^sizerow,disp,list,gest,not,edit,menus(,notices)?$/.test(F.order), F.order);
+    ok(at + ', Settings: Display holds Theme, then Icons, then Annotations', /^k,names,bar,side$/.test(F.disp), F.disp);
+    ok(at + ', Settings: Map size on one row, no marks under it', F.oneRow && !F.ticks, JSON.stringify(F));
+    ok(at + ', Settings: section names in the list\u2019s folder grey', !!F.folder && F.section === F.folder, F.section + ' / ' + F.folder);
+    ok(at + ', Settings: no Angle step, no Circles line', !F.angle);
+    ok(at + ', the search field in the drop-downs\u2019 edge and corners', F.search && F.search[0] === F.dd[0] && F.search[1] === F.dd[1], JSON.stringify([F.search, F.dd]));
+    var nameSet = F.name;
     await page.click('.m2-ri[data-win="set"], .m2-ri[title="Settings"]'); await settle(page, 500);
     // the Edit window
     if (!(await page.$('#m2-editwin .m2-ed-palette:visible'))) await page.click('.m2-ri[data-win="edit"]');
@@ -85,9 +105,24 @@ var MAPS = [['fncvwrqj', 'SBGN-ML', 'Glycolysis'], ['pgrxmagx', 'CellDesigner', 
     });
     ok(at + ', Edit: the tools on one line', T.tops.length >= 6 && T.tops.every(function (v) { return v === T.tops[0]; }), T.tops.join());
     ok(at + ', Edit: the ? at the line\u2019s end', T.lastId === 'm2-ed-help', T.lastId);
+    var G = await page.evaluate(function () {
+      var th = Array.from(document.querySelectorAll('#m2-editwin .m2-ed-pmap tr[data-k] th')).filter(function (e) { return e.offsetParent; })[0], cb = document.querySelector('#m2-editwin input[type="checkbox"]');
+      return { name: th ? getComputedStyle(th).color : null, tick: cb ? getComputedStyle(cb).accentColor : null };
+    });
+    ok(at + ', the names in one grey in Settings and the Edit window (' + G.name + ')', !!G.name && G.name === nameSet, G.name + ' / ' + nameSet);
+    ok(at + ', Edit: a ticked box in #5f6368', G.tick === 'rgb(95, 99, 104)', String(G.tick));
     var cols = [T.grid].concat(T.rows).filter(function (v) { return v !== null; });
     ok(at + ', Edit: Grid size, Style and Colours start at one place', cols.length >= 3 && cols.every(function (v) { return Math.abs(v - cols[0]) <= 1; }), cols.join());
   }
+  // Overlays: no cross in its head, the + at the end of the title row, the drop zone's own cross
+  await page.click('.m2-ri[data-win="plug"]'); await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 }); await settle(page, 800);
+  var O = await page.evaluate(function () {
+    var h = document.querySelector('#m2-info > .m2-info-head'), x = h && h.querySelector(':scope > .m2-info-close'), plus = h && h.querySelector('.m2-ov-add'), hr = h.getBoundingClientRect(), pr = plus && plus.getBoundingClientRect();
+    return { cross: !!x && !!x.offsetParent, plusEnd: !!pr && hr.right - pr.right < 12, dropX: !!document.querySelector('#m2-info .m2-ov-drop .m2-ov-drop-x') };
+  });
+  ok('Overlays: no cross in the head, the + at the row\u2019s end, the drop zone with its own cross', !O.cross && O.plusEnd && O.dropX, JSON.stringify(O));
+  await page.click('.m2-ri[data-win="plug"]'); await settle(page, 500);
+  ok('Overlays: closed by its icon', await page.evaluate(function () { return !document.querySelector('#m2-info .m2-ov-head'); }));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');

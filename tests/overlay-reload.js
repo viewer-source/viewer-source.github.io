@@ -48,11 +48,11 @@ var MAP = 'inos-pathway', DATA = path.join(here, 'overlay', 'test-data', 'inos',
   await load(true); s = await state();
   ok('the panel open again, the same tick, the map coloured', s.panel && s.ticked === 1 && s.coloured && s.pressed === 'true', JSON.stringify(s));
   console.log('-- the panel closed');
-  if (await page.$('#m2-info .m2-info-close')) await page.click('#m2-info .m2-info-close'); else ok('the panel there to close', false); await settle(page, 2500); s = await state();
+  await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 2500); s = await state();   // closed by its icon (no cross in its head: book viewer/interface-recipe-5)
   ok('closed: the map plain', !s.panel && !s.coloured, JSON.stringify(s));
   await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 }); await settle(page, 2500); s = await state();
   ok('opened again: the same tick, the colours back', s.panel && s.ticked === 1 && s.coloured, JSON.stringify(s));
-  if (await page.$('#m2-info .m2-info-close')) await page.click('#m2-info .m2-info-close'); else ok('the panel there to close', false);
+  await page.click('#m2-rail .m2-ri[data-win="plug"]');
   var t0 = Date.now();
   for (s = await state(); s.coloured && Date.now() - t0 < 8000; s = await state()) await settle(page, 200);
   ok('closed again: the map plain', !s.panel && !s.coloured, JSON.stringify(s));

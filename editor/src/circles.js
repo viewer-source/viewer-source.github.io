@@ -1584,8 +1584,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     // bands overlap, the circle worked on is drawn whole and the others only outside its band (frontOf).
     var REACH;   // set in __run1: how far the rings go on each side, in map units
     function stepOf(c) { return c && c.step > 0 ? Math.max(1, c.step) : gridSet.step; }   // the circle's own Ring step, else Grid size (was twice it, book/circle-grid-finer.html)
-    var angDef;   // Settings' Angle step (atlas-app.html, key atlas-circle-angle: 1 to 90 degrees, 5 until changed), read again on its event
-    function angStep() { if (angDef == null) { var v; try { v = +localStorage.getItem('atlas-circle-angle'); } catch (e) {} angDef = v >= 1 && v <= 90 ? Math.round(v) : 5; } return angDef; }
+    function angStep() { return 5; }   // the spokes every 5 degrees from the top, set by no one: the circle grid's density follows Grid size (notes/circle-grid-guides.md, The angle grid)
     function spokeA(a) { var s = angStep() * Math.PI / 180; return -Math.PI / 2 + Math.round(wrapUp(a + Math.PI / 2) / s) * s; }   // the spoke nearest angle a: 0 at the top of the circle, every Angle step clockwise
     function spokeGap(c) { return stepOf(c) * Math.SQRT1_2; }   // the spokes never closer than this along a ring, nor more than twice it apart: cells near square, 0.7 to 1.4 ring steps wide
     function spokeSteps(c, g) {   // the spokes' spacings, finest first: halves of the Angle step while they stay g apart on circle c's outermost ring, the Angle step, then 10 and 30 degrees toward the centre
@@ -2598,7 +2597,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     ownSels.push(function () { return sel >= 0 && active(); });   // the map's own block hidden while a circle is selected (create.js palShow)
     ownMenus.push(ownAt); ownCursors.push(cursor);
     ownClips.push({ out: clipOwn, del: remove, put: pasteOwn, why: function () { return noteSays('ring').refuse ? 'Not pasted (this map takes no circle).' : null; } });
-    window.addEventListener('m2-circle-grid', function () { angDef = null; if (active()) { propsMark(list(), true); paint(); } });   // Settings' Angle step changed: the spokes and the marks again
+    window.addEventListener('m2-circle-grid', function () { if (active()) { propsMark(list(), true); paint(); } });   // Settings' Angle step changed: the spokes and the marks again
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('pointerup', up, true);
     window.addEventListener('keydown', function (e) {   // Delete or Backspace removes the selected circle, Esc lets it go

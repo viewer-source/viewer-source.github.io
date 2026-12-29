@@ -39055,17 +39055,8 @@
   function stepOf(c) {
     return c && c.step > 0 ? Math.max(1, c.step) : gridSet.step;
   }
-  var angDef;
   function angStep() {
-    if (angDef == null) {
-      var v;
-      try {
-        v = +localStorage.getItem("atlas-circle-angle");
-      } catch (e) {
-      }
-      angDef = v >= 1 && v <= 90 ? Math.round(v) : 5;
-    }
-    return angDef;
+    return 5;
   }
   function spokeGap(c) {
     return stepOf(c) * Math.SQRT1_2;
@@ -40668,7 +40659,6 @@
       return noteSays("ring").refuse ? "Not pasted (this map takes no circle)." : null;
     } });
     window.addEventListener("m2-circle-grid", function() {
-      angDef = null;
       if (active()) {
         propsMark(list2(), true);
         paint();

@@ -1025,7 +1025,7 @@
     '.m2-ov-add { width: 28px; height: 28px; }' +
     '.m2-ov-signs { display: flex; align-items: center; gap: 2px; } .m2-ov-key { width: 28px; height: 28px; }' +
     '.m2-ov-lgt { margin: 6px 0 0; font-size: 11px; opacity: .72; }' +
-    '.m2-ov-drop { caret-color: transparent; outline: none; position: relative; border: 1px dashed #a6a6a6; border-radius: 6px; padding: 14px 10px 10px; min-height: 100px; text-align: center; cursor: pointer; margin: 2px 0 10px; }' +
+    '.m2-ov-drop { caret-color: transparent; outline: none; position: relative; border: 1px dashed #a6a6a6; border-radius: 6px; padding: 6px 8px 8px; min-height: 0; text-align: center; cursor: pointer; margin: 2px 0 10px; }' +
     '.m2-ov-drop-x { position: absolute; top: 6px; right: 6px; }' +   // its look: the close kind (recipe.css)
     '.m2-ov-pick { display: flex; margin: 0 auto 6px; width: 44px; height: 44px; padding: 8px; box-sizing: border-box; }' +   // its look: the sign kind (recipe.css)
     '.m2-ov-drop-main, .m2-ov-drop-sub { display: block; } .m2-ov-drop-sub { font-size: 11px; opacity: .6; margin-top: 3px; }' +
