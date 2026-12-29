@@ -1,7 +1,8 @@
 // Where the editor's messages are said, by what each does for the person:
 // 1. a window (say.js), only where work is in danger or the person must act, once per cause while the cause lasts;
 // 2. a line in the Edit window while a trouble lasts (a save failing, offline with changes waiting, the folder to allow
-//    again), grey for offline alone, red for a fault; a press on the line opens a window with the state now (no dot on the Edit button);
+//    again), grey for offline and the folder (routine steps), red for a fault; a press on the line asks the browser for
+//    the folder alone, else opens a window with the state now (no dot on the Edit button);
 // 3. a short note by the pointer, gone in a few seconds, for one action not done;
 // 4. nothing, for the routine and for refusals and cancels.
 // Every message of 1 to 3 is kept in one list (the line's window, All messages), with its time and map. The editor's warn() and
@@ -28,7 +29,7 @@ function places() { return [
 // causes let go by the next thing that works (quiet); the others by their own state (offline, folder, build) or, for
 // the token and a fault, by the next thing that works too, their window not opened again in this visit (oneWin)
 function passing(k) { return k === 'save' || k === 'changed' || k === 'kept' || k === 'token' || k === 'fault'; }
-function oneWin(k) { return k === 'kept' || k === 'build' || k === 'folder' || k === 'token' || k === 'fault'; }
+function oneWin(k) { return k === 'kept' || k === 'build' || k === 'token' || k === 'fault'; }
 // the list's length; a text said again within AGAIN ms (a redraw saying it again) is not shown or listed again
 var MAX, AGAIN, PLACES;
 var ctx, log, causes, shownWin, once, current, waitNow, seen, line, noteEl, noteTimer, px, py;
@@ -51,7 +52,7 @@ function keep(t, where) {
   if (log.length > MAX) log.splice(0, log.length - MAX);
 }
 
-// c: { map(): the map's name, allow(): asks the browser to allow the folder again, editing(): the Edit window open }
+// c: { map(): the map's name, allow(): asks the browser to allow the folder again (from a press), editing(): the Edit window open }
 export function msgSetup(c) {
   ready();
   for (var k in c) ctx[k] = c[k];
@@ -97,7 +98,7 @@ export function markOn(cause, t, asWin) {
   if (was !== t) keep(t, asWin ? 'window' : 'line');
   if (asWin && !shownWin[cause] && !(oneWin(cause) && once[cause])) {
     shownWin[cause] = once[cause] = true;
-    win(t, cause === 'folder');
+    win(t);
   }
   lineShow();
 }
@@ -124,10 +125,8 @@ export function windowSay(t, extra, title, low) { ready(); keep(t, 'window'); re
 // a line that tells what was done (no fault): a note, kept in the list
 export function noteSay(t) { ready(); if (fresh(t)) { keep(t, 'note'); note(t, true); } }
 
-function win(t, allow) {
-  var extra = [];
-  if (allow && ctx.allow) extra.push({ word: 'Allow', key: 'allow' });
-  extra.push({ word: 'All messages', key: 'list' });
+function win(t) {
+  var extra = [{ word: 'All messages', key: 'list' }];
   return choose({ text: t, extra: extra, free: true }).then(answer);   // opened by itself: never in the way of the next map (kept in the list)
 }
 function answer(k) {
@@ -142,15 +141,20 @@ function lineShow() {
   if (!line || !line.isConnected) {
     line = document.createElement('p');
     line.className = 'm2-ed-trouble'; line.setAttribute('role', 'button'); line.tabIndex = 0;
-    line.addEventListener('click', function (e) { e.stopPropagation(); state(); });
-    line.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); e.preventDefault(); state(); } });
+    line.addEventListener('click', function (e) { e.stopPropagation(); pressed(); });
+    line.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); e.preventDefault(); pressed(); } });
   }
   var tools = ew.querySelector('.m2-ed-tools');   // right under the tools each time it shows (the palette goes in after them later, create.js)
   if (ks.length && line.previousElementSibling !== tools) { if (tools) tools.insertAdjacentElement('afterend', line); else ew.insertBefore(line, ew.firstChild); }
   line.hidden = !ks.length;
   line.textContent = ks.map(function (k) { return causes[k]; }).join(' ');
-  line.classList.toggle('m2-ed-trouble-fault', ks.some(function (k) { return k !== 'offline'; }));   // offline alone grey, as the list's line; a fault red
+  line.classList.toggle('m2-ed-trouble-fault', ks.some(function (k) { return k !== 'offline' && k !== 'folder'; }));   // offline and the folder grey, as the list's line; a fault red
   line.title = ks.length ? 'The state now, and all messages' : '';
+}
+function pressed() {   // the folder alone: the browser's question, inside the press; else the state now
+  var ks = Object.keys(causes);
+  if (ks.length === 1 && ks[0] === 'folder' && ctx.allow) ctx.allow();
+  else state();
 }
 function state() {   // the window of the line: every trouble now
   var ks = Object.keys(causes);

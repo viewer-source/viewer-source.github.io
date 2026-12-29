@@ -13046,8 +13046,10 @@
     });
   }
   var dirP;
+  var dirNow;
   function __run110() {
     dirP = null;
+    dirNow = null;
     try {
       if (V.mapIds && V.loadMoved) V.loadMoved();
     } catch (e) {
@@ -13055,9 +13057,15 @@
   }
   function folder() {
     if (!V.folderName() || !window.indexedDB) return Promise.resolve(null);
-    if (!dirP) dirP = V.draftDo("readonly", function(st) {
-      return st.get("dir");
-    }, "folder");
+    if (!dirP) {
+      dirP = V.draftDo("readonly", function(st) {
+        return st.get("dir");
+      }, "folder");
+      dirP.then(function(d) {
+        dirNow = d || null;
+      }, function() {
+      });
+    }
     dirP.catch(function() {
       dirP = null;
     });
@@ -13073,11 +13081,15 @@
       return st.put(dir, "dir");
     }, "folder").then(function() {
       dirP = Promise.resolve(dir);
+      dirNow = dir;
       try {
         localStorage.setItem(V.folderKey, dir.name);
       } catch (e) {
       }
     });
+  }
+  function folderNow() {
+    return V.folderName() ? dirNow : null;
   }
   function folderFile(id, w) {
     id = rid(id);
@@ -13100,6 +13112,7 @@
     } catch (e) {
     }
     dirP = null;
+    dirNow = null;
     return V.draftDo("readwrite", function(st) {
       st.delete("files");
       return st.delete("dir");
@@ -29232,7 +29245,7 @@
     return k === "save" || k === "changed" || k === "kept" || k === "token" || k === "fault";
   }
   function oneWin(k) {
-    return k === "kept" || k === "build" || k === "folder" || k === "token" || k === "fault";
+    return k === "kept" || k === "build" || k === "token" || k === "fault";
   }
   var MAX;
   var AGAIN;
@@ -29364,7 +29377,7 @@
     if (was !== t) keep(t, asWin ? "window" : "line");
     if (asWin && !shownWin[cause] && !(oneWin(cause) && once[cause])) {
       shownWin[cause] = once[cause] = true;
-      win2(t, cause === "folder");
+      win2(t);
     }
     lineShow();
   }
@@ -29400,10 +29413,8 @@
       note2(t, true);
     }
   }
-  function win2(t, allow) {
-    var extra = [];
-    if (allow && ctx.allow) extra.push({ word: "Allow", key: "allow" });
-    extra.push({ word: "All messages", key: "list" });
+  function win2(t) {
+    var extra = [{ word: "All messages", key: "list" }];
     return choose({ text: t, extra, free: true }).then(answer2);
   }
   function answer2(k) {
@@ -29420,13 +29431,13 @@
       line2.tabIndex = 0;
       line2.addEventListener("click", function(e) {
         e.stopPropagation();
-        state();
+        pressed2();
       });
       line2.addEventListener("keydown", function(e) {
         if (e.key === "Enter" || e.key === " ") {
           e.stopPropagation();
           e.preventDefault();
-          state();
+          pressed2();
         }
       });
     }
@@ -29440,9 +29451,14 @@
       return causes[k];
     }).join(" ");
     line2.classList.toggle("m2-ed-trouble-fault", ks.some(function(k) {
-      return k !== "offline";
+      return k !== "offline" && k !== "folder";
     }));
     line2.title = ks.length ? "The state now, and all messages" : "";
+  }
+  function pressed2() {
+    var ks = Object.keys(causes);
+    if (ks.length === 1 && ks[0] === "folder" && ctx.allow) ctx.allow();
+    else state();
   }
   function state() {
     var ks = Object.keys(causes);
@@ -30416,9 +30432,10 @@
   }
   var canFolder;
   var folderOk;
+  var folderRefused;
   var fq;
   function __run95() {
-    canFolder = "showDirectoryPicker" in window, folderOk = null, fq = Promise.resolve();
+    canFolder = "showDirectoryPicker" in window, folderOk = null, folderRefused = false, fq = Promise.resolve();
   }
   function folderCheck() {
     folderOk = null;
@@ -30637,16 +30654,40 @@
     });
   }
   function allowFolder() {
-    return folder().then(function(f) {
-      return f ? f.dir.requestPermission({ mode: "readwrite" }) : "denied";
-    }).then(function(p) {
-      if (p === "granted") {
+    var d = folderNow(), was, q;
+    if (d) {
+      was = Promise.resolve(d.queryPermission({ mode: "readwrite" })).catch(function() {
+        return null;
+      });
+      q = Promise.resolve(d.requestPermission({ mode: "readwrite" }));
+    } else {
+      was = Promise.resolve(null);
+      q = folder().then(function(f) {
+        if (!f) throw new Error("its record lost");
+        return f.dir.requestPermission({ mode: "readwrite" });
+      });
+    }
+    return Promise.all([q, was]).then(function(r) {
+      if (r[0] === "granted") {
+        folderRefused = false;
+        var before = folderOk;
         folderOk = true;
         localBox();
-        return allToFolder().then(syncFolder);
+        if (r[1] !== "granted" || before === false) return allToFolder().then(syncFolder);
+        return;
       }
-      lost("the browser did not allow it");
-    }).catch(lost);
+      folderRefused = true;
+      folderOk = false;
+      localBox();
+    }).catch(function(e) {
+      if (e && e.name === "SecurityError") return;
+      lost(e);
+    });
+  }
+  function folderAsk(e) {
+    var b = e.target && e.target.closest && e.target.closest('.m2-ri[data-win="edit"]');
+    if (!b || on || !canFolder || !V.folderName() || repo() && token() || !folderNow()) return;
+    allowFolder();
   }
   function syncFolder() {
     if (!canFolder || !V.folderName() || repo() && token()) return Promise.resolve();
@@ -30822,6 +30863,9 @@
     }, allow: allowFolder, editing: function() {
       return !!on;
     } });
+    document.addEventListener("click", folderAsk, true);
+    if (canFolder && V.folderName()) folder().catch(function() {
+    });
     window.m2EditSave = function() {
       return keptHereOnly() && V.current === map ? function() {
         save();
@@ -30829,10 +30873,10 @@
     };
   }
   function localBox() {
-    var show = !!(on && site && site.pending && (undo.length || site.fromDraft) && !(repo() && token())), fn = canFolder ? V.folderName() : "";
+    var show = !!(on && !(repo() && token()) && (folderRefused || site && site.pending && (undo.length || site.fromDraft))), fn = canFolder ? V.folderName() : "";
     sayFolder(fn && folderOk !== false ? fn : "");
     if (!fn || folderOk !== false) markOff("folder");
-    else if (show) markOn("folder", "Saving to " + fn + " paused. Press Allow, then Allow on every visit.", true);
+    else if (show) markOn("folder", "Press here to keep saving to " + fn + ".", false);
   }
   function keptHereOnly() {
     return !!(on && site && !token() && !(canFolder && V.folderName()) && (site.pending || V.keepRisk && V.keepRisk(site)));
@@ -33969,7 +34013,7 @@
     var L = P ? Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) : 0;
     return L > 0.5 ? [(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L] : null;
   }
-  function dirNow(i) {
+  function dirNow2(i) {
     var u = beadDir(i), p = shared.poseNow && shared.poseNow[i];
     if (!p || !p.turn || nodes2[i].shape.kind === "Tag") return u;
     var a = (u ? Math.atan2(u[1], u[0]) : 0) + p.turn * Math.PI / 180;
@@ -34840,7 +34884,7 @@
       out.push('<path class="m2-ed-mark"' + gw() + ' d="' + seg(g) + head(X0, Y0, 1) + head(X12, Y12, -1) + '"/>');
     });
     shared.selN.forEach(function(i) {
-      over.push(handleMarks(bx(i), "m2-ed-handle", dirNow(i)));
+      over.push(handleMarks(bx(i), "m2-ed-handle", dirNow2(i)));
     });
     if (drag && (drag.dx || drag.dy) && !gN) {
       var dx = drag.dx, dy = drag.dy, moving2 = /* @__PURE__ */ new Set(), ps = new Set(shared.selP);

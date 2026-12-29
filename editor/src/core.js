@@ -13,7 +13,7 @@ import { findHidden, hiddenWords } from './hidden.js';
 import { ask } from './say.js';
 import { markOff, markOn, msgNow, msgSetup, noteSay, say, sayFolder, sayWait, settle as msgSettle, windowSay } from './msgs.js';
 import { outboxAll, outboxDone, outboxFresh, outboxGet, outboxKeep, outboxLoad } from './outbox.js';
-import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead, privSaved, privSoon } from './own.js';
+import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folderNow, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead, privSaved, privSoon } from './own.js';
 
     // ---------- the editor's shared core (editor/src/core.js) ----------
     // Moves only: nodes and bend points of a map, nudged in the map window. A CellDesigner map is edited as the GraphML
@@ -604,10 +604,10 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     // moment after the last move. A file this browser did not write is never overwritten: one there already, or changed
     // since by another program, gets the next free name beside it (acly-2.graphml). After a reload the browser may ask
     // again (Allow), unless it keeps the permission (Chrome 122 and later can). Its record: folder() in own.js
-    var canFolder, folderOk, fq;
+    var canFolder, folderOk, folderRefused, fq;
     function __run9() {   // run at start, in order (__start)
-    canFolder = 'showDirectoryPicker' in window, folderOk = null, fq = Promise.resolve();
-    }   // folderOk null: not known yet (no text 3 or 4)
+    canFolder = 'showDirectoryPicker' in window, folderOk = null, folderRefused = false, fq = Promise.resolve();
+    }   // folderOk null: not known yet (no text 3 or 4); folderRefused: the browser's question closed or refused in this visit
     function folderCheck() {   // whether the page may write into the folder now (the Edit window's texts follow it)
       folderOk = null; localBox();
       return folder().then(function (f) {
@@ -723,13 +723,28 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
         .then(function () { folderOk = true; localBox(); return allToFolder(); }).then(syncFolder)
         .catch(function (e) { if (e && e.name === 'AbortError') return; warn('No folder chosen (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').'); throw e; });
     }
+    // the browser asked to let the page write into the folder again (Chrome forgets it between visits until the person
+    // picks Allow on every visit): from a press only (the pencil, the Edit window's line), the handle at hand so the
+    // question is asked inside the press; already allowed, the browser answers at once and asks nothing. Not allowed
+    // (closed, Don't allow): the grey line stays, and its press asks again
     function allowFolder() {
-      return folder().then(function (f) { return f ? f.dir.requestPermission({ mode: 'readwrite' }) : 'denied'; })
-        .then(function (p) {
-          if (p === 'granted') { folderOk = true; localBox(); return allToFolder().then(syncFolder); }
-          lost('the browser did not allow it');   // refused for good (or its record lost): Choose a folder again
-        })
-        .catch(lost);
+      var d = folderNow(), was, q;
+      if (d) { was = Promise.resolve(d.queryPermission({ mode: 'readwrite' })).catch(function () { return null; }); q = Promise.resolve(d.requestPermission({ mode: 'readwrite' })); }   // both asked in the press: the state before the question, then the question
+      else { was = Promise.resolve(null); q = folder().then(function (f) { if (!f) throw new Error('its record lost'); return f.dir.requestPermission({ mode: 'readwrite' }); }); }
+      return Promise.all([q, was]).then(function (r) {
+        if (r[0] === 'granted') {
+          folderRefused = false;
+          var before = folderOk; folderOk = true; localBox();
+          if (r[1] !== 'granted' || before === false) return allToFolder().then(syncFolder);   // allowed now: the maps kept meanwhile written, the folder read
+          return;
+        }
+        folderRefused = true; folderOk = false; localBox();
+      }).catch(function (e) { if (e && e.name === 'SecurityError') return; lost(e); });   // no press to ask in (SecurityError): nothing changed; the folder gone or its record lost: Choose a folder again
+    }
+    function folderAsk(e) {   // the pencil pressed to start editing, with a folder chosen and no token: the browser's own question now, if it has one
+      var b = e.target && e.target.closest && e.target.closest('.m2-ri[data-win="edit"]');
+      if (!b || on || !canFolder || !V.folderName() || (repo() && token()) || !folderNow()) return;
+      allowFolder();
     }
     // the folder as the list of own maps: the GraphML and CellDesigner files a reader put there, and SBGN-ML ones made here (New map), are added, one changed
     // since by another program (yEd, CellDesigner) is read again; the files written here for the site's maps are left
@@ -860,17 +875,20 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     }
     function __run10() {   // run at start, in order (__start)
     msgSetup({ map: function () { return on ? name : ''; }, allow: allowFolder, editing: function () { return !!on; } });
+    document.addEventListener('click', folderAsk, true);   // before the page's own handler starts editing
+    if (canFolder && V.folderName()) folder().catch(function () {});   // the handle read ahead, for the press
     window.m2EditSave = function () { return keptHereOnly() && V.current === map ? function () { save(); } : null; };   // the map's right-click, first (atlas-app.html)
     }
-    // the folder maps are saved to named in Settings; a map of the site edited with no token, once a move is made, its
-    // folder to allow again: a window with Allow (once a visit) and the Edit window's line until it is allowed (msgs.js). Kept in this browser only
+    // the folder maps are saved to named in Settings; the folder to allow again (a map of the site edited with no token,
+    // once a move is made, or the browser's question refused at the pencil): the Edit window's grey line until it is
+    // allowed, its press asking the browser again (msgs.js); no window, a routine step. Kept in this browser only
     // is said by the bar at the map's top after about ten minutes of editing (atlas-app.html keepBar); nothing is asked at
     // the first change: where to keep the maps is asked when the person saves (save, m2EditSave)
     function localBox() {
-      var show = !!(on && site && site.pending && (undo.length || site.fromDraft) && !(repo() && token())), fn = canFolder ? V.folderName() : '';
+      var show = !!(on && !(repo() && token()) && (folderRefused || (site && site.pending && (undo.length || site.fromDraft)))), fn = canFolder ? V.folderName() : '';
       sayFolder(fn && folderOk !== false ? fn : '');
       if (!fn || folderOk !== false) markOff('folder');   // the line lasts while the folder is not allowed, editing or not
-      else if (show) markOn('folder', 'Saving to ' + fn + ' paused. Press Allow, then Allow on every visit.', true);
+      else if (show) markOn('folder', 'Press here to keep saving to ' + fn + '.', false);
     }
     // changes to the map being edited kept in this browser only (no token, no folder; a website map's draft or a map of
     // one's own): Cmd+S and the right-click's Save changes ask where to keep them (book/keeping.md, A quiet start)

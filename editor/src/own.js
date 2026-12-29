@@ -25,22 +25,24 @@ import Places from '../../places.js';
     // the reader's folder (layer 2), kept beside the drafts (store folder): its handle (key dir), read
     // once per page, and the files written here (key files: map id -> { name, mod, size }), read afresh each time, since
     // another tab of the site may have written one since; its name in localStorage (V.folderName)
-    var dirP;
+    var dirP, dirNow;
     function __run1() {   // run at start, in order (__start)
-    dirP = null;
+    dirP = null; dirNow = null;
     try { if (V.mapIds && V.loadMoved) V.loadMoved(); } catch (e) {}   // the site's old IDs, read ahead: the first ID made here is free of them (placesTaken)
     }
     function folder() {
       if (!V.folderName() || !window.indexedDB) return Promise.resolve(null);
-      if (!dirP) dirP = V.draftDo('readonly', function (st) { return st.get('dir'); }, 'folder');
+      if (!dirP) { dirP = V.draftDo('readonly', function (st) { return st.get('dir'); }, 'folder'); dirP.then(function (d) { dirNow = d || null; }, function () {}); }
       dirP.catch(function () { dirP = null; });
       return Promise.all([dirP, V.draftDo('readonly', function (st) { return st.get('files'); }, 'folder')])   // a failed read rejects: never taken for no folder
         .then(function (r) { return r[0] ? { dir: r[0], files: r[1] || {} } : null; });
     }
     function folderSet(dir) {   // a folder chosen: its name said only once it is stored
       return V.draftDo('readwrite', function (st) { st.put({}, 'files'); return st.put(dir, 'dir'); }, 'folder')
-        .then(function () { dirP = Promise.resolve(dir); try { localStorage.setItem(V.folderKey, dir.name); } catch (e) {} });
+        .then(function () { dirP = Promise.resolve(dir); dirNow = dir; try { localStorage.setItem(V.folderKey, dir.name); } catch (e) {} });
     }
+    // the folder's handle at hand, read ahead by folder(): a press asks the browser with it at once, inside the press (core.js folderAsk)
+    function folderNow() { return V.folderName() ? dirNow : null; }
     function folderFile(id, w) {   // one file written: only its own entry changed, in one step
       id = rid(id);
       return V.draftDo('readwrite', function (st) {
@@ -51,7 +53,7 @@ import Places from '../../places.js';
     }
     function folderForget() {   // the folder gone or refused: Choose a folder offered again
       try { localStorage.removeItem(V.folderKey); } catch (e) {}
-      dirP = null;
+      dirP = null; dirNow = null;
       return V.draftDo('readwrite', function (st) { st.delete('files'); return st.delete('dir'); }, 'folder').catch(function () {});
     }
     // The reader's own maps (the third layer): maps a reader adds (a file
@@ -5118,4 +5120,4 @@ import Places from '../../places.js';
     }   // connected: the reader's maps kept in this browser go to GitHub
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); }   // the part's statements, in their order
-    export { rid, fromAdopt, diskDir, diskSync, groupMade, origAll, origKeep, privOff, privRead, privSaved, privSoon, opsDrain, opsIds, moveOut, toMove, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, openZipFolder, origGh, origPut, own, savedMine, toGh, upAll, upRun };
+    export { rid, fromAdopt, diskDir, diskSync, groupMade, origAll, origKeep, privOff, privRead, privSaved, privSoon, opsDrain, opsIds, moveOut, toMove, draftDrop, draftPut, folder, folderFile, folderForget, folderNow, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, openZipFolder, origGh, origPut, own, savedMine, toGh, upAll, upRun };
