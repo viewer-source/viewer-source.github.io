@@ -5,6 +5,8 @@
 // on the whole map must then write what a fresh tab writes, with no "not reached".
 //   case new: the heads name a new version (its pieces the real ones under the new name)
 //   case whole: tables.json names no pieces, pieces.json is gone (the whole tables)
+// And pieces cut by another layout than this code's PARTS (pieces.js layout): never read, the whole tables at once.
+//   case layout: every read of pieces.json names another layout
 //   node tests/annotate-pieces-release.js [base address] [--local]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var settle = require('./lib/settle.js');
@@ -12,7 +14,7 @@ require('./lib/side-left.js');
 var OM = require('./lib/open-map.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), T = path.join(__dirname, 'annotate');
-var NEW = 'release0test';
+var NEW = 'release0test', LAYOUT = require('../renderers/annotation/pieces.js').layout();
 (async function () {
   var b = await chromium.launch(), bad = 0;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
@@ -25,6 +27,8 @@ var NEW = 'release0test';
       await ctx.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); });
       await ctx.route('**/renderers/converter/*.js*', function (r) { var f = path.join(here, 'renderers/converter', new URL(r.request().url()).pathname.split('/').pop()); r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(f, 'utf8') }); });
       await ctx.route('**/annotation/worker.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: aw }); });
+      // the site's pieces.json from before the layout was written: given this code's (split.js writes it), as the data's next release will
+      if (!mode) await ctx.route(/\/annotation\/pieces\.json(\?.*)?$/, async function (r) { var res = await r.fetch(), j = await res.json(); j.layout = j.layout || LAYOUT; r.fulfill({ response: res, json: j }); });
     }
     var old = null, reads = {};
     if (mode) await ctx.route(/\/annotation\/(tables\.json|pieces\.json|pieces\/.*|[^/]+\.tsv\.gz)(\?.*)?$/, async function (r) {
@@ -32,6 +36,8 @@ var NEW = 'release0test';
       if (f === 'tables.json' || f === 'pieces.json') {
         var n = reads[f] = (reads[f] || 0) + 1, res = await r.fetch(), j = await res.json();
         if (f === 'pieces.json' && !old) old = j.version;
+        if (f === 'pieces.json' && local) j.layout = j.layout || LAYOUT;
+        if (mode === 'layout') { if (f === 'pieces.json') j.layout = '0:another'; return r.fulfill({ response: res, json: j }); }
         if (n > 1) seen.heads++;
         if (n === 1) return r.fulfill({ response: res, json: j });
         if (mode === 'whole') { if (f === 'pieces.json') return r.fulfill({ status: 404, body: '' }); delete j.pieces; }
@@ -40,6 +46,7 @@ var NEW = 'release0test';
       }
       var m = /^pieces\/([^/]+)\/(.+)$/.exec(f);
       if (m && m[1] === NEW) { seen.neu++; return r.fulfill({ response: await r.fetch({ url: u.href.replace('/' + NEW + '/', '/' + old + '/') }) }); }
+      if (m && mode === 'layout') { seen.old++; return r.continue(); }
       if (m) { seen.old++; return r.fulfill({ status: 404, body: '' }); }   // the old version's pieces, removed by the release
       if (/^(hgnc|chebi)\.tsv\.gz$/.test(f)) seen.whole++;   // the large tables, read whole only by the fall back
       return r.continue();
@@ -73,7 +80,10 @@ var NEW = 'release0test';
   ok('whole tables: the heads read again, the whole tables fetched', w.seen.heads >= 1 && w.seen.whole > 0, JSON.stringify(w.seen));
   ok('whole tables: no "not reached"', !w.said);
   ok('whole tables: the same map as a fresh tab writes', w.text === ref.text, w.text === w.t0 ? 'nothing written' : 'different text');
-  ok('no script error', !ref.errs.length && !a.errs.length && !w.errs.length, [].concat(ref.errs, a.errs, w.errs).join(' | '));
+  var l = await tab('layout');
+  ok('another layout: no piece read, the whole tables fetched', l.seen.old === 0 && l.seen.whole > 0, JSON.stringify(l.seen));
+  ok('another layout: the same map as a fresh tab writes', l.text === ref.text && !l.said, l.text === l.t0 ? 'nothing written' : 'different text');
+  ok('no script error', !ref.errs.length && !a.errs.length && !w.errs.length && !l.errs.length, [].concat(ref.errs, a.errs, w.errs, l.errs).join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');
   process.exit(bad ? 1 : 0);

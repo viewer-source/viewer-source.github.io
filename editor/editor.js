@@ -3344,6 +3344,15 @@
       PARTS.groups = { name: { keys: function(f) {
         return [String(f[0]).toLowerCase()];
       }, fields: ["name"] } };
+      var CUT = 1;
+      function layout2() {
+        return CUT + ":" + Object.keys(PARTS).sort().map(function(n) {
+          return n + "(" + Object.keys(PARTS[n]).map(function(p) {
+            var q = PARTS[n][p];
+            return p + "=" + q.fields.join(",") + (q.as ? ">" + q.as.join(",") : "") + (q.slim ? "/" + q.slim.join(",") : "");
+          }).join(";") + ")";
+        }).join(" ");
+      }
       var PROP = {
         hgnc: "hgnc",
         chebi: "chebi",
@@ -3583,7 +3592,7 @@
         } };
         return L;
       }
-      module.exports = { lazy, PARTS, PROP, locate };
+      module.exports = { lazy, PARTS, PROP, locate, layout: layout2 };
     }
   });
 
@@ -8366,7 +8375,7 @@
     });
     return json("tables.json").then(function(head) {
       return P0.then(function(P) {
-        if (!P || !P.tables || !head.pieces || P.version !== head.pieces || failed === P.version) return only ? null : loadWhole(at2, step2, head, opt);
+        if (!P || !P.tables || !head.pieces || P.version !== head.pieces || P.layout !== import_pieces.default.layout() || failed === P.version) return only ? null : loadWhole(at2, step2, head, opt);
         var get = function(f) {
           return fetch(at2 + f, opt).then(/\.gz$/.test(f) ? gunzip : text).then(null, function(x) {
             var e = new Error(String(x && x.message || x));

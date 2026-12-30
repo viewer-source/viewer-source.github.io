@@ -39,7 +39,7 @@ function load(at, step, only, failed) {
   var P0 = json('pieces.json').then(null, function () { return null; });   // asked beside tables.json: one wait, not two
   return json('tables.json').then(function (head) {
     return P0.then(function (P) {
-      if (!P || !P.tables || !head.pieces || P.version !== head.pieces || failed === P.version) return only ? null : loadWhole(at, step, head, opt);   // no pieces, not these tables', or the version whose piece was not reached
+      if (!P || !P.tables || !head.pieces || P.version !== head.pieces || P.layout !== PC.layout() || failed === P.version) return only ? null : loadWhole(at, step, head, opt);   // no pieces, not these tables', not cut by this code's PARTS, or the version whose piece was not reached
       var get = function (f) { return fetch(at + f, opt).then(/\.gz$/.test(f) ? gunzip : text).then(null, function (x) { var e = new Error(String(x && x.message || x)); e.tables = true; throw e; }); };   // tables: a piece not reached
       var L = PC.lazy(P, get), lt = P.tables.learned;
       L.step = step || null;

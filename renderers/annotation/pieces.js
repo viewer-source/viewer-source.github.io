@@ -33,6 +33,16 @@ PARTS['go-bp'] = PARTS.chebi;
 PARTS.rhea = { acc: { keys: function (f) { return [f[0]]; }, fields: ['of', 'rx', 'gene'] } };
 PARTS['chebi-groups'] = { id: { keys: function (f) { return f[2] || []; }, fields: ['of'] } };
 PARTS.groups = { name: { keys: function (f) { return [String(f[0]).toLowerCase()]; }, fields: ['name'] } };
+// The layout the pieces were cut by, written by split.js into pieces.json (layout) and checked by the page before it
+// reads a piece (editor/src/annotate.js load): code whose PARTS differ from the pieces' reads the whole tables. The keys
+// functions are read in the page minified, so their text is not part of it: CUT is raised with any change to one
+// (tests/annotate-pieces-layout.js fails until it is).
+var CUT = 1;
+function layout() {
+  return CUT + ':' + Object.keys(PARTS).sort().map(function (n) {
+    return n + '(' + Object.keys(PARTS[n]).map(function (p) { var q = PARTS[n][p]; return p + '=' + q.fields.join(',') + (q.as ? '>' + q.as.join(',') : '') + (q.slim ? '/' + q.slim.join(',') : ''); }).join(';') + ')';
+  }).join(' ');
+}
 // a table's name in tables.json and pieces.json, and in the index
 var PROP = { hgnc: 'hgnc', chebi: 'chebi', 'go-cc': 'goCc', 'go-bp': 'goBp', complexes: 'complexes', groups: 'groups', 'chebi-groups': 'chebiGroups',
   rhea: 'rhea', 'rhea-reactions': 'rheaReactions', side: 'side', learned: 'learned' };
@@ -170,4 +180,4 @@ function lazy(head, fetch) {
   return L;
 }
 
-module.exports = { lazy: lazy, PARTS: PARTS, PROP: PROP, locate: locate };
+module.exports = { lazy: lazy, PARTS: PARTS, PROP: PROP, locate: locate, layout: layout };
