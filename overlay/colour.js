@@ -14,7 +14,7 @@
 //     'as given' and bandStep stay for the core's trials only
 //   bandStep(v, spread, stats) -> the fitted choices' step: 1 to 5 of 6, 0 (white) under 1/20 of the end
 //   stats(S) -> { n, max, p95, med } of |v|;  percentile(sorted, q) type 7 of Hyndman and Fan
-//   step(v, spread, stats) -> -6 .. -1 or 1 .. 6, the step on the side of the sign (a significant value never white)
+//   step(v, spread, stats) -> -6 .. -1 or 1 .. 6, the step on the side of the sign (a significant value never white, but 0: 0 white)
 //   counts(S, spread, stats) -> the twelve steps' counts, full down to full up;  entropy(counts) -> H
 //   choose(S) -> the spread the entropy rule picks (δ = 0.05 ln 12);  ratiosPick(stats) -> the ratio rule's (legend words)
 //   equalShares(S) -> each value's step by rank;  beyond(S, spread, stats) -> how many values pass the limit
@@ -71,18 +71,19 @@
   function bandStep(v, spread, s) {
     if (spread === 'as given') return step(v, spread, s);
     var r = Math.min(1, x(v, spread, s));
-    if (r < FLOOR) return 0;
+    if (r < FLOOR || v === 0) return 0;
     var k = Math.max(1, Math.min(BAND, Math.ceil(BAND * r - 1e-12)));
     return v > 0 ? k : -k;
   }
   function step(v, spread, s) {
+    if (v === 0) return 0;   // 0 white, as the method line says (it was the lightest blue, step -1)
     var k = Math.max(1, Math.min(T, Math.ceil(T * x(v, spread, s) - 1e-12)));
     return v > 0 ? k : -k;
   }
   function index(k) { return k > 0 ? T - 1 + k : T + k; }   // 0 .. 11, full down to full up
   function counts(S, spread, s) {
     var c = []; for (var i = 0; i < 2 * T; i++) c.push(0);
-    S.forEach(function (v) { c[index(step(v, spread, s))]++; });
+    S.forEach(function (v) { c[index(step(v, spread, s) || -1)]++; });   // a 0 counted where it was before: the spread chosen is unchanged
     return c;
   }
   function entropy(c) {
@@ -111,6 +112,7 @@
   function equalSharesScale(S) {
     var up = ranks(S.filter(function (v) { return v > 0; })), down = ranks(S.filter(function (v) { return v <= 0; }).map(Math.abs));
     return function (v) {
+      if (v === 0) return 0;
       var side = v > 0 ? up : down, a = Math.abs(v), r = side.rank(a);
       if (r == null) { r = 0; while (r < side.n && side.sorted[r] <= a) r++; }   // a value outside S: its place among them
       var k = Math.max(1, Math.min(T, Math.ceil(T * r / Math.max(1, side.n))));

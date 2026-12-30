@@ -35,7 +35,8 @@
 // (book #/viewer/overlays-scale-3): the view's, kept with the view (method): Linear or Log, both normalised to the largest
 // value on one scale pooled over every ticked dataset of a value type, the full six steps (no band); Linear by default
 // (colour.js defaultMethod; no Untransformed entry, no 20 to 80% band).
-// The drawing: an element in no drawn dataset faded (no fill, border and labels grey; a named kind of the role white
+// The drawing: an element in no drawn dataset faded (no fill, border and labels grey; on a dark map window its body the
+// dark node grey #34363a, never white, as white is the value 0; a named kind of the role white
 // as well, a fill-only one, as an Unknown, filled light grey #F2F2F2: quiet); a measured one filled on its main shape
 // (a multimer's copies too), opaque, by its state, its state variables and units white, its labels black; several
 // datasets in equal vertical bands, left to right in the panel's order, a band with no value white; compartments
@@ -336,6 +337,21 @@
     pairs.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (p) { if (usedN[p[1]] || out[p[2]].node != null) return; usedN[p[1]] = 1; out[p[2]].node = p[1]; });
     return out;
   }
+  // The faded look by the map window's ground: white bodies on the light themes; on a dark map window (Dark flat, Cast
+  // iron) a white body is the loudest thing on the map, so a faded body takes the dark themes' node grey (#34363a, FLAT_RULE
+  // in atlas-app.html), its border and label a grey that reads on it, a quiet kind a step lighter; units stay white with
+  // their text in the light faded grey, as the dark map keeps them. White is the value 0 (notes/themes.md, Overlays on a
+  // dark map window).
+  var LIGHT = { body: '#ffffff', quiet: GREY, edge: FADED, label: FADED },
+      DARK = { body: '#34363a', quiet: '#45484d', edge: '#7c7f84', label: '#a6a8ab' }, FADED_UNIT = FADED, dark = false;
+  function unitText(t, e) {   // a text inside a unit (a small white shape on the node), not the node's name
+    var tb = rootBox(t); if (!tb) return false;
+    var cx = tb[0] + tb[2] / 2, cy = tb[1] + tb[3] / 2;
+    return own(e.g, 'path,rect,ellipse,circle,polygon,polyline').some(function (x) {
+      if ((e.main || []).indexOf(x) >= 0 || !filled(x)) return false;
+      var b = rootBox(x); return b && cx >= b[0] && cx <= b[0] + b[2] && cy >= b[1] && cy <= b[1] + b[3];
+    });
+  }
   function paintSvg(svg, els, o) {   // els: elements(svg, nodes), each joined to its node
     var n = 0, defs = svg.querySelector('defs') || svg.insertBefore(document.createElementNS(SVGNS, 'defs'), svg.firstChild);
     els.forEach(function (e) {
@@ -345,11 +361,12 @@
       if (e.node != null) g.setAttribute('data-ov-node', String(e.node));
       if (!measured) {
         g.setAttribute('data-ov', 'faded');
+        var pal = dark ? DARK : LIGHT;   // the dark map window: the body in the dark themes' node grey, never white (notes/themes.md, Overlays on a dark map window)
         shapes.forEach(function (x) {   // a quiet kind with a colour of its own: light grey, so it is still seen
-          if (filled(x)) { if (e.other === 'fill') { set(x, 'fill', GREY); set(x, 'fill-opacity', '1'); } else { set(x, 'fill', '#ffffff'); set(x, 'fill-opacity', '1'); } }   // white and opaque: a multimer's back copies never show through
-          if (stroked(x)) set(x, 'stroke', FADED);
+          if (filled(x)) { set(x, 'fill', e.other === 'fill' ? pal.quiet : dark && (e.main || []).indexOf(x) < 0 ? '#ffffff' : pal.body); set(x, 'fill-opacity', '1'); }   // opaque: a multimer's back copies never show through; in the dark its units stay white, as the dark map draws them
+          if (stroked(x)) set(x, 'stroke', pal.edge);
         });
-        texts.forEach(function (t) { set(t, 'fill', FADED); own2(t).forEach(function (sp) { set(sp, 'fill', FADED); }); });
+        texts.forEach(function (t) { var c = dark && unitText(t, e) ? FADED_UNIT : pal.label; set(t, 'fill', c); own2(t).forEach(function (sp) { set(sp, 'fill', c); }); });
         return;
       }
       g.setAttribute('data-ov', 'on');
@@ -423,8 +440,9 @@
     return label;
   }
   var KIND = { protein: 'Macromolecule', hlprotein: 'Macromolecule', metabolite: 'SimpleChemical', gene: 'NucleicAcidFeature', complex: 'Complex' };
-  function paint(text, nodes) {
+  function paint(text, nodes, opts) {   // opts.dark: the picture is shown on a dark map window
     if (!on() || !nodes) return text;
+    dark = !!(opts && opts.dark);
     var doc = new DOMParser().parseFromString(text, 'image/svg+xml'), r = doc.documentElement;
     if (!r || r.localName !== 'svg') return text;
     var box = document.createElement('div');

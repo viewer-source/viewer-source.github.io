@@ -1805,7 +1805,7 @@ page, so its styles keep the base they were made on).
     return fetch(base).then(function (r) { if (!r.ok) throw r.status; return r.blob(); }).then(function (b) {
       if (b.type && !/svg/.test(b.type) && !/\.svg\b/.test(base)) { pic.dataset.dkBase = base; return pic; }   // a PNG kept as it is
       return b.text().then(function (t) {   // with datasets ticked: drawn with them (overlay/panel.js), in a copy of the picture
-        return ov && m ? ovlNodes(m).then(function (ns) { return ns ? window.ViewerOverlay.paint(t, ns) : t; }) : t;
+        return ov && m ? ovlNodes(m).then(function (ns) { return ns ? window.ViewerOverlay.paint(t, ns, { dark: darkMap() }) : t; }) : t;
       }).then(function (t) {
         var u = URL.createObjectURL(new Blob([darkSvg(noPage(t))], { type: 'image/svg+xml' }));
         dkUrls = dkUrls.filter(function (x) { if (x === img.src) return true; URL.revokeObjectURL(x); return false; });

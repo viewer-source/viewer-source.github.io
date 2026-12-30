@@ -85,6 +85,7 @@ compartment-corners.js	1	-
 complex-icons.js	2	-	--data={data}
 complex-names.js	3	-	--data={data}
 complex-resize.js	4	-	
+confetti-outlines.js	4	-	
 confetti.js	5	-	--data={data}
 copy-place.js	6	-	
 curved-bends-live.js	7	-	--data={data}
@@ -116,6 +117,7 @@ examples.js	8	-
 fanout.js	9	-	
 first-layout-look.js	manual	-	needs <files ...>
 first-visit.js	10	2	
+folder-allow.js	9	-	
 folder-click-tab.js	1	-	
 folder-groups.js	2	-	
 folder-ids.js	6	-	
@@ -244,6 +246,7 @@ original-folder.js	3	-
 original-github.js	4	-	{base} '' {data}
 original.js	5	-	
 outside-files.js	manual	-	run by the test sets (tools/test-set/run_set.sh)
+overlay-dark.js	3	-	
 overlay-fill.js	2	-	{base}
 overlay-folder.js	5	-	{base}
 overlay-group.js	5	-	{base}
@@ -314,6 +317,7 @@ sbml-turn-live.js	4	-	{base} '' {data}
 select-kind.js	9	-	
 select-lines.js	8	-	--data={data}
 sent-map-moves.js	7	-	
+settings-reset.js	3	-	
 shift-select.js	10	-	
 side-scroll.js	1	-	{base}
 sign-in-hand.js	2	3	
@@ -357,4 +361,3 @@ website-folder-order.js	1	-
 website-order.js	2	-	
 work-within.js	3	-	--data={data}
 zoom-probe.js	4	-	
-settings-reset.js	3	-	
