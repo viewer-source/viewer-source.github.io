@@ -424,7 +424,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('20. ticked: recorded at once, the window still open', !!(await win20()) && await p20.evaluate(function () { try { return /"site"/.test(localStorage.getItem('atlas-remind-off') || ''); } catch (e) { return false; } }));
   await p20.mouse.click(1000, 200); await settle(p20, 800);   // a press beside on the map (the window sits in the middle): the window holds nothing, so the press goes on to what is under it
   var nt20 = await p20.evaluate(function () { var n = [].filter.call(document.querySelectorAll('.m2-mnote'), function (y) { return !y.hidden; })[0]; return n ? n.textContent : ''; });
-  ok('20. Don\'t show this again: editing, the note says where it comes back, the row shows unticked', (await ed20()) && nt20 === 'Turned off. Turn it on again in Settings, Warnings.' && (await row20()) === 'off', nt20 + ' / ' + (await row20()));
+  ok('20. Don\'t show this again: editing, no note, the row shows unticked', (await ed20()) && nt20 === '' && (await row20()) === 'off', nt20 + ' / ' + (await row20()));
   await e20(); await e20();
   ok('20. turned off: no window', !(await win20()) && (await ed20()));
   await e20(); await list(p20); await p20.click('.m2-ri[data-win="set"]').catch(function () {}); await settle(p20, 500);

@@ -2514,8 +2514,8 @@ page, so its styles keep the base they were made on).
   // a key no longer read (Website maps not editable, removed from Settings): forgotten
   try { localStorage.removeItem('atlas-website-ro'); } catch (e) {}
   // Reminders that can be turned off (book/keeping.md): reminders about a way of working the person chose, the bar at the
-  // map's top ('bar') and the window in Safari after days away ('safari'); turned off where shown, said at once by a note
-  // where they come back, turned on again in Settings, Warnings, undone as every setting. Messages about work in danger
+  // map's top ('bar') and the window in Safari after days away ('safari'); turned off where shown, without a note,
+  // turned on again in Settings, Warnings, undone as every setting. Messages about work in danger
   // now (saving stopped, the token refused, a save failed) are the editor's and never turned off (editor/src/msgs.js)
   var REMIND_KEY = 'atlas-remind-off', remindOff = {}, remindAfter = null;   // remindAfter: the bar and the rows again (set where the bar is)
   try { remindOff = JSON.parse(localStorage.getItem(REMIND_KEY) || '{}') || {}; } catch (e) {}
@@ -2527,16 +2527,6 @@ page, so its styles keep the base they were made on).
     if (on) delete remindOff[k]; else remindOff[k] = 1;
     try { if (Object.keys(remindOff).length) localStorage.setItem(REMIND_KEY, JSON.stringify(remindOff)); else localStorage.removeItem(REMIND_KEY); } catch (e) {}
     if (remindAfter) remindAfter();
-  }
-  var rmNote = null, rmTimer = null;
-  function remindNote(r) {   // r: the place turned off (a rectangle): the note under it, gone in a few seconds
-    if (!rmNote || !rmNote.isConnected) { rmNote = el('div', 'm2-mnote m2-mnote-plain'); rmNote.setAttribute('role', 'status'); document.body.appendChild(rmNote); }
-    rmNote.textContent = 'Turned off. Turn it on again in Settings, Warnings.';
-    rmNote.hidden = false;
-    var z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, w = rmNote.getBoundingClientRect().width;
-    rmNote.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) / z + 'px';
-    rmNote.style.top = Math.min(r.bottom + 6, window.innerHeight - 40) / z + 'px';
-    clearTimeout(rmTimer); rmTimer = setTimeout(function () { rmNote.hidden = true; }, 6000);
   }
   document.querySelector('#m2-setwin .m2-set-notices').addEventListener('change', function (e) {
     var l = e.target.closest('.m2-set-rm');
@@ -7768,10 +7758,9 @@ page, so its styles keep the base they were made on).
       veil.appendChild(w); document.body.appendChild(veil);
       var key = function (e) { e.stopImmediatePropagation(); if (e.key === 'Escape') { e.preventDefault(); close(false); } };
       var close = function (dl) {
-        var r = tick.getBoundingClientRect();
         veil.remove(); window.removeEventListener('keydown', key, true);
         if (was && was.isConnected && was.focus) was.focus();
-        if (cb.checked) { setRemind('safari', false); remindNote(r); }
+        if (cb.checked) setRemind('safari', false);
         if (dl && keepDl) late.forEach(function (m, i) { setTimeout(function () { keepDl(m); }, i * 400); });   // one after another, as a browser takes them
       };
       no.addEventListener('click', function () { close(false); });
@@ -7805,11 +7794,9 @@ page, so its styles keep the base they were made on).
       var moved = function () { if (location.hash !== at) { was = null; close(); } };
       var close = function () {
         if (!veil.isConnected) return;
-        var r = tick.getBoundingClientRect();
         veil.remove(); window.removeEventListener('keydown', key, true);
         removeEventListener('hashchange', moved);
         if (was && was.isConnected && was.focus) was.focus();
-        if (cb.checked) remindNote(r);
       };
       x.addEventListener('click', close);
       veil.addEventListener('m2-beside', beside); addEventListener('hashchange', moved);
@@ -7827,7 +7814,7 @@ page, so its styles keep the base they were made on).
       var k = b.getAttribute('data-k');
       if (k === 'x') { var x = keepShut(); x.push(recKey(m.id)); try { sessionStorage.setItem('atlas-keep-x', JSON.stringify(x)); } catch (er) {} return keepBar(); }
       if (k === 'dl') { if (keepDl) keepDl(m); return; }
-      if (k === 'off') { var r = b.getBoundingClientRect(); setRemind('bar', false); remindNote(r); return; }
+      if (k === 'off') { setRemind('bar', false); return; }
       var run = function () {
         if (k === 'folder') editor.chooseFolder().then(keepBar, function () {});
         else if (k === 'back' && own.backToSite) own.backToSite([m]);
