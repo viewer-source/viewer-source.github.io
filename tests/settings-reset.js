@@ -48,7 +48,7 @@ var KEEP = { 'atlas-space-order': '[]', 'atlas-hidden-maps': '[]', 'atlas-reset-
   var other = await page.evaluate(function (t) { var o = Array.from(document.getElementById('m2-set-theme').options).map(function (x) { return x.value; }).filter(function (v) { return v !== t; }); return o[o.length - 1]; }, D.theme);
   await page.selectOption('#m2-set-theme', other); await settle(page, 300);
   await page.evaluate(function () { var s = document.getElementById('m2-set-size'); s.value = String(+s.value > 20 ? 5 : 40); s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); });
-  await page.click('#m2-set-bar .m2-ui-text:not(.m2-on)'); await settle(page, 300);
+  await page.click('#m2-set-bar .m2-ui-radio:not(.m2-on)'); await settle(page, 300);
   await setOpen(page);
   await page.click('#m2-set-grab'); await settle(page, 300);
   var C = await read(page);
