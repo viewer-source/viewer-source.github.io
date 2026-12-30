@@ -26,7 +26,8 @@
 // Read only: the live site as a person outside opens it, nothing signed in, nothing saved (edits stay in the test's own
 // browser, thrown away). The book page of these tests: viewer/smart-opening-4 on Blueprint books.
 //   node tests/video/run.js [base address] [--only=open,mode,switch,panels,annotate,find] [--strips=<dir>] [--json=<file>]
-//     [--runs=<n>: the first open repeated n times, the times given as the median] [--selftest]
+//     [--runs=<n>: the first open repeated n times, the times given as the median] [--selftest] [--ci] [--write-baseline]
+// --ci: the Smoke run's verdict (known.tsv and baseline.json, below); --write-baseline: this run's times as baseline.json
 // --selftest: four faults put into the live page (the icon row moved once shown, the map hidden for one frame at the
 // switch to edit mode, the icon row pushed down for 150 ms as Settings opens, the page busy 450 ms at a map switch), each
 // must be caught by its class; the harness's own red first.
@@ -139,7 +140,7 @@ async function gesture(p, moment, place, act, o) {
   if (firstChange != null) { var ts = rec.frames.map(function (f) { return f.t - t0; }).filter(function (t) { return t >= firstChange - 1 && t <= settle + 1; }); for (var q = 1; q < ts.length; q++) pause = Math.max(pause, ts[q] - ts[q - 1]); }
   if (firstChange != null && settle - firstChange > STEP && pause >= PAUSE) {
     var lateI = 0; m.frames.forEach(function (f, i) { if (Object.keys(f.reg).some(function (k) { return f.reg[k].dEnd > 1.5; })) lateI = i + 1; });
-    fails.push({ kind: 'late', frame: Math.min(lateI, m.frames.length - 1), why: 'two steps: the screen changed at ' + firstChange + ' ms and again at ' + Math.round(settle) + ' ms (unfinished for ' + Math.round(settle - firstChange) + ' ms)' });
+    fails.push({ kind: 'steps', frame: Math.min(lateI, m.frames.length - 1), why: 'two steps: the screen changed at ' + firstChange + ' ms and again at ' + Math.round(settle) + ' ms (unfinished for ' + Math.round(settle - firstChange) + ' ms)' });
   }
   var info = { settle: Math.round(settle), firstChange: firstChange, frames: rec.frames.length, longestGap: cl.gap.ms, longTasks: cl.long, summary: 'first change ' + (firstChange == null ? '-' : firstChange + ' ms') + ', settled ' + Math.round(settle) + ' ms, longest frame gap ' + cl.gap.ms + ' ms' };
   if (o.timing) Object.assign(info, await o.timing(s, rec));
@@ -172,6 +173,43 @@ function free(view, c) {
   var L = { x: view.x, y: view.y, width: Math.max(0, c.x - view.x), height: view.height }, R = { x: c.x + c.width, y: view.y, width: Math.max(0, view.x + view.width - c.x - c.width), height: view.height };
   var T = { x: view.x, y: view.y, width: view.width, height: Math.max(0, c.y - view.y) }, Bo = { x: view.x, y: c.y + c.height, width: view.width, height: Math.max(0, view.y + view.height - c.y - c.height) };
   return [L, R, T, Bo].sort(function (a, b) { return b.width * b.height - a.width * a.height; })[0];
+}
+// --ci (the Smoke run after a release, on GitHub's slower shared runners): blinks, jumps, redraws and two steps are red;
+// a finding listed in known.tsv is said as known, not red; a stop, a late part and every time are kept as a trend
+// against baseline.json (the times on a fast machine when the tests were written) and red only past twice the
+// baseline and 300 ms more. A summary table goes to the run's page (GITHUB_STEP_SUMMARY).
+function keyOf2(r) { return r.moment + ': ' + r.place; }
+function timesOf(r) {
+  var i = r.info || {};
+  if (r.moment === 'open') return { map: i['to map'], edit: i['to Edit icon'], settle: i['to settled'] };
+  return { settle: i.settle, gap: i.longestGap };
+}
+function baselineOf(rs) { var o = {}; rs.forEach(function (r) { if (r.moment !== 'self-test') o[keyOf2(r)] = timesOf(r); }); return o; }
+function ci(rs) {
+  var base = {}, known = [];
+  try { base = JSON.parse(fs.readFileSync(path.join(__dirname, 'baseline.json'), 'utf8')); } catch (e) {}
+  try { known = fs.readFileSync(path.join(__dirname, 'known.tsv'), 'utf8').split('\n').filter(function (l) { return l.trim() && l[0] !== '#'; }).map(function (l) { var c = l.split('\t'); return { kind: c[0], moment: c[1], place: new RegExp(c[2]), what: c[4] || '' }; }); } catch (e) {}
+  var TREND = { freeze: 1, late: 1, slow: 1 }, red = 0, lines = ['| Moment | Where | Times (ms) | Baseline (ms) | Result |', '|---|---|---|---|---|'];
+  rs.forEach(function (r) {
+    var b = base[keyOf2(r)] || null, t = timesOf(r), out = [];
+    r.fails.forEach(function (f) {
+      var k = known.filter(function (x) { return x.kind === f.kind && x.moment === r.moment && x.place.test(r.place); })[0];
+      if (k) { out.push('known ' + f.kind); return; }
+      if (TREND[f.kind]) { out.push('trend: ' + f.why); return; }
+      out.push('RED ' + f.why); red++;
+    });
+    var hasKnown = known.some(function (x) { return x.moment === r.moment && x.place.test(r.place); });   // its times vary with the known finding
+    if (b && !hasKnown) Object.keys(t).forEach(function (k) {
+      if (t[k] != null && b[k] != null && t[k] > 2 * b[k] + 300) { out.push('RED slow: ' + k + ' ' + t[k] + ' ms against ' + b[k] + ' ms'); red++; }
+    });
+    var fmt = function (o) { return o ? Object.keys(o).map(function (k) { return k + ' ' + (o[k] == null ? '-' : o[k]); }).join(', ') : '-'; };
+    lines.push('| ' + r.moment + ' | ' + r.place.replace(/\|/g, '/') + ' | ' + fmt(t) + ' | ' + fmt(b) + ' | ' + (out.length ? out.join('; ').replace(/\|/g, '/') : 'clean') + ' |');
+    console.log((out.some(function (x) { return /^RED/.test(x); }) ? 'RED   ' : 'pass  ') + keyOf2(r) + (out.length ? '  ' + out.join('; ') : ''));
+  });
+  var head = '## Video tests: ' + (red ? red + ' red' : 'green') + '\n\n' + rs.length + ' moments; known findings and trends are not red (tests/video/known.tsv, baseline.json).\n\n';
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, head + lines.join('\n') + '\n');
+  console.log('\nci: ' + (red ? red + ' red' : 'green'));
+  return red ? 1 : 0;
 }
 function pick(rec, n) { var L = rec.frames.length, out = []; for (var i = 0; i < n; i++) out.push(Math.round(i * (L - 1) / (n - 1))); return out; }
 async function editOn(p) {
@@ -358,5 +396,7 @@ async function openCold(place, url, initFault, slow) {
   if (errs.length) console.log('script errors: ' + errs.slice(0, 5).join(' | '));
   console.log('\n' + (results.length - bad.length) + ' of ' + results.length + ' moments clean; ' + bad.length + ' with findings; ' + Math.round((Date.now() - t00) / 1000) + ' s');
   if (opt.json) fs.writeFileSync(opt.json, JSON.stringify({ base: BASE, at: new Date().toISOString(), seconds: Math.round((Date.now() - t00) / 1000), errors: errs, results: results }, null, 1));
+  if (opt['write-baseline']) { fs.writeFileSync(path.join(__dirname, 'baseline.json'), JSON.stringify(baselineOf(results), null, 1) + '\n'); console.log('baseline written'); }
+  if (opt.ci) process.exit(ci(results));
   process.exit(bad.length ? 1 : 0);
 })().catch(function (e) { console.error(e); process.exit(2); });

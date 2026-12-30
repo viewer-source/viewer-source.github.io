@@ -1,0 +1,89 @@
+{
+ "open: root address (Glycolysis, cardiac muscle, SBGN-ML)": {
+  "map": 236,
+  "edit": 330,
+  "settle": 330
+ },
+ "open: by address (iNOS pathway, CellDesigner)": {
+  "map": 264,
+  "edit": 363,
+  "settle": 363
+ },
+ "open: root address on a slow connection (Fast 3G)": {
+  "map": 1965,
+  "edit": 6719,
+  "settle": 6719
+ },
+ "mode: view to edit (Glycolysis, cardiac muscle)": {
+  "settle": 130,
+  "gap": 56
+ },
+ "mode: edit to view (Glycolysis, cardiac muscle)": {
+  "settle": 63,
+  "gap": 17
+ },
+ "mode: view to edit (iNOS pathway)": {
+  "settle": 103,
+  "gap": 39
+ },
+ "mode: edit to view (iNOS pathway)": {
+  "settle": 70,
+  "gap": 17
+ },
+ "switch: view mode, Glycolysis, cardiac muscle to Glycolysis": {
+  "settle": 69,
+  "gap": 19
+ },
+ "switch: view mode, Glycolysis to iNOS pathway (CellDesigner)": {
+  "settle": 69,
+  "gap": 20
+ },
+ "switch: edit mode, Glycolysis, cardiac muscle to Glycolysis": {
+  "settle": 109,
+  "gap": 57
+ },
+ "switch: edit mode, Glycolysis to iNOS pathway (CellDesigner)": {
+  "settle": 75,
+  "gap": 22
+ },
+ "panels: open Search": {
+  "settle": 67,
+  "gap": 34
+ },
+ "panels: close Search": {
+  "settle": 63,
+  "gap": 17
+ },
+ "panels: open About this map": {
+  "settle": 218,
+  "gap": 22
+ },
+ "panels: close About this map": {
+  "settle": 64,
+  "gap": 17
+ },
+ "panels: open Overlays": {
+  "settle": 65,
+  "gap": 17
+ },
+ "panels: close Overlays": {
+  "settle": 66,
+  "gap": 17
+ },
+ "panels: open Settings": {
+  "settle": 65,
+  "gap": 18
+ },
+ "panels: close Settings": {
+  "settle": 68,
+  "gap": 24
+ },
+ "annotate: Annotate, tables not yet read (iNOS pathway)": {
+  "settle": 58,
+  "gap": 564
+ },
+ "find: Find, tables not yet read (iNOS pathway, sa_n0_n19_n0)": {
+  "settle": 690,
+  "gap": 506
+ }
+}

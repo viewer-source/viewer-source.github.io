@@ -2,6 +2,10 @@
 # Deleted, the Edit window and its glyphs, drawing and undo, Properties, saving through the outbox), run on the live
 # site once a release is built and deployed, in three parts at once (tests/browser-list.tsv, column smoke). A newer
 # release stops the older run. Started by a release only, not by the builds that follow a save in the editor.
+# A fourth part, video: the video tests of opening and switching (tests/video/run.js --ci): every painted frame of the
+# first open, the mode and map switches, the panels, Annotate and Find, checked for blinks, jumps and panels filled in
+# two steps; known findings (tests/video/known.tsv) and times (against tests/video/baseline.json) as a trend in the
+# run's summary, red only past twice the baseline. Its frame strips are kept as the run's artifact.
 name: Smoke
 on:
   workflow_run:
@@ -37,3 +41,25 @@ jobs:
         with: {node-version: '22'}
       - run: npm ci && npm i --no-save playwright@1.65.2 && npx playwright install --with-deps chromium
       - run: node tests/run-browser-list.js smoke-${{ matrix.part }} --data=.data
+  video:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    name: smoke video
+    concurrency:
+      group: smoke-video
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm i --no-save playwright@1.65.2 && npx playwright install --with-deps chromium
+      - run: node tests/video/run.js --runs=3 --ci --strips=video-out --json=video-out/run.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: video-strips
+          path: video-out
+          retention-days: 14

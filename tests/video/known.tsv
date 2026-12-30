@@ -1,0 +1,8 @@
+# Findings known and not yet fixed (book viewer/smart-opening-4): said as known by --ci, not red. One line each:
+# kind	moment	place (a regular expression)	since	what
+freeze	annotate	^Annotate	2026-12-30	the name tables read in one long task the first time
+freeze	find	^Find	2026-12-30	the name tables read in one long task the first time
+late	open	slow connection	2026-12-30	the Edit icon after the editor's code, behind the other maps' files
+steps	panels	^open Overlays$	2026-12-30	the panel's scripts fetched at its first open
+steps	annotate	^Annotate	2026-12-30	the same wait seen as a pressed menu, then the result
+steps	find	^Find	2026-12-30	the same wait seen as a pressed button, then the list
