@@ -1798,6 +1798,7 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
           if (w.encodedBy.length) t = cdMk.setQual(t, w.id, 'bqbiol:isEncodedBy', w.encodedBy);
           if (w.property.length) t = cdMk.setQual(t, w.id, 'bqbiol:hasProperty', w.property);
           if (w.note) t = cdMk.noteLine(t, w.id, 'Annotated automatically:', w.note);
+          else if (w.noteDrop) t = cdMk.noteLineDrop(t, w.id, 'Annotated automatically:');   // a pick by hand: Annotate's line no longer says what it holds
         });
         return t;
       }, shared.selN.map(function (k) { return nodes2[k].id; }), [], 'annotated');

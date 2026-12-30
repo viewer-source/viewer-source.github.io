@@ -463,6 +463,7 @@ import { liveOff, sizeOff } from './live.js';
           t2 = sbJs.setIds(t2, w.id, mine.concat(q[1].filter(function (k) { return mine.indexOf(k) < 0; })), undefined, q[0]);
         });
         if (w.note) t2 = sbJs.noteLine(t2, w.id, 'Annotated automatically:', w.note);
+        else if (w.noteDrop) t2 = sbJs.noteLine(t2, w.id, 'Annotated automatically:', null);   // a pick by hand: Annotate's line no longer says what it holds
       });
       if (t2 === shared.text) return false;
       var sel = shared.selN.map(function (k) { return nodes2[k].id; });

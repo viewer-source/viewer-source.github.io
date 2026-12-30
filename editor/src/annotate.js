@@ -97,7 +97,8 @@ function findFor(fmt, id, text, warn) {
 }
 // what Find writes, one undo step: the sure answer with Annotate's notes line; a row picked (or a family's rows ticked:
 // one as that protein, two or more each under hasVersion) with no mark, replacing what the element held of its kind
-// (links: its identifiers as Properties reads them, { q, key }), on others too (the same name's boxes)
+// (links: its identifiers as Properties reads them, { q, key }), on others too (the same name's boxes); a pick drops
+// the element's "Annotated automatically" line, which would no longer say what it holds
 function findWrite(fmt, id, kind, links, got, others) {
   var del = FD.replaced(kind, links), w;
   if (got.sure) {
@@ -108,6 +109,7 @@ function findWrite(fmt, id, kind, links, got, others) {
     if (!rows.length) return false;
     if (rows.length === 1) w = { is: rows[0].write.is, encodedBy: rows[0].write.encodedBy, property: rows[0].write.property };
     else w = { is: [], encodedBy: [], property: [], version: [].concat.apply([], rows.map(function (r) { return r.version || r.write.is; })) };
+    w.noteDrop = true;
   }
   var list = [Object.assign({ id: id, del: del }, w)];
   (others || []).forEach(function (o) { list.push(Object.assign({ id: o, del: [] }, w)); });

@@ -6212,6 +6212,7 @@
         })), void 0, q[0]);
       });
       if (w.note) t2 = sbJs.noteLine(t2, w.id, "Annotated automatically:", w.note);
+      else if (w.noteDrop) t2 = sbJs.noteLine(t2, w.id, "Annotated automatically:", null);
     });
     if (t2 === shared.text) return false;
     var sel2 = shared.selN.map(function(k) {
@@ -8120,6 +8121,7 @@
       else w = { is: [], encodedBy: [], property: [], version: [].concat.apply([], rows.map(function(r) {
         return r.version || r.write.is;
       })) };
+      w.noteDrop = true;
     }
     var list3 = [Object.assign({ id, del }, w)];
     (others || []).forEach(function(o) {
@@ -10882,6 +10884,7 @@
         if (w.encodedBy.length) t = cdMk.setQual(t, w.id, "bqbiol:isEncodedBy", w.encodedBy);
         if (w.property.length) t = cdMk.setQual(t, w.id, "bqbiol:hasProperty", w.property);
         if (w.note) t = cdMk.noteLine(t, w.id, "Annotated automatically:", w.note);
+        else if (w.noteDrop) t = cdMk.noteLineDrop(t, w.id, "Annotated automatically:");
       });
       return t;
     }, shared.selN.map(function(k) {

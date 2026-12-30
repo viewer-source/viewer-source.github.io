@@ -104,6 +104,11 @@ var CD = require('../renderers/converter/cd_make.js');
   t1 = await now(); L = await list();
   ok('cPLA2: one sure answer written at once, "Written · curated"', L.head === 'Written · curated' && !L.framed && has(t1, 'sa3', ['is uniprot:P47712', 'isEncodedBy hgnc:9035']), JSON.stringify(L) + ' ' + JSON.stringify(ids(t1, 'sa3')));
   ok('the sure answer carries Annotate\'s notes line', marks(t1) === 1);
+  await find('PTGS1'); L = await list();
+  if (L.open && L.rows.length) await row(L.rows[0].name);
+  t1 = await now();
+  ok('a pick by hand that replaces it drops Annotate\'s notes line (the notes match what it holds)', has(t1, 'sa3', ['is uniprot:P23219']) && !ids(t1, 'sa3').some(function (k) { return /P47712/.test(k); }) && marks(t1) === 0, JSON.stringify(L).slice(0, 300) + ' ' + JSON.stringify(ids(t1, 'sa3')) + ' marks ' + marks(t1));
+  await undo();
   await undo();
   ok('undone byte for byte', (await now()) === t0);
 
@@ -180,6 +185,15 @@ var CD = require('../renderers/converter/cd_make.js');
   s1 = await now();
   ok('SBGN-ML Sar1, two ticked: under hasVersion', /<bqbiol:hasVersion[\s>][\s\S]*?Q9NR31[\s\S]*?Q9Y6B6[\s\S]*?<\/bqbiol:hasVersion>/.test(gl(s1, 'f4')) && !/<bqbiol:is[\s>]/.test(gl(s1, 'f4')), gl(s1, 'f4').slice(0, 1200));
   await undo();
+  ok('undone byte for byte', (await now()) === s0);
+  await pick('f4'); await find('PTGS1');
+  s1 = await now(); var Lf = await list();
+  var sure1 = /Annotated automatically/.test(gl(s1, 'f4'));
+  await find('PTGS2'); L = await list();
+  if (L.open && L.rows.length) await row(L.rows[0].name);
+  s1 = await now();
+  ok('SBGN-ML: Find\'s sure answer with its notes line, then a pick by hand drops the line', sure1 && /P35354/.test(gl(s1, 'f4')) && !/P23219/.test(gl(s1, 'f4')) && !/Annotated automatically/.test(gl(s1, 'f4')), JSON.stringify(Lf).slice(0, 200) + ' ' + JSON.stringify(L).slice(0, 200) + ' ' + gl(s1, 'f4').slice(0, 1500));
+  await undo(); await undo();
   ok('undone byte for byte', (await now()) === s0);
 
   var host = new URL(base).host, other = reqs.filter(function (q) { return !/^(data|blob):/.test(q.url) && new URL(q.url).host !== host; });
