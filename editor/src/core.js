@@ -2696,8 +2696,8 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     // again a little later), still editing
     function warmSoon(key) {
       var tries = 0, idle = window.requestIdleCallback || function (f) { setTimeout(f, 300); };
-      var go = function () { if (!on) return; var f = propFmt(); if (f) annWarm(f, key); else if (++tries < 3) setTimeout(function () { idle(go, { timeout: 3000 }); }, 1500); };
-      setTimeout(function () { idle(go, { timeout: 3000 }); }, 500);
+      var go = function () { if (!on) return; var f = propFmt(); if (f) annWarm(f, key); else if (++tries < 8) setTimeout(function () { idle(go, { timeout: 500 }); }, 250); };
+      setTimeout(function () { idle(go, { timeout: 500 }); }, 100);
     }
     function resume() {   // back to a file from the computer with moves not saved
       V.current = map; on = true; V.grid.classList.add('m2-editing'); between(false); buttons(); histBack(); editLock(site && site.id);

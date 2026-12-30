@@ -78,7 +78,7 @@ var CD = require('../renderers/converter/cd_make.js');
   await edit();
   // --pieces: the open map's pieces fetched once edit mode is entered (annotate.js warm), so Annotate reads from memory
   var warm0 = 0;
-  if (PS) { for (var w = 0; w < 40 && !PS.asked.some(function (f) { return /^pieces\//.test(f); }); w++) await page.waitForTimeout(250); await settle(page, 1500); warm0 = PS.asked.length; }
+  if (PS) { var w0 = Date.now(); for (var w = 0; w < 40 && !PS.asked.some(function (f) { return /^pieces\//.test(f); }); w++) await page.waitForTimeout(100); var wt = Date.now() - w0; ok('--pieces: the map\'s pieces asked for within 1.5 s of edit mode', wt < 1500, wt + ' ms'); await settle(page, 1500); warm0 = PS.asked.length; }
   else { await page.waitForTimeout(3000); ok('no pieces on the site: entering edit mode fetches none of the tables', !reqs.some(function (q) { return /\/annotation\/[^/]+\.tsv/.test(q.url); }), JSON.stringify(reqs.filter(function (q) { return /\/annotation\//.test(q.url); }).map(function (q) { return q.url; }))); }
   var t0 = await now(), r = await menu(await empty('ca1'), 'Annotate'), t1 = await now();
   if (PS) ok('--pieces: the map\'s pieces fetched on entering edit mode, none at Annotate\'s press', warm0 > 0 && PS.asked.slice(0, warm0).some(function (f) { return /^pieces\//.test(f); }) && !PS.asked.slice(warm0).some(function (f) { return /^pieces\//.test(f); }), JSON.stringify([PS.asked.slice(0, warm0), PS.asked.slice(warm0)]));

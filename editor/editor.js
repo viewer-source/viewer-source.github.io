@@ -35483,13 +35483,13 @@
       if (!on) return;
       var f = propFmt();
       if (f) warm2(f, key);
-      else if (++tries < 3) setTimeout(function() {
-        idle2(go, { timeout: 3e3 });
-      }, 1500);
+      else if (++tries < 8) setTimeout(function() {
+        idle2(go, { timeout: 500 });
+      }, 250);
     };
     setTimeout(function() {
-      idle2(go, { timeout: 3e3 });
-    }, 500);
+      idle2(go, { timeout: 500 });
+    }, 100);
   }
   function resume() {
     V.current = map;
