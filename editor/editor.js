@@ -3528,17 +3528,47 @@
             return byProp[k] ? { value: top[k], enumerable: true, configurable: true, writable: true } : void 0;
           }
         });
-        var pending = {};
-        function more() {
+        var pending = {}, bgQ = [], bgRun = 0, presses = 0;
+        function bgNext() {
+          while (!presses && bgRun < 2 && bgQ.length) {
+            var j = bgQ.shift();
+            if (j.started) continue;
+            j.counted = true;
+            bgRun++;
+            j.kick();
+          }
+        }
+        function more(bg) {
           var keys = Object.keys(wanted).filter(function(k) {
             return !got2[k];
           });
           wanted = {};
-          return Promise.all(keys.map(function(key) {
-            if (pending[key]) return pending[key];
+          if (!bg) presses++;
+          var all = Promise.all(keys.map(function(key) {
+            if (pending[key]) {
+              if (!bg) pending[key].job.kick();
+              return pending[key];
+            }
             L.asked++;
             var a = key.split("|"), n = a[0], file = a[1] === "whole" ? T[n].file : T[n].parts[a[1]][+a[2]][1];
-            return pending[key] = fetch2(a[1] === "whole" ? file : "pieces/" + head.version + "/" + file).then(function(text2) {
+            var job = { started: false, counted: false, kick: null }, gate = new Promise(function(r) {
+              job.kick = function() {
+                if (!job.started) {
+                  job.started = true;
+                  r();
+                }
+              };
+            });
+            var end = function() {
+              delete pending[key];
+              if (job.counted) {
+                bgRun--;
+                bgNext();
+              }
+            };
+            var p = pending[key] = gate.then(function() {
+              return fetch2(a[1] === "whole" ? file : "pieces/" + head.version + "/" + file, bg ? "low" : "high");
+            }).then(function(text2) {
               if (a[1] === "whole") {
                 texts[PROP[n]] = text2;
                 whole[PROP[n]] = TB2.index(obj(n, text2))[PROP[n]];
@@ -3546,14 +3576,28 @@
               got2[key] = 1;
               L.done++;
               if (L.step) L.step(L.done, L.asked);
-            }).then(function() {
-              delete pending[key];
-            }, function(e) {
-              delete pending[key];
+            }).then(end, function(e) {
+              end();
               throw e;
             });
-          })).then(function() {
+            p.job = job;
+            if (bg) bgQ.push(job);
+            else job.kick();
+            return p;
+          }));
+          if (bg) bgNext();
+          var out = function() {
+            if (!bg) {
+              presses--;
+              bgNext();
+            }
+          };
+          return all.then(function() {
+            out();
             return keys.length;
+          }, function(e) {
+            out();
+            throw e;
           });
         }
         var texts = {}, touched = {};
@@ -3572,7 +3616,7 @@
             });
           });
         }
-        function until(fn) {
+        function until(fn, bg) {
           function round() {
             wanted = {};
             touched = {};
@@ -3590,7 +3634,7 @@
               return out;
             }
             forget2();
-            return more().then(round);
+            return more(bg).then(round);
           }
           return Promise.resolve().then(round);
         }
@@ -3623,7 +3667,7 @@
             wanted = {};
             wanted[keys[i++]] = 1;
             n++;
-            return more().then(function() {
+            return more(true).then(function() {
               return new Promise(function(r) {
                 setTimeout(r, gap);
               });
@@ -8590,8 +8634,8 @@
     return json("tables.json").then(function(head) {
       return P0.then(function(P) {
         if (!P || !P.tables || !head.pieces || P.version !== head.pieces || P.layout !== import_pieces.default.layout() || failed === P.version) return only ? null : loadWhole(at2, step2, head, opt);
-        var get = function(f) {
-          return fetch(at2 + f, opt).then(/\.gz$/.test(f) ? gunzip : text).then(null, function(x) {
+        var get = function(f, pri) {
+          return fetch(at2 + f, pri ? Object.assign({ priority: pri }, opt) : opt).then(/\.gz$/.test(f) ? gunzip : text).then(null, function(x) {
             var e = new Error(String(x && x.message || x));
             e.tables = true;
             throw e;
@@ -8629,13 +8673,13 @@
       });
     });
   }
-  function runOn(T, op, a) {
+  function runOn(T, op, a, bg) {
     if (!T.lazy) return Promise.resolve().then(function() {
       return run(op, T.ix, T.learned, a);
     });
     return T.lazy.until(function(I) {
       return run(op, I, T.learned, a);
-    }).then(null, function(x) {
+    }, bg).then(null, function(x) {
       if (!x || !x.tables || T.fell || op === "warm") throw x;
       T.fell = true;
       return load(T.at, T.step, false, T.version).then(function(r) {

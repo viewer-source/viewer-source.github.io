@@ -20,7 +20,7 @@ self.onmessage = function (e) {
   tables(m.at, m.op === 'warm' || m.op === 'prefetch').then(function (T) {
     if (m.op === 'prefetch') { (T && T.lazy ? T.lazy.every(m.args.gap) : Promise.resolve(0)).then(function (n) { self.postMessage({ id: m.id, out: n }); }, function (e) { self.postMessage({ id: m.id, err: String(e && e.message || e) }); }); return; }   // every piece, one at a time; never the whole tables
     if (m.op === 'warm' && (!T || !T.lazy)) { self.postMessage({ id: m.id, out: null }); return; }   // warm: only pieces, never the whole tables
-    runOn(T, m.op === 'warm' ? 'annotate' : m.op, m.args).then(function (out) { self.postMessage({ id: m.id, out: m.op === 'warm' ? null : out, heads: headsFor(T) }); },
+    runOn(T, m.op === 'warm' ? 'annotate' : m.op, m.args, m.op === 'warm').then(function (out) { self.postMessage({ id: m.id, out: m.op === 'warm' ? null : out, heads: headsFor(T) }); },
       function (x) { if (x && x.tables) reached(x); else self.postMessage({ id: m.id, err: String(x && x.message || x) }); });
   }, reached);
 };

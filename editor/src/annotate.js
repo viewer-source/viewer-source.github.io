@@ -41,7 +41,7 @@ function load(at, step, only, failed) {
   return json('tables.json').then(function (head) {
     return P0.then(function (P) {
       if (!P || !P.tables || !head.pieces || P.version !== head.pieces || P.layout !== PC.layout() || failed === P.version) return only ? null : loadWhole(at, step, head, opt);   // no pieces, not these tables', not cut by this code's PARTS, or the version whose piece was not reached
-      var get = function (f) { return fetch(at + f, opt).then(/\.gz$/.test(f) ? gunzip : text).then(null, function (x) { var e = new Error(String(x && x.message || x)); e.tables = true; throw e; }); };   // tables: a piece not reached
+      var get = function (f, pri) { return fetch(at + f, pri ? Object.assign({ priority: pri }, opt) : opt).then(/\.gz$/.test(f) ? gunzip : text).then(null, function (x) { var e = new Error(String(x && x.message || x)); e.tables = true; throw e; }); };   // tables: a piece not reached
       var L = PC.lazy(P, get), lt = P.tables.learned;
       L.step = step || null;
       return (lt && lt.file ? get(lt.file) : Promise.resolve('')).then(function (learned) {
@@ -70,9 +70,9 @@ function loadWhole(at, step, head, opt) {
 // and pieces.json read again past the browser's copy, once, and the run made on what they name: the new version's
 // pieces, else the whole tables. T is changed in place (the worker and the page keep it). warm never falls back: it reads
 // pieces only, and the next press does it.
-function runOn(T, op, a) {
+function runOn(T, op, a, bg) {   // bg: the warm-up's run, its pieces behind a press's (pieces.js more)
   if (!T.lazy) return Promise.resolve().then(function () { return run(op, T.ix, T.learned, a); });
-  return T.lazy.until(function (I) { return run(op, I, T.learned, a); }).then(null, function (x) {
+  return T.lazy.until(function (I) { return run(op, I, T.learned, a); }, bg).then(null, function (x) {
     if (!x || !x.tables || T.fell || op === 'warm') throw x;
     T.fell = true;
     return load(T.at, T.step, false, T.version).then(function (r) {

@@ -115,22 +115,37 @@ function lazy(head, fetch) {
     getOwnPropertyDescriptor: function (o, k) { return byProp[k] ? { value: top[k], enumerable: true, configurable: true, writable: true } : undefined; }
   });
   // every piece and table wanted and not yet in, fetched (one fetch each, also for two runs at once: pending); resolves
-  // when they are in
-  var pending = {};
-  function more() {
+  // when they are in. bg: a run in the background (the edit-mode warm-up, the idle fetch of every piece): its files two
+  // at a time, at low priority, none started while a press's run is fetching (book viewer/smart-opening-9, improvement 2:
+  // a Find pressed during the warm-up waited for all of it); a press's files at once, at high priority, and a file it
+  // needs still queued for the background started at once
+  var pending = {}, bgQ = [], bgRun = 0, presses = 0;
+  function bgNext() {
+    while (!presses && bgRun < 2 && bgQ.length) { var j = bgQ.shift(); if (j.started) continue; j.counted = true; bgRun++; j.kick(); }
+  }
+  function more(bg) {
     var keys = Object.keys(wanted).filter(function (k) { return !got[k]; });
     wanted = {};
-    return Promise.all(keys.map(function (key) {
-      if (pending[key]) return pending[key];
+    if (!bg) presses++;
+    var all = Promise.all(keys.map(function (key) {
+      if (pending[key]) { if (!bg) pending[key].job.kick(); return pending[key]; }
       L.asked++;
       var a = key.split('|'), n = a[0], file = a[1] === 'whole' ? T[n].file : T[n].parts[a[1]][+a[2]][1];
-      return (pending[key] = fetch(a[1] === 'whole' ? file : 'pieces/' + head.version + '/' + file).then(function (text) {
+      var job = { started: false, counted: false, kick: null }, gate = new Promise(function (r) { job.kick = function () { if (!job.started) { job.started = true; r(); } }; });
+      var end = function () { delete pending[key]; if (job.counted) { bgRun--; bgNext(); } };
+      var p = pending[key] = gate.then(function () { return fetch(a[1] === 'whole' ? file : 'pieces/' + head.version + '/' + file, bg ? 'low' : 'high'); }).then(function (text) {
         if (a[1] === 'whole') { texts[PROP[n]] = text; whole[PROP[n]] = TB.index(obj(n, text))[PROP[n]]; }
         else addPiece(n, a[1], +a[2], text);
         got[key] = 1; L.done++;
         if (L.step) L.step(L.done, L.asked);
-      }).then(function () { delete pending[key]; }, function (e) { delete pending[key]; throw e; }));
-    })).then(function () { return keys.length; });
+      }).then(end, function (e) { end(); throw e; });
+      p.job = job;
+      if (bg) bgQ.push(job); else job.kick();
+      return p;
+    }));
+    if (bg) bgNext();
+    var out = function () { if (!bg) { presses--; bgNext(); } };
+    return all.then(function () { out(); return keys.length; }, function (e) { out(); throw e; });
   }
   // what the engines keep on a table between runs (process.js: the reactions by chemical and each reaction's sides by
   // group on rheaReactions; find.js: the complexes by name), dropped after a run that read something missing, as it may
@@ -142,15 +157,16 @@ function lazy(head, fetch) {
     Object.keys(touched).forEach(function (k) { if (whole[k] && texts[k] != null) whole[k] = TB.index(obj(byProp[k], texts[k]))[k]; });
     Object.keys(holders).forEach(function (k) { var o = holders[k], b = o.__base; Object.keys(o).forEach(function (x) { if (b.indexOf(x) < 0) delete o[x]; }); });
   }
-  // fn(ix) run until it reads nothing missing; resolves with its answer (an error thrown only by a run that read nothing missing)
-  function until(fn) {
+  // fn(ix) run until it reads nothing missing; resolves with its answer (an error thrown only by a run that read nothing
+  // missing); bg: a run in the background (more)
+  function until(fn, bg) {
     function round() {
       wanted = {}; touched = {};
       var out, err, failed = false;
       try { out = fn(top); } catch (x) { err = x; failed = true; }
       if (!Object.keys(wanted).some(function (k) { return !got[k]; })) { if (failed) throw err; return out; }
       forget();
-      return more().then(round);
+      return more(bg).then(round);
     }
     return Promise.resolve().then(round);
   }
@@ -172,7 +188,7 @@ function lazy(head, fetch) {
       while (i < keys.length && got[keys[i]]) i++;
       if (i >= keys.length || stop && stop()) return Promise.resolve(n);
       wanted = {}; wanted[keys[i++]] = 1; n++;
-      return more().then(function () { return new Promise(function (r) { setTimeout(r, gap); }); }).then(next);
+      return more(true).then(function () { return new Promise(function (r) { setTimeout(r, gap); }); }).then(next);
     }
     return next();
   }
