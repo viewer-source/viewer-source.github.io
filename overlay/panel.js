@@ -804,8 +804,8 @@
     var ttl = el('span', 'm2-ov-title', g.name); nm.appendChild(ttl); nm.title = g.name;
     lab.appendChild(tick); lab.appendChild(nm);
     top.appendChild(lab);
+    top.appendChild(chev);   // right after the name, as a folder's chevron in the list of maps
     var c = el('span', 'm2-ov-n', n === 1 ? '1 dataset' : n + ' datasets'); c.title = on + ' of its ' + n + ' datasets ticked'; top.appendChild(c);
-    top.appendChild(chev);   // at the right, as a row's \u25B8
     dotsFor(top, function () { return groupMenu(g, ttl); }, 'overlay-group', ttl, g.name);
     box.appendChild(top);
     if (!shut) {
@@ -1034,14 +1034,15 @@
     '.m2-ov-note { margin: 4px 0; }' + '.m2-ov-parked { display: none; }' +
     '.m2-ov-say { color: #b3261e; margin: 4px 0; }' +
     '.m2-ov-set { margin: 1px -4px; padding: 5.5px 4px; border-radius: 4px; transition: background .6s; } .m2-ov-lit { background: var(--m2-soft); }' +
-    '.m2-ov-line { display: flex; align-items: flex-start; gap: 6px; } .m2-ov-line label { flex: 1; min-width: 0; display: flex; gap: 6px; cursor: pointer; } .m2-ov-line input { margin: 2px 0 0; flex: none; }' +
+    '.m2-ov-line { display: flex; align-items: flex-start; gap: 6px; } .m2-ov-line label { flex: 0 1 auto; min-width: 0; display: flex; gap: 6px; cursor: pointer; } .m2-ov-line input { margin: 2px 0 0; flex: none; }' +
     '.m2-ov-off .m2-ov-line label { opacity: .5; cursor: default; }' +
     '.m2-ov-group { margin: 4px -4px 2px; padding: 2px 4px; border-radius: var(--m2-radius); transition: background .6s; } .m2-ov-ghead input { margin: 2px 0 0; }' +   // a section: the file's name in the list's text; its chevron the sign kind (recipe.css)
     '.m2-ov-gbody { margin: 1px 0 4px 22px; }' +
     '.m2-ov-name { min-width: 0; } .m2-ov-title { display: block; overflow-wrap: anywhere; } .m2-ov-method { display: block; font-size: 11px; opacity: .6; }' +
-    '.m2-ov-n { flex: none; font-size: 11px; opacity: .72; margin-top: 1px; white-space: nowrap; }' +
+    '.m2-ov-n { flex: none; margin-left: auto; font-size: 11px; opacity: .72; margin-top: 1px; white-space: nowrap; }' +   // the count holds the row\'s right end
+    '.m2-ov-line > .m2-ov-more { margin-left: -4px; }' +   // the chevron right after the name, as a folder\'s in the list of maps (book overlays-row-dots-1, B)
     '.m2-ov-more { font-size: 12px; line-height: 1; width: 18px; height: 18px; }' +
-    '.m2-ov-line { position: relative; } .m2-ov-dots { position: absolute; right: 24px; top: 0; width: 18px; height: 18px; visibility: hidden; }' +   // the ⋯ over the count, as the list's ··· over a map's format: no width of its own
+    '.m2-ov-line { position: relative; } .m2-ov-dots { position: absolute; right: 0; top: 0; width: 18px; height: 18px; visibility: hidden; }' +   // the ⋯ over the count, as the list's ··· over a map's format: no width of its own
     '.m2-ov-line:hover > .m2-ov-dots, .m2-ov-menuopen > .m2-ov-dots, .m2-ov-dots:focus-visible { visibility: visible; } .m2-ov-line:hover > .m2-ov-n, .m2-ov-menuopen > .m2-ov-n { visibility: hidden; }' +
     '.m2-ov-renaming { box-shadow: 0 0 0 1px var(--m2-sign-edge); border-radius: var(--m2-radius-sign); padding: 0 2px; margin: 0 -2px; cursor: text; }' +   // the ⋯: the sign kind (recipe.css); a name being renamed framed in the fields\' grey
     '.m2-ov-details { margin: 3px 0 2px 20px; font-size: 12px; } .m2-ov-acts { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; } .m2-ov-acts .m2-ov-count { margin: 0; } .m2-ov-cardinfo { width: 20px; height: 20px; margin-left: auto; } .m2-ov-info { margin: 4px 0 0; padding: 4px 0 0; border-top: 1px solid rgba(0,0,0,.08); } .m2-ov-details .m2-ov-row { display: block; margin: 0 0 3px; } .m2-ov-scale, .m2-ov-names, .m2-ov-shownon { font: inherit; font-size: 11px; width: 100%; max-width: 100%; box-sizing: border-box; }' +
