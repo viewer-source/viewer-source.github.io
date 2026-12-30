@@ -98,6 +98,7 @@ function locate(page, label, role) {
     p = await click(bx, 0.5, 0.5);
     ok('a click on 2 PG opens its panel: "Simple molecule: 2 PG"', p.head === 'Simple molecule: 2 PG', JSON.stringify(p));
     ok('its panel says "No identifiers", no Annotations', p.none && !p.ann, JSON.stringify(p));
+    ok('its name under the heading, as an annotated one\'s full name', /^Simple molecule: 2 PG 2 PG /.test(p.text), JSON.stringify(p));
     await shut();
   }
   bx = await locate(page, 'hexokinase');

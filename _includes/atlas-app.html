@@ -4546,7 +4546,8 @@ page, so its styles keep the base they were made on).
     if (sel.reaction) { reaction(sel); return; }
     if (!family) {
       // the symbol also where the title is the symbol (AKT1), so the line always looks the same
-      identity(p['HGNC symbol'], p['Full name']);
+      // an item with no identifiers: its name on the same line an annotated one's full name takes (build.py)
+      identity(p['HGNC symbol'], p['Full name'] || (!IDS.some(function (n) { return p[n]; }) && !sel.reaction ? sel.label : ''));
       ptm(p);
       record(p);
       return;
