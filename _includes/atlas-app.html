@@ -463,11 +463,10 @@ page, so its styles keep the base they were made on).
        comes with the list, never an empty long panel), one Legend sign; a click on the open tab keeps it (the separator closes the panel); with
        annotations on the left (Settings) a chosen molecule opens as one more tab, its cross goes back to the tab before */
     .m2.m2-icons-on.m2-icon-row { padding-left: 0; }
-    /* the tabs from the left, 6 px apart; a panel too narrow for them all drops whole tabs from the right, one by one
-       (left-justified, dropped one by one as the panel narrows): they wrap
-       onto a second line, 10 px down so it starts below the 6 px under the row, where the row's overflow hides it */
+    /* the tabs from the left, 6 px apart; a panel too narrow for them all wraps the last tabs onto a second row (and a
+       third), from the left, 10 px under the first, the row growing and the line under it and the list below moving down */
     .m2-icon-row #m2-rail { position: static; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; width: auto; gap: 10px 6px;
-      box-sizing: border-box; height: 43px; overflow: hidden; overflow: clip; padding: 0 0 6px; margin-bottom: 8px; border-right: 0;
+      box-sizing: border-box; min-height: 43px; padding: 0 0 6px; margin-bottom: 8px; border-right: 0;
       border-bottom: var(--m2-hair) solid var(--m2-frame); }
     .m2-icon-row .m2-ri { flex: none; width: 36px; min-width: 0; height: 36px; }
     .m2-icon-row .m2-ri svg { width: 21px; height: 21px; }
@@ -547,6 +546,7 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign)):hover:not(:disabled) { background: var(--m2-soft); border-color: transparent; color: var(--m2-sign-hover); }   /* the one hover of the sign buttons, as .m2-ui-sign's */
   #m2-editwin .m2-ed-tools svg, #m2-setwin .m2-set-tools svg { width: 21px; height: 21px; stroke-width: 1.6; }
   #m2-editwin .m2-ed-tools { gap: 4px 0; justify-content: space-between; }   /* the signs on one line, the ? at its end (book viewer/interface-recipe-3) */
+  #m2-editwin .m2-ed-tools.m2-ed-wrap { justify-content: flex-start; column-gap: 2.3px; }   /* signs too many for one line (m2-ed-wrap, set by edToolsWrap): every line from the left, 2.3 px apart, so the ? never jumps to the right edge */
   #m2-editwin .m2-ed-gsize { order: 99; flex: 0 0 100%; display: grid; grid-template-columns: var(--m2-label-col) minmax(0, 1fr); align-items: center; gap: 0; margin: 2px 0 0; font-size: 12px; color: var(--m2-ed-name); white-space: nowrap; }   /* Grid size under the tools as a row: its name in the label column, its drop-down in the column of Style and Colours */
   #m2-editwin .m2-ed-gsize label { margin: 0; }
   #m2-editwin #m2-ed-gsize { width: 100%; min-width: 0; max-width: none; margin: 0; }
@@ -3779,7 +3779,7 @@ page, so its styles keep the base they were made on).
     try { if (v) localStorage.setItem(railKey, '1'); else localStorage.removeItem(railKey); } catch (e) {}
   }
   // in full screen with tools the icon row keeps every tab, the exit sign included: a panel at its usual width
-  // or wider grows, while full screen lasts, to the row's whole width (a panel narrowed by hand drops tabs as before)
+  // or wider grows, while full screen lasts, to the row's whole width (a panel narrowed by hand wraps them onto a second row)
   function fullRowW() {
     var r = document.getElementById('m2-rail');
     if (!r || listW < LIST_W || !rowOn() || getComputedStyle(r).flexDirection !== 'row' || (document.fullscreenElement || document.webkitFullscreenElement) !== document.documentElement) return 0;
@@ -3793,7 +3793,7 @@ page, so its styles keep the base they were made on).
     w = Math.max(0, Math.min(600, Math.round(w)));
     // with the icon column the list is never a narrow strip: under 160 px it closes (two narrow
     // strips look poor), as the panel's 160 px
-    // With the icon row the panel narrows on down to one tab, the tabs dropping one by one, and closes under 90 px, where the first tab would be cut
+    // With the icon row the panel narrows on down to one tab, the tabs wrapping onto more rows, and closes under 90 px, where the first tab would be cut
     var minW = setting('icons') ? (rowOn() ? 90 : 160) : 60;
     if (w >= minW && railShut) setRailShut(false);
     var shut = w < minW;
@@ -4064,7 +4064,23 @@ page, so its styles keep the base they were made on).
     new ResizeObserver(listHeight).observe(document.getElementById('m2-epanel'));   // the Edit panel on the right, opened or shut
     sideWins().forEach(function (w) { new ResizeObserver(listHeight).observe(w); });   // a window taking the list's place, opened or moved
     new ResizeObserver(listHeight).observe(document.getElementById('m2-downloads'));
+    if (document.getElementById('m2-rail')) new ResizeObserver(listHeight).observe(document.getElementById('m2-rail'));   // the icon row wrapping onto a second row
   }
+  // the Edit window's tool row: on one line its signs spread, the ? at the end; when their widths alone pass the row's,
+  // the row goes left-aligned (m2-ed-wrap), so a sign wrapped stays at the left, whatever the count wrapped. Measured
+  // on the signs' own widths, so the class does not change the answer.
+  (function () {
+    var row = document.querySelector('#m2-editwin .m2-ed-tools');
+    if (!row) return;
+    function edToolsWrap() {
+      var w = row.clientWidth; if (!w) return;
+      var need = 0;
+      [].forEach.call(row.children, function (c) { if (c.tagName === 'BUTTON' && getComputedStyle(c).display !== 'none') need += c.offsetWidth; });
+      row.classList.toggle('m2-ed-wrap', need > w + 0.5);
+    }
+    edToolsWrap();
+    if (window.ResizeObserver) new ResizeObserver(edToolsWrap).observe(row);
+  })();
   if (window.MutationObserver) {
     // the list drawn again or a group opened or closed: the phone list's height follows its rows
     new MutationObserver(function () { if (!sideBySide.matches) listHeight(); }).observe(listBox, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
