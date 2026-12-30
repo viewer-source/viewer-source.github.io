@@ -36,3 +36,10 @@ L-leucine
 mevalonate
 sterol
 UDP-D-glucose
+PKA
+PRKAC
+PRKACA
+PRKACB
+PRKACG
+cPLA2
+KAT5

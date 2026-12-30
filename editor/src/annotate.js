@@ -13,6 +13,7 @@
 import { V } from './state.js';
 import TB from '../../renderers/annotation/tables.js';
 import L2 from '../../renderers/annotation/layer2.js';
+import FD from '../../renderers/annotation/find.js';
 
 var ix, learnedText, loading;   // the index once built (the learned table kept as text, joined by each map's pairs); the read under way
 function base() { return String((V && V.renderers) || '/renderers/').replace(/renderers\/?$/, 'annotation/'); }
@@ -62,8 +63,43 @@ function annotate(fmt, ids, warn) {
     return list.length ? fmt.ids.writeAll(list) : false;
   }, function () { if (warn) warn('Annotate needs its name tables; not reached.'); return false; });
 }
+// Find in Properties (renderers/annotation/find.js): what the name gives one element, the whole map read for the
+// reaction check and the learned names joined by the map's own pairs (the element's own left out). Resolves to
+// { res, item } or null; warn as annotate's
+function findFor(fmt, id, text, warn) {
+  if (!fmt || !fmt.ids || !fmt.ids.items) return Promise.resolve(null);
+  return tables().then(function (I) {
+    var items = fmt.ids.items(null) || [], item = items.filter(function (it) { return (it.nodes || [it.id]).indexOf(id) >= 0; })[0];
+    if (!item) return null;
+    var pairs = [];
+    items.forEach(function (it) { if (it === item) return; var k = it.label && L2.identity(it.kind, it.keys, I); if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: '' }); });
+    var J = Object.assign({}, I, { learned: TB.index({ learned: learnedText || '' }, pairs).learned });
+    var res = FD.find(item, text, J, { items: items, procs: fmt.ids.procs ? fmt.ids.procs() : [] });
+    var same = [];   // the format's other boxes of the same name and kind with no identifiers (fmt.ids.twins: SBGN-ML)
+    if (fmt.ids.twins && item.label) items.forEach(function (it) { if (it !== item && it.kind === item.kind && !(it.keys || []).length && it.label && it.label.replace(/\s+/g, ' ').trim().toLowerCase() === item.label.replace(/\s+/g, ' ').trim().toLowerCase()) same.push(it.id); });
+    return { res: res, item: item, same: same };
+  }, function () { if (warn) warn('Find needs its name tables; not reached.'); return null; });
+}
+// what Find writes, one undo step: the sure answer with Annotate's notes line; a row picked (or a family's rows ticked:
+// one as that protein, two or more each under hasVersion) with no mark, replacing what the element held of its kind
+// (links: its identifiers as Properties reads them, { q, key }), on others too (the same name's boxes)
+function findWrite(fmt, id, kind, links, got, others) {
+  var del = FD.replaced(kind, links), w;
+  if (got.sure) {
+    var all = got.sure.is.concat(got.sure.encodedBy, got.sure.property);
+    w = { is: got.sure.is, encodedBy: got.sure.encodedBy, property: got.sure.property, note: all.join(' ') + ' (' + today() + ')' };
+  } else {
+    var rows = got.rows || [];
+    if (!rows.length) return false;
+    if (rows.length === 1) w = { is: rows[0].write.is, encodedBy: rows[0].write.encodedBy, property: rows[0].write.property };
+    else w = { is: [], encodedBy: [], property: [], version: [].concat.apply([], rows.map(function (r) { return r.version || r.write.is; })) };
+  }
+  var list = [Object.assign({ id: id, del: del }, w)];
+  (others || []).forEach(function (o) { list.push(Object.assign({ id: o, del: [] }, w)); });
+  return fmt.ids.writeAll(list);
+}
 // the menu's item for a map whose format writes identifiers (not GraphML)
 function annotateItem(fmt, ids, warn) {
   return fmt && fmt.ids && fmt.ids.items ? ['Annotate', function () { annotate(fmt, ids, warn); }] : null;
 }
-export { annotate, annotateItem, plan };
+export { annotate, annotateItem, plan, findFor, findWrite };

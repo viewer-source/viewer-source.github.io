@@ -7,7 +7,7 @@ import { sbJs } from './engines.js';
 import { CD_DEF_KEY, CD_GATE, PF_CD, cdClick, cdDeleteItem, cdFill, cdGateMarks, cdGhost, cdInfo, cdItems, cdKind, cdMake, cdNameDown, cdOverMarks, cdPal } from './cdcreate.js';
 import { origAll, origKeep, origGh, origPut } from './own.js';
 import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table
-import { annotateItem } from './annotate.js';
+import { annotateItem, findFor, findWrite } from './annotate.js';
 
     // ---------- making new things: the palette (editor/src/create.js) ----------
     // The full editor: entities taken from a palette in the Edit window, as in yEd and Newt. A click on
@@ -3062,8 +3062,8 @@ import { annotateItem } from './annotate.js';
     var inW, inH, field, pNow;
     function __run44() {   // run at start, in order (__start)
     props.innerHTML = '<p>Properties</p>' + table(ROWS, ' m2-ed-pnode') + table(EROWS, ' m2-ed-pedge') + table(RROWS, ' m2-ed-prx') + table(IROWS, ' m2-ed-picon') + table(AROWS, ' m2-ed-pboth') + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table>' +
-      '<table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr>' +
-      '</tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table>' +   // the row to add under the heading, over the list it adds to
+      '<table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ui-text m2-ed-pgo">Add</button><button type="button" class="m2-ui-text m2-ed-pfind" hidden>Find</button></span></td></tr>' +
+      '<tr class="m2-ed-pfrow" hidden><td colspan="2"><div class="m2-ed-pfl" aria-live="polite"></div></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table>' +   // the row to add under the heading, over the list it adds to
       '<button type="button" class="m2-ui-text m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button>' +
       '<button type="button" class="m2-ui-text m2-ed-pidef" title="The size a new one has on this map">Back to default</button>' +
       '<button type="button" class="m2-ui-text m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size, antenna and border width">Apply to all of this kind</button>' +
@@ -3332,7 +3332,7 @@ import { annotateItem } from './annotate.js';
     // uniprot:Q15831, hgnc:11389, chebi:CHEBI:15346, go:GO:0016573, mesh:D012345)
     var prefs, prefsKey, prefsRid, prefsFor, prefsNew, REF_DB, ID_DBS, ANN_DB, prefsOpen;   // prefsNew: [the item, the keys just added], shaded a moment where they landed   // prefsOpen: the whole list shown, not its first row and +N (kept from item to item until the page reloads)
     function __run62() {   // run at start, in order (__start)
-    prefs = props.querySelector('.m2-ed-prefs'); prefsKey = null; prefsRid = null; prefsFor = null; prefsOpen = false; prefsNew = null;
+    prefs = props.querySelector('.m2-ed-prefs'); prefsKey = null; prefsRid = null; prefsFor = null; prefsOpen = false; prefsNew = null; findState = null; findSeq = 0;
     REF_DB = { pubmed: 'PubMed', doi: 'DOI', uniprot: 'UniProt', hgnc: 'HGNC', 'hgnc.symbol': 'HGNC symbol', chebi: 'ChEBI', go: 'GO', mesh: 'MeSH', ncbigene: 'NCBI Gene', 'entrez.gene': 'NCBI Gene', ensembl: 'Ensembl', refseq: 'RefSeq', 'pubchem.compound': 'PubChem', hmdb: 'HMDB', kegg: 'KEGG', 'kegg.compound': 'KEGG', reactome: 'Reactome', ec: 'EC', 'ec-code': 'EC', taxonomy: 'Taxonomy' };
     ID_DBS = { protein: ['hgnc.symbol', 'uniprot'], gene: ['hgnc.symbol'], molecule: ['chebi'], phenotype: ['go', 'mesh'], compartment: ['go', 'mesh'] };
     // each database: its key's id as checked (identifiers.org's patterns), what a plain value of it looks like, the form
@@ -3349,9 +3349,9 @@ import { annotateItem } from './annotate.js';
     };
     var pin = prefs.querySelector('.m2-ed-pin');
     var enterAt = 0, pressAt = 0;
-    ['.m2-ed-prefh', '.m2-ed-prefl', '.m2-ed-pfold'].forEach(function (q) { prefs.querySelector(q).addEventListener('pointerdown', function () { pressAt = Date.now(); }, true); });   // the + and the crosses
+    ['.m2-ed-prefh', '.m2-ed-prefl', '.m2-ed-pfold', '.m2-ed-pfind', '.m2-ed-pfrow'].forEach(function (q) { prefs.querySelector(q).addEventListener('pointerdown', function () { pressAt = Date.now(); }, true); });   // the + and the crosses; Find and its list (the box's text is a name, not added)
     pin.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { pin.value = ''; refsClose(); }   // the row closed, nothing added (the panel's keys then blur it)
+      if (e.key === 'Escape') { if (findOn()) { findClose(); return; } pin.value = ''; refsClose(); }   // the row closed, nothing added (the panel's keys then blur it); a Find list open closed first
       else if (e.key === 'Enter' && !e.isComposing) { enterAt = Date.now(); e.preventDefault(); e.stopPropagation(); var R = annNow(); if (R && R.at === prefsFor) refsAdd(); }   // the panel's own Enter (leave the field) not run: the box keeps the cursor while something is left in it   // also when the box is as it was (a database chosen after a refusal)
     });
     pin.addEventListener('paste', function (e) {   // lines pasted kept apart (a text field would join them)
@@ -3374,6 +3374,9 @@ import { annotateItem } from './annotate.js';
     pdb.addEventListener('focus', function () { var R = annNow(); prefsFor = R ? R.at : null; });
     pdb.addEventListener('change', function () { pin.focus(); });   // back to the box: Enter adds what it holds as the database chosen
     prefs.querySelector('.m2-ed-pgo').addEventListener('click', refsAdd);
+    prefs.querySelector('.m2-ed-pfind').addEventListener('click', findRun);
+    prefs.querySelector('.m2-ed-pfl').addEventListener('click', findClick);
+    prefs.querySelector('.m2-ed-pfl').addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); findClose(); } else if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('m2-ed-pfr') && !e.target.querySelector('input')) { e.preventDefault(); findClick(e); } });
     prefs.addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('.m2-ed-pplus')) { refsOpen(); return; }
       if (e.target.closest && e.target.closest('.m2-ed-pmore')) { prefsOpen = !prefsOpen; prefsKey = null; refsShow(); return; }
@@ -3390,6 +3393,78 @@ import { annotateItem } from './annotate.js';
       var has = R.items.filter(function (x) { return x.own; }).map(function (x) { return x.db; });
       pdb.value = (R.kind && R.dbs.filter(function (d) { return has.indexOf(d) < 0; })[0]) || R.dbs[0];
       row.hidden = false; prefsFor = R.at; pin.focus();
+    }
+    // ---------- Find (renderers/annotation/find.js, annotate.js findFor and findWrite) ----------
+    // Find beside Add, for identifiers: the box's text (empty: the element's label) looked up in the site's name
+    // tables. One sure answer is written at once as Annotate writes it, a line under the box saying so; several are a
+    // list in a light grey frame, a row's click writes it; a family's members are tick boxes, Write ticked writes them;
+    // nothing: the start of the text searched. Each write one undo step; the tick also the n other (the format's twins: the
+    // same name and kind with no identifiers) ticked by default. findState: { at, res, same } of the list shown
+    var findState, findSeq;   // set with prefs in its __run
+    function findOn() { return !!findState; }
+    function findClose() { findState = null; var r = prefs.querySelector('.m2-ed-pfrow'); r.hidden = true; prefs.querySelector('.m2-ed-pfl').innerHTML = ''; }
+    function findSay(at, words) {   // one line under the box (case 1), no frame
+      findState = { at: at, said: true };
+      var r = prefs.querySelector('.m2-ed-pfrow'), L = prefs.querySelector('.m2-ed-pfl');
+      L.className = 'm2-ed-pfl m2-ed-pfsaid'; L.innerHTML = '<div class="m2-ui-note m2-ed-pfh">' + escHtml(words) + '</div>'; r.hidden = false;
+    }
+    function findRun() {
+      var R = annNow(), pf = propFmt();
+      if (!R || !R.kind || !pf || !pf.ids) return;
+      var text = prefs.querySelector('.m2-ed-pin').value.trim(), at = R.at, seq = ++findSeq;
+      findFor(pf.ids.items ? pf : null, R.id, text, warn).then(function (F) {
+        var R2 = annNow();
+        if (seq !== findSeq || !R2 || R2.at !== at) return;   // another item or another Find since
+        if (!F) { findSay(at, 'No match'); return; }
+        if (F.res.mode === 'sure') {
+          if (findWrite(pf, R.id, R.kind, R2.items, { sure: F.res.write }, [])) { prefsOpen = true; prefsKey = null; refsShow(); }
+          prefs.querySelector('.m2-ed-pin').value = '';
+          findSay(at, F.res.head);
+          return;
+        }
+        findState = { at: at, res: F.res, same: F.same || [] };
+        findDraw();
+      });
+    }
+    function findDraw() {
+      var S = findState, res = S.res, L = prefs.querySelector('.m2-ed-pfl'), fam = res.mode === 'family', esc = escHtml, ea = escAttr;
+      L.className = 'm2-ed-pfl';
+      var h = '<div class="m2-ui-note m2-ed-pfh">' + esc(res.head) + '</div>';
+      h += res.rows.map(function (r, i) {
+        var link = '<a class="m2-ed-pfa" href="' + ea(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.db + ' ' + r.val) + '</a>';
+        var body = '<span class="m2-ed-pfn">' + esc(r.name) + '</span>' + link + '<span class="m2-ui-note m2-ed-pfw">' + esc(r.note + (r.current ? ' · current' : '')) + '</span>';
+        return fam ? '<label class="m2-ed-pfr' + (r.current ? ' m2-ed-pfcur' : '') + '" data-i="' + i + '"><input type="checkbox"' + (r.current ? ' checked' : '') + ' data-i="' + i + '"><span class="m2-ed-pfb">' + body + '</span></label>'
+          : '<div class="m2-ed-pfr' + (r.current ? ' m2-ed-pfcur' : '') + '" data-i="' + i + '" role="button" tabindex="0" title="Write ' + ea(r.name) + '"><span class="m2-ed-pfb">' + body + '</span></div>';
+      }).join('');
+      var R = annNow(), lab = R ? findName(R.id) : '';
+      if (S.same.length && res.rows.length) h += '<label class="m2-ed-pfalso"><input type="checkbox" checked class="m2-ed-pfboth"><span class="m2-ui-note">also the ' + S.same.length + ' other ' + esc(lab) + '</span></label>';
+      h += '<div class="m2-ed-pffoot">' + (fam && res.rows.length ? '<button type="button" class="m2-ui-text m2-ed-pfgo">Write ticked</button>' : '') + '<button type="button" class="m2-ui-text m2-ed-pfx">Close</button></div>';
+      L.innerHTML = h;
+      prefs.querySelector('.m2-ed-pfrow').hidden = false;
+    }
+    function findName(id) { var i = nodes2.findIndex(function (n) { return n.id === id; }); return i >= 0 ? String(nameNow(i) || '').replace(/\s+/g, ' ').trim() : ''; }
+    function findClick(e) {
+      var S = findState, t = e.target;
+      if (!S || !S.res) return;
+      if (t.closest('.m2-ed-pfa')) return;   // the identifier's page, opened by the link alone
+      if (t.closest('.m2-ed-pfx')) { findClose(); return; }
+      var R = annNow(), pf = propFmt();
+      if (!R || R.at !== S.at || !pf || !pf.ids) { findClose(); return; }
+      var both = prefs.querySelector('.m2-ed-pfboth'), others = both && both.checked ? S.same : [], rows;
+      if (t.closest('.m2-ed-pfgo')) {
+        rows = Array.prototype.filter.call(prefs.querySelectorAll('.m2-ed-pfl input[type="checkbox"][data-i]'), function (c) { return c.checked; }).map(function (c) { return S.res.rows[+c.dataset.i]; });
+        if (!rows.length) return;
+      } else {
+        var row = t.closest('.m2-ed-pfr');
+        if (!row || S.res.mode === 'family') return;   // a family's row: its tick box only
+        var r = S.res.rows[+row.dataset.i];
+        if (r.current && !others.length) { findClose(); return; }   // the entry it holds: nothing to write
+        rows = [r];
+      }
+      var done = findWrite(pf, R.id, R.kind, R.items, { rows: rows }, others);
+      findClose();
+      prefs.querySelector('.m2-ed-pin').value = '';
+      if (done) { prefsOpen = true; prefsKey = null; refsShow(); }
     }
     function refsClose() { var row = prefs.querySelector('.m2-ed-padd'); if (row.contains(document.activeElement)) V.view.focus({ preventScroll: true }); row.hidden = true; }   // the map's keys back, none left in a hidden field
     // the selection's references or identifiers, with what the box takes for it (dbs, in the order a plain value is read)
@@ -3480,14 +3555,15 @@ import { annotateItem } from './annotate.js';
     function refsShow() {
       var R = !props.hidden && !shared.svSel && propNodes().length <= 1 && props.querySelector('.m2-ed-pboth').hidden ? annNow() : null;   // an icon's rows: none
       prefs.hidden = !R;
-      if (!R) { prefsKey = null; return; }
+      if (!R) { prefsKey = null; if (findState) findClose(); return; }
       var pin = prefs.querySelector('.m2-ed-pin');
-      if (R.at !== prefsRid) {   // another item: the box starts empty, saying what it takes
-        pin.value = ''; prefsRid = R.at; refsClose();
+      if (R.at !== prefsRid) {   // another item: the box starts empty, saying what it takes; a Find list closed
+        pin.value = ''; prefsRid = R.at; refsClose(); findClose();
+        prefs.querySelector('.m2-ed-pfind').hidden = !R.kind;   // Find: identifiers only (a name looked up), never references
         var pdb = prefs.querySelector('.m2-ed-pdb');   // the item's databases, the first chosen (notes/annotation-editing.md, The database list)
         pdb.innerHTML = R.dbs.map(function (d) { return '<option value="' + d + '">' + escHtml(REF_DB[d]) + '</option>'; }).join('');
         pdb.value = R.dbs[0]; pdb.disabled = R.dbs.length < 2;
-        pin.placeholder = 'IDs or links'; pin.setAttribute('aria-label', 'IDs or links to add');
+        pin.placeholder = R.kind ? 'ID or name' : 'IDs or links'; pin.setAttribute('aria-label', R.kind ? 'IDs or links to add, or a name to find' : 'IDs or links to add');
       }
       var key = prefsOpen + '\u0000' + R.at + '\u0000' + R.title + '\u0000' + R.items.map(function (x) { return x.key + '\u0001' + x.q + (x.own ? '' : '!'); }).join('\u0000');
       if (key === prefsKey) return;

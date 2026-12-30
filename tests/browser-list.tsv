@@ -11,6 +11,7 @@ af-view-turn.js	7	-
 ahead-kept.js	8	-	{data} --data={data}
 ahead-worker.js	9	-	
 ann-name.js	10	-	
+annotate-find.js	6	-	{base}
 annotate.js	6	-	{base}
 antenna-binding.js	1	-	--data={data}
 antenna-circle.js	2	-	--data={data}

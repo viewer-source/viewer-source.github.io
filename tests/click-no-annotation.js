@@ -6,6 +6,7 @@
 //   node tests/click-no-annotation.js [base] [--local]
 //   --local: the working tree's atlas-app.html (its changes since origin/main, or REV) routed in; the click data stays
 //            the site's, so only the panel's part is tried, unless
+//   SHOTS=<dir>: a picture of the page after each click, into <dir>
 //   --data=<dir>: <dir>/<name>.json served for the site's atlas-data/<name>.json (a local build's click data)
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');
@@ -80,10 +81,12 @@ function locate(page, label, role) {
     await settle(page, 1500);
   };
   // a click at a place of the picture (fx, fy: the share of the box across and down); the panel then
+  var shots = 0;
   var click = async function (bx, fx, fy) {
     var r = await page.locator('#m2-img').boundingBox(), s = r.width / bx.W;
     await page.mouse.click(r.x + (bx.x + bx.w * fx) * s, r.y + (bx.y + bx.h * fy) * s);
     await settle(page, 400);
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'click-' + (++shots) + '.png') });
     return panel();
   };
   var shut = async function () { await page.keyboard.press('Escape'); await settle(page, 200); };
@@ -123,6 +126,9 @@ function locate(page, label, role) {
   if (bx) {
     p = await click(bx, 0.5, 1);   // on its outline, at its foot
     ok('GraphML: a click on the outline of CYTOSOL opens "Compartment: CYTOSOL" with "No identifiers"', p.head === 'Compartment: CYTOSOL' && p.none, JSON.stringify(p));
+    var pinY = await page.evaluate(function () { var r = document.getElementById('m2-pin').getBoundingClientRect(); return r.bottom; });
+    var r0 = await page.locator('#m2-img').boundingBox(), top = r0.y + bx.y * r0.width / bx.W;
+    ok('its pin on its top outline, not in its middle', Math.abs(pinY - top) < 12, 'pin foot ' + pinY + ', top ' + top);
     await shut();
     p = await click(bx, 0.03, 0.5);   // inside it, near its left side, no element there
     ok('inside the compartment, away from its outline: no compartment panel', !/^Compartment/.test(p.head), JSON.stringify(p));

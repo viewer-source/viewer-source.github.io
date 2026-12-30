@@ -4,8 +4,8 @@
  "tables": {
   "hgnc": {
    "file": "hgnc.tsv",
-   "rows": 227,
-   "bytes": 15497,
+   "rows": 231,
+   "bytes": 15782,
    "source": "HGNC",
    "date": "2026-12-18",
    "url": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
@@ -90,6 +90,15 @@
    "date": "2026-12-27",
    "licence": "CC0 1.0",
    "credit": "side metabolites, by ChEBI number"
+  },
+  "learned": {
+   "file": "learned.tsv",
+   "rows": 2,
+   "bytes": 222,
+   "source": "Annotate",
+   "date": "2026-12-27",
+   "licence": "CC BY 4.0",
+   "credit": "the public maps of the site, their curators' identifiers"
   }
  }
 }

@@ -2531,7 +2531,489 @@
         });
         return out;
       }
-      module.exports = { plan2, planAll, OFF: OFF2, identity, family, previousOne, chemCands, geneCands };
+      module.exports = {
+        plan2,
+        planAll,
+        OFF: OFF2,
+        identity,
+        family,
+        previousOne,
+        chemCands,
+        geneCands,
+        sameFamily,
+        accsOf,
+        chemsOf,
+        rheaGroups,
+        groupKey,
+        groupOf,
+        side,
+        FAMILY
+      };
+    }
+  });
+
+  // renderers/annotation/find.js
+  var require_find = __commonJS({
+    "renderers/annotation/find.js"(exports, module) {
+      "use strict";
+      var M = require_match();
+      var L22 = require_layer2();
+      var MAX2 = 20;
+      var FORMS = 5;
+      var LINK = {
+        uniprot: "https://www.uniprot.org/uniprotkb/",
+        hgnc: "https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/HGNC:",
+        chebi: "https://www.ebi.ac.uk/chebi/searchId.do?chebiId=CHEBI:",
+        go: "https://www.ebi.ac.uk/QuickGO/term/GO:",
+        complexportal: "https://www.ebi.ac.uk/complexportal/complex/"
+      };
+      var REASON = { exact: "exact name", complex1: "members", complex: "members", learned: "curated", previous: "previous symbol", charged: "exact name", reaction: "reaction" };
+      var RANK = { curated: 1, exact: 2, previous: 3, alias: 4, form: 5 };
+      function mapWord(m) {
+        return String(m || "").replace(/-(celldesigner|sbgn|graphml|sbml)\b.*$/, "").replace(/[-_]+/g, " ").trim();
+      }
+      function curated(maps) {
+        var w = (maps || []).map(mapWord).filter(Boolean);
+        return w.length ? "curated: " + w[0] + (w.length > 1 ? " +" + (w.length - 1) : "") : "curated";
+      }
+      function geneRow(kind, r, note4, rank) {
+        var one = r.uniprot.length === 1;
+        return {
+          name: r.symbol,
+          db: kind === "protein" && one ? "UniProt" : "HGNC",
+          val: kind === "protein" && one ? r.uniprot[0] : r.id,
+          url: kind === "protein" && one ? LINK.uniprot + r.uniprot[0] : LINK.hgnc + r.id,
+          note: note4,
+          rank,
+          gene: r,
+          write: M.rowKeys(kind, r),
+          version: ["hgnc.symbol:" + r.symbol, "hgnc:" + r.id].concat(kind === "protein" && one ? ["uniprot:" + r.uniprot[0]] : [])
+        };
+      }
+      function chemRow(ix2, n, note4, rank) {
+        var e = ix2.chebi && ix2.chebi.id[n];
+        return { name: e ? e.name : "CHEBI:" + n, db: "ChEBI", val: n, url: LINK.chebi + n, note: note4, rank, chem: L22.groupKey(n, ix2), write: { is: ["chebi:CHEBI:" + n], encodedBy: [], property: [] } };
+      }
+      function goRow(e, note4, rank) {
+        return { name: e.name, db: "GO", val: e.id, url: LINK.go + e.id, note: note4, rank, go: e.id, write: { is: ["go:GO:" + e.id], encodedBy: [], property: [] } };
+      }
+      function cpxRow(e, note4, rank) {
+        return { name: e.name, db: "Complex Portal", val: e.id, url: LINK.complexportal + e.id, note: note4, rank, cpx: e.id, write: { is: ["complexportal:" + e.id], encodedBy: [], property: [] } };
+      }
+      function learnedRows(kind, label, ix2) {
+        var L = ix2.learned && ix2.learned.by[kind], out = [], fam = false;
+        if (!L) return { rows: out, family: false };
+        var seen2 = {};
+        M.variants(label).forEach(function(v) {
+          (L[v.toLowerCase()] || []).forEach(function(r) {
+            var k = r.keys.join(" ");
+            if (k === L22.FAMILY) {
+              fam = true;
+              return;
+            }
+            if (seen2[k]) {
+              r.maps.forEach(function(m) {
+                if (seen2[k].maps.indexOf(m) < 0) seen2[k].maps.push(m);
+              });
+              return;
+            }
+            seen2[k] = { keys: r.keys, maps: r.maps.slice() };
+            out.push(seen2[k]);
+          });
+        });
+        return { rows: out, family: fam };
+      }
+      function hgncOf(keys, H2) {
+        var rows = [];
+        (keys || []).forEach(function(k) {
+          var c = k.indexOf(":"), db2 = k.slice(0, c), v = k.slice(c + 1), r = [];
+          if (!H2) return;
+          if (db2 === "hgnc") r = H2.id[v.replace(/^HGNC:/i, "")] ? [H2.id[v.replace(/^HGNC:/i, "")]] : [];
+          else if (db2 === "hgnc.symbol") r = H2.symbol[v.toLowerCase()] || [];
+          else if (db2 === "uniprot") r = H2.acc[v.replace(/-\d+$/, "")] || [];
+          r.forEach(function(x) {
+            if (rows.indexOf(x) < 0) rows.push(x);
+          });
+        });
+        return rows;
+      }
+      function members(kind, label, H2) {
+        var u = M.shown(label).split(" (for ")[0].trim().toUpperCase(), out = [], re = /^[A-Z]{1,2}\d?$/;
+        if (!H2 || u.length < 2) return out;
+        if (!H2.sorted) H2.sorted = Object.keys(H2.symbol).map(function(s) {
+          return s.toUpperCase();
+        }).sort();
+        var S = H2.sorted, lo = lower(S, u);
+        for (var i = lo; i < S.length && S[i].indexOf(u) === 0; i++) {
+          var rest = S[i].slice(u.length);
+          if (!re.test(rest) || /\d$/.test(u) && /^\d/.test(rest)) continue;
+          (H2.symbol[S[i].toLowerCase()] || []).forEach(function(r) {
+            if ((kind !== "protein" || r.uniprot.length) && out.indexOf(r) < 0) out.push(r);
+          });
+        }
+        return out;
+      }
+      function lower(S, u) {
+        var lo = 0, hi = S.length;
+        while (lo < hi) {
+          var mid = lo + hi >> 1;
+          if (S[mid] < u) lo = mid + 1;
+          else hi = mid;
+        }
+        return lo;
+      }
+      function context(ctx2, ix2, selfId) {
+        var items2 = ctx2 && ctx2.items || [], keys = {}, label = {}, node = {};
+        var plan2 = items2.length ? L22.planAll(items2, ctx2 && ctx2.procs || [], ix2) : {};
+        items2.forEach(function(it) {
+          var w = plan2[it.id];
+          keys[it.id] = (it.keys || []).concat(w ? w.is.concat(w.encodedBy) : []);
+          label[it.id] = M.shown(it.label);
+          (it.nodes || [it.id]).forEach(function(n) {
+            node[n] = it.id;
+          });
+        });
+        var P = (ctx2 && ctx2.procs || []).map(function(p) {
+          var f = function(L) {
+            var o = [];
+            (L || []).forEach(function(n) {
+              var i = node[n];
+              if (i != null && o.indexOf(i) < 0) o.push(i);
+            });
+            return o;
+          };
+          return { ins: f(p.ins), outs: f(p.outs), cats: f(p.cats) };
+        });
+        return { keys, label, procs: P, self: selfId, plan: plan2, memo: {} };
+      }
+      function chemSupport(group, C, ix2) {
+        var said = [];
+        if (L22.side(group, ix2)) return "";
+        C.procs.forEach(function(p) {
+          var role = p.outs.indexOf(C.self) >= 0 ? "made by " : p.ins.indexOf(C.self) >= 0 ? "used by " : null;
+          if (!role) return;
+          p.cats.forEach(function(i) {
+            if (L22.accsOf(C.keys[i], ix2).some(function(a) {
+              return L22.rheaGroups(a, ix2, C.memo)[group];
+            })) {
+              var w = role + (C.label[i] || "its catalyst");
+              if (said.indexOf(w) < 0) said.push(w);
+            }
+          });
+        });
+        return said.slice(0, 2).join(", ");
+      }
+      function geneSupport(r, C, ix2) {
+        var said = [], groups = {};
+        r.uniprot.forEach(function(u) {
+          Object.assign(groups, L22.rheaGroups(u, ix2, C.memo));
+        });
+        C.procs.forEach(function(p) {
+          if (p.cats.indexOf(C.self) < 0) return;
+          [["uses ", p.ins], ["makes ", p.outs]].forEach(function(side) {
+            side[1].forEach(function(i) {
+              if (L22.chemsOf(C.keys[i], ix2).some(function(g) {
+                return groups[g];
+              })) {
+                var w = side[0] + (C.label[i] || "its chemical");
+                if (said.indexOf(w) < 0) said.push(w);
+              }
+            });
+          });
+        });
+        return said.slice(0, 2).join(", ");
+      }
+      function geneCands(kind, text, ix2, C) {
+        var H2 = ix2.hgnc, rows = [], by = {};
+        function put2(r, note4, rank) {
+          if (kind === "protein" && !r.uniprot.length && rank !== RANK.exact) return;
+          if (by[r.id]) {
+            if (rank < by[r.id].rank) {
+              by[r.id].note = note4;
+              by[r.id].rank = rank;
+            }
+            return;
+          }
+          rows.push(by[r.id] = geneRow(kind, r, note4, rank));
+        }
+        learnedRows(kind, text, ix2).rows.forEach(function(l) {
+          var g = hgncOf(l.keys, H2);
+          if (g.length === 1) put2(g[0], curated(l.maps), RANK.curated);
+        });
+        if (H2) {
+          M.look(H2.symbol, text).forEach(function(r) {
+            put2(r, "exact name", RANK.exact);
+          });
+          M.look(H2.previous, text).forEach(function(r) {
+            put2(r, "previous symbol", RANK.previous);
+          });
+          M.look(H2.alias, text).forEach(function(r) {
+            put2(r, "alias", RANK.alias);
+          });
+        }
+        rows.forEach(function(x) {
+          var s = geneSupport(x.gene, C, ix2);
+          if (s) {
+            x.note += " \xB7 " + s;
+            x.rank -= 10;
+          }
+        });
+        return rows;
+      }
+      function chemCands(text, ix2, C) {
+        var rows = [], by = {}, CH = ix2.chebi;
+        function put2(n, note4, rank) {
+          var g = L22.groupKey(n, ix2);
+          if (by[g]) {
+            if (rank < by[g].rank) {
+              by[g].note = note4;
+              by[g].rank = rank;
+            }
+            return null;
+          }
+          return rows[rows.push(by[g] = chemRow(ix2, n, note4, rank)) - 1];
+        }
+        learnedRows("molecule", text, ix2).rows.forEach(function(l) {
+          var one = l.keys.filter(function(k) {
+            return /^chebi:/i.test(k);
+          });
+          if (one.length === 1) {
+            var n = one[0].replace(/^chebi:(CHEBI:)?/i, ""), g = L22.groupOf(n, ix2);
+            put2(g && g.neutral ? g.neutral : n, curated(l.maps), RANK.curated);
+          }
+        });
+        var forms = [];
+        L22.chemCands(text, ix2).forEach(function(c) {
+          var r = put2(c.neutral || c.key, c.byName ? "exact name" : "synonym", c.byName ? RANK.exact : RANK.alias);
+          var e = CH && CH.id[c.neutral || c.key];
+          if (r && e && e.open && e.open.length) e.open.forEach(function(x) {
+            if (/^\d+$/.test(x) && forms.length < FORMS) forms.push(x);
+          });
+        });
+        forms.forEach(function(x) {
+          put2(x, "defined form", RANK.form);
+        });
+        rows.forEach(function(x) {
+          var s = chemSupport(x.chem, C, ix2);
+          if (s) {
+            x.note += " \xB7 " + s;
+            x.rank -= 10;
+          }
+        });
+        return rows;
+      }
+      function goCands(kind, text, ix2) {
+        var N = kind === "compartment" ? ix2.goCc : ix2.goBp, rows = [], by = {};
+        function put2(e, note4, rank) {
+          if (by[e.id]) return;
+          rows.push(by[e.id] = goRow(e, note4, rank));
+        }
+        learnedRows(kind, text, ix2).rows.forEach(function(l) {
+          var one = l.keys.filter(function(k) {
+            return /^go:/i.test(k);
+          });
+          var e = one.length === 1 && N && N.id[one[0].replace(/^go:(GO:)?/i, "")];
+          if (e) put2(e, curated(l.maps), RANK.curated);
+        });
+        if (N) {
+          M.look(N.name, text).forEach(function(e) {
+            put2(e, "exact name", RANK.exact);
+          });
+          M.look(N.synonym, text).forEach(function(e) {
+            put2(e, "synonym", RANK.alias);
+          });
+        }
+        return rows;
+      }
+      function cpxCands(item, ix2, C) {
+        var X = ix2.complexes, parts = [], rows = [];
+        if (!X) return rows;
+        for (var i = 0; i < (item.members || []).length; i++) {
+          var k = C.keys[item.members[i]] || [], u = k.filter(function(x) {
+            return /^uniprot:/.test(x);
+          }), c = k.filter(function(x) {
+            return /^chebi:/.test(x);
+          });
+          if (u.length + c.length !== 1) return rows;
+          var p = u.length ? u[0].slice(8) : c[0].slice(6);
+          if (parts.indexOf(p) < 0) parts.push(p);
+        }
+        if (!parts.length) return rows;
+        Object.keys(X.by).forEach(function(k2) {
+          var all = k2.split(" ");
+          if (!parts.every(function(p2) {
+            return all.indexOf(p2) >= 0;
+          })) return;
+          var extra = all.length - parts.length;
+          X.by[k2].forEach(function(e) {
+            var r = cpxRow(e, extra ? "+" + extra + " more" : "members", RANK.exact);
+            r.extra = extra;
+            rows.push(r);
+          });
+        });
+        rows.sort(function(a, b) {
+          return a.extra - b.extra || (a.name < b.name ? -1 : 1);
+        });
+        return rows.slice(0, MAX2);
+      }
+      function sortedKeys(map2, holder2, name2) {
+        var c = holder2.__find || (holder2.__find = {});
+        return c[name2] || (c[name2] = Object.keys(map2).sort());
+      }
+      function starting(kind, text, ix2) {
+        var t = M.shown(text).toLowerCase(), hits = [], seen2 = {};
+        if (!t) return [];
+        function scan(holder2, field2, note4, rank, mk) {
+          if (!holder2) return;
+          var S = sortedKeys(holder2[field2], holder2, field2), lo = lower(S, t);
+          for (var i = lo; i < S.length && S[i].indexOf(t) === 0 && hits.length < 400; i++) holder2[field2][S[i]].forEach(function(r) {
+            hits.push({ r, k: S[i], exact: S[i] === t, note: note4, rank, mk });
+          });
+        }
+        var H2 = ix2.hgnc;
+        if (kind === "protein" || kind === "gene") {
+          var g = function(r, note4, rank) {
+            return kind === "protein" && !r.uniprot.length ? null : geneRow(kind, r, note4, rank);
+          };
+          scan(H2, "symbol", "symbol", RANK.exact, g);
+          scan(H2, "previous", "previous symbol", RANK.previous, g);
+          scan(H2, "alias", "alias", RANK.alias, g);
+        } else if (kind === "molecule") {
+          var ch = function(r, note4, rank) {
+            var gr = L22.groupOf(r.id, ix2);
+            return chemRow(ix2, gr && gr.neutral ? gr.neutral : r.id, note4, rank);
+          };
+          scan(ix2.chebi, "name", "name", RANK.exact, ch);
+          scan(ix2.chebi, "synonym", "synonym", RANK.alias, ch);
+        } else if (kind === "compartment" || kind === "phenotype") {
+          var N = kind === "compartment" ? ix2.goCc : ix2.goBp;
+          scan(N, "name", "name", RANK.exact, goRow);
+          scan(N, "synonym", "synonym", RANK.alias, goRow);
+        } else if (kind === "complex" && ix2.complexes) {
+          var X = ix2.complexes;
+          if (!X.name) {
+            X.name = {};
+            Object.keys(X.by).forEach(function(k) {
+              X.by[k].forEach(function(e) {
+                var n = e.name.toLowerCase();
+                (X.name[n] || (X.name[n] = [])).push(e);
+              });
+            });
+          }
+          scan(X, "name", "name", RANK.exact, cpxRow);
+        }
+        hits.sort(function(a, b) {
+          return b.exact - a.exact || a.rank - b.rank || (a.k < b.k ? -1 : a.k > b.k ? 1 : 0);
+        });
+        var out = [];
+        hits.forEach(function(h) {
+          if (out.length >= MAX2) return;
+          var row = h.mk(h.r, h.note, h.rank);
+          if (!row) return;
+          var id = row.db + ":" + row.val;
+          if (seen2[id]) return;
+          seen2[id] = 1;
+          out.push(row);
+        });
+        return out;
+      }
+      function markCurrent(kind, rows, keys, ix2) {
+        var K = keys || [];
+        rows.forEach(function(r) {
+          if (r.gene) r.current = hgncOf(K.filter(function(k) {
+            return /^(hgnc|hgnc\.symbol|uniprot):/.test(k);
+          }), ix2.hgnc).indexOf(r.gene) >= 0;
+          else if (r.chem) r.current = K.some(function(k) {
+            return /^chebi:/i.test(k) && L22.groupKey(k.replace(/^chebi:(CHEBI:)?/i, ""), ix2) === r.chem;
+          });
+          else if (r.go) r.current = K.indexOf("go:GO:" + r.go) >= 0;
+          else if (r.cpx) r.current = K.indexOf("complexportal:" + r.cpx) >= 0;
+        });
+      }
+      function order(rows) {
+        return rows.map(function(r, j) {
+          return [r, j];
+        }).sort(function(a, b) {
+          return a[0].rank - b[0].rank || a[1] - b[1];
+        }).map(function(x) {
+          return x[0];
+        });
+      }
+      function head(n) {
+        return n === 1 ? "1 match" : n + " matches";
+      }
+      function clean(rows) {
+        rows.forEach(function(r) {
+          delete r.rank;
+          delete r.gene;
+          delete r.chem;
+          delete r.go;
+          delete r.cpx;
+          delete r.extra;
+        });
+        return rows;
+      }
+      function find(item, text, ix2, ctx2) {
+        ix2 = ix2 || {};
+        var kind = item.kind, name2 = M.shown(text != null && M.shown(text) ? text : item.label), held3 = M.holds(kind, item.keys);
+        var none2 = { mode: "none", head: "No match", rows: [] };
+        if (!M.HAVE[kind]) return none2;
+        if (!name2 && kind !== "complex") return none2;
+        var me = Object.assign({}, item, { label: kind === "complex" ? "" : name2 });
+        var all = (ctx2 && ctx2.items || []).filter(function(x) {
+          return x.id !== item.id;
+        }).concat([me]);
+        var C = context({ items: all, procs: ctx2 && ctx2.procs }, ix2, item.id);
+        var w = !held3 && C.plan[item.id];
+        if (w && (w.is.length || w.encodedBy.length || w.property.length)) return { mode: "sure", head: "Written \xB7 " + (REASON[w.tier] || "exact name"), rows: [], write: { is: w.is, encodedBy: w.encodedBy, property: w.property }, reason: REASON[w.tier] || "exact name" };
+        var rows = [];
+        if (kind === "protein" || kind === "gene") {
+          var lr = learnedRows(kind, name2, ix2), gc = L22.geneCands(name2, ix2), fam = lr.family || L22.family(name2, ix2) || gc.length > 1 && L22.sameFamily(gc);
+          if (fam && !(ix2.hgnc && M.look(ix2.hgnc.symbol, name2).length)) {
+            var fr = [], by = {};
+            members(kind, name2, ix2.hgnc).forEach(function(r) {
+              fr.push(by[r.id] = geneRow(kind, r, "member", 0));
+            });
+            gc.forEach(function(r) {
+              var note4 = M.look(ix2.hgnc.alias, name2).indexOf(r) >= 0 ? "alias" : "previous symbol";
+              if (by[r.id]) by[r.id].note = note4;
+              else if (kind !== "protein" || r.uniprot.length) fr.push(by[r.id] = geneRow(kind, r, note4, 1));
+            });
+            var named2 = lr.family || gc.length;
+            if (!named2) fr.forEach(function(r) {
+              if (r.note === "member") r.note = "symbol";
+            });
+            if (fr.length) {
+              markCurrent(kind, fr, item.keys, ix2);
+              return { mode: "family", head: named2 ? "Family" : "No match \xB7 starting with " + name2, rows: clean(fr.slice(0, MAX2)), family: true, typed: !named2 };
+            }
+          }
+          rows = geneCands(kind, name2, ix2, C);
+        } else if (kind === "molecule") rows = chemCands(name2, ix2, C);
+        else if (kind === "compartment" || kind === "phenotype") rows = goCands(kind, name2, ix2);
+        else if (kind === "complex") rows = cpxCands(item, ix2, C);
+        if (rows.length) {
+          rows = order(rows).slice(0, MAX2);
+          markCurrent(kind, rows, item.keys, ix2);
+          return { mode: "list", head: head(rows.length), rows: clean(rows) };
+        }
+        var st = name2 ? starting(kind, name2, ix2) : [];
+        if (!st.length) return none2;
+        markCurrent(kind, st, item.keys, ix2);
+        var isFam = (kind === "protein" || kind === "gene") && L22.family(name2, ix2);
+        return { mode: isFam ? "family" : "list", head: "No match \xB7 starting with " + name2, rows: clean(st), family: !!isFam, typed: true };
+      }
+      var GENE_SIDE = ["hgnc", "hgnc.symbol", "ncbigene", "entrez.gene", "ensembl", "refseq", "ec-code"];
+      function replaced(kind, links) {
+        return (links || []).filter(function(x) {
+          var db2 = String(x.key || "").split(":")[0].toLowerCase();
+          if (!x.key || /^https?:/i.test(x.key)) return false;
+          if (x.q === "bqbiol:is" || x.q === "bqbiol:hasVersion") return (M.HAVE[kind] || []).indexOf(db2) >= 0;
+          if (x.q === "bqbiol:isEncodedBy" || x.q === "bqbiol:hasProperty") return GENE_SIDE.indexOf(db2) >= 0;
+          return false;
+        });
+      }
+      module.exports = { find, replaced, starting, mapWord, MAX: MAX2 };
     }
   });
 
@@ -4769,8 +5251,8 @@
       } },
       refs: { of: sbRefsOf, set: sbRefsSet },
       // a process's references (Properties, References)
-      ids: { of: sbIdsOf, set: sbIdsSet, items: sbAnnItems, procs: sbAnnProcs, writeAll: sbAnnWrite },
-      // an entity's or a compartment's identifiers (Properties, Identifiers)
+      ids: { of: sbIdsOf, set: sbIdsSet, items: sbAnnItems, procs: sbAnnProcs, writeAll: sbAnnWrite, twins: true },
+      // twins: Find offers the other glyphs of the same name (a CellDesigner species is one for all its boxes)   // an entity's or a compartment's identifiers (Properties, Identifiers)
       line: {
         colour: sbLineColour,
         set: sbLineSet,
@@ -5414,10 +5896,27 @@
   function sbAnnWrite(list3) {
     var t2 = shared.text;
     list3.forEach(function(w) {
-      var L = sbJs.idsOf(t2, shared.sb.base, w.id), hv = L.some(function(x) {
+      var L = sbJs.idsOf(t2, shared.sb.base, w.id);
+      if (w.del && w.del.length) {
+        ["is", "hasVersion", "isEncodedBy", "hasProperty"].forEach(function(l) {
+          var cur = L.filter(function(x) {
+            return x.q === "bqbiol:" + l && x.key && !/^https?:/i.test(x.key);
+          }).map(function(x) {
+            return x.key;
+          });
+          var keep3 = cur.filter(function(k) {
+            return !w.del.some(function(d) {
+              return d.q === "bqbiol:" + l && d.key === k;
+            });
+          });
+          if (keep3.length !== cur.length) t2 = sbJs.setIds(t2, w.id, keep3, void 0, l);
+        });
+        L = sbJs.idsOf(t2, shared.sb.base, w.id);
+      }
+      var hv = L.some(function(x) {
         return x.q === "bqbiol:hasVersion" && idOwn(x.q, x.key);
       });
-      [[hv ? "hasVersion" : "is", w.is], ["isEncodedBy", w.encodedBy], ["hasProperty", w.property]].forEach(function(q) {
+      [[hv ? "hasVersion" : "is", w.is], ["hasVersion", w.version || []], ["isEncodedBy", w.encodedBy], ["hasProperty", w.property]].forEach(function(q) {
         if (!q[1].length) return;
         var mine2 = L.filter(function(x) {
           return x.q === "bqbiol:" + q[0] && idOwn(x.q, x.key);
@@ -5428,7 +5927,7 @@
           return mine2.indexOf(k) < 0;
         })), void 0, q[0]);
       });
-      t2 = sbJs.noteLine(t2, w.id, "Annotated automatically:", w.note);
+      if (w.note) t2 = sbJs.noteLine(t2, w.id, "Annotated automatically:", w.note);
     });
     if (t2 === shared.text) return false;
     var sel2 = shared.selN.map(function(k) {
@@ -7208,6 +7707,7 @@
   // editor/src/annotate.js
   var import_tables = __toESM(require_tables());
   var import_layer2 = __toESM(require_layer2());
+  var import_find = __toESM(require_find());
   var ix;
   var learnedText;
   var loading;
@@ -7278,6 +7778,50 @@
       if (warn2) warn2("Annotate needs its name tables; not reached.");
       return false;
     });
+  }
+  function findFor(fmt2, id, text, warn2) {
+    if (!fmt2 || !fmt2.ids || !fmt2.ids.items) return Promise.resolve(null);
+    return tables().then(function(I) {
+      var items2 = fmt2.ids.items(null) || [], item = items2.filter(function(it) {
+        return (it.nodes || [it.id]).indexOf(id) >= 0;
+      })[0];
+      if (!item) return null;
+      var pairs = [];
+      items2.forEach(function(it) {
+        if (it === item) return;
+        var k = it.label && import_layer2.default.identity(it.kind, it.keys, I);
+        if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: "" });
+      });
+      var J = Object.assign({}, I, { learned: import_tables.default.index({ learned: learnedText || "" }, pairs).learned });
+      var res = import_find.default.find(item, text, J, { items: items2, procs: fmt2.ids.procs ? fmt2.ids.procs() : [] });
+      var same2 = [];
+      if (fmt2.ids.twins && item.label) items2.forEach(function(it) {
+        if (it !== item && it.kind === item.kind && !(it.keys || []).length && it.label && it.label.replace(/\s+/g, " ").trim().toLowerCase() === item.label.replace(/\s+/g, " ").trim().toLowerCase()) same2.push(it.id);
+      });
+      return { res, item, same: same2 };
+    }, function() {
+      if (warn2) warn2("Find needs its name tables; not reached.");
+      return null;
+    });
+  }
+  function findWrite(fmt2, id, kind, links, got, others) {
+    var del = import_find.default.replaced(kind, links), w;
+    if (got.sure) {
+      var all = got.sure.is.concat(got.sure.encodedBy, got.sure.property);
+      w = { is: got.sure.is, encodedBy: got.sure.encodedBy, property: got.sure.property, note: all.join(" ") + " (" + today() + ")" };
+    } else {
+      var rows = got.rows || [];
+      if (!rows.length) return false;
+      if (rows.length === 1) w = { is: rows[0].write.is, encodedBy: rows[0].write.encodedBy, property: rows[0].write.property };
+      else w = { is: [], encodedBy: [], property: [], version: [].concat.apply([], rows.map(function(r) {
+        return r.version || r.write.is;
+      })) };
+    }
+    var list3 = [Object.assign({ id, del }, w)];
+    (others || []).forEach(function(o) {
+      list3.push(Object.assign({ id: o, del: [] }, w));
+    });
+    return fmt2.ids.writeAll(list3);
   }
   function annotateItem(fmt2, ids, warn2) {
     return fmt2 && fmt2.ids && fmt2.ids.items ? ["Annotate", function() {
@@ -9967,10 +10511,24 @@
   function cdAnnWrite(list3) {
     return cdApply(function(t) {
       list3.forEach(function(w) {
+        var dq = function(q) {
+          return (w.del || []).filter(function(x) {
+            return x.q === q;
+          }).map(function(x) {
+            return x.key;
+          });
+        };
+        var d1 = dq("bqbiol:is").concat(dq("bqbiol:hasVersion"));
+        if (d1.length) t = cdMk.setIds(t, w.id, [], d1);
+        ["bqbiol:isEncodedBy", "bqbiol:hasProperty"].forEach(function(q) {
+          var d = dq(q);
+          if (d.length) t = cdMk.setQual(t, w.id, q, [], d);
+        });
         if (w.is.length) t = cdMk.setIds(t, w.id, w.is, []);
+        if (w.version && w.version.length) t = cdMk.setQual(t, w.id, "bqbiol:hasVersion", w.version);
         if (w.encodedBy.length) t = cdMk.setQual(t, w.id, "bqbiol:isEncodedBy", w.encodedBy);
         if (w.property.length) t = cdMk.setQual(t, w.id, "bqbiol:hasProperty", w.property);
-        t = cdMk.noteLine(t, w.id, "Annotated automatically:", w.note);
+        if (w.note) t = cdMk.noteLine(t, w.id, "Annotated automatically:", w.note);
       });
       return t;
     }, shared.selN.map(function(k) {
@@ -26529,7 +27087,7 @@
   var field;
   var pNow;
   function __run442() {
-    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + table(IROWS, " m2-ed-picon") + table(AROWS, " m2-ed-pboth") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ui-text m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ui-text m2-ed-pidef" title="The size a new one has on this map">Back to default</button><button type="button" class="m2-ui-text m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size, antenna and border width">Apply to all of this kind</button><button type="button" class="m2-ui-text m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button><button type="button" class="m2-ui-text m2-ed-plall" title="Every line on the map takes this line\u2019s bends and width">Apply to all lines</button>';
+    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + table(IROWS, " m2-ed-picon") + table(AROWS, " m2-ed-pboth") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ui-text m2-ed-pgo">Add</button><button type="button" class="m2-ui-text m2-ed-pfind" hidden>Find</button></span></td></tr><tr class="m2-ed-pfrow" hidden><td colspan="2"><div class="m2-ed-pfl" aria-live="polite"></div></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ui-text m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ui-text m2-ed-pidef" title="The size a new one has on this map">Back to default</button><button type="button" class="m2-ui-text m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size, antenna and border width">Apply to all of this kind</button><button type="button" class="m2-ui-text m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button><button type="button" class="m2-ui-text m2-ed-plall" title="Every line on the map takes this line\u2019s bends and width">Apply to all lines</button>';
     pal.insertAdjacentElement("afterend", props);
     props.insertAdjacentElement("afterend", pmap);
     inW = props.querySelector("#m2-ed-w"), inH = props.querySelector("#m2-ed-h");
@@ -26940,6 +27498,8 @@
     prefsFor = null;
     prefsOpen = false;
     prefsNew = null;
+    findState = null;
+    findSeq = 0;
     REF_DB = { pubmed: "PubMed", doi: "DOI", uniprot: "UniProt", hgnc: "HGNC", "hgnc.symbol": "HGNC symbol", chebi: "ChEBI", go: "GO", mesh: "MeSH", ncbigene: "NCBI Gene", "entrez.gene": "NCBI Gene", ensembl: "Ensembl", refseq: "RefSeq", "pubchem.compound": "PubChem", hmdb: "HMDB", kegg: "KEGG", "kegg.compound": "KEGG", reactome: "Reactome", ec: "EC", "ec-code": "EC", taxonomy: "Taxonomy" };
     ID_DBS = { protein: ["hgnc.symbol", "uniprot"], gene: ["hgnc.symbol"], molecule: ["chebi"], phenotype: ["go", "mesh"], compartment: ["go", "mesh"] };
     ANN_DB = {
@@ -26954,13 +27514,17 @@
     };
     var pin = prefs.querySelector(".m2-ed-pin");
     var enterAt = 0, pressAt = 0;
-    [".m2-ed-prefh", ".m2-ed-prefl", ".m2-ed-pfold"].forEach(function(q) {
+    [".m2-ed-prefh", ".m2-ed-prefl", ".m2-ed-pfold", ".m2-ed-pfind", ".m2-ed-pfrow"].forEach(function(q) {
       prefs.querySelector(q).addEventListener("pointerdown", function() {
         pressAt = Date.now();
       }, true);
     });
     pin.addEventListener("keydown", function(e) {
       if (e.key === "Escape") {
+        if (findOn()) {
+          findClose();
+          return;
+        }
         pin.value = "";
         refsClose();
       } else if (e.key === "Enter" && !e.isComposing) {
@@ -27006,6 +27570,17 @@
       pin.focus();
     });
     prefs.querySelector(".m2-ed-pgo").addEventListener("click", refsAdd);
+    prefs.querySelector(".m2-ed-pfind").addEventListener("click", findRun);
+    prefs.querySelector(".m2-ed-pfl").addEventListener("click", findClick);
+    prefs.querySelector(".m2-ed-pfl").addEventListener("keydown", function(e) {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        findClose();
+      } else if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("m2-ed-pfr") && !e.target.querySelector("input")) {
+        e.preventDefault();
+        findClick(e);
+      }
+    });
     prefs.addEventListener("click", function(e) {
       if (e.target.closest && e.target.closest(".m2-ed-pplus")) {
         refsOpen();
@@ -27039,6 +27614,110 @@
     row.hidden = false;
     prefsFor = R.at;
     pin.focus();
+  }
+  var findState;
+  var findSeq;
+  function findOn() {
+    return !!findState;
+  }
+  function findClose() {
+    findState = null;
+    var r = prefs.querySelector(".m2-ed-pfrow");
+    r.hidden = true;
+    prefs.querySelector(".m2-ed-pfl").innerHTML = "";
+  }
+  function findSay(at2, words) {
+    findState = { at: at2, said: true };
+    var r = prefs.querySelector(".m2-ed-pfrow"), L = prefs.querySelector(".m2-ed-pfl");
+    L.className = "m2-ed-pfl m2-ed-pfsaid";
+    L.innerHTML = '<div class="m2-ui-note m2-ed-pfh">' + escHtml(words) + "</div>";
+    r.hidden = false;
+  }
+  function findRun() {
+    var R = annNow(), pf = propFmt();
+    if (!R || !R.kind || !pf || !pf.ids) return;
+    var text = prefs.querySelector(".m2-ed-pin").value.trim(), at2 = R.at, seq = ++findSeq;
+    findFor(pf.ids.items ? pf : null, R.id, text, warn).then(function(F) {
+      var R22 = annNow();
+      if (seq !== findSeq || !R22 || R22.at !== at2) return;
+      if (!F) {
+        findSay(at2, "No match");
+        return;
+      }
+      if (F.res.mode === "sure") {
+        if (findWrite(pf, R.id, R.kind, R22.items, { sure: F.res.write }, [])) {
+          prefsOpen = true;
+          prefsKey = null;
+          refsShow();
+        }
+        prefs.querySelector(".m2-ed-pin").value = "";
+        findSay(at2, F.res.head);
+        return;
+      }
+      findState = { at: at2, res: F.res, same: F.same || [] };
+      findDraw();
+    });
+  }
+  function findDraw() {
+    var S = findState, res = S.res, L = prefs.querySelector(".m2-ed-pfl"), fam = res.mode === "family", esc2 = escHtml, ea = escAttr;
+    L.className = "m2-ed-pfl";
+    var h = '<div class="m2-ui-note m2-ed-pfh">' + esc2(res.head) + "</div>";
+    h += res.rows.map(function(r, i) {
+      var link2 = '<a class="m2-ed-pfa" href="' + ea(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc2(r.db + " " + r.val) + "</a>";
+      var body = '<span class="m2-ed-pfn">' + esc2(r.name) + "</span>" + link2 + '<span class="m2-ui-note m2-ed-pfw">' + esc2(r.note + (r.current ? " \xB7 current" : "")) + "</span>";
+      return fam ? '<label class="m2-ed-pfr' + (r.current ? " m2-ed-pfcur" : "") + '" data-i="' + i + '"><input type="checkbox"' + (r.current ? " checked" : "") + ' data-i="' + i + '"><span class="m2-ed-pfb">' + body + "</span></label>" : '<div class="m2-ed-pfr' + (r.current ? " m2-ed-pfcur" : "") + '" data-i="' + i + '" role="button" tabindex="0" title="Write ' + ea(r.name) + '"><span class="m2-ed-pfb">' + body + "</span></div>";
+    }).join("");
+    var R = annNow(), lab = R ? findName(R.id) : "";
+    if (S.same.length && res.rows.length) h += '<label class="m2-ed-pfalso"><input type="checkbox" checked class="m2-ed-pfboth"><span class="m2-ui-note">also the ' + S.same.length + " other " + esc2(lab) + "</span></label>";
+    h += '<div class="m2-ed-pffoot">' + (fam && res.rows.length ? '<button type="button" class="m2-ui-text m2-ed-pfgo">Write ticked</button>' : "") + '<button type="button" class="m2-ui-text m2-ed-pfx">Close</button></div>';
+    L.innerHTML = h;
+    prefs.querySelector(".m2-ed-pfrow").hidden = false;
+  }
+  function findName(id) {
+    var i = nodes2.findIndex(function(n) {
+      return n.id === id;
+    });
+    return i >= 0 ? String(nameNow(i) || "").replace(/\s+/g, " ").trim() : "";
+  }
+  function findClick(e) {
+    var S = findState, t = e.target;
+    if (!S || !S.res) return;
+    if (t.closest(".m2-ed-pfa")) return;
+    if (t.closest(".m2-ed-pfx")) {
+      findClose();
+      return;
+    }
+    var R = annNow(), pf = propFmt();
+    if (!R || R.at !== S.at || !pf || !pf.ids) {
+      findClose();
+      return;
+    }
+    var both = prefs.querySelector(".m2-ed-pfboth"), others = both && both.checked ? S.same : [], rows;
+    if (t.closest(".m2-ed-pfgo")) {
+      rows = Array.prototype.filter.call(prefs.querySelectorAll('.m2-ed-pfl input[type="checkbox"][data-i]'), function(c) {
+        return c.checked;
+      }).map(function(c) {
+        return S.res.rows[+c.dataset.i];
+      });
+      if (!rows.length) return;
+    } else {
+      var row = t.closest(".m2-ed-pfr");
+      if (!row || S.res.mode === "family") return;
+      var r = S.res.rows[+row.dataset.i];
+      if (r.current && !others.length) {
+        findClose();
+        return;
+      }
+      rows = [r];
+    }
+    var done = findWrite(pf, R.id, R.kind, R.items, { rows }, others);
+    findClose();
+    prefs.querySelector(".m2-ed-pin").value = "";
+    if (done) {
+      prefsOpen = true;
+      prefsKey = null;
+      refsShow();
+    }
   }
   function refsClose() {
     var row = prefs.querySelector(".m2-ed-padd");
@@ -27207,6 +27886,7 @@
     prefs.hidden = !R;
     if (!R) {
       prefsKey = null;
+      if (findState) findClose();
       return;
     }
     var pin = prefs.querySelector(".m2-ed-pin");
@@ -27214,14 +27894,16 @@
       pin.value = "";
       prefsRid = R.at;
       refsClose();
+      findClose();
+      prefs.querySelector(".m2-ed-pfind").hidden = !R.kind;
       var pdb = prefs.querySelector(".m2-ed-pdb");
       pdb.innerHTML = R.dbs.map(function(d) {
         return '<option value="' + d + '">' + escHtml(REF_DB[d]) + "</option>";
       }).join("");
       pdb.value = R.dbs[0];
       pdb.disabled = R.dbs.length < 2;
-      pin.placeholder = "IDs or links";
-      pin.setAttribute("aria-label", "IDs or links to add");
+      pin.placeholder = R.kind ? "ID or name" : "IDs or links";
+      pin.setAttribute("aria-label", R.kind ? "IDs or links to add, or a name to find" : "IDs or links to add");
     }
     var key = prefsOpen + "\0" + R.at + "\0" + R.title + "\0" + R.items.map(function(x) {
       return x.key + "" + x.q + (x.own ? "" : "!");

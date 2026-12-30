@@ -2053,7 +2053,7 @@
   // setQual(t, alias, qual, add) -> t with the keys of add written under the qualifier qual (bqbiol:isEncodedBy,
   // bqbiol:hasProperty, bqbiol:is) of the item the alias stands for, as setIds writes bqbiol:is (urn:miriam:ncbigene:5742,
   // urn:miriam:ec-code:1.14.99.1, urn:miriam:complexportal:CPX-1); a key there already is not written twice
-  function setQual(t, id, qual, add) { return setLinks(t, function (t) { return itemRdf(t, id); }, qual, add, [], idUrn); }
+  function setQual(t, id, qual, add, del) { return setLinks(t, function (t) { return itemRdf(t, id); }, qual, add, del || [], idUrn); }   // del: keys taken out of that qualifier
   // noteLine(t, alias, key, words) -> t with the line of the item's notes that starts with key (Annotated automatically:)
   // set to key and words, else that line added at the end of its notes as the Residue sites line is, the notes made where
   // missing: a species' own notes (a complex's member's celldesigner:notes), or its compartment's

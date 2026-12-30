@@ -1769,13 +1769,18 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
       }
       return out;
     }
-    function cdAnnWrite(list) {   // one step: bqbiol:is (or a family's hasVersion), isEncodedBy, hasProperty, the notes line
+    function cdAnnWrite(list) {   // one step: del taken out ({ q, key }, Find replacing an identity), bqbiol:is (or a family's hasVersion), version under hasVersion, isEncodedBy, hasProperty, the notes line when there is one
       return cdApply(function (t) {
         list.forEach(function (w) {
+          var dq = function (q) { return (w.del || []).filter(function (x) { return x.q === q; }).map(function (x) { return x.key; }); };
+          var d1 = dq('bqbiol:is').concat(dq('bqbiol:hasVersion'));
+          if (d1.length) t = cdMk.setIds(t, w.id, [], d1);
+          ['bqbiol:isEncodedBy', 'bqbiol:hasProperty'].forEach(function (q) { var d = dq(q); if (d.length) t = cdMk.setQual(t, w.id, q, [], d); });
           if (w.is.length) t = cdMk.setIds(t, w.id, w.is, []);
+          if (w.version && w.version.length) t = cdMk.setQual(t, w.id, 'bqbiol:hasVersion', w.version);
           if (w.encodedBy.length) t = cdMk.setQual(t, w.id, 'bqbiol:isEncodedBy', w.encodedBy);
           if (w.property.length) t = cdMk.setQual(t, w.id, 'bqbiol:hasProperty', w.property);
-          t = cdMk.noteLine(t, w.id, 'Annotated automatically:', w.note);
+          if (w.note) t = cdMk.noteLine(t, w.id, 'Annotated automatically:', w.note);
         });
         return t;
       }, shared.selN.map(function (k) { return nodes2[k].id; }), [], 'annotated');

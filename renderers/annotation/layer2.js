@@ -265,4 +265,5 @@ function planAll(items, procs, ix, off) {
   return out;
 }
 
-module.exports = { plan2: plan2, planAll: planAll, OFF: OFF, identity: identity, family: family, previousOne: previousOne, chemCands: chemCands, geneCands: geneCands };
+module.exports = { plan2: plan2, planAll: planAll, OFF: OFF, identity: identity, family: family, previousOne: previousOne, chemCands: chemCands, geneCands: geneCands, sameFamily: sameFamily,
+  accsOf: accsOf, chemsOf: chemsOf, rheaGroups: rheaGroups, groupKey: groupKey, groupOf: groupOf, side: side, FAMILY: FAMILY };

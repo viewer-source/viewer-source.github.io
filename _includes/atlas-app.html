@@ -719,6 +719,26 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-prefs tr.m2-ed-padd[hidden] { display: none; }
   #m2-editwin .m2-ed-prefs select.m2-ed-pdb { flex: none; max-width: 84px; }
   #m2-editwin .m2-ed-prefs select.m2-ed-pdb:disabled { appearance: none; padding: 0 4px 0 0; }   /* one database alone: its name as a plain word, no arrow */   /* the database a plain ID is read as, before the box; one database alone shown as a plain word */
+  /* Find (beside Add, identifiers): its list under the box in the panel's light grey frame, one row per candidate (its
+     name, its identifier as a link, a note of a few words), a family's rows with tick boxes; the entry held now on the
+     light grey square; a sure answer's line alone, no frame */
+  #m2-editwin .m2-ed-prefs tr.m2-ed-pfrow[hidden] { display: none; }
+  #m2-editwin .m2-ed-prefs tr.m2-ed-pfrow > td { padding: 4px 0 2px; }
+  #m2-editwin .m2-ed-pfl { border: var(--m2-hair) solid var(--m2-frame); border-radius: var(--m2-radius); padding: 2px 6px 6px; }
+  #m2-editwin .m2-ed-pfl.m2-ed-pfsaid { border: 0; padding: 0; }
+  #m2-editwin .m2-ed-pfh { padding: 2px 0 2px; }
+  #m2-editwin .m2-ed-pfr { display: flex; gap: 6px; align-items: flex-start; margin: 0 -6px; padding: 4px 6px; border-top: var(--m2-hair) solid var(--m2-frame); cursor: pointer; }
+  #m2-editwin .m2-ed-pfr:hover, #m2-editwin .m2-ed-pfr.m2-ed-pfcur { background: var(--m2-soft); }
+  #m2-editwin .m2-ed-pfr input { flex: none; margin: 2px 0 0; }
+  #m2-editwin .m2-ed-pfb { display: flex; flex-direction: column; min-width: 0; }
+  #m2-editwin .m2-ed-pfn { color: var(--m2-ed-value); overflow-wrap: anywhere; }
+  #m2-editwin .m2-ed-pfa { align-self: flex-start; font-size: var(--m2-type); color: var(--m2-link); text-decoration: none; }
+  #m2-editwin .m2-ed-pfa:hover { text-decoration: underline; }
+  #m2-editwin .m2-ed-pfw { overflow-wrap: anywhere; }
+  #m2-editwin .m2-ed-pfalso { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0 0; cursor: pointer; }
+  #m2-editwin .m2-ed-pfalso input { flex: none; margin: 2px 0 0; }
+  #m2-editwin .m2-ed-prefs .m2-ed-ppic button.m2-ui-text { min-width: 0; height: auto; }   /* Add and Find as Add was: the row's own small buttons */
+  #m2-editwin .m2-ed-pffoot { display: flex; justify-content: flex-end; gap: 4px; margin: 6px 0 0; }
   #m2-editwin .m2-ed-pabout { color: var(--m2-ed-name); }   /* a bqmodel reference, about the map as a model */
   /* several nodes selected whose values differ (create.js propsMany): the field empty and grey, a colour's swatch crossed by a thin line */
   #m2-editwin .m2-ed-ptab tr.m2-mixed input[type="text"], #m2-editwin .m2-ed-ptab tr.m2-mixed input[type="number"] { background: #f3f4f5; }
@@ -4499,7 +4519,8 @@ page, so its styles keep the base they were made on).
     if (!sel || !current || (lit && lit.proc)) { pin.style.display = 'none'; return; }   // a lit process shows its band
     var k = scaleOf(current), b = sel.box;
     pin.style.display = 'block';
-    pin.style.transform = 'translate(' + (tx + (b[0] + b[2] / 2) / k * z) + 'px,' + (ty + (b[1] + b[3] / 2) / k * z) + 'px)';
+    var cy = sel['class'] === 'Compartment' ? b[1] : b[1] + b[3] / 2;   // a compartment's on its outline, at its top, never in its empty middle
+    pin.style.transform = 'translate(' + (tx + (b[0] + b[2] / 2) / k * z) + 'px,' + (ty + cy / k * z) + 'px)';
   }
   function kindHead(n) {   // 'Protein: AKT1'; a node of no known kind (a reader's map's plain glyph): its name alone
     var k = n.members ? 'Protein family' : (KIND[n['class']] || n['class'] || '');
