@@ -9,7 +9,7 @@
 // Properties shows UniProt with its cross. Cmd or Ctrl+Z gives the file back byte for byte; the annotated file read back
 // (cd_make idsOf; the SBGN-ML's annotation) holds them. A node's right-click annotates that node alone. Offline (the
 // context's network cut after the first run): Annotate again writes the same. The requests: only the site's own
-// files, the tables only from annotation/, no request carries the map's text. No script error. Layer 2 on a second map
+// files, the tables only from annotation/ and read in its worker, no request carries the map's text. No script error. Layer 2 on a second map
 // of each format (annotate-reaction.xml, written by make-cd-reaction.js, and .sbgn): COX2 by its reaction, leucine
 // nothing.
 //   node tests/annotate.js [base address] [--local]
@@ -42,6 +42,12 @@ var CD = require('../renderers/converter/cd_make.js');
     var src = path.join(T, 'tables', f.replace(/\.gz$/, ''));
     if (!fs.existsSync(src)) return r.fulfill({ status: 404, body: '' });
     r.fulfill({ status: 200, contentType: 'application/gzip', body: zlib.gzipSync(fs.readFileSync(src)) });
+  });
+  // the tables' worker: this folder's, bundled now, with --local; the site's otherwise (its fetches routed as the page's)
+  await ctx.route('**/annotation/worker.js*', function (r) {
+    var w = local && require('./editor-now.js').annotationWorker(here);
+    if (!w) return r.continue();
+    r.fulfill({ status: 200, contentType: 'application/javascript', body: w });
   });
   page.on('request', function (q) { reqs.push({ url: q.url(), body: q.postData() || '' }); });
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n && n.text; }); };
@@ -139,6 +145,7 @@ var CD = require('../renderers/converter/cd_make.js');
   var host = new URL(base).host, other = reqs.filter(function (q) { return !/^(data|blob):/.test(q.url) && new URL(q.url).host !== host; });
   ok('every request to the site itself', !other.length, JSON.stringify(other.map(function (q) { return q.url; }).slice(0, 8)));
   ok('no request carries the map\'s text', !reqs.some(function (q) { return /PTGS1|arachidonic/.test(q.url + q.body); }));
+  ok('the tables read in a worker, off the page\'s thread', reqs.some(function (q) { return /\/annotation\/worker\.js/.test(q.url); }) && page.workers().some(function (w) { return /annotation\/worker\.js/.test(w.url()); }), JSON.stringify(page.workers().map(function (w) { return w.url(); })));
   ok('the tables read from annotation/', reqs.some(function (q) { return /\/annotation\/tables\.json/.test(q.url); }) && reqs.some(function (q) { return /\/annotation\/hgnc\.tsv\.gz/.test(q.url); }));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();

@@ -34,6 +34,12 @@ var CD = require('../renderers/converter/cd_make.js');
     if (!fs.existsSync(src)) return r.fulfill({ status: 404, body: '' });
     r.fulfill({ status: 200, contentType: 'application/gzip', body: zlib.gzipSync(fs.readFileSync(src)) });
   });
+  // the tables' worker: this folder's, bundled now, with --local; the site's otherwise (its fetches routed as the page's)
+  await ctx.route('**/annotation/worker.js*', function (r) {
+    var w = local && require('./editor-now.js').annotationWorker(here);
+    if (!w) return r.continue();
+    r.fulfill({ status: 200, contentType: 'application/javascript', body: w });
+  });
   page.on('request', function (q) { reqs.push({ url: q.url(), body: q.postData() || '' }); });
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n && n.text; }); };
   var edit = async function () {

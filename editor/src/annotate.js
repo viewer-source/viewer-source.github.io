@@ -19,40 +19,83 @@ import L2 from '../../renderers/annotation/layer2.js';
 import FD from '../../renderers/annotation/find.js';
 import PR from '../../renderers/annotation/process.js';
 
-var ix, learnedText, loading;   // the index once built (the learned table kept as text, joined by each map's pairs); the read under way
+var ix, learnedText, loading;   // the index once built here (the learned table kept as text, joined by each map's pairs); the read under way
+var heads;   // each table's head (source, date, release) by index() name, from the worker or the index here: the notes line's sources
 function base() { return String((V && V.renderers) || '/renderers/').replace(/renderers\/?$/, 'annotation/'); }
 function gunzip(r) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
 }
-// every table read (tables.json names each file), the index built once
-function tables() {
-  if (ix) return Promise.resolve(ix);
-  if (loading) return loading;
-  var at = base();
-  loading = fetch(at + 'tables.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (head) {
+function headsOf(I) { var h = {}; Object.keys(I || {}).forEach(function (k) { if (I[k] && I[k].head) h[k] = { head: I[k].head }; }); return h; }
+// every table read (tables.json names each file) from at, the index built once: here when no worker runs, and in the
+// worker (editor/worker/annotate.js) by the same code
+function load(at) {
+  return fetch(at + 'tables.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (head) {
     var T = head.tables || {}, names = TB.NAMES.filter(function (n) { return T[n] && T[n].file; });
     return Promise.all(names.map(function (n) { return fetch(at + T[n].file).then(gunzip); })).then(function (texts) {
       var by = {};
       names.forEach(function (n, j) { by[n] = texts[j]; });
-      learnedText = by.learned || '';
+      var learned = by.learned || '';
       delete by.learned;
-      ix = TB.index(by);
-      return ix;
+      return { ix: TB.index(by), learned: learned };
     });
   });
+}
+function tables() {
+  if (ix) return Promise.resolve(ix);
+  if (loading) return loading;
+  loading = load(base()).then(function (r) { ix = r.ix; learnedText = r.learned; heads = headsOf(ix); return ix; });
   loading.catch(function () { loading = undefined; });   // tried again at the next Annotate
   return loading;
+}
+// The tables' worker (renderers/annotation/worker.js, built from editor/worker/annotate.js): the 12 MB of tables
+// unpacked, indexed and searched off the page's thread, so Annotate and Find never stop the page; the page sends the
+// map's items and gets back what to write. offAsk(op, args) a promise; where no worker runs (none in this browser, a
+// copy of the viewer without its file, a failure once) the same runs are made here, as before
+var offW, offCalls, offSeq, offNo;
+function offDown() {
+  offNo = true;
+  var w = offW, c = offCalls || {};
+  offW = null; offCalls = {};
+  if (w) try { w.terminate(); } catch (e) {}
+  Object.keys(c).forEach(function (k) { c[k][1]('worker failed'); });
+}
+function offAsk(op, args) {
+  if (!offNo && !offW && typeof Worker !== 'undefined' && V && V.renderers) {
+    offCalls = {}; offSeq = 0;
+    try {
+      offW = new Worker(V.renderers + 'annotation/worker.js' + (V.build || ''));
+      offW.onmessage = function (e) {
+        var m = e.data, c = offCalls[m.id];
+        if (!c) return;
+        delete offCalls[m.id];
+        if (m.heads) heads = m.heads;
+        if ('err' in m) c[1](m); else c[0](m.out);
+      };
+      offW.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); offDown(); };
+    } catch (e) { offNo = true; offW = null; }
+  }
+  var here = function () { return tables().then(function (I) { return run(op, I, learnedText, args); }); };
+  if (!offW) return here();
+  return new Promise(function (res, rej) {
+    var id = ++offSeq;
+    offCalls[id] = [res, rej];
+    offW.postMessage({ id: id, op: op, at: new URL(base(), location.href).href, args: args });
+  }).then(null, function (m) {
+    if (m && m.tables) throw new Error(m.err);   // the tables not reached from the worker: not reached from here either
+    return here();   // the worker failed: this run made here
+  });
 }
 // the notes line's text: the identifiers, the day of the run and the tables they came from (tables.js sourcesOf), so a
 // map traces which release of each source annotated it: 'uniprot:P23219 hgnc:9604 (<run date>; HGNC <its release date>)'
 function noteOf(all, day, kind, tier, I) { var src = TB.sourcesOf(all, kind, tier, I); return all.join(' ') + ' (' + day + (src ? '; ' + src : '') + ')'; }
 function today() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
-// what one run writes: both layers (layer2.js planAll), the open map's own pairs added to the learned names
-function plan(items, procs, I) {
+// what one run writes: both layers (layer2.js planAll), the open map's own pairs added to the learned names (learned:
+// the learned table's text)
+function plan(items, procs, I, learned) {
   var day = today(), pairs = [];
   items.forEach(function (it) { var k = it.label && L2.identity(it.kind, it.keys, I); if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: '' }); });
-  var J = Object.assign({}, I, { learned: TB.index({ learned: learnedText || '' }, pairs).learned });
+  var J = Object.assign({}, I, { learned: TB.index({ learned: learned != null ? learned : learnedText || '' }, pairs).learned });
   var W = L2.planAll(items, procs || [], J), out = [];
   items.forEach(function (it) {
     var r = W[it.id];
@@ -63,40 +106,50 @@ function plan(items, procs, I) {
   return out;
 }
 // the processes' Rhea reactions (process.js plan), on the whole map or on the processes among ids, after the elements:
-// what this run writes on them counts. No notes line on a process
-function planProcs(fmt, ids, procs, list, I) {
+// what this run writes on them counts (items: the whole map's). No notes line on a process
+function planProcs(items, ids, procs, list, I) {
   var want = ids ? procs.filter(function (p) { return ids.indexOf(p.id) >= 0 || (p.nodes || []).some(function (n) { return ids.indexOf(n) >= 0; }); }) : procs;
   if (!want.length) return [];
-  var items = fmt.ids.items(null) || [], got = {};
+  var got = {};
   items.forEach(function (it) { got[it.id] = (it.keys || []).slice(); });
   list.forEach(function (w) { if (got[w.id]) got[w.id] = got[w.id].concat(w.is, w.encodedBy); });
   return PR.plan(PR.keyed(want, items, got), I).map(function (w) { return { id: w.id, proc: true, is: w.is, encodedBy: [], property: [] }; });
 }
+// The runs (run(op, ...)), on the tables I and the learned table's text, with the map's items as plain data: made in
+// the worker, or here. annotate { items: the run's, all: the whole map's, procs, ids } -> what to write; find { items, id, text, procs,
+// twins } -> { res, item, same } or null; proc { procs, pid, items, have } -> process.js find's result or null
+function runAnnotate(I, learned, a) { var list = plan(a.items, a.procs, I, learned); return list.concat(planProcs(a.all, a.ids, a.procs, list, I)); }
+function runFind(I, learned, a) {
+  var items = a.items, item = items.filter(function (it) { return (it.nodes || [it.id]).indexOf(a.id) >= 0; })[0];
+  if (!item) return null;
+  var pairs = [];
+  items.forEach(function (it) { if (it === item) return; var k = it.label && L2.identity(it.kind, it.keys, I); if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: '' }); });
+  var J = Object.assign({}, I, { learned: TB.index({ learned: learned || '' }, pairs).learned });
+  var res = FD.find(item, a.text, J, { items: items, procs: a.procs });
+  var same = [], name = function (l) { return l.replace(/\s+/g, ' ').trim().toLowerCase(); };   // the format's other boxes of the same name and kind with no identifiers (fmt.ids.twins: SBGN-ML)
+  if (a.twins && item.label) items.forEach(function (it) { if (it !== item && it.kind === item.kind && !(it.keys || []).length && it.label && name(it.label) === name(item.label)) same.push(it.id); });
+  return { res: res, item: item, same: same };
+}
+function runProc(I, learned, a) {
+  var p = a.procs.filter(function (q) { return q.id === a.pid; })[0];
+  return p ? PR.find(PR.keyed([p], a.items)[0], I, a.have) : null;
+}
+function run(op, I, learned, a) { return (op === 'annotate' ? runAnnotate : op === 'find' ? runFind : runProc)(I, learned, a); }
 // fmt: the map's format object; ids: the nodes' ids (null: the whole map); warn: the editor's word by the pointer
 function annotate(fmt, ids, warn) {
   if (!fmt || !fmt.ids || !fmt.ids.items) return Promise.resolve(false);
-  return tables().then(function (I) {
-    var procs = fmt.ids.procs ? fmt.ids.procs() : [], list = plan(fmt.ids.items(ids || null) || [], procs, I);
-    var all = list.concat(planProcs(fmt, ids, procs, list, I));
+  var procs = fmt.ids.procs ? fmt.ids.procs() : [], items = fmt.ids.items(ids || null) || [];
+  return offAsk('annotate', { items: items, all: ids ? fmt.ids.items(null) || [] : items, procs: procs, ids: ids || null }).then(function (all) {
     return all.length ? fmt.ids.writeAll(all) : false;
   }, function () { if (warn) warn('Annotate needs its name tables; not reached.'); return false; });
 }
 // Find in Properties (renderers/annotation/find.js): what the name gives one element, the whole map read for the
 // reaction check and the learned names joined by the map's own pairs (the element's own left out). Resolves to
-// { res, item } or null; warn as annotate's
+// { res, item, same } or null; warn as annotate's
 function findFor(fmt, id, text, warn) {
   if (!fmt || !fmt.ids || !fmt.ids.items) return Promise.resolve(null);
-  return tables().then(function (I) {
-    var items = fmt.ids.items(null) || [], item = items.filter(function (it) { return (it.nodes || [it.id]).indexOf(id) >= 0; })[0];
-    if (!item) return null;
-    var pairs = [];
-    items.forEach(function (it) { if (it === item) return; var k = it.label && L2.identity(it.kind, it.keys, I); if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: '' }); });
-    var J = Object.assign({}, I, { learned: TB.index({ learned: learnedText || '' }, pairs).learned });
-    var res = FD.find(item, text, J, { items: items, procs: fmt.ids.procs ? fmt.ids.procs() : [] });
-    var same = [];   // the format's other boxes of the same name and kind with no identifiers (fmt.ids.twins: SBGN-ML)
-    if (fmt.ids.twins && item.label) items.forEach(function (it) { if (it !== item && it.kind === item.kind && !(it.keys || []).length && it.label && it.label.replace(/\s+/g, ' ').trim().toLowerCase() === item.label.replace(/\s+/g, ' ').trim().toLowerCase()) same.push(it.id); });
-    return { res: res, item: item, same: same };
-  }, function () { if (warn) warn('Find needs its name tables; not reached.'); return null; });
+  return offAsk('find', { items: fmt.ids.items(null) || [], id: id, text: text, procs: fmt.ids.procs ? fmt.ids.procs() : [], twins: !!fmt.ids.twins })
+    .then(null, function () { if (warn) warn('Find needs its name tables; not reached.'); return null; });
 }
 // what Find writes, one undo step: the sure answer with Annotate's notes line; a row picked (or a family's rows ticked:
 // one as that protein, two or more each under hasVersion) with no mark, replacing what the element held of its kind
@@ -106,7 +159,7 @@ function findWrite(fmt, id, kind, links, got, others) {
   var del = FD.replaced(kind, links), w;
   if (got.sure) {
     var all = got.sure.is.concat(got.sure.encodedBy, got.sure.property);
-    w = { is: got.sure.is, encodedBy: got.sure.encodedBy, property: got.sure.property, note: noteOf(all, today(), kind, got.sure.tier, ix) };
+    w = { is: got.sure.is, encodedBy: got.sure.encodedBy, property: got.sure.property, note: noteOf(all, today(), kind, got.sure.tier, heads) };
   } else {
     var rows = got.rows || [];
     if (!rows.length) return false;
@@ -122,11 +175,8 @@ function findWrite(fmt, id, kind, links, got, others) {
 // items read for its chemicals' and catalysts' identities. Resolves to its result or null
 function findProc(fmt, pid, have, warn) {
   if (!fmt || !fmt.ids || !fmt.ids.procs) return Promise.resolve(null);
-  return tables().then(function (I) {
-    var p = fmt.ids.procs().filter(function (q) { return q.id === pid; })[0];
-    if (!p) return null;
-    return PR.find(PR.keyed([p], fmt.ids.items(null) || [])[0], I, have);
-  }, function () { if (warn) warn('Find needs its name tables; not reached.'); return null; });
+  return offAsk('proc', { procs: fmt.ids.procs(), pid: pid, items: fmt.ids.items(null) || [], have: have })
+    .then(null, function () { if (warn) warn('Find needs its name tables; not reached.'); return null; });
 }
 // the text of Find's circled i (tables.js datesLine), tables.json read alone, once a page; '' when it was not reached
 var datesText;
@@ -140,4 +190,4 @@ function tablesDates() {
 function annotateItem(fmt, ids, warn) {
   return fmt && fmt.ids && fmt.ids.items ? ['Annotate', function () { annotate(fmt, ids, warn); }] : null;
 }
-export { annotate, annotateItem, plan, planProcs, findFor, findWrite, findProc, tablesDates };
+export { annotate, annotateItem, plan, planProcs, findFor, findWrite, findProc, tablesDates, load, run, headsOf };

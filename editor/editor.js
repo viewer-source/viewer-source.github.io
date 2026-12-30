@@ -8042,6 +8042,7 @@
   var ix;
   var learnedText;
   var loading;
+  var heads;
   function base() {
     return String(V && V.renderers || "/renderers/").replace(/renderers\/?$/, "annotation/");
   }
@@ -8049,11 +8050,15 @@
     if (!r.ok) throw new Error("HTTP " + r.status);
     return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text();
   }
-  function tables() {
-    if (ix) return Promise.resolve(ix);
-    if (loading) return loading;
-    var at2 = base();
-    loading = fetch(at2 + "tables.json").then(function(r) {
+  function headsOf(I) {
+    var h = {};
+    Object.keys(I || {}).forEach(function(k) {
+      if (I[k] && I[k].head) h[k] = { head: I[k].head };
+    });
+    return h;
+  }
+  function load(at2) {
+    return fetch(at2 + "tables.json").then(function(r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     }).then(function(head) {
@@ -8067,16 +8072,80 @@
         names.forEach(function(n, j) {
           by[n] = texts[j];
         });
-        learnedText = by.learned || "";
+        var learned = by.learned || "";
         delete by.learned;
-        ix = import_tables.default.index(by);
-        return ix;
+        return { ix: import_tables.default.index(by), learned };
       });
+    });
+  }
+  function tables() {
+    if (ix) return Promise.resolve(ix);
+    if (loading) return loading;
+    loading = load(base()).then(function(r) {
+      ix = r.ix;
+      learnedText = r.learned;
+      heads = headsOf(ix);
+      return ix;
     });
     loading.catch(function() {
       loading = void 0;
     });
     return loading;
+  }
+  var offW2;
+  var offCalls2;
+  var offSeq2;
+  var offNo2;
+  function offDown2() {
+    offNo2 = true;
+    var w = offW2, c = offCalls2 || {};
+    offW2 = null;
+    offCalls2 = {};
+    if (w) try {
+      w.terminate();
+    } catch (e) {
+    }
+    Object.keys(c).forEach(function(k) {
+      c[k][1]("worker failed");
+    });
+  }
+  function offAsk(op, args) {
+    if (!offNo2 && !offW2 && typeof Worker !== "undefined" && V && V.renderers) {
+      offCalls2 = {};
+      offSeq2 = 0;
+      try {
+        offW2 = new Worker(V.renderers + "annotation/worker.js" + (V.build || ""));
+        offW2.onmessage = function(e) {
+          var m = e.data, c = offCalls2[m.id];
+          if (!c) return;
+          delete offCalls2[m.id];
+          if (m.heads) heads = m.heads;
+          if ("err" in m) c[1](m);
+          else c[0](m.out);
+        };
+        offW2.onerror = function(e) {
+          if (e && e.preventDefault) e.preventDefault();
+          offDown2();
+        };
+      } catch (e) {
+        offNo2 = true;
+        offW2 = null;
+      }
+    }
+    var here2 = function() {
+      return tables().then(function(I) {
+        return run(op, I, learnedText, args);
+      });
+    };
+    if (!offW2) return here2();
+    return new Promise(function(res, rej) {
+      var id = ++offSeq2;
+      offCalls2[id] = [res, rej];
+      offW2.postMessage({ id, op, at: new URL(base(), location.href).href, args });
+    }).then(null, function(m) {
+      if (m && m.tables) throw new Error(m.err);
+      return here2();
+    });
   }
   function noteOf(all, day, kind, tier, I) {
     var src2 = import_tables.default.sourcesOf(all, kind, tier, I);
@@ -8088,13 +8157,13 @@
     };
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
   }
-  function plan(items2, procs, I) {
+  function plan(items2, procs, I, learned) {
     var day = today(), pairs = [];
     items2.forEach(function(it) {
       var k = it.label && import_layer2.default.identity(it.kind, it.keys, I);
       if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: "" });
     });
-    var J = Object.assign({}, I, { learned: import_tables.default.index({ learned: learnedText || "" }, pairs).learned });
+    var J = Object.assign({}, I, { learned: import_tables.default.index({ learned: learned != null ? learned : learnedText || "" }, pairs).learned });
     var W = import_layer2.default.planAll(items2, procs || [], J), out = [];
     items2.forEach(function(it) {
       var r = W[it.id];
@@ -8104,14 +8173,14 @@
     });
     return out;
   }
-  function planProcs(fmt2, ids, procs, list3, I) {
+  function planProcs(items2, ids, procs, list3, I) {
     var want = ids ? procs.filter(function(p) {
       return ids.indexOf(p.id) >= 0 || (p.nodes || []).some(function(n) {
         return ids.indexOf(n) >= 0;
       });
     }) : procs;
     if (!want.length) return [];
-    var items2 = fmt2.ids.items(null) || [], got = {};
+    var got = {};
     items2.forEach(function(it) {
       got[it.id] = (it.keys || []).slice();
     });
@@ -8122,11 +8191,44 @@
       return { id: w.id, proc: true, is: w.is, encodedBy: [], property: [] };
     });
   }
+  function runAnnotate(I, learned, a) {
+    var list3 = plan(a.items, a.procs, I, learned);
+    return list3.concat(planProcs(a.all, a.ids, a.procs, list3, I));
+  }
+  function runFind(I, learned, a) {
+    var items2 = a.items, item = items2.filter(function(it) {
+      return (it.nodes || [it.id]).indexOf(a.id) >= 0;
+    })[0];
+    if (!item) return null;
+    var pairs = [];
+    items2.forEach(function(it) {
+      if (it === item) return;
+      var k = it.label && import_layer2.default.identity(it.kind, it.keys, I);
+      if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: "" });
+    });
+    var J = Object.assign({}, I, { learned: import_tables.default.index({ learned: learned || "" }, pairs).learned });
+    var res = import_find.default.find(item, a.text, J, { items: items2, procs: a.procs });
+    var same2 = [], name2 = function(l) {
+      return l.replace(/\s+/g, " ").trim().toLowerCase();
+    };
+    if (a.twins && item.label) items2.forEach(function(it) {
+      if (it !== item && it.kind === item.kind && !(it.keys || []).length && it.label && name2(it.label) === name2(item.label)) same2.push(it.id);
+    });
+    return { res, item, same: same2 };
+  }
+  function runProc(I, learned, a) {
+    var p = a.procs.filter(function(q) {
+      return q.id === a.pid;
+    })[0];
+    return p ? import_process.default.find(import_process.default.keyed([p], a.items)[0], I, a.have) : null;
+  }
+  function run(op, I, learned, a) {
+    return (op === "annotate" ? runAnnotate : op === "find" ? runFind : runProc)(I, learned, a);
+  }
   function annotate(fmt2, ids, warn2) {
     if (!fmt2 || !fmt2.ids || !fmt2.ids.items) return Promise.resolve(false);
-    return tables().then(function(I) {
-      var procs = fmt2.ids.procs ? fmt2.ids.procs() : [], list3 = plan(fmt2.ids.items(ids || null) || [], procs, I);
-      var all = list3.concat(planProcs(fmt2, ids, procs, list3, I));
+    var procs = fmt2.ids.procs ? fmt2.ids.procs() : [], items2 = fmt2.ids.items(ids || null) || [];
+    return offAsk("annotate", { items: items2, all: ids ? fmt2.ids.items(null) || [] : items2, procs, ids: ids || null }).then(function(all) {
       return all.length ? fmt2.ids.writeAll(all) : false;
     }, function() {
       if (warn2) warn2("Annotate needs its name tables; not reached.");
@@ -8135,25 +8237,7 @@
   }
   function findFor(fmt2, id, text, warn2) {
     if (!fmt2 || !fmt2.ids || !fmt2.ids.items) return Promise.resolve(null);
-    return tables().then(function(I) {
-      var items2 = fmt2.ids.items(null) || [], item = items2.filter(function(it) {
-        return (it.nodes || [it.id]).indexOf(id) >= 0;
-      })[0];
-      if (!item) return null;
-      var pairs = [];
-      items2.forEach(function(it) {
-        if (it === item) return;
-        var k = it.label && import_layer2.default.identity(it.kind, it.keys, I);
-        if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: "" });
-      });
-      var J = Object.assign({}, I, { learned: import_tables.default.index({ learned: learnedText || "" }, pairs).learned });
-      var res = import_find.default.find(item, text, J, { items: items2, procs: fmt2.ids.procs ? fmt2.ids.procs() : [] });
-      var same2 = [];
-      if (fmt2.ids.twins && item.label) items2.forEach(function(it) {
-        if (it !== item && it.kind === item.kind && !(it.keys || []).length && it.label && it.label.replace(/\s+/g, " ").trim().toLowerCase() === item.label.replace(/\s+/g, " ").trim().toLowerCase()) same2.push(it.id);
-      });
-      return { res, item, same: same2 };
-    }, function() {
+    return offAsk("find", { items: fmt2.ids.items(null) || [], id, text, procs: fmt2.ids.procs ? fmt2.ids.procs() : [], twins: !!fmt2.ids.twins }).then(null, function() {
       if (warn2) warn2("Find needs its name tables; not reached.");
       return null;
     });
@@ -8162,7 +8246,7 @@
     var del = import_find.default.replaced(kind, links), w;
     if (got.sure) {
       var all = got.sure.is.concat(got.sure.encodedBy, got.sure.property);
-      w = { is: got.sure.is, encodedBy: got.sure.encodedBy, property: got.sure.property, note: noteOf(all, today(), kind, got.sure.tier, ix) };
+      w = { is: got.sure.is, encodedBy: got.sure.encodedBy, property: got.sure.property, note: noteOf(all, today(), kind, got.sure.tier, heads) };
     } else {
       var rows = got.rows || [];
       if (!rows.length) return false;
@@ -8180,13 +8264,7 @@
   }
   function findProc(fmt2, pid, have, warn2) {
     if (!fmt2 || !fmt2.ids || !fmt2.ids.procs) return Promise.resolve(null);
-    return tables().then(function(I) {
-      var p = fmt2.ids.procs().filter(function(q) {
-        return q.id === pid;
-      })[0];
-      if (!p) return null;
-      return import_process.default.find(import_process.default.keyed([p], fmt2.ids.items(null) || [])[0], I, have);
-    }, function() {
+    return offAsk("proc", { procs: fmt2.ids.procs(), pid, items: fmt2.ids.items(null) || [], have }).then(null, function() {
       if (warn2) warn2("Find needs its name tables; not reached.");
       return null;
     });
@@ -14610,7 +14688,7 @@
     return go();
   }
   function remapU(fn, also, disk) {
-    var log2 = null, web = webTab(), run = function() {
+    var log2 = null, web = webTab(), run2 = function() {
       plWebAt = web;
       try {
         log2 = fn ? remap(fn) : { gs: mineGroups(), recs: {}, moved: {}, pages: {}, pubs: {}, ex: [], order: V.orderNow(), closed: Object.assign({}, V.closed), sent: Promise.resolve() };
@@ -14624,14 +14702,14 @@
       }
       return disk ? Promise.all([log2.sent, diskGroup(disk[0], disk[1])]) : log2.sent;
     };
-    var fwd = run();
+    var fwd = run2();
     listDid(function() {
       var l = log2;
       return fwd.then(function() {
         return Promise.all([unmap(l), disk && diskGroup(disk[1], disk[0])]);
       });
     }, function() {
-      fwd = run();
+      fwd = run2();
       return fwd;
     });
     return fwd;
@@ -15139,8 +15217,8 @@
     });
   }
   function moveMany(ids, g, before) {
-    var top = before === true, run = top ? ids.slice().reverse() : ids;
-    return run.reduce(function(p, id) {
+    var top = before === true, run2 = top ? ids.slice().reverse() : ids;
+    return run2.reduce(function(p, id) {
       return p.then(function() {
         return moveTo(id, g, before, ids.indexOf(id), ids.length);
       });
@@ -15366,7 +15444,7 @@
       delete V.closed[to];
       V.saveClosed();
     }
-    var gone = null, run = function() {
+    var gone = null, run2 = function() {
       return ms.reduce(function(p, m) {
         return p.then(function() {
           return web ? webCopyOf(m, into(m.group || "")) : copyOf(m, null, mapName(m), false, null, into(m.group || ""));
@@ -15399,7 +15477,7 @@
       });
       return Promise.resolve();
     }
-    var fwd = listMade(run), e = listPast[listPast.length - 1], u = e.undo, r = e.redo;
+    var fwd = listMade(run2), e = listPast[listPast.length - 1], u = e.undo, r = e.redo;
     e.undo = function() {
       return Promise.resolve(u()).then(function() {
         drop();
@@ -16143,8 +16221,8 @@
   function restoreExamples() {
     var gh2 = !!(repo() && token());
     var ids = exampleIds(), was = null, done = null, step2 = {};
-    var fwd = run();
-    function run() {
+    var fwd = run2();
+    function run2() {
       was = examplesWas(ids);
       examplesHere(ids, gh2);
       if (!gh2) return Promise.resolve();
@@ -16176,7 +16254,7 @@
     };
     step2.redo = function() {
       done = null;
-      fwd = run();
+      fwd = run2();
       return fwd;
     };
     listDid(step2.undo, step2.redo, step2);
@@ -22081,7 +22159,7 @@
     });
     return fwd;
   }
-  function listMade(run) {
+  function listMade(run2) {
     var ks = [], at2 = V.current ? V.current.id : location.hash.slice(1);
     var e = {
       undo: function() {
@@ -22107,7 +22185,7 @@
       Object.keys(mine).forEach(function(id) {
         had[id] = !mine[id].hidden;
       });
-      return Promise.resolve(run()).then(function() {
+      return Promise.resolve(run2()).then(function() {
         Object.keys(mine).forEach(function(id) {
           if (!had[id] && !mine[id].hidden) ks.push(listKey(mine[id]));
         });
@@ -31611,8 +31689,8 @@
         });
       });
     };
-    var run = navigator.locks ? navigator.locks.request("atlas-outbox", go) : go();
-    sendRun = run.catch(function() {
+    var run2 = navigator.locks ? navigator.locks.request("atlas-outbox", go) : go();
+    sendRun = run2.catch(function() {
     }).then(function() {
       sendRun = null;
     });
@@ -37866,7 +37944,7 @@
       keyRun[1] += d[1];
       keyDue = function() {
         keyDue = null;
-        var run = keyRun || [0, 0];
+        var run2 = keyRun || [0, 0];
         keyRun = null;
         var near0 = keyNear;
         keyNear = null;
@@ -37879,7 +37957,7 @@
         fixMoved(set);
         var B0 = function(k2) {
           var b = boxOf(k2);
-          return set.has(k2) ? [b[0] - run[0], b[1] - run[1], b[2], b[3]] : b;
+          return set.has(k2) ? [b[0] - run2[0], b[1] - run2[1], b[2], b[3]] : b;
         };
         settle(
           full() ? regroup("plain", set, boxOf, B0) : /* @__PURE__ */ new Map(),
@@ -38936,12 +39014,12 @@
     });
     if (!M.length) return null;
     for (var q = 0; q < M.length; q++) {
-      var j0 = M[q], j1 = M[(q + 1) % M.length], g = M.length === 1 ? 2 * Math.PI : wrapUp(sg * (A[j1] - A[j0])), run = [];
-      for (var k = (j0 + 1) % n; k !== j1; k = (k + 1) % n) run.push(k);
-      if (!run.length) continue;
+      var j0 = M[q], j1 = M[(q + 1) % M.length], g = M.length === 1 ? 2 * Math.PI : wrapUp(sg * (A[j1] - A[j0])), run2 = [];
+      for (var k = (j0 + 1) % n; k !== j1; k = (k + 1) % n) run2.push(k);
+      if (!run2.length) continue;
       if (round) continue;
-      run.forEach(function(k2, t) {
-        A[k2] = A[j0] + sg * g * (t + 1) / (run.length + 1);
+      run2.forEach(function(k2, t) {
+        A[k2] = A[j0] + sg * g * (t + 1) / (run2.length + 1);
       });
     }
     return A;
@@ -39080,19 +39158,19 @@
     if (starts.length !== 1) return null;
     var s0 = starts[0], e0 = s0;
     while (onM[(e0 + 1) % n]) e0 = (e0 + 1) % n;
-    var run = [];
+    var run2 = [];
     for (var j0 = s0; ; j0 = (j0 + 1) % n) {
-      run.push(j0);
+      run2.push(j0);
       if (j0 === e0) break;
     }
     var mk = on2[s0].filter(function(k) {
-      return mainOf(k, L) < 0 && run.every(function(j) {
+      return mainOf(k, L) < 0 && run2.every(function(j) {
         return on2[j].indexOf(k) >= 0;
       });
     });
     if (mk.length !== 1) return null;
     mk = mk[0];
-    if (run.some(function(j) {
+    if (run2.some(function(j) {
       return on2[j].some(function(k) {
         return k !== mk && mainOf(k, L) !== mk;
       });
@@ -41041,17 +41119,17 @@
       }
       save2(L);
     } });
-    var run = kRun;
-    clearTimeout(run.t);
-    run.t = setTimeout(function() {
-      holders(run);
+    var run2 = kRun;
+    clearTimeout(run2.t);
+    run2.t = setTimeout(function() {
+      holders(run2);
     }, 150);
     return true;
   }
-  function holders(run) {
-    if (kRun === run) kRun = null;
-    var id = run.id, b0 = run.b0;
-    run.b0 = null;
+  function holders(run2) {
+    if (kRun === run2) kRun = null;
+    var id = run2.id, b0 = run2.b0;
+    run2.b0 = null;
     if (!b0 || !full() || !active()) return;
     var j = idx()[id];
     if (j == null) return;
