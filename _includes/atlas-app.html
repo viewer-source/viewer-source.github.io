@@ -1891,8 +1891,8 @@ page, so its styles keep the base they were made on).
     pump();
     return g.p;
   }
-  function pump() {   // held while Edit pressed early waits for the editor's code (editEarly): the link is the code's
-    while (busy < 3 && queue.length && !earlyB) {
+  function pump() {   // held while Edit or Overlays pressed early waits for its code (editEarly, plugWin): the link is the code's
+    while (busy < 3 && queue.length && !earlyB && !ovlPress) {
       var g = queue.shift();
       busy++;
       g.run();
@@ -4787,9 +4787,9 @@ page, so its styles keep the base they were made on).
     if (!h) return;   // no plugin
     if (h.id === 'ovl' && !window.ViewerOverlay) {   // pressed before its code is in: the pressed look, from 1 s the pulse, the panel shown whole once it is
       if (!b || b.classList.contains('m2-open')) return;
-      var t = setTimeout(function () { b.classList.add('m2-ri-slow'); }, 1000), end = function () { clearTimeout(t); b.classList.remove('m2-ri-slow', 'm2-open'); };
-      b.classList.add('m2-open');
-      ovlLoad(function () { end(); plugWin(show); }, end);
+      var t = setTimeout(function () { b.classList.add('m2-ri-slow'); }, 1000), end = function () { clearTimeout(t); b.classList.remove('m2-ri-slow', 'm2-open'); ovlPress = false; pump(); };
+      b.classList.add('m2-open'); ovlPress = true;
+      ovlLoad(function () { end(); plugWin(show); }, end, true);
       return;
     }
     // the item's record no longer shows, so its selection goes with it (the pin and a process's lit lines)
@@ -4803,11 +4803,13 @@ page, so its styles keep the base they were made on).
   infoHeading('ovl', 'Overlays', function () { ovlBody(); });   // overlays: its code loaded the first time (ovlLoad)
   // at idle once the rest of the list is asked for, where the Overlays icon is, so its panel opens whole at its press
   atIdle(function () { var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]'); if (b && b.offsetParent && !CLOSED) ovlLoad(function () {}); });
-  function ovlLoad(then, fail) {   // the overlay code, from the viewer's overlay/, in order (the panel last); fail: it did not load
+  // fetched side by side, run in order (async false); now: pressed, at the link's front (else low, behind the maps' pictures)
+  var ovlPress = false;
+  function ovlLoad(then, fail, now) {   // the overlay code, from the viewer's overlay/, in order (the panel last); fail: it did not load
     if (window.ViewerOverlay) { then(); return; }
-    if (!ovlWait) ovlWait = ['colour', 'zip', 'table', 'match', 'overlay', 'panel'].reduce(function (q, n) {
-      return q.then(function () { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = OVERLAY + n + '.js' + BUILD; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); });
-    }, Promise.resolve()).then(function () { if (window.ViewerOverlay && current) ovlUse(current); }, function () { ovlWait = null; });   // in: the datasets kept for the map shown, whichever way it came
+    if (!ovlWait) ovlWait = Promise.all(['colour', 'zip', 'table', 'match', 'overlay', 'panel'].map(function (n) {
+      return new Promise(function (res, rej) { var s = document.createElement('script'); s.async = false; if (!now) s.fetchPriority = 'low'; s.src = OVERLAY + n + '.js' + BUILD; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    })).then(function () { if (window.ViewerOverlay && current) ovlUse(current); }, function () { ovlWait = null; });   // in: the datasets kept for the map shown, whichever way it came
     ovlWait.then(function () { if (window.ViewerOverlay) then(); else if (fail) fail(); });
   }
   // the datasets ticked colour the map only while the Overlays panel is shown (plugShown 'ovl'); closing it draws the map
@@ -7966,8 +7968,17 @@ page, so its styles keep the base they were made on).
       var go = function () { if (earlyB !== b) return; editDone(); editReplay = true; try { b.click(); } finally { editReplay = false; } };   // replayed once, ready or not (a failure is said by editing)
       Promise.resolve(editor.ready && editor.ready()).then(go, go);
     };
-    if (editor) wait(); else { editorWait.push(wait); editorLoad(true); }
+    if (editor) wait(); else { editorWait.push(wait); editorLoad(true); editCode(); }
     return true;
+  }
+  // the drawing code the editor's start asks for (main.js ready: engines.js sbpy, core.js layout, sbgn.js sbReader,
+  // celldesigner.js cdpy), asked for beside editor.js at an early press, so it does not wait for editor.js to run; a
+  // name changed there and not here only costs a fetch for nothing
+  function editCode() {
+    var d = current && current.downloads && current.downloads[0], cd = !!(d && d.label === 'CellDesigner');
+    ['converter/sbgn_edit', 'converter/sbml_edit', 'yrender/yrender', 'layout/layout'].concat(cd ? ['converter/cdrender', 'converter/cd_edit', 'converter/cd_make'] : current && (current.site || current).editBase ? ['converter/sbgnml_read'] : []).forEach(function (f) {
+      var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = RENDERERS + f + '.js' + BUILD; document.head.appendChild(l);
+    });
   }
   function editDone() { if (!earlyB) return; clearTimeout(earlyT); earlyB.classList.remove('m2-ri-slow', 'm2-open'); earlyB = null; pump(); }
   function editorIn() {   // the first map is in (or there is none): the editor's code may come, beside the nearest maps
