@@ -8,9 +8,10 @@
 //   fits(p, ix) -> { fits: [{ id, eq }], sure: id or null, why }   p: { L, R, accs } (L, R: ChEBI numbers drawn in and
 //     out, accs: the catalysts' UniProt accessions, open: the drawn ins and outs with no identity); sure only with a
 //     catalyst, every drawn in and out identified and a chemical on each side: one fit, or one by direction
-//   sides(p, keysOf, ix) -> { L, R, accs } from a process's items (ins, outs, enz: lists of keys)
+//   sides(p, ix) -> { L, R, accs, open } from a process's items (ins, outs, enz: lists of keys)
 //   keyed(procs, items, got) -> the processes with their items' keys in place of node ids (plan's and sides' input)
-//   find(p, ix, have) -> Find on one process (Properties): { mode, head, rows, write }, below
+//   find(p, ix, have) -> Find on one process (Properties): { mode, head, rows, write }, below; with no catalyst, a list
+//     only when each side has a chemical identified
 //   plan(procs, ix) -> [{ id, is: ['rhea:N'], why }] the processes Annotate writes: a catalyst identified, one sure
 //     reaction, no reaction identifier on the process already (HOLD)
 // Reads no network; the tables come in as text (tables.js).
@@ -108,6 +109,7 @@ function find(p, ix, have) {
   }
   var rows = f.fits.map(function (x) { return { id: x.id, eq: x.eq, url: LINK + x.id, note: note(x.id) + (f.sure === x.id && f.why === 'direction' ? ', its direction' : ''), current: now.indexOf(x.id) >= 0 }; });
   if (f.sure) rows.sort(function (a, b) { return (b.id === f.sure) - (a.id === f.sure); });
+  if (!s.accs.length && f.fits.length && (!Object.keys(groups(s.L, ix)).length || !Object.keys(groups(s.R, ix)).length)) return { mode: 'none', head: 'No match · a chemical identified on one side only', rows: [], genes: genes };   // from the chemicals alone, one side's chemical fits tens of reactions
   if (!rows.length) return { mode: 'none', head: s.L.length + s.R.length ? 'No match' : 'No chemical identified', rows: [], genes: genes };
   return { mode: 'list', head: rows.length === 1 ? '1 match' : rows.length + ' matches', rows: rows, genes: genes };
 }

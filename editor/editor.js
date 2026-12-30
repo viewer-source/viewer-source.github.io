@@ -3218,6 +3218,7 @@
         if (f.sure) rows.sort(function(a, b) {
           return (b.id === f.sure) - (a.id === f.sure);
         });
+        if (!s.accs.length && f.fits.length && (!Object.keys(groups(s.L, ix2)).length || !Object.keys(groups(s.R, ix2)).length)) return { mode: "none", head: "No match \xB7 a chemical identified on one side only", rows: [], genes };
         if (!rows.length) return { mode: "none", head: s.L.length + s.R.length ? "No match" : "No chemical identified", rows: [], genes };
         return { mode: "list", head: rows.length === 1 ? "1 match" : rows.length + " matches", rows, genes };
       }
