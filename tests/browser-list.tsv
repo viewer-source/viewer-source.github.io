@@ -157,6 +157,7 @@ hostile-files.js	5	-	{data}
 hover.js	6	-	
 icon-grid.js	8	-	
 icon-props-live.js	7	3	
+icon-rows-wrap.js	10	-	{base}
 identifiers.js	8	-	
 ids-versions.js	9	-	
 insets-kept.js	10	-	
