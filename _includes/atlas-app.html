@@ -1905,11 +1905,28 @@ page, so its styles keep the base they were made on).
     return Promise.all([get(m.image + ver(m), low), m.annotation ? get(m.annotation + ver(m), low) : null,
       src ? get(src.data + ver(src), low) : null]);
   }
-  function prefetch() {
-    var here = Math.max(0, maps.indexOf(current));
-    maps.map(function (m, i) { return [Math.abs(i - here), m]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; })
-      .forEach(function (m, i) { files(m, true); if (i === 4) legendCard(); });
-    legendCard();   // fewer than five maps
+  // The maps ahead in three steps: the map shown and the five nearest it in the list, then the editor's code and the
+  // drawing code it runs (editorLoad, codeIn), then the rest of the list, so the code a press on Edit needs never shares
+  // the link with dozens of pictures. A hidden folder's maps (Tests) are not fetched ahead unless one of them is shown
+  // (opened by its address) or the folder is (showHidden): they are fetched at their click.
+  var NEAR = 6, nearP = null, restGo = false, restCap = 0, editorComing = false;
+  function prefetch() {   // the maps ahead, nearest first
+    var here = Math.max(0, maps.indexOf(current)), hid = current && hiddenHere(current) ? HIDE.filter(function (n) { return gIn(current.group || '', n); })[0] : null;
+    var order = maps.map(function (m, i) { return [Math.abs(i - here), m]; }).filter(function (x) { return !hiddenHere(x[1]) || (hid && gIn(x[1].group || '', hid)); })
+      .sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
+    var near = Promise.all(order.slice(0, NEAR).map(function (m) { return files(m, true); }));
+    if (!nearP) { nearP = near; near.then(function () { if (!editorComing) restNow(); else if (!restCap) restCap = setTimeout(restNow, 15000); }); }   // no editor to wait for: the rest at once; else at the latest 15 s on
+    if (restGo) order.slice(NEAR).forEach(function (m) { files(m, true); });
+    legendCard();   // the legend's cards with the nearest maps
+  }
+  function restNow() {   // the editor and its drawing code in (or failed, or none coming): the rest of the maps may come
+    if (restGo) return;
+    restGo = true; clearTimeout(restCap);
+    if (current) prefetch();
+  }
+  function afterNear(f) {   // f once the nearest maps are in, at the latest 3 s on, at an idle moment
+    var cap = new Promise(function (res) { setTimeout(res, 3000); });
+    Promise.race([nearP || Promise.resolve(), cap]).then(function () { (window.requestIdleCallback || setTimeout)(f, { timeout: 2000 }); });
   }
   // the legend's card loads quietly with the maps, after the nearest ones, so it shows at once when opened,
   // even on the first load
@@ -6968,7 +6985,7 @@ page, so its styles keep the base they were made on).
   }
   function offPump() {   // one file at a time, only while the page's own loading is idle
     if (!offQueue.length) return void offRefresh();
-    if (busy || queue.length) return void setTimeout(offPump, 1000);
+    if (busy || queue.length || !restGo) return void setTimeout(offPump, 1000);   // after the page's own loading, the rest of the list included
     var u = offQueue.shift();
     fetch(u, { priority: 'low' }).then(function (r) { return r.ok && r.blob(); }).catch(function () { delete offAsked[u]; }).then(function () {
       var p = pathOf(u);
@@ -7868,7 +7885,7 @@ page, so its styles keep the base they were made on).
     recKey: { get: function () { return recKey; } }, recId: { get: function () { return recId; } }, recIn: { get: function () { return recIn; } }, recOut: { get: function () { return recOut; } }, recWhen: { get: function () { return recWhen; } },   // a map's records under its ID (keyLearn)
     moved: { get: function () { return MOVED; } },   // the list loadMoved read ({old: new}), null until it is read: the editor's IDs are made free of both columns (own.js idsTaken)
     loadMoved: { get: function () { return loadMoved; } },   // the old IDs and the new ({old: new}), for the IDs kept in this browser and a folder's record (own.js movedMap)   // on unless map_ids: no: every map entering GitHub has a short ID (own.js toSiteMany, tabGo)
-    setPrivate: { get: function () { return setPrivate; } },
+    setPrivate: { get: function () { return setPrivate; } }, codeIn: { get: function () { return restNow; } },   // codeIn: the editor's drawing code in (main.js engines), the rest of the maps may come
     liveOnSave: { get: function () { return liveOnSave; } },
     publicVersions: { get: function () { return publicVersions; } },   // the build's public versions of the owner's published maps, left out of the list
     closed: { get: function () { return closed; } },
@@ -7888,7 +7905,9 @@ page, so its styles keep the base they were made on).
   // shown through the editor from the first view), or for an address naming one of the reader's own maps
   function editorSoon() {
     if (editorAsked || CLOSED) return;
-    if (win === 'edit' || eRight.open || editorAfter === 'in' || keepsWork() || /^mine-/.test(location.hash.slice(1))) return editorLoad(true);
+    editorComing = true;
+    if (win === 'edit' || eRight.open || keepsWork() || /^mine-/.test(location.hash.slice(1))) return editorLoad(true);
+    if (editorAfter === 'in') return afterNear(function () { editorLoad(); });   // the first map already in: after the nearest maps
     editorAfter = 'wait';
   }
   function keepsWork() {
@@ -7897,17 +7916,17 @@ page, so its styles keep the base they were made on).
   function editorIn() {   // the first map is in (or there is none): the editor's code may come now
     if (editorAfter === 'in') return;
     var w8 = editorAfter === 'wait'; editorAfter = 'in';
-    if (w8) (window.requestIdleCallback || setTimeout)(function () { editorLoad(); }, { timeout: 2000 });
+    if (w8) afterNear(function () { editorLoad(); });   // after the five nearest maps, before the rest of the list
   }
   function editorLoad(now) {
     if (editorAsked || CLOSED) return;   // a closed page's maps are read only
-    editorAsked = true;
+    editorAsked = true; editorComing = true;
     setTimeout(function () {   // after the viewer's script has run to its end
       var s = document.createElement('script');
       if (!now) s.fetchPriority = 'low';   // behind the next maps' pictures
       s.src = EDITOR + 'editor.js' + BUILD;
       s.onload = function () { offCode(); grid.classList.remove('m2-edit-wait'); editor = window.m2Editor(V); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
-      s.onerror = function () { grid.classList.remove('m2-edit-wait'); editorAsked = false; ownIn = true; if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };
+      s.onerror = function () { restNow(); grid.classList.remove('m2-edit-wait'); editorAsked = false; ownIn = true; if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };
       document.head.appendChild(s);
     }, 0);
   }

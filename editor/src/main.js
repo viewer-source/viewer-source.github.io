@@ -1,6 +1,6 @@
 // The editor's entry: the viewer loads the built editor.js (editor/build.js bundles this file and what it imports) once
 // its style turns --m2-edit on, and calls window.m2Editor with V. The parts start in this order.
-import { addFormats, plant, setV, stateNow } from './state.js';
+import { V, addFormats, plant, setV, stateNow } from './state.js';
 import { __start as start_core } from './core.js';
 import { __start as start_live } from './live.js';
 import { __start as start_drawing } from './drawing.js';
@@ -25,10 +25,11 @@ import { registry } from './tools.js';
 // moment once the editor is in, where the Edit tab is, so pressing Edit waits on no script; a CellDesigner map's own
 // scripts come with its read-ahead (warmUp)
 function engines() {
+  var done = function () { if (V.codeIn) V.codeIn(); };   // the viewer's other maps come once this code is in (atlas-app.html restNow)
   (window.requestIdleCallback || function (f) { setTimeout(f, 0); })(function () {
     var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
-    if (!eb || !eb.offsetParent) return;
-    sbpy(true); layout(true);   // quiet: offline or a script missing, nothing is said until Edit asks for it
+    if (!eb || !eb.offsetParent) return done();
+    Promise.all([sbpy(true), layout(true)]).then(done, done);   // quiet: offline or a script missing, nothing is said until Edit asks for it
   }, { timeout: 3000 });
 }
 window.m2Editor = function (v) {

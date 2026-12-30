@@ -42229,13 +42229,15 @@
 
   // editor/src/main.js
   function engines() {
+    var done = function() {
+      if (V.codeIn) V.codeIn();
+    };
     (window.requestIdleCallback || function(f) {
       setTimeout(f, 0);
     })(function() {
       var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
-      if (!eb || !eb.offsetParent) return;
-      sbpy(true);
-      layout(true);
+      if (!eb || !eb.offsetParent) return done();
+      Promise.all([sbpy(true), layout(true)]).then(done, done);
     }, { timeout: 3e3 });
   }
   window.m2Editor = function(v) {
