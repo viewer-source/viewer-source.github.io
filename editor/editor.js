@@ -35335,9 +35335,19 @@
   function editShown() {
     return editMap(V.current);
   }
+  var workWait;
   function editMap(m, sure) {
     var url = graphmlOf(m);
     if (!url) return;
+    var w = token() && repo() && V.workFor ? V.workFor(m) : m;
+    workWait = w !== m && w !== "switch";
+    if (w !== m) {
+      if (workWait) {
+        buttons();
+        between(false);
+      }
+      return;
+    }
     clearTimeout(preTimer);
     if (!V.draftsDone()) {
       V.draftsIn.then(function() {
@@ -39036,6 +39046,9 @@
     __run462();
     __run472();
     __run482();
+  }
+  function workWaiting() {
+    return workWait;
   }
 
   // editor/src/circles.js
@@ -43338,7 +43351,9 @@
       aheadSoon();
     }, ready: ready2, readyNow, pictured: function(failed) {
       if (picWait) shown(!!failed);
-    }, judge: buttons };
+    }, judge: buttons, again: function() {
+      if (!on && workWaiting()) setTimeout(shown, 0);
+    } };
   };
 })();
 //# sourceMappingURL=editor.js.map

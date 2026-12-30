@@ -5931,6 +5931,23 @@ page, so its styles keep the base they were made on).
   // edited on the website directly (book/website-editing.md): the first save of a map edited as a website row makes its
   // public version follow the map as saved (own.js goLive), so opening a row while editing publishes nothing by itself
   function liveOnSave(id) { return !!held && held.own === id && spacesFlow(); }
+  // what the editor may edit for m, owner connected in Website and GitHub: m itself, unless m is a public version. A
+  // public version is never edited itself, as its file is the site's (a save would write a new file under its public
+  // name): its working map is shown and edited ('switch'); 'wait' while the owner's maps are not read yet (a slow GitHub,
+  // a reload: the working map not known yet, the editor tries again once they are, setPrivate); null: none to edit.
+  // Case: Glycolysis, cardiac muscle reloaded in edit mode before GitHub answered, its moves saved as a new
+  // maps/glycolysis-cardiac.sbgn and the map left blank
+  function workFor(m) {
+    var pub = !!m && !m.priv && !m.mine && !!m.publicAt;   // the site's entry of a public version (build.py stage_public), its Website row too
+    if (!spacesFlow() || !(isSite(m) || pub)) return m;
+    var pn = isSite(m) ? pnOf[m.id] : m.stem || m.id, ow = ownerOf(m) || ownerByPn[pn] || null;
+    if (!ow) maps.forEach(function (x) { if (!ow && x.priv && !x.binned && x.publicName === pn) ow = x; });
+    if (ow && !ow.binned) {
+      if (!(current && current.id === ow.id)) { if (isSite(m)) setHeld({ site: m.id, own: ow.id }); picked = []; pickFrom = m.id; chosen = ow; show(ow); buildList(document.getElementById('m2-search').value); }
+      return 'switch';
+    }
+    return privIn ? null : 'wait';
+  }
   function siteToMine(then) {
     if (!spacesFlow() || !isSite(current)) return false;
     var ow = ownerOf(current);
@@ -6693,7 +6710,7 @@ page, so its styles keep the base they were made on).
   // first (the site's maps alone, their own groups empty, no Website | GitHub) and then jumps to the right one; the map is shown meanwhile
   var listHold = !privIn && !CLOSED;
   if (listHold) setTimeout(function () { if (listHold) { listHold = false; if (siteList) buildList(document.getElementById('m2-search').value); } }, 3000);
-  function setPrivate(list) { privList = list; privIn = true; listHold = false; if (siteList) refreshMine(); }
+  function setPrivate(list) { privList = list; privIn = true; listHold = false; if (siteList) refreshMine(); ed.again(); }   // again: an Edit window waiting for the working map (workFor 'wait') goes on
   // a Website row's folder and place from its row in places.tsv (own.js webAt; rid: its working map's file name, else
   // its own id); a row the file lacks at its folder's end, as the build puts it (build.py place_all)
   function webRowAt(s, rid) {
@@ -7889,6 +7906,7 @@ page, so its styles keep the base they were made on).
            set: function (v) { if (eRight() && (v === 'edit' || eRight.open)) eRight.open = v === 'edit'; else win = v; } },
     railMark: { get: function () { return railMark; } }, editable: { get: function () { return editable; } },   // editable: a map that can be edited (the editor's Edit tab)
     workOf: { get: function () { return function (m) { return spacesFlow() ? ownerOf(m) : null; }; } },   // Website and GitHub: a public version's working map, the one the Edit tab and E open
+    workFor: { get: function () { return workFor; } },   // the map the editor may edit for m (a public version: its working map, shown first)
     chosen: { get: function () { return chosen; } },
     put: { get: function () { return put; } },
     blank: { get: function () { return blank; } },   // the view empty: the tab's last map deleted
@@ -8034,6 +8052,7 @@ page, so its styles keep the base they were made on).
   var ed = { paint: function () { if (editor) editor.paint(); }, away: function () { if (editor) editor.away(); },
              leaving: function (m) { if (editor) editor.leaving(m); }, left: function (m) { if (editor) editor.left(m); },
              pictured: function (failed) { if (editor && editor.pictured) editor.pictured(failed); },
+             again: function () { if (editor && editor.again) editor.again(); },   // an Edit window waiting for a public version's working map (workFor) goes on
              keep: keep, boxes: boxes };
 })();
 </script>
