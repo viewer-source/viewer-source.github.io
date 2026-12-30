@@ -6816,9 +6816,23 @@ page, so its styles keep the base they were made on).
   // ---------- kept for offline (sw.js, the site's service worker) ----------
   // The page, its code and every file it fetches from this site are kept by the worker, so the same address opens
   // without a connection. Offline, a map whose picture is not kept is grey in the list and says so when chosen. Idle and
-  // online, more is kept by steps: the map shown's own file, then its group's files when they total OFF_MAX or less,
-  // then the whole list's (each map's size from the index); never on Save-Data or 2g, never on a closed page.
-  var offKept = null, offName = null, offAsked = {}, offQueue = [], offTimer = 0, OFF_MAX = 10 * 1048576;
+  // online, more is kept by steps: the map shown's own file at once, then, a quiet minute after the page's own loading
+  // (offQuiet), every format's drawing code, its group's files when they total OFF_MAX or less and the whole list's
+  // (each map's size from the index), one file at a time; never on Save-Data or 2g, never on a closed page.
+  var offKept = null, offName = null, offAsked = {}, offQueue = [], offTimer = 0, OFF_MAX = 10 * 1048576, OFF_QUIET = 60000, offLast = 0, offCalm = false, offLater = [];
+  // the quiet minute: no file of the page's for OFF_QUIET ms, its queue empty and the rest of the list asked for. A
+  // driven browser waits none (the offline tests), unless atlas-off-quiet names the wait (the measurements)
+  try { var q0 = localStorage.getItem('atlas-off-quiet'); OFF_QUIET = q0 != null ? +q0 || 0 : navigator.webdriver ? 0 : OFF_QUIET; } catch (e) {}
+  try { new PerformanceObserver(function (l) { if (!offCalm && l.getEntries().length) offLast = performance.now(); }).observe({ type: 'resource', buffered: true }); } catch (e) {}
+  function offQuiet(f) {   // f once the quiet minute has passed
+    if (offCalm) return void f();
+    offLater.push(f);
+    if (offLater.length > 1) return;
+    (function look() {
+      if (busy || queue.length || !restGo || performance.now() - offLast < OFF_QUIET) return void setTimeout(look, OFF_QUIET ? 5000 : 200);
+      offCalm = true; offLater.splice(0).forEach(function (g) { g(); });
+    })();
+  }
   var offHave = {};   // the paths the worker keeps now (online too), for the list's Keep for offline
   var offDown = false;   // the worker found the site unreachable (sw.js net): offline even where navigator.onLine stays true
   function offline() { return !navigator.onLine || offDown; }
@@ -6943,7 +6957,8 @@ page, so its styles keep the base they were made on).
     var todo = site.filter(offChosen);   // chosen: whatever the connection
     if (m && !m.mine && !(c && (c.saveData || /2g/.test(c.effectiveType || '')))) {
       var group = m.group ? site.filter(function (x) { return x.group === m.group; }) : [];
-      todo = [m].concat(offSize(group) <= OFF_MAX ? group : [], offSize(site) <= OFF_MAX ? site : [], todo);
+      todo = [m].concat(offCalm && offSize(group) <= OFF_MAX ? group : [], offCalm && offSize(site) <= OFF_MAX ? site : [], todo);
+      if (!offCalm) offQuiet(offAhead);   // the group and the list after the quiet minute
     }
     todo.forEach(function (x) { offFiles(x).forEach(function (u) { if (!offAsked[u]) { offAsked[u] = 1; offQueue.push(u); } }); });
     offPump();
@@ -7008,14 +7023,15 @@ page, so its styles keep the base they were made on).
       setTimeout(offPump, 50);
     });
   }
-  function offCode() {   // the drawing code of every format, once the editor is loaded: a format first edited offline has it
-    var w = offWorker();
-    if (!w || !w.controller) return;
-    var get1 = function (u) { if (!offAsked[u]) { offAsked[u] = 1; netFetch(u, { priority: 'low' }).then(function (r) { return r.ok && r.blob(); }).catch(function () { delete offAsked[u]; }); } };   // small: not behind the pictures
+  function offCode() {   // the drawing code of every format, once the editor is loaded and the quiet minute passed: a format first edited offline has it
+    var w = offWorker(), c = navigator.connection;
+    if (!w || !w.controller || c && (c.saveData || /2g/.test(c.effectiveType || ''))) return;
+    if (!offCalm) return void offQuiet(offCode);
+    var get1 = function (u) { if (!offAsked[u]) { offAsked[u] = 1; offQueue.unshift(u); } };   // small: before the pictures, one at a time
     get1(EDITOR + 'editor.js' + BUILD);
     // the scripts the editor loads as it goes (engines.js, drawing.js, celldesigner.js, core.js, sbgn.js's worker); the rest is in editor.js
     ['yrender/yrender.js', 'converter/cdrender.js', 'converter/cd_edit.js', 'converter/cd_make.js', 'converter/sbgn_edit.js', 'converter/sbgn_worker.js',
-     'converter/sbml_edit.js', 'converter/sbgnml_read.js', 'converter/sbml_read.js', 'converter/sbml_first.js', 'layout/layout.js', 'layout/first_layout.js'].forEach(function (f) { get1(RENDERERS + f + BUILD); });
+     'converter/sbml_edit.js', 'converter/sbgnml_read.js', 'converter/sbml_read.js', 'converter/sbml_first.js', 'layout/layout.js', 'layout/first_layout.js'].forEach(function (f) { get1(RENDERERS + f + BUILD); }); offPump();
   }
   if (document.readyState === 'complete') setTimeout(offStart, 0); else window.addEventListener('load', function () { setTimeout(offStart, 0); });
   // ---------- the right-click menu over the map (--m2-context: 1) ----------
