@@ -6,6 +6,8 @@
 // Properties show Identifiers above References with the Rhea row; Find on the uncatalysed process lists 23728 from
 // the chemicals; a row's click writes it, one undo step; the right-click Annotate on a process writes its Rhea. A
 // signalling step (the same files with a process taking PTGS1, a protein, in) shows no Identifiers.
+// process-reversible.sbgn (the demo map Glycolysis, cardiac muscle): Find on a reversible process (GPI) and on one whose
+// catalysts come through an OR gate (ADCY5, ADCY6) writes Rhea 11816 and 15389.
 //   node tests/annotate-process.js [base address] [--local] [--pieces]
 // --pieces: the sample tables served cut into pieces (tests/lib/sample-pieces.js), as the site serves the real ones:
 //   the large tables never fetched whole
@@ -137,6 +139,17 @@ var CD = require('../renderers/converter/cd_make.js');
     ok(tg + 'a step of chemicals beside it keeps its Identifiers', !!(await box()));
   }
   ok('no page errors', !errs.length, errs.join(' | '));
+  // the owner's Glycolysis, cardiac muscle (SBGN-ML): GPI on a reversible process (two production arcs, one from each
+  // port) and adenylate cyclase through an OR gate (ADCY5, ADCY6) on ATP to cAMP and diphosphate, ATP the only
+  // substance on its side of Rhea 15389: Find writes each process's reaction by its catalysts
+  await page.goto(base, { waitUntil: 'load' });
+  await OM.byFile(page, base, path.join(T, 'process-reversible.sbgn'));
+  await edit();
+  for (var G of [{ id: 'n10', want: 'Written · catalysed by GPI', rx: '11816' }, { id: 'n21', want: 'Written · catalysed by ADCY5, ADCY6', rx: '15389' }]) {
+    await pick(G.id); await find();
+    var W = await list(), gl = await now();
+    ok('SBGN-ML: ' + G.want + ' (Rhea ' + G.rx + ')', W.head === G.want && new RegExp('rhea:' + G.rx).test(gl), JSON.stringify(W));
+  }
   await b.close();
   if (PS) { ok('--pieces: the tables read in pieces, the large ones never whole', PS.asked.some(function (f) { return /^pieces\//.test(f); }) && !PS.asked.some(function (f) { return /^(hgnc|chebi|go-bp|rhea|chebi-groups|groups)\.tsv/.test(f); }), PS.asked.join(' ')); PS.done(); }
   console.log(bad ? bad + ' WRONG' : 'all ok');

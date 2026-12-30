@@ -6785,14 +6785,42 @@
       return [];
     }
     var own2 = {}, P = {}, out = [], PROC = /^(process|omitted process|uncertain process|association|dissociation)$/, CAT = /^(catalysis|modulation|stimulation|necessary stimulation)$/;
+    var gate = {}, into = {}, first = {}, side = {};
     Array.prototype.forEach.call(D.getElementsByTagNameNS("*", "glyph"), function(g) {
-      var id = g.getAttribute("id");
-      if (!PROC.test(g.getAttribute("class") || "")) return;
+      var id = g.getAttribute("id"), cl = g.getAttribute("class") || "", ports2 = Array.prototype.filter.call(g.childNodes, function(c) {
+        return c.localName === "port" && c.getAttribute("id");
+      });
+      if (/^(and|or|not)$/.test(cl)) {
+        gate[id] = id;
+        ports2.forEach(function(c) {
+          gate[c.getAttribute("id")] = id;
+        });
+        return;
+      }
+      if (!PROC.test(cl)) return;
       own2[id] = id;
-      Array.prototype.forEach.call(g.childNodes, function(c) {
-        if (c.localName === "port" && c.getAttribute("id")) own2[c.getAttribute("id")] = id;
+      ports2.forEach(function(c, i) {
+        own2[c.getAttribute("id")] = id;
+        if (!i) first[id] = c.getAttribute("id");
       });
     });
+    Array.prototype.forEach.call(D.getElementsByTagNameNS("*", "arc"), function(a) {
+      var t = a.getAttribute("target");
+      if (a.getAttribute("class") === "logic arc" && gate[t]) (into[gate[t]] || (into[gate[t]] = [])).push(a.getAttribute("source"));
+    });
+    var through = function(s, seen2) {
+      if (!gate[s]) return [s];
+      var g = gate[s], o = [];
+      seen2 = seen2 || {};
+      if (seen2[g]) return o;
+      seen2[g] = 1;
+      (into[g] || []).forEach(function(x) {
+        through(x, seen2).forEach(function(y) {
+          if (o.indexOf(y) < 0) o.push(y);
+        });
+      });
+      return o;
+    };
     var at2 = function(id) {
       if (P[id]) return P[id];
       var keys = [];
@@ -6807,11 +6835,31 @@
     Array.prototype.forEach.call(D.getElementsByTagNameNS("*", "arc"), function(a) {
       var c = a.getAttribute("class") || "", s = a.getAttribute("source"), t = a.getAttribute("target");
       if (c === "consumption" && own2[t]) at2(own2[t]).ins.push(s);
-      else if (c === "production" && own2[s]) at2(own2[s]).outs.push(t);
-      else if (CAT.test(c) && own2[t]) {
-        at2(own2[t]).cats.push(s);
-        if (c === "catalysis") at2(own2[t]).enz.push(s);
-      }
+      else if (c === "production" && own2[s]) {
+        at2(own2[s]).outs.push(t);
+        (side[own2[s]] || (side[own2[s]] = [])).push([s, t]);
+      } else if (CAT.test(c) && own2[t]) through(s).forEach(function(x) {
+        at2(own2[t]).cats.push(x);
+        if (c === "catalysis") at2(own2[t]).enz.push(x);
+      });
+    });
+    out.forEach(function(p) {
+      var L = side[p.id] || [];
+      if (p.ins.length || !first[p.id] || !L.some(function(x) {
+        return x[0] === first[p.id];
+      }) || L.every(function(x) {
+        return x[0] === first[p.id];
+      })) return;
+      p.ins = L.filter(function(x) {
+        return x[0] === first[p.id];
+      }).map(function(x) {
+        return x[1];
+      });
+      p.outs = L.filter(function(x) {
+        return x[0] !== first[p.id];
+      }).map(function(x) {
+        return x[1];
+      });
     });
     return out;
   }
