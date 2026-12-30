@@ -6757,7 +6757,9 @@ page, so its styles keep the base they were made on).
   }
   function check() {
     if (document.visibilityState !== 'visible') return;
-    fetch('{{ include.index | relative_url }}' + (sentAny() ? '?t=' + Date.now() : ''), { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : null; })   // ?t: past a CDN copy older than this page's own writes, only while one waits for its build
+    var early = window.m2First && window.m2First.list;   // the first check: the list the page's head asked for while the page arrived
+    if (window.m2First) window.m2First.list = null;
+    (early && !sentAny() ? early : fetch('{{ include.index | relative_url }}' + (sentAny() ? '?t=' + Date.now() : ''), { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : null; }))   // ?t: past a CDN copy older than this page's own writes, only while one waits for its build
       .then(function (text) {
         if (!text || text === listText) return;
         var first = !listText;
