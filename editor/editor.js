@@ -3076,7 +3076,8 @@
           Object.keys(R.of).forEach(function(id) {
             var r = reaction(id, ix2);
             Object.keys(r.a).concat(Object.keys(r.b)).forEach(function(g) {
-              (R.by[g] || (R.by[g] = [])).push(id);
+              var l = R.by[g] || (R.by[g] = []);
+              if (l[l.length - 1] !== id) l.push(id);
             });
           });
         }
@@ -3212,8 +3213,17 @@
           var w = note4(f.sure) + (f.why === "direction" ? ", its direction" : "");
           return { mode: "sure", head: "Written \xB7 " + w, rows: [], write: { is: ["rhea:" + f.sure] }, sure: f.sure };
         }
+        var drawn = Object.assign({}, groups(s.L, ix2), groups(s.R, ix2)), extra = function(id) {
+          var r = reaction(id, ix2);
+          return Object.keys(r.a).concat(Object.keys(r.b)).filter(function(g, i, a) {
+            return !drawn[g] && a.indexOf(g) === i;
+          }).length;
+        };
         var rows = f.fits.map(function(x) {
-          return { id: x.id, eq: x.eq, url: LINK + x.id, note: note4(x.id) + (f.sure === x.id && f.why === "direction" ? ", its direction" : ""), current: now.indexOf(x.id) >= 0 };
+          return { id: x.id, eq: x.eq, url: LINK + x.id, note: note4(x.id) + (f.sure === x.id && f.why === "direction" ? ", its direction" : ""), current: now.indexOf(x.id) >= 0, extra: extra(x.id) };
+        });
+        rows.sort(function(a, b) {
+          return a.extra - b.extra || a.id - b.id;
         });
         if (f.sure) rows.sort(function(a, b) {
           return (b.id === f.sure) - (a.id === f.sure);

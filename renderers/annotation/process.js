@@ -38,7 +38,7 @@ function within(S, G) { return Object.keys(S).every(function (g) { return G[g]; 
 function way(r, L, R) { return within(L, r.a) && within(R, r.b) ? '>' : within(L, r.b) && within(R, r.a) ? '<' : null; }
 function byGroup(ix) {
   var R = ix.rheaReactions;
-  if (!R.by) { R.by = {}; Object.keys(R.of).forEach(function (id) { var r = reaction(id, ix); Object.keys(r.a).concat(Object.keys(r.b)).forEach(function (g) { (R.by[g] || (R.by[g] = [])).push(id); }); }); }
+  if (!R.by) { R.by = {}; Object.keys(R.of).forEach(function (id) { var r = reaction(id, ix); Object.keys(r.a).concat(Object.keys(r.b)).forEach(function (g) { var l = R.by[g] || (R.by[g] = []); if (l[l.length - 1] !== id) l.push(id); }); }); }   // each reaction once under a chemical, one on both sides too
   return R.by;
 }
 function fits(p, ix) {
@@ -107,7 +107,9 @@ function find(p, ix, have) {
     var w = note(f.sure) + (f.why === 'direction' ? ', its direction' : '');
     return { mode: 'sure', head: 'Written · ' + w, rows: [], write: { is: ['rhea:' + f.sure] }, sure: f.sure };
   }
-  var rows = f.fits.map(function (x) { return { id: x.id, eq: x.eq, url: LINK + x.id, note: note(x.id) + (f.sure === x.id && f.why === 'direction' ? ', its direction' : ''), current: now.indexOf(x.id) >= 0 }; });
+  var drawn = Object.assign({}, groups(s.L, ix), groups(s.R, ix)), extra = function (id) { var r = reaction(id, ix); return Object.keys(r.a).concat(Object.keys(r.b)).filter(function (g, i, a) { return !drawn[g] && a.indexOf(g) === i; }).length; };
+  var rows = f.fits.map(function (x) { return { id: x.id, eq: x.eq, url: LINK + x.id, note: note(x.id) + (f.sure === x.id && f.why === 'direction' ? ', its direction' : ''), current: now.indexOf(x.id) >= 0, extra: extra(x.id) }; });
+  rows.sort(function (a, b) { return a.extra - b.extra || a.id - b.id; });   // the closest to the drawing first: the fewest chemicals beyond those drawn (a plain transport before an exchange)
   if (f.sure) rows.sort(function (a, b) { return (b.id === f.sure) - (a.id === f.sure); });
   if (!s.accs.length && f.fits.length && (!Object.keys(groups(s.L, ix)).length || !Object.keys(groups(s.R, ix)).length)) return { mode: 'none', head: 'No match · a chemical identified on one side only', rows: [], genes: genes };   // from the chemicals alone, one side's chemical fits tens of reactions
   if (!rows.length) return { mode: 'none', head: s.L.length + s.R.length ? 'No match' : 'No chemical identified', rows: [], genes: genes };
