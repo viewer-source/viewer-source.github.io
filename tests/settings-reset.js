@@ -62,7 +62,7 @@ var KEEP = { 'atlas-space-order': '[]', 'atlas-hidden-maps': '[]', 'atlas-reset-
   await page.click('#m2-set-reset');
   await page.waitForSelector('.m2-ask:visible', { timeout: 5000 }).catch(function () {});
   var A = await page.evaluate(function () { var a = document.querySelector('.m2-ask'); return a && a.offsetParent !== null ? { text: a.textContent.replace(/\s+/g, ' '), yes: (a.querySelector('.m2-say-yes') || {}).textContent, no: (a.querySelector('.m2-say-no') || {}).textContent } : null; });
-  ok('asked first in the editor\u2019s window: "Reset every setting to its default? Your maps are not changed." Cancel, Reset', A && /Reset every setting to its default\? Your maps are not changed\./.test(A.text) && A.yes === 'Reset' && A.no === 'Cancel', JSON.stringify(A));
+  ok('asked first in the editor\u2019s window: "Reset every setting to its default?" Cancel, Reset', A && /^Reset every setting to its default\?$/.test(A.text) && A.yes === 'Reset' && A.no === 'Cancel', JSON.stringify(A));
   if (A) { await page.screenshot({ path: process.env.SHOT || '/dev/null', type: 'png' }).catch(function () {}); await page.click('.m2-ask .m2-say-no'); }
   await settle(page, 500);
   var C2 = await read(page);
