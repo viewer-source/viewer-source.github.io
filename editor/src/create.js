@@ -3554,6 +3554,7 @@ import { annotateItem, findFor, findWrite, findProc } from './annotate.js';
       var pf = propFmt(), R = pf && pf.refs ? pf.refs.of() : null, api = R && pf.refs, dbs = ['pubmed', 'doi'];
       if (!R && pf && pf.ids) { R = pf.ids.of(); api = pf.ids; dbs = R && ID_DBS[R.kind]; }
       if (!R || !dbs) return null;
+      if (!R.kind && pf.rxIds) R.items = R.items.filter(function (x) { return !(x.q === 'bqbiol:is' && /^rhea:/i.test(x.key || '')); });   // a process's Rhea reaction: shown under its Identifiers, not twice
       R.api = api; R.dbs = dbs; R.at = (R.kind || 'refs') + '\u0000' + R.id;
       if (R.kind) R.items.forEach(function (x) { x.own = idOwn(x.q, x.db ? x.key : ''); });   // a link with no db:id key is shown, not taken out
       return R;

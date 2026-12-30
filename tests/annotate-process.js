@@ -81,6 +81,8 @@ var CD = require('../renderers/converter/cd_make.js');
     await pick(p1);
     var B = await box();
     ok(tag + 'the process: Identifiers above References, the Rhea row', B && B.above && B.rows.join('|') === 'Rhea 23728', JSON.stringify(B));
+    var refRows = await page.$$eval('.m2-ed-prefs .m2-ed-prefl tr', function (l) { return l.map(function (t) { return t.textContent; }); });
+    ok(tag + 'References do not list the Rhea reaction again', !refRows.some(function (t) { return /Rhea/.test(t); }), JSON.stringify(refRows));
     await undo();
     ok(tag + 'one undo step gives the file back byte for byte', (await now()) === t0);
     await pick(p2);

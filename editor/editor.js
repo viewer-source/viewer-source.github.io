@@ -28251,6 +28251,9 @@
       dbs = R && ID_DBS[R.kind];
     }
     if (!R || !dbs) return null;
+    if (!R.kind && pf.rxIds) R.items = R.items.filter(function(x) {
+      return !(x.q === "bqbiol:is" && /^rhea:/i.test(x.key || ""));
+    });
     R.api = api2;
     R.dbs = dbs;
     R.at = (R.kind || "refs") + "\0" + R.id;
