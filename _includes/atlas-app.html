@@ -1905,9 +1905,9 @@ page, so its styles keep the base they were made on).
     return Promise.all([get(m.image + ver(m), low), m.annotation ? get(m.annotation + ver(m), low) : null,
       src ? get(src.data + ver(src), low) : null]);
   }
-  // The maps ahead in three steps: the map shown and the five nearest it in the list, then the editor's code and the
-  // drawing code it runs (editorLoad, codeIn), then the rest of the list, so the code a press on Edit needs never shares
-  // the link with dozens of pictures. A hidden folder's maps (Tests) are not fetched ahead unless one of them is shown
+  // The maps ahead in steps: the map shown and the five nearest it in the list, with the editor's code and the drawing
+  // code it runs beside them (editorLoad, codeIn), then the rest of the list, so the code a press on Edit needs never
+  // shares the link with dozens of pictures. A hidden folder's maps (Tests) are not fetched ahead unless one of them is shown
   // (opened by its address) or the folder is (showHidden): they are fetched at their click.
   var NEAR = 6, nearP = null, restGo = false, restCap = 0, editorComing = false;
   function prefetch() {   // the maps ahead, nearest first
@@ -1924,10 +1924,9 @@ page, so its styles keep the base they were made on).
     restGo = true; clearTimeout(restCap);
     if (current) prefetch();
   }
-  function afterNear(f) {   // f once the nearest maps are in, at the latest 3 s on, at an idle moment
-    var cap = new Promise(function (res) { setTimeout(res, 3000); });
-    Promise.race([nearP || Promise.resolve(), cap]).then(function () { (window.requestIdleCallback || setTimeout)(f, { timeout: 2000 }); });
-  }
+  // f at the first idle moment once the first map is in: the editor's code at low priority beside the nearest maps, whose
+  // small files wait on round trips more than on the link (measured on Slow 4G: behind them it came 3 s later)
+  function afterFirst(f) { (window.requestIdleCallback || setTimeout)(f, { timeout: 2000 }); }
   // the legend's card loads quietly with the maps, after the nearest ones, so it shows at once when opened,
   // even on the first load
   function legendCard() {   // both legends, the one that suits the map first
@@ -7907,7 +7906,7 @@ page, so its styles keep the base they were made on).
     if (editorAsked || CLOSED) return;
     editorComing = true;
     if (win === 'edit' || eRight.open || keepsWork() || /^mine-/.test(location.hash.slice(1))) return editorLoad(true);
-    if (editorAfter === 'in') return afterNear(function () { editorLoad(); });   // the first map already in: after the nearest maps
+    if (editorAfter === 'in') return afterFirst(function () { editorLoad(); });   // the first map already in
     editorAfter = 'wait';
   }
   function keepsWork() {
@@ -7916,7 +7915,7 @@ page, so its styles keep the base they were made on).
   function editorIn() {   // the first map is in (or there is none): the editor's code may come now
     if (editorAfter === 'in') return;
     var w8 = editorAfter === 'wait'; editorAfter = 'in';
-    if (w8) afterNear(function () { editorLoad(); });   // after the five nearest maps, before the rest of the list
+    if (w8) afterFirst(function () { editorLoad(); });   // beside the nearest maps, before the rest of the list
   }
   function editorLoad(now) {
     if (editorAsked || CLOSED) return;   // a closed page's maps are read only
