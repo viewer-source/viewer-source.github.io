@@ -7890,7 +7890,7 @@ page, so its styles keep the base they were made on).
     editRight: { get: function () { return eRight(); } },   // the Edit panel on the right: open across maps, also past one that cannot be edited
     win: { get: function () { return eRight() && eRight.open ? 'edit' : win; },   // with the Edit panel on the right, 'edit' is that panel open
            set: function (v) { if (eRight() && (v === 'edit' || eRight.open)) eRight.open = v === 'edit'; else win = v; } },
-    railMark: { get: function () { return railMark; } },
+    railMark: { get: function () { return railMark; } }, editable: { get: function () { return editable; } },   // editable: a map that can be edited (the editor's Edit tab)
     workOf: { get: function () { return function (m) { return spacesFlow() ? ownerOf(m) : null; }; } },   // Website and GitHub: a public version's working map, the one the Edit tab and E open
     chosen: { get: function () { return chosen; } },
     put: { get: function () { return put; } },
@@ -7974,15 +7974,21 @@ page, so its styles keep the base they were made on).
   function keepsWork() {
     try { return !!(localStorage.getItem('atlas-mine') || localStorage.getItem('atlas-where-asked') || JSON.parse(localStorage.getItem('atlas-edit-drafts') || '[]').length); } catch (e) { return false; }
   }
-  // Until the editor's code is in, the Edit tab is judged by the page as the editor judges it (core.js buttons: a map drawn
-  // from its own GraphML or CellDesigner file, or one with an editBase), so it shows with the map in the first view; no map
+  // A map that can be edited, the one rule (the editor's core.js buttons reads it as V.editable): drawn from its own GraphML
+  // or CellDesigner file, or from a file with an editBase (SBGN-ML, SBML), that file first in its downloads; never a map
+  // in Deleted; in Website and GitHub a public version judged by its working map, the one Edit opens. The formats' own
+  // answer (core.js graphmlOf) is held to it by tests/editable-rule.js
+  function editable(m) {
+    m = (m && spacesFlow() && ownerOf(m)) || m;
+    var d = m && m.downloads && m.downloads[0];
+    return !!(d && !m.binned && (d.label === 'GraphML' || d.label === 'CellDesigner' || (!m.shownAs && (m.site || m).editBase)));
+  }
+  // Until the editor's code is in, the Edit tab is judged by the page, so it shows with the map in the first view; no map
   // yet, it keeps its place unseen. Pressed then, the code is asked for at once and the window opens once it is in.
   function editPre() {
     if (editor || CLOSED) { if (CLOSED && !editor) grid.classList.add('m2-edit-off'); return; }
-    var m = current, d = m && m.downloads && m.downloads[0];
-    var can = !!m && !m.binned && (!!(d && (d.label === 'GraphML' || d.label === 'CellDesigner')) || !!(!m.shownAs && (m.site || m).editBase));
-    grid.classList.toggle('m2-edit-wait', !m);
-    grid.classList.toggle('m2-edit-off', !!m && !can);
+    grid.classList.toggle('m2-edit-wait', !current);
+    grid.classList.toggle('m2-edit-off', !!current && !editable(current));
   }
   // While it waits, no other map's file starts (pump), and the editor's start runs its drawing code at once (V.pressed);
   // the window opens once the editor says the shown map can be edited (ready: its scripts in), so it never opens half-built.
