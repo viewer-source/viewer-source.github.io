@@ -6823,7 +6823,7 @@ page, so its styles keep the base they were made on).
   // the quiet minute: no file of the page's for OFF_QUIET ms, its queue empty and the rest of the list asked for. A
   // driven browser waits none (the offline tests), unless atlas-off-quiet names the wait (the measurements)
   try { var q0 = localStorage.getItem('atlas-off-quiet'); OFF_QUIET = q0 != null ? +q0 || 0 : navigator.webdriver ? 0 : OFF_QUIET; } catch (e) {}
-  try { new PerformanceObserver(function (l) { if (!offCalm && l.getEntries().length) offLast = performance.now(); }).observe({ type: 'resource', buffered: true }); } catch (e) {}
+  try { new PerformanceObserver(function (l) { if (!offCalm && l.getEntries().some(function (e) { return !/index\.json$/.test(pathOf(e.name)); })) offLast = performance.now(); }).observe({ type: 'resource', buffered: true }); } catch (e) {}   // the list's check every 30 s (check) is no loading of the page's
   function offQuiet(f) {   // f once the quiet minute has passed
     if (offCalm) return void f();
     offLater.push(f);

@@ -18,8 +18,9 @@ import TB from '../../renderers/annotation/tables.js';
 import L2 from '../../renderers/annotation/layer2.js';
 import FD from '../../renderers/annotation/find.js';
 import PR from '../../renderers/annotation/process.js';
+import PC from '../../renderers/annotation/pieces.js';
 
-var ix, learnedText, loading;   // the index once built here (the learned table kept as text, joined by each map's pairs); the read under way
+var got0, loading;   // the tables once read here (load's answer: the learned table kept as text, joined by each map's pairs); the read under way
 var heads;   // each table's head (source, date, release) by index() name, from the worker or the index here: the notes line's sources
 function base() { return String((V && V.renderers) || '/renderers/').replace(/renderers\/?$/, 'annotation/'); }
 function gunzip(r) {
@@ -27,10 +28,29 @@ function gunzip(r) {
   return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
 }
 function headsOf(I) { var h = {}; Object.keys(I || {}).forEach(function (k) { if (I[k] && I[k].head) h[k] = { head: I[k].head }; }); return h; }
-// every table read (tables.json names each file) from at, the index built once: here when no worker runs, and in the
-// worker (editor/worker/annotate.js) by the same code
+// the tables from at: in pieces when the site has them and they are these tables' (pieces.json's version named in
+// tables.json; tools/annotation/split.js, renderers/annotation/pieces.js), each piece fetched when a run first reads it; else every table whole (tables.json names each file), the
+// index built once. Here when no worker runs, and in the worker (editor/worker/annotate.js) by the same code.
+// -> { ix, learned } whole, or { lazy, learned } in pieces
+function text(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }
 function load(at, step) {
-  return fetch(at + 'tables.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (head) {
+  var json = function (f) { return fetch(at + f).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); };
+  var P0 = json('pieces.json').then(null, function () { return null; });   // asked beside tables.json: one wait, not two
+  return json('tables.json').then(function (head) {
+    return P0.then(function (P) {
+      if (!P || !P.tables || !head.pieces || P.version !== head.pieces) return loadWhole(at, step, head);   // no pieces, or not these tables'
+      var get = function (f) { return fetch(at + f).then(/\.gz$/.test(f) ? gunzip : text).then(null, function (x) { var e = new Error(String(x && x.message || x)); e.tables = true; throw e; }); };   // tables: a piece not reached
+      var L = PC.lazy(P, get), lt = P.tables.learned;
+      L.step = step || null;
+      return (lt && lt.file ? get(lt.file) : Promise.resolve('')).then(function (learned) {
+        if (lt && lt.file) L.preload('learned', learned);
+        return { lazy: L, learned: learned };
+      });
+    });
+  });
+}
+function loadWhole(at, step, head) {
+  return Promise.resolve().then(function () {
     var T = head.tables || {}, names = TB.NAMES.filter(function (n) { return T[n] && T[n].file; });
     var done = 0;
     if (step) step(0, names.length);
@@ -43,10 +63,16 @@ function load(at, step) {
     });
   });
 }
+// a run on what load() gave: in pieces, made again until it read nothing missing (pieces.js until)
+function runOn(T, op, a) {
+  if (T.lazy) return T.lazy.until(function (I) { return run(op, I, T.learned, a); });
+  return Promise.resolve().then(function () { return run(op, T.ix, T.learned, a); });
+}
+function headsFor(T) { return T.lazy ? T.lazy.heads() : headsOf(T.ix); }
 function tables() {
-  if (ix) return Promise.resolve(ix);
+  if (got0) return Promise.resolve(got0);
   if (loading) return loading;
-  loading = load(base(), progress).then(function (r) { ix = r.ix; learnedText = r.learned; heads = headsOf(ix); return ix; });
+  loading = load(base(), progress).then(function (r) { got0 = r; heads = headsFor(r); return r; });
   loading.catch(function () { loading = undefined; });   // tried again at the next Annotate
   return loading;
 }
@@ -96,7 +122,7 @@ function offAsk1(op, args) {
       offW.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); offDown(); };
     } catch (e) { offNo = true; offW = null; }
   }
-  var here = function () { return tables().then(function (I) { return run(op, I, learnedText, args); }); };
+  var here = function () { return tables().then(function (T) { return runOn(T, op, args); }); };
   if (!offW) return here();
   return new Promise(function (res, rej) {
     var id = ++offSeq;
@@ -111,12 +137,39 @@ function offAsk1(op, args) {
 // map traces which release of each source annotated it: 'uniprot:P23219 hgnc:9604 (<run date>; HGNC <its release date>)'
 function noteOf(all, day, kind, tier, I) { var src = TB.sourcesOf(all, kind, tier, I); return all.join(' ') + ' (' + day + (src ? '; ' + src : '') + ')'; }
 function today() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+// the learned table joined by the open map's own pairs (each item's label and its identity, layer2.js identity), as
+// tables.js learnedIndex(text, pairs) gives it, but a label's pairs found only when an engine first looks that label up
+// (by[kind][label], the one way they read it): a Find needs a few labels, and the identities of the map's every item
+// would read a piece for each (book viewer/smart-opening-3, piece 10); skip: the item a Find is on
+function label1(l) { return String(l || '').replace(/\s+/g, ' ').trim(); }
+function mapLearned(text, items, skip, I) {
+  var B = TB.index({ learned: text || '' }).learned, kinds = {};
+  var byKind = function (kind) {
+    var base = B.by[kind] || {};
+    return new Proxy({}, { get: function (o, k) {
+      if (typeof k !== 'string') return undefined;
+      if (Object.prototype.hasOwnProperty.call(o, k)) return o[k];
+      var list = (base[k] || []).map(function (r) { return { label: r.label, keys: r.keys.slice(), maps: r.maps.slice() }; });
+      items.forEach(function (it) {
+        if (it === skip || it.kind !== kind || !it.label || label1(it.label).toLowerCase() !== k) return;
+        var id = L2.identity(it.kind, it.keys, I);
+        if (!id || !id.length) return;
+        var keys = id.slice().sort();
+        if (!list.some(function (x) { return x.keys.join(' ') === keys.join(' '); })) list.push({ label: label1(it.label), keys: keys, maps: [] });
+      });
+      o[k] = list.length ? list : undefined;
+      return o[k];
+    } });
+  };
+  var by = new Proxy({}, { get: function (o, kind) { return typeof kind !== 'string' ? undefined : kinds[kind] || (kinds[kind] = byKind(kind)); } });
+  return { head: B.head, by: by, rows: B.rows };
+}
 // what one run writes: both layers (layer2.js planAll), the open map's own pairs added to the learned names (learned:
 // the learned table's text)
 function plan(items, procs, I, learned) {
-  var day = today(), pairs = [];
-  items.forEach(function (it) { var k = it.label && L2.identity(it.kind, it.keys, I); if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: '' }); });
-  var J = Object.assign({}, I, { learned: TB.index({ learned: learned != null ? learned : learnedText || '' }, pairs).learned });
+  var day = today();
+  var J = Object.create(I);   // the tables with the learned table joined by this map's pairs; read through, never copied (in pieces, a copy would read every table)
+  J.learned = mapLearned(learned, items, null, I);
   var W = L2.planAll(items, procs || [], J), out = [];
   items.forEach(function (it) {
     var r = W[it.id];
@@ -143,9 +196,8 @@ function runAnnotate(I, learned, a) { var list = plan(a.items, a.procs, I, learn
 function runFind(I, learned, a) {
   var items = a.items, item = items.filter(function (it) { return (it.nodes || [it.id]).indexOf(a.id) >= 0; })[0];
   if (!item) return null;
-  var pairs = [];
-  items.forEach(function (it) { if (it === item) return; var k = it.label && L2.identity(it.kind, it.keys, I); if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: '' }); });
-  var J = Object.assign({}, I, { learned: TB.index({ learned: learned || '' }, pairs).learned });
+  var J = Object.create(I);
+  J.learned = mapLearned(learned, items, item, I);
   var res = FD.find(item, a.text, J, { items: items, procs: a.procs });
   var same = [], name = function (l) { return l.replace(/\s+/g, ' ').trim().toLowerCase(); };   // the format's other boxes of the same name and kind with no identifiers (fmt.ids.twins: SBGN-ML)
   if (a.twins && item.label) items.forEach(function (it) { if (it !== item && it.kind === item.kind && !(it.keys || []).length && it.label && name(it.label) === name(item.label)) same.push(it.id); });
@@ -211,4 +263,4 @@ function tablesDates() {
 function annotateItem(fmt, ids, warn) {
   return fmt && fmt.ids && fmt.ids.items ? ['Annotate', function () { annotate(fmt, ids, warn); }] : null;
 }
-export { annotate, annotateItem, plan, planProcs, findFor, findWrite, findProc, tablesDates, load, run, headsOf };
+export { annotate, annotateItem, plan, planProcs, findFor, findWrite, findProc, tablesDates, load, run, runOn, headsOf, headsFor };

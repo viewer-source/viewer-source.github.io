@@ -5,7 +5,9 @@
 // identifiers.org/rhea:23728), in the same undo step as the entities, and no EC number on PTGS1; a process's
 // Properties show Identifiers above References with the Rhea row; Find on the uncatalysed process lists 23728 from
 // the chemicals; a row's click writes it, one undo step; the right-click Annotate on a process writes its Rhea.
-//   node tests/annotate-process.js [base address] [--local]
+//   node tests/annotate-process.js [base address] [--local] [--pieces]
+// --pieces: the sample tables served cut into pieces (tests/lib/sample-pieces.js), as the site serves the real ones:
+//   the large tables never fetched whole
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 var settle = require('./lib/settle.js');
 require('./lib/side-left.js');
@@ -35,6 +37,8 @@ var CD = require('../renderers/converter/cd_make.js');
     r.fulfill({ status: 200, contentType: 'application/gzip', body: zlib.gzipSync(fs.readFileSync(src)) });
   });
   // the tables' worker: this folder's, bundled now, with --local; the site's otherwise (its fetches routed as the page's)
+  // --pieces: the sample tables cut into pieces and served so (tests/lib/sample-pieces.js), the editor's pieces path
+  var PS = process.argv.indexOf('--pieces') > 0 ? await require('./lib/sample-pieces.js').route(ctx, T) : null;
   await ctx.route('**/annotation/worker.js*', function (r) {
     var w = local && require('./editor-now.js').annotationWorker(here);
     if (!w) return r.continue();
@@ -114,6 +118,7 @@ var CD = require('../renderers/converter/cd_make.js');
   }
   ok('no page errors', !errs.length, errs.join(' | '));
   await b.close();
+  if (PS) { ok('--pieces: the tables read in pieces, the large ones never whole', PS.asked.some(function (f) { return /^pieces\//.test(f); }) && !PS.asked.some(function (f) { return /^(hgnc|chebi|go-bp|rhea|chebi-groups|groups)\.tsv/.test(f); }), PS.asked.join(' ')); PS.done(); }
   console.log(bad ? bad + ' WRONG' : 'all ok');
   process.exit(bad ? 1 : 0);
 })().catch(function (e) { console.error(e); process.exit(2); });

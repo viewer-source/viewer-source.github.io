@@ -1,9 +1,10 @@
 // The name tables' worker (book viewer/smart-opening-3, piece 8): Annotate's and Find's tables fetched, unpacked and
 // indexed here, off the page's thread, and their runs made here, so a first press never stops the page. Built into
-// renderers/annotation/worker.js by editor/build.js from editor/src/annotate.js's load and run, the same code the page
+// renderers/annotation/worker.js by editor/build.js from editor/src/annotate.js's load and runOn (the tables whole, or
+// in pieces fetched as the runs read them), the same code the page
 // runs where no worker can be made. The page asks { id, op, at, args } (at: the annotation folder's address) and gets
 // { id, out, heads } or { id, err, tables }, and { progress: [files read, of] } while the tables come (tables: the tables were not reached, so the page does not try them again).
-import { load, run, headsOf } from '../src/annotate.js';
+import { load, runOn, headsFor } from '../src/annotate.js';
 
 var got = null, loading = null;
 function tables(at) {
@@ -13,9 +14,9 @@ function tables(at) {
 }
 self.onmessage = function (e) {
   var m = e.data;
+  var reached = function (x) { self.postMessage({ id: m.id, err: String(x && x.message || x), tables: true }); };
   tables(m.at).then(function (T) {
-    var out;
-    try { out = run(m.op, T.ix, T.learned, m.args); } catch (x) { self.postMessage({ id: m.id, err: String(x && x.message || x) }); return; }
-    self.postMessage({ id: m.id, out: out, heads: headsOf(T.ix) });
-  }, function (x) { self.postMessage({ id: m.id, err: String(x && x.message || x), tables: true }); });
+    runOn(T, m.op, m.args).then(function (out) { self.postMessage({ id: m.id, out: out, heads: headsFor(T) }); },
+      function (x) { if (x && x.tables) reached(x); else self.postMessage({ id: m.id, err: String(x && x.message || x) }); });
+  }, reached);
 };

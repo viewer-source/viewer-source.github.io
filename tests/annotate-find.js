@@ -12,7 +12,9 @@
 // three, also the 2 other AA ticked, all three written in one step; Sar1 two ticked under hasVersion. Each write one
 // undo step, the file back byte for byte. Offline after the tables are read: Find still answers. Every request to the
 // site itself, none carrying the map's text; no script error. Not on a reaction (References has no Find).
-//   node tests/annotate-find.js [base address] [--local]
+//   node tests/annotate-find.js [base address] [--local] [--pieces]
+// --pieces: the sample tables served cut into pieces (tests/lib/sample-pieces.js), as the site serves the real ones:
+//   the large tables never fetched whole
 // --local: the editor bundled from editor/src/ and the converter's files of this folder routed into the page
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 var settle = require('./lib/settle.js');
@@ -42,6 +44,8 @@ var CD = require('../renderers/converter/cd_make.js');
     if (!fs.existsSync(src)) return r.fulfill({ status: 404, body: '' });
     r.fulfill({ status: 200, contentType: 'application/gzip', body: zlib.gzipSync(fs.readFileSync(src)) });
   });
+  // --pieces: the sample tables cut into pieces and served so (tests/lib/sample-pieces.js), the editor's pieces path
+  var PS = process.argv.indexOf('--pieces') > 0 ? await require('./lib/sample-pieces.js').route(ctx, T) : null;
   // the tables' worker: this folder's, bundled now, with --local; the site's otherwise (its fetches routed as the page's)
   await ctx.route('**/annotation/worker.js*', function (r) {
     var w = local && require('./editor-now.js').annotationWorker(here);
@@ -207,6 +211,7 @@ var CD = require('../renderers/converter/cd_make.js');
   ok('no request carries the map\'s text', !reqs.some(function (q) { return /Sar1|cPLA2|PRKAC/.test(q.url + q.body); }));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
+  if (PS) { ok('--pieces: the tables read in pieces, the large ones never whole', PS.asked.some(function (f) { return /^pieces\//.test(f); }) && !PS.asked.some(function (f) { return /^(hgnc|chebi|go-bp|rhea|chebi-groups|groups)\.tsv/.test(f); }), PS.asked.join(' ')); PS.done(); }
   console.log(bad ? bad + ' WRONG' : 'all ok');
   process.exit(bad ? 1 : 0);
 })().catch(function (e) { console.log('WRONG ' + (e && e.stack || e)); process.exit(1); });

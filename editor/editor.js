@@ -476,18 +476,18 @@
           var glyphs = tops2.map(function(n) {
             return { id: n.id, ref: null, xml: cutOut(t.slice(n.start, n.end), cuts[n.id]) };
           });
-          var text = glyphs.map(function(g) {
+          var text2 = glyphs.map(function(g) {
             return g.xml;
           }).concat(arcs.map(function(a) {
             return a.xml;
           })).join("\n");
           var K = keysOf(t), keys = {}, res = {}, used = {};
-          retag(text, /<data(?=[\s>\/])[^>]*>/, function(tag) {
+          retag(text2, /<data(?=[\s>\/])[^>]*>/, function(tag) {
             var k = attrOf2(tag, "key");
             if (k != null && K[k]) keys[k] = K[k];
             return tag;
           });
-          retag(text, /<[^>!?]*\s(?:refid|iconData)\s*=[^>]*>/, function(tag) {
+          retag(text2, /<[^>!?]*\s(?:refid|iconData)\s*=[^>]*>/, function(tag) {
             ["refid", "iconData"].forEach(function(a) {
               var r = attrOf2(tag, a);
               if (r != null) used[r] = 1;
@@ -1264,12 +1264,12 @@
         function reducedType(format, type) {
           return format === "celldesigner" && CD_REDUCED.test('type="' + (type || "") + '"');
         }
-        function mapKind(format, text, engines2) {
+        function mapKind(format, text2, engines2) {
           if (format === "sbgnml") {
             var se = engines2 && engines2.sbgn_edit;
-            return se && se.mapKind ? se.mapKind(text) : null;
+            return se && se.mapKind ? se.mapKind(text2) : null;
           }
-          if (format === "celldesigner") return /<celldesigner:(?:speciesAlias|complexSpeciesAlias)\b/.test(text || "") ? CD_REDUCED.test(text) ? "hybrid" : "pd" : "empty";
+          if (format === "celldesigner") return /<celldesigner:(?:speciesAlias|complexSpeciesAlias)\b/.test(text2 || "") ? CD_REDUCED.test(text2) ? "hybrid" : "pd" : "empty";
           return null;
         }
         var RULES = {
@@ -1759,8 +1759,8 @@
         });
         return rows;
       }
-      function parse2(text) {
-        var L = String(text || "").split(/\r?\n/), h = {}, rows = [];
+      function parse2(text2) {
+        var L = String(text2 || "").split(/\r?\n/), h = {}, rows = [];
         if (/^# /.test(L[0] || "")) {
           try {
             h = JSON.parse(L[0].slice(2));
@@ -1784,93 +1784,93 @@
         var m = /^(.*?[A-Za-z])\d+[A-Za-z]?$/.exec(symbol);
         return m ? m[1].toLowerCase() : null;
       }
-      function hgncIndex(text) {
-        var P = parse2(text), ix2 = { head: P.head, symbol: {}, previous: {}, alias: {}, stems: {}, id: {}, acc: {}, rows: 0 };
+      function hgncIndex(text2) {
+        var P = parse2(text2), ix = { head: P.head, symbol: {}, previous: {}, alias: {}, stems: {}, id: {}, acc: {}, rows: 0 };
         P.rows.forEach(function(f) {
           var r = { id: f[0], symbol: f[1], uniprot: f[4] || [], ncbigene: f[5] || [], ensembl: f[6] || [], refseq: f[7] || [], ec: f[8] || [] };
-          ix2.rows++;
-          ix2.id[r.id] = r;
+          ix.rows++;
+          ix.id[r.id] = r;
           r.uniprot.forEach(function(u) {
-            (ix2.acc[u] || (ix2.acc[u] = [])).push(r);
+            (ix.acc[u] || (ix.acc[u] = [])).push(r);
           });
-          add2(ix2.symbol, r.symbol, r);
+          add2(ix.symbol, r.symbol, r);
           (f[2] || []).forEach(function(a) {
-            add2(ix2.alias, a, r);
+            add2(ix.alias, a, r);
           });
           (f[3] || []).forEach(function(a) {
-            add2(ix2.previous, a, r);
+            add2(ix.previous, a, r);
           });
           var s = stem2(r.symbol);
-          if (s) ix2.stems[s] = (ix2.stems[s] || 0) + 1;
+          if (s) ix.stems[s] = (ix.stems[s] || 0) + 1;
         });
-        return ix2;
+        return ix;
       }
-      function namedIndex(text) {
-        var P = parse2(text), ix2 = { head: P.head, name: {}, synonym: {}, id: {}, rows: 0 };
+      function namedIndex(text2) {
+        var P = parse2(text2), ix = { head: P.head, name: {}, synonym: {}, id: {}, rows: 0 };
         P.rows.forEach(function(f) {
           var r = { id: f[0], name: f[1], open: f[3] || [] };
-          ix2.rows++;
-          ix2.id[r.id] = r;
-          add2(ix2.name, r.name, r);
+          ix.rows++;
+          ix.id[r.id] = r;
+          add2(ix.name, r.name, r);
           (f[2] || []).forEach(function(s) {
-            add2(ix2.synonym, s, r);
+            add2(ix.synonym, s, r);
           });
         });
-        return ix2;
+        return ix;
       }
-      function complexIndex(text) {
-        var P = parse2(text), ix2 = { head: P.head, by: {}, rows: 0 };
+      function complexIndex(text2) {
+        var P = parse2(text2), ix = { head: P.head, by: {}, rows: 0 };
         P.rows.forEach(function(f) {
           var k = (f[2] || []).slice().sort().join(" ");
-          ix2.rows++;
-          (ix2.by[k] || (ix2.by[k] = [])).push({ id: f[0], name: f[1] });
+          ix.rows++;
+          (ix.by[k] || (ix.by[k] = [])).push({ id: f[0], name: f[1] });
         });
-        return ix2;
+        return ix;
       }
-      function groupsIndex(text) {
-        var P = parse2(text), ix2 = { head: P.head, name: {}, rows: 0 };
+      function groupsIndex(text2) {
+        var P = parse2(text2), ix = { head: P.head, name: {}, rows: 0 };
         P.rows.forEach(function(f) {
-          ix2.name[f[0].toLowerCase()] = 1;
-          ix2.rows++;
+          ix.name[f[0].toLowerCase()] = 1;
+          ix.rows++;
         });
-        return ix2;
+        return ix;
       }
-      function chebiGroupsIndex(text) {
-        var P = parse2(text), ix2 = { head: P.head, of: {}, rows: 0 };
+      function chebiGroupsIndex(text2) {
+        var P = parse2(text2), ix = { head: P.head, of: {}, rows: 0 };
         P.rows.forEach(function(f) {
           var g = { neutral: f[1], all: f[2] || [] };
-          ix2.rows++;
+          ix.rows++;
           g.all.forEach(function(c) {
-            ix2.of[c] = g;
+            ix.of[c] = g;
           });
         });
-        return ix2;
+        return ix;
       }
-      function rheaIndex(text) {
-        var P = parse2(text), ix2 = { head: P.head, of: {}, rx: {}, gene: {}, rows: 0 };
+      function rheaIndex(text2) {
+        var P = parse2(text2), ix = { head: P.head, of: {}, rx: {}, gene: {}, rows: 0 };
         P.rows.forEach(function(f) {
-          ix2.of[f[0]] = f[2] || [];
-          ix2.rx[f[0]] = f[3] || [];
-          ix2.gene[f[0]] = f[1];
-          ix2.rows++;
+          ix.of[f[0]] = f[2] || [];
+          ix.rx[f[0]] = f[3] || [];
+          ix.gene[f[0]] = f[1];
+          ix.rows++;
         });
-        return ix2;
+        return ix;
       }
-      function rheaReactionsIndex(text) {
-        var P = parse2(text), ix2 = { head: P.head, of: {}, rows: 0 };
+      function rheaReactionsIndex(text2) {
+        var P = parse2(text2), ix = { head: P.head, of: {}, rows: 0 };
         P.rows.forEach(function(f) {
-          ix2.of[f[0]] = { eq: f[1], left: f[2] || [], right: f[3] || [] };
-          ix2.rows++;
+          ix.of[f[0]] = { eq: f[1], left: f[2] || [], right: f[3] || [] };
+          ix.rows++;
         });
-        return ix2;
+        return ix;
       }
-      function sideIndex(text) {
-        var P = parse2(text), ix2 = { head: P.head, of: {}, rows: 0 };
+      function sideIndex(text2) {
+        var P = parse2(text2), ix = { head: P.head, of: {}, rows: 0 };
         P.rows.forEach(function(f) {
-          ix2.of[f[0]] = f[1];
-          ix2.rows++;
+          ix.of[f[0]] = f[1];
+          ix.rows++;
         });
-        return ix2;
+        return ix;
       }
       function writeList(rows, h, fields) {
         return head(h) + rows.map(function(r) {
@@ -1879,10 +1879,10 @@
           }));
         }).join("\n") + "\n";
       }
-      function learnedIndex(text, pairs) {
-        var P = parse2(text), ix2 = { head: P.head, by: {}, rows: 0 };
+      function learnedIndex(text2, pairs) {
+        var P = parse2(text2), ix = { head: P.head, by: {}, rows: 0 };
         function put2(r) {
-          var m = ix2.by[r.kind] || (ix2.by[r.kind] = {}), k = r.label.toLowerCase(), have = (m[k] || []).filter(function(x) {
+          var m = ix.by[r.kind] || (ix.by[r.kind] = {}), k = r.label.toLowerCase(), have = (m[k] || []).filter(function(x) {
             return x.keys.join(" ") === r.keys.join(" ");
           })[0];
           if (have) {
@@ -1892,13 +1892,13 @@
             return;
           }
           (m[k] || (m[k] = [])).push({ label: r.label, keys: r.keys.slice(), maps: r.maps.slice() });
-          ix2.rows++;
+          ix.rows++;
         }
         P.rows.forEach(function(f) {
           put2({ label: f[0], kind: f[1], keys: (f[2] || []).slice().sort(), maps: f[3] || [] });
         });
         learnedRows(pairs).forEach(put2);
-        return ix2;
+        return ix;
       }
       function index(texts, pairs) {
         var t = texts || {};
@@ -1928,7 +1928,7 @@
         chebi: "chebi",
         complexportal: "complexes"
       };
-      function sourcesOf(keys, kind, tier, ix2) {
+      function sourcesOf(keys, kind, tier, ix) {
         var want = [], out = [];
         (keys || []).forEach(function(k) {
           var db2 = String(k).split(":")[0].toLowerCase(), t = db2 === "go" ? kind === "compartment" ? "goCc" : "goBp" : FROM[db2];
@@ -1938,7 +1938,7 @@
         if (tier === "reaction") want.push("rhea");
         if (tier === "charged") want.push("chebiGroups");
         want.forEach(function(t) {
-          var h = ix2 && ix2[t] && ix2[t].head;
+          var h = ix && ix[t] && ix[t].head;
           if (!h || !h.date) return;
           var name2 = t === "learned" ? "learned names" : t === "rhea" ? "UniProt" : h.source;
           var s = name2 + " " + (/^\d{4}_\d\d$/.test(h.release || "") ? h.release : h.date);
@@ -2119,8 +2119,8 @@
           })
         };
       }
-      function named2(ix2, label, key, synonymDoubtful, what, learned) {
-        if (!ix2) return learned || NONE("no table", what + " table not loaded");
+      function named2(ix, label, key, synonymDoubtful, what, learned) {
+        if (!ix) return learned || NONE("no table", what + " table not loaded");
         var a = shown2(label), out = function(outcome, how, rows, note4) {
           if (rows.length === 1) return { outcome, how, propose: [key(rows[0])], doubtful: [], choices: [], note: note4 || "" };
           return {
@@ -2134,10 +2134,10 @@
             })
           };
         };
-        var hit2 = look(ix2.name, a);
+        var hit2 = look(ix.name, a);
         if (hit2.length) return out("sure", "name", hit2);
         if (learned) return learned;
-        hit2 = look(ix2.synonym, a);
+        hit2 = look(ix.synonym, a);
         if (hit2.length) return out(synonymDoubtful ? "doubtful" : "sure", "synonym", hit2, hit2.length === 1 ? a + " is a synonym of " + hit2[0].name : "");
         return NONE("none");
       }
@@ -2148,9 +2148,9 @@
         return "go:GO:" + r.id;
       }
       var DBS = { protein: ["hgnc.symbol", "uniprot"], gene: ["hgnc.symbol"], molecule: ["chebi"], compartment: ["go", "mesh"], phenotype: ["go", "mesh"] };
-      function match(kind, label, ix2, opts) {
+      function match(kind, label, ix, opts) {
         opts = opts || {};
-        ix2 = ix2 || {};
+        ix = ix || {};
         if (!DBS[kind]) return NONE("kind", "no databases for " + kind);
         var have = (opts.have || []).map(function(k) {
           return String(k).split(":")[0];
@@ -2159,11 +2159,11 @@
           return DBS[kind].indexOf(d) >= 0;
         })) return { outcome: "has", how: "has", propose: [], doubtful: [], choices: [], note: "" };
         if (!shown2(label)) return NONE("no name");
-        if (kind === "protein" || kind === "gene") return gene(kind, label, ix2.hgnc, opts, ix2.learned);
-        var learned = learnedOf(kind, label, ix2.learned);
-        if (kind === "molecule") return named2(ix2.chebi, label, chebiKey, true, "ChEBI", learned);
-        if (kind === "compartment") return named2(ix2.goCc, label, goKey, false, "GO cellular component", learned);
-        return named2(ix2.goBp, label, goKey, false, "GO biological process", learned);
+        if (kind === "protein" || kind === "gene") return gene(kind, label, ix.hgnc, opts, ix.learned);
+        var learned = learnedOf(kind, label, ix.learned);
+        if (kind === "molecule") return named2(ix.chebi, label, chebiKey, true, "ChEBI", learned);
+        if (kind === "compartment") return named2(ix.goCc, label, goKey, false, "GO cellular component", learned);
+        return named2(ix.goBp, label, goKey, false, "GO biological process", learned);
       }
       var HAVE = {
         protein: ["uniprot", "hgnc", "hgnc.symbol", "ncbigene", "entrez.gene", "ensembl"],
@@ -2188,20 +2188,20 @@
         if (kind === "gene") return { is: gene2, encodedBy: [], property: [] };
         return { is: r.uniprot.length === 1 ? ["uniprot:" + r.uniprot[0]] : [], encodedBy: gene2.concat(pre("refseq", r.refseq)), property: [] };
       }
-      function openOf(kind, label, ix2) {
-        if (kind !== "molecule" || !ix2 || !ix2.chebi || !shown2(label)) return null;
-        var rows = look(ix2.chebi.name, label);
+      function openOf(kind, label, ix) {
+        if (kind !== "molecule" || !ix || !ix.chebi || !shown2(label)) return null;
+        var rows = look(ix.chebi.name, label);
         return rows.length === 1 && rows[0].open && rows[0].open.length ? rows[0] : null;
       }
-      function exact(kind, label, ix2, have) {
-        ix2 = ix2 || {};
+      function exact(kind, label, ix, have) {
+        ix = ix || {};
         if (!HAVE[kind] || kind === "complex" || holds2(kind, have) || !shown2(label)) return null;
         if (kind === "protein" || kind === "gene") {
-          var hit2 = ix2.hgnc ? look(ix2.hgnc.symbol, label) : [];
+          var hit2 = ix.hgnc ? look(ix.hgnc.symbol, label) : [];
           if (hit2.length !== 1) return null;
           return rowKeys(kind, hit2[0]);
         }
-        var N = kind === "molecule" ? ix2.chebi : kind === "compartment" ? ix2.goCc : ix2.goBp;
+        var N = kind === "molecule" ? ix.chebi : kind === "compartment" ? ix.goCc : ix.goBp;
         if (!N) return null;
         var rows = look(N.name, label);
         if (!rows.length && kind !== "molecule") rows = look(N.synonym, label);
@@ -2217,18 +2217,31 @@
         if (u.length + c.length !== 1) return null;
         return u.length ? u[0].slice(8) : c[0].slice(6);
       }
-      function complex(members, ix2, have) {
-        if (!ix2 || !ix2.complexes || !members || members.length < 2 || holds2("complex", have)) return null;
+      function complex(members, ix, have) {
+        if (!ix || !ix.complexes || !members || members.length < 2 || holds2("complex", have)) return null;
         var parts = [];
         for (var i = 0; i < members.length; i++) {
           var p = partOf(members[i]);
           if (!p) return null;
           if (parts.indexOf(p) < 0) parts.push(p);
         }
-        var hit2 = ix2.complexes.by[parts.sort().join(" ")] || [];
+        var hit2 = ix.complexes.by[parts.sort().join(" ")] || [];
         return hit2.length === 1 ? { is: ["complexportal:" + hit2[0].id], encodedBy: [], property: [] } : null;
       }
-      module.exports = { exact, openOf, complex, rowKeys, holds: holds2, look, chebiKey, goKey, HAVE, match, variants, shown: shown2, DBS, OUTCOMES: ["sure", "renamed", "doubtful", "choice", "nothing"] };
+      function startingKeys(holder2, field2, s) {
+        var got2 = holder2.starting && holder2.starting(field2, s);
+        if (got2) return got2;
+        var c = holder2.__find || (holder2.__find = {}), S = c[field2] || (c[field2] = Object.keys(holder2[field2]).sort()), out = [];
+        var lo = 0, hi = S.length;
+        while (lo < hi) {
+          var mid = lo + hi >> 1;
+          if (S[mid] < s) lo = mid + 1;
+          else hi = mid;
+        }
+        for (var i = lo; i < S.length && S[i].lastIndexOf(s, 0) === 0; i++) out.push(S[i]);
+        return out;
+      }
+      module.exports = { startingKeys, exact, openOf, complex, rowKeys, holds: holds2, look, chebiKey, goKey, HAVE, match, variants, shown: shown2, DBS, OUTCOMES: ["sure", "renamed", "doubtful", "choice", "nothing"] };
     }
   });
 
@@ -2238,8 +2251,8 @@
       "use strict";
       var M = require_match();
       var NAME_KINDS = { protein: 1, gene: 1, molecule: 1, compartment: 1, phenotype: 1 };
-      function fromLearned(kind, keys, ix2) {
-        var H2 = ix2.hgnc;
+      function fromLearned(kind, keys, ix) {
+        var H2 = ix.hgnc;
         if (kind === "protein" || kind === "gene") {
           var rows = [];
           keys.forEach(function(k) {
@@ -2247,7 +2260,7 @@
             if (!H2) return;
             if (db3 === "hgnc") r = H2.id[v.replace(/^HGNC:/i, "")] ? [H2.id[v.replace(/^HGNC:/i, "")]] : [];
             else if (db3 === "hgnc.symbol") r = H2.symbol[v.toLowerCase()] || [];
-            else if (db3 === "uniprot") r = H2.acc[v.replace(/-\d+$/, "")] || [];
+            else if (db3 === "uniprot") r = KA[v.replace(/-\d+$/, "")] || [];
             (r || []).forEach(function(x) {
               if (rows.indexOf(x) < 0) rows.push(x);
             });
@@ -2259,23 +2272,26 @@
         });
         if (one.length !== 1) return null;
         if (kind === "molecule") {
-          var n = chebiNum(one[0]), g = groupOf(n, ix2);
+          var n = chebiNum(one[0]), g = groupOf(n, ix);
           return { is: ["chebi:CHEBI:" + (g && g.neutral ? g.neutral : n)], encodedBy: [], property: [] };
         }
         return { is: [one[0]], encodedBy: [], property: [] };
       }
       var FAMILY = "family";
-      function identity(kind, keys, ix2) {
+      function identity(kind, keys, ix) {
         if (kind === "protein" || kind === "gene") {
-          var H2 = ix2.hgnc, rows = [];
+          var H2 = ix.hgnc, rows = [];
           if (!H2) return null;
+          var KI = H2.keyId || H2.id, KA2 = H2.keyAcc || H2.acc;
           (keys || []).forEach(function(k) {
             var c = k.indexOf(":"), db2 = k.slice(0, c), v = k.slice(c + 1), r = [];
-            if (db2 === "hgnc") r = H2.id[v.replace(/^HGNC:/i, "")] ? [H2.id[v.replace(/^HGNC:/i, "")]] : [];
+            if (db2 === "hgnc") r = KI[v.replace(/^HGNC:/i, "")] ? [KI[v.replace(/^HGNC:/i, "")]] : [];
             else if (db2 === "hgnc.symbol") r = H2.symbol[v.toLowerCase()] || [];
-            else if (db2 === "uniprot") r = H2.acc[v.replace(/-\d+$/, "")] || [];
+            else if (db2 === "uniprot") r = KA2[v.replace(/-\d+$/, "")] || [];
             r.forEach(function(x) {
-              if (rows.indexOf(x) < 0) rows.push(x);
+              if (!rows.some(function(y) {
+                return y.id === x.id;
+              })) rows.push(x);
             });
           });
           return rows.length === 1 ? ["hgnc:" + rows[0].id] : rows.length > 1 ? [FAMILY] : null;
@@ -2284,7 +2300,7 @@
           var g = [];
           (keys || []).forEach(function(k) {
             if (/^chebi:/i.test(k)) {
-              var x = groupKey(chebiNum(k), ix2);
+              var x = groupKey(chebiNum(k), ix);
               if (g.indexOf(x) < 0) g.push(x);
             }
           });
@@ -2298,8 +2314,8 @@
         }
         return null;
       }
-      function learned(it, ix2) {
-        var L = ix2.learned && ix2.learned.by[it.kind];
+      function learned(it, ix) {
+        var L = ix.learned && ix.learned.by[it.kind];
         if (!L) return null;
         var seen2 = [];
         M.variants(it.label).forEach(function(v) {
@@ -2309,29 +2325,23 @@
           });
         });
         if (seen2.indexOf(FAMILY) >= 0) return FAMILY;
-        return seen2.length === 1 ? fromLearned(it.kind, seen2[0].split(" "), ix2) : null;
+        return seen2.length === 1 ? fromLearned(it.kind, seen2[0].split(" "), ix) : null;
       }
       function upper(s) {
         return String(s).toUpperCase();
       }
-      function family(label, ix2) {
-        var H2 = ix2.hgnc, a = M.shown(label).split(" (for ")[0].trim();
+      function family(label, ix) {
+        var H2 = ix.hgnc, a = M.shown(label).split(" (for ")[0].trim();
         if (!H2 || !a) return false;
         if (M.look(H2.symbol, a).length) return false;
-        if (ix2.groups && M.variants(a).some(function(v) {
-          return ix2.groups.name[v.toLowerCase()];
+        if (ix.groups && M.variants(a).some(function(v) {
+          return ix.groups.name[v.toLowerCase()];
         })) return true;
         var u = upper(a);
         if (u.length < 3) return false;
-        var n = 0, re = /^[A-Z]{1,2}\d?$/;
-        if (!H2.sorted) H2.sorted = Object.keys(H2.symbol).map(upper).sort();
-        var S = H2.sorted, lo = 0, hi = S.length;
-        while (lo < hi) {
-          var mid = lo + hi >> 1;
-          if (S[mid] < u) lo = mid + 1;
-          else hi = mid;
-        }
-        for (var i = lo; i < S.length && S[i].indexOf(u) === 0; i++) {
+        var n = 0, re = /^[A-Z]{1,2}\d?$/, S = M.startingKeys(H2, "symbol", u.toLowerCase()).map(upper).sort();
+        for (var i = 0; i < S.length; i++) {
+          if (S[i].indexOf(u) !== 0) continue;
           var rest = S[i].slice(u.length);
           if (re.test(rest) && !(/\d$/.test(u) && /^\d/.test(rest)) && ++n >= 2) return true;
         }
@@ -2340,23 +2350,23 @@
       function chebiNum(k) {
         return String(k).replace(/^chebi:/i, "").replace(/^CHEBI:/i, "");
       }
-      function groupOf(n, ix2) {
-        return ix2.chebiGroups ? ix2.chebiGroups.of[n] || null : null;
+      function groupOf(n, ix) {
+        return ix.chebiGroups ? ix.chebiGroups.of[n] || null : null;
       }
-      function groupKey(n, ix2) {
-        var g = groupOf(n, ix2);
+      function groupKey(n, ix) {
+        var g = groupOf(n, ix);
         return g ? g.all[0] : n;
       }
-      function side(n, ix2) {
-        if (!ix2.side) return false;
-        if (ix2.side.of[n] != null) return true;
-        var g = groupOf(n, ix2);
+      function side(n, ix) {
+        if (!ix.side) return false;
+        if (ix.side.of[n] != null) return true;
+        var g = groupOf(n, ix);
         return !!g && g.all.some(function(c) {
-          return ix2.side.of[c] != null;
+          return ix.side.of[c] != null;
         });
       }
-      function geneCands(label, ix2) {
-        var H2 = ix2.hgnc, out = [];
+      function geneCands(label, ix) {
+        var H2 = ix.hgnc, out = [];
         if (!H2) return out;
         M.look(H2.previous, label).concat(M.look(H2.alias, label)).forEach(function(r) {
           if (out.indexOf(r) < 0) out.push(r);
@@ -2370,8 +2380,8 @@
           return s && (by[s] = (by[s] || 0) + 1) >= 2;
         });
       }
-      function previousOne(label, ix2) {
-        var H2 = ix2.hgnc;
+      function previousOne(label, ix) {
+        var H2 = ix.hgnc;
         if (!H2) return null;
         var p = M.look(H2.previous, label);
         if (p.length !== 1) return null;
@@ -2380,15 +2390,15 @@
         });
         return other.length ? null : p[0];
       }
-      function chemCands(label, ix2) {
-        var C = ix2.chebi, by = {}, out = [];
+      function chemCands(label, ix) {
+        var C = ix.chebi, by = {}, out = [];
         if (!C) return out;
         function isOpen(n) {
           var r = C.id && C.id[n];
           return !!(r && r.open && r.open.length);
         }
         function put2(r, byName) {
-          var k = groupKey(r.id, ix2), g = groupOf(r.id, ix2), neutral = g ? g.neutral : r.id, o = isOpen(r.id) || isOpen(neutral);
+          var k = groupKey(r.id, ix), g = groupOf(r.id, ix), neutral = g ? g.neutral : r.id, o = isOpen(r.id) || isOpen(neutral);
           if (!by[k]) out.push(by[k] = { key: k, neutral, byName, open: o });
           else {
             if (byName) by[k].byName = true;
@@ -2403,7 +2413,7 @@
         });
         return out;
       }
-      function accsOf(keys, ix2) {
+      function accsOf(keys, ix) {
         var out = [];
         (keys || []).forEach(function(k) {
           var c = k.indexOf(":"), db2 = k.slice(0, c), v = k.slice(c + 1), rows = [];
@@ -2412,9 +2422,9 @@
             if (out.indexOf(v) < 0) out.push(v);
             return;
           }
-          if (!ix2.hgnc) return;
-          if (db2 === "hgnc") rows = ix2.hgnc.id[v.replace(/^HGNC:/i, "")] ? [ix2.hgnc.id[v.replace(/^HGNC:/i, "")]] : [];
-          else if (db2 === "hgnc.symbol") rows = ix2.hgnc.symbol[v.toLowerCase()] || [];
+          if (!ix.hgnc) return;
+          if (db2 === "hgnc") rows = ix.hgnc.id[v.replace(/^HGNC:/i, "")] ? [ix.hgnc.id[v.replace(/^HGNC:/i, "")]] : [];
+          else if (db2 === "hgnc.symbol") rows = ix.hgnc.symbol[v.toLowerCase()] || [];
           rows.forEach(function(r) {
             r.uniprot.forEach(function(u) {
               if (out.indexOf(u) < 0) out.push(u);
@@ -2423,29 +2433,29 @@
         });
         return out;
       }
-      function chemsOf(keys, ix2) {
+      function chemsOf(keys, ix) {
         var out = [];
         (keys || []).forEach(function(k) {
           if (/^chebi:/i.test(k)) {
             var n = chebiNum(k);
-            if (!side(n, ix2)) {
-              var g = groupKey(n, ix2);
+            if (!side(n, ix)) {
+              var g = groupKey(n, ix);
               if (out.indexOf(g) < 0) out.push(g);
             }
           }
         });
         return out;
       }
-      function rheaGroups(acc, ix2, memo) {
+      function rheaGroups(acc, ix, memo) {
         if (memo[acc]) return memo[acc];
         var s = {};
-        (ix2.rhea && ix2.rhea.of[acc] || []).forEach(function(n) {
-          if (!side(n, ix2)) s[groupKey(n, ix2)] = 1;
+        (ix.rhea && ix.rhea.of[acc] || []).forEach(function(n) {
+          if (!side(n, ix)) s[groupKey(n, ix)] = 1;
         });
         return memo[acc] = s;
       }
-      function plan2(items2, procs, ix2, off2) {
-        ix2 = ix2 || {};
+      function plan2(items2, procs, ix, off2) {
+        ix = ix || {};
         off2 = off2 || {};
         var out = {}, keys = {}, item = {}, node = {}, memo = {};
         items2.forEach(function(it) {
@@ -2467,19 +2477,19 @@
         });
         var pending = [];
         open.forEach(function(it) {
-          var lr = learned(it, ix2);
+          var lr = learned(it, ix);
           if (lr === FAMILY || write2(it, lr, "learned")) return;
           if (it.kind === "protein" || it.kind === "gene") {
-            if (family(it.label, ix2)) return;
-            var p = previousOne(it.label, ix2);
+            if (family(it.label, ix)) return;
+            var p = previousOne(it.label, ix);
             if (p) {
               write2(it, M.rowKeys(it.kind, p), "previous");
               return;
             }
-            var gc = geneCands(it.label, ix2);
+            var gc = geneCands(it.label, ix);
             if (gc.length && !sameFamily(gc)) pending.push({ it, genes: gc });
           } else if (it.kind === "molecule") {
-            var cc = chemCands(it.label, ix2), named2 = cc.filter(function(c) {
+            var cc = chemCands(it.label, ix), named2 = cc.filter(function(c) {
               return c.byName;
             });
             if (named2.length === 1 && cc.length === 1) {
@@ -2508,14 +2518,14 @@
               var near2 = {};
               P.forEach(function(p) {
                 if (p.cats.indexOf(it.id) >= 0) p.parts.forEach(function(i) {
-                  chemsOf(keys[i], ix2).forEach(function(g) {
+                  chemsOf(keys[i], ix).forEach(function(g) {
                     near2[g] = 1;
                   });
                 });
               });
               q.genes.forEach(function(r) {
                 var has = r.uniprot.some(function(u) {
-                  var s = rheaGroups(u, ix2, memo);
+                  var s = rheaGroups(u, ix, memo);
                   return Object.keys(near2).some(function(g) {
                     return s[g];
                   });
@@ -2527,15 +2537,15 @@
               var cat = {};
               P.forEach(function(p) {
                 if (p.parts.indexOf(it.id) >= 0) p.cats.forEach(function(i) {
-                  accsOf(keys[i], ix2).forEach(function(a) {
+                  accsOf(keys[i], ix).forEach(function(a) {
                     cat[a] = 1;
                   });
                 });
               });
               q.chems.forEach(function(c) {
-                if (side(c.key, ix2)) return;
+                if (side(c.key, ix)) return;
                 if (Object.keys(cat).some(function(a) {
-                  return rheaGroups(a, ix2, memo)[c.key];
+                  return rheaGroups(a, ix, memo)[c.key];
                 })) ok.push(c);
               });
               if (ok.length === 1 && ok[0].neutral && !ok[0].open) now.push([it, { is: ["chebi:CHEBI:" + ok[0].neutral], encodedBy: [], property: [] }]);
@@ -2553,18 +2563,18 @@
           if (it.kind !== "complex" || M.holds("complex", keys[it.id])) return;
           var r = M.complex((it.members || []).map(function(m) {
             return keys[m] || [];
-          }), ix2, keys[it.id]);
+          }), ix, keys[it.id]);
           if (r) write2(it, r, "complex");
         });
         return out;
       }
       var OFF2 = {};
-      function planAll(items2, procs, ix2, off2) {
+      function planAll(items2, procs, ix, off2) {
         var out = {}, got2 = {};
         items2.forEach(function(it) {
           got2[it.id] = (it.keys || []).slice();
           if (it.kind === "complex") return;
-          var r = M.exact(it.kind, it.label, ix2, it.keys);
+          var r = M.exact(it.kind, it.label, ix, it.keys);
           if (!r || !r.is.length && !r.encodedBy.length && !r.property.length) return;
           got2[it.id] = got2[it.id].concat(r.is, r.encodedBy);
           out[it.id] = { is: r.is, encodedBy: r.encodedBy, property: r.property, tier: "exact" };
@@ -2573,7 +2583,7 @@
           if (it.kind !== "complex") return;
           var r = M.complex((it.members || []).map(function(m) {
             return got2[m] || [];
-          }), ix2, it.keys);
+          }), ix, it.keys);
           if (r) {
             out[it.id] = { is: r.is, encodedBy: [], property: [], tier: "complex1" };
             got2[it.id] = got2[it.id].concat(r.is);
@@ -2581,7 +2591,7 @@
         });
         var two2 = plan2(items2.map(function(it) {
           return Object.assign({}, it, { keys: got2[it.id] });
-        }), procs, ix2, off2 === void 0 ? OFF2 : off2);
+        }), procs, ix, off2 === void 0 ? OFF2 : off2);
         Object.keys(two2).forEach(function(id) {
           out[id] = two2[id];
         });
@@ -2646,9 +2656,9 @@
           version: ["hgnc.symbol:" + r.symbol, "hgnc:" + r.id].concat(kind === "protein" && one ? ["uniprot:" + r.uniprot[0]] : [])
         };
       }
-      function chemRow(ix2, n, note4, rank) {
-        var e = ix2.chebi && ix2.chebi.id[n];
-        return { name: e ? e.name : "CHEBI:" + n, db: "ChEBI", val: n, url: LINK.chebi + n, note: note4, rank, chem: L22.groupKey(n, ix2), write: { is: ["chebi:CHEBI:" + n], encodedBy: [], property: [] } };
+      function chemRow(ix, n, note4, rank) {
+        var e = ix.chebi && ix.chebi.id[n];
+        return { name: e ? e.name : "CHEBI:" + n, db: "ChEBI", val: n, url: LINK.chebi + n, note: note4, rank, chem: L22.groupKey(n, ix), write: { is: ["chebi:CHEBI:" + n], encodedBy: [], property: [] } };
       }
       function goRow(e, note4, rank) {
         return { name: e.name, db: "GO", val: e.id, url: LINK.go + e.id, note: note4, rank, go: e.id, write: { is: ["go:GO:" + e.id], encodedBy: [], property: [] } };
@@ -2656,8 +2666,8 @@
       function cpxRow(e, note4, rank) {
         return { name: e.name, db: "Complex Portal", val: e.id, url: LINK.complexportal + e.id, note: note4, rank, cpx: e.id, write: { is: ["complexportal:" + e.id], encodedBy: [], property: [] } };
       }
-      function learnedRows(kind, label, ix2) {
-        var L = ix2.learned && ix2.learned.by[kind], out = [], fam = false;
+      function learnedRows(kind, label, ix) {
+        var L = ix.learned && ix.learned.by[kind], out = [], fam = false;
         if (!L) return { rows: out, family: false };
         var seen2 = {};
         M.variants(label).forEach(function(v) {
@@ -2696,11 +2706,11 @@
       function members(kind, label, H2) {
         var u = M.shown(label).split(" (for ")[0].trim().toUpperCase(), out = [], re = /^[A-Z]{1,2}\d?$/;
         if (!H2 || u.length < 2) return out;
-        if (!H2.sorted) H2.sorted = Object.keys(H2.symbol).map(function(s) {
+        var S = M.startingKeys(H2, "symbol", u.toLowerCase()).map(function(s) {
           return s.toUpperCase();
         }).sort();
-        var S = H2.sorted, lo = lower(S, u);
-        for (var i = lo; i < S.length && S[i].indexOf(u) === 0; i++) {
+        for (var i = 0; i < S.length; i++) {
+          if (S[i].indexOf(u) !== 0) continue;
           var rest = S[i].slice(u.length);
           if (!re.test(rest) || /\d$/.test(u) && /^\d/.test(rest)) continue;
           (H2.symbol[S[i].toLowerCase()] || []).forEach(function(r) {
@@ -2709,18 +2719,9 @@
         }
         return out;
       }
-      function lower(S, u) {
-        var lo = 0, hi = S.length;
-        while (lo < hi) {
-          var mid = lo + hi >> 1;
-          if (S[mid] < u) lo = mid + 1;
-          else hi = mid;
-        }
-        return lo;
-      }
-      function context(ctx2, ix2, selfId) {
+      function context(ctx2, ix, selfId) {
         var items2 = ctx2 && ctx2.items || [], keys = {}, label = {}, node = {};
-        var plan2 = items2.length ? L22.planAll(items2, ctx2 && ctx2.procs || [], ix2) : {};
+        var plan2 = items2.length ? L22.planAll(items2, ctx2 && ctx2.procs || [], ix) : {};
         items2.forEach(function(it) {
           var w = plan2[it.id];
           keys[it.id] = (it.keys || []).concat(w ? w.is.concat(w.encodedBy) : []);
@@ -2742,15 +2743,15 @@
         });
         return { keys, label, procs: P, self: selfId, plan: plan2, memo: {} };
       }
-      function chemSupport(group, C, ix2) {
+      function chemSupport(group, C, ix) {
         var said = [];
-        if (L22.side(group, ix2)) return "";
+        if (L22.side(group, ix)) return "";
         C.procs.forEach(function(p) {
           var role = p.outs.indexOf(C.self) >= 0 ? "made by " : p.ins.indexOf(C.self) >= 0 ? "used by " : null;
           if (!role) return;
           p.cats.forEach(function(i) {
-            if (L22.accsOf(C.keys[i], ix2).some(function(a) {
-              return L22.rheaGroups(a, ix2, C.memo)[group];
+            if (L22.accsOf(C.keys[i], ix).some(function(a) {
+              return L22.rheaGroups(a, ix, C.memo)[group];
             })) {
               var w = role + (C.label[i] || "its catalyst");
               if (said.indexOf(w) < 0) said.push(w);
@@ -2759,16 +2760,16 @@
         });
         return said.slice(0, 2).join(", ");
       }
-      function geneSupport(r, C, ix2) {
+      function geneSupport(r, C, ix) {
         var said = [], groups = {};
         r.uniprot.forEach(function(u) {
-          Object.assign(groups, L22.rheaGroups(u, ix2, C.memo));
+          Object.assign(groups, L22.rheaGroups(u, ix, C.memo));
         });
         C.procs.forEach(function(p) {
           if (p.cats.indexOf(C.self) < 0) return;
           [["uses ", p.ins], ["makes ", p.outs]].forEach(function(side) {
             side[1].forEach(function(i) {
-              if (L22.chemsOf(C.keys[i], ix2).some(function(g) {
+              if (L22.chemsOf(C.keys[i], ix).some(function(g) {
                 return groups[g];
               })) {
                 var w = side[0] + (C.label[i] || "its chemical");
@@ -2779,8 +2780,8 @@
         });
         return said.slice(0, 2).join(", ");
       }
-      function geneCands(kind, text, ix2, C) {
-        var H2 = ix2.hgnc, rows = [], by = {};
+      function geneCands(kind, text2, ix, C) {
+        var H2 = ix.hgnc, rows = [], by = {};
         function put2(r, note4, rank) {
           if (kind === "protein" && !r.uniprot.length && rank !== RANK.exact) return;
           if (by[r.id]) {
@@ -2792,23 +2793,23 @@
           }
           rows.push(by[r.id] = geneRow(kind, r, note4, rank));
         }
-        learnedRows(kind, text, ix2).rows.forEach(function(l) {
+        learnedRows(kind, text2, ix).rows.forEach(function(l) {
           var g = hgncOf(l.keys, H2);
           if (g.length === 1) put2(g[0], curated(l.maps), RANK.curated);
         });
         if (H2) {
-          M.look(H2.symbol, text).forEach(function(r) {
+          M.look(H2.symbol, text2).forEach(function(r) {
             put2(r, "exact name", RANK.exact);
           });
-          M.look(H2.previous, text).forEach(function(r) {
+          M.look(H2.previous, text2).forEach(function(r) {
             put2(r, "previous symbol", RANK.previous);
           });
-          M.look(H2.alias, text).forEach(function(r) {
+          M.look(H2.alias, text2).forEach(function(r) {
             put2(r, "alias", RANK.alias);
           });
         }
         rows.forEach(function(x) {
-          var s = geneSupport(x.gene, C, ix2);
+          var s = geneSupport(x.gene, C, ix);
           if (s) {
             x.note += " \xB7 " + s;
             x.rank -= 10;
@@ -2816,10 +2817,10 @@
         });
         return rows;
       }
-      function chemCands(text, ix2, C) {
-        var rows = [], by = {}, CH = ix2.chebi;
+      function chemCands(text2, ix, C) {
+        var rows = [], by = {}, CH = ix.chebi;
         function put2(n, note4, rank) {
-          var g = L22.groupKey(n, ix2);
+          var g = L22.groupKey(n, ix);
           if (by[g]) {
             if (rank < by[g].rank) {
               by[g].note = note4;
@@ -2827,19 +2828,19 @@
             }
             return null;
           }
-          return rows[rows.push(by[g] = chemRow(ix2, n, note4, rank)) - 1];
+          return rows[rows.push(by[g] = chemRow(ix, n, note4, rank)) - 1];
         }
-        learnedRows("molecule", text, ix2).rows.forEach(function(l) {
+        learnedRows("molecule", text2, ix).rows.forEach(function(l) {
           var one = l.keys.filter(function(k) {
             return /^chebi:/i.test(k);
           });
           if (one.length === 1) {
-            var n = one[0].replace(/^chebi:(CHEBI:)?/i, ""), g = L22.groupOf(n, ix2);
+            var n = one[0].replace(/^chebi:(CHEBI:)?/i, ""), g = L22.groupOf(n, ix);
             put2(g && g.neutral ? g.neutral : n, curated(l.maps), RANK.curated);
           }
         });
         var forms = [];
-        L22.chemCands(text, ix2).forEach(function(c) {
+        L22.chemCands(text2, ix).forEach(function(c) {
           var r = put2(c.neutral || c.key, c.byName ? "exact name" : "synonym", c.byName ? RANK.exact : RANK.alias);
           var e = CH && CH.id[c.neutral || c.key];
           if (r && e && e.open && e.open.length) e.open.forEach(function(x) {
@@ -2850,7 +2851,7 @@
           put2(x, "defined form", RANK.form);
         });
         rows.forEach(function(x) {
-          var s = chemSupport(x.chem, C, ix2);
+          var s = chemSupport(x.chem, C, ix);
           if (s) {
             x.note += " \xB7 " + s;
             x.rank -= 10;
@@ -2858,13 +2859,13 @@
         });
         return rows;
       }
-      function goCands(kind, text, ix2) {
-        var N = kind === "compartment" ? ix2.goCc : ix2.goBp, rows = [], by = {};
+      function goCands(kind, text2, ix) {
+        var N = kind === "compartment" ? ix.goCc : ix.goBp, rows = [], by = {};
         function put2(e, note4, rank) {
           if (by[e.id]) return;
           rows.push(by[e.id] = goRow(e, note4, rank));
         }
-        learnedRows(kind, text, ix2).rows.forEach(function(l) {
+        learnedRows(kind, text2, ix).rows.forEach(function(l) {
           var one = l.keys.filter(function(k) {
             return /^go:/i.test(k);
           });
@@ -2872,17 +2873,17 @@
           if (e) put2(e, curated(l.maps), RANK.curated);
         });
         if (N) {
-          M.look(N.name, text).forEach(function(e) {
+          M.look(N.name, text2).forEach(function(e) {
             put2(e, "exact name", RANK.exact);
           });
-          M.look(N.synonym, text).forEach(function(e) {
+          M.look(N.synonym, text2).forEach(function(e) {
             put2(e, "synonym", RANK.alias);
           });
         }
         return rows;
       }
-      function cpxCands(item, ix2, C) {
-        var X = ix2.complexes, parts = [], rows = [];
+      function cpxCands(item, ix, C) {
+        var X = ix.complexes, parts = [], rows = [];
         if (!X) return rows;
         for (var i = 0; i < (item.members || []).length; i++) {
           var k = C.keys[item.members[i]] || [], u = k.filter(function(x) {
@@ -2912,21 +2913,17 @@
         });
         return rows.slice(0, MAX2);
       }
-      function sortedKeys(map2, holder2, name2) {
-        var c = holder2.__find || (holder2.__find = {});
-        return c[name2] || (c[name2] = Object.keys(map2).sort());
-      }
-      function starting(kind, text, ix2) {
-        var t = M.shown(text).toLowerCase(), hits = [], seen2 = {};
+      function starting(kind, text2, ix) {
+        var t = M.shown(text2).toLowerCase(), hits = [], seen2 = {};
         if (!t) return [];
         function scan(holder2, field2, note4, rank, mk) {
           if (!holder2) return;
-          var S = sortedKeys(holder2[field2], holder2, field2), lo = lower(S, t);
-          for (var i = lo; i < S.length && S[i].indexOf(t) === 0 && hits.length < 400; i++) holder2[field2][S[i]].forEach(function(r) {
+          var S = M.startingKeys(holder2, field2, t);
+          for (var i = 0; i < S.length && hits.length < 400; i++) holder2[field2][S[i]].forEach(function(r) {
             hits.push({ r, k: S[i], exact: S[i] === t, note: note4, rank, mk });
           });
         }
-        var H2 = ix2.hgnc;
+        var H2 = ix.hgnc;
         if (kind === "protein" || kind === "gene") {
           var g = function(r, note4, rank) {
             return kind === "protein" && !r.uniprot.length ? null : geneRow(kind, r, note4, rank);
@@ -2936,17 +2933,17 @@
           scan(H2, "alias", "alias", RANK.alias, g);
         } else if (kind === "molecule") {
           var ch = function(r, note4, rank) {
-            var gr = L22.groupOf(r.id, ix2);
-            return chemRow(ix2, gr && gr.neutral ? gr.neutral : r.id, note4, rank);
+            var gr = L22.groupOf(r.id, ix);
+            return chemRow(ix, gr && gr.neutral ? gr.neutral : r.id, note4, rank);
           };
-          scan(ix2.chebi, "name", "name", RANK.exact, ch);
-          scan(ix2.chebi, "synonym", "synonym", RANK.alias, ch);
+          scan(ix.chebi, "name", "name", RANK.exact, ch);
+          scan(ix.chebi, "synonym", "synonym", RANK.alias, ch);
         } else if (kind === "compartment" || kind === "phenotype") {
-          var N = kind === "compartment" ? ix2.goCc : ix2.goBp;
+          var N = kind === "compartment" ? ix.goCc : ix.goBp;
           scan(N, "name", "name", RANK.exact, goRow);
           scan(N, "synonym", "synonym", RANK.alias, goRow);
-        } else if (kind === "complex" && ix2.complexes) {
-          var X = ix2.complexes;
+        } else if (kind === "complex" && ix.complexes) {
+          var X = ix.complexes;
           if (!X.name) {
             X.name = {};
             Object.keys(X.by).forEach(function(k) {
@@ -2973,14 +2970,14 @@
         });
         return out;
       }
-      function markCurrent(kind, rows, keys, ix2) {
+      function markCurrent(kind, rows, keys, ix) {
         var K = keys || [];
         rows.forEach(function(r) {
           if (r.gene) r.current = hgncOf(K.filter(function(k) {
             return /^(hgnc|hgnc\.symbol|uniprot):/.test(k);
-          }), ix2.hgnc).indexOf(r.gene) >= 0;
+          }), ix.hgnc).indexOf(r.gene) >= 0;
           else if (r.chem) r.current = K.some(function(k) {
-            return /^chebi:/i.test(k) && L22.groupKey(k.replace(/^chebi:(CHEBI:)?/i, ""), ix2) === r.chem;
+            return /^chebi:/i.test(k) && L22.groupKey(k.replace(/^chebi:(CHEBI:)?/i, ""), ix) === r.chem;
           });
           else if (r.go) r.current = K.indexOf("go:GO:" + r.go) >= 0;
           else if (r.cpx) r.current = K.indexOf("complexportal:" + r.cpx) >= 0;
@@ -3009,9 +3006,9 @@
         });
         return rows;
       }
-      function find(item, text, ix2, ctx2) {
-        ix2 = ix2 || {};
-        var kind = item.kind, name2 = M.shown(text != null && M.shown(text) ? text : item.label), held3 = M.holds(kind, item.keys);
+      function find(item, text2, ix, ctx2) {
+        ix = ix || {};
+        var kind = item.kind, name2 = M.shown(text2 != null && M.shown(text2) ? text2 : item.label), held3 = M.holds(kind, item.keys);
         var none2 = { mode: "none", head: "No match", rows: [] };
         if (!M.HAVE[kind]) return none2;
         if (!name2 && kind !== "complex") return none2;
@@ -3019,19 +3016,19 @@
         var all = (ctx2 && ctx2.items || []).filter(function(x) {
           return x.id !== item.id;
         }).concat([me]);
-        var C = context({ items: all, procs: ctx2 && ctx2.procs }, ix2, item.id);
+        var C = context({ items: all, procs: ctx2 && ctx2.procs }, ix, item.id);
         var w = !held3 && C.plan[item.id];
         if (w && (w.is.length || w.encodedBy.length || w.property.length)) return { mode: "sure", head: "Written \xB7 " + (REASON[w.tier] || "exact name"), rows: [], write: { is: w.is, encodedBy: w.encodedBy, property: w.property }, reason: REASON[w.tier] || "exact name" };
         var rows = [];
         if (kind === "protein" || kind === "gene") {
-          var lr = learnedRows(kind, name2, ix2), gc = L22.geneCands(name2, ix2), fam = lr.family || L22.family(name2, ix2) || gc.length > 1 && L22.sameFamily(gc);
-          if (fam && !(ix2.hgnc && M.look(ix2.hgnc.symbol, name2).length)) {
+          var lr = learnedRows(kind, name2, ix), gc = L22.geneCands(name2, ix), fam = lr.family || L22.family(name2, ix) || gc.length > 1 && L22.sameFamily(gc);
+          if (fam && !(ix.hgnc && M.look(ix.hgnc.symbol, name2).length)) {
             var fr = [], by = {};
-            members(kind, name2, ix2.hgnc).forEach(function(r) {
+            members(kind, name2, ix.hgnc).forEach(function(r) {
               fr.push(by[r.id] = geneRow(kind, r, "member", 0));
             });
             gc.forEach(function(r) {
-              var note4 = M.look(ix2.hgnc.alias, name2).indexOf(r) >= 0 ? "alias" : "previous symbol";
+              var note4 = M.look(ix.hgnc.alias, name2).indexOf(r) >= 0 ? "alias" : "previous symbol";
               if (by[r.id]) by[r.id].note = note4;
               else if (kind !== "protein" || r.uniprot.length) fr.push(by[r.id] = geneRow(kind, r, note4, 1));
             });
@@ -3040,23 +3037,23 @@
               if (r.note === "member") r.note = "symbol";
             });
             if (fr.length) {
-              markCurrent(kind, fr, item.keys, ix2);
+              markCurrent(kind, fr, item.keys, ix);
               return { mode: "family", head: named2 ? "Family" : "No match \xB7 starting with " + name2, rows: clean(fr.slice(0, MAX2)), family: true, typed: !named2 };
             }
           }
-          rows = geneCands(kind, name2, ix2, C);
-        } else if (kind === "molecule") rows = chemCands(name2, ix2, C);
-        else if (kind === "compartment" || kind === "phenotype") rows = goCands(kind, name2, ix2);
-        else if (kind === "complex") rows = cpxCands(item, ix2, C);
+          rows = geneCands(kind, name2, ix, C);
+        } else if (kind === "molecule") rows = chemCands(name2, ix, C);
+        else if (kind === "compartment" || kind === "phenotype") rows = goCands(kind, name2, ix);
+        else if (kind === "complex") rows = cpxCands(item, ix, C);
         if (rows.length) {
           rows = order(rows).slice(0, MAX2);
-          markCurrent(kind, rows, item.keys, ix2);
+          markCurrent(kind, rows, item.keys, ix);
           return { mode: "list", head: head(rows.length), rows: clean(rows) };
         }
-        var st = name2 ? starting(kind, name2, ix2) : [];
+        var st = name2 ? starting(kind, name2, ix) : [];
         if (!st.length) return none2;
-        markCurrent(kind, st, item.keys, ix2);
-        var isFam = (kind === "protein" || kind === "gene") && L22.family(name2, ix2);
+        markCurrent(kind, st, item.keys, ix);
+        var isFam = (kind === "protein" || kind === "gene") && L22.family(name2, ix);
         return { mode: isFam ? "family" : "list", head: "No match \xB7 starting with " + name2, rows: clean(st), family: !!isFam, typed: true };
       }
       var GENE_SIDE = ["hgnc", "hgnc.symbol", "ncbigene", "entrez.gene", "ensembl", "refseq", "ec-code"];
@@ -3083,26 +3080,26 @@
       function num2(k) {
         return String(k).replace(/^chebi:/i, "").replace(/^CHEBI:/i, "");
       }
-      function isSide(n, ix2) {
-        return L22.side(n, ix2) || EXTRA2.some(function(x) {
-          return L22.groupKey(x, ix2) === L22.groupKey(n, ix2);
+      function isSide(n, ix) {
+        return L22.side(n, ix) || EXTRA2.some(function(x) {
+          return L22.groupKey(x, ix) === L22.groupKey(n, ix);
         });
       }
-      function groups(list3, ix2) {
+      function groups(list3, ix) {
         var o = {};
         (list3 || []).forEach(function(n) {
           n = num2(n);
-          if (!isSide(n, ix2)) o[L22.groupKey(n, ix2)] = 1;
+          if (!isSide(n, ix)) o[L22.groupKey(n, ix)] = 1;
         });
         return o;
       }
-      function reaction(id, ix2) {
-        var R = ix2.rheaReactions;
+      function reaction(id, ix) {
+        var R = ix.rheaReactions;
         if (!R || !R.of[id]) return null;
         var r = R.of[id];
         if (!r.a) {
-          r.a = groups(r.left, ix2);
-          r.b = groups(r.right, ix2);
+          r.a = groups(r.left, ix);
+          r.b = groups(r.right, ix);
         }
         return r;
       }
@@ -3114,12 +3111,12 @@
       function way(r, L, R) {
         return within2(L, r.a) && within2(R, r.b) ? ">" : within2(L, r.b) && within2(R, r.a) ? "<" : null;
       }
-      function byGroup(ix2) {
-        var R = ix2.rheaReactions;
+      function byGroup(ix) {
+        var R = ix.rheaReactions;
         if (!R.by) {
           R.by = {};
           Object.keys(R.of).forEach(function(id) {
-            var r = reaction(id, ix2);
+            var r = reaction(id, ix);
             Object.keys(r.a).concat(Object.keys(r.b)).forEach(function(g) {
               var l = R.by[g] || (R.by[g] = []);
               if (l[l.length - 1] !== id) l.push(id);
@@ -3128,22 +3125,22 @@
         }
         return R.by;
       }
-      function fits(p, ix2) {
+      function fits(p, ix) {
         var out = { fits: [], sure: null, why: null };
-        if (!ix2 || !ix2.rheaReactions) return out;
-        var L = groups(p.L, ix2), R = groups(p.R, ix2), all = Object.keys(L).concat(Object.keys(R));
+        if (!ix || !ix.rheaReactions) return out;
+        var L = groups(p.L, ix), R = groups(p.R, ix), all = Object.keys(L).concat(Object.keys(R));
         if (!all.length) return out;
         var pool = [], dir = {};
         if (p.accs && p.accs.length) {
           p.accs.forEach(function(a) {
-            (ix2.rhea && ix2.rhea.rx && ix2.rhea.rx[a] || []).forEach(function(x) {
+            (ix.rhea && ix.rhea.rx && ix.rhea.rx[a] || []).forEach(function(x) {
               var id = x.replace(/[<>]$/, ""), d = x.slice(id.length);
               if (pool.indexOf(id) < 0) pool.push(id);
               if (d) (dir[id] || (dir[id] = {}))[d] = 1;
             });
           });
         } else {
-          var by = byGroup(ix2), lists = all.map(function(g) {
+          var by = byGroup(ix), lists = all.map(function(g) {
             return by[g] || [];
           });
           pool = lists.reduce(function(a, b) {
@@ -3153,13 +3150,13 @@
           });
         }
         var hit2 = pool.filter(function(id) {
-          var r = reaction(id, ix2);
+          var r = reaction(id, ix);
           return r && way(r, L, R);
         });
         out.fits = hit2.sort(function(a, b) {
           return a - b;
         }).map(function(id) {
-          return { id, eq: ix2.rheaReactions.of[id].eq };
+          return { id, eq: ix.rheaReactions.of[id].eq };
         });
         if (!(p.accs && p.accs.length) || p.open || !Object.keys(L).length || !Object.keys(R).length) return out;
         if (hit2.length === 1) {
@@ -3168,7 +3165,7 @@
           return out;
         }
         var keep3 = hit2.filter(function(id) {
-          var r = reaction(id, ix2), w = way(r, L, R);
+          var r = reaction(id, ix), w = way(r, L, R);
           return dir[id] && dir[id][w];
         });
         if (keep3.length === 1) {
@@ -3177,7 +3174,7 @@
         }
         return out;
       }
-      function sides(p, ix2) {
+      function sides(p, ix) {
         var chem = function(K) {
           var o = [];
           (K || []).forEach(function(keys) {
@@ -3189,7 +3186,7 @@
         };
         var accs = [];
         (p.enz || []).forEach(function(keys) {
-          L22.accsOf(keys, ix2).forEach(function(a) {
+          L22.accsOf(keys, ix).forEach(function(a) {
             if (accs.indexOf(a) < 0) accs.push(a);
           });
         });
@@ -3228,24 +3225,24 @@
         });
       }
       var LINK = "https://www.rhea-db.org/rhea/";
-      function find(p, ix2, have) {
-        var s = sides(p, ix2), f = fits(s, ix2), now = (have || []).filter(function(k) {
+      function find(p, ix, have) {
+        var s = sides(p, ix), f = fits(s, ix), now = (have || []).filter(function(k) {
           return /^rhea:/i.test(k);
         }).map(function(k) {
           return k.slice(5);
         });
         var genes = s.accs.map(function(a) {
-          return ix2.rhea && ix2.rhea.gene && ix2.rhea.gene[a] || a;
+          return ix.rhea && ix.rhea.gene && ix.rhea.gene[a] || a;
         }).filter(function(g, i, a) {
           return a.indexOf(g) === i;
         });
         var by = function(id) {
           return s.accs.filter(function(a) {
-            return (ix2.rhea && ix2.rhea.rx && ix2.rhea.rx[a] || []).some(function(x) {
+            return (ix.rhea && ix.rhea.rx && ix.rhea.rx[a] || []).some(function(x) {
               return x.replace(/[<>]$/, "") === id;
             });
           }).map(function(a) {
-            return ix2.rhea.gene && ix2.rhea.gene[a] || a;
+            return ix.rhea.gene && ix.rhea.gene[a] || a;
           }).filter(function(g, i, a) {
             return a.indexOf(g) === i;
           });
@@ -3258,8 +3255,8 @@
           var w = note4(f.sure) + (f.why === "direction" ? ", its direction" : "");
           return { mode: "sure", head: "Written \xB7 " + w, rows: [], write: { is: ["rhea:" + f.sure] }, sure: f.sure };
         }
-        var drawn = Object.assign({}, groups(s.L, ix2), groups(s.R, ix2)), extra = function(id) {
-          var r = reaction(id, ix2);
+        var drawn = Object.assign({}, groups(s.L, ix), groups(s.R, ix)), extra = function(id) {
+          var r = reaction(id, ix);
           return Object.keys(r.a).concat(Object.keys(r.b)).filter(function(g, i, a) {
             return !drawn[g] && a.indexOf(g) === i;
           }).length;
@@ -3273,7 +3270,7 @@
         if (f.sure) rows.sort(function(a, b) {
           return (b.id === f.sure) - (a.id === f.sure);
         });
-        if (!s.accs.length && f.fits.length && (!Object.keys(groups(s.L, ix2)).length || !Object.keys(groups(s.R, ix2)).length)) return { mode: "none", head: "No match \xB7 a chemical identified on one side only", rows: [], genes };
+        if (!s.accs.length && f.fits.length && (!Object.keys(groups(s.L, ix)).length || !Object.keys(groups(s.R, ix)).length)) return { mode: "none", head: "No match \xB7 a chemical identified on one side only", rows: [], genes };
         if (!rows.length) return { mode: "none", head: s.L.length + s.R.length ? "No match" : "No chemical identified", rows: [], genes };
         return { mode: "list", head: rows.length === 1 ? "1 match" : rows.length + " matches", rows, genes };
       }
@@ -3282,18 +3279,285 @@
           return HOLD.test(k);
         });
       }
-      function plan2(procs, ix2) {
+      function plan2(procs, ix) {
         var out = [];
         (procs || []).forEach(function(p) {
           if (!p.id || held3(p.keys)) return;
-          var s = sides(p, ix2);
+          var s = sides(p, ix);
           if (!s.accs.length) return;
-          var f = fits(s, ix2);
-          if (f.sure) out.push({ id: p.id, is: ["rhea:" + f.sure], why: f.why, eq: ix2.rheaReactions.of[f.sure].eq });
+          var f = fits(s, ix);
+          if (f.sure) out.push({ id: p.id, is: ["rhea:" + f.sure], why: f.why, eq: ix.rheaReactions.of[f.sure].eq });
         });
         return out;
       }
       module.exports = { fits, sides, plan: plan2, keyed: keyed2, find, held: held3, EXTRA: EXTRA2, LINK };
+    }
+  });
+
+  // renderers/annotation/pieces.js
+  var require_pieces = __commonJS({
+    "renderers/annotation/pieces.js"(exports, module) {
+      "use strict";
+      var TB2 = require_tables();
+      function low(a) {
+        return (a || []).map(function(x) {
+          return String(x).toLowerCase();
+        });
+      }
+      var PARTS = {
+        hgnc: {
+          name: { keys: function(f) {
+            return [String(f[1]).toLowerCase()].concat(low(f[2]), low(f[3]));
+          }, fields: ["symbol", "alias", "previous"] },
+          id: { keys: function(f) {
+            return [f[0]];
+          }, fields: ["id"] },
+          acc: { keys: function(f) {
+            return f[4] || [];
+          }, fields: ["acc"] },
+          stem: { keys: function(f) {
+            return [TB2.stem(f[1])];
+          }, fields: ["stems"], slim: [0, 1] },
+          // slim: a row cut to these columns (the others left empty), all its kind of key reads
+          // the map's own pairs (layer2.js identity): a row's HGNC number by its number or a UniProt accession, in slim rows,
+          // filed as keyId and keyAcc (as) beside the whole rows' id and acc
+          keys: { keys: function(f) {
+            return [f[0]].concat(f[4] || []);
+          }, fields: ["id", "acc"], as: ["keyId", "keyAcc"], slim: [0, 1, 4] }
+        },
+        chebi: {
+          name: { keys: function(f) {
+            return [String(f[1]).toLowerCase()].concat(low(f[2]));
+          }, fields: ["name", "synonym"] },
+          id: { keys: function(f) {
+            return [f[0]];
+          }, fields: ["id"] }
+        }
+      };
+      PARTS["go-bp"] = PARTS.chebi;
+      PARTS.rhea = { acc: { keys: function(f) {
+        return [f[0]];
+      }, fields: ["of", "rx", "gene"] } };
+      PARTS["chebi-groups"] = { id: { keys: function(f) {
+        return f[2] || [];
+      }, fields: ["of"] } };
+      PARTS.groups = { name: { keys: function(f) {
+        return [String(f[0]).toLowerCase()];
+      }, fields: ["name"] } };
+      var PROP = {
+        hgnc: "hgnc",
+        chebi: "chebi",
+        "go-cc": "goCc",
+        "go-bp": "goBp",
+        complexes: "complexes",
+        groups: "groups",
+        "chebi-groups": "chebiGroups",
+        rhea: "rhea",
+        "rhea-reactions": "rheaReactions",
+        side: "side",
+        learned: "learned"
+      };
+      function locate(B, k) {
+        var lo = 0, hi = B.length - 1;
+        while (lo < hi) {
+          var mid = lo + hi + 1 >> 1;
+          if (B[mid][0] <= k) lo = mid;
+          else hi = mid - 1;
+        }
+        return lo;
+      }
+      function lazy(head, fetch2) {
+        var T = head.tables || {}, byProp = {}, holders2 = {}, whole = {}, got2 = {}, wanted = {}, canon = {}, L;
+        Object.keys(T).forEach(function(n) {
+          if (PROP[n]) byProp[PROP[n]] = n;
+        });
+        function want(key) {
+          if (!got2[key]) wanted[key] = 1;
+        }
+        function holder2(n) {
+          var e = T[n], H2 = { head: e.head, rows: e.rows }, parts = PARTS[n], fieldPart = {}, fill = {};
+          canon[n] = {};
+          Object.defineProperty(H2, "__fill", { enumerable: false, value: fill });
+          Object.keys(parts).forEach(function(p) {
+            var B = e.parts && e.parts[p];
+            if (!B) return;
+            var have = function(i) {
+              var key = n + "|" + p + "|" + i;
+              if (got2[key] || !B.length) return true;
+              want(key);
+              return false;
+            };
+            parts[p].fields.forEach(function(f0, j) {
+              var f = parts[p].as ? parts[p].as[j] : f0, o = fill[f] = {};
+              fieldPart[f] = p;
+              H2[f] = new Proxy(o, {
+                get: function(t, k) {
+                  return typeof k !== "string" || have(locate(B, k)) ? Reflect.get(t, k) : void 0;
+                },
+                has: function(t, k) {
+                  return typeof k !== "string" || have(locate(B, k)) ? Reflect.has(t, k) : false;
+                },
+                getOwnPropertyDescriptor: function(t, k) {
+                  return typeof k !== "string" || have(locate(B, k)) ? Reflect.getOwnPropertyDescriptor(t, k) : void 0;
+                },
+                ownKeys: function(t) {
+                  L.wide++;
+                  B.forEach(function(x, i) {
+                    have(i);
+                  });
+                  return Reflect.ownKeys(t);
+                }
+                // every key: the whole part (the engines ask startingKeys instead)
+              });
+            });
+          });
+          Object.defineProperty(H2, "starting", { enumerable: false, value: function(f, s) {
+            var p = fieldPart[f], B = p && e.parts[p];
+            if (!B) return null;
+            if (!B.length) return [];
+            var i0 = locate(B, s), end = s + "\uFFFF", all = true;
+            for (var i = i0; i < B.length && (i === i0 || B[i][0] <= end); i++) {
+              var key = n + "|" + p + "|" + i;
+              if (!got2[key]) {
+                want(key);
+                all = false;
+              }
+            }
+            return all ? Object.keys(fill[f]).filter(function(k) {
+              return k.lastIndexOf(s, 0) === 0;
+            }).sort() : [];
+          } });
+          return H2;
+        }
+        function addPiece(n, p, i, text2) {
+          var B = T[n].parts[p], lo = B[i][0], hi = i + 1 < B.length ? B[i + 1][0] : null;
+          var I = TB2.index(obj(n, text2))[PROP[n]], fill = holders2[PROP[n]].__fill, C = PARTS[n][p].slim ? canon[n + "|" + p] || (canon[n + "|" + p] = {}) : canon[n];
+          var one = function(r) {
+            return r && typeof r === "object" && r.id != null ? C[r.id] || (C[r.id] = r) : r;
+          };
+          PARTS[n][p].fields.forEach(function(f, j) {
+            var src2 = I[f], dst = fill[PARTS[n][p].as ? PARTS[n][p].as[j] : f];
+            Object.keys(src2).forEach(function(k) {
+              if (k < lo || hi !== null && k >= hi) return;
+              var v = src2[k];
+              dst[k] = Array.isArray(v) ? v.map(one) : one(v);
+            });
+          });
+        }
+        function obj(n, text2) {
+          var o = {};
+          o[n] = text2;
+          return o;
+        }
+        Object.keys(T).forEach(function(n) {
+          if (PROP[n] && PARTS[n] && T[n].parts) holders2[PROP[n]] = keep3(holder2(n));
+        });
+        var top = new Proxy({}, {
+          get: function(o, k) {
+            if (typeof k !== "string") return Reflect.get(o, k);
+            if (holders2[k]) return holders2[k];
+            var n = byProp[k];
+            if (!n) return Reflect.get(o, k);
+            if (whole[k]) {
+              touched[k] = 1;
+              return whole[k];
+            }
+            want(n + "|whole");
+            return null;
+          },
+          ownKeys: function() {
+            Object.keys(byProp).forEach(function(k) {
+              if (!holders2[k] && !whole[k]) want(byProp[k] + "|whole");
+            });
+            return Object.keys(byProp);
+          },
+          getOwnPropertyDescriptor: function(o, k) {
+            return byProp[k] ? { value: top[k], enumerable: true, configurable: true, writable: true } : void 0;
+          }
+        });
+        var pending = {};
+        function more() {
+          var keys = Object.keys(wanted).filter(function(k) {
+            return !got2[k];
+          });
+          wanted = {};
+          return Promise.all(keys.map(function(key) {
+            if (pending[key]) return pending[key];
+            L.asked++;
+            var a = key.split("|"), n = a[0], file = a[1] === "whole" ? T[n].file : T[n].parts[a[1]][+a[2]][1];
+            return pending[key] = fetch2(a[1] === "whole" ? file : "pieces/" + head.version + "/" + file).then(function(text2) {
+              if (a[1] === "whole") {
+                texts[PROP[n]] = text2;
+                whole[PROP[n]] = TB2.index(obj(n, text2))[PROP[n]];
+              } else addPiece(n, a[1], +a[2], text2);
+              got2[key] = 1;
+              L.done++;
+              if (L.step) L.step(L.done, L.asked);
+            }).then(function() {
+              delete pending[key];
+            }, function(e) {
+              delete pending[key];
+              throw e;
+            });
+          })).then(function() {
+            return keys.length;
+          });
+        }
+        var texts = {}, touched = {};
+        function keep3(o) {
+          if (o && typeof o === "object") Object.defineProperty(o, "__base", { enumerable: false, value: Object.keys(o) });
+          return o;
+        }
+        function forget2() {
+          Object.keys(touched).forEach(function(k) {
+            if (whole[k] && texts[k] != null) whole[k] = TB2.index(obj(byProp[k], texts[k]))[k];
+          });
+          Object.keys(holders2).forEach(function(k) {
+            var o = holders2[k], b = o.__base;
+            Object.keys(o).forEach(function(x) {
+              if (b.indexOf(x) < 0) delete o[x];
+            });
+          });
+        }
+        function until(fn) {
+          function round() {
+            wanted = {};
+            touched = {};
+            var out, err, failed = false;
+            try {
+              out = fn(top);
+            } catch (x) {
+              err = x;
+              failed = true;
+            }
+            if (!Object.keys(wanted).some(function(k) {
+              return !got2[k];
+            })) {
+              if (failed) throw err;
+              return out;
+            }
+            forget2();
+            return more().then(round);
+          }
+          return Promise.resolve().then(round);
+        }
+        function heads2() {
+          var h = {};
+          Object.keys(byProp).forEach(function(k) {
+            h[k] = { head: T[byProp[k]].head };
+          });
+          return h;
+        }
+        function preload(n, text2) {
+          whole[PROP[n]] = TB2.index(obj(n, text2))[PROP[n]];
+          got2[n + "|whole"] = 1;
+        }
+        L = { ix: top, until, heads: heads2, preload, asked: 0, done: 0, wide: 0, step: null, pieces: function() {
+          return Object.keys(got2).length;
+        } };
+        return L;
+      }
+      module.exports = { lazy, PARTS, PROP, locate };
     }
   });
 
@@ -3317,8 +3581,8 @@
             return head[i2] === c;
           });
         }
-        function parse2(text) {
-          var lines2 = String(text || "").replace(/\r\n?/g, "\n").split("\n"), rows2 = [], unread = [];
+        function parse2(text2) {
+          var lines2 = String(text2 || "").replace(/\r\n?/g, "\n").split("\n"), rows2 = [], unread = [];
           var head = (lines2[0] || "").split("	"), byId2 = headOf(head, COLUMNS_ID), cols = byId2 ? COLUMNS_ID : COLUMNS;
           if (!byId2 && !headOf(head, COLUMNS)) {
             unread.push("line 1: the header is not " + COLUMNS.join(", ") + " (and file)");
@@ -4354,11 +4618,11 @@
   function ySession(t) {
     var R = rings(), rk = ringKey();
     if (yLive && yLive.t === t && yLive.rk === rk) return yLive;
-    var ix2 = {};
+    var ix = {};
     edges2.forEach(function(e, k) {
-      ix2[e.id] = k;
+      ix[e.id] = k;
     });
-    yLive = { t, rk, ix: ix2, s: window.yrender.live(t === docText && doc ? doc : t, { classes: true, sbgn: !!shared.F.sbgnLook, activities: false, circles: R, images: images() }) };
+    yLive = { t, rk, ix, s: window.yrender.live(t === docText && doc ? doc : t, { classes: true, sbgn: !!shared.F.sbgnLook, activities: false, circles: R, images: images() }) };
     return yLive;
   }
   function yAhead(t) {
@@ -5491,11 +5755,11 @@
   function sbOwnKind(t) {
     return isSb(t) ? { label: "SBGN-ML", ext: ".sbgn" } : isSbml(t) ? { label: "SBML", ext: ".sbml" } : null;
   }
-  function sbOwnEntry(e, text, path) {
+  function sbOwnEntry(e, text2, path) {
     e.editBase = emptyBase();
-    e.ownText = text;
+    e.ownText = text2;
     e.editPath = path;
-    if (isSbml(text())) e.layoutOnly = true;
+    if (isSbml(text2())) e.layoutOnly = true;
     return e;
   }
   function sbO() {
@@ -8041,8 +8305,8 @@
   var import_layer2 = __toESM(require_layer2());
   var import_find = __toESM(require_find());
   var import_process = __toESM(require_process());
-  var ix;
-  var learnedText;
+  var import_pieces = __toESM(require_pieces());
+  var got0;
   var loading;
   var heads;
   function base() {
@@ -8059,11 +8323,41 @@
     });
     return h;
   }
+  function text(r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.text();
+  }
   function load(at2, step2) {
-    return fetch(at2 + "tables.json").then(function(r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    }).then(function(head) {
+    var json = function(f) {
+      return fetch(at2 + f).then(function(r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      });
+    };
+    var P0 = json("pieces.json").then(null, function() {
+      return null;
+    });
+    return json("tables.json").then(function(head) {
+      return P0.then(function(P) {
+        if (!P || !P.tables || !head.pieces || P.version !== head.pieces) return loadWhole(at2, step2, head);
+        var get = function(f) {
+          return fetch(at2 + f).then(/\.gz$/.test(f) ? gunzip : text).then(null, function(x) {
+            var e = new Error(String(x && x.message || x));
+            e.tables = true;
+            throw e;
+          });
+        };
+        var L = import_pieces.default.lazy(P, get), lt = P.tables.learned;
+        L.step = step2 || null;
+        return (lt && lt.file ? get(lt.file) : Promise.resolve("")).then(function(learned) {
+          if (lt && lt.file) L.preload("learned", learned);
+          return { lazy: L, learned };
+        });
+      });
+    });
+  }
+  function loadWhole(at2, step2, head) {
+    return Promise.resolve().then(function() {
       var T = head.tables || {}, names = import_tables.default.NAMES.filter(function(n) {
         return T[n] && T[n].file;
       });
@@ -8085,14 +8379,24 @@
       });
     });
   }
+  function runOn(T, op, a) {
+    if (T.lazy) return T.lazy.until(function(I) {
+      return run(op, I, T.learned, a);
+    });
+    return Promise.resolve().then(function() {
+      return run(op, T.ix, T.learned, a);
+    });
+  }
+  function headsFor(T) {
+    return T.lazy ? T.lazy.heads() : headsOf(T.ix);
+  }
   function tables() {
-    if (ix) return Promise.resolve(ix);
+    if (got0) return Promise.resolve(got0);
     if (loading) return loading;
     loading = load(base(), progress).then(function(r) {
-      ix = r.ix;
-      learnedText = r.learned;
-      heads = headsOf(ix);
-      return ix;
+      got0 = r;
+      heads = headsFor(r);
+      return r;
     });
     loading.catch(function() {
       loading = void 0;
@@ -8181,8 +8485,8 @@
       }
     }
     var here2 = function() {
-      return tables().then(function(I) {
-        return run(op, I, learnedText, args);
+      return tables().then(function(T) {
+        return runOn(T, op, args);
       });
     };
     if (!offW2) return here2();
@@ -8205,13 +8509,41 @@
     };
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
   }
+  function label1(l) {
+    return String(l || "").replace(/\s+/g, " ").trim();
+  }
+  function mapLearned(text2, items2, skip, I) {
+    var B = import_tables.default.index({ learned: text2 || "" }).learned, kinds = {};
+    var byKind = function(kind) {
+      var base2 = B.by[kind] || {};
+      return new Proxy({}, { get: function(o, k) {
+        if (typeof k !== "string") return void 0;
+        if (Object.prototype.hasOwnProperty.call(o, k)) return o[k];
+        var list3 = (base2[k] || []).map(function(r) {
+          return { label: r.label, keys: r.keys.slice(), maps: r.maps.slice() };
+        });
+        items2.forEach(function(it) {
+          if (it === skip || it.kind !== kind || !it.label || label1(it.label).toLowerCase() !== k) return;
+          var id = import_layer2.default.identity(it.kind, it.keys, I);
+          if (!id || !id.length) return;
+          var keys = id.slice().sort();
+          if (!list3.some(function(x) {
+            return x.keys.join(" ") === keys.join(" ");
+          })) list3.push({ label: label1(it.label), keys, maps: [] });
+        });
+        o[k] = list3.length ? list3 : void 0;
+        return o[k];
+      } });
+    };
+    var by = new Proxy({}, { get: function(o, kind) {
+      return typeof kind !== "string" ? void 0 : kinds[kind] || (kinds[kind] = byKind(kind));
+    } });
+    return { head: B.head, by, rows: B.rows };
+  }
   function plan(items2, procs, I, learned) {
-    var day = today(), pairs = [];
-    items2.forEach(function(it) {
-      var k = it.label && import_layer2.default.identity(it.kind, it.keys, I);
-      if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: "" });
-    });
-    var J = Object.assign({}, I, { learned: import_tables.default.index({ learned: learned != null ? learned : learnedText || "" }, pairs).learned });
+    var day = today();
+    var J = Object.create(I);
+    J.learned = mapLearned(learned, items2, null, I);
     var W = import_layer2.default.planAll(items2, procs || [], J), out = [];
     items2.forEach(function(it) {
       var r = W[it.id];
@@ -8248,13 +8580,8 @@
       return (it.nodes || [it.id]).indexOf(a.id) >= 0;
     })[0];
     if (!item) return null;
-    var pairs = [];
-    items2.forEach(function(it) {
-      if (it === item) return;
-      var k = it.label && import_layer2.default.identity(it.kind, it.keys, I);
-      if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: "" });
-    });
-    var J = Object.assign({}, I, { learned: import_tables.default.index({ learned: learned || "" }, pairs).learned });
+    var J = Object.create(I);
+    J.learned = mapLearned(learned, items2, item, I);
     var res = import_find.default.find(item, a.text, J, { items: items2, procs: a.procs });
     var same2 = [], name2 = function(l) {
       return l.replace(/\s+/g, " ").trim().toLowerCase();
@@ -8283,9 +8610,9 @@
       return false;
     });
   }
-  function findFor(fmt2, id, text, warn2) {
+  function findFor(fmt2, id, text2, warn2) {
     if (!fmt2 || !fmt2.ids || !fmt2.ids.items) return Promise.resolve(null);
-    return offAsk("find", { items: fmt2.ids.items(null) || [], id, text, procs: fmt2.ids.procs ? fmt2.ids.procs() : [], twins: !!fmt2.ids.twins }).then(null, function() {
+    return offAsk("find", { items: fmt2.ids.items(null) || [], id, text: text2, procs: fmt2.ids.procs ? fmt2.ids.procs() : [], twins: !!fmt2.ids.twins }).then(null, function() {
       if (warn2) warn2("Find needs its name tables; not reached.");
       return null;
     });
@@ -13190,14 +13517,14 @@
       return box[key] || null;
     });
   }
-  function outboxDone(key, text) {
+  function outboxDone(key, text2) {
     var r = box && box[key];
-    if (r && text != null && r.text !== text) return Promise.resolve(false);
+    if (r && text2 != null && r.text !== text2) return Promise.resolve(false);
     if (r) delete box[key];
     return tx("readwrite", function(st) {
       var q = st.get(key);
       q.onsuccess = function() {
-        if (q.result && (text == null || q.result.text === text)) st.delete(key);
+        if (q.result && (text2 == null || q.result.text === text2)) st.delete(key);
       };
       return q;
     }).then(function() {
@@ -13303,9 +13630,9 @@
       });
     }, Promise.resolve([]));
   }
-  function glyphsNamed(text) {
+  function glyphsNamed(text2) {
     var re = /Glyph:[ \t]*([^\r\n<]+?\.(?:png|svg))[ \t\r]*(?:\n|<|$)/gi, out = [], m;
-    while (m = re.exec(text)) if (out.indexOf(m[1]) < 0) out.push(m[1]);
+    while (m = re.exec(text2)) if (out.indexOf(m[1]) < 0) out.push(m[1]);
     return out;
   }
   function formatName(t) {
@@ -13328,16 +13655,16 @@
   function reEsc(s) {
     return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
-  function sbHrefs(text) {
+  function sbHrefs(text2) {
     var re = /<(?:\w+:)?image\b[^>]*?\s(?:xlink:)?href="([^"]*)"/g, out = [], m;
-    while (m = re.exec(text)) {
+    while (m = re.exec(text2)) {
       var h = unesc(m[1]);
       if (out.indexOf(h) < 0) out.push(h);
     }
     return out;
   }
-  function sbHrefSet(text, from, to) {
-    return text.replace(new RegExp('(<(?:\\w+:)?(?:image|background)\\b[^>]*?\\s(?:xlink:)?href=")' + reEsc(xmlEsc(from)) + '"', "g"), function(m, a) {
+  function sbHrefSet(text2, from, to) {
+    return text2.replace(new RegExp('(<(?:\\w+:)?(?:image|background)\\b[^>]*?\\s(?:xlink:)?href=")' + reEsc(xmlEsc(from)) + '"', "g"), function(m, a) {
       return a + xmlEsc(to) + '"';
     });
   }
@@ -13362,9 +13689,9 @@
     var k = p.lastIndexOf("/");
     return k < 0 ? "" : p.slice(0, k + 1);
   }
-  function manifestOf(text) {
+  function manifestOf(text2) {
     var re = /<(?:\w+:)?content\b[^>]*>/g, out = [], m;
-    while (m = re.exec(text)) {
+    while (m = re.exec(text2)) {
       var loc = attrOf(m[0], "location");
       if (loc == null) continue;
       out.push({ location: normPath(unesc(loc)) || ".", format: unesc(attrOf(m[0], "format") || ""), master: /^true$/i.test(attrOf(m[0], "master") || "") });
@@ -13391,8 +13718,8 @@
         if (p === "." || p === manName || seen2[p] || !files[p] || /^glyphs\//i.test(p) || /^submaps\/mapping\.xml$/i.test(p)) return;
         seen2[p] = 1;
         if (!/\.(xml|sbgn|sbml|graphml|nwt)$/i.test(p) && !/sbml|sbgn|xml/i.test(c.format)) return;
-        var text = dec.decode(files[p]), f = formatName(text);
-        if (canRead(f)) maps.push({ path: p, text, master: c.master });
+        var text2 = dec.decode(files[p]), f = formatName(text2);
+        if (canRead(f)) maps.push({ path: p, text: text2, master: c.master });
       });
       if (!maps.length) throw new Error("no map in it this editor reads (CellDesigner, SBGN-ML, SBML or GraphML)");
       var top = maps.filter(function(m) {
@@ -13422,9 +13749,9 @@
         return a.localeCompare(b);
       });
       maps = tops2.concat(subs).map(function(p) {
-        var text = dec.decode(files[p]), f = formatName(text);
+        var text2 = dec.decode(files[p]), f = formatName(text2);
         if (!canPack(f)) throw new Error(f ? "the map " + stem(p) + " is " + f + ": only CellDesigner and SBGN-ML projects open here" : stem(p) + " is not a map");
-        return { path: p, text };
+        return { path: p, text: text2 };
       });
     }
     var used = [], glyphs = {}, kept = {}, isMap = {}, moved = {};
@@ -13476,7 +13803,7 @@
     });
     return { maps, glyphs, kept, unused, omex };
   }
-  function configGlyphs(text) {
+  function configGlyphs(text2) {
     var out = [], walk2 = function(v) {
       if (typeof v === "string") {
         if (/^glyphs\/[^/]+\.png$/i.test(v) && out.indexOf(v) < 0) out.push(v);
@@ -13485,14 +13812,14 @@
       });
     };
     try {
-      walk2(JSON.parse(text));
+      walk2(JSON.parse(text2));
     } catch (e) {
     }
     return out;
   }
-  function renameGlyph(text, from, to) {
+  function renameGlyph(text2, from, to) {
     var esc2 = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return sbHrefSet(text.replace(new RegExp("(Glyph:[ \\t]*)" + esc2 + "(?=[ \\t\\r]*(?:\\n|<|$))", "g"), function(m, a) {
+    return sbHrefSet(text2.replace(new RegExp("(Glyph:[ \\t]*)" + esc2 + "(?=[ \\t\\r]*(?:\\n|<|$))", "g"), function(m, a) {
       return a + to;
     }), from, to);
   }
@@ -13641,10 +13968,10 @@
     var m = /Glyph:[ \t]*([^\r\n<]+?\.(?:png|svg))[ \t\r]*(?:\n|<|$)/i.exec(unesc(s || ""));
     return m ? m[1] : null;
   }
-  function picturesOn(text) {
+  function picturesOn(text2) {
     var out = [], comps = {}, spBox = {}, cBox = {}, m;
     var aRe = /<celldesigner:(speciesAlias|complexSpeciesAlias|compartmentAlias)\b([^>]*)>([\s\S]*?)<\/celldesigner:\1>/g;
-    while (m = aRe.exec(text)) {
+    while (m = aRe.exec(text2)) {
       var b = boundsIn(m[3]);
       if (!b) continue;
       if (m[1] === "compartmentAlias") {
@@ -13656,14 +13983,14 @@
       }
     }
     var eRe = /<(compartment|species)\b([^>]*?)(\/>|>([\s\S]*?)<\/\1>)/g;
-    while (m = eRe.exec(text)) {
+    while (m = eRe.exec(text2)) {
       var id = attrOf(m[2], "id"), n = m[4] && /<notes\b[\s\S]*?<\/notes>/.exec(m[4]), g = n && glyphOf(n[0]);
       if (m[1] === "compartment") comps[id] = { at: m.index, end: m.index + m[0].length };
       if (!g) continue;
       out.push({ kind: m[1], id, glyph: g, boxes: m[1] === "compartment" ? cBox[id] ? [cBox[id]] : [] : spBox[id] || [], at: m.index, end: m.index + m[0].length });
     }
     var lRe = /<celldesigner:layerSpeciesAlias\b[^>]*>([\s\S]*?)<\/celldesigner:layerSpeciesAlias>/g;
-    while (m = lRe.exec(text)) {
+    while (m = lRe.exec(text2)) {
       var ln = /<celldesigner:layerNotes>([\s\S]*?)<\/celldesigner:layerNotes>/.exec(m[1]), lg = ln && glyphOf(ln[1]), lb = boundsIn(m[1]);
       if (lg) out.push({ kind: "layer", glyph: lg, boxes: lb ? [lb] : [], at: m.index, end: m.index + m[0].length });
     }
@@ -13691,11 +14018,11 @@
     var at2 = g.index + g[0].length;
     return noZ.slice(0, at2) + (g[1] ? "Z-Index: " + z + g[1] : "\nZ-Index: " + z) + noZ.slice(at2);
   }
-  function reckonZ(text) {
-    var on2 = picturesOn(text), cs = on2.pics.filter(function(p) {
+  function reckonZ(text2) {
+    var on2 = picturesOn(text2), cs = on2.pics.filter(function(p) {
       return p.kind === "compartment" && p.boxes.length;
     });
-    if (!cs.length) return { text, changed: 0 };
+    if (!cs.length) return { text: text2, changed: 0 };
     var all = Object.keys(on2.cBox).map(function(k) {
       return on2.cBox[k];
     });
@@ -13703,7 +14030,7 @@
       p.depth = all.filter(function(b) {
         return inside(p.boxes[0], b);
       }).length;
-      p.z = zOf(text.slice(p.at, p.end));
+      p.z = zOf(text2.slice(p.at, p.end));
     });
     var holds2 = cs.every(function(a) {
       return a.z != null && cs.every(function(b) {
@@ -13725,20 +14052,20 @@
     }));
     on2.pics.forEach(function(p) {
       if (p.kind !== "layer") return;
-      var z = zOf(text.slice(p.at, p.end));
+      var z = zOf(text2.slice(p.at, p.end));
       if (z != null && z >= low) edits2.push({ at: p.at, end: p.end, z: low - 1, layer: true });
     });
     var changed2 = 0;
     edits2.sort(function(a, b) {
       return b.at - a.at;
     }).forEach(function(e) {
-      var seg = text.slice(e.at, e.end), now = zSet(seg, e.z);
+      var seg = text2.slice(e.at, e.end), now = zSet(seg, e.z);
       if (now !== seg) {
         changed2++;
-        text = text.slice(0, e.at) + now + text.slice(e.end);
+        text2 = text2.slice(0, e.at) + now + text2.slice(e.end);
       }
     });
-    return { text, changed: changed2 };
+    return { text: text2, changed: changed2 };
   }
   function bareName(p) {
     return p.split("/").pop().replace(/\.(xml|sbgn|sbml|graphml|nwt)$/i, "");
@@ -13795,12 +14122,12 @@
     }
     return { data, gone: [] };
   }
-  function sbBox(text, id) {
-    var m = new RegExp('<(?:\\w+:)?glyph\\b[^>]*\\sid="' + reEsc(xmlEsc(id)) + '"[^>]*?(/?)>').exec(text);
+  function sbBox(text2, id) {
+    var m = new RegExp('<(?:\\w+:)?glyph\\b[^>]*\\sid="' + reEsc(xmlEsc(id)) + '"[^>]*?(/?)>').exec(text2);
     if (!m || m[1]) return null;
     var at2 = m.index + m[0].length;
     for (var guard = 0; guard < 50; guard++) {
-      var rest = text.slice(at2), s = /^\s*<(\/?)(?:\w+:)?(\w+)\b[^>]*?(\/?)>/.exec(rest);
+      var rest = text2.slice(at2), s = /^\s*<(\/?)(?:\w+:)?(\w+)\b[^>]*?(\/?)>/.exec(rest);
       if (!s || s[1]) return null;
       if (s[2] === "bbox") {
         var b = s[0];
@@ -13819,9 +14146,9 @@
     }
     return null;
   }
-  function sbPics(text) {
+  function sbPics(text2) {
     var re = /<(?:\w+:)?style\b[^>]*?(?:\/>|>[\s\S]*?<\/(?:\w+:)?style\s*>)/g, out = {}, order = [], m;
-    while (m = re.exec(text)) {
+    while (m = re.exec(text2)) {
       var hs = sbHrefs(m[0]);
       if (!hs.length) continue;
       var ids = (attrOf(m[0].slice(0, m[0].indexOf(">") + 1), "idList") || "").split(/\s+/).filter(Boolean);
@@ -13832,13 +14159,13 @@
           order.push(p);
         }
         ids.forEach(function(id) {
-          var b = sbBox(text, unesc(id));
+          var b = sbBox(text2, unesc(id));
           if (b) p.boxes.push(b);
         });
       });
     }
     var bre = /<(?:\w+:)?background\b[^>]*>/g;
-    while (m = bre.exec(text)) {
+    while (m = bre.exec(text2)) {
       var bh = attrOf(m[0], "href"), bb = ["x", "y", "w", "h"].map(function(k) {
         return +attrOf(m[0], k);
       });
@@ -13850,7 +14177,7 @@
       }
       if (bb.every(isFinite)) out[bh].boxes.push(bb);
     }
-    glyphsNamed(text).forEach(function(g) {
+    glyphsNamed(text2).forEach(function(g) {
       if (!out[g]) {
         out[g] = { glyph: g, boxes: [] };
         order.push(out[g]);
@@ -13921,14 +14248,14 @@
     var w = Math.max(size[0], size[1] * r), h = w / r, k = Math.min(1, 8e3 / Math.max(w, h));
     return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))];
   }
-  function bgVisible(text) {
-    return text.replace(/<celldesigner:layer\b[^>]*\sname="Background (?:images|pictures)"[^>]*>/g, function(h) {
+  function bgVisible(text2) {
+    return text2.replace(/<celldesigner:layer\b[^>]*\sname="Background (?:images|pictures)"[^>]*>/g, function(h) {
       return h.replace(/\svisible="false"/, ' visible="true"');
     });
   }
-  function bgUnder(text) {
+  function bgUnder(text2) {
     var n = 0;
-    return text.replace(/(<celldesigner:layer\b[^>]*?\sid=")([^"]*)("[^>]*>)([\s\S]*?<\/celldesigner:layer>)/g, function(all, a, id, b, body) {
+    return text2.replace(/(<celldesigner:layer\b[^>]*?\sid=")([^"]*)("[^>]*>)([\s\S]*?<\/celldesigner:layer>)/g, function(all, a, id, b, body) {
       if (!/\sname="Background (?:images|pictures)"/.test(all.slice(0, all.indexOf(">")))) return all;
       var items2 = body.match(/<celldesigner:layerSpeciesAlias\b[\s\S]*?<\/celldesigner:layerSpeciesAlias>/g) || [];
       var under2 = items2.length && !/<celldesigner:listOf(?:Squares|FreeLines)>\s*<celldesigner:/.test(body) && items2.every(function(t) {
@@ -15940,25 +16267,25 @@
       said(r.title, r.id, was);
     });
   }
-  function keepOther(id, text) {
+  function keepOther(id, text2) {
     id = keyOf(id);
     var m = V.byId[id];
     if (!m) return Promise.reject(new Error("the map is no longer in the list"));
     if (!canCopy(m)) return Promise.reject(new Error("a map of this kind cannot be copied"));
     var r0 = m.mine ? mine[id] : null, was = r0 ? r0.title : m.topic || m.title;
     return copyOf(m, function() {
-      return text;
+      return text2;
     }, was + " (other version)", false).then(function(r) {
       return r.title;
     });
   }
-  function fromTool(id, text, name2) {
+  function fromTool(id, text2, name2) {
     id = keyOf(id);
     var m = V.byId[id];
     if (!m) return Promise.reject(new Error("the map is no longer in the list"));
     if (m.binned) return Promise.reject(new Error("the map is in Deleted"));
     if (naming) naming(true);
-    var t = String(text == null ? "" : text), out = null, err = null;
+    var t = String(text2 == null ? "" : text2), out = null, err = null;
     name2 = String(name2 == null ? "" : name2).replace(/\s+/g, " ").trim() || "Unnamed map";
     var go = function() {
       return listMade(function() {
@@ -16555,21 +16882,21 @@
       return r.file;
     });
     var title = "Unnamed map", file;
-    var ext2 = fmt2 === "cd" ? ".xml" : ".sbgn", text;
+    var ext2 = fmt2 === "cd" ? ".xml" : ".sbgn", text2;
     for (var k = 2; nameTaken(title, group, F); k++) title = "Unnamed map " + k;
     file = title.toLowerCase().replace(/ /g, "-") + ext2;
     for (k = 2; files.indexOf(file) >= 0; k++) file = title.toLowerCase().replace(/ /g, "-") + "-" + k + ext2;
     var nv = V.notation ? V.notation.val : {}, ch = (nv.bind ? ' association="on"' : "") + (nv.clone ? ' clones="on"' : "") + (nv.sitesShown ? ' sites="on"' : "");
-    if (fmt2 !== "cd") text = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3">\n  <map id="' + NEW_ID + '" language="process description">\n' + (ch ? '    <extension><drawing xmlns="https://viewer-source.github.io/ns/drawing"' + ch + "/></extension>\n" : "") + "  </map>\n</sbgn>\n";
+    if (fmt2 !== "cd") text2 = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3">\n  <map id="' + NEW_ID + '" language="process description">\n' + (ch ? '    <extension><drawing xmlns="https://viewer-source.github.io/ns/drawing"' + ch + "/></extension>\n" : "") + "  </map>\n</sbgn>\n";
     return mineIn.then(function() {
       return fmt2 === "cd" ? cdpy().then(function() {
-        text = cdMk.empty({ id: "untitled" });
+        text2 = cdMk.empty({ id: "untitled" });
       }) : null;
     }).then(function() {
-      return drawText(text);
+      return drawText(text2);
     }).then(function(d) {
-      var r = { id: newId(), title, file, text, svg: d.svg, width: d.width, height: d.height, at: Date.now(), src: textHash(text), hidden: false, group: group || "" };
-      var up2 = repo() && token() ? toSite(title, ext2, text, r.group, siteOrder(r.group)).then(function(s) {
+      var r = { id: newId(), title, file, text: text2, svg: d.svg, width: d.width, height: d.height, at: Date.now(), src: textHash(text2), hidden: false, group: group || "" };
+      var up2 = repo() && token() ? toSite(title, ext2, text2, r.group, siteOrder(r.group)).then(function(s) {
         onSite(r, s, title);
       }, function() {
       }) : null;
@@ -16765,13 +17092,13 @@
     if (!its.length) return Promise.resolve(true);
     var n = its.length, m = its[0].m, h = !copy && idNow(m);
     var what = copy ? n > 1 ? "these " + n + " copies" : "this copy" : g ? "the " + (n > 1 ? n + " maps" : "map") + " in this folder" : n > 1 ? "these " + n + " maps" : "this map";
-    var text = "Anyone can see and download " + what + " on your website" + (n === 1 && !copy && (h || !V.mapIds) ? ", at " + location.origin + location.pathname + "#" + (h ? h.id : pubName0(m) || publicNameFor(m)) + "," : "") + " in a minute or two.";
+    var text2 = "Anyone can see and download " + what + " on your website" + (n === 1 && !copy && (h || !V.mapIds) ? ", at " + location.origin + location.pathname + "#" + (h ? h.id : pubName0(m) || publicNameFor(m)) + "," : "") + " in a minute or two.";
     its.forEach(function(it) {
       var hw = hidPublish(it.m.id);
       if (!hw) return;
-      text += " " + (n > 1 ? mapName(it.m) : "It") + " has " + hw.short + ". Readers will not see " + (hw.places === 1 ? "it" : "them") + ", but " + (hw.places === 1 ? "it is" : "they are") + " in the file and in what the map says.";
+      text2 += " " + (n > 1 ? mapName(it.m) : "It") + " has " + hw.short + ". Readers will not see " + (hw.places === 1 ? "it" : "them") + ", but " + (hw.places === 1 ? "it is" : "they are") + " in the file and in what the map says.";
     });
-    return ask(copy ? { title: "Paste on website", text, yes: "Paste" } : { title: "Move to website", text, yes: "Move to website" });
+    return ask(copy ? { title: "Paste on website", text: text2, yes: "Paste" } : { title: "Move to website", text: text2, yes: "Move to website" });
   }
   function tabMove(its, to, g, into) {
     return (to === "website" ? tabAsk(its, g) : Promise.resolve(true)).then(function(yes) {
@@ -16995,7 +17322,7 @@
     }) };
   }
   function tabWrite(a, tries) {
-    var at2 = (/* @__PURE__ */ new Date()).toISOString(), rows = null, text = null;
+    var at2 = (/* @__PURE__ */ new Date()).toISOString(), rows = null, text2 = null;
     return api("/git/ref/heads/main").then(ghJson).then(function(ref) {
       var h = ref.object.sha, read2 = function(path) {
         return api("/contents/" + path + "?ref=" + h).then(function(r) {
@@ -17016,8 +17343,8 @@
             throw new Error("places.tsv on GitHub has lines this viewer cannot read (" + pl.unread[0] + "), not written");
           }
           rows = import_places.default.apply(pl.rows, a.acts).rows;
-          text = import_places.default.write(rows);
-          tree.push({ path: "places.tsv", mode: "100644", type: "blob", content: text });
+          text2 = import_places.default.write(rows);
+          tree.push({ path: "places.tsv", mode: "100644", type: "blob", content: text2 });
         }
         return ghPost("/git/trees", { base_tree: got2[0].tree.sha, tree });
       }).then(function(t) {
@@ -17027,7 +17354,7 @@
       });
     }).then(function() {
       shared.ghDir = null;
-      return text === null ? at2 : blobSha(text).then(function(sha) {
+      return text2 === null ? at2 : blobSha(text2).then(function(sha) {
         placesSent(rows, sha, a.acts);
         return at2;
       });
@@ -17439,8 +17766,8 @@
     };
     return webMade(webOn() ? Object.assign({}, w, { group: m.group || "" }) : w, seen2, "Copy of " + mapName(m), away2 ? into || "" : null);
   }
-  function webMade(m, text, name2, into) {
-    return copyOf(m, text, name2, false, null, into, webOn()).then(function(r) {
+  function webMade(m, text2, name2, into) {
+    return copyOf(m, text2, name2, false, null, into, webOn()).then(function(r) {
       var sid = r.site;
       if (!sid) return;
       var name3 = publicNameFor({ id: sid, topic: r.title, title: r.title });
@@ -17547,22 +17874,22 @@
     }
     return (h >>> 0).toString(36) + "." + t.length;
   }
-  function mineMatch(name2, text, h) {
-    h = h || textHash(text);
+  function mineMatch(name2, text2, h) {
+    h = h || textHash(text2);
     return Object.keys(mine).map(function(k) {
       return mine[k];
     }).filter(function(r) {
-      return !r.site && r.file === name2 && (r.text === text || (r.src ? r.src === h : true));
+      return !r.site && r.file === name2 && (r.text === text2 || (r.src ? r.src === h : true));
     })[0] || null;
   }
-  function mineAdd(name2, text, d, id, group) {
-    var h = textHash(text), old = id ? mine[id] : mineMatch(name2, text, h);
-    var back2 = !id && old && old.text !== text && old.src === h;
+  function mineAdd(name2, text2, d, id, group) {
+    var h = textHash(text2), old = id ? mine[id] : mineMatch(name2, text2, h);
+    var back2 = !id && old && old.text !== text2 && old.src === h;
     var r = {
       id: old ? old.id : newId(),
-      title: old ? old.title : freeTitle(nameIn(text) || name2.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ""), group || "", fmtOfText(text)),
+      title: old ? old.title : freeTitle(nameIn(text2) || name2.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ""), group || "", fmtOfText(text2)),
       file: old ? old.file : name2,
-      text: back2 ? old.text : text,
+      text: back2 ? old.text : text2,
       svg: back2 ? old.svg : d.svg,
       width: back2 ? old.width : d.width,
       height: back2 ? old.height : d.height,
@@ -18802,7 +19129,7 @@
       texts.catch(function() {
       });
       var go = function() {
-        var ids, h, acts = null, rows = null, text = null, late = null;
+        var ids, h, acts = null, rows = null, text2 = null, late = null;
         return api("/git/ref/heads/main").then(j).then(function(ref) {
           h = ref.object.sha;
           var pl = placesOn() ? api("/contents/places.tsv?ref=" + h).then(function(r) {
@@ -18836,12 +19163,12 @@
             acts = placesMadeActs(part, ids);
             try {
               rows = import_places.default.apply(got2.rows, acts).rows;
-              text = import_places.default.write(rows);
+              text2 = import_places.default.write(rows);
             } catch (e) {
               late = acts;
               acts = null;
               rows = null;
-              text = null;
+              text2 = null;
             }
           }
           var c = cm[2], t = cm[3] ? cm[3].concat([extra.record(ids)]) : [];
@@ -18849,7 +19176,7 @@
             var base2 = it.title.replace(/["\\]/g, "");
             t.push(Object.assign({ path: filePath("maps", ids[i], it.ext), mode: "100644", type: "blob" }, cm[4] ? { sha: cm[4][i] } : { content: it.text }), { path: filePath("maps", ids[i], ".md"), mode: "100644", type: "blob", content: mdOf(base2, it) });
           });
-          if (text !== null) t.push({ path: "places.tsv", mode: "100644", type: "blob", content: text });
+          if (text2 !== null) t.push({ path: "places.tsv", mode: "100644", type: "blob", content: text2 });
           return post("/git/trees", { base_tree: c.tree.sha, tree: t }).catch(function(e) {
             e.tree = true;
             throw e;
@@ -18862,7 +19189,7 @@
           if (late) placesDo(late, ids.length === 1 ? "Map added in the viewer: " + ids[0] : ids.length + " maps added in the viewer");
           if (!acts) return ids;
           placesHere(acts);
-          return blobSha(text).then(function(sha) {
+          return blobSha(text2).then(function(sha) {
             placesSent(rows, sha, acts);
             return ids;
           });
@@ -18925,8 +19252,8 @@
       return x;
     });
   }
-  function toSite(title, ext2, text, group, order, after2, web) {
-    return toSiteMany([{ title, ext: ext2, text, group, order, after: after2, web }]).then(function(a) {
+  function toSite(title, ext2, text2, group, order, after2, web) {
+    return toSiteMany([{ title, ext: ext2, text: text2, group, order, after: after2, web }]).then(function(a) {
       if (a[0].err) throw a[0].err;
       return a[0];
     });
@@ -19450,12 +19777,12 @@
   }
   function joinBack(fr, t) {
     return ghRead(fr.path).then(function(g) {
-      var j = g ? joined(fr.saved, t, g.text) : null, text = j ? j.text : t;
-      return (text === t ? Promise.resolve(null) : drawText(text)).then(function(d) {
-        if (g && text === g.text) return { text, sha: g.sha, j, other: g.text, d };
-        return putOn(fr.path, text, g ? g.sha : null).then(function(sha) {
+      var j = g ? joined(fr.saved, t, g.text) : null, text2 = j ? j.text : t;
+      return (text2 === t ? Promise.resolve(null) : drawText(text2)).then(function(d) {
+        if (g && text2 === g.text) return { text: text2, sha: g.sha, j, other: g.text, d };
+        return putOn(fr.path, text2, g ? g.sha : null).then(function(sha) {
           if (sha === null) throw new Error("changed on GitHub again while joining");
-          return { text, sha, j, other: g ? g.text : null, d };
+          return { text: text2, sha, j, other: g ? g.text : null, d };
         });
       });
     });
@@ -22583,8 +22910,8 @@
     var u = privURLs[id], k = c.sha + c.mdSha;
     if (!u || u.k !== k) {
       if (u) privLetGo(u);
-      var svg = URL.createObjectURL(new Blob([c.svg], { type: "image/svg+xml" })), text = URL.createObjectURL(new Blob([c.text], { type: "application/xml" }));
-      u = privURLs[id] = { k, raw: [svg, text], svg: svg + "#/" + id + ".svg", text: text + "#/" + id + ext2 };
+      var svg = URL.createObjectURL(new Blob([c.svg], { type: "image/svg+xml" })), text2 = URL.createObjectURL(new Blob([c.text], { type: "application/xml" }));
+      u = privURLs[id] = { k, raw: [svg, text2], svg: svg + "#/" + id + ".svg", text: text2 + "#/" + id + ext2 };
       if (c.body) {
         var tx2 = URL.createObjectURL(new Blob([JSON.stringify({ id, title: c.meta && c.meta.title || id, html: privHtml(c.body) })], { type: "application/json" }));
         u.raw.push(tx2);
@@ -23014,13 +23341,13 @@
       if (privNow === now && Date.now() - privSince < 9e5) privPollT = setTimeout(privPoll, 3e4);
     });
   }
-  function privSaved(path, sha, text, drawn) {
+  function privSaved(path, sha, text2, drawn) {
     var lv = /^maps\/([^/]+)\.(graphml|xml|sbgn|sbml)$/.exec(path);
     if (lv && V.liveOnSave && V.liveOnSave(lv[1])) goLive(V.byId[lv[1]]);
     var m = /^maps\/([^/]+)(\.(graphml|xml|sbgn|sbml))$/.exec(path), c0 = m && privShown && privNow && privNow[m[1]];
     privSince = privWrote = Date.now();
     if (!c0 || c0.ext !== m[2] || !drawn || privRun) return privSoon();
-    var now = Object.assign({}, privNow), c = now[m[1]] = Object.assign({}, c0, { sha, text, svg: drawn.svg, width: drawn.width, height: drawn.height });
+    var now = Object.assign({}, privNow), c = now[m[1]] = Object.assign({}, c0, { sha, text: text2, svg: drawn.svg, width: drawn.width, height: drawn.height });
     delete c.click;
     privShow(now, true, 1);
   }
@@ -23715,13 +24042,13 @@
       return limitOn(lim, key);
     };
     window.m2EditHow = function(a, b, kind) {
-      var ix2 = function(id) {
+      var ix = function(id) {
         for (var i = 0; i < nodes2.length; i++) if (nodes2[i].id === id) return i;
         return -1;
       }, keep3 = tool;
       tool = kind ? { kind } : null;
       try {
-        return linkHow(ix2(a), ix2(b), null);
+        return linkHow(ix(a), ix(b), null);
       } finally {
         tool = keep3;
       }
@@ -24135,12 +24462,12 @@
     var c = cls === "biological activity" ? sbJs.unitClass(unit) : String(cls || "").replace(/ multimer$/, "");
     return schemeRole(m, c === "macromolecule" ? "protein" : c === "simple chemical" ? "metabolite" : c === "compartment" ? "compartment" : "") || f;
   }
-  function confettiFill(text) {
-    return confettiPick(confettiHues(text));
+  function confettiFill(text2) {
+    return confettiPick(confettiHues(text2));
   }
-  function confettiHues(text) {
+  function confettiHues(text2) {
     var hues = [], re = /(?:#|color="[0-9a-fA-F]{2})([0-9a-fA-F]{6})(?:[0-9a-fA-F]{2})?\b/g, m;
-    while (m = re.exec(String(text || ""))) {
+    while (m = re.exec(String(text2 || ""))) {
       var r = parseInt(m[1].slice(0, 2), 16) / 255, g = parseInt(m[1].slice(2, 4), 16) / 255, b = parseInt(m[1].slice(4, 6), 16) / 255;
       var mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
       if (d <= 0.08) continue;
@@ -26113,9 +26440,9 @@
       setText(t2);
       parse();
       if (au0 == null) {
-        var ix2 = nodes2.findIndex(function(n) {
+        var ix = nodes2.findIndex(function(n) {
           return n.id === id;
-        }), was = ix2 >= 0 ? boxOf(ix2) : null;
+        }), was = ix >= 0 ? boxOf(ix) : null;
         if (was && svSettle(id, unit ? null : sv[4])) svHold(id, was);
       }
       if (au0 == null && !unit) svShareText(id, sv[0], r0, sv[4], v);
@@ -28219,8 +28546,8 @@
   function findRun() {
     var R = annNow(), pf = propFmt();
     if (!R || !R.kind || !pf || !pf.ids) return;
-    var text = prefs.querySelector(".m2-ed-pin").value.trim(), at2 = R.at, seq = ++findSeq;
-    findFor(pf.ids.items ? pf : null, R.id, text, warn).then(function(F) {
+    var text2 = prefs.querySelector(".m2-ed-pin").value.trim(), at2 = R.at, seq = ++findSeq;
+    findFor(pf.ids.items ? pf : null, R.id, text2, warn).then(function(F) {
       var R22 = annNow();
       if (seq !== findSeq || !R22 || R22.at !== at2) return;
       if (!F) {
@@ -28469,9 +28796,9 @@
     var c = r.key ? r.key.indexOf(":") : -1;
     return { key: r.key || r.link, db: c > 0 ? r.key.slice(0, c) : "", val: c > 0 ? r.key.slice(c + 1) : r.link, q: r.q, about: /^bqmodel:/.test(r.q) };
   }
-  function refsParse(text, dbs, pick) {
+  function refsParse(text2, dbs, pick) {
     dbs = dbs || ["pubmed", "doi"];
-    var out = { keys: [], bad: [], fits: [] }, t = String(text).replace(/\b(PMID|pubmed|doi|uniprot|HGNC|CHEBI|GO|mesh)(?!\.)\s*:?\s+(?=\d|[A-Z]\d)/gi, "$1:");
+    var out = { keys: [], bad: [], fits: [] }, t = String(text2).replace(/\b(PMID|pubmed|doi|uniprot|HGNC|CHEBI|GO|mesh)(?!\.)\s*:?\s+(?=\d|[A-Z]\d)/gi, "$1:");
     t.split(/\s+|,(?=\s|\d|$)|;(?=\s|$)/).forEach(function(x) {
       x = x.replace(/^[(\[<"']+|[)\]>"'.,]+$/g, "");
       if (!x) return;
@@ -30182,40 +30509,40 @@
       return { text: ours, clashes: 0, moved: 0, broken: String(e && e.message ? e.message : e) };
     }
   }
-  function read(text) {
-    if (typeof text !== "string" || !text) throw new Error("an empty version");
-    var doc2 = { path: "", kids: [], s: 0, e: text.length, unit: "" }, stack = [doc2], i = 0, n = text.length, byPath = {};
+  function read(text2) {
+    if (typeof text2 !== "string" || !text2) throw new Error("an empty version");
+    var doc2 = { path: "", kids: [], s: 0, e: text2.length, unit: "" }, stack = [doc2], i = 0, n = text2.length, byPath = {};
     while (i < n) {
-      var lt = text.indexOf("<", i);
+      var lt = text2.indexOf("<", i);
       if (lt < 0) break;
-      if (text.startsWith("<!--", lt)) {
-        i = upTo(text, "-->", lt);
+      if (text2.startsWith("<!--", lt)) {
+        i = upTo(text2, "-->", lt);
         continue;
       }
-      if (text.startsWith("<![CDATA[", lt)) {
-        i = upTo(text, "]]>", lt);
+      if (text2.startsWith("<![CDATA[", lt)) {
+        i = upTo(text2, "]]>", lt);
         continue;
       }
-      if (text.startsWith("<?", lt)) {
-        i = upTo(text, "?>", lt);
+      if (text2.startsWith("<?", lt)) {
+        i = upTo(text2, "?>", lt);
         continue;
       }
-      if (text.startsWith("<!", lt)) {
-        var sb = text.indexOf("[", lt), gt0 = text.indexOf(">", lt);
-        i = sb >= 0 && sb < gt0 ? upTo(text, "]>", lt) : gt0 + 1;
+      if (text2.startsWith("<!", lt)) {
+        var sb = text2.indexOf("[", lt), gt0 = text2.indexOf(">", lt);
+        i = sb >= 0 && sb < gt0 ? upTo(text2, "]>", lt) : gt0 + 1;
         if (i <= 0) throw new Error("a declaration not closed");
         continue;
       }
-      var gt = tagEnd2(text, lt);
-      if (text[lt + 1] === "/") {
-        var top = stack.pop(), nm = text.slice(lt + 2, gt).trim();
+      var gt = tagEnd2(text2, lt);
+      if (text2[lt + 1] === "/") {
+        var top = stack.pop(), nm = text2.slice(lt + 2, gt).trim();
         if (!top || top === doc2 || top.tag !== nm) throw new Error("an end tag " + nm + " that closes nothing open");
         top.cs = lt;
         top.e = gt + 1;
         i = gt + 1;
         continue;
       }
-      var raw = text.slice(lt + 1, gt), self2 = raw[raw.length - 1] === "/", tag = (/^[^\s/>]+/.exec(raw) || [""])[0];
+      var raw = text2.slice(lt + 1, gt), self2 = raw[raw.length - 1] === "/", tag = (/^[^\s/>]+/.exec(raw) || [""])[0];
       if (!tag) throw new Error("a tag with no name");
       var el = { tag, at: attrs(raw), s: lt, oe: gt + 1, cs: gt + 1, e: gt + 1, kids: [], up: stack[stack.length - 1] };
       el.up.kids.push(el);
@@ -30259,7 +30586,7 @@
         name2(c);
       });
     })(doc2);
-    return { text, doc: doc2, root: roots[0], byPath, items: items(text, doc2) };
+    return { text: text2, doc: doc2, root: roots[0], byPath, items: items(text2, doc2) };
   }
   function upTo(t, end, from) {
     var k = t.indexOf(end, from);
@@ -30429,20 +30756,20 @@
       var el = V2[side[k]].items[k].el, p = el.up.path;
       (under2[p] = under2[p] || []).push(k);
     });
-    var text = cut2(V2, side, under2, placed3, V2[side[""]].doc, side[""]);
+    var text2 = cut2(V2, side, under2, placed3, V2[side[""]].doc, side[""]);
     Object.keys(side).forEach(function(k) {
       if (k && side[k] && !placed3[k]) throw new Error("the item " + k + " has no place left");
     });
     (fits || []).forEach(function(f) {
-      var R = read(text), ed = f({ R, O, T, side }).sort(function(a, b) {
+      var R = read(text2), ed = f({ R, O, T, side }).sort(function(a, b) {
         return b.s - a.s;
       });
       ed.forEach(function(x) {
-        text = text.slice(0, x.s) + x.str + text.slice(x.e);
+        text2 = text2.slice(0, x.s) + x.str + text2.slice(x.e);
       });
     });
-    refs(text, [B, O, T]);
-    return { text, clashes, moved, broken: null };
+    refs(text2, [B, O, T]);
+    return { text: text2, clashes, moved, broken: null };
   }
   function cut2(V2, side, under2, placed3, el, w) {
     var v = V2[w], t = v.text, here2 = (under2[el.path] || []).slice(), slots = [], pieces = [], pos = el.s;
@@ -30522,8 +30849,8 @@
     } else out += sh(tail, pos);
     return out;
   }
-  function refs(text, vs) {
-    var R = read(text), ids = {}, now = {};
+  function refs(text2, vs) {
+    var R = read(text2), ids = {}, now = {};
     vs.forEach(function(v) {
       Object.keys(v.byPath).forEach(function(p) {
         var e = v.byPath[p];
@@ -30544,7 +30871,7 @@
       Object.keys(e.at).forEach(function(a) {
         if (a !== "id") check(e.at[a]);
       });
-      if (!e.kids.length) check(text.slice(e.oe, e.cs));
+      if (!e.kids.length) check(text2.slice(e.oe, e.cs));
     });
   }
 
@@ -30661,8 +30988,8 @@
       return a.indexOf(x) === i;
     });
     var list3 = names.length > 4 ? names.slice(0, 4).join(", ") + " and more" : join2(names), one = n === 1;
-    var text = (one ? "An element lies under another, so nobody sees it: " : "Some elements lie under others, so nobody sees them: ") + list3 + ".\n\n" + (one ? "It is" : "They are") + " still in the file and in what the map says. " + (one ? "The place is" : "Each place is") + " marked with red squares" + (keep3 ? "." : ": right-click it and choose Remove hidden elements.");
-    return { title: "Hidden elements on this map", text, short: "elements hidden under others (" + list3 + ")", places: n };
+    var text2 = (one ? "An element lies under another, so nobody sees it: " : "Some elements lie under others, so nobody sees them: ") + list3 + ".\n\n" + (one ? "It is" : "They are") + " still in the file and in what the map says. " + (one ? "The place is" : "Each place is") + " marked with red squares" + (keep3 ? "." : ": right-click it and choose Remove hidden elements.");
+    return { title: "Hidden elements on this map", text: text2, short: "elements hidden under others (" + list3 + ")", places: n };
   }
   function join2(a) {
     return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
@@ -30987,11 +31314,11 @@
     return (n < 10 ? "0" : "") + n;
   }
   function showList() {
-    var text = log.length ? log.slice().reverse().map(function(e) {
+    var text2 = log.length ? log.slice().reverse().map(function(e) {
       return two(e.at.getHours()) + ":" + two(e.at.getMinutes()) + (e.map ? ", " + e.map : "") + "\n" + e.text;
     }).join("\n\n") : "No messages since this page was opened.";
     var extra = log.length ? [{ word: "Clear", key: "clear" }] : [];
-    choose({ title: "Messages", text, extra }).then(function(k) {
+    choose({ title: "Messages", text: text2, extra }).then(function(k) {
       if (k === "clear") {
         log = [];
         seen = {};
@@ -33084,14 +33411,14 @@
       if (!shared.F.leave || !shared.F.leave(moves)) return;
       parse();
       shared.dirty = true;
-      var ix2 = {};
+      var ix = {};
       nodes2.forEach(function(n, i) {
-        ix2[n.id] = i;
+        ix[n.id] = i;
       });
       shared.selN = sel2.filter(function(id) {
-        return ix2[id] != null;
+        return ix[id] != null;
       }).map(function(id) {
-        return ix2[id];
+        return ix[id];
       });
     };
     var rest = function() {
@@ -34753,8 +35080,8 @@
       return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
     };
     var info = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="7.2" stroke-width="1.1"/><path d="M8 7.3v4.2" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="4.6" r="1.2" fill="currentColor" stroke="none"/></svg>';
-    var card = function(cls, name2, line3, text, off2) {
-      return '<div class="m2-ask-opt m2-ipop-row"><button type="button" class="' + cls + '"' + (off2 ? " disabled" : "") + "><b>" + name2 + "</b><span>" + line3 + '</span></button><button type="button" class="m2-ask-i m2-itip" aria-label="About ' + name2 + '" data-info="' + esc2(text) + '" aria-expanded="false">' + info + "</button></div>";
+    var card = function(cls, name2, line3, text2, off2) {
+      return '<div class="m2-ask-opt m2-ipop-row"><button type="button" class="' + cls + '"' + (off2 ? " disabled" : "") + "><b>" + name2 + "</b><span>" + line3 + '</span></button><button type="button" class="m2-ask-i m2-itip" aria-label="About ' + name2 + '" data-info="' + esc2(text2) + '" aria-expanded="false">' + info + "</button></div>";
     };
     var from = repo() && token() ? "gh" : canFolder && V.folderName() ? "folder" : "browser";
     var about = {
@@ -35542,9 +35869,9 @@
     var ids = beadIds();
     if (!ids.length) return;
     if (!shared.bdLive || shared.bdLive[0] !== shared.text) shared.bdLive = [shared.text, {}];
-    var memo = shared.bdLive[1], ix2 = {}, d = [sets.dx || 0, sets.dy || 0];
+    var memo = shared.bdLive[1], ix = {}, d = [sets.dx || 0, sets.dy || 0];
     nodes2.forEach(function(n, k) {
-      ix2[n.id] = k;
+      ix[n.id] = k;
     });
     var boxNow = function(j) {
       var b = boxOf(j);
@@ -35562,12 +35889,12 @@
       return best <= 1 ? [P[0] + v[0] * best, P[1] + v[1] * best] : P;
     };
     ids.forEach(function(pid) {
-      var i = ix2[pid];
+      var i = ix[pid];
       if (i == null || sets.n.has(i) || out[i]) return;
       if (!(pid in memo)) memo[pid] = window.sbgn_edit.beadLive(shared.text, pid, beadOpt()) || null;
       var Lv = memo[pid];
       if (!Lv) return;
-      var ja = Lv.A.id != null ? ix2[Lv.A.id] : null, jb = Lv.B.id != null ? ix2[Lv.B.id] : null;
+      var ja = Lv.A.id != null ? ix[Lv.A.id] : null, jb = Lv.B.id != null ? ix[Lv.B.id] : null;
       if (!(ja != null && sets.n.has(ja)) && !(jb != null && sets.n.has(jb))) return;
       var at2 = function(q, j) {
         return j != null && sets.n.has(j) ? [q.P[0] + d[0], q.P[1] + d[1]] : q.P;
@@ -36756,8 +37083,8 @@
   function __run373() {
     rclick = null;
   }
-  function keptDrawn(id, text) {
-    var k = V.kept, w = k && k.id === id && k.text === text && k.svg && k.svg.match(/ width="([\d.]+)" height="([\d.]+)"/);
+  function keptDrawn(id, text2) {
+    var k = V.kept, w = k && k.id === id && k.text === text2 && k.svg && k.svg.match(/ width="([\d.]+)" height="([\d.]+)"/);
     return w ? { svg: k.svg, width: parseFloat(w[1]), height: parseFloat(w[2]) } : null;
   }
   function drawnNow() {
@@ -38159,7 +38486,7 @@
     shared.F.circles.write(L, setText);
   }
   function carryOn(L) {
-    var done = {}, ix2 = idx();
+    var done = {}, ix = idx();
     while (carry.length) {
       var q = carry.shift(), kq = L.findIndex(function(c) {
         return c.id === q.from;
@@ -38266,10 +38593,10 @@
   var antKeepOf;
   function keepAnts() {
     if (!active()) return;
-    var ix2 = idx();
+    var ix = idx();
     list2().forEach(function(c) {
       c.m.forEach(function(id) {
-        var i = ix2[id];
+        var i = ix[id];
         if (i != null && isProc(i)) antOf(i);
       });
     });
@@ -38510,13 +38837,13 @@
     return [c.x, c.y, c.r];
   }
   function riderList(ms, O) {
-    var mem = {}, onAny = {}, ix2 = idx(), adj = {}, seen2 = {}, out = [];
+    var mem = {}, onAny = {}, ix = idx(), adj = {}, seen2 = {}, out = [];
     ms.forEach(function(i) {
       mem[i] = 1;
     });
     list2().forEach(function(o) {
       o.m.forEach(function(id) {
-        if (ix2[id] != null) onAny[ix2[id]] = 1;
+        if (ix[id] != null) onAny[ix[id]] = 1;
       });
     });
     edges2.forEach(function(e) {
@@ -38610,8 +38937,8 @@
     }
   }
   function settle1(c, C, O, At, how) {
-    var ix2 = idx(), ms = c.m.map(function(id) {
-      return ix2[id];
+    var ix = idx(), ms = c.m.map(function(id) {
+      return ix[id];
     }).filter(function(i) {
       return i != null;
     });
@@ -38658,9 +38985,9 @@
         }
       });
     }
-    ix2 = idx();
+    ix = idx();
     ms = c.m.map(function(id) {
-      return ix2[id];
+      return ix[id];
     }).filter(function(i) {
       return i != null;
     });
@@ -38826,12 +39153,12 @@
     });
   }
   function priorLines(c) {
-    var L = list2(), ix2 = idx(), out = {};
+    var L = list2(), ix = idx(), out = {};
     if (!c) return out;
     for (var k = 0; k < L.length; k++) {
       if (c && c.id && L[k].id === c.id) break;
       var ms = L[k].m.map(function(id) {
-        return ix2[id];
+        return ix[id];
       }).filter(function(i) {
         return i != null;
       });
@@ -39570,13 +39897,13 @@
   }
   function follow2() {
     if (busy2 || !active()) return;
-    var L = list2(), ix2 = idx(), ch = false;
+    var L = list2(), ix = idx(), ch = false;
     var gone = [];
     L.forEach(function(c) {
       var ms = c.m.filter(function(id) {
-        return ix2[id] != null;
+        return ix[id] != null;
       }), sh = sharedIn(c, L), onC = function(C, id, c2) {
-        return onAs(c2, C, ix2[id], true, sh);
+        return onAs(c2, C, ix[id], true, sh);
       };
       if (!ms.length && c.m.length) {
         gone.push(c);
@@ -39592,11 +39919,11 @@
       })) return;
       var own2 = {};
       ms.forEach(function(id) {
-        if (!sh[id]) own2[ix2[id]] = 1;
+        if (!sh[id]) own2[ix[id]] = 1;
       });
       var P = [], Px = [];
       ms.forEach(function(id) {
-        var i = ix2[id], q = sh[id] && isProc(i) ? portsNow(i, own2) : null, rs = q ? crossRoles(ms, id, ms.filter(function(o2) {
+        var i = ix[id], q = sh[id] && isProc(i) ? portsNow(i, own2) : null, rs = q ? crossRoles(ms, id, ms.filter(function(o2) {
           return sh[o2];
         }), own2) : null, o = q ? Object.keys(q).filter(function(r) {
           return rs[r];
@@ -39608,7 +39935,7 @@
       });
       var okF = function(F2) {
         return F2 && ms.every(function(id) {
-          return onAs(c, F2, ix2[id], false, sh);
+          return onAs(c, F2, ix[id], false, sh);
         });
       }, F = Px.length >= 3 ? fit(Px) : null;
       if (!okF(F)) F = fit(P);
@@ -39661,10 +39988,10 @@
     if (ownKey === shared.text) return ownSet;
     ownKey = shared.text;
     ownSet = /* @__PURE__ */ new Map();
-    var ix2 = idx();
+    var ix = idx();
     list2().forEach(function(c, k) {
       var C = circleOf(c), ms = c.m.map(function(id) {
-        return ix2[id];
+        return ix[id];
       }).filter(function(i) {
         return i != null;
       });
@@ -39680,10 +40007,10 @@
   }
   function keep2() {
     if (!active() || busy2) return;
-    var L = list2(), ix2 = idx(), ch = false;
+    var L = list2(), ix = idx(), ch = false;
     L.forEach(function(c) {
       var C = circleOf(c), ms = c.m.map(function(id) {
-        return ix2[id];
+        return ix[id];
       }).filter(function(i) {
         return i != null;
       });
@@ -39696,7 +40023,7 @@
       })) {
         settle3(c, C, C);
         ch = true;
-        ix2 = idx();
+        ix = idx();
         return;
       }
       var ids = lines(ms, C, c);
@@ -39705,14 +40032,14 @@
       if (t2 && t2 !== shared.text) {
         settle3(c, C, C);
         ch = true;
-        ix2 = idx();
+        ix = idx();
       }
     });
     if (ch) save2(L);
   }
   function ringGaps(c, k, C, whole) {
-    var TAU = 2 * Math.PI, ix2 = idx(), ms = c.m.map(function(id) {
-      return ix2[id];
+    var TAU = 2 * Math.PI, ix = idx(), ms = c.m.map(function(id) {
+      return ix[id];
     }).filter(function(i) {
       return i != null;
     });
@@ -39976,13 +40303,13 @@
     return o;
   }
   function crossOf(k, L) {
-    var J = jointsOf(k, L), ix2 = idx(), own2 = {}, out = [];
+    var J = jointsOf(k, L), ix = idx(), own2 = {}, out = [];
     if (J.m < 0) return out;
     L[k].m.forEach(function(id) {
-      if (J.ids.indexOf(id) < 0 && ix2[id] != null) own2[ix2[id]] = 1;
+      if (J.ids.indexOf(id) < 0 && ix[id] != null) own2[ix[id]] = 1;
     });
     J.ids.forEach(function(id) {
-      var i = ix2[id];
+      var i = ix[id];
       if (i == null) return;
       if (!isProc(i)) {
         out.push({ key: id, id, role: null });
@@ -39996,11 +40323,11 @@
     return out;
   }
   function crossRoles(ms, id, held3, own2) {
-    var ix2 = idx(), i = ix2[id], rs = rolesTo(i, own2);
+    var ix = idx(), i = ix[id], rs = rolesTo(i, own2);
     if (held3.length > 1) {
       var t = ms.indexOf(id), nb = {};
       [ms[(t + ms.length - 1) % ms.length], ms[(t + 1) % ms.length]].forEach(function(o) {
-        if (held3.indexOf(o) < 0 && ix2[o] != null) nb[ix2[o]] = 1;
+        if (held3.indexOf(o) < 0 && ix[o] != null) nb[ix[o]] = 1;
       });
       var rn = rolesTo(i, nb);
       if (rn["in"] || rn.out) rs = rn["in"] ? { "in": 1 } : { out: 1 };
@@ -40121,9 +40448,9 @@
     C = C.map(function(v) {
       return +fmt(v);
     });
-    var ix2 = idx(), O = circleOf(c), At = {}, sh = sharedIn(c), own2 = Q.length > 0;
+    var ix = idx(), O = circleOf(c), At = {}, sh = sharedIn(c), own2 = Q.length > 0;
     c.m.forEach(function(id) {
-      var i = ix2[id];
+      var i = ix[id];
       if (i == null || sh[id]) return;
       At[id] = own2 ? angleOf(C, centre(i)) : angleOf(O, centre(i)) + t;
     });
@@ -40762,11 +41089,11 @@
     return { R, at: [c.x + (p[0] - c.x) / l * R, c.y + (p[1] - c.y) / l * R] };
   }
   function outside(i, c) {
-    var ix2 = idx(), out = [], seen2 = {};
+    var ix = idx(), out = [], seen2 = {};
     (ringNbs()[i] || []).forEach(function(id) {
       if (id == null || seen2[id] || c.m.indexOf(id) >= 0) return;
       seen2[id] = 1;
-      var j = ix2[id];
+      var j = ix[id];
       if (j == null || j === i) return;
       out.push(centre(j));
     });
@@ -40874,12 +41201,12 @@
         d.lines = [spoke([c.x, c.y], u, E, to, halfAlong(d.n, u))];
       }
     } else if (d.gx || d.gy) {
-      var hit2 = null, both = d.gx && d.gy, nb = both ? ringNbs()[d.n] || [] : [], ix2 = both ? idx() : null;
+      var hit2 = null, both = d.gx && d.gy, nb = both ? ringNbs()[d.n] || [] : [], ix = both ? idx() : null;
       [0, 1].forEach(function(ax) {
         if (!(ax ? d.gy : d.gx)) return;
         var v = base2[ax] + (ax ? d.dy : d.dx), w2 = v - (ax ? c.y : c.x), h2 = q.R * q.R - w2 * w2;
         if (h2 < 0 || both && !nb.some(function(id) {
-          var j = id != null ? ix2[id] : null;
+          var j = id != null ? ix[id] : null;
           if (j == null) return false;
           var bj = boxOf(j);
           return Math.abs(bj[ax] + bj[ax + 2] / 2 - v) <= 0.5;
@@ -40923,9 +41250,9 @@
     }), moves: function() {
       return off2 > 0;
     }, place: function() {
-      var ix2 = idx(), L22 = list2(), nb2 = {};
+      var ix = idx(), L22 = list2(), nb2 = {};
       got2.forEach(function(g) {
-        var i = ix2[g.id], c = L22[g.k];
+        var i = ix[g.id], c = L22[g.k];
         if (i == null || !c) return;
         var b = boxOf(i), q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]);
         if (!q) return;
@@ -41055,9 +41382,9 @@
     return isProc(i) ? Math.sqrt(Math.max(0, C[2] * C[2] - Math.pow(along2(i, phi == null ? angleOf(C, centre(i)) : phi) / 2, 2))) : C[2];
   }
   function stops(c, i) {
-    var C = circleOf(c), ix2 = idx(), TAU = 2 * Math.PI, a = angleOf(C, centre(i)), o = [], out = [], mem = {};
+    var C = circleOf(c), ix = idx(), TAU = 2 * Math.PI, a = angleOf(C, centre(i)), o = [], out = [], mem = {};
     c.m.forEach(function(id) {
-      var j2 = ix2[id];
+      var j2 = ix[id];
       if (j2 != null) mem[j2] = 1;
       if (j2 != null && j2 !== i) o.push({ j: j2, a: angleOf(C, centre(j2)) });
     });
@@ -41103,9 +41430,9 @@
     });
   }
   function lineOn(c, k, i, phi) {
-    var C = circleOf(c), ix2 = idx(), TAU = 2 * Math.PI, o = [];
+    var C = circleOf(c), ix = idx(), TAU = 2 * Math.PI, o = [];
     c.m.forEach(function(id) {
-      var j = ix2[id];
+      var j = ix[id];
       if (j != null && j !== i) o.push({ j, a: angleOf(C, centre(j)) });
     });
     if (o.length < 2) return false;
@@ -41122,9 +41449,9 @@
     });
   }
   function held2(c, i, phi, member, d) {
-    var C = circleOf(c), ix2 = idx(), TAU = 2 * Math.PI, ref = member ? angleOf(C, centre(i)) : phi, o = [];
+    var C = circleOf(c), ix = idx(), TAU = 2 * Math.PI, ref = member ? angleOf(C, centre(i)) : phi, o = [];
     c.m.forEach(function(id) {
-      var j = ix2[id];
+      var j = ix[id];
       if (j != null && j !== i) o.push({ j, a: angleOf(C, centre(j)) });
     });
     if (!o.length) return phi;
@@ -41267,8 +41594,8 @@
       if (was && JS && k > JS.k) return;
       if (on2 && placeable(i)) {
         if (!was) c.m.push(id);
-        var ix2 = idx(), ms = c.m.map(function(o) {
-          return ix2[o];
+        var ix = idx(), ms = c.m.map(function(o) {
+          return ix[o];
         }).filter(function(j) {
           return j != null;
         });
@@ -41325,7 +41652,7 @@
   }
   function taken(id) {
     if (!active()) return;
-    var ix2 = idx(), i = ix2[id];
+    var ix = idx(), i = ix[id];
     if (i == null || !placeable(i)) return;
     var p = centre(i), L = list2(), best = -1, bd = Infinity;
     L.forEach(function(c2, k) {
@@ -41348,9 +41675,9 @@
     try {
       setBoxes(nb);
       c.m.push(id);
-      ix2 = idx();
+      ix = idx();
       var ms = c.m.map(function(o) {
-        return ix2[o];
+        return ix[o];
       }).filter(function(j) {
         return j != null;
       });
@@ -41365,10 +41692,10 @@
   }
   function slide(sets, alone) {
     if (!active() || alone || !sets || !sets.n || sets.n.size < 2 || !sets.dx && !sets.dy) return null;
-    var L = list2(), ix2 = idx(), TAU = 2 * Math.PI, out = [];
+    var L = list2(), ix = idx(), TAU = 2 * Math.PI, out = [];
     var whole = function(c) {
       return c.m.every(function(id) {
-        return ix2[id] == null || sets.n.has(ix2[id]);
+        return ix[id] == null || sets.n.has(ix[id]);
       });
     };
     var hold = function(i) {
@@ -41379,7 +41706,7 @@
     };
     L.forEach(function(c, k) {
       var ms = c.m.map(function(id) {
-        return ix2[id];
+        return ix[id];
       }).filter(function(i) {
         return i != null;
       }), H2 = ms.filter(function(i) {
@@ -41467,7 +41794,7 @@
     var p0 = centre(R.i), p1 = [p0[0] + s[0], p0[1] + s[1]];
     shared.ringAs = {};
     depMemo.ds.forEach(function(D) {
-      var c = L[D.k], M = circleOf(L[jslide.k]), F = refitAt(c, D.X, jslide.id, M, angleOf(M, p1), jslide.k, D.fl), nb = {}, ix2 = idx();
+      var c = L[D.k], M = circleOf(L[jslide.k]), F = refitAt(c, D.X, jslide.id, M, angleOf(M, p1), jslide.k, D.fl), nb = {}, ix = idx();
       if (F) {
         D.ms.forEach(function(j) {
           var b = boxOf(j), q = spot2(F.C, j, F.At[nodes2[j].id]);
@@ -41487,7 +41814,7 @@
           }
         });
         D.X.forEach(function(x) {
-          var j = ix2[x.id];
+          var j = ix[x.id];
           if (j == null || isProc(j)) return;
           var o = out[j] || (j === R.i ? { box: function(b) {
             return [b[0] + s[0], b[1] + s[1], b[2], b[3]];
@@ -41551,10 +41878,10 @@
     var Z = slid;
     slid = null;
     if (!Z || Z.n !== set || alone || !active()) return;
-    var L = list2(), ix2 = idx();
+    var L = list2(), ix = idx();
     var ok = Z.S.every(function(r) {
       return L[r.k] && r.ms.every(function(i) {
-        var j = ix2[r.id[i]], b = j != null && boxOf(j), b0 = r.rest[i];
+        var j = ix[r.id[i]], b = j != null && boxOf(j), b0 = r.rest[i];
         return b && Math.abs(b[0] - b0[0] - Z.d[0]) < 0.01 && Math.abs(b[1] - b0[1] - Z.d[1]) < 0.01;
       });
     });
@@ -41563,7 +41890,7 @@
     shared.movedFrom = {};
     Z.S.forEach(function(r) {
       r.ms.forEach(function(i) {
-        nb[ix2[r.id[i]]] = r.box[i].map(function(v) {
+        nb[ix[r.id[i]]] = r.box[i].map(function(v) {
           return +fmt(v);
         });
         shared.movedFrom[r.id[i]] = r.rest[i];
@@ -41653,9 +41980,9 @@
     return hx >= 0 && hy >= 0 && hx !== 1 && hy !== 1 ? [hx, hy] : null;
   }
   function memberIdx(c) {
-    var ix2 = idx();
+    var ix = idx();
     return c.m.map(function(id) {
-      return ix2[id];
+      return ix[id];
     }).filter(function(i) {
       return i != null;
     });
@@ -41681,10 +42008,10 @@
   }
   function poseShared(L, ring, out) {
     L.forEach(function(c2, k2) {
-      var C = ring[c2.id], sh = C && sharedIn(c2, L), ix2 = idx();
+      var C = ring[c2.id], sh = C && sharedIn(c2, L), ix = idx();
       if (!C) return;
       Object.keys(sh).forEach(function(id) {
-        var j = ix2[id];
+        var j = ix[id];
         if (j == null || isProc(j)) return;
         var b = out[j] ? out[j].box : boxOf(j), P = molPorts(j, k2, b, C, circleOf(c2));
         if (!P) return;
@@ -41714,13 +42041,13 @@
   }
   function depGhosts(k, L, dr) {
     dr.as = null;
-    var c = L[k], ix2 = idx();
+    var c = L[k], ix = idx();
     L.forEach(function(c2, k2) {
       var X = k2 > k && mainOf(k2, L) === k ? crossOf(k2, L) : [];
       if (!X.length || X.length > 2) return;
       var P = {}, N = {}, sh = sharedIn(c2, L);
       X.forEach(function(x) {
-        var i = ix2[x.id];
+        var i = ix[x.id];
         P[x.key] = crossAt(x);
         N[x.key] = crossAt(x, dr.C, angleOf(circleOf(c), centre(i)), k);
       });
@@ -41872,11 +42199,11 @@
     paint();
   }
   function letGo2(c, L) {
-    var ix2 = idx();
+    var ix = idx();
     for (var k = L.length - 1; k >= 0; k--) {
       var d = L[k], C = circleOf(d), sh = sharedIn(d, L), n0 = d.m.length;
       d.m = d.m.filter(function(id) {
-        return c.m.indexOf(id) < 0 || sh[id] || ix2[id] == null || onRail(C, ix2[id]);
+        return c.m.indexOf(id) < 0 || sh[id] || ix[id] == null || onRail(C, ix[id]);
       });
       if (d.m.length < 2 && d.m.length < n0) L.splice(k, 1);
     }
@@ -41886,9 +42213,9 @@
       return o.id !== c.id && o.m.indexOf(nodes2[i].id) >= 0;
     })) return true;
     if (only) return only.indexOf(i) < 0;
-    var ci = centre(i), ix2 = idx(), mem = {};
+    var ci = centre(i), ix = idx(), mem = {};
     c.m.forEach(function(id) {
-      if (ix2[id] != null) mem[ix2[id]] = 1;
+      if (ix[id] != null) mem[ix[id]] = 1;
     });
     return edges2.some(function(e) {
       var j = e.s === i ? e.t : e.t === i ? e.s : null;

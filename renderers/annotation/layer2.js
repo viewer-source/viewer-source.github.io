@@ -33,7 +33,7 @@ function fromLearned(kind, keys, ix) {
       if (!H) return;
       if (db === 'hgnc') r = H.id[v.replace(/^HGNC:/i, '')] ? [H.id[v.replace(/^HGNC:/i, '')]] : [];
       else if (db === 'hgnc.symbol') r = H.symbol[v.toLowerCase()] || [];
-      else if (db === 'uniprot') r = H.acc[v.replace(/-\d+$/, '')] || [];
+      else if (db === 'uniprot') r = KA[v.replace(/-\d+$/, '')] || [];
       (r || []).forEach(function (x) { if (rows.indexOf(x) < 0) rows.push(x); });
     });
     return rows.length === 1 ? M.rowKeys(kind, rows[0]) : null;
@@ -51,12 +51,13 @@ function identity(kind, keys, ix) {
   if (kind === 'protein' || kind === 'gene') {
     var H = ix.hgnc, rows = [];
     if (!H) return null;
+    var KI = H.keyId || H.id, KA = H.keyAcc || H.acc;   // read in pieces: slim rows by number and accession (pieces.js PARTS.hgnc.keys)
     (keys || []).forEach(function (k) {
       var c = k.indexOf(':'), db = k.slice(0, c), v = k.slice(c + 1), r = [];
-      if (db === 'hgnc') r = H.id[v.replace(/^HGNC:/i, '')] ? [H.id[v.replace(/^HGNC:/i, '')]] : [];
+      if (db === 'hgnc') r = KI[v.replace(/^HGNC:/i, '')] ? [KI[v.replace(/^HGNC:/i, '')]] : [];
       else if (db === 'hgnc.symbol') r = H.symbol[v.toLowerCase()] || [];
-      else if (db === 'uniprot') r = H.acc[v.replace(/-\d+$/, '')] || [];
-      r.forEach(function (x) { if (rows.indexOf(x) < 0) rows.push(x); });
+      else if (db === 'uniprot') r = KA[v.replace(/-\d+$/, '')] || [];
+      r.forEach(function (x) { if (!rows.some(function (y) { return y.id === x.id; })) rows.push(x); });   // by number: a whole row and a slim one are the same gene
     });
     return rows.length === 1 ? ['hgnc:' + rows[0].id] : rows.length > 1 ? [FAMILY] : null;
   }
@@ -88,11 +89,9 @@ function family(label, ix) {
   if (ix.groups && M.variants(a).some(function (v) { return ix.groups.name[v.toLowerCase()]; })) return true;
   var u = upper(a);
   if (u.length < 3) return false;
-  var n = 0, re = /^[A-Z]{1,2}\d?$/;
-  if (!H.sorted) H.sorted = Object.keys(H.symbol).map(upper).sort();
-  var S = H.sorted, lo = 0, hi = S.length;
-  while (lo < hi) { var mid = (lo + hi) >> 1; if (S[mid] < u) lo = mid + 1; else hi = mid; }
-  for (var i = lo; i < S.length && S[i].indexOf(u) === 0; i++) {
+  var n = 0, re = /^[A-Z]{1,2}\d?$/, S = M.startingKeys(H, 'symbol', u.toLowerCase()).map(upper).sort();
+  for (var i = 0; i < S.length; i++) {
+    if (S[i].indexOf(u) !== 0) continue;
     var rest = S[i].slice(u.length);
     if (re.test(rest) && !(/\d$/.test(u) && /^\d/.test(rest)) && ++n >= 2) return true;
   }

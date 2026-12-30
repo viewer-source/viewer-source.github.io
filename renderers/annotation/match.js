@@ -183,4 +183,15 @@ function complex(members, ix, have) {
   return hit.length === 1 ? { is: ['complexportal:' + hit[0].id], encodedBy: [], property: [] } : null;
 }
 
-module.exports = { exact: exact, openOf: openOf, complex: complex, rowKeys: rowKeys, holds: holds, look: look, chebiKey: chebiKey, goKey: goKey, HAVE: HAVE, match: match, variants: variants, shown: shown, DBS: DBS, OUTCOMES: ['sure', 'renamed', 'doubtful', 'choice', 'nothing'] };
+// the keys of one of an index's maps (holder[field]) that start with s, sorted: from the holder when its table is read
+// in pieces (pieces.js starting, the pieces of that range fetched), else every key sorted once and kept on the holder
+function startingKeys(holder, field, s) {
+  var got = holder.starting && holder.starting(field, s);
+  if (got) return got;
+  var c = holder.__find || (holder.__find = {}), S = c[field] || (c[field] = Object.keys(holder[field]).sort()), out = [];
+  var lo = 0, hi = S.length;
+  while (lo < hi) { var mid = (lo + hi) >> 1; if (S[mid] < s) lo = mid + 1; else hi = mid; }
+  for (var i = lo; i < S.length && S[i].lastIndexOf(s, 0) === 0; i++) out.push(S[i]);
+  return out;
+}
+module.exports = { startingKeys: startingKeys, exact: exact, openOf: openOf, complex: complex, rowKeys: rowKeys, holds: holds, look: look, chebiKey: chebiKey, goKey: goKey, HAVE: HAVE, match: match, variants: variants, shown: shown, DBS: DBS, OUTCOMES: ['sure', 'renamed', 'doubtful', 'choice', 'nothing'] };
