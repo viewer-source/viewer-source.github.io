@@ -130,5 +130,46 @@ function index(texts, pairs) {
     learned: t.learned != null || pairs ? learnedIndex(t.learned || '', pairs) : null };
 }
 
-module.exports = { writeHgnc: writeHgnc, writeNamed: writeNamed, writeComplexes: writeComplexes, writeList: writeList, learnedRows: learnedRows, parse: parse, index: index, stem: stem,
+// the tables an item's identifiers came from, as Annotate's notes line names them, so a map traces the data that
+// annotated it: 'HGNC <date>', 'UniProt <release>' (a release named so, as 2026_04), joined by ', '. keys: what was written
+// (db:id); kind: the item's (a compartment's GO from the cellular component table); tier: layer 2's (learned names, a
+// reaction's Rhea, charged forms); ix: index() of the tables in use
+var FROM = { hgnc: 'hgnc', 'hgnc.symbol': 'hgnc', uniprot: 'hgnc', ncbigene: 'hgnc', ensembl: 'hgnc', refseq: 'hgnc', ec: 'hgnc', 'ec-code': 'hgnc',
+  chebi: 'chebi', complexportal: 'complexes' };
+function sourcesOf(keys, kind, tier, ix) {
+  var want = [], out = [];
+  (keys || []).forEach(function (k) {
+    var db = String(k).split(':')[0].toLowerCase(), t = db === 'go' ? (kind === 'compartment' ? 'goCc' : 'goBp') : FROM[db];
+    if (t && want.indexOf(t) < 0) want.push(t);
+  });
+  if (tier === 'learned') want.push('learned');
+  if (tier === 'reaction') want.push('rhea');
+  if (tier === 'charged') want.push('chebiGroups');
+  want.forEach(function (t) {
+    var h = ix && ix[t] && ix[t].head;
+    if (!h || !h.date) return;
+    var name = t === 'learned' ? 'learned names' : t === 'rhea' ? 'UniProt' : h.source;
+    var s = name + ' ' + (/^\d{4}_\d\d$/.test(h.release || '') ? h.release : h.date);
+    if (out.indexOf(s) < 0) out.push(s);
+  });
+  return out.join(', ');
+}
+
+// the text of Find's circled i: each source's release in tables.json (about), the tables Annotate makes itself left out,
+// one over 12 months before today (YYYY-MM-DD) marked
+function datesLine(about, today) {
+  var T = (about && about.tables) || {}, seen = [], out = [];
+  Object.keys(T).forEach(function (n) {
+    var t = T[n];
+    if (!t.source || t.source === 'Annotate' || !t.date) return;
+    var rel = /^\d{4}_\d\d$/.test(t.release || '') ? t.release + ' of ' + t.date : 'of ' + t.date, s = t.source + ' ' + rel;
+    if (seen.indexOf(s) >= 0) return;
+    seen.push(s);
+    var old = today && (Date.parse(today) - Date.parse(t.date)) / 864e5 > 365;
+    out.push(s + (old ? ' (over a year old)' : ''));
+  });
+  return out.length ? 'Names are matched against tables kept on this site: ' + out.join(', ') + '.' : '';
+}
+
+module.exports = { sourcesOf: sourcesOf, datesLine: datesLine, writeHgnc: writeHgnc, writeNamed: writeNamed, writeComplexes: writeComplexes, writeList: writeList, learnedRows: learnedRows, parse: parse, index: index, stem: stem,
   NAMES: ['hgnc', 'chebi', 'go-cc', 'go-bp', 'complexes', 'groups', 'chebi-groups', 'rhea', 'rhea-reactions', 'side', 'learned'] };

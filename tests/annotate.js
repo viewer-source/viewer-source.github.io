@@ -78,10 +78,13 @@ var CD = require('../renderers/converter/cd_make.js');
   ok('cytosol: GO:0005829', has(t1, 'ca1', ['is go:GO:0005829']), JSON.stringify(ids(t1, 'ca1')));
   ok('SMAD complex: CPX-1 from its members', has(t1, 'csa1', ['is complexportal:CPX-1']) && has(t1, 'sa6', ['is uniprot:Q15796']), JSON.stringify(ids(t1, 'csa1')));
   ok('the notes line in each annotated item (6 species, the compartment)', (t1.match(/Annotated automatically: /g) || []).length === 8 && /Annotated automatically: uniprot:P23219 hgnc:9604 /.test(t1), (t1.match(/Annotated automatically: [^<]*/g) || []).join(' / '));
+  ok('the notes line names the tables\' releases: PTGS1 HGNC, arachidonic acid ChEBI, cytosol GO', /Annotated automatically: uniprot:P23219 hgnc:9604 [^<]*\(\d{4}-\d\d-\d\d; HGNC 2026-12-18\)/.test(t1) && /CHEBI:15843[^<]*\(\d{4}-\d\d-\d\d; ChEBI \d{4}-\d\d-\d\d\)/.test(t1) && /GO:0005829[^<]*\(\d{4}-\d\d-\d\d; Gene Ontology 2026-\d\d-\d\d\)/.test(t1), (t1.match(/Annotated automatically: [^<]*/g) || []).join(' / '));
   await page.mouse.click(...(await mid('sa1'))); await settle(page, 900);
   var more = await page.$('.m2-ed-pmore'); if (more && (await more.getAttribute('aria-expanded')) === 'false') { await more.click(); await settle(page, 300); }   // a folded list opened
   var props = await page.$$eval('.m2-ed-prefs .m2-ed-prefl tr', function (l) { return l.map(function (r) { return r.textContent.replace(/\s+/g, ' ').trim(); }); });
   var cross = await page.$$eval('.m2-ed-px', function (l) { return l.map(function (x) { return x.getAttribute('data-key'); }); });
+  var fi = await page.$eval('.m2-ed-pfinfo', function (x) { return { hidden: x.hidden, info: x.dataset.info }; }).catch(function (e) { return { error: e.message }; });
+  ok('Properties: Find\'s circled i names the tables\' releases', fi.hidden === false && /^Names are matched against tables kept on this site: HGNC of 2026-12-18, ChEBI of /.test(fi.info || ''), JSON.stringify(fi));
   ok('Properties: PTGS1\'s UniProt, NCBI Gene and EC shown, UniProt with its cross', props.some(function (s) { return /^UniProt ?P23219/.test(s); }) && props.some(function (s) { return /^NCBI Gene ?5742/.test(s); }) && cross.indexOf('uniprot:P23219') >= 0, JSON.stringify(props) + ' ' + JSON.stringify(cross));
   await undo();
   ok('one undo step gives the file back byte for byte', (await now()) === t0);
@@ -112,6 +115,7 @@ var CD = require('../renderers/converter/cd_make.js');
   ok('cytosol GO:0005829, apoptotic process GO:0006915', /GO:0005829/.test(gl(s1, 'c1')) && /GO:0006915/.test(gl(s1, 'g5')));
   ok('the complex: CPX-1', /complexportal:CPX-1/.test(gl(s1, 'x1')), gl(s1, 'x1').slice(0, 800));
   ok('the notes line', (s1.match(/Annotated automatically: /g) || []).length === 9, (s1.match(/Annotated automatically: [^<]*/g) || []).join(' / '));
+  ok('SBGN-ML: the notes line names the tables\' releases', /uniprot:P23219[^<]*\(\d{4}-\d\d-\d\d; HGNC 2026-12-18\)/.test(s1) && /GO:0005829[^<]*\(\d{4}-\d\d-\d\d; Gene Ontology /.test(s1), (s1.match(/Annotated automatically: [^<]*/g) || []).join(' / '));
   await undo();
   ok('one undo step gives the file back byte for byte', (await now()) === s0);
 

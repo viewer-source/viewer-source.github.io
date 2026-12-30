@@ -1916,7 +1916,52 @@
           learned: t.learned != null || pairs ? learnedIndex(t.learned || "", pairs) : null
         };
       }
+      var FROM = {
+        hgnc: "hgnc",
+        "hgnc.symbol": "hgnc",
+        uniprot: "hgnc",
+        ncbigene: "hgnc",
+        ensembl: "hgnc",
+        refseq: "hgnc",
+        ec: "hgnc",
+        "ec-code": "hgnc",
+        chebi: "chebi",
+        complexportal: "complexes"
+      };
+      function sourcesOf(keys, kind, tier, ix2) {
+        var want = [], out = [];
+        (keys || []).forEach(function(k) {
+          var db2 = String(k).split(":")[0].toLowerCase(), t = db2 === "go" ? kind === "compartment" ? "goCc" : "goBp" : FROM[db2];
+          if (t && want.indexOf(t) < 0) want.push(t);
+        });
+        if (tier === "learned") want.push("learned");
+        if (tier === "reaction") want.push("rhea");
+        if (tier === "charged") want.push("chebiGroups");
+        want.forEach(function(t) {
+          var h = ix2 && ix2[t] && ix2[t].head;
+          if (!h || !h.date) return;
+          var name2 = t === "learned" ? "learned names" : t === "rhea" ? "UniProt" : h.source;
+          var s = name2 + " " + (/^\d{4}_\d\d$/.test(h.release || "") ? h.release : h.date);
+          if (out.indexOf(s) < 0) out.push(s);
+        });
+        return out.join(", ");
+      }
+      function datesLine(about, today2) {
+        var T = about && about.tables || {}, seen2 = [], out = [];
+        Object.keys(T).forEach(function(n) {
+          var t = T[n];
+          if (!t.source || t.source === "Annotate" || !t.date) return;
+          var rel = /^\d{4}_\d\d$/.test(t.release || "") ? t.release + " of " + t.date : "of " + t.date, s = t.source + " " + rel;
+          if (seen2.indexOf(s) >= 0) return;
+          seen2.push(s);
+          var old = today2 && (Date.parse(today2) - Date.parse(t.date)) / 864e5 > 365;
+          out.push(s + (old ? " (over a year old)" : ""));
+        });
+        return out.length ? "Names are matched against tables kept on this site: " + out.join(", ") + "." : "";
+      }
       module.exports = {
+        sourcesOf,
+        datesLine,
         writeHgnc,
         writeNamed,
         writeComplexes,
@@ -8033,6 +8078,10 @@
     });
     return loading;
   }
+  function noteOf(all, day, kind, tier, I) {
+    var src2 = import_tables.default.sourcesOf(all, kind, tier, I);
+    return all.join(" ") + " (" + day + (src2 ? "; " + src2 : "") + ")";
+  }
   function today() {
     var d = /* @__PURE__ */ new Date(), p = function(n) {
       return (n < 10 ? "0" : "") + n;
@@ -8051,7 +8100,7 @@
       var r = W[it.id];
       if (!r) return;
       var all = r.is.concat(r.encodedBy, r.property);
-      if (all.length) out.push({ id: it.id, is: r.is, encodedBy: r.encodedBy, property: r.property, note: all.join(" ") + " (" + day + ")" });
+      if (all.length) out.push({ id: it.id, is: r.is, encodedBy: r.encodedBy, property: r.property, note: noteOf(all, day, it.kind, r.tier, J) });
     });
     return out;
   }
@@ -8113,7 +8162,7 @@
     var del = import_find.default.replaced(kind, links), w;
     if (got.sure) {
       var all = got.sure.is.concat(got.sure.encodedBy, got.sure.property);
-      w = { is: got.sure.is, encodedBy: got.sure.encodedBy, property: got.sure.property, note: all.join(" ") + " (" + today() + ")" };
+      w = { is: got.sure.is, encodedBy: got.sure.encodedBy, property: got.sure.property, note: noteOf(all, today(), kind, got.sure.tier, ix) };
     } else {
       var rows = got.rows || [];
       if (!rows.length) return false;
@@ -8141,6 +8190,20 @@
       if (warn2) warn2("Find needs its name tables; not reached.");
       return null;
     });
+  }
+  var datesText;
+  function tablesDates() {
+    if (datesText) return datesText;
+    datesText = fetch(base() + "tables.json").then(function(r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function(head) {
+      return import_tables.default.datesLine(head, today());
+    }, function() {
+      datesText = void 0;
+      return "The name tables were not reached.";
+    });
+    return datesText;
   }
   function annotateItem(fmt2, ids, warn2) {
     return fmt2 && fmt2.ids && fmt2.ids.items ? ["Annotate", function() {
@@ -27450,7 +27513,7 @@
   var field;
   var pNow;
   function __run442() {
-    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + table(IROWS, " m2-ed-picon") + table(AROWS, " m2-ed-pboth") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-pxids" hidden><tbody class="m2-ed-pxh"></tbody><tbody><tr class="m2-ed-pxadd" hidden><td colspan="2"><span class="m2-ed-ppic"><input type="text" class="m2-ed-pxin" aria-label="Rhea ID to add" placeholder="Rhea ID" spellcheck="false" autocomplete="off"><button type="button" class="m2-ui-text m2-ed-pxgo">Add</button><button type="button" class="m2-ui-text m2-ed-pxfind">Find</button></span></td></tr><tr class="m2-ed-pxfrow" hidden><td colspan="2"><div class="m2-ed-pfl m2-ed-pxfl" aria-live="polite"></div></td></tr></tbody><tbody class="m2-ed-pxl"></tbody></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ui-text m2-ed-pgo">Add</button><button type="button" class="m2-ui-text m2-ed-pfind" hidden>Find</button></span></td></tr><tr class="m2-ed-pfrow" hidden><td colspan="2"><div class="m2-ed-pfl" aria-live="polite"></div></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ui-text m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ui-text m2-ed-pidef" title="The size a new one has on this map">Back to default</button><button type="button" class="m2-ui-text m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size, antenna and border width">Apply to all of this kind</button><button type="button" class="m2-ui-text m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button><button type="button" class="m2-ui-text m2-ed-plall" title="Every line on the map takes this line\u2019s bends and width">Apply to all lines</button>';
+    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + table(IROWS, " m2-ed-picon") + table(AROWS, " m2-ed-pboth") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-pxids" hidden><tbody class="m2-ed-pxh"></tbody><tbody><tr class="m2-ed-pxadd" hidden><td colspan="2"><span class="m2-ed-ppic"><input type="text" class="m2-ed-pxin" aria-label="Rhea ID to add" placeholder="Rhea ID" spellcheck="false" autocomplete="off"><button type="button" class="m2-ui-text m2-ed-pxgo">Add</button><button type="button" class="m2-ui-text m2-ed-pxfind">Find</button></span></td></tr><tr class="m2-ed-pxfrow" hidden><td colspan="2"><div class="m2-ed-pfl m2-ed-pxfl" aria-live="polite"></div></td></tr></tbody><tbody class="m2-ed-pxl"></tbody></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ui-text m2-ed-pgo">Add</button><button type="button" class="m2-ui-text m2-ed-pfind" hidden>Find</button><button type="button" class="m2-ed-pinfo m2-itip m2-ed-pfinfo" aria-label="About the name tables" data-info="" aria-expanded="false" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="7.2" stroke-width="1.1"/><path d="M8 7.3v4.2" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="4.6" r="1.2" fill="currentColor" stroke="none"/></svg></button></span></td></tr><tr class="m2-ed-pfrow" hidden><td colspan="2"><div class="m2-ed-pfl" aria-live="polite"></div></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ui-text m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ui-text m2-ed-pidef" title="The size a new one has on this map">Back to default</button><button type="button" class="m2-ui-text m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size, antenna and border width">Apply to all of this kind</button><button type="button" class="m2-ui-text m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button><button type="button" class="m2-ui-text m2-ed-plall" title="Every line on the map takes this line\u2019s bends and width">Apply to all lines</button>';
     pal.insertAdjacentElement("afterend", props);
     props.insertAdjacentElement("afterend", pmap);
     inW = props.querySelector("#m2-ed-w"), inH = props.querySelector("#m2-ed-h");
@@ -28421,6 +28484,11 @@
       refsClose();
       findClose();
       prefs.querySelector(".m2-ed-pfind").hidden = !R.kind;
+      var fi = prefs.querySelector(".m2-ed-pfinfo");
+      fi.hidden = !R.kind;
+      if (R.kind && !fi.dataset.info) tablesDates().then(function(t) {
+        fi.dataset.info = t;
+      });
       var pdb = prefs.querySelector(".m2-ed-pdb");
       pdb.innerHTML = R.dbs.map(function(d) {
         return '<option value="' + d + '">' + escHtml(REF_DB[d]) + "</option>";

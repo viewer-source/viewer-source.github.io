@@ -44,6 +44,9 @@ function tables() {
   loading.catch(function () { loading = undefined; });   // tried again at the next Annotate
   return loading;
 }
+// the notes line's text: the identifiers, the day of the run and the tables they came from (tables.js sourcesOf), so a
+// map traces which release of each source annotated it: 'uniprot:P23219 hgnc:9604 (<run date>; HGNC <its release date>)'
+function noteOf(all, day, kind, tier, I) { var src = TB.sourcesOf(all, kind, tier, I); return all.join(' ') + ' (' + day + (src ? '; ' + src : '') + ')'; }
 function today() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
 // what one run writes: both layers (layer2.js planAll), the open map's own pairs added to the learned names
 function plan(items, procs, I) {
@@ -55,7 +58,7 @@ function plan(items, procs, I) {
     var r = W[it.id];
     if (!r) return;
     var all = r.is.concat(r.encodedBy, r.property);
-    if (all.length) out.push({ id: it.id, is: r.is, encodedBy: r.encodedBy, property: r.property, note: all.join(' ') + ' (' + day + ')' });
+    if (all.length) out.push({ id: it.id, is: r.is, encodedBy: r.encodedBy, property: r.property, note: noteOf(all, day, it.kind, r.tier, J) });
   });
   return out;
 }
@@ -103,7 +106,7 @@ function findWrite(fmt, id, kind, links, got, others) {
   var del = FD.replaced(kind, links), w;
   if (got.sure) {
     var all = got.sure.is.concat(got.sure.encodedBy, got.sure.property);
-    w = { is: got.sure.is, encodedBy: got.sure.encodedBy, property: got.sure.property, note: all.join(' ') + ' (' + today() + ')' };
+    w = { is: got.sure.is, encodedBy: got.sure.encodedBy, property: got.sure.property, note: noteOf(all, today(), kind, got.sure.tier, ix) };
   } else {
     var rows = got.rows || [];
     if (!rows.length) return false;
@@ -125,8 +128,16 @@ function findProc(fmt, pid, have, warn) {
     return PR.find(PR.keyed([p], fmt.ids.items(null) || [])[0], I, have);
   }, function () { if (warn) warn('Find needs its name tables; not reached.'); return null; });
 }
+// the text of Find's circled i (tables.js datesLine), tables.json read alone, once a page
+var datesText;
+function tablesDates() {
+  if (datesText) return datesText;
+  datesText = fetch(base() + 'tables.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (head) { return TB.datesLine(head, today()); }, function () { datesText = undefined; return 'The name tables were not reached.'; });
+  return datesText;
+}
 // the menu's item for a map whose format writes identifiers (not GraphML)
 function annotateItem(fmt, ids, warn) {
   return fmt && fmt.ids && fmt.ids.items ? ['Annotate', function () { annotate(fmt, ids, warn); }] : null;
 }
-export { annotate, annotateItem, plan, planProcs, findFor, findWrite, findProc };
+export { annotate, annotateItem, plan, planProcs, findFor, findWrite, findProc, tablesDates };

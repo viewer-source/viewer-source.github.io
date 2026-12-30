@@ -747,6 +747,9 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-pfalso { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0 0; cursor: pointer; }
   #m2-editwin .m2-ed-pfalso input { flex: none; margin: 2px 0 0; }
   #m2-editwin .m2-ed-prefs .m2-ed-ppic button.m2-ui-text { min-width: 0; height: auto; }   /* Add and Find as Add was: the row's own small buttons */
+  #m2-editwin .m2-ed-prefs .m2-ed-ppic button.m2-ed-pinfo, #m2-editwin .m2-ed-prefs .m2-ed-ppic button.m2-ed-pinfo:hover { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--m2-sign); cursor: pointer; }   /* Find's circled i, the palette's: no shade */
+  #m2-editwin .m2-ed-prefs .m2-ed-ppic button.m2-ed-pinfo[hidden] { display: none; }
+  #m2-editwin .m2-ed-prefs .m2-ed-ppic button.m2-ed-pinfo svg { width: 12px; height: 12px; }
   #m2-editwin .m2-ed-pffoot { display: flex; justify-content: flex-end; gap: 4px; margin: 6px 0 0; }
   #m2-editwin .m2-ed-pabout { color: var(--m2-ed-name); }   /* a bqmodel reference, about the map as a model */
   /* several nodes selected whose values differ (create.js propsMany): the field empty and grey, a colour's swatch crossed by a thin line */
