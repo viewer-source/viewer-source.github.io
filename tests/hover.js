@@ -7,7 +7,7 @@ var settle = require('./lib/settle.js');   // waits for the page's pending work,
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn';
-var WANT = { bg: null, border: 'rgba(0, 0, 0, 0)', color: 'rgb(128, 134, 139)' };
+var WANT = { bg: null, border: 'rgba(0, 0, 0, 0)', color: 'rgb(95, 99, 104)' };
 (async function () {
   var browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });   // not networkidle: the page loads every map quietly after the first

@@ -167,9 +167,9 @@ page, so its styles keep the base they were made on).
     --m2-bg: #fff;               /* map window, panel, cards, buttons */
     --m2-pop: #fff;              /* what floats over the page: right-click menus, pop-ups, ask windows, the floating annotation panel; a theme with tinted panels gives them its panel colour */
     --m2-side: transparent;      /* the panels beside the map (the list's column, the Edit window, the annotations): the page's own */
-    --m2-sign: #80868b;          /* the grey signs and icons of the panels: the icon row, the Edit tools, the palette, small buttons */
-    --m2-sign-hover: #80868b;    /* a sign under the pointer, on its --m2-soft square */
-    --m2-sign-on: #70757a;       /* a pressed sign on its --m2-soft square */
+    --m2-sign: #5f6368;          /* the grey signs and icons of the panels: the icon row, the Edit tools, the palette, the circled i, small buttons; the Edit ticks' grey, a step under the names' #3c4043 (book viewer/interface-recipe-6; was #80868b, faded once the names went darker) */
+    --m2-sign-hover: #5f6368;    /* a sign under the pointer, on its --m2-soft square */
+    --m2-sign-on: #3c4043;       /* a pressed sign on its --m2-soft square: still a step darker than the rest */
     --m2-sign-edge: #70757a;     /* edges and marks of a chosen or focused control in the panels: a held sign's edge, a field in focus, a chosen radio, the panels' small tick boxes */
     --m2-sign-strong: #3c4043;   /* the Properties' + and x under the pointer */
     --m2-soft: #f1f3f4;          /* the light square of a sign button under the pointer or on, in a panel */
@@ -917,7 +917,7 @@ page, so its styles keep the base they were made on).
   @media (max-width: 940px) {
     .wrapper-masthead .masthead { position: relative; }
     #m2-pm-btn { display: flex; align-items: center; justify-content: center; position: absolute; right: 0; top: 50%; transform: translateY(-50%);
-      width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--m2-sign, #80868b); cursor: pointer; }
+      width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--m2-sign, #5f6368); cursor: pointer; }
     #m2-pm-btn[aria-expanded="true"] { background: var(--m2-soft, #f1f3f4); }
   }
   #m2-pm { position: fixed; right: 8px; z-index: 60; width: 264px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 6px 0;
@@ -927,7 +927,7 @@ page, so its styles keep the base they were made on).
   #m2-pm .m2-pm-h { font-size: 12px; letter-spacing: .04em; color: var(--m2-ed-name, #5f6368); padding: 8px 16px 2px; }
   #m2-pm .m2-pm-sep { height: 1px; background: var(--m2-frame, #dadce0); margin: 6px 0; }
   #m2-pm button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  #m2-pm .m2-pm-r { flex: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--m2-sign, #80868b); }
+  #m2-pm .m2-pm-r { flex: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--m2-sign, #5f6368); }
   #m2-pm button[aria-checked="true"] .m2-pm-r { border: 6px solid var(--m2-pm-on, var(--m2-sign-edge)); }
   #m2-pm .m2-pm-size { display: flex; align-items: center; gap: 10px; padding: 10px 16px; }
   #m2-pm .m2-pm-size input { flex: 1; }
