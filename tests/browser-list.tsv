@@ -13,7 +13,7 @@ ahead-worker.js	9	-
 ann-name.js	10	-	
 annotate-busy.js	6	-	{base}
 annotate-find.js	6	-	{base}
-find-online.js	6	-	{base}
+annotate-pieces-release.js	9	-	
 annotate-process.js	7	-	
 annotate.js	6	-	{base}
 antenna-binding.js	1	-	--data={data}
@@ -122,6 +122,7 @@ empty-site.js	10	-
 error-catch.js	7	-	
 examples.js	8	-	
 fanout.js	9	-	
+find-online.js	6	-	{base}
 first-layout-look.js	manual	-	needs <files ...>
 first-visit.js	10	2	
 folder-allow.js	9	-	
@@ -168,6 +169,7 @@ keys-consistency.js	6	-	--data={data}
 landing-marks.js	7	-	--data={data}
 late-public.js	8	-	
 layout-compartments.js	9	-	--data={data}
+lean.js	1	-	
 left-win-reload.js	10	-	
 limit-check-cost.js	6	-	
 limits-by-map.js	1	-	

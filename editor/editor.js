@@ -3533,6 +3533,10 @@
           while (!presses && bgRun < 2 && bgQ.length) {
             var j = bgQ.shift();
             if (j.started) continue;
+            if (j.B && j.B.used >= j.B.cap) {
+              j.drop();
+              continue;
+            }
             j.counted = true;
             bgRun++;
             j.kick();
@@ -3551,23 +3555,37 @@
             }
             L.asked++;
             var a = key.split("|"), n = a[0], file = a[1] === "whole" ? T[n].file : T[n].parts[a[1]][+a[2]][1];
-            var job = { started: false, counted: false, kick: null }, gate = new Promise(function(r) {
+            var job = { started: false, counted: false, kick: null, drop: null, B: bg && typeof bg === "object" ? bg : null };
+            var gate = new Promise(function(r, no2) {
               job.kick = function() {
                 if (!job.started) {
                   job.started = true;
                   r();
                 }
               };
+              job.drop = function() {
+                if (!job.started) {
+                  job.started = true;
+                  delete pending[key];
+                  L.asked--;
+                  var e = new Error("capped");
+                  e.capped = true;
+                  no2(e);
+                }
+              };
             });
+            var sized2 = function(n2) {
+              if (job.B) job.B.used += n2;
+            };
             var end = function() {
-              delete pending[key];
+              if (pending[key] === p) delete pending[key];
               if (job.counted) {
                 bgRun--;
                 bgNext();
               }
             };
             var p = pending[key] = gate.then(function() {
-              return fetch2(a[1] === "whole" ? file : "pieces/" + head.version + "/" + file, bg ? "low" : "high");
+              return fetch2(a[1] === "whole" ? file : "pieces/" + head.version + "/" + file, bg ? "low" : "high", sized2);
             }).then(function(text2) {
               if (a[1] === "whole") {
                 texts[PROP[n]] = text2;
@@ -3617,6 +3635,7 @@
           });
         }
         function until(fn, bg) {
+          if (bg && typeof bg === "object") bg.used = bg.used || 0;
           function round() {
             wanted = {};
             touched = {};
@@ -8634,8 +8653,11 @@
     return json("tables.json").then(function(head) {
       return P0.then(function(P) {
         if (!P || !P.tables || !head.pieces || P.version !== head.pieces || P.layout !== import_pieces.default.layout() || failed === P.version) return only ? null : loadWhole(at2, step2, head, opt);
-        var get = function(f, pri) {
-          return fetch(at2 + f, pri ? Object.assign({ priority: pri }, opt) : opt).then(/\.gz$/.test(f) ? gunzip : text).then(null, function(x) {
+        var get = function(f, pri, sized2) {
+          return fetch(at2 + f, pri ? Object.assign({ priority: pri }, opt) : opt).then(function(r) {
+            if (sized2) sized2(+r.headers.get("content-length") || 3e4);
+            return (/\.gz$/.test(f) ? gunzip : text)(r);
+          }).then(null, function(x) {
             var e = new Error(String(x && x.message || x));
             e.tables = true;
             throw e;
@@ -8680,7 +8702,7 @@
     return T.lazy.until(function(I) {
       return run(op, I, T.learned, a);
     }, bg).then(null, function(x) {
-      if (!x || !x.tables || T.fell || op === "warm") throw x;
+      if (!x || !x.tables || T.fell || bg) throw x;
       T.fell = true;
       return load(T.at, T.step, false, T.version).then(function(r) {
         delete T.lazy;
@@ -9033,6 +9055,9 @@
     return datesText;
   }
   var warmed;
+  function warmCap() {
+    return 500 * 1024;
+  }
   function warm2(fmt2, key) {
     if (V.lean || offNo2 || !fmt2 || !fmt2.ids || !fmt2.ids.items || typeof Worker === "undefined") return;
     warmed = warmed || {};
@@ -9046,7 +9071,7 @@
       return;
     }
     if (!items2.length) return;
-    offAsk1("warm", { items: items2, all: items2, procs, ids: null }, true).then(function() {
+    offAsk1("warm", { items: items2, all: items2, procs, ids: null, cap: warmCap() }, true).then(function() {
       if (prefetchAll()) return offAsk1("prefetch", { gap: 200 }, true);
     }).then(null, function() {
     });

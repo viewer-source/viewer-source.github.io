@@ -118,10 +118,17 @@ function lazy(head, fetch) {
   // when they are in. bg: a run in the background (the edit-mode warm-up, the idle fetch of every piece): its files two
   // at a time, at low priority, none started while a press's run is fetching (book viewer/smart-opening-9, improvement 2:
   // a Find pressed during the warm-up waited for all of it); a press's files at once, at high priority, and a file it
-  // needs still queued for the background started at once
+  // needs still queued for the background started at once. bg { cap }: the background run's bytes (the files' sizes as
+  // fetch tells them through its third argument) capped: once cap is reached, its queued files are dropped and the run
+  // ends unfinished, the rest left to the press (improvement 7: the warm-up at about 500 KB a map)
   var pending = {}, bgQ = [], bgRun = 0, presses = 0;
   function bgNext() {
-    while (!presses && bgRun < 2 && bgQ.length) { var j = bgQ.shift(); if (j.started) continue; j.counted = true; bgRun++; j.kick(); }
+    while (!presses && bgRun < 2 && bgQ.length) {
+      var j = bgQ.shift();
+      if (j.started) continue;
+      if (j.B && j.B.used >= j.B.cap) { j.drop(); continue; }
+      j.counted = true; bgRun++; j.kick();
+    }
   }
   function more(bg) {
     var keys = Object.keys(wanted).filter(function (k) { return !got[k]; });
@@ -131,9 +138,14 @@ function lazy(head, fetch) {
       if (pending[key]) { if (!bg) pending[key].job.kick(); return pending[key]; }
       L.asked++;
       var a = key.split('|'), n = a[0], file = a[1] === 'whole' ? T[n].file : T[n].parts[a[1]][+a[2]][1];
-      var job = { started: false, counted: false, kick: null }, gate = new Promise(function (r) { job.kick = function () { if (!job.started) { job.started = true; r(); } }; });
-      var end = function () { delete pending[key]; if (job.counted) { bgRun--; bgNext(); } };
-      var p = pending[key] = gate.then(function () { return fetch(a[1] === 'whole' ? file : 'pieces/' + head.version + '/' + file, bg ? 'low' : 'high'); }).then(function (text) {
+      var job = { started: false, counted: false, kick: null, drop: null, B: bg && typeof bg === 'object' ? bg : null };
+      var gate = new Promise(function (r, no) {
+        job.kick = function () { if (!job.started) { job.started = true; r(); } };
+        job.drop = function () { if (!job.started) { job.started = true; delete pending[key]; L.asked--; var e = new Error('capped'); e.capped = true; no(e); } };
+      });
+      var sized = function (n) { if (job.B) job.B.used += n; };
+      var end = function () { if (pending[key] === p) delete pending[key]; if (job.counted) { bgRun--; bgNext(); } };
+      var p = pending[key] = gate.then(function () { return fetch(a[1] === 'whole' ? file : 'pieces/' + head.version + '/' + file, bg ? 'low' : 'high', sized); }).then(function (text) {
         if (a[1] === 'whole') { texts[PROP[n]] = text; whole[PROP[n]] = TB.index(obj(n, text))[PROP[n]]; }
         else addPiece(n, a[1], +a[2], text);
         got[key] = 1; L.done++;
@@ -158,8 +170,9 @@ function lazy(head, fetch) {
     Object.keys(holders).forEach(function (k) { var o = holders[k], b = o.__base; Object.keys(o).forEach(function (x) { if (b.indexOf(x) < 0) delete o[x]; }); });
   }
   // fn(ix) run until it reads nothing missing; resolves with its answer (an error thrown only by a run that read nothing
-  // missing); bg: a run in the background (more)
+  // missing); bg: a run in the background (more): true, or { cap: bytes } for a capped one
   function until(fn, bg) {
+    if (bg && typeof bg === 'object') bg.used = bg.used || 0;
     function round() {
       wanted = {}; touched = {};
       var out, err, failed = false;

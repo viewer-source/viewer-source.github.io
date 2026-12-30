@@ -41,7 +41,7 @@ function load(at, step, only, failed) {
   return json('tables.json').then(function (head) {
     return P0.then(function (P) {
       if (!P || !P.tables || !head.pieces || P.version !== head.pieces || P.layout !== PC.layout() || failed === P.version) return only ? null : loadWhole(at, step, head, opt);   // no pieces, not these tables', not cut by this code's PARTS, or the version whose piece was not reached
-      var get = function (f, pri) { return fetch(at + f, pri ? Object.assign({ priority: pri }, opt) : opt).then(/\.gz$/.test(f) ? gunzip : text).then(null, function (x) { var e = new Error(String(x && x.message || x)); e.tables = true; throw e; }); };   // tables: a piece not reached
+      var get = function (f, pri, sized) { return fetch(at + f, pri ? Object.assign({ priority: pri }, opt) : opt).then(function (r) { if (sized) sized(+r.headers.get('content-length') || 30000); return (/\.gz$/.test(f) ? gunzip : text)(r); }).then(null, function (x) { var e = new Error(String(x && x.message || x)); e.tables = true; throw e; }); };   // tables: a piece not reached
       var L = PC.lazy(P, get), lt = P.tables.learned;
       L.step = step || null;
       return (lt && lt.file ? get(lt.file) : Promise.resolve('')).then(function (learned) {
@@ -73,7 +73,7 @@ function loadWhole(at, step, head, opt) {
 function runOn(T, op, a, bg) {   // bg: the warm-up's run, its pieces behind a press's (pieces.js more)
   if (!T.lazy) return Promise.resolve().then(function () { return run(op, T.ix, T.learned, a); });
   return T.lazy.until(function (I) { return run(op, I, T.learned, a); }, bg).then(null, function (x) {
-    if (!x || !x.tables || T.fell || op === 'warm') throw x;
+    if (!x || !x.tables || T.fell || bg) throw x;
     T.fell = true;
     return load(T.at, T.step, false, T.version).then(function (r) {
       delete T.lazy; delete T.ix;
@@ -311,10 +311,13 @@ function tablesDates() {
 }
 // Edit mode entered (core.js): the open map's pieces fetched beside the page, at idle, so Annotate's and Find's first
 // press read from memory (book viewer/smart-opening-3, piece 12): the worker makes an Annotate run on the whole map and
-// keeps only the pieces it read (a Find's reaction check reads the same: find.js context). Never the whole tables (a
+// keeps only the pieces it read (a Find's reaction check reads the same: find.js context), at most about 500 KB a map
+// (warmCap, the owner's choice, book viewer/smart-opening-9, improvement 7: the rest at the press; the mast
+// cell's warm-up was 2.3 MB). Never the whole tables (a
 // site without pieces: nothing fetched), never for a lean connection (Save-Data or 2G: the page's V.lean), never on the page's thread (no worker: nothing), once
 // a map (key), nothing said
 var warmed;
+function warmCap() { return 500 * 1024; }
 function warm(fmt, key) {
   if (V.lean || offNo || !fmt || !fmt.ids || !fmt.ids.items || typeof Worker === 'undefined') return;
   warmed = warmed || {};
@@ -323,7 +326,7 @@ function warm(fmt, key) {
   var items, procs;
   try { items = fmt.ids.items(null); procs = fmt.ids.procs ? fmt.ids.procs() : []; } catch (e) { return; }
   if (!items.length) return;
-  offAsk1('warm', { items: items, all: items, procs: procs, ids: null }, true).then(function () {
+  offAsk1('warm', { items: items, all: items, procs: procs, ids: null, cap: warmCap() }, true).then(function () {
     if (prefetchAll()) return offAsk1('prefetch', { gap: 200 }, true);
   }).then(null, function () {});
 }
