@@ -5004,12 +5004,14 @@ import Places from '../../places.js';
         }));
       }).catch(function () {});
     }
+    // base64 to bytes in a plain loop: Uint8Array.from with a callback per byte took 3.6 s on 79 MB of extras, every load
+    function b64Bytes(b64) { var t = atob(b64), n = t.length, a = new Uint8Array(n); for (var i = 0; i < n; i++) a[i] = t.charCodeAt(i); return a; }
     function privExtraRow(u, l) {   // the downloads of a map's extras, blobs named by their files (as the build's downloads/)
       var key = l.map(function (x) { return x.sha; }).join();
       if (u.xk !== key) {
         if (u.xRaw) { privLetGo({ raw: u.xRaw }); u.raw = u.raw.filter(function (x) { return u.xRaw.indexOf(x) < 0; }); }
         u.xk = key; u.xRaw = []; u.xRow = l.map(function (x) {
-          var b = URL.createObjectURL(new Blob([Uint8Array.from(atob(x.b64), function (c) { return c.charCodeAt(0); })]));
+          var b = URL.createObjectURL(new Blob([b64Bytes(x.b64)]));
           u.xRaw.push(b); u.raw.push(b);
           return { label: privExtraLabel(x.name, x.b64), url: b + '#/' + x.name };
         });

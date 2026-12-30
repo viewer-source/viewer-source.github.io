@@ -21810,6 +21810,11 @@
     }).catch(function() {
     });
   }
+  function b64Bytes(b642) {
+    var t = atob(b642), n = t.length, a = new Uint8Array(n);
+    for (var i = 0; i < n; i++) a[i] = t.charCodeAt(i);
+    return a;
+  }
   function privExtraRow(u, l) {
     var key = l.map(function(x) {
       return x.sha;
@@ -21824,9 +21829,7 @@
       u.xk = key;
       u.xRaw = [];
       u.xRow = l.map(function(x) {
-        var b = URL.createObjectURL(new Blob([Uint8Array.from(atob(x.b64), function(c) {
-          return c.charCodeAt(0);
-        })]));
+        var b = URL.createObjectURL(new Blob([b64Bytes(x.b64)]));
         u.xRaw.push(b);
         u.raw.push(b);
         return { label: privExtraLabel(x.name, x.b64), url: b + "#/" + x.name };
