@@ -7,6 +7,8 @@
 //      nothing edited until then; then editing starts on the working map
 //   2. a node moved: the save goes to maps/sample-glycolysis-cardiac.sbgn
 //   3. the page reloaded in edit mode, three times: editing again, the picture shown, the save to the same file
+//   4. view mode with the Website row's pair held for the tab (the page's own, or a stale one): the picture always shown
+//   5. the key E at once: the picture shown until editing, the save to the working map's file
 // Case: the map's moves saved as a new maps/glycolysis-cardiac.sbgn, the map blank after reloads.
 //   node tests/public-version-save.js [base address] [--local]   (--local: the working tree's editor and its changes to
 //   _includes/atlas-app.html since REV, default HEAD, put into the live page)
@@ -98,6 +100,27 @@ function hunks() {   // [old, new] pieces of the page's include changed since RE
     writes.length = 0; await move();
     ok('3. reload ' + k + ': its save written to ' + WORK, writes.length > 0 && writes.every(function (w) { return w === WORK; }), writes.join(', ') || 'no save');
   }
+  // 4. view mode, the Website row's pair held for this tab (setHeld: the page's own pair, or a stale one naming a map no
+  // longer there): the picture shown on every look for 15 s. Case: the picture queue's counter was the same variable as
+  // the pair, so a pair held stopped every picture, the map blank in view mode
+  var pairs = [null, { site: MAP, own: 'glycolysis-cardiac' }, { site: MAP, own: MAP }];
+  for (var pi = 0; pi < pairs.length; pi++) {
+    await page.goto('about:blank'); await page.goto(base, { waitUntil: 'load' });
+    await page.evaluate(function (p) { localStorage.removeItem('atlas-edit-kept'); sessionStorage.removeItem('atlas-site-held'); if (p) sessionStorage.setItem('atlas-site-held', JSON.stringify(p)); }, pairs[pi]);   // no drawing kept from steps 2 and 3 (shown without the picture queue)
+    await page.goto('about:blank'); await page.goto(base + '#' + MAP, { waitUntil: 'load' });
+    await page.waitForTimeout(3000);
+    var miss = 0; for (var t2 = 0; t2 < 15; t2++) { if (!(await look()).shown) miss++; await page.waitForTimeout(1000); }
+    ok('4. view mode, ' + (pairs[pi] ? 'a stale pair held (' + pairs[pi].own + ')' : 'the page\'s own pair') + ': the picture shown on every look', !miss, miss + ' of 15 looks without it');
+  }
+  // 5. the key E at once in view mode: the picture shown until editing, then editing, its save to the working map
+  await page.goto('about:blank'); await page.goto(base + '#' + MAP, { waitUntil: 'load' });
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'visible', timeout: 30000 });
+  await page.mouse.move(800, 450); await page.keyboard.press('e');
+  var missE = 0; for (var t3 = 0; t3 < 60 && !(await look()).editing; t3++) { if (!(await look()).shown) missE++; await page.waitForTimeout(500); }
+  await editing(); s = await look();
+  ok('5. E: the picture shown until editing, then editing', !missE && s.editing && s.shown, missE + ' looks without it, ' + JSON.stringify(s));
+  writes.length = 0; await move();
+  ok('5. E: its save written to ' + WORK, writes.length > 0 && writes.every(function (w) { return w === WORK; }), writes.join(', ') || 'no save');
   ok('no page errors', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');

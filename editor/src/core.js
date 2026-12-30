@@ -292,6 +292,10 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       note();
       keepOut(target, body);   // kept in this browser first: a failed send, a reload or a closed tab loses nothing
       if (big) { warn('Not saved to GitHub: ' + mapName(target.id, target.id) + ' is ' + tooLargeErr(big).message + '. Kept in this browser. Download it to keep a copy.'); return Promise.resolve(); }
+      // a save with no file known (no sha: GitHub would make a new file) of the site's entry of a public version: its own
+      // file is its working map's, never one under the public name. Refused, the change kept in this browser (keepOut)
+      var pv = V.byId[target.id];
+      if (!target.sha && pv && pv.publicAt && !pv.priv && !pv.mine) { if (!target.refused) warn('Not saved to GitHub: ' + mapName(target.id, target.id) + ' is the website\'s version of a map, not its working file. Your change is kept in this browser.'); target.refused = true; return Promise.resolve(); }   // said once a map
       sending[target.id] = body;   // a text kept while this save is under way knows GitHub may have this one by then
       putOpen = target;   // GitHub's answer not in yet: the map may be edited again at once (editMap, after)
       saving = api('/contents/' + target.path, { method: 'PUT', fileSave: true, headers: { 'Content-Type': 'application/json' },
@@ -2260,9 +2264,9 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       if (!url) return;
       // connected to GitHub, a public version is never edited itself (its save would write a new file under its public
       // name): the page shows its working map, which the Edit window then edits; until the owner's maps are read, it waits
-      var w = token() && repo() && V.workFor ? V.workFor(m) : m;
-      workWait = w !== m && w !== 'switch';   // waiting for the owner's maps, or nothing to edit: tried again once they are read (main.js again)
-      if (w !== m) { if (workWait) { buttons(); between(false); } return; }
+      var wk = token() && repo() && V.workFor ? V.workFor(m) : m;
+      workWait = wk !== m && wk !== 'switch';   // waiting for the owner's maps, or nothing to edit: tried again once they are read (main.js again)
+      if (wk !== m) { if (workWait) { buttons(); between(false); } return; }
       clearTimeout(preTimer);   // the opening reads what it needs itself
       if (!V.draftsDone()) { V.draftsIn.then(function () { setTimeout(shown, 0); }); return; }   // a draft of this map read first
       if (shared.dirty && !site && !sure) {
@@ -2349,13 +2353,13 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       }
       // a save of this map still in the outbox (a send that failed, the last visit's): sent first, and GitHub read again
       // when it went, else the text waiting is taken up as moves not saved
-      var k = keyOf(m.id), had = null, gp = outboxLoad().then(function () { had = outboxGet(k); return had ? sendWaiting() : null; })
-        .then(function () { return had && !outboxGet(k) ? ghRead(path) : p.gh; });
+      var obK = keyOf(m.id), had = null, gp = outboxLoad().then(function () { had = outboxGet(obK); return had ? sendWaiting() : null; })
+        .then(function () { return had && !outboxGet(obK) ? ghRead(path) : p.gh; });
       gp.then(function (g) {
         // moves of this map not saved on GitHub when editing was left: taken up again and saved (saved: GitHub's text,
         // for the check of a refused save; an SBGN-ML map's edited copy not made yet: none on GitHub still); GitHub
         // changed elsewhere meanwhile: the versions joined (joined), the other side kept as a copy where both changed one item
-        var u = unsaved[m.id], o = outboxGet(k);
+        var u = unsaved[m.id], o = outboxGet(obK);
         if (!u && o) u = { text: o.text, site: { sha: o.sha, saved: o.saved }, also: o.also };
         var usha = u ? u.site.sha || null : undefined, j = null;
         delete unsaved[m.id];
@@ -2363,7 +2367,7 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
           var ub = u.site.saved != null ? u.site.saved : u.site.base;
           if (g.text !== ub && g.text !== u.also) { j = joined(ub, u.text, g.text); u.text = j.text; }
         }
-        if (u && g && g.text === u.text) { u = null; outboxDone(k, o ? o.text : null).then(waitShow); }   // GitHub has it already (the record read let go, not a newer one)
+        if (u && g && g.text === u.text) { u = null; outboxDone(obK, o ? o.text : null).then(waitShow); }   // GitHub has it already (the record read let go, not a newer one)
         if (u) return go(u.text, g ? { path: path, sha: g.sha, saved: g.text } : { path: path, sha: null }).then(function () {
           if (tk !== opening) return;
           shared.dirty = true; changed(); note();
@@ -2377,7 +2381,7 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
         }, notLoaded);
       }, function (e) {
         if (tk !== opening) return;
-        var o = outboxGet(k);   // GitHub not reached: a save waiting for this map is edited further, sent later
+        var o = outboxGet(obK);   // GitHub not reached: a save waiting for this map is edited further, sent later
         if (o && !(e === 401 || e === 403)) return go(o.text, { path: path, sha: o.sha, saved: o.saved }).then(function () { if (tk === opening) { shared.dirty = true; changed(); sendFailed('net'); } }, notLoaded);
         // no connection: edited from the site's own file, on the version the build drew (index.json's src, its blob
         // sha); the first save waits in the outbox and finds out on sending whether GitHub has changed since

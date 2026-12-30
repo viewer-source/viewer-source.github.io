@@ -1651,13 +1651,13 @@ page, so its styles keep the base they were made on).
   // ---------- loading ----------
   // Every file goes through one queue, three at a time: what the reader opens goes to the front, the rest of the
   // maps load quietly behind it, nearest in the list first. A picture is decoded before it is shown.
-  var got = {}, queue = [], busy = 0, held = 0;
+  var got = {}, queue = [], busy = 0, pressHeld = 0;   // pressHeld: Edit or Overlays pressed early and waiting for its code (pressHold); never "held", the Website pair (setHeld)
   // a rail icon pressed before its code is in (Edit, Overlays): pressed at once, from 1 s the pulse (m2-ri-slow), and no
   // other file started until its code is in (pump); the returned end() lets go, once
   function pressHold(b) {
     var t = setTimeout(function () { b.classList.add('m2-ri-slow'); }, 1000), done = false;
-    b.classList.add('m2-open'); held++;
-    return function () { if (done) return; done = true; clearTimeout(t); b.classList.remove('m2-ri-slow', 'm2-open'); held--; pump(); };
+    b.classList.add('m2-open'); pressHeld++;
+    return function () { if (done) return; done = true; clearTimeout(t); b.classList.remove('m2-ri-slow', 'm2-open'); pressHeld--; pump(); };
   }
   // Dark map window (the Dark theme): on screen only, every download and file stays as it is. A pass marks each part of a
   // drawing by what it becomes on the dark ground, and one set of rules colours the marks: black and dark grey lines and
@@ -1902,7 +1902,7 @@ page, so its styles keep the base they were made on).
     return g.p;
   }
   function pump() {   // held while Edit or Overlays pressed early waits for its code (pressHold): the link is the code's
-    while (busy < 3 && queue.length && !held) {
+    while (busy < 3 && queue.length && !pressHeld) {
       var g = queue.shift();
       busy++;
       g.run();

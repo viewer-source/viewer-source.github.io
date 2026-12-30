@@ -20345,7 +20345,6 @@
   var fromAsked;
   var ownLost;
   var ownSha;
-  var recIds;
   function __run362() {
     FROM_DIR = ".viewer", FROM_FILE = "from-github.json", fromLast = null, fromTimer = null, fromBusy = false, fromKnown = false;
     fromLost = [], fromHeld = {}, fromAsked = false;
@@ -32356,6 +32355,12 @@
       warn("Not saved to GitHub: " + mapName2(target.id, target.id) + " is " + tooLargeErr(big).message + ". Kept in this browser. Download it to keep a copy.");
       return Promise.resolve();
     }
+    var pv = V.byId[target.id];
+    if (!target.sha && pv && pv.publicAt && !pv.priv && !pv.mine) {
+      if (!target.refused) warn("Not saved to GitHub: " + mapName2(target.id, target.id) + " is the website's version of a map, not its working file. Your change is kept in this browser.");
+      target.refused = true;
+      return Promise.resolve();
+    }
     sending[target.id] = body;
     putOpen = target;
     saving = api("/contents/" + target.path, {
@@ -35339,9 +35344,9 @@
   function editMap(m, sure) {
     var url = graphmlOf(m);
     if (!url) return;
-    var w = token() && repo() && V.workFor ? V.workFor(m) : m;
-    workWait = w !== m && w !== "switch";
-    if (w !== m) {
+    var wk = token() && repo() && V.workFor ? V.workFor(m) : m;
+    workWait = wk !== m && wk !== "switch";
+    if (wk !== m) {
       if (workWait) {
         buttons();
         between(false);
@@ -35466,14 +35471,14 @@
         }
       }, notLoaded);
     }
-    var k = keyOf3(m.id), had = null, gp = outboxLoad().then(function() {
-      had = outboxGet(k);
+    var obK = keyOf3(m.id), had = null, gp = outboxLoad().then(function() {
+      had = outboxGet(obK);
       return had ? sendWaiting() : null;
     }).then(function() {
-      return had && !outboxGet(k) ? ghRead(path) : p.gh;
+      return had && !outboxGet(obK) ? ghRead(path) : p.gh;
     });
     gp.then(function(g) {
-      var u = unsaved[m.id], o = outboxGet(k);
+      var u = unsaved[m.id], o = outboxGet(obK);
       if (!u && o) u = { text: o.text, site: { sha: o.sha, saved: o.saved }, also: o.also };
       var usha = u ? u.site.sha || null : void 0, j = null;
       delete unsaved[m.id];
@@ -35486,7 +35491,7 @@
       }
       if (u && g && g.text === u.text) {
         u = null;
-        outboxDone(k, o ? o.text : null).then(waitShow);
+        outboxDone(obK, o ? o.text : null).then(waitShow);
       }
       if (u) return go(u.text, g ? { path, sha: g.sha, saved: g.text } : { path, sha: null }).then(function() {
         if (tk !== opening2) return;
@@ -35507,7 +35512,7 @@
       }, notLoaded);
     }, function(e) {
       if (tk !== opening2) return;
-      var o = outboxGet(k);
+      var o = outboxGet(obK);
       if (o && !(e === 401 || e === 403)) return go(o.text, { path, sha: o.sha, saved: o.saved }).then(function() {
         if (tk === opening2) {
           shared.dirty = true;
@@ -39599,7 +39604,7 @@
       return i != null;
     });
     var list22 = [], ids = lines(ms, C, c);
-    var sh = sharedIn(c);
+    sh = sharedIn(c);
     ms.forEach(function(i, j) {
       if (isProc(i) && !sh[nodes2[i].id]) list22 = list22.concat(procEnds(i, A[j], C, ids));
     });
