@@ -8180,7 +8180,7 @@
     clearTimeout(warm);
     warm = setTimeout(function() {
       var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
-      if (cdp || !eb || !eb.offsetParent || !cdMap(V.current)) return;
+      if (cdp || !eb || !eb.offsetParent || !cdMap(V.current) || V.lean && !V.pressed) return;
       (V.pressed ? function(f) {
         f();
       } : window.requestIdleCallback || function(f) {
@@ -8990,8 +8990,7 @@
   }
   var warmed;
   function warm2(fmt2, key) {
-    var c = typeof navigator !== "undefined" && navigator.connection;
-    if (c && c.saveData || offNo2 || !fmt2 || !fmt2.ids || !fmt2.ids.items || typeof Worker === "undefined") return;
+    if (V.lean || offNo2 || !fmt2 || !fmt2.ids || !fmt2.ids.items || typeof Worker === "undefined") return;
     warmed = warmed || {};
     if (warmed[key]) return;
     warmed[key] = 1;
@@ -35137,6 +35136,7 @@
   }
   function aheadSoon(now) {
     clearTimeout(preTimer);
+    if (!now && V.lean) return;
     aheadFor = V.current ? V.current.id : null;
     var cur = V.current && V.byId[V.current.id], F = cur && graphmlOf(cur) && formatOfMap(cur), soon = now || !!(F && F.ahead && !(cur.size > 1e6) && !(F.ahead.slow && F.ahead.slow(cur)));
     preTimer = setTimeout(function() {
@@ -43058,7 +43058,7 @@
       setTimeout(f, 0);
     })(function() {
       var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
-      if (!eb || !eb.offsetParent) return done();
+      if (!eb || !eb.offsetParent || V.lean && !V.pressed) return done();
       Promise.all([sbpy(true), layout(true)]).then(done, done);
     }, { timeout: 3e3 });
   }

@@ -28,7 +28,7 @@ function engines() {
   var done = function () { if (V.codeIn) V.codeIn(); };   // the viewer's other maps come once this code is in (atlas-app.html restNow)
   (V.pressed ? function (f) { f(); } : window.requestIdleCallback || function (f) { setTimeout(f, 0); })(function () {   // Edit pressed and waiting: at once
     var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
-    if (!eb || !eb.offsetParent) return done();
+    if (!eb || !eb.offsetParent || (V.lean && !V.pressed)) return done();   // a lean connection: at the press (ready)
     Promise.all([sbpy(true), layout(true)]).then(done, done);   // quiet: offline or a script missing, nothing is said until Edit asks for it
   }, { timeout: 3000 });
 }

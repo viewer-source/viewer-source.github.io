@@ -312,12 +312,11 @@ function tablesDates() {
 // Edit mode entered (core.js): the open map's pieces fetched beside the page, at idle, so Annotate's and Find's first
 // press read from memory (book viewer/smart-opening-3, piece 12): the worker makes an Annotate run on the whole map and
 // keeps only the pieces it read (a Find's reaction check reads the same: find.js context). Never the whole tables (a
-// site without pieces: nothing fetched), never with Save-Data on, never on the page's thread (no worker: nothing), once
+// site without pieces: nothing fetched), never for a lean connection (Save-Data or 2G: the page's V.lean), never on the page's thread (no worker: nothing), once
 // a map (key), nothing said
 var warmed;
 function warm(fmt, key) {
-  var c = typeof navigator !== 'undefined' && navigator.connection;
-  if (c && c.saveData || offNo || !fmt || !fmt.ids || !fmt.ids.items || typeof Worker === 'undefined') return;
+  if (V.lean || offNo || !fmt || !fmt.ids || !fmt.ids.items || typeof Worker === 'undefined') return;
   warmed = warmed || {};
   if (warmed[key]) return;
   warmed[key] = 1;

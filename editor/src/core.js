@@ -2243,6 +2243,7 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     // 0.9 s with the CPU four times slower on a 1.7 MB map). now: the pointer on the Edit tab, at once
     function aheadSoon(now) {
       clearTimeout(preTimer);
+      if (!now && V.lean) return;   // a lean connection (Save-Data or 2G): read at the pointer on Edit or the press only
       aheadFor = V.current ? V.current.id : null;
       var cur = V.current && V.byId[V.current.id], F = cur && graphmlOf(cur) && formatOfMap(cur), soon = now || !!(F && F.ahead && !(cur.size > 1e6) && !(F.ahead.slow && F.ahead.slow(cur)));
       preTimer = setTimeout(function () {

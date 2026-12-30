@@ -1914,7 +1914,12 @@ page, so its styles keep the base they were made on).
   // shares the link with dozens of pictures. A hidden folder's maps (Tests) are not fetched ahead unless one of them is shown
   // (opened by its address) or the folder is (showHidden): they are fetched at their click.
   var NEAR = 6, nearP = null, restGo = false, restCap = 0, editorComing = false;
-  function prefetch() {   // the maps ahead, nearest first
+  // a person who asked for less data (the browser's Save-Data) or on a 2G connection: nothing fetched ahead of a press
+  // (the maps ahead, the editor's code, the idle tier, the offline copy, the edit mode's name-table pieces: V.lean);
+  // what is opened or pressed comes as before
+  function lean() { var c = navigator.connection; return !!(c && (c.saveData || /2g/.test(c.effectiveType || ''))); }
+  function prefetch() {   // the maps ahead, nearest first (none for a lean connection: the rest of the steps go on)
+    if (lean()) { if (!nearP) { nearP = Promise.resolve(); restNow(); } return; }
     var here = Math.max(0, maps.indexOf(current)), hid = current && hiddenHere(current) ? HIDE.filter(function (n) { return gIn(current.group || '', n); })[0] : null;
     var order = maps.map(function (m, i) { return [Math.abs(i - here), m]; }).filter(function (x) { return !hiddenHere(x[1]) || (hid && gIn(x[1].group || '', hid)); })
       .sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
@@ -1936,6 +1941,7 @@ page, so its styles keep the base they were made on).
   // the legend's card loads quietly at idle once the rest of the maps are asked for (atIdle), so it shows at once when
   // opened, even on the first load; opened before, it loads its own picture (showLegend)
   function legendCard() {   // both legends, the one that suits the map first
+    if (lean()) return;
     if (!document.querySelector('#m2-rail .m2-ri[data-win="leg"]') || getComputedStyle(document.getElementById('m2-rail')).display === 'none') return;
     var imgs = [].slice.call(document.querySelectorAll('#m2-legend img'));
     imgs.sort(function (a, b) { return (b.dataset.leg === suitedLegend()) - (a.dataset.leg === suitedLegend()); }).forEach(function (i) {
@@ -4802,7 +4808,7 @@ page, so its styles keep the base they were made on).
   function infoHead(id) { return HEADS.filter(function (x) { return x.id === id && x.body; })[0] || null; }
   infoHeading('ovl', 'Overlays', function () { ovlBody(); });   // overlays: its code loaded the first time (ovlLoad)
   // at idle once the rest of the list is asked for, where the Overlays icon is, so its panel opens whole at its press
-  atIdle(function () { var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]'); if (b && b.offsetParent && !CLOSED) ovlLoad(function () {}); });
+  atIdle(function () { var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]'); if (b && b.offsetParent && !CLOSED && !lean()) ovlLoad(function () {}); });
   // fetched side by side, run in order (async false); now: pressed, at the link's front (else low, behind the maps' pictures)
   var ovlPress = false;
   function ovlLoad(then, fail, now) {   // the overlay code, from the viewer's overlay/, in order (the panel last); fail: it did not load
@@ -6950,14 +6956,14 @@ page, so its styles keep the base they were made on).
   function offSize(l) { return l.reduce(function (a, x) { return a + (x.size > 0 ? x.size : Infinity); }, 0); }
   function offChosen(x) { return !!(offChoice.all || offChoice.maps[x.id] || x.group && offChoice.groups[x.group]); }
   function offAhead() {
-    var w = offWorker(), c = navigator.connection, m = current, site = offSite();
+    var w = offWorker(), m = current, site = offSite();
     if (!w || !w.controller || offline() || !maps) return;
     if (m && !m.mine && !offOpened[m.id]) { offOpened[m.id] = 1; offWrite(OFF_OPENED, offOpened); }
     var named = {}; site.forEach(function (x) { if (x.group) named[x.group] = 1; });
     var orphan = Object.keys(offChoice.groups).filter(function (g) { return !named[g]; });
     if (orphan.length) { orphan.forEach(function (g) { delete offChoice.groups[g]; }); offWrite(OFF_KEEP, offChoice); }   // a group renamed or gone: its choice let go (its copies go with the index's prune)
     var todo = site.filter(offChosen);   // chosen: whatever the connection
-    if (m && !m.mine && !(c && (c.saveData || /2g/.test(c.effectiveType || '')))) {
+    if (m && !m.mine && !lean()) {
       var group = m.group ? site.filter(function (x) { return x.group === m.group; }) : [];
       todo = [m].concat(offCalm && offSize(group) <= OFF_MAX ? group : [], offCalm && offSize(site) <= OFF_MAX ? site : [], todo);
       if (!offCalm) offQuiet(offAhead);   // the group and the list after the quiet minute
@@ -7026,8 +7032,8 @@ page, so its styles keep the base they were made on).
     });
   }
   function offCode() {   // the drawing code of every format, once the editor is loaded and the quiet minute passed: a format first edited offline has it
-    var w = offWorker(), c = navigator.connection;
-    if (!w || !w.controller || c && (c.saveData || /2g/.test(c.effectiveType || ''))) return;
+    var w = offWorker();
+    if (!w || !w.controller || lean()) return;
     if (!offCalm) return void offQuiet(offCode);
     var get1 = function (u) { if (!offAsked[u]) { offAsked[u] = 1; offQueue.unshift(u); } };   // small: before the pictures, one at a time
     get1(EDITOR + 'editor.js' + BUILD);
@@ -7918,7 +7924,7 @@ page, so its styles keep the base they were made on).
     recKey: { get: function () { return recKey; } }, recId: { get: function () { return recId; } }, recIn: { get: function () { return recIn; } }, recOut: { get: function () { return recOut; } }, recWhen: { get: function () { return recWhen; } },   // a map's records under its ID (keyLearn)
     moved: { get: function () { return MOVED; } },   // the list loadMoved read ({old: new}), null until it is read: the editor's IDs are made free of both columns (own.js idsTaken)
     loadMoved: { get: function () { return loadMoved; } },   // the old IDs and the new ({old: new}), for the IDs kept in this browser and a folder's record (own.js movedMap)   // on unless map_ids: no: every map entering GitHub has a short ID (own.js toSiteMany, tabGo)
-    setPrivate: { get: function () { return setPrivate; } }, codeIn: { get: function () { return restNow; } }, pressed: { get: function () { return !!earlyB; } }, later: { get: function () { return atIdle; } },   // codeIn: the editor's drawing code in (main.js engines), the rest of the maps may come; later(f): f at idle with the rest (tier 2)
+    setPrivate: { get: function () { return setPrivate; } }, codeIn: { get: function () { return restNow; } }, pressed: { get: function () { return !!earlyB; } }, lean: { get: function () { return lean(); } }, later: { get: function () { return atIdle; } },   // codeIn: the editor's drawing code in (main.js engines), the rest of the maps may come; later(f): f at idle with the rest (tier 2)
     liveOnSave: { get: function () { return liveOnSave; } },
     publicVersions: { get: function () { return publicVersions; } },   // the build's public versions of the owner's published maps, left out of the list
     closed: { get: function () { return closed; } },
@@ -7940,6 +7946,7 @@ page, so its styles keep the base they were made on).
     if (editorAsked || CLOSED) return;
     editorComing = true;
     if (win === 'edit' || eRight.open || keepsWork() || /^mine-/.test(location.hash.slice(1))) return editorLoad(true);
+    if (lean()) return;   // the editor's code at the press
     if (editorAfter === 'in') return afterFirst(function () { editorLoad(); });   // the first map already in
     editorAfter = 'wait';
   }
@@ -7984,7 +7991,7 @@ page, so its styles keep the base they were made on).
   function editorIn() {   // the first map is in (or there is none): the editor's code may come, beside the nearest maps
     if (editorAfter === 'in') return;
     var w8 = editorAfter === 'wait'; editorAfter = 'in';
-    if (w8) afterFirst(function () { editorLoad(); });   // beside the nearest maps, before the rest of the list
+    if (w8 && !lean()) afterFirst(function () { editorLoad(); });   // beside the nearest maps, before the rest of the list
   }
   function editorLoad(now) {
     if (editorAsked || CLOSED) return;   // a closed page's maps are read only

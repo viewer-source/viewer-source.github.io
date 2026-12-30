@@ -371,7 +371,7 @@ import { cdBreaks, cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCh
       clearTimeout(warm);
       warm = setTimeout(function () {
         var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
-        if (cdp || !eb || !eb.offsetParent || !cdMap(V.current)) return;
+        if (cdp || !eb || !eb.offsetParent || !cdMap(V.current) || (V.lean && !V.pressed)) return;   // a lean connection: at the press (main.js ready)
         (V.pressed ? function (f) { f(); } : window.requestIdleCallback || function (f) { setTimeout(f, 0); })(function () {   // Edit pressed and waiting: at once
           if (cdp || !cdMap(V.current)) return;
           warming = true;   // quietly: a renderer that does not load is said when editing asks for it
