@@ -28826,7 +28826,7 @@
     prefs.querySelector(".m2-ed-padd").addEventListener("focusout", function() {
       setTimeout(function() {
         var row = prefs.querySelector(".m2-ed-padd");
-        if (!row.contains(document.activeElement) && !pin.value.trim()) refsClose();
+        if (!row.contains(document.activeElement) && !pin.value.trim() && !findOn()) refsClose();
       }, 0);
     });
     pdb.addEventListener("focus", function() {
@@ -28928,9 +28928,12 @@
   function findOff(res) {
     return !res.online && (res.mode === "none" || res.typed);
   }
+  function findAgain(res) {
+    return findOff(res) || !!res.online && res.mode === "none";
+  }
   function findOnlineRun() {
     var S = findState, R = annNow(), b = prefs.querySelector(".m2-ed-pfong");
-    if (!S || !S.res || !findOff(S.res) || !R || R.at !== S.at) return;
+    if (!S || !S.res || !findAgain(S.res) || !R || R.at !== S.at) return;
     var seq = ++findSeq, name2 = prefs.querySelector(".m2-ed-pin").value.trim() || S.label;
     if (!name2) return;
     if (b) {
@@ -28952,7 +28955,7 @@
   function findDraw() {
     var S = findState, res = S.res, L = prefs.querySelector(".m2-ed-pfl"), fam = res.mode === "family", esc2 = escHtml, ea = escAttr;
     L.className = "m2-ed-pfl";
-    var off2 = findOff(res), db2 = off2 && onlineDb(S.kind);
+    var off2 = findOff(res), db2 = findAgain(res) && onlineDb(S.kind);
     var h = '<div class="m2-ui-note m2-ed-pfh">' + esc2(off2 ? res.typed ? res.head.replace(/^No match/, "Not in the site's tables") : "Not in the site's tables" : res.head) + "</div>";
     if (off2 && !res.rows.length && S.name) h += '<div class="m2-ui-note m2-ed-pfw">Names starting with "' + esc2(S.name) + '": none</div>';
     if (res.online && res.said) h += '<div class="m2-ui-note m2-ed-pfw">' + esc2(res.said) + "</div>";

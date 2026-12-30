@@ -3377,8 +3377,8 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
       if (Date.now() - enterAt < 200) return;   // Enter has added it
       setTimeout(function () { var R2 = annNow(); if (document.activeElement !== pdb && Date.now() - pressAt > 500 && R2 && R2.at === at && at === prefsFor) refsAdd(); }, 0);   // not when a press on a row's cross or the + left the box: the press is done, the box kept
     });
-    prefs.querySelector('.m2-ed-padd').addEventListener('focusout', function () {   // clicked away from an empty row: closed
-      setTimeout(function () { var row = prefs.querySelector('.m2-ed-padd'); if (!row.contains(document.activeElement) && !pin.value.trim()) refsClose(); }, 0);
+    prefs.querySelector('.m2-ed-padd').addEventListener('focusout', function () {   // clicked away from an empty row: closed (not while Find's list is open: Search online's answers may send the person back to the box)
+      setTimeout(function () { var row = prefs.querySelector('.m2-ed-padd'); if (!row.contains(document.activeElement) && !pin.value.trim() && !findOn()) refsClose(); }, 0);
     });
     pdb.addEventListener('focus', function () { var R = annNow(); prefsFor = R ? R.at : null; });
     pdb.addEventListener('change', function () { pin.focus(); });   // back to the box: Enter adds what it holds as the database chosen
@@ -3440,9 +3440,10 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
       });
     }
     function findOff(res) { return !res.online && (res.mode === 'none' || res.typed); }   // the site's tables gave no candidate
+    function findAgain(res) { return findOff(res) || !!res.online && res.mode === 'none'; }   // Search online offered: also again after nothing found, the name edited in the box
     function findOnlineRun() {
       var S = findState, R = annNow(), b = prefs.querySelector('.m2-ed-pfong');
-      if (!S || !S.res || !findOff(S.res) || !R || R.at !== S.at) return;
+      if (!S || !S.res || !findAgain(S.res) || !R || R.at !== S.at) return;
       var seq = ++findSeq, name = prefs.querySelector('.m2-ed-pin').value.trim() || S.label;   // the box as it is at the press (corrected since Find), else the label
       if (!name) return;
       if (b) { b.disabled = true; b.textContent = 'Searching online'; }
@@ -3457,7 +3458,7 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
     function findDraw() {
       var S = findState, res = S.res, L = prefs.querySelector('.m2-ed-pfl'), fam = res.mode === 'family', esc = escHtml, ea = escAttr;
       L.className = 'm2-ed-pfl';
-      var off = findOff(res), db = off && onlineDb(S.kind);
+      var off = findOff(res), db = findAgain(res) && onlineDb(S.kind);
       var h = '<div class="m2-ui-note m2-ed-pfh">' + esc(off ? (res.typed ? res.head.replace(/^No match/, "Not in the site's tables") : "Not in the site's tables") : res.head) + '</div>';
       if (off && !res.rows.length && S.name) h += '<div class="m2-ui-note m2-ed-pfw">Names starting with "' + esc(S.name) + '": none</div>';
       if (res.online && res.said) h += '<div class="m2-ui-note m2-ed-pfw">' + esc(res.said) + '</div>';

@@ -154,7 +154,11 @@ var EXTRA = { 'hgnc.tsv': 'hgnc-extra.tsv', 'chebi.tsv': 'chebi-extra.tsv', 'che
   online.length = 0;
   await pick(A['1,3 BPG']); await find(''); await press();
   L = await box();
-  ok('1,3 BPG: "Nothing found in ChEBI. Edit the name in the box and press again."', L.head === 'ChEBI · online' && L.lines.indexOf('Nothing found in ChEBI. Edit the name in the box and press again.') >= 0 && !L.rows.length && !L.button, JSON.stringify(L) + ' ' + JSON.stringify(online));
+  ok('1,3 BPG: "Nothing found in ChEBI. Edit the name in the box and press again.", the button there to press again', L.head === 'ChEBI · online' && L.lines.indexOf('Nothing found in ChEBI. Edit the name in the box and press again.') >= 0 && !L.rows.length && L.button === 'Search online', JSON.stringify(L) + ' ' + JSON.stringify(online));
+  ok('the box still open after the press, for the name to edit', !(await page.$eval('.m2-ed-padd', function (r) { return r.hidden; })));
+  online.length = 0;
+  await page.fill('.m2-ed-pin', '1,3-bisphosphoglycerate'); await press();
+  ok('edited and pressed again: the edited name sent', online.length === 1 && online[0].q === '1,3-bisphosphoglycerate', JSON.stringify(online));
 
   // no connection, then a request refused
   await pick(A.aldolase); await find('');
