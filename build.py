@@ -168,13 +168,39 @@ def graphml(src, out_svg, sbgn=False, images=None):   # images: the SBGN-ML file
     named = lambda i: kind_of.get(i) not in ('EmptySet', 'Operator') and label.get(i)   # a molecule's name, not a sink's or gate's
     arrow = lambda e: next((a.get('target', 'none') for a in e.iter(YN + 'Arrows')), 'none')
     arcs = [(e.get('source'), e.get('target'), arrow(e)) for e in root.iter(GN + 'edge')]
+    # what the file itself holds for an element with no identifiers (own_props): its compartment (the group round it),
+    # its state variables and units of information (label icons, each a resource of its own), its description
+    icons = {}
+    for rs in root.iter(YN + 'Resource'):
+        g = rs.find('.//' + YN + 'GenericNode')
+        if g is not None:
+            icons[rs.get('id')] = ((g.get('configuration') or '').replace('com.yworks.sbgn.', ''), first_label(g))
+    outer = {c.get('id'): n.get('id') for n in root.iter(GN + 'node') for c in n.findall(GN + 'graph/' + GN + 'node')}
+    by_id = {n.get('id'): n for n in root.iter(GN + 'node')}
+    is_comp = lambda n: realizer(n) is not None and realizer(n).tag == YN + 'GroupNode'   # a group with no SBGN kind: a compartment
+
+    def own_props(n, gn, data):
+        out, up = [], outer.get(n.get('id'))
+        while up and not is_comp(by_id[up]):
+            up = outer.get(up)
+        if up and label.get(up):
+            out.append(['Compartment', label[up]])
+        marks = [icons.get(l.get('iconData'), ('', '')) for l in gn.findall(YN + 'NodeLabel') if l.get('iconData')]
+        for kind, name in (('StateVariable', 'States'), ('UnitOfInformation', 'Units')):
+            vs = [t for k, t in marks if k == kind and t]
+            if vs:
+                out.append([name, ', '.join(vs)])
+        notes = data.get('Description') or data.get('description') or data.get('Notes') or ''
+        if notes.strip():
+            out.append(['Notes', notes.strip()])
+        return out
     nodes, procs = [], set()
     for n in root.iter(GN + 'node'):
         data = {keys.get(d.get('key')): (d.text or '').strip() for d in n.findall(GN + 'data') if d.get('key') in keys}
         gn = realizer(n)
         if gn is None:
             continue
-        kind = (gn.get('configuration') or '').replace('com.yworks.sbgn.', '')
+        kind = (gn.get('configuration') or '').replace('com.yworks.sbgn.', '') or ('Compartment' if is_comp(n) else '')
         geo = gn.find(YN + 'Geometry')
         x, y, w, h = (float(geo.get(a)) for a in ('x', 'y', 'width', 'height'))
         if kind in PROCESSES:   # every process clickable, its lines lit; with references also cited in the panel
@@ -188,7 +214,10 @@ def graphml(src, out_svg, sbgn=False, images=None):   # images: the SBGN-ML file
                                  [round(w, 1), round(h, 1), turns.get(nid, 0)], data.get('Evidence', '')))
             continue
         own = {f: data[f] for f in FIELDS if data.get(f)}
-        if not own:
+        if not own:   # no identifiers: its kind, its name and what the file holds, nothing looked up
+            if label.get(n.get('id')) and kind not in ('EmptySet', 'SourceAndSink', 'Operator', 'StateVariable', 'UnitOfInformation'):
+                nodes.append({'label': label[n.get('id')], 'class': kind, 'box': [round(x + tx, 1), round(y + ty, 1), round(w, 1), round(h, 1)],
+                              'props': own_props(n, gn, data)})
             continue
         node = {'label': first_label(gn), 'class': kind, 'box': [round(x + tx, 1), round(y + ty, 1), round(w, 1), round(h, 1)],
                 'props': record(own)}
@@ -300,9 +329,57 @@ def celldesigner(src, out_svg):
             cls = 'UNKNOWN'   # a drug with no compound identifier, as cdrender draws it (drawnAs, the master)
         species[s.get('id')] = {'label': name(s.get('name')), 'class': CLASS.get(cls, cls),
                                 'props': record({f: ', '.join(props[f]) for f in FIELDS if f in props}) if props else []}
+    # what the file itself holds for a species with no identifiers (own_cd): its compartment (a member's: its complex's),
+    # its sites' states with the residues' names, its structural state, its notes; nothing looked up
+    comp_name = {c.get('id'): name(c.get('name')) for c in model.iter(S + 'compartment')}
+    elems = {s.get('id'): s for s in list(model.iter(S + 'species')) + list(model.iter(C + 'species'))}
+    residues = {(p.get('id'), r.get('id')): name(r.get('name')) for p in model.iter(C + 'protein') for r in p.iter(C + 'modificationResidue')}
+
+    def comp_of(sid, depth=0):
+        s = elems.get(sid)
+        if s is None or depth > 20:
+            return ''
+        if s.get('compartment'):
+            return comp_name.get(s.get('compartment'), '')
+        return comp_of((s.findtext('.//' + C + 'complexSpecies') or '').strip(), depth + 1)
+
+    def notes_of(e):
+        n = e.find(S + 'notes')
+        if n is None:
+            n = e.find('.//' + C + 'notes')
+        lines = [' '.join(t.split()) for t in ('\n'.join(n.itertext()) if n is not None else '').splitlines()]
+        return ' '.join(t for t in lines if t and not re.match(r'(Glyph|Z-Index):', t))   # MINERVA's drawing keys are no notes
+
+    def own_cd(sid):
+        s, out = elems[sid], []
+        if comp_of(sid) and comp_of(sid) != 'default':
+            out.append(['Compartment', comp_of(sid)])
+        ident = s.find('.//' + C + 'speciesIdentity')
+        if ident is not None:
+            ref = (ident.findtext(C + 'proteinReference') or '').strip()
+            sites = [' '.join(x for x in (residues.get((ref, m.get('residue')), ''), m.get('state') or '') if x)
+                     for m in ident.iter(C + 'modification')]
+            if [x for x in sites if x]:
+                out.append(['States', ', '.join(x for x in sites if x)])
+            st = ident.find(C + 'state/' + C + 'structuralState')
+            if st is not None and st.get('structuralState'):
+                out.append(['Structural state', st.get('structuralState')])
+        if notes_of(s):
+            out.append(['Notes', notes_of(s)])
+        return out
     nodes = [{'label': species[a['species']]['label'], 'class': species[a['species']]['class'], 'box': a['box'],
-              'props': species[a['species']]['props']}
-             for a in hits['aliases'] if species.get(a['species'], {}).get('props')]
+              'props': species[a['species']]['props'] or own_cd(a['species'])}
+             for a in hits['aliases'] if a['species'] in species and (species[a['species']]['props'] or
+                                                                     (species[a['species']]['label'] and species[a['species']]['class'] != 'SourceAndSink'))]
+    # compartments, clicked on their outline (the viewer's pick): their name and notes
+    for ca in model.iter(C + 'compartmentAlias'):
+        b, cid = ca.find(C + 'bounds'), ca.get('compartment')
+        if b is None or not comp_name.get(cid) or comp_name.get(cid) == 'default':
+            continue
+        c = next((c for c in model.iter(S + 'compartment') if c.get('id') == cid), None)
+        nodes.append({'label': comp_name[cid], 'class': 'Compartment',
+                      'box': [round(float(b.get(k)), 1) for k in ('x', 'y', 'w', 'h')],
+                      'props': [['Notes', notes_of(c)]] if c is not None and notes_of(c) else []})
     alias_name = {a['id']: species.get(a['species'], {}).get('label', '') for a in hits['aliases']}
     sinks = {sp['label'] for sp in species.values() if sp['class'] == 'SourceAndSink'}
     sp_name = lambda e: species.get(e.get('species') or e.get('reactant') or e.get('product') or '', {}).get('label') \

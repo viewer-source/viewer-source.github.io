@@ -76,6 +76,7 @@ circle-steady.js	5	-	--data={data}
 circle-stops.js	5	-	
 circle-urea.js	6	-	--data={data}
 circles.js	7	-	
+click-no-annotation.js	6	-	
 clip-live.js	8	-	--data={data}
 clip-new-map.js	4	-	
 clip-select.js	9	-	--data={data}
@@ -281,6 +282,7 @@ picture-stamp.js	1	-	--data={data}
 places-github.js	2	-	
 places-start.js	10	-	
 places-website.js	3	-	
+plug-unselect.js	8	-	{base}
 private-maps.js	4	-	
 private-view-after-edit.js	5	-	--data={data}
 process-names.js	6	-	
@@ -298,7 +300,6 @@ repack-bottom.js	2	-	--data={data}
 repack-one.js	3	-	
 reversible-many.js	4	-	
 right-panel-switch.js	8	-	{base}
-plug-unselect.js	8	-	{base}
 rounded-bends-live.js	5	-	--data={data}
 routes.js	manual	-	its own job in Compare renderers
 rules-agree.js	6	-	--check

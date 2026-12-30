@@ -4088,7 +4088,8 @@ page, so its styles keep the base they were made on).
   var reopenInfo = function () {};
   var rightW = null;   // sets the one width of the panel on the right (its separator, further down), for the Edit panel's separator
   var KIND = { Macromolecule: 'Protein', SimpleChemical: 'Simple molecule', NucleicAcidFeature: 'Gene', Complex: 'Complex',
-    Process: 'Process', OmittedProcess: 'Omitted process', UncertainProcess: 'Uncertain process', Association: 'Association', Dissociation: 'Dissociation' };
+    Process: 'Process', OmittedProcess: 'Omitted process', UncertainProcess: 'Uncertain process', Association: 'Association', Dissociation: 'Dissociation',
+    Compartment: 'Compartment', Phenotype: 'Phenotype', UnspecifiedEntity: 'Unspecified entity', PerturbingAgent: 'Perturbing agent' };
   var LINK = {
     'HGNC': 'https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/',
     'HGNC symbol': 'https://www.genenames.org/data/gene-symbol-report/#!/symbol/',
@@ -4306,13 +4307,18 @@ page, so its styles keep the base they were made on).
   function pick(vx, vy) {
     if (!nodes) return;
     var k = scaleOf(current), x = (vx - tx) / z * k, y = (vy - ty) / z * k, best = null;
+    // a compartment is found on its outline alone (8 screen pixels either side), so its inside stays empty map space
+    var rim = 8 * k / z;
     nodes.forEach(function (n) {
       var b = n.box;
-      if (x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3] && (!best || b[2] * b[3] < best.box[2] * best.box[3])) best = n;
+      if (!(x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3]) && !(n['class'] === 'Compartment' && x >= b[0] - rim && x <= b[0] + b[2] + rim && y >= b[1] - rim && y <= b[1] + b[3] + rim)) return;
+      if (n['class'] === 'Compartment' && x > b[0] + rim && x < b[0] + b[2] - rim && y > b[1] + rim && y < b[1] + b[3] - rim) return;
+      if (best && best['class'] !== 'Compartment' && n['class'] === 'Compartment') return;   // what lies on the outline comes first
+      if (!best || (best['class'] === 'Compartment' && n['class'] !== 'Compartment') || b[2] * b[3] < best.box[2] * best.box[3]) best = n;
     });
-    // a line under the pointer (6 screen pixels) lights alone, unless a molecule is there (a complex lets its lines
-    // through); a process lights with every line it has; a second click on the same lets go
-    var line = (!best || best['class'] === 'Complex') ? lineAt(x, y, 6 * k / z) : null;
+    // a line under the pointer (6 screen pixels) lights alone, unless a molecule is there (a complex or a compartment
+    // lets its lines through); a process lights with every line it has; a second click on the same lets go
+    var line = (!best || best['class'] === 'Complex' || best['class'] === 'Compartment') ? lineAt(x, y, 6 * k / z) : null;
     if (line) {
       lit = lit && lit.line === line ? null : { line: line };
       sel = null; member = -1;
@@ -4786,12 +4792,13 @@ page, so its styles keep the base they were made on).
   // one protein's or metabolite's record: names and location, the longer texts under a +, then the database links
   function record(p) {
     // the names and the location as text, the longer texts under a +
-    ['Alternative names', 'Synonyms', 'Location'].forEach(function (n) { line(p, n); });
-    ['Formula', 'Function', 'Definition'].forEach(function (n) { fold(p, n); });
+    // Compartment, States, Units, Structural state, Notes: what a map's file holds for an item with no identifiers (build.py)
+    ['Alternative names', 'Synonyms', 'Location', 'Compartment', 'States', 'Units', 'Structural state'].forEach(function (n) { line(p, n); });
+    ['Formula', 'Function', 'Definition', 'Notes'].forEach(function (n) { fold(p, n); });
     ovlData();
     // the HGNC symbol, and not the HGNC ID, which opens the same page
     var ids = IDS.filter(function (n) { return p[n] && !(n === 'HGNC' && p['HGNC symbol']); });
-    if (!ids.length) return;
+    if (!ids.length) { info.appendChild(el('p', 'm2-ui-note m2-no-ids', 'No identifiers')); return; }
     info.appendChild(el('h4', null, 'Annotations'));
     var ul = el('ul');
     ids.forEach(function (n) {

@@ -46,7 +46,7 @@
   var T = window.FreshOverlayTable, O = window.FreshOverlay, C = window.FreshOverlayColour, M = window.FreshOverlayMatch;
   var FADED = C.FADED, SVGNS = 'http://www.w3.org/2000/svg';
   var ELEMENT = { protein: 1, hlprotein: 1, complex: 1, metabolite: 1, gene: 1 };
-  var NOT_DATA = /process|association|dissociation/i;
+  var NOT_DATA = /process|association|dissociation|compartment/i;   // a compartment in the click data is clicked, never coloured
   // the page's one store: its files ({ id, name, src: the bytes or the pasted text, table, names: the names column
   // chosen or null, used: the one used, open: the datasets whose unmatched rows are shown, scope: map, folder or list,
   // home: { map, folder } where the scope was set }), the ticked datasets [file id, set], the open cards [file id, set]
