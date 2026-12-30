@@ -3130,12 +3130,14 @@
         });
       }
       function groups(list3, ix) {
-        var o = {};
+        var o = {}, all = {};
         (list3 || []).forEach(function(n) {
           n = num2(n);
-          if (!isSide(n, ix)) o[L22.groupKey(n, ix)] = 1;
+          var g = L22.groupKey(n, ix);
+          all[g] = 1;
+          if (!isSide(n, ix)) o[g] = 1;
         });
-        return o;
+        return Object.keys(o).length ? o : all;
       }
       function reaction(id, ix) {
         var R = ix.rheaReactions;
@@ -6566,7 +6568,22 @@
     }).map(function(x) {
       var c = x.key ? x.key.indexOf(":") : -1;
       return { key: x.key || x.link, db: c > 0 ? x.key.slice(0, c) : "", val: c > 0 ? x.key.slice(c + 1) : x.link, own: idOwn(x.q, x.key) };
-    }) };
+    }), signal: sbRxSignal(R.id) };
+  }
+  function sbRxSignal(pid) {
+    var cls = sbClasses(), arc = sbArcClasses(), MACRO = /^(macromolecule|nucleic acid feature|complex)( multimer)?$/, p = -1;
+    nodes2.some(function(n, i) {
+      if (n.id === pid) {
+        p = i;
+        return true;
+      }
+      return false;
+    });
+    if (p < 0) return false;
+    return edges2.some(function(e) {
+      var c = e && arc[e.id];
+      return c === "consumption" && e.t === p && nodes2[e.s] && MACRO.test(cls[nodes2[e.s].id] || "") || c === "production" && e.s === p && nodes2[e.t] && MACRO.test(cls[nodes2[e.t].id] || "");
+    });
   }
   function sbRxIdsSet(pid, add2, del) {
     var L = sbJs.idsOf(shared.text, shared.sb.base, pid), mine2 = L.filter(function(x) {
@@ -11675,7 +11692,24 @@
       return x.q === "bqbiol:is";
     }).map(function(x) {
       return { key: x.key, db: x.db, val: x.val, own: !!x.db };
-    }) };
+    }), signal: cdRxSignal(R.id) };
+  }
+  function cdRxSignal(rid2) {
+    var t = shared.cd.now, R;
+    try {
+      R = cdMk.about(t, rid2);
+    } catch (e) {
+      return false;
+    }
+    return R.br.concat(R.rl, R.bp, R.pl).some(function(a) {
+      var A;
+      try {
+        A = cdMk.aliasInfo(t, a);
+      } catch (e) {
+        return false;
+      }
+      return !!(A && /^(PROTEIN|GENE|RNA|ANTISENSE_RNA|COMPLEX|RECEPTOR|ION_CHANNEL|TRUNCATED)$/.test(A.cls || ""));
+    });
   }
   function cdRxIdsSet(rid2, add2, del) {
     var keep3 = shared.selE.length === 1 && !shared.selN.length && /\|[mrp]\d+$/.test(edges2[shared.selE[0]].id) ? edges2[shared.selE[0]].id : rid2;
@@ -29097,7 +29131,8 @@
   function pxNow() {
     var pf = propFmt();
     if (props.hidden || shared.svSel || propNodes().length > 1 || !props.querySelector(".m2-ed-pboth").hidden || !pf || !pf.rxIds) return null;
-    return pf.rxIds.of();
+    var R = pf.rxIds.of();
+    return R && R.signal && !R.items.length ? null : R;
   }
   function rheaKey(v) {
     var m = /^(?:https?:\/\/\S*?rhea[:/])?(?:RHEA:)?(\d{4,6})$/i.exec(String(v).trim());

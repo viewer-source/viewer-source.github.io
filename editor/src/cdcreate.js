@@ -1726,7 +1726,14 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
     function cdRxIdsOf() {
       var R = cdRefsOf();
       if (!R) return null;
-      return { id: R.id, items: R.items.filter(function (x) { return x.q === 'bqbiol:is'; }).map(function (x) { return { key: x.key, db: x.db, val: x.val, own: !!x.db }; }) };
+      return { id: R.id, items: R.items.filter(function (x) { return x.q === 'bqbiol:is'; }).map(function (x) { return { key: x.key, db: x.db, val: x.val, own: !!x.db }; }), signal: cdRxSignal(R.id) };
+    }
+    // a protein, gene, RNA or complex among a reaction's reactants or products: a signalling step, which no Rhea reaction
+    // of the name tables can match (process.js matches chemicals), so Properties offers it no Rhea identifier
+    function cdRxSignal(rid) {
+      var t = shared.cd.now, R;
+      try { R = cdMk.about(t, rid); } catch (e) { return false; }
+      return R.br.concat(R.rl, R.bp, R.pl).some(function (a) { var A; try { A = cdMk.aliasInfo(t, a); } catch (e) { return false; } return !!(A && /^(PROTEIN|GENE|RNA|ANTISENSE_RNA|COMPLEX|RECEPTOR|ION_CHANNEL|TRUNCATED)$/.test(A.cls || '')); });
     }
     function cdRxIdsSet(rid, add, del) {
       var keep = shared.selE.length === 1 && !shared.selN.length && /\|[mrp]\d+$/.test(edges2[shared.selE[0]].id) ? edges2[shared.selE[0]].id : rid;

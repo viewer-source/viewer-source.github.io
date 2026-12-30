@@ -1,6 +1,6 @@
 // A process's identity: the Rhea reaction it draws, from the identifiers of its chemicals and of its catalysts. Rhea's
 // reactions are undirected; a process fits one when its identified chemicals, side metabolites aside (the side table
-// and the generic proton, ammonium and ammonia) and charged forms joined (layer2.js groupKey), sit on the reaction's
+// and the generic proton, ammonium and ammonia; kept where a side holds nothing else) and charged forms joined (layer2.js groupKey), sit on the reaction's
 // two sides, either way round. With an identified catalyst only its own reactions (UniProt's catalytic activity, the
 // rhea table's rx) are tried, and where two fit, the one whose direction UniProt names as physiological for the way
 // the process is drawn is taken (PFKFB2: the kinase drawn from fructose 6-phosphate, the phosphatase drawn back).
@@ -22,10 +22,10 @@ var EXTRA = ['24636', '28938', '16134'];   // proton (generic), ammonium, ammoni
 var HOLD = /^(rhea|reactome|kegg\.reaction|ec-code):/i;   // a process holding one of these already has its identity
 function num(k) { return String(k).replace(/^chebi:/i, '').replace(/^CHEBI:/i, ''); }
 function isSide(n, ix) { return L2.side(n, ix) || EXTRA.some(function (x) { return L2.groupKey(x, ix) === L2.groupKey(n, ix); }); }
-function groups(list, ix) {
-  var o = {};
-  (list || []).forEach(function (n) { n = num(n); if (!isSide(n, ix)) o[L2.groupKey(n, ix)] = 1; });
-  return o;
+function groups(list, ix) {   // a side's chemicals by group, side metabolites aside unless they are all the side holds
+  var o = {}, all = {};          // (ATP alone into cAMP and diphosphate, RHEA:15389: ATP is the substrate there)
+  (list || []).forEach(function (n) { n = num(n); var g = L2.groupKey(n, ix); all[g] = 1; if (!isSide(n, ix)) o[g] = 1; });
+  return Object.keys(o).length ? o : all;
 }
 function reaction(id, ix) {   // a reaction's sides by group, read once
   var R = ix.rheaReactions;

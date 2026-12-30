@@ -4,7 +4,8 @@
 // process only (CellDesigner: the reaction's RDF, urn:miriam:rhea:23728; SBGN-ML: the process glyph,
 // identifiers.org/rhea:23728), in the same undo step as the entities, and no EC number on PTGS1; a process's
 // Properties show Identifiers above References with the Rhea row; Find on the uncatalysed process lists 23728 from
-// the chemicals; a row's click writes it, one undo step; the right-click Annotate on a process writes its Rhea.
+// the chemicals; a row's click writes it, one undo step; the right-click Annotate on a process writes its Rhea. A
+// signalling step (the same files with a process taking PTGS1, a protein, in) shows no Identifiers.
 //   node tests/annotate-process.js [base address] [--local] [--pieces]
 // --pieces: the sample tables served cut into pieces (tests/lib/sample-pieces.js), as the site serves the real ones:
 //   the large tables never fetched whole
@@ -115,6 +116,25 @@ var CD = require('../renderers/converter/cd_make.js');
     L = await list();
     ok(tag + 'Find on a process holding its reaction: the list, 23728 current', L.open && L.rows.some(function (x) { return x.link === 'Rhea 23728' && /current/.test(x.note); }), JSON.stringify(L));
     await undo();
+  }
+  // a signalling step: a protein among a process's ins or outs, no Rhea reaction to offer (create.js pxNow)
+  var sig = fs.mkdtempSync(path.join(require('os').tmpdir(), 'signal-'));
+  var cdT = fs.readFileSync(path.join(T, 'process-test.xml'), 'utf8'), re2 = cdT.slice(cdT.indexOf('<reaction metaid="re2"'), cdT.indexOf('</listOfReactions>'));
+  var re3 = re2.replace(/re2/g, 're3').replace(/CDMT00009/, 'CDMT00019').replace(/CDMT00010/, 'CDMT00020').replace(/species="s4" alias="sa4"/, 'species="s3" alias="sa3"').replace(/species="s4"/, 'species="s3"').replace(/>sa4</, '>sa3<').replace(/species="s5" alias="sa5"/, 'species="s2" alias="sa2"').replace(/species="s5"/, 'species="s2"').replace(/>sa5</, '>sa2<');
+  fs.writeFileSync(path.join(sig, 'process-signal.xml'), cdT.replace('</listOfReactions>', re3 + '</listOfReactions>'));
+  var sbT = fs.readFileSync(path.join(T, 'process-test.sbgn'), 'utf8');
+  fs.writeFileSync(path.join(sig, 'process-signal.sbgn'), sbT.replace('  </map>', '    <glyph id="p3" class="process">\n      <bbox x="410" y="95" w="20" h="20"/>\n      <port id="p3.1" x="400" y="105"/>\n      <port id="p3.2" x="440" y="105"/>\n    </glyph>\n' +
+    '    <arc id="a6" class="consumption" source="r3" target="p3.1">\n      <start x="360" y="60"/>\n      <end x="400" y="105"/>\n    </arc>\n    <arc id="a7" class="production" source="p3.2" target="r2">\n      <start x="440" y="105"/>\n      <end x="520" y="160"/>\n    </arc>\n  </map>'));
+  for (var G of [{ f: 'process-signal.xml', cd: true }, { f: 'process-signal.sbgn', cd: false }]) {
+    var tg = G.cd ? 'CellDesigner: ' : 'SBGN-ML: ';
+    await page.goto(base, { waitUntil: 'load' });
+    await OM.byFile(page, base, path.join(sig, G.f));
+    await edit();
+    await pick(G.cd ? (await procOf('re3'))[0] : 'p3');
+    var S = await box();
+    ok(tg + 'a signalling step (a protein in): no Identifiers', S === null && !(await page.$eval('.m2-ed-prefs', function (r) { return r.hidden; })), JSON.stringify(S));
+    await pick(G.cd ? (await procOf('re2'))[0] : 'p2');
+    ok(tg + 'a step of chemicals beside it keeps its Identifiers', !!(await box()));
   }
   ok('no page errors', !errs.length, errs.join(' | '));
   await b.close();

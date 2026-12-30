@@ -1,7 +1,7 @@
 import { shared, V } from './state.js';
 import { at, boxOf, commit, edgeAt, edges2, f1, hit, holds, ownCursors, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, roomy, setBoxes, setText, srcEd, warn } from './core.js';
 import { sbJs } from './engines.js';
-import { isSb, sbClasses, sbImages, sbImagesNow, sbKind, sbNow, sbO } from './sbgn.js';
+import { isSb, sbArcClasses, sbClasses, sbImages, sbImagesNow, sbKind, sbNow, sbO } from './sbgn.js';
 import { isScheme, sbFill, afUnitAt, countOff, multiOk, picChoose, picDims, picFitBox, svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svAt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI, packRound } from './create.js';
 import { liveOff, sizeOff } from './live.js';
 
@@ -309,7 +309,18 @@ import { liveOff, sizeOff } from './live.js';
       var R = sbRefsOf();
       if (!R || !sbJs.idsOf) return null;
       var L; try { L = sbJs.idsOf(shared.text, shared.sb.base, R.id); } catch (e) { return null; }
-      return { id: R.id, items: L.filter(function (x) { return x.q === 'bqbiol:is'; }).map(function (x) { var c = x.key ? x.key.indexOf(':') : -1; return { key: x.key || x.link, db: c > 0 ? x.key.slice(0, c) : '', val: c > 0 ? x.key.slice(c + 1) : x.link, own: idOwn(x.q, x.key) }; }) };
+      return { id: R.id, items: L.filter(function (x) { return x.q === 'bqbiol:is'; }).map(function (x) { var c = x.key ? x.key.indexOf(':') : -1; return { key: x.key || x.link, db: c > 0 ? x.key.slice(0, c) : '', val: c > 0 ? x.key.slice(c + 1) : x.link, own: idOwn(x.q, x.key) }; }) , signal: sbRxSignal(R.id) };
+    }
+    // a macromolecule, nucleic acid feature or complex consumed or produced: a signalling step, which no Rhea reaction of
+    // the name tables can match (process.js matches chemicals), so Properties offers it no Rhea identifier
+    function sbRxSignal(pid) {
+      var cls = sbClasses(), arc = sbArcClasses(), MACRO = /^(macromolecule|nucleic acid feature|complex)( multimer)?$/, p = -1;
+      nodes2.some(function (n, i) { if (n.id === pid) { p = i; return true; } return false; });
+      if (p < 0) return false;
+      return edges2.some(function (e) {
+        var c = e && arc[e.id];
+        return (c === 'consumption' && e.t === p && nodes2[e.s] && MACRO.test(cls[nodes2[e.s].id] || '')) || (c === 'production' && e.s === p && nodes2[e.t] && MACRO.test(cls[nodes2[e.t].id] || ''));
+      });
     }
     function sbRxIdsSet(pid, add, del) {
       var L = sbJs.idsOf(shared.text, shared.sb.base, pid), mine = L.filter(function (x) { return x.q === 'bqbiol:is' && idOwn(x.q, x.key); }).map(function (x) { return x.key; });
