@@ -128,12 +128,12 @@ function findProc(fmt, pid, have, warn) {
     return PR.find(PR.keyed([p], fmt.ids.items(null) || [])[0], I, have);
   }, function () { if (warn) warn('Find needs its name tables; not reached.'); return null; });
 }
-// the text of Find's circled i (tables.js datesLine), tables.json read alone, once a page
+// the text of Find's circled i (tables.js datesLine), tables.json read alone, once a page; '' when it was not reached
 var datesText;
 function tablesDates() {
   if (datesText) return datesText;
   datesText = fetch(base() + 'tables.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(function (head) { return TB.datesLine(head, today()); }, function () { datesText = undefined; return 'The name tables were not reached.'; });
+    .then(function (head) { return TB.datesLine(head, today()); }, function () { datesText = undefined; return ''; });   // '': not reached, asked again next time
   return datesText;
 }
 // the menu's item for a map whose format writes identifiers (not GraphML)

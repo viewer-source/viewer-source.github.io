@@ -3645,7 +3645,7 @@ import { annotateItem, findFor, findWrite, findProc, tablesDates } from './annot
         prefs.querySelector('.m2-ed-pfind').hidden = !R.kind;   // Find: identifiers only (a name looked up), never references
         var fi = prefs.querySelector('.m2-ed-pfinfo');   // its circled i: the tables' releases (annotate.js tablesDates)
         fi.hidden = !R.kind;
-        if (R.kind && !fi.dataset.info) tablesDates().then(function (t) { fi.dataset.info = t; });
+        if (R.kind && !fi.dataset.read) tablesDates().then(function (t) { fi.dataset.info = t || 'The name tables were not reached.'; if (t) fi.dataset.read = '1'; });
         var pdb = prefs.querySelector('.m2-ed-pdb');   // the item's databases, the first chosen (notes/annotation-editing.md, The database list)
         pdb.innerHTML = R.dbs.map(function (d) { return '<option value="' + d + '">' + escHtml(REF_DB[d]) + '</option>'; }).join('');
         pdb.value = R.dbs[0]; pdb.disabled = R.dbs.length < 2;

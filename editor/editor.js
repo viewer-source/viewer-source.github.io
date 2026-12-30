@@ -1951,7 +1951,7 @@
         Object.keys(T).forEach(function(n) {
           var t = T[n];
           if (!t.source || t.source === "Annotate" || !t.date) return;
-          var rel = /^\d{4}_\d\d$/.test(t.release || "") ? t.release + " of " + t.date : "of " + t.date, s = t.source + " " + rel;
+          var uni = /^\d{4}_\d\d$/.test(t.release || ""), s = t.source + (uni ? (/UniProt/.test(t.source) ? " " : ", released with UniProt ") + t.release + " of " + t.date : " of " + t.date);
           if (seen2.indexOf(s) >= 0) return;
           seen2.push(s);
           var old = today2 && (Date.parse(today2) - Date.parse(t.date)) / 864e5 > 365;
@@ -8201,7 +8201,7 @@
       return import_tables.default.datesLine(head, today());
     }, function() {
       datesText = void 0;
-      return "The name tables were not reached.";
+      return "";
     });
     return datesText;
   }
@@ -28486,8 +28486,9 @@
       prefs.querySelector(".m2-ed-pfind").hidden = !R.kind;
       var fi = prefs.querySelector(".m2-ed-pfinfo");
       fi.hidden = !R.kind;
-      if (R.kind && !fi.dataset.info) tablesDates().then(function(t) {
-        fi.dataset.info = t;
+      if (R.kind && !fi.dataset.read) tablesDates().then(function(t) {
+        fi.dataset.info = t || "The name tables were not reached.";
+        if (t) fi.dataset.read = "1";
       });
       var pdb = prefs.querySelector(".m2-ed-pdb");
       pdb.innerHTML = R.dbs.map(function(d) {
