@@ -419,8 +419,8 @@ page, so its styles keep the base they were made on).
      (its separator). The download row under the map goes, its files are in the Downloads window. Wide windows only. */
   #m2-rail, .m2 .m2-winhead, #m2-dlwin, #m2-extwin, #m2-infowin, #m2-setwin, #m2-editwin { display: none; }
   .m2:not(.m2-edit-on) .m2-ri[data-win="edit"], .m2-edit-off .m2-ri[data-win="edit"] { display: none; }
-  /* pressed before the editor's code is in: the pressed look at once, from 1 s the icon pulses until the window opens */
-  .m2-ri[data-win="edit"].m2-ri-slow svg { animation: m2-pulse 1.2s ease-in-out infinite; }
+  /* Edit or Overlays pressed before its code is in: the pressed look at once, from 1 s the icon pulses until it opens */
+  .m2-ri.m2-ri-slow svg { animation: m2-pulse 1.2s ease-in-out infinite; }
   @keyframes m2-pulse { 50% { opacity: .35; } }
   /* while no map is shown yet (m2-edit-wait) the Edit tab keeps its place, unseen, so the tabs after it do not move
      when it shows */
@@ -1920,18 +1920,20 @@ page, so its styles keep the base they were made on).
     var near = Promise.all(order.slice(0, NEAR).map(function (m) { return files(m, true); }));
     if (!nearP) { nearP = near; near.then(function () { if (!editorComing) restNow(); else if (!restCap) restCap = setTimeout(restNow, 15000); }); }   // no editor to wait for: the rest at once; else at the latest 15 s on
     if (restGo) order.slice(NEAR).forEach(function (m) { files(m, true); });
-    legendCard();   // the legend's cards with the nearest maps
   }
-  function restNow() {   // the editor and its drawing code in (or failed, or none coming): the rest of the maps may come
+  var idleWait = [function () { legendCard(); }];   // what comes at idle once the rest of the list is asked for (tier 2): the legend's cards, Overlays' code, the old map addresses
+  function atIdle(f) { if (restGo) (window.requestIdleCallback || setTimeout)(f, { timeout: 3000 }); else idleWait.push(f); }
+  function restNow() {   // the editor and its drawing code in (or failed, or none coming): the rest of the maps, then tier 2
     if (restGo) return;
     restGo = true; clearTimeout(restCap);
-    if (current) prefetch();
+    if (current) prefetch();   // the rest of the list
+    (window.requestIdleCallback || setTimeout)(function () { idleWait.splice(0).forEach(function (f) { f(); }); }, { timeout: 3000 });
   }
   // f at the first idle moment once the first map is in: the editor's code at low priority beside the nearest maps, whose
   // small files wait on round trips more than on the link (measured on Slow 4G: behind them it came 3 s later)
   function afterFirst(f) { (window.requestIdleCallback || setTimeout)(f, { timeout: 2000 }); }
-  // the legend's card loads quietly with the maps, after the nearest ones, so it shows at once when opened,
-  // even on the first load
+  // the legend's card loads quietly at idle once the rest of the maps are asked for (atIdle), so it shows at once when
+  // opened, even on the first load; opened before, it loads its own picture (showLegend)
   function legendCard() {   // both legends, the one that suits the map first
     if (!document.querySelector('#m2-rail .m2-ri[data-win="leg"]') || getComputedStyle(document.getElementById('m2-rail')).display === 'none') return;
     var imgs = [].slice.call(document.querySelectorAll('#m2-legend img'));
@@ -1939,7 +1941,7 @@ page, so its styles keep the base they were made on).
       get(i.dataset.src + BUILD, true).then(function () { if (!i.src) i.src = i.dataset.src + BUILD; });
     });
   }
-  window.addEventListener('resize', function () { if (current) legendCard(); });   // a style turning the icon column on later
+  window.addEventListener('resize', function () { if (current && restGo) legendCard(); });   // a style turning the icon column on later
   window.addEventListener('m2-flow', function () { if (siteList) { setMaps(siteList); route(); } });   // the picker's way of working changed: the list built for it, the address read again
   var view = document.getElementById('m2-view'), img = document.getElementById('m2-img');
   // the editor's drawing (an svg in the map window, replaced at each redraw, changed in place while dragging) marked for
@@ -4782,7 +4784,14 @@ page, so its styles keep the base they were made on).
     var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]');
     if (!show && b && b.classList.contains('m2-plug-on') && info.childNodes.length) { closeInfo(); return; }   // its panel shows: the press closes it, as its cross
     var h = infoHead(plugLast) || HEADS.filter(function (x) { return x.body; })[0];
-    if (!h) return;
+    if (!h) return;   // no plugin
+    if (h.id === 'ovl' && !window.ViewerOverlay) {   // pressed before its code is in: the pressed look, from 1 s the pulse, the panel shown whole once it is
+      if (!b || b.classList.contains('m2-open')) return;
+      var t = setTimeout(function () { b.classList.add('m2-ri-slow'); }, 1000), end = function () { clearTimeout(t); b.classList.remove('m2-ri-slow', 'm2-open'); };
+      b.classList.add('m2-open');
+      ovlLoad(function () { end(); plugWin(show); }, end);
+      return;
+    }
     // the item's record no longer shows, so its selection goes with it (the pin and a process's lit lines)
     var had = !!sel || !!(lit && lit.proc);
     sel = null; member = -1; if (lit && lit.proc) lit = null;
@@ -4792,12 +4801,14 @@ page, so its styles keep the base they were made on).
   function infoHeading(id, title, body) { HEADS.push({ id: id, title: title, body: body }); }
   function infoHead(id) { return HEADS.filter(function (x) { return x.id === id && x.body; })[0] || null; }
   infoHeading('ovl', 'Overlays', function () { ovlBody(); });   // overlays: its code loaded the first time (ovlLoad)
-  function ovlLoad(then) {   // the overlay code, from the viewer's overlay/, in order (the panel last)
+  // at idle once the rest of the list is asked for, where the Overlays icon is, so its panel opens whole at its press
+  atIdle(function () { var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]'); if (b && b.offsetParent && !CLOSED) ovlLoad(function () {}); });
+  function ovlLoad(then, fail) {   // the overlay code, from the viewer's overlay/, in order (the panel last); fail: it did not load
     if (window.ViewerOverlay) { then(); return; }
     if (!ovlWait) ovlWait = ['colour', 'zip', 'table', 'match', 'overlay', 'panel'].reduce(function (q, n) {
       return q.then(function () { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = OVERLAY + n + '.js' + BUILD; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); });
-    }, Promise.resolve()).catch(function () { ovlWait = null; });
-    ovlWait.then(function () { if (window.ViewerOverlay) then(); });
+    }, Promise.resolve()).then(function () { if (window.ViewerOverlay && current) ovlUse(current); }, function () { ovlWait = null; });   // in: the datasets kept for the map shown, whichever way it came
+    ovlWait.then(function () { if (window.ViewerOverlay) then(); else if (fail) fail(); });
   }
   // the datasets ticked colour the map only while the Overlays panel is shown (plugShown 'ovl'); closing it draws the map
   // plain and keeps the ticks; whether it was shown is kept per page, so a reload opens it again (ovlKeep)
@@ -4805,7 +4816,7 @@ page, so its styles keep the base they were made on).
   function ovlShown() { return plugShown === 'ovl'; }
   function ovlOn() { return !!(window.ViewerOverlay && window.ViewerOverlay.on() && ovlShown()); }
   function ovlReopen() {   // once, at the first map shown: the panel shown again when it was shown before the reload
-    var again = false; try { again = !!localStorage.getItem(OVL_OPEN); } catch (e) {}
+    var again = false; try { again = !!localStorage.getItem(OVL_OPEN); } catch (e) {} if (again && !window.ViewerOverlay) return void ovlLoad(ovlReopen);   // the panel shown whole, once its code is in
     if (again && !ovlWas && !plugShown && !grid.classList.contains('m2-editing')) { ovlWas = true; infoOn = plugShown = 'ovl'; renderInfo(); }
   }
   function ovlKeep() {   // called by renderInfo: the shown state kept, the map drawn again when it changed with data ticked
@@ -4823,10 +4834,10 @@ page, so its styles keep the base they were made on).
     var go = function () { if (current !== m) return; var o = window.ViewerOverlay.keyOf(m.group, m.mapId || m.id, [m.id, m.stem]); window.ViewerOverlay.use(o).then(function (drawn) { if (drawn && current === m) { darkSwitched(); renderInfo(); } }); };
     if (window.ViewerOverlay) { go(); return; }
     var ks; try { ks = JSON.parse(localStorage.getItem('atlas-overlays:' + location.pathname) || '[]') || []; } catch (e) { ks = []; }
-    if (ks.length) ovlLoad(go);   // anything kept: a file's scope may cover this map whatever its folder
+    if (ks.length) ovlLoad(function () {});   // anything kept: a file's scope may cover this map whatever its folder (used once the code is in, ovlLoad)
   }
   function ovlBody() {
-    if (!window.ViewerOverlay) { ovlLoad(function () { ovlUse(current); renderInfo(); }); return; }
+    if (!window.ViewerOverlay) { ovlLoad(function () { renderInfo(); }); return; }   // the map's datasets used as the code came in (ovlLoad)
     var box = el('div', 'm2-ov');
     info.appendChild(box);
     window.ViewerOverlay.panel(box, { nodes: function () { return nodes; }, editing: function () { return grid.classList.contains('m2-editing'); },
@@ -7889,7 +7900,7 @@ page, so its styles keep the base they were made on).
     recKey: { get: function () { return recKey; } }, recId: { get: function () { return recId; } }, recIn: { get: function () { return recIn; } }, recOut: { get: function () { return recOut; } }, recWhen: { get: function () { return recWhen; } },   // a map's records under its ID (keyLearn)
     moved: { get: function () { return MOVED; } },   // the list loadMoved read ({old: new}), null until it is read: the editor's IDs are made free of both columns (own.js idsTaken)
     loadMoved: { get: function () { return loadMoved; } },   // the old IDs and the new ({old: new}), for the IDs kept in this browser and a folder's record (own.js movedMap)   // on unless map_ids: no: every map entering GitHub has a short ID (own.js toSiteMany, tabGo)
-    setPrivate: { get: function () { return setPrivate; } }, codeIn: { get: function () { return restNow; } },   // codeIn: the editor's drawing code in (main.js engines), the rest of the maps may come
+    setPrivate: { get: function () { return setPrivate; } }, codeIn: { get: function () { return restNow; } }, later: { get: function () { return atIdle; } },   // codeIn: the editor's drawing code in (main.js engines), the rest of the maps may come; later(f): f at idle with the rest (tier 2)
     liveOnSave: { get: function () { return liveOnSave; } },
     publicVersions: { get: function () { return publicVersions; } },   // the build's public versions of the owner's published maps, left out of the list
     closed: { get: function () { return closed; } },

@@ -28,7 +28,7 @@ import Places from '../../places.js';
     var dirP, dirNow;
     function __run1() {   // run at start, in order (__start)
     dirP = null; dirNow = null;
-    try { if (V.mapIds && V.loadMoved) V.loadMoved(); } catch (e) {}   // the site's old IDs, read ahead: the first ID made here is free of them (placesTaken)
+    try { if (V.mapIds && V.loadMoved) (V.later || function (f) { f(); })(V.loadMoved); } catch (e) {}   // the site's old IDs, read ahead at idle with the rest of the maps: the first ID made here is free of them (placesTaken; read at once if asked before)
     }
     function folder() {
       if (!V.folderName() || !window.indexedDB) return Promise.resolve(null);

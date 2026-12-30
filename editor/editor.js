@@ -14168,7 +14168,9 @@
     dirP = null;
     dirNow = null;
     try {
-      if (V.mapIds && V.loadMoved) V.loadMoved();
+      if (V.mapIds && V.loadMoved) (V.later || function(f) {
+        f();
+      })(V.loadMoved);
     } catch (e) {
     }
   }
