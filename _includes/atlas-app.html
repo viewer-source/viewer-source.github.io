@@ -4721,7 +4721,11 @@ page, so its styles keep the base they were made on).
     if (!show && b && b.classList.contains('m2-plug-on') && info.childNodes.length) { closeInfo(); return; }   // its panel shows: the press closes it, as its cross
     var h = infoHead(plugLast) || HEADS.filter(function (x) { return x.body; })[0];
     if (!h) return;
+    // the item's record no longer shows, so its selection goes with it (the pin and a process's lit lines)
+    var had = !!sel || !!(lit && lit.proc);
+    sel = null; member = -1; if (lit && lit.proc) lit = null;
     infoOn = plugShown = h.id; renderInfo();
+    if (had) { drawPin(); drawLit(); }
   }
   function infoHeading(id, title, body) { HEADS.push({ id: id, title: title, body: body }); }
   function infoHead(id) { return HEADS.filter(function (x) { return x.id === id && x.body; })[0] || null; }

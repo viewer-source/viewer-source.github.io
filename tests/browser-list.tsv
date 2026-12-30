@@ -298,6 +298,7 @@ repack-bottom.js	2	-	--data={data}
 repack-one.js	3	-	
 reversible-many.js	4	-	
 right-panel-switch.js	8	-	{base}
+plug-unselect.js	8	-	{base}
 rounded-bends-live.js	5	-	--data={data}
 routes.js	manual	-	its own job in Compare renderers
 rules-agree.js	6	-	--check
