@@ -12,9 +12,7 @@
 // files, the tables only from annotation/ and read in its worker, no request carries the map's text. No script error. Layer 2 on a second map
 // of each format (annotate-reaction.xml, written by make-cd-reaction.js, and .sbgn): COX2 by its reaction, leucine
 // nothing.
-//   node tests/annotate.js [base address] [--local] [--pieces]
-// --pieces: the sample tables served cut into pieces (tests/lib/sample-pieces.js), as the site serves the real ones:
-//   the large tables never fetched whole; the map's pieces fetched on entering edit mode, none at the press
+//   node tests/annotate.js [base address] [--local]
 // --local: the editor bundled from editor/src/ and the converter's files of this folder routed into the page
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 var settle = require('./lib/settle.js');
@@ -45,12 +43,6 @@ var CD = require('../renderers/converter/cd_make.js');
     if (!fs.existsSync(src)) return r.fulfill({ status: 404, body: '' });
     r.fulfill({ status: 200, contentType: 'application/gzip', body: zlib.gzipSync(fs.readFileSync(src)) });
   });
-  // --pieces: the sample tables cut into pieces and served so (tests/lib/sample-pieces.js), the editor's pieces path
-  var PS = process.argv.indexOf('--pieces') > 0 ? await require('./lib/sample-pieces.js').route(ctx, T) : null;
-  // --prefetch (with --pieces): the idle fetch of every piece switched on (annotate.js prefetchAll), checked to fetch
-  // them all, never a large table whole; without it, the switch off: only the map's pieces
-  var PF = PS && process.argv.indexOf('--prefetch') > 0;
-  if (PF) await ctx.addInitScript(function () { window.atlasNamesPrefetch = true; });
   // the tables' worker: this folder's, bundled now, with --local; the site's otherwise (its fetches routed as the page's)
   await ctx.route('**/annotation/worker.js*', function (r) {
     var w = local && require('./editor-now.js').annotationWorker(here);
@@ -80,18 +72,9 @@ var CD = require('../renderers/converter/cd_make.js');
   await page.goto(base, { waitUntil: 'load' });
   await OM.byFile(page, base, path.join(T, 'annotate-test.xml'));
   await edit();
-  // --pieces: the open map's pieces fetched once edit mode is entered (annotate.js warm), so Annotate reads from memory
-  var warm0 = 0;
-  if (PS) { var w0 = Date.now(); for (var w = 0; w < 40 && !PS.asked.some(function (f) { return /^pieces\//.test(f); }); w++) await page.waitForTimeout(100); var wt = Date.now() - w0; ok('--pieces: the map\'s pieces asked for within 1.5 s of edit mode', wt < 1500, wt + ' ms'); await settle(page, 1500); warm0 = PS.asked.length; }
-  else { await page.waitForTimeout(3000); ok('no pieces on the site: entering edit mode fetches none of the tables', !reqs.some(function (q) { return /\/annotation\/[^/]+\.tsv/.test(q.url); }), JSON.stringify(reqs.filter(function (q) { return /\/annotation\//.test(q.url); }).map(function (q) { return q.url; }))); }
+  await page.waitForTimeout(3000);
+  ok('entering edit mode fetches none of the tables (they come at the first Annotate or Find)', !reqs.some(function (q) { return /\/annotation\/[^/]+\.tsv/.test(q.url); }), JSON.stringify(reqs.filter(function (q) { return /\/annotation\//.test(q.url); }).map(function (q) { return q.url; })));
   var t0 = await now(), r = await menu(await empty('ca1'), 'Annotate'), t1 = await now();
-  if (PS && !PF) ok('--pieces: the map\'s pieces fetched on entering edit mode, none at Annotate\'s press', warm0 > 0 && PS.asked.slice(0, warm0).some(function (f) { return /^pieces\//.test(f); }) && !PS.asked.slice(warm0).some(function (f) { return /^pieces\//.test(f); }), JSON.stringify([PS.asked.slice(0, warm0), PS.asked.slice(warm0)]));
-  if (PF) {
-    var all = 0; require('fs').readdirSync(PS.dir + '/pieces').forEach(function (v) { all += require('fs').readdirSync(PS.dir + '/pieces/' + v).length; });
-    var pc = function () { return PS.asked.filter(function (f) { return /^pieces\//.test(f); }).length; };
-    for (var w2 = 0; w2 < 300 && pc() < all; w2++) await page.waitForTimeout(100);
-    ok('--prefetch: every piece fetched at idle, none twice', pc() === all && new Set(PS.asked).size === PS.asked.length, pc() + ' of ' + all);
-  }
   ok('CellDesigner: Annotate on the map\'s right-click', r === true, JSON.stringify(r));
   var ids = function (t, a) { try { return CD.idsOf(t, a).links.map(function (x) { return x.q.replace('bqbiol:', '') + ' ' + x.key; }); } catch (e) { return ['error ' + e.message]; } };
   var has = function (t, a, l) { var I = ids(t, a); return l.every(function (k) { return I.indexOf(k) >= 0; }); };
@@ -165,10 +148,9 @@ var CD = require('../renderers/converter/cd_make.js');
   ok('every request to the site itself', !other.length, JSON.stringify(other.map(function (q) { return q.url; }).slice(0, 8)));
   ok('no request carries the map\'s text', !reqs.some(function (q) { return /PTGS1|arachidonic/.test(q.url + q.body); }));
   ok('the tables read in a worker, off the page\'s thread', reqs.some(function (q) { return /\/annotation\/worker\.js/.test(q.url); }) && page.workers().some(function (w) { return /annotation\/worker\.js/.test(w.url()); }), JSON.stringify(page.workers().map(function (w) { return w.url(); })));
-  ok('the tables read from annotation/, whole or in pieces', reqs.some(function (q) { return /\/annotation\/tables\.json/.test(q.url); }) && reqs.some(function (q) { return /\/annotation\/(pieces\/\w+\/)?hgnc[-.]/.test(q.url); }));
+  ok('the tables read from annotation/', reqs.some(function (q) { return /\/annotation\/tables\.json/.test(q.url); }) && reqs.some(function (q) { return /\/annotation\/hgnc\.tsv\.gz/.test(q.url); }));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
-  if (PS) { ok('--pieces: the tables read in pieces, the large ones never whole', PS.asked.some(function (f) { return /^pieces\//.test(f); }) && !PS.asked.some(function (f) { return /^(hgnc|chebi|go-bp|rhea|chebi-groups|groups)\.tsv/.test(f); }), PS.asked.join(' ')); PS.done(); }
   console.log(bad ? bad + ' WRONG' : 'all ok');
   process.exit(bad ? 1 : 0);
 })().catch(function (e) { console.log('WRONG ' + (e && e.stack || e)); process.exit(1); });

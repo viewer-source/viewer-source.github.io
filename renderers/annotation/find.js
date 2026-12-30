@@ -76,15 +76,16 @@ function hgncOf(keys, H) {
 function members(kind, label, H) {
   var u = M.shown(label).split(' (for ')[0].trim().toUpperCase(), out = [], re = /^[A-Z]{1,2}\d?$/;
   if (!H || u.length < 2) return out;
-  var S = M.startingKeys(H, 'symbol', u.toLowerCase()).map(function (s) { return s.toUpperCase(); }).sort();
-  for (var i = 0; i < S.length; i++) {
-    if (S[i].indexOf(u) !== 0) continue;
+  if (!H.sorted) H.sorted = Object.keys(H.symbol).map(function (s) { return s.toUpperCase(); }).sort();
+  var S = H.sorted, lo = lower(S, u);
+  for (var i = lo; i < S.length && S[i].indexOf(u) === 0; i++) {
     var rest = S[i].slice(u.length);
     if (!re.test(rest) || /\d$/.test(u) && /^\d/.test(rest)) continue;
     (H.symbol[S[i].toLowerCase()] || []).forEach(function (r) { if ((kind !== 'protein' || r.uniprot.length) && out.indexOf(r) < 0) out.push(r); });
   }
   return out;
 }
+function lower(S, u) { var lo = 0, hi = S.length; while (lo < hi) { var mid = (lo + hi) >> 1; if (S[mid] < u) lo = mid + 1; else hi = mid; } return lo; }
 
 // ---- the reaction check (layer 2's evidence, said in words) ----
 // the map's items with what Annotate would write for them added, each process's sides by item
@@ -210,13 +211,17 @@ function cpxCands(item, ix, C) {
 }
 
 // ---- the typed search: the start of a name, symbol or synonym ----
+function sortedKeys(map, holder, name) {
+  var c = holder.__find || (holder.__find = {});
+  return c[name] || (c[name] = Object.keys(map).sort());
+}
 function starting(kind, text, ix) {
   var t = M.shown(text).toLowerCase(), hits = [], seen = {};
   if (!t) return [];
   function scan(holder, field, note, rank, mk) {
     if (!holder) return;
-    var S = M.startingKeys(holder, field, t);
-    for (var i = 0; i < S.length && hits.length < 400; i++) holder[field][S[i]].forEach(function (r) { hits.push({ r: r, k: S[i], exact: S[i] === t, note: note, rank: rank, mk: mk }); });
+    var S = sortedKeys(holder[field], holder, field), lo = lower(S, t);
+    for (var i = lo; i < S.length && S[i].indexOf(t) === 0 && hits.length < 400; i++) holder[field][S[i]].forEach(function (r) { hits.push({ r: r, k: S[i], exact: S[i] === t, note: note, rank: rank, mk: mk }); });
   }
   var H = ix.hgnc;
   if (kind === 'protein' || kind === 'gene') {

@@ -18,10 +18,9 @@ import TB from '../../renderers/annotation/tables.js';
 import L2 from '../../renderers/annotation/layer2.js';
 import FD from '../../renderers/annotation/find.js';
 import PR from '../../renderers/annotation/process.js';
-import PC from '../../renderers/annotation/pieces.js';
 import ON from '../../renderers/annotation/online.js';
 
-var got0, loading;   // the tables once read here (load's answer: the learned table kept as text, joined by each map's pairs); the read under way
+var ix, learnedText, loading;   // the index once built here (the learned table kept as text, joined by each map's pairs); the read under way
 var heads;   // each table's head (source, date, release) by index() name, from the worker or the index here: the notes line's sources
 function base() { return String((V && V.renderers) || '/renderers/').replace(/renderers\/?$/, 'annotation/'); }
 function gunzip(r) {
@@ -29,34 +28,14 @@ function gunzip(r) {
   return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
 }
 function headsOf(I) { var h = {}; Object.keys(I || {}).forEach(function (k) { if (I[k] && I[k].head) h[k] = { head: I[k].head }; }); return h; }
-// the tables from at: in pieces when the site has them and they are these tables' (pieces.json's version named in
-// tables.json; tools/annotation/split.js, renderers/annotation/pieces.js), each piece fetched when a run first reads it; else every table whole (tables.json names each file), the
-// index built once. Here when no worker runs, and in the worker (editor/worker/annotate.js) by the same code.
-// -> { ix, learned } whole, or { lazy, learned } in pieces; only: in pieces or nothing (null), never the whole tables
-function text(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }
-function load(at, step, only, failed) {
-  var opt = failed ? { cache: 'no-cache' } : undefined;   // failed: the version whose piece was not reached (runOn's fall back), read past the browser's copy
-  var json = function (f) { return fetch(at + f, opt).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); };
-  var P0 = json('pieces.json').then(null, function () { return null; });   // asked beside tables.json: one wait, not two
-  return json('tables.json').then(function (head) {
-    return P0.then(function (P) {
-      if (!P || !P.tables || !head.pieces || P.version !== head.pieces || P.layout !== PC.layout() || failed === P.version) return only ? null : loadWhole(at, step, head, opt);   // no pieces, not these tables', not cut by this code's PARTS, or the version whose piece was not reached
-      var get = function (f, pri, sized) { return fetch(at + f, pri ? Object.assign({ priority: pri }, opt) : opt).then(function (r) { if (sized) sized(+r.headers.get('content-length') || 30000); return (/\.gz$/.test(f) ? gunzip : text)(r); }).then(null, function (x) { var e = new Error(String(x && x.message || x)); e.tables = true; throw e; }); };   // tables: a piece not reached
-      var L = PC.lazy(P, get), lt = P.tables.learned;
-      L.step = step || null;
-      return (lt && lt.file ? get(lt.file) : Promise.resolve('')).then(function (learned) {
-        if (lt && lt.file) L.preload('learned', learned);
-        return { lazy: L, learned: learned, at: at, step: step, version: P.version };
-      });
-    });
-  });
-}
-function loadWhole(at, step, head, opt) {
-  return Promise.resolve().then(function () {
+// every table read (tables.json names each file) from at, the index built once: here when no worker runs, and in the
+// worker (editor/worker/annotate.js) by the same code
+function load(at, step) {
+  return fetch(at + 'tables.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (head) {
     var T = head.tables || {}, names = TB.NAMES.filter(function (n) { return T[n] && T[n].file; });
     var done = 0;
     if (step) step(0, names.length);
-    return Promise.all(names.map(function (n) { return fetch(at + T[n].file, opt).then(gunzip).then(function (t) { if (step) step(++done, names.length); return t; }); })).then(function (texts) {
+    return Promise.all(names.map(function (n) { return fetch(at + T[n].file).then(gunzip).then(function (t) { if (step) step(++done, names.length); return t; }); })).then(function (texts) {
       var by = {};
       names.forEach(function (n, j) { by[n] = texts[j]; });
       var learned = by.learned || '';
@@ -65,28 +44,10 @@ function loadWhole(at, step, head, opt) {
     });
   });
 }
-// a run on what load() gave: in pieces, made again until it read nothing missing (pieces.js until)
-// A piece not reached (a tab left open across a tables release removes the old version's pieces; a piece lost): tables.json
-// and pieces.json read again past the browser's copy, once, and the run made on what they name: the new version's
-// pieces, else the whole tables. T is changed in place (the worker and the page keep it). warm never falls back: it reads
-// pieces only, and the next press does it.
-function runOn(T, op, a, bg) {   // bg: the warm-up's run, its pieces behind a press's (pieces.js more)
-  if (!T.lazy) return Promise.resolve().then(function () { return run(op, T.ix, T.learned, a); });
-  return T.lazy.until(function (I) { return run(op, I, T.learned, a); }, bg).then(null, function (x) {
-    if (!x || !x.tables || T.fell || bg) throw x;
-    T.fell = true;
-    return load(T.at, T.step, false, T.version).then(function (r) {
-      delete T.lazy; delete T.ix;
-      Object.keys(r).forEach(function (k) { T[k] = r[k]; });
-      return runOn(T, op, a);
-    }, function (y) { var e = new Error(String(y && y.message || y)); e.tables = true; throw e; });
-  });
-}
-function headsFor(T) { return T.lazy ? T.lazy.heads() : headsOf(T.ix); }
 function tables() {
-  if (got0) return Promise.resolve(got0);
+  if (ix) return Promise.resolve(ix);
   if (loading) return loading;
-  loading = load(base(), progress).then(function (r) { got0 = r; heads = headsFor(r); return r; });
+  loading = load(base(), progress).then(function (r) { ix = r.ix; learnedText = r.learned; heads = headsOf(ix); return ix; });
   loading.catch(function () { loading = undefined; });   // tried again at the next Annotate
   return loading;
 }
@@ -121,7 +82,7 @@ function busy(p, op) {
   return p;
 }
 function offAsk(op, args) { return busy(offAsk1(op, args), op); }
-function offAsk1(op, args, quiet) {   // quiet: no run here when no worker runs (warm)
+function offAsk1(op, args) {
   if (!offNo && !offW && typeof Worker !== 'undefined' && V && V.renderers) {
     offCalls = {}; offSeq = 0;
     try {
@@ -137,14 +98,14 @@ function offAsk1(op, args, quiet) {   // quiet: no run here when no worker runs 
       offW.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); offDown(); };
     } catch (e) { offNo = true; offW = null; }
   }
-  var here = function () { return tables().then(function (T) { return runOn(T, op, args); }); };
-  if (!offW) return quiet ? Promise.resolve(null) : here();
+  var here = function () { return tables().then(function (I) { return run(op, I, learnedText, args); }); };
+  if (!offW) return here();
   return new Promise(function (res, rej) {
     var id = ++offSeq;
     offCalls[id] = [res, rej];
     offW.postMessage({ id: id, op: op, at: new URL(base(), location.href).href, args: args });
   }).then(null, function (m) {
-    if (m && m.tables || quiet) throw new Error(m && m.err || 'worker failed');   // the tables not reached from the worker: not reached from here either
+    if (m && m.tables) throw new Error(m.err);   // the tables not reached from the worker: not reached from here either
     return here();   // the worker failed: this run made here
   });
 }
@@ -152,39 +113,12 @@ function offAsk1(op, args, quiet) {   // quiet: no run here when no worker runs 
 // map traces which release of each source annotated it: 'uniprot:P23219 hgnc:9604 (<run date>; HGNC <its release date>)'
 function noteOf(all, day, kind, tier, I) { var src = TB.sourcesOf(all, kind, tier, I); return all.join(' ') + ' (' + day + (src ? '; ' + src : '') + ')'; }
 function today() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
-// the learned table joined by the open map's own pairs (each item's label and its identity, layer2.js identity), as
-// tables.js learnedIndex(text, pairs) gives it, but a label's pairs found only when an engine first looks that label up
-// (by[kind][label], the one way they read it): a Find needs a few labels, and the identities of the map's every item
-// would read a piece for each (book viewer/smart-opening-3, piece 10); skip: the item a Find is on
-function label1(l) { return String(l || '').replace(/\s+/g, ' ').trim(); }
-function mapLearned(text, items, skip, I) {
-  var B = TB.index({ learned: text || '' }).learned, kinds = {};
-  var byKind = function (kind) {
-    var base = B.by[kind] || {};
-    return new Proxy({}, { get: function (o, k) {
-      if (typeof k !== 'string') return undefined;
-      if (Object.prototype.hasOwnProperty.call(o, k)) return o[k];
-      var list = (base[k] || []).map(function (r) { return { label: r.label, keys: r.keys.slice(), maps: r.maps.slice() }; });
-      items.forEach(function (it) {
-        if (it === skip || it.kind !== kind || !it.label || label1(it.label).toLowerCase() !== k) return;
-        var id = L2.identity(it.kind, it.keys, I);
-        if (!id || !id.length) return;
-        var keys = id.slice().sort();
-        if (!list.some(function (x) { return x.keys.join(' ') === keys.join(' '); })) list.push({ label: label1(it.label), keys: keys, maps: [] });
-      });
-      o[k] = list.length ? list : undefined;
-      return o[k];
-    } });
-  };
-  var by = new Proxy({}, { get: function (o, kind) { return typeof kind !== 'string' ? undefined : kinds[kind] || (kinds[kind] = byKind(kind)); } });
-  return { head: B.head, by: by, rows: B.rows };
-}
 // what one run writes: both layers (layer2.js planAll), the open map's own pairs added to the learned names (learned:
 // the learned table's text)
 function plan(items, procs, I, learned) {
-  var day = today();
-  var J = Object.create(I);   // the tables with the learned table joined by this map's pairs; read through, never copied (in pieces, a copy would read every table)
-  J.learned = mapLearned(learned, items, null, I);
+  var day = today(), pairs = [];
+  items.forEach(function (it) { var k = it.label && L2.identity(it.kind, it.keys, I); if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: '' }); });
+  var J = Object.assign({}, I, { learned: TB.index({ learned: learned != null ? learned : learnedText || '' }, pairs).learned });
   var W = L2.planAll(items, procs || [], J), out = [];
   items.forEach(function (it) {
     var r = W[it.id];
@@ -211,8 +145,9 @@ function runAnnotate(I, learned, a) { var list = plan(a.items, a.procs, I, learn
 function runFind(I, learned, a) {
   var items = a.items, item = items.filter(function (it) { return (it.nodes || [it.id]).indexOf(a.id) >= 0; })[0];
   if (!item) return null;
-  var J = Object.create(I);
-  J.learned = mapLearned(learned, items, item, I);
+  var pairs = [];
+  items.forEach(function (it) { if (it === item) return; var k = it.label && L2.identity(it.kind, it.keys, I); if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: '' }); });
+  var J = Object.assign({}, I, { learned: TB.index({ learned: learned || '' }, pairs).learned });
   var res = FD.find(item, a.text, J, { items: items, procs: a.procs });
   var same = [], name = function (l) { return l.replace(/\s+/g, ' ').trim().toLowerCase(); };   // the format's other boxes of the same name and kind with no identifiers (fmt.ids.twins: SBGN-ML)
   if (a.twins && item.label) items.forEach(function (it) { if (it !== item && it.kind === item.kind && !(it.keys || []).length && it.label && name(it.label) === name(item.label)) same.push(it.id); });
@@ -291,7 +226,7 @@ function findOnline(kind, text, keys) {   // keys: the element's own, its answer
   return got.then(function (answers) {
     if (!answers.some(function (a) { return a.status; })) return off(typeof navigator !== 'undefined' && navigator.onLine === false);
     return offAsk('online', { kind: kind, answers: answers, keys: keys || [] }).then(function (r) { return r || off(false); },
-      function () { var o = off(false); o.tables = true; return o; });   // the service answered, the name tables (a piece) did not: said as that, not as the network
+      function () { var o = off(false); o.tables = true; return o; });   // the service answered, the name tables did not: said as that, not as the network
   }).then(null, function () { return off(false); });
 }
 // Find on a process (pid: its id as fmt.ids.procs gives it; have: the keys it holds): process.js find, the whole map's
@@ -309,35 +244,9 @@ function tablesDates() {
     .then(function (head) { return TB.datesLine(head, today()); }, function () { datesText = undefined; return ''; });   // '': not reached, asked again next time
   return datesText;
 }
-// Edit mode entered (core.js): the open map's pieces fetched beside the page, at idle, so Annotate's and Find's first
-// press read from memory (book viewer/smart-opening-3, piece 12): the worker makes an Annotate run on the whole map and
-// keeps only the pieces it read (a Find's reaction check reads the same: find.js context), at most about 600 KB a map
-// (warmCap, the owner's choice, book viewer/smart-opening-9, improvement 7: the rest at the press; the mast
-// cell's warm-up was 2.3 MB). Never the whole tables (a
-// site without pieces: nothing fetched), never for a lean connection (Save-Data or 2G: the page's V.lean), never on the page's thread (no worker: nothing), once
-// a map (key), nothing said
-var warmed;
-function warmCap() { return 600 * 1024; }
-function warm(fmt, key) {
-  if (V.lean || offNo || !fmt || !fmt.ids || !fmt.ids.items || typeof Worker === 'undefined') return;
-  warmed = warmed || {};
-  if (warmed[key]) return;
-  warmed[key] = 1;
-  var items, procs;
-  try { items = fmt.ids.items(null); procs = fmt.ids.procs ? fmt.ids.procs() : []; } catch (e) { return; }
-  if (!items.length) return;
-  offAsk1('warm', { items: items, all: items, procs: procs, ids: null, cap: warmCap() }, true).then(function () {
-    if (prefetchAll()) return offAsk1('prefetch', { gap: 200 }, true);
-  }).then(null, function () {});
-}
-// the switch for the idle fetch of every piece, after the open map's (owner, top session: tables fetched beforehand
-// while the network is not used; not decided, so off): true fetches the rest of the pieces in the worker, one at a
-// time 200 ms apart, never the whole tables, never with Save-Data on (warm's own conditions); about 11 MB once a
-// version, the browser's cache and the offline copy keeping them as any file the page reads
-function prefetchAll() { return typeof window !== 'undefined' && window.atlasNamesPrefetch === true; }   // the setting: false here (a test sets the page's atlasNamesPrefetch)
 // the menu's item for a map whose format writes identifiers (not GraphML)
 function annotateItem(fmt, ids, warn) {
   return fmt && fmt.ids && fmt.ids.items ? ['Annotate', function () { annotate(fmt, ids, warn); }] : null;
 }
 function onlineDb(kind) { return ON.db(kind); }   // Search online's database for a kind (create.js names it beside the button)
-export { onlineDb, warm, annotate, annotateItem, plan, planProcs, findFor, findWrite, findOnline, findProc, tablesDates, load, run, runOn, headsOf, headsFor };
+export { onlineDb, annotate, annotateItem, plan, planProcs, findFor, findWrite, findOnline, findProc, tablesDates, load, run, headsOf };

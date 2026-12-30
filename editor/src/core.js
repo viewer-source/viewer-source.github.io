@@ -7,7 +7,7 @@ import { beyond, glyphArcs, glyphPort, joinAt, joinGuides, joinSolve, nodeCentre
 import { sbpy } from './engines.js';
 import { noteSays, cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
 import { help, helpBox } from './help.js';
-import { annotateItem, warm as annWarm } from './annotate.js';
+import { annotateItem } from './annotate.js';
 import { merge3 } from './merge.js';
 import { findHidden, hiddenWords } from './hidden.js';
 import { ask } from './say.js';
@@ -1858,7 +1858,6 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       }
       V.current = map; on = true; goodNow(); editLock(site && site.id);
       if (shared.F.opened) shared.F.opened();   // what the format does once its map is open (CellDesigner: the canvas's white taken off)
-      warmSoon((site && site.id) || n);   // Annotate's pieces for this map fetched beside the page (annotate.js warm)
       V.nodes = null; V.sel = null; V.renderInfo(); V.drawPin();
       document.getElementById('m2-title').textContent = n;
       V.grid.classList.add('m2-editing'); between(false);
@@ -2701,13 +2700,6 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     box.querySelector('#m2-ed-undo').addEventListener('click', function () { if (on && !listGo(true)) back(undo, shared.redo); });   // as the keys: the list's or the map's by the last press, a newer setting first
     box.querySelector('#m2-ed-redo').addEventListener('click', function () { if (on && !listGo(false)) back(shared.redo, undo); });
     box.querySelector('#m2-ed-stop').addEventListener('click', function () { V.win = 'list'; V.railMark(); if (V.chosen) V.put(V.chosen); else stop(); });
-    }
-    // at idle once the map is open in edit mode, its format's part ready (the palette comes in after the map: tried
-    // again a little later), still editing
-    function warmSoon(key) {
-      var tries = 0, idle = window.requestIdleCallback || function (f) { setTimeout(f, 300); };
-      var go = function () { if (!on) return; var f = propFmt(); if (f) annWarm(f, key); else if (++tries < 8) setTimeout(function () { idle(go, { timeout: 500 }); }, 250); };
-      setTimeout(function () { idle(go, { timeout: 500 }); }, 100);
     }
     function resume() {   // back to a file from the computer with moves not saved
       V.current = map; on = true; V.grid.classList.add('m2-editing'); between(false); buttons(); histBack(); editLock(site && site.id);

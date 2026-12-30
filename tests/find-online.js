@@ -43,10 +43,8 @@ var EXTRA = { 'hgnc.tsv': 'hgnc-extra.tsv', 'chebi.tsv': 'chebi-extra.tsv', 'che
     if (f === 'tables.json') {
       var j = JSON.parse(fs.readFileSync(path.join(T, 'tables', f), 'utf8'));
       Object.keys(j.tables).forEach(function (n) { j.tables[n].file = j.tables[n].file.replace(/\.tsv$/, '.tsv.gz'); });
-      delete j.pieces;   // the tables whole
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(j) });
     }
-    if (f === 'pieces.json') return r.fulfill({ status: 404, body: '' });
     var n = f.replace(/\.gz$/, ''), src = path.join(T, 'tables', n);
     if (!fs.existsSync(src)) return r.fulfill({ status: 404, body: '' });
     var txt = fs.readFileSync(src, 'utf8');

@@ -33,8 +33,6 @@ var CD = require('../renderers/converter/cd_make.js');
     r.fulfill({ status: 200, contentType: 'application/gzip', body: zlib.gzipSync(fs.readFileSync(src)) });
   });
   // the tables' worker: this folder's, bundled now, with --local; the site's otherwise (its fetches routed as the page's)
-  // --pieces: the sample tables cut into pieces and served so (tests/lib/sample-pieces.js), the editor's pieces path
-  var PS = process.argv.indexOf('--pieces') > 0 ? await require('./lib/sample-pieces.js').route(ctx, T) : null;
   await ctx.route('**/annotation/worker.js*', function (r) {
     var w = local && require('./editor-now.js').annotationWorker(here);
     if (!w) return r.continue();

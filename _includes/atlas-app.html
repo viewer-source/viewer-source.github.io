@@ -1925,7 +1925,7 @@ page, so its styles keep the base they were made on).
   // (opened by its address) or the folder is (showHidden): they are fetched at their click.
   var NEAR = 6, nearP = null, restGo = false, restCap = 0, editorComing = false;
   // a person who asked for less data (the browser's Save-Data) or on a 2G connection: nothing fetched ahead of a press
-  // (the maps ahead, the editor's code, the idle tier, the offline copy, the edit mode's name-table pieces: V.lean);
+  // (the maps ahead, the editor's code, the idle tier, the offline copy: V.lean);
   // what is opened or pressed comes as before
   function lean() { var c = navigator.connection; return !!(c && (c.saveData || /2g/.test(c.effectiveType || ''))); }
   function prefetch() {   // the maps ahead, nearest first (none for a lean connection: the rest of the steps go on)
