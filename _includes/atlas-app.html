@@ -1906,7 +1906,7 @@ page, so its styles keep the base they were made on).
       var g = queue.shift();
       busy++;
       g.run();
-      g.p.then(function () { busy--; pump(); });
+      g.p.then(function () { busy--; offBusy(); pump(); });
     }
   }
   function textOf(m) {  // the map whose text shows under m: its own, or the first map of its topic that has one
@@ -4832,7 +4832,7 @@ page, so its styles keep the base they were made on).
   function ovlLoad(then, fail, now) {   // the overlay code, from the viewer's overlay/, in order (the panel last); fail: it did not load
     if (window.ViewerOverlay) { then(); return; }
     if (!ovlWait) ovlWait = Promise.all(['colour', 'zip', 'table', 'match', 'overlay', 'panel'].map(function (n) {
-      return new Promise(function (res, rej) { var s = document.createElement('script'); s.async = false; if (!now) s.fetchPriority = 'low'; s.src = OVERLAY + n + '.js' + BUILD; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+      return new Promise(function (res, rej) { var s = document.createElement('script'); s.async = false; if (!now) s.fetchPriority = 'low'; s.src = OVERLAY + n + '.js' + BUILD; s.onload = function () { offBusy(); res(); }; s.onerror = rej; document.head.appendChild(s); });
     })).then(function () { if (window.ViewerOverlay && current) ovlUse(current); }, function () { ovlWait = null; });   // in: the datasets kept for the map shown, whichever way it came
     ovlWait.then(function () { if (window.ViewerOverlay) then(); else if (fail) fail(); });
   }
@@ -6846,10 +6846,13 @@ page, so its styles keep the base they were made on).
   // (offQuiet), every format's drawing code, its group's files when they total OFF_MAX or less and the whole list's
   // (each map's size from the index), one file at a time; never on Save-Data or 2g, never on a closed page.
   var offKept = null, offName = null, offAsked = {}, offQueue = [], offTimer = 0, OFF_MAX = 10 * 1048576, OFF_QUIET = 60000, offLast = 0, offCalm = false, offLater = [];
-  // the quiet minute: no file of the page's for OFF_QUIET ms, its queue empty and the rest of the list asked for. A
-  // driven browser waits none (the offline tests), unless atlas-off-quiet names the wait (the measurements)
+  // the quiet minute: OFF_QUIET ms since the page's own loading last moved (offBusy: a file of its queue done, the
+  // editor's or Overlays' code in), its queue empty and the rest of the list asked for. Judged by the page's own loading,
+  // never by watching every request, so a repeated check (the list's every 30 s) never holds it back for ever; a loader
+  // that forgets offBusy only lets the copy start sooner, one low file at a time behind the queue (offPump). A driven
+  // browser waits none (the offline tests), unless atlas-off-quiet names the wait (the measurements, tests/offline-quiet.js)
+  function offBusy() { offLast = performance.now(); }
   try { var q0 = localStorage.getItem('atlas-off-quiet'); OFF_QUIET = q0 != null ? +q0 || 0 : navigator.webdriver ? 0 : OFF_QUIET; } catch (e) {}
-  try { new PerformanceObserver(function (l) { if (!offCalm && l.getEntries().some(function (e) { return !/index\.json$/.test(pathOf(e.name)); })) offLast = performance.now(); }).observe({ type: 'resource', buffered: true }); } catch (e) {}   // the list's check every 30 s (check) is no loading of the page's
   function offQuiet(f) {   // f once the quiet minute has passed
     if (offCalm) return void f();
     offLater.push(f);
@@ -8020,7 +8023,7 @@ page, so its styles keep the base they were made on).
       var s = document.createElement('script');
       if (!now) s.fetchPriority = 'low';   // behind the next maps' pictures
       s.src = EDITOR + 'editor.js' + BUILD;
-      s.onload = function () { offCode(); grid.classList.remove('m2-edit-wait'); editor = window.m2Editor(V); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
+      s.onload = function () { offBusy(); offCode(); grid.classList.remove('m2-edit-wait'); editor = window.m2Editor(V); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
       s.onerror = function () { restNow(); editDone(); editorWait.length = 0; grid.classList.remove('m2-edit-wait'); editorAsked = false; ownIn = true; if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };
       document.head.appendChild(s);
     }, 0);
