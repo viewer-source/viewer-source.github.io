@@ -1648,7 +1648,14 @@ page, so its styles keep the base they were made on).
   // ---------- loading ----------
   // Every file goes through one queue, three at a time: what the reader opens goes to the front, the rest of the
   // maps load quietly behind it, nearest in the list first. A picture is decoded before it is shown.
-  var got = {}, queue = [], busy = 0;
+  var got = {}, queue = [], busy = 0, held = 0;
+  // a rail icon pressed before its code is in (Edit, Overlays): pressed at once, from 1 s the pulse (m2-ri-slow), and no
+  // other file started until its code is in (pump); the returned end() lets go, once
+  function pressHold(b) {
+    var t = setTimeout(function () { b.classList.add('m2-ri-slow'); }, 1000), done = false;
+    b.classList.add('m2-open'); held++;
+    return function () { if (done) return; done = true; clearTimeout(t); b.classList.remove('m2-ri-slow', 'm2-open'); held--; pump(); };
+  }
   // Dark map window (the Dark theme): on screen only, every download and file stays as it is. A pass marks each part of a
   // drawing by what it becomes on the dark ground, and one set of rules colours the marks: black and dark grey lines and
   // heads light (i), white fills and white halos in the ground's colour (g), every other colour kept; auxiliary units
@@ -1891,8 +1898,8 @@ page, so its styles keep the base they were made on).
     pump();
     return g.p;
   }
-  function pump() {   // held while Edit or Overlays pressed early waits for its code (editEarly, plugWin): the link is the code's
-    while (busy < 3 && queue.length && !earlyB && !ovlPress) {
+  function pump() {   // held while Edit or Overlays pressed early waits for its code (pressHold): the link is the code's
+    while (busy < 3 && queue.length && !held) {
       var g = queue.shift();
       busy++;
       g.run();
@@ -4809,8 +4816,7 @@ page, so its styles keep the base they were made on).
     if (!h) return;   // no plugin
     if (h.id === 'ovl' && !window.ViewerOverlay) {   // pressed before its code is in: the pressed look, from 1 s the pulse, the panel shown whole once it is
       if (!b || b.classList.contains('m2-open')) return;
-      var t = setTimeout(function () { b.classList.add('m2-ri-slow'); }, 1000), end = function () { clearTimeout(t); b.classList.remove('m2-ri-slow', 'm2-open'); ovlPress = false; pump(); };
-      b.classList.add('m2-open'); ovlPress = true;
+      var end = pressHold(b);
       ovlLoad(function () { end(); plugWin(show); }, end, true);
       return;
     }
@@ -4826,7 +4832,6 @@ page, so its styles keep the base they were made on).
   // at idle once the rest of the list is asked for, where the Overlays icon is, so its panel opens whole at its press
   atIdle(function () { var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]'); if (b && b.offsetParent && !CLOSED && !lean()) ovlLoad(function () {}); });
   // fetched side by side, run in order (async false); now: pressed, at the link's front (else low, behind the maps' pictures)
-  var ovlPress = false;
   function ovlLoad(then, fail, now) {   // the overlay code, from the viewer's overlay/, in order (the panel last); fail: it did not load
     if (window.ViewerOverlay) { then(); return; }
     if (!ovlWait) ovlWait = Promise.all(['colour', 'zip', 'table', 'match', 'overlay', 'panel'].map(function (n) {
@@ -7982,11 +7987,10 @@ page, so its styles keep the base they were made on).
   // While it waits, no other map's file starts (pump), and the editor's start runs its drawing code at once (V.pressed);
   // the window opens once the editor says the shown map can be edited (ready: its scripts in), so it never opens half-built.
   // Pressed with the editor's code in but not yet its drawing code, the same wait.
-  var earlyB = null, earlyT = 0, editReplay = false;
+  var earlyB = null, earlyEnd = null, editReplay = false;
   function editEarly(b) {
     if (earlyB) return true;   // already waiting
-    earlyB = b; b.classList.add('m2-open');
-    earlyT = setTimeout(function () { b.classList.add('m2-ri-slow'); }, 1000);
+    earlyB = b; earlyEnd = pressHold(b);
     var wait = function () {
       var go = function () { if (earlyB !== b) return; editDone(); editReplay = true; try { b.click(); } finally { editReplay = false; } };   // replayed once, ready or not (a failure is said by editing)
       Promise.resolve(editor.ready && editor.ready()).then(go, go);
@@ -8003,7 +8007,7 @@ page, so its styles keep the base they were made on).
       var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = RENDERERS + f + '.js' + BUILD; document.head.appendChild(l);
     });
   }
-  function editDone() { if (!earlyB) return; clearTimeout(earlyT); earlyB.classList.remove('m2-ri-slow', 'm2-open'); earlyB = null; pump(); }
+  function editDone() { if (!earlyB) return; var e = earlyEnd; earlyB = earlyEnd = null; e(); }
   function editorIn() {   // the first map is in (or there is none): the editor's code may come, beside the nearest maps
     if (editorAfter === 'in') return;
     var w8 = editorAfter === 'wait'; editorAfter = 'in';
