@@ -7,7 +7,7 @@ import { sbJs } from './engines.js';
 import { CD_DEF_KEY, CD_GATE, PF_CD, cdClick, cdDeleteItem, cdFill, cdGateMarks, cdGhost, cdInfo, cdItems, cdKind, cdMake, cdNameDown, cdOverMarks, cdPal } from './cdcreate.js';
 import { origAll, origKeep, origGh, origPut } from './own.js';
 import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table
-import { annotateItem, findFor, findWrite, findProc, tablesDates } from './annotate.js';
+import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, tablesDates } from './annotate.js';
 
     // ---------- making new things: the palette (editor/src/create.js) ----------
     // The full editor: entities taken from a palette in the Edit window, as in yEd and Newt. A click on
@@ -3409,6 +3409,10 @@ import { annotateItem, findFor, findWrite, findProc, tablesDates } from './annot
     // list in a light grey frame, a row's click writes it; a family's members are tick boxes, Write ticked writes them;
     // nothing: the start of the text searched. Each write one undo step; the tick also the n other (the format's twins: the
     // same name and kind with no identifiers) ticked by default. findState: { at, res, same } of the list shown
+    // Not in the site's tables (nothing, or only names starting with the text): Search online, the kind's database named
+    // beside it (online.js; book viewer/annotating-processes-8 and 9), on every site; one press sends the name alone, up
+    // to five answers listed as Find's own (proteins ticked, chemicals clicked), the pick's notes line naming the database,
+    // its release and the day; no connection or not reached: the button says so. findState also { kind, name, onSay }
     var findState, findSeq;   // set with prefs in its __run
     function findOn() { return !!findState; }
     function findClose() { findState = null; var r = prefs.querySelector('.m2-ed-pfrow'); r.hidden = true; prefs.querySelector('.m2-ed-pfl').innerHTML = ''; }
@@ -3431,14 +3435,32 @@ import { annotateItem, findFor, findWrite, findProc, tablesDates } from './annot
           findSay(at, F.res.head);
           return;
         }
-        findState = { at: at, res: F.res, same: F.same || [] };
+        findState = { at: at, res: F.res, same: F.same || [], kind: R.kind, name: text || (F.item && F.item.label) || '', label: (F.item && F.item.label) || '', keys: (F.item && F.item.keys) || [] };
+        findDraw();
+      });
+    }
+    function findOff(res) { return !res.online && (res.mode === 'none' || res.typed); }   // the site's tables gave no candidate
+    function findOnlineRun() {
+      var S = findState, R = annNow(), b = prefs.querySelector('.m2-ed-pfong');
+      if (!S || !S.res || !findOff(S.res) || !R || R.at !== S.at) return;
+      var seq = ++findSeq, name = prefs.querySelector('.m2-ed-pin').value.trim() || S.label;   // the box as it is at the press (corrected since Find), else the label
+      if (!name) return;
+      if (b) { b.disabled = true; b.textContent = 'Searching online'; }
+      findOnline(S.kind, name, S.keys).then(function (res) {
+        var R2 = annNow();
+        if (seq !== findSeq || !R2 || R2.at !== S.at || findState !== S) return;   // another item or another Find since
+        if (!res || res.mode === 'off') { S.onSay = res && res.offline ? 'Search online: no connection' : res && res.tables ? 'Search online: name tables not reached' : 'Search online: not reached'; findDraw(); return; }
+        findState = { at: S.at, res: res, same: S.same, kind: S.kind, name: name, label: S.label, keys: S.keys };
         findDraw();
       });
     }
     function findDraw() {
       var S = findState, res = S.res, L = prefs.querySelector('.m2-ed-pfl'), fam = res.mode === 'family', esc = escHtml, ea = escAttr;
       L.className = 'm2-ed-pfl';
-      var h = '<div class="m2-ui-note m2-ed-pfh">' + esc(res.head) + '</div>';
+      var off = findOff(res), db = off && onlineDb(S.kind);
+      var h = '<div class="m2-ui-note m2-ed-pfh">' + esc(off ? (res.typed ? res.head.replace(/^No match/, "Not in the site's tables") : "Not in the site's tables") : res.head) + '</div>';
+      if (off && !res.rows.length && S.name) h += '<div class="m2-ui-note m2-ed-pfw">Names starting with "' + esc(S.name) + '": none</div>';
+      if (res.online && res.said) h += '<div class="m2-ui-note m2-ed-pfw">' + esc(res.said) + '</div>';
       h += res.rows.map(function (r, i) {
         var link = '<a class="m2-ed-pfa" href="' + ea(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.db + ' ' + r.val) + '</a>';
         var body = '<span class="m2-ed-pfn">' + esc(r.name) + '</span>' + link + '<span class="m2-ui-note m2-ed-pfw">' + esc(r.note + (r.current ? ' · current' : '')) + '</span>';
@@ -3447,6 +3469,7 @@ import { annotateItem, findFor, findWrite, findProc, tablesDates } from './annot
       }).join('');
       var R = annNow(), lab = R ? findName(R.id) : '';
       if (S.same.length && res.rows.length) h += '<label class="m2-ed-pfalso"><input type="checkbox" checked class="m2-ed-pfboth"><span class="m2-ui-note">also the ' + S.same.length + ' other ' + esc(lab) + '</span></label>';
+      if (db) h += '<div class="m2-ed-pfon"><button type="button" class="m2-ui-text m2-ed-pfong" title="Send this name to ' + ea(db) + '">' + esc(S.onSay || 'Search online') + '</button><span class="m2-ui-note">' + esc(db) + '</span></div>';
       h += '<div class="m2-ed-pffoot">' + (fam && res.rows.length ? '<button type="button" class="m2-ui-text m2-ed-pfgo">Write ticked</button>' : '') + '<button type="button" class="m2-ui-text m2-ed-pfx">Close</button></div>';
       L.innerHTML = h;
       prefs.querySelector('.m2-ed-pfrow').hidden = false;
@@ -3457,6 +3480,7 @@ import { annotateItem, findFor, findWrite, findProc, tablesDates } from './annot
       if (!S || !S.res) return;
       if (t.closest('.m2-ed-pfa')) return;   // the identifier's page, opened by the link alone
       if (t.closest('.m2-ed-pfx')) { findClose(); return; }
+      if (t.closest('.m2-ed-pfong')) { findOnlineRun(); return; }
       var R = annNow(), pf = propFmt();
       if (!R || R.at !== S.at || !pf || !pf.ids) { findClose(); return; }
       var both = prefs.querySelector('.m2-ed-pfboth'), others = both && both.checked ? S.same : [], rows;
@@ -3470,7 +3494,7 @@ import { annotateItem, findFor, findWrite, findProc, tablesDates } from './annot
         if (r.current && !others.length) { findClose(); return; }   // the entry it holds: nothing to write
         rows = [r];
       }
-      var done = findWrite(pf, R.id, R.kind, R.items, { rows: rows }, others);
+      var done = findWrite(pf, R.id, R.kind, R.items, { rows: rows, online: S.res.online || null }, others);
       findClose();
       prefs.querySelector('.m2-ed-pin').value = '';
       if (done) { prefsOpen = true; prefsKey = null; refsShow(); }

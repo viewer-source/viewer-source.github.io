@@ -13,6 +13,7 @@ ahead-worker.js	9	-
 ann-name.js	10	-	
 annotate-busy.js	6	-	{base}
 annotate-find.js	6	-	{base}
+find-online.js	6	-	{base}
 annotate-process.js	7	-	
 annotate.js	6	-	{base}
 antenna-binding.js	1	-	--data={data}

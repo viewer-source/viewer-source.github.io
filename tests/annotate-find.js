@@ -5,8 +5,8 @@
 // CellDesigner, find-test.xml (no reaction): AA gives 2 matches, arachidonic acid first, a click writes CHEBI:15843
 // with no notes mark; COX2 2 matches, PTGS2 picked writes P35354 and the gene under isEncodedBy; cPLA2 one sure answer
 // (curated on the eicosanoid map) written at once with Written · curated and Annotate's notes line; Sar1 a Family of
-// tick boxes, two ticked written under hasVersion, one ticked as that protein; PKA No match · starting with PKA, then
-// PRKAC typed: No match · starting with PRKAC, PRKACA, B and G ticks. find-reaction.xml: AA made by PLA2G4A and used
+// tick boxes, two ticked written under hasVersion, one ticked as that protein; PKA Not in the site's tables · starting with PKA, then
+// PRKAC typed: Not in the site's tables · starting with PRKAC, PRKACA, B and G ticks. find-reaction.xml: AA made by PLA2G4A and used
 // by PTGS1 written at once (Written · reaction); COX2 held as MT-CO2: the list marks MT-CO2 current, PTGS2 first with
 // its reaction (uses arachidonic acid), picked replaces P00403 by P35354. SBGN-ML, find-test.sbgn: the first AA of
 // three, also the 2 other AA ticked, all three written in one step; Sar1 two ticked under hasVersion. Each write one
@@ -138,10 +138,10 @@ var CD = require('../renderers/converter/cd_make.js');
 
   await pick('sa5'); await find('');
   L = await list();
-  ok('PKA: "No match · starting with PKA" (aliases PKACa ...)', L.head === 'No match · starting with PKA' && /PRKACA/.test(names(L)), JSON.stringify(L));
+  ok('PKA: "Not in the site\'s tables · starting with PKA" (aliases PKACa ...)', L.head === "Not in the site's tables · starting with PKA" && /PRKACA/.test(names(L)), JSON.stringify(L));
   await find('PRKAC');
   L = await list();
-  ok('PRKAC typed: "No match · starting with PRKAC", PRKACA, PRKACB, PRKACG ticks', L.head === 'No match · starting with PRKAC' && names(L) === 'PRKACA,PRKACB,PRKACG' && L.ticks === 3, JSON.stringify(L));
+  ok('PRKAC typed: "Not in the site\'s tables · starting with PRKAC", PRKACA, PRKACB, PRKACG ticks', L.head === "Not in the site's tables · starting with PRKAC" && names(L) === 'PRKACA,PRKACB,PRKACG' && L.ticks === 3, JSON.stringify(L));
   await tick(['PRKACA']);
   t1 = await now();
   ok('PRKACA ticked: UniProt P17612, the label kept', has(t1, 'sa5', ['is uniprot:P17612']) && /name="PKA"/.test(t1), JSON.stringify(ids(t1, 'sa5')));

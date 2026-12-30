@@ -19,6 +19,7 @@ import L2 from '../../renderers/annotation/layer2.js';
 import FD from '../../renderers/annotation/find.js';
 import PR from '../../renderers/annotation/process.js';
 import PC from '../../renderers/annotation/pieces.js';
+import ON from '../../renderers/annotation/online.js';
 
 var got0, loading;   // the tables once read here (load's answer: the learned table kept as text, joined by each map's pairs); the read under way
 var heads;   // each table's head (source, date, release) by index() name, from the worker or the index here: the notes line's sources
@@ -221,7 +222,10 @@ function runProc(I, learned, a) {
   var p = a.procs.filter(function (q) { return q.id === a.pid; })[0];
   return p ? PR.find(PR.keyed([p], a.items)[0], I, a.have) : null;
 }
-function run(op, I, learned, a) { return (op === 'annotate' ? runAnnotate : op === 'find' ? runFind : runProc)(I, learned, a); }
+// online { kind, answers, keys } -> online.js parse's result: Search online's answers, fetched by the page (findOnline),
+// read against the tables (the genes the site's HGNC table holds, ChEBI's charged forms folded)
+function runOnline(I, learned, a) { return ON.parse(a.kind, a.answers, I, a.keys); }
+function run(op, I, learned, a) { return (op === 'annotate' ? runAnnotate : op === 'find' ? runFind : op === 'online' ? runOnline : runProc)(I, learned, a); }
 // fmt: the map's format object; ids: the nodes' ids (null: the whole map); warn: the editor's word by the pointer
 function annotate(fmt, ids, warn) {
   if (!fmt || !fmt.ids || !fmt.ids.items) return Promise.resolve(false);
@@ -256,10 +260,39 @@ function findWrite(fmt, id, kind, links, got, others) {
     if (rows.length === 1) w = { is: rows[0].write.is, encodedBy: rows[0].write.encodedBy, property: rows[0].write.property };
     else w = { is: [], encodedBy: [], property: [], version: [].concat.apply([], rows.map(function (r) { return r.version || r.write.is; })) };
     w.noteDrop = true;
+    if (got.online) w.online = ON.noteOf(rows.length === 1 ? w.is.concat(w.encodedBy, w.property) : w.version, got.online, today());   // Search online's pick: its own line, the database, its release and the day
   }
   var list = [Object.assign({ id: id, del: del }, w)];
   (others || []).forEach(function (o) { list.push(Object.assign({ id: o, del: [] }, w)); });
   return fmt.ids.writeAll(list);
+}
+// Find's Search online (renderers/annotation/online.js): the name alone sent to the kind's database (UniProt, ChEBI),
+// from the page, each request at most 15 s; the answers read in the tables' worker. Resolves to parse's result, mode
+// 'off' when nothing was reached (offline: the browser says it has no connection; tables: the service answered but the
+// name tables were not reached), or null for a kind with no service
+function ask1(url, sent) {
+  var c = typeof AbortController !== 'undefined' ? new AbortController() : null, t = c ? setTimeout(function () { c.abort(); }, 15000) : null;
+  return fetch(url, c ? { signal: c.signal } : undefined).then(function (r) {
+    return r.text().then(function (x) { return { sent: sent, status: r.status, text: x, release: r.headers.get('x-uniprot-release') || '' }; });
+  }).then(function (a) { clearTimeout(t); return a; }, function () { clearTimeout(t); return { sent: sent, status: 0, text: '', release: '' }; });
+}
+function findOnline(kind, text, keys) {   // keys: the element's own, its answers held marked current
+  var Q = ON.queries(kind, text);
+  if (!Q) return Promise.resolve(null);
+  var off = function (no) { return { mode: 'off', offline: !!no, head: '', rows: [], online: { db: Q.db, release: '', sent: [] } }; };
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve(off(true));
+  var got = Q.first ? Q.urls.reduce(function (p, u, i) {   // ChEBI: the read name, then the name as written if that gave nothing
+    return p.then(function (list) {
+      var last = list[list.length - 1];
+      if (last && last.status === 200 && /"chebi_accession"/.test(last.text)) return list;
+      return ask1(u, Q.sent[i]).then(function (a) { return list.concat([a]); });
+    });
+  }, Promise.resolve([])) : Promise.all(Q.urls.map(function (u, i) { return ask1(u, Q.sent[i]); }));
+  return got.then(function (answers) {
+    if (!answers.some(function (a) { return a.status; })) return off(typeof navigator !== 'undefined' && navigator.onLine === false);
+    return offAsk('online', { kind: kind, answers: answers, keys: keys || [] }).then(function (r) { return r || off(false); },
+      function () { var o = off(false); o.tables = true; return o; });   // the service answered, the name tables (a piece) did not: said as that, not as the network
+  }).then(null, function () { return off(false); });
 }
 // Find on a process (pid: its id as fmt.ids.procs gives it; have: the keys it holds): process.js find, the whole map's
 // items read for its chemicals' and catalysts' identities. Resolves to its result or null
@@ -304,4 +337,5 @@ function prefetchAll() { return typeof window !== 'undefined' && window.atlasNam
 function annotateItem(fmt, ids, warn) {
   return fmt && fmt.ids && fmt.ids.items ? ['Annotate', function () { annotate(fmt, ids, warn); }] : null;
 }
-export { warm, annotate, annotateItem, plan, planProcs, findFor, findWrite, findProc, tablesDates, load, run, runOn, headsOf, headsFor };
+function onlineDb(kind) { return ON.db(kind); }   // Search online's database for a kind (create.js names it beside the button)
+export { onlineDb, warm, annotate, annotateItem, plan, planProcs, findFor, findWrite, findOnline, findProc, tablesDates, load, run, runOn, headsOf, headsFor };

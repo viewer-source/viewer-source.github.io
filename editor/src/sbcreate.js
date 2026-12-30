@@ -464,6 +464,7 @@ import { liveOff, sizeOff } from './live.js';
         });
         if (w.note) t2 = sbJs.noteLine(t2, w.id, 'Annotated automatically:', w.note);
         else if (w.noteDrop) t2 = sbJs.noteLine(t2, w.id, 'Annotated automatically:', null);   // a pick by hand: Annotate's line no longer says what it holds
+        if (w.online) t2 = sbJs.noteLine(t2, w.id, 'Searched online:', w.online);   // Find's Search online: where the pick came from
       });
       if (t2 === shared.text) return false;
       var sel = shared.selN.map(function (k) { return nodes2[k].id; });
