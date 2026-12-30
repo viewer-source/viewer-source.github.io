@@ -83,6 +83,7 @@ colours-whole-map.js	10	-
 combine-live.js	manual	-	needs python-libcombine
 compartment-corners.js	1	-	
 complex-icons.js	2	-	--data={data}
+complex-name-multimer.js	4	-	
 complex-names.js	3	-	--data={data}
 complex-resize.js	4	-	
 confetti-outlines.js	4	-	

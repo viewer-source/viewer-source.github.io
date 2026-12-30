@@ -248,9 +248,11 @@
       kids(realizer(k), YNS, 'NodeLabel').forEach(function (l) { if (state.has(get(l, 'iconData')) && labelXY(l, kw, kh)) tops.push(labelXY(l, kw, kh)[1]); });
       cs.push([cx, cy, [e[0] - cx, e[1] - cy, e[2] - cx, e[3] - cy], Math.min.apply(null, tops) - kh / 2, kw, kh]);
     });
-    var labH = function (side) { return maxOr0(kids(realizer(n), YNS, 'NodeLabel').filter(function (l) {
+    var labs = function (side) { return kids(realizer(n), YNS, 'NodeLabel').filter(function (l) {
       return get(l, 'modelName') === 'internal' && get(l, 'visible') !== 'false' && (get(l, 'modelPosition') || '').slice(0, 1) === side && strip(leadText(l));
-    }).map(function (l) { return F(get(l, 'height')); })); };
+    }); };
+    var labH = function (side) { return maxOr0(labs(side).map(function (l) { return F(get(l, 'height')); })); };
+    var nameW = maxOr0(labs('b').concat(labs('t')).filter(function (l) { return get(l, 'width') !== null; }).map(function (l) { return F(get(l, 'width')); }));   // its own name, inside at the bottom or the top (a label with no width counts as none)
     var name = labH('b'), nameT = labH('t'), topM = nameT ? nameT + NAMED : TOP;   // a name inside at the bottom: NAMED under the members; at the top: NAMED above them, the name above that
     var xs, wn, ys, hn;
     if (ks.some(scaffold)) {
@@ -266,6 +268,10 @@
       ys = py[0]; hn = py[1];
     }
     wn = wn + RIGHT; hn = hn + (name ? NAMED + name : BOTTOM);   // a name shown inside: its label NAMED under the members
+    if (nameW + LEFT + RIGHT > wn) {   // a name wider than its members: the complex as wide as the name and the side margins, the members in its middle
+      var dx = (nameW + LEFT + RIGHT - wn) / 2;
+      xs = xs.map(function (v) { return v + dx; }); wn = nameW + LEFT + RIGHT;
+    }
     var nx = x + w / 2 - wn / 2, ny = y + h / 2 - hn / 2;
     ks.forEach(function (k, i) { shift(k, nx + xs[i] - cs[i][0], ny + ys[i] - cs[i][1]); });
     setBox(n, [nx, ny, wn, hn]);

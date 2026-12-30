@@ -16,7 +16,8 @@ first-row member sit in it) and 16 px from the bottom (mirroring the top, and ro
 CellDesigner and MINERVA write there; a name shown inside at the bottom: its label 6 px under the
 members, NAMED, in place of the 16, its text then about 9 px clear as members are 8; a name shown at the top: NAMED
 above the members, the name above that, in place of the top's 16), counting state variables, units of information, names wider
-than the node and a multimer's second outline; 10 px between a member and an inner complex one
+than the node and a multimer's second outline; the complex at least as wide as its own name shown inside (its label's
+width and 12 px a side), the members in its middle, so the name stays clear of the cut corners; 10 px between a member and an inner complex one
 above the other (the complex's thin outline reads as glued at 8). Exact on every complex: no grid inside complexes
 (it made the bottom and right margins grow by up to 8 px). Members keep their arrangement: those
 sharing a centre line (rows, columns) keep it, each row and column moves up and left as far as the
@@ -85,6 +86,8 @@ N:2 and units of information above a member of the first row sit in the top marg
 
 - `if any(scaffold(k) for k in kids):`: partners keep the rows where they dock on the scaffold: fitted, not packed
 - `v = NAMED if (side == 'bottom' and name) or (side == 'top' and name_t) else v`: yEd draws the name beyond the Insets
+- `if name_w + LEFT + RIGHT > wn:`: a complex's own name wider than its members: the complex widened to the name and
+  the side margins, the members shifted to its middle (a name built from members' names, A:B, ran past the cut corners)
 
 ## ligand_on_top
 

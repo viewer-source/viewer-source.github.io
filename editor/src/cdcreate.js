@@ -5,7 +5,7 @@ import { cdHo, cdJs, cdMk, cdNow, cdPicKeep, cdPicUrl, cdRebuild, nodePlaces } f
 import { glyphMid, nodeCentre } from './geometry.js';
 import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table, as on the SBGN maps (create.js ruleSays)
 import { annotateItem } from './annotate.js';
-import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
+import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, packRound, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
 
     // ---------- the CellDesigner palette (editor/src/cdcreate.js) ----------
     // The CellDesigner palette, writing the CellDesigner file directly: on a CellDesigner map at the full level (every map but an SBML map and a page whose include says edit="layout"), the Edit
@@ -900,7 +900,7 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
         if (A.cls === 'COMPLEX') { out = out.concat([annotateItem(PF_CD, [id], warn)], cdPicItems(i)); return out; }
         out.push(['Change identity', subItem(function (r, done) { return cdIdentity(id, r, done); })], annotateItem(PF_CD, [id], warn));
         // after it, the species' homodimer, as Properties' Multimer (2 when made, 1 back)
-        if (A.cls !== 'DEGRADED') out.push([A.homodimer > 1 ? 'Make monomer' : 'Make multimer', function () { cdApply(function (t) { return A.homodimer > 1 ? cdMk.homodimer(t, id, 1) : cdTopClear(cdMk.homodimer(t, id, 2), id, true); }, [id]); }]);
+        if (A.cls !== 'DEGRADED') out.push([A.homodimer > 1 ? 'Make monomer' : 'Make multimer', function () { if (cdApply(function (t) { return A.homodimer > 1 ? cdMk.homodimer(t, id, 1) : cdTopClear(cdMk.homodimer(t, id, 2), id, true); }, [id])) packRound([id]); }]);   // a member's complex packed round it
         out = out.concat(cdPicItems(i));   // its picture's, last
         out.late = true;   // rarely used: after the common items, above Delete
         return out;
@@ -1825,9 +1825,9 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
           var mc = parseFloat(v);
           if (!isFinite(mc)) return false;
           mc = Math.min(Math.max(Math.round(mc), 1), 99);
-          return all(function (t, id) { var was = cdMk.aliasInfo(t, id).homodimer || 1; if (mc === was) return t; t = cdMk.homodimer(t, id, mc); return was === 1 ? cdTopClear(t, id, true) : t; });
+          return all(function (t, id) { var was = cdMk.aliasInfo(t, id).homodimer || 1; if (mc === was) return t; t = cdMk.homodimer(t, id, mc); return was === 1 ? cdTopClear(t, id, true) : t; }) && (packRound(ids), true);   // a member's complex packed round it
         }
-        if (k === 'multimer') return all(function (t, id) { return !v ? cdMk.homodimer(t, id, 1) : cdMk.aliasInfo(t, id).homodimer > 1 ? t : cdTopClear(cdMk.homodimer(t, id, 2), id, true); });   // a count above 2 kept; the top made free for N:2
+        if (k === 'multimer') return all(function (t, id) { return !v ? cdMk.homodimer(t, id, 1) : cdMk.aliasInfo(t, id).homodimer > 1 ? t : cdTopClear(cdMk.homodimer(t, id, 2), id, true); }) && (packRound(ids), true);   // a count above 2 kept; the top made free for N:2
         if (k === 'width') { var x = parseFloat(v); return isFinite(x) && all(function (t, id) { return cdMk.restyle(t, id, { width: Math.min(Math.max(x, 0.25), 20) }); }); }   // outside 0.25 to 20: the nearest, silently
         if (k === 'font') { var z = parseFloat(v); return isFinite(z) && all(function (t, id) { return cdMk.restyle(t, id, { font: Math.min(Math.max(Math.round(z), 1), 200) }); }); }   // whole numbers (CellDesigner's), 1 to 200: the nearest, silently
         if (k === 'fill') { var c = hex(v); return !!c && all(function (t, id) { return cdMk.restyle(t, id, { fill: c }); }); }

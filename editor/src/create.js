@@ -1054,6 +1054,19 @@ import { annotateItem } from './annotate.js';
     }
     // the complexes that took a member packed, in the same undo step (Pack's own code, layTool)
     function joinPack(cids) { if (cids.length) layTool('pack', cids, true); }
+    // a member whose drawing changed size (made a multimer or single, its count's unit): the outermost complex round it
+    // packed, in the same undo step, so the complex holds it as Repack complex would (not where members are not drawn)
+    function packRound(ids) {
+      if (shared.afSbgn) return;
+      var cs = [];
+      ids.forEach(function (id) {
+        var i = nodes2.findIndex(function (n) { return n.id === id; }), c = null;
+        if (i < 0) return;
+        for (var u = nodes2[i].up; u != null; u = nodes2[u].up) if (nodes2[u].shape.kind === 'Complex') c = u;
+        if (c != null && cs.indexOf(nodes2[c].id) < 0) cs.push(nodes2[c].id);
+      });
+      joinPack(cs);
+    }
     // a submap's terminals: tags on its border (yEd's Tag, a top-level node as the submap: neither holds the other), each
     // moving with its submap as what a group holds (inside); sub: the submap a tag belongs to. A tag the file calls a
     // terminal (node property SBGN class) touching a submap, or one inside a submap's box meeting one of its sides (a yEd
@@ -1778,14 +1791,14 @@ import { annotateItem } from './annotate.js';
       if (i < 0) return;
       var t2 = sbJs.multimer(shared.text, id, on, sbO());
       if (!on) {
-        commit(countOff(t2, i), { name: 'multimer', sel: [id], quiet: true });
+        if (commit(countOff(t2, i), { name: 'multimer', sel: [id], quiet: true })) packRound([id]);
         return;
       }
       if (!commit(t2, { name: 'multimer', sel: [id], quiet: true, reparse: true })) return;
       var was = boxOf(nodes2.findIndex(function (n) { return n.id === id; }));
       if (!commit(sbJs.unit(shared.text, id, '', sbO()), { name: 'unit added to type in', sel: [id], quiet: true, reparse: true, then: function () { if (!shared.afSbgn && svSettle(id, null)) svHold(id, was); } })) return;   // its own step, so nothing typed takes back the unit alone
       var k = svList(nodes2.findIndex(function (n) { return n.id === id; })).map(function (q) { return q[3]; }).lastIndexOf(UI);
-      if (k >= 0) typeIn(id, k, true);
+      if (k >= 0) typeIn(id, k, true, function () { packRound([id]); }); else packRound([id]);   // its complex packed once the count is typed (or the unit dropped)
     }
     // an empty unit of information, as with state variables (made at once, its text added by a double
     // click): N:2's box (the converter's smallest), the last on the top, selected; room made for it (svSettle)
@@ -1837,7 +1850,7 @@ import { annotateItem } from './annotate.js';
     }
     // a name (j null), or the j-th icon's text (a state variable's value, a unit of information), typed in a box over the
     // map; Enter or leaving it keeps it, Esc not (a unit's text free: N:3, mt:prot, ct:mRNA; a CellDesigner map's icons have windows of their own, cdcreate.js cdSvWin)
-    function typeIn(id, j, fresh) {   // fresh: the unit was made for this typing, deleted again when nothing is kept
+    function typeIn(id, j, fresh, after) {   // fresh: the unit was made for this typing, deleted again when nothing is kept; after: run once the typing ends, on the same map
       if (shared.typing) shared.typing.done(true);
       var i = nodes2.findIndex(function (n) { return n.id === id; });
       if (i < 0) return;
@@ -1916,6 +1929,11 @@ import { annotateItem } from './annotate.js';
       shared.typing = {
         done: function (keep) {
           if (!shared.typing || shared.typing.inp !== inp) return;
+          typed(keep);
+          if (after && on && map === m0) after();
+        }, inp: inp, place: place
+      };
+      function typed(keep) {
           shared.typing = null; inp.remove(); hid.forEach(function (el) { el.style.visibility = ''; });
           var v = inp.value.replace(/[\r\n]+/g, ' ');
           if (shared.F.sv && sv) { shared.F.sv.typed(id, v, keep && on && map === m0); return; }   // the format's own (a CellDesigner map's new structural state)
@@ -1932,8 +1950,7 @@ import { annotateItem } from './annotate.js';
           if (au0 == null && !unit) svShareText(id, sv[0], r0, sv[4], v);   // its variable on every copy
           if (hs) shared.F.sites.typed(id, sv[4], v, sitesH());   // a typed site kept hidden as the map's others
           shared.dirty = true; quiet(); render(); paint(); changed();
-        }, inp: inp, place: place
-      };
+      }
       inp.addEventListener('keydown', function (e) {
         e.stopPropagation();
         if (e.key === 'Enter') { e.preventDefault(); shared.typing && shared.typing.done(true); V.view.focus({ preventScroll: true }); }
@@ -3947,4 +3964,4 @@ import { annotateItem } from './annotate.js';
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run65(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
-    export { isScheme, schemeRole, sbFill, SCHEME_MORE, afUnitAt, foldName, limitOn, countOff, multiOk, picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };
+    export { isScheme, schemeRole, sbFill, SCHEME_MORE, afUnitAt, foldName, limitOn, countOff, multiOk, picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, packRound, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };

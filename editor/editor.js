@@ -5045,11 +5045,13 @@
         return q.id === id;
       }))];
     });
-    return commit(t2, { name: "multimer count", ids, quiet: true, reparse: true, then: function() {
+    var done = commit(t2, { name: "multimer count", ids, quiet: true, reparse: true, then: function() {
       if (!shared.afSbgn) was.forEach(function(w) {
         if (svSettle(w[0], null)) svHold(w[0], w[1]);
       });
     } });
+    if (done) packRound(ids);
+    return done;
   }
   function sbSet(k, v, is) {
     var ids = is.map(function(i) {
@@ -5094,7 +5096,7 @@
       }
     });
     if (t2 === shared.text) return false;
-    commit(t2, { name: "properties", sel: ids, quiet: true });
+    if (commit(t2, { name: "properties", sel: ids, quiet: true }) && k === "multimer") packRound(ids);
     return true;
   }
   function sbEnds(id, o, box3) {
@@ -8570,9 +8572,9 @@
         return cdIdentity(id, r2, done);
       })], annotateItem(PF_CD, [id], warn));
       if (A.cls !== "DEGRADED") out.push([A.homodimer > 1 ? "Make monomer" : "Make multimer", function() {
-        cdApply(function(t) {
+        if (cdApply(function(t) {
           return A.homodimer > 1 ? cdMk.homodimer(t, id, 1) : cdTopClear(cdMk.homodimer(t, id, 2), id, true);
-        }, [id]);
+        }, [id])) packRound([id]);
       }]);
       out = out.concat(cdPicItems(i));
       out.late = true;
@@ -10122,11 +10124,11 @@
             if (mc === was) return t;
             t = cdMk.homodimer(t, id, mc);
             return was === 1 ? cdTopClear(t, id, true) : t;
-          });
+          }) && (packRound(ids), true);
         }
         if (k === "multimer") return all(function(t, id) {
           return !v ? cdMk.homodimer(t, id, 1) : cdMk.aliasInfo(t, id).homodimer > 1 ? t : cdTopClear(cdMk.homodimer(t, id, 2), id, true);
-        });
+        }) && (packRound(ids), true);
         if (k === "width") {
           var x = parseFloat(v);
           return isFinite(x) && all(function(t, id) {
@@ -23593,6 +23595,19 @@
   function joinPack(cids) {
     if (cids.length) layTool("pack", cids, true);
   }
+  function packRound(ids) {
+    if (shared.afSbgn) return;
+    var cs = [];
+    ids.forEach(function(id) {
+      var i = nodes2.findIndex(function(n) {
+        return n.id === id;
+      }), c = null;
+      if (i < 0) return;
+      for (var u = nodes2[i].up; u != null; u = nodes2[u].up) if (nodes2[u].shape.kind === "Complex") c = u;
+      if (c != null && cs.indexOf(nodes2[c].id) < 0) cs.push(nodes2[c].id);
+    });
+    joinPack(cs);
+  }
   function terminals() {
     var subs = [], key = null;
     nodes2.forEach(function(n, i) {
@@ -24744,7 +24759,7 @@
     if (i < 0) return;
     var t2 = sbJs.multimer(shared.text, id, on2, sbO());
     if (!on2) {
-      commit(countOff(t2, i), { name: "multimer", sel: [id], quiet: true });
+      if (commit(countOff(t2, i), { name: "multimer", sel: [id], quiet: true })) packRound([id]);
       return;
     }
     if (!commit(t2, { name: "multimer", sel: [id], quiet: true, reparse: true })) return;
@@ -24759,7 +24774,10 @@
     })).map(function(q) {
       return q[3];
     }).lastIndexOf(UI);
-    if (k >= 0) typeIn(id, k, true);
+    if (k >= 0) typeIn(id, k, true, function() {
+      packRound([id]);
+    });
+    else packRound([id]);
   }
   function makeUnit(id, value) {
     var i = nodes2.findIndex(function(n) {
@@ -24829,7 +24847,7 @@
     })[0];
     return l ? ownText(l) : "";
   }
-  function typeIn(id, j, fresh2) {
+  function typeIn(id, j, fresh2, after2) {
     if (shared.typing) shared.typing.done(true);
     var i = nodes2.findIndex(function(n) {
       return n.id === id;
@@ -24934,58 +24952,62 @@
     shared.typing = {
       done: function(keep3) {
         if (!shared.typing || shared.typing.inp !== inp) return;
-        shared.typing = null;
-        inp.remove();
-        hid.forEach(function(el) {
-          el.style.visibility = "";
-        });
-        var v = inp.value.replace(/[\r\n]+/g, " ");
-        if (shared.F.sv && sv) {
-          shared.F.sv.typed(id, v, keep3 && on && map === m0);
-          return;
-        }
-        if (sv && !unit) v = v.replace(/@+$/, "");
-        if (unit) v = v.trim();
-        if (fresh2 && (!keep3 || !v) && on && map === m0) {
-          var t0 = undo.length ? unpush() : shared.text;
-          if (t0 !== shared.text) {
-            setText(t0);
-            parse();
-            shared.dirty = true;
-            quiet();
-            render();
-            paint();
-            changed();
-          }
-          return;
-        }
-        if (!keep3 || v === before.replace(/[\r\n]+/g, " ") || !on || map !== m0) return;
-        if (!sv) {
-          setName(id, v);
-          return;
-        }
-        var t2 = unit ? sbJs.unitValue(shared.text, id, sv[4], v, sbO()) : sbJs.stateValue(shared.text, id, sv[4], v, sbO());
-        if (t2 === shared.text && !sv0) return;
-        if (!fresh2) remember(false);
-        setText(t2);
-        parse();
-        if (au0 == null) {
-          var ix2 = nodes2.findIndex(function(n) {
-            return n.id === id;
-          }), was = ix2 >= 0 ? boxOf(ix2) : null;
-          if (was && svSettle(id, unit ? null : sv[4])) svHold(id, was);
-        }
-        if (au0 == null && !unit) svShareText(id, sv[0], r0, sv[4], v);
-        if (hs) shared.F.sites.typed(id, sv[4], v, sitesH());
-        shared.dirty = true;
-        quiet();
-        render();
-        paint();
-        changed();
+        typed2(keep3);
+        if (after2 && on && map === m0) after2();
       },
       inp,
       place: place2
     };
+    function typed2(keep3) {
+      shared.typing = null;
+      inp.remove();
+      hid.forEach(function(el) {
+        el.style.visibility = "";
+      });
+      var v = inp.value.replace(/[\r\n]+/g, " ");
+      if (shared.F.sv && sv) {
+        shared.F.sv.typed(id, v, keep3 && on && map === m0);
+        return;
+      }
+      if (sv && !unit) v = v.replace(/@+$/, "");
+      if (unit) v = v.trim();
+      if (fresh2 && (!keep3 || !v) && on && map === m0) {
+        var t0 = undo.length ? unpush() : shared.text;
+        if (t0 !== shared.text) {
+          setText(t0);
+          parse();
+          shared.dirty = true;
+          quiet();
+          render();
+          paint();
+          changed();
+        }
+        return;
+      }
+      if (!keep3 || v === before.replace(/[\r\n]+/g, " ") || !on || map !== m0) return;
+      if (!sv) {
+        setName(id, v);
+        return;
+      }
+      var t2 = unit ? sbJs.unitValue(shared.text, id, sv[4], v, sbO()) : sbJs.stateValue(shared.text, id, sv[4], v, sbO());
+      if (t2 === shared.text && !sv0) return;
+      if (!fresh2) remember(false);
+      setText(t2);
+      parse();
+      if (au0 == null) {
+        var ix2 = nodes2.findIndex(function(n) {
+          return n.id === id;
+        }), was = ix2 >= 0 ? boxOf(ix2) : null;
+        if (was && svSettle(id, unit ? null : sv[4])) svHold(id, was);
+      }
+      if (au0 == null && !unit) svShareText(id, sv[0], r0, sv[4], v);
+      if (hs) shared.F.sites.typed(id, sv[4], v, sitesH());
+      shared.dirty = true;
+      quiet();
+      render();
+      paint();
+      changed();
+    }
     inp.addEventListener("keydown", function(e) {
       e.stopPropagation();
       if (e.key === "Enter") {

@@ -2,7 +2,7 @@ import { shared, V } from './state.js';
 import { at, boxOf, commit, edgeAt, edges2, f1, hit, holds, ownCursors, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, roomy, setBoxes, setText, srcEd, warn } from './core.js';
 import { sbJs } from './engines.js';
 import { isSb, sbClasses, sbImages, sbImagesNow, sbKind, sbNow, sbO } from './sbgn.js';
-import { isScheme, sbFill, afUnitAt, countOff, multiOk, picChoose, picDims, picFitBox, svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svAt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
+import { isScheme, sbFill, afUnitAt, countOff, multiOk, picChoose, picDims, picFitBox, svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svAt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI, packRound } from './create.js';
 import { liveOff, sizeOff } from './live.js';
 
     // ---------- the SBGN-ML palette's own part (editor/src/sbcreate.js) ----------
@@ -188,7 +188,9 @@ import { liveOff, sizeOff } from './live.js';
       });
       if (t2 === shared.text) return false;
       var was = added.map(function (id) { return [id, boxOf(nodes2.findIndex(function (q) { return q.id === id; }))]; });
-      return commit(t2, { name: 'multimer count', ids: ids, quiet: true, reparse: true, then: function () { if (!shared.afSbgn) was.forEach(function (w) { if (svSettle(w[0], null)) svHold(w[0], w[1]); }); } });
+      var done = commit(t2, { name: 'multimer count', ids: ids, quiet: true, reparse: true, then: function () { if (!shared.afSbgn) was.forEach(function (w) { if (svSettle(w[0], null)) svHold(w[0], w[1]); }); } });
+      if (done) packRound(ids);   // a member's complex packed round it, in the same step
+      return done;
     }
     function sbSet(k, v, is) {   // every node of is given the value, one undo step; true when the text changed
       var ids = is.map(function (i) { return nodes2[i].id; }), t2 = shared.text;
@@ -212,7 +214,7 @@ import { liveOff, sizeOff } from './live.js';
         }
       });
       if (t2 === shared.text) return false;
-      commit(t2, { name: 'properties', sel: ids, quiet: true });
+      if (commit(t2, { name: 'properties', sel: ids, quiet: true }) && k === 'multimer') packRound(ids);   // a member made a multimer or single: its complex packed round it
       return true;
     }
     function sbEnds(id, o, box) { var t2 = sbJs.scaleEnds(shared.text, id, o, box); if (t2 !== shared.text) { setText(t2); parse(); } }   // a complex's line ends after its box was set (dragEnd, core.js)

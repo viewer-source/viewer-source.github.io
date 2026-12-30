@@ -74,7 +74,7 @@ what CellDesigner draws round an alias beyond its box, as cdrender draws it (abs
 
 ## labels
 
-the labels the layout skill's tools read: a complex's name inside at the bottom, where cdrender writes it (its height, lines 7/6 of the font apart), and the marks round the alias as state icons
+the labels the layout skill's tools read: a complex's name inside at the bottom, where cdrender writes it (its height, lines 7/6 of the font apart; its width, the widest line at 0.6 of the font a character, Helvetica's mean, so Pack makes the complex as wide as its name), and the marks round the alias as state icons
 
 ## spot_of
 
