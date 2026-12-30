@@ -419,7 +419,10 @@ page, so its styles keep the base they were made on).
      (its separator). The download row under the map goes, its files are in the Downloads window. Wide windows only. */
   #m2-rail, .m2 .m2-winhead, #m2-dlwin, #m2-extwin, #m2-infowin, #m2-setwin, #m2-editwin { display: none; }
   .m2:not(.m2-edit-on) .m2-ri[data-win="edit"], .m2-edit-off .m2-ri[data-win="edit"] { display: none; }
-  /* while the editor's code loads (m2-edit-wait) the Edit tab keeps its place, unseen, so the tabs after it do not move
+  /* pressed before the editor's code is in: the pressed look at once, from 1 s the icon pulses until the window opens */
+  .m2-ri[data-win="edit"].m2-ri-slow svg { animation: m2-pulse 1.2s ease-in-out infinite; }
+  @keyframes m2-pulse { 50% { opacity: .35; } }
+  /* while no map is shown yet (m2-edit-wait) the Edit tab keeps its place, unseen, so the tabs after it do not move
      when it shows */
   .m2.m2-edit-on.m2-edit-wait .m2-ri[data-win="edit"] { display: flex; visibility: hidden; pointer-events: none; }
   @media (min-width: 941px) {
@@ -3962,7 +3965,7 @@ page, so its styles keep the base they were made on).
     g.classList.toggle('m2-win-info', on && w === 'info');
     g.classList.toggle('m2-win-set', on && w === 'set');
     g.classList.toggle('m2-edit-on', on && setting('edit'));
-    if (on && setting('edit')) { if (!editor) { g.classList.add('m2-edit-off'); if (!CLOSED) g.classList.add('m2-edit-wait'); } editorSoon(); }   // the Edit tab shown once the editor says the map can be edited
+    if (on && setting('edit')) { editPre(); editorSoon(); }   // the Edit tab judged by the page until the editor's code is in, then by the editor
     if (on && w === 'set') editRow();
     g.classList.toggle('m2-win-edit', on && edOn);
     if (typeof ed !== 'undefined' && ed && (!edOn || (!right && !open))) ed.away();   // editing only while its window shows
@@ -3975,8 +3978,10 @@ page, so its styles keep the base they were made on).
     document.querySelectorAll('#m2-rail .m2-ri').forEach(function (b) { b.classList.toggle('m2-open', on && ((open && b.dataset.win === w) || (right && edOn && b.dataset.win === 'edit'))); });
     plugMark();   // the Overlays button pressed only while its panel is in view
   }
-  document.querySelectorAll('#m2-rail .m2-ri').forEach(function (b) {
-    b.addEventListener('click', function () {
+  document.querySelectorAll('#m2-rail .m2-ri').forEach(function (b) {   // the pointer on Edit a sign of editing: the editor's code at once
+    if (b.dataset.win === 'edit') b.addEventListener('pointerenter', function () { if (!editor && !CLOSED) editorLoad(true); });
+    b.addEventListener('click', function () {   // Edit pressed before the editor's code is in: the window opens when it is
+      if (b.dataset.win === 'edit' && !editor && editEarly(b)) return;
       if (b.dataset.win === 'full') return;   // full: the page full screen (pageFull)
       if (b.dataset.win === 'text') { textWin(!twBox.classList.contains('m2-open')); return; }
       if (b.dataset.win === 'plug') { plugWin(); return; }   // the plugins: the right panel on the last plugin heading shown
@@ -6479,7 +6484,7 @@ page, so its styles keep the base they were made on).
     var source = textOf(m), box = document.getElementById('m2-text');
     box.innerHTML = '';
     if (source) get(source.data + ver(source)).then(function (d) { if (current === m && d) { box.innerHTML = d.html; refLinks(box); } });
-    prefetch();
+    if (grid.classList.contains('m2-edit-on')) editPre(); prefetch();   // the Edit tab for this map until the editor judges it; the maps ahead
     offSoon();
   }
   // no map left to show (the tab's last map deleted, or none anywhere): the view empty, as an empty folder shows nothing;
@@ -7912,7 +7917,27 @@ page, so its styles keep the base they were made on).
   function keepsWork() {
     try { return !!(localStorage.getItem('atlas-mine') || localStorage.getItem('atlas-where-asked') || JSON.parse(localStorage.getItem('atlas-edit-drafts') || '[]').length); } catch (e) { return false; }
   }
-  function editorIn() {   // the first map is in (or there is none): the editor's code may come now
+  // Until the editor's code is in, the Edit tab is judged by the page as the editor judges it (core.js buttons: a map drawn
+  // from its own GraphML or CellDesigner file, or one with an editBase), so it shows with the map in the first view; no map
+  // yet, it keeps its place unseen. Pressed then, the code is asked for at once and the window opens once it is in.
+  function editPre() {
+    if (editor || CLOSED) { if (CLOSED && !editor) grid.classList.add('m2-edit-off'); return; }
+    var m = current, d = m && m.downloads && m.downloads[0];
+    var can = !!m && !m.binned && (!!(d && (d.label === 'GraphML' || d.label === 'CellDesigner')) || !!(!m.shownAs && (m.site || m).editBase));
+    grid.classList.toggle('m2-edit-wait', !m);
+    grid.classList.toggle('m2-edit-off', !!m && !can);
+  }
+  var earlyB = null, earlyT = 0;
+  function editEarly(b) {
+    if (earlyB) return true;   // already waiting
+    earlyB = b; b.classList.add('m2-open');
+    earlyT = setTimeout(function () { b.classList.add('m2-ri-slow'); }, 1000);
+    editorWait.push(function () { editDone(); b.click(); });
+    editorLoad(true);
+    return true;
+  }
+  function editDone() { if (!earlyB) return; clearTimeout(earlyT); earlyB.classList.remove('m2-ri-slow', 'm2-open'); earlyB = null; }
+  function editorIn() {   // the first map is in (or there is none): the editor's code may come, beside the nearest maps
     if (editorAfter === 'in') return;
     var w8 = editorAfter === 'wait'; editorAfter = 'in';
     if (w8) afterFirst(function () { editorLoad(); });   // beside the nearest maps, before the rest of the list
@@ -7925,7 +7950,7 @@ page, so its styles keep the base they were made on).
       if (!now) s.fetchPriority = 'low';   // behind the next maps' pictures
       s.src = EDITOR + 'editor.js' + BUILD;
       s.onload = function () { offCode(); grid.classList.remove('m2-edit-wait'); editor = window.m2Editor(V); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
-      s.onerror = function () { restNow(); grid.classList.remove('m2-edit-wait'); editorAsked = false; ownIn = true; if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };
+      s.onerror = function () { restNow(); editDone(); editorWait.length = 0; grid.classList.remove('m2-edit-wait'); editorAsked = false; ownIn = true; if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };
       document.head.appendChild(s);
     }, 0);
   }
