@@ -1580,6 +1580,7 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       if (rs.length !== stack.length) rs = stack.rb = stack.map(function () { return null; });   // never expected: steps without a frame are taken as they are
       if (ts.length !== stack.length) ts = stack.ts = stack.map(function () { return 0; });
       rs.push(shiftSum); ts.push(V.tick(fresh));
+      if (fresh && stack === undo) mapKeys();
       if (top >= 0) { var o = stack[top]; stack[top] = typeof t === 'string' && typeof o === 'string' ? delta(t, o) : t.g != null && o.g != null ? { pg: delta(t.g, o.g), pb: t.b === o.b ? { a: o.b.length, b: 0, mid: '', len: o.b.length } : delta(t.b, o.b) } : o; }   // the file unchanged (most steps): no scan of it
       stack.push(t);
       for (var k = 0, i = stack.length - 1; i >= 0; i--) { k += sizeOf(stack[i]); if (k > 40e6 || stack.length - i > 200) { stack.splice(0, i + 1); rs.splice(0, i + 1); ts.splice(0, i + 1); break; } }   // 200 steps or 40 million characters
@@ -1681,6 +1682,11 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       else if (undo.ts && undo.ts.length === undo.length && undo.length) undo.ts[undo.ts.length - 1] = V.tick(true);   // merged: the step dated by its last nudge
       nudgeAt = merge ? now : 0;
     }
+    // when the map last took the keys from the list (own.js listKeys): a change made on it, or Ctrl+A on it, after the
+    // list's last press or step, so Cut, Copy and undo go to the map though no press landed on it (a map made from the
+    // list and pasted into at once)
+    var mapKeysAt;   // 0 until then (own.js listKeys)
+    function mapKeys() { mapKeysAt = performance.now(); }
     function mapTop(back) { var s = back ? undo : shared.redo; return on && V.current === map && s.length && s.ts && s.ts.length === s.length ? s.ts[s.ts.length - 1] : 0; }   // when the map's next undo (or redo) was taken; 0: none
     function back(from, to) {
       if (!from.length) return;
@@ -4694,7 +4700,7 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       if (/input|select/i.test(document.activeElement.tagName) && !(mod && (k === 'z' || k === 'y'))) return;   // a tick box or a list: only the undo keys pass (own.js chose the map's)
       if ((mod && k === 'a') || e.key === 'Escape') keyFlush();   // the selection changes: the keys' run ends
       if (mod && k === 'a') {   // select all, as yEd: every node and line; a CellDesigner glyph is no item of its own
-        e.preventDefault(); shared.part = null; keyGuides = null; shared.selP = [];
+        e.preventDefault(); mapKeys(); shared.part = null; keyGuides = null; shared.selP = [];
         shared.selN = nodes2.map(function (n, i) { return i; }).filter(function (i) { return shared.F.square(nodes2[i].id) == null; });
         shared.selE = edges2.map(function (x, k2) { return k2; });
         ownDo('all');   // a format's own objects too (CellDesigner's free texts)
@@ -4748,4 +4754,4 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { dirWhole, between, mirrorLines, mirrorPick, mirrorShow, mirrorMarks, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, gridFix, tidyFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, answer, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { dirWhole, between, mirrorLines, mirrorPick, mirrorShow, mirrorMarks, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, gridFix, tidyFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, answer, mapKeysAt, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

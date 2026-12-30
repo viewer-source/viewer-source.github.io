@@ -1,5 +1,5 @@
 import { formatOfMap, shared, V, stemOf, keyOf as keyIn, byKey, filePath, recInPlace, RK } from './state.js';
-import { dirWhole, answer, dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
+import { dirWhole, answer, dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapKeysAt, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, sbOwnEntry, sbOwnKind, sbUpAuto } from './sbgn.js';
@@ -4094,7 +4094,7 @@ import Places from '../../places.js';
     DEL_KEY = DEL_MAC ? '\u2318\u232B' : 'Del'; ERASE_KEY = DEL_MAC ? DEL_KEY : 'Ctrl+Del';
     document.addEventListener('keydown', function (e) {
       var bare = !DEL_MAC && e.key === 'Delete' && !e.ctrlKey && !e.metaKey;   // Delete alone, off a Mac: only after a press in the list
-      if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.defaultPrevented || e.altKey || e.shiftKey || (!(e.ctrlKey || e.metaKey) && !(bare && listLast))) return;
+      if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.defaultPrevented || e.altKey || e.shiftKey || (!(e.ctrlKey || e.metaKey) && !(bare && listKeys()))) return;
       if (naming || document.querySelector('.m2-cx')) return;
       if (V.grid.classList.contains('m2-editing') && (shared.selN.length || shared.selP.length || shared.selE.length || shared.svSel || (shared.cdBgOn && shared.cdBgOn()))) return;   // something selected on the map: the key is not for the whole map (Esc first)
       if (!V.grid.classList.contains('m2-editing') && V.mapSelected && V.mapSelected()) return;   // view mode, an area, an item or a line selected on the map: the key is not for the whole map
@@ -4487,13 +4487,14 @@ import Places from '../../places.js';
     // a new map, a copy or files added, put in Deleted), the order dragged as it was. The keys go to the list while it is
     // where the last press was (or the last change came from), else to the map being edited (core.js); outside editing
     // always to the list. Delete forever is not undone (as emptying the Bin). One step at a time, after the change before
-    var listPast, listLast, listStepping;
+    var listPast, listLast, listAt, listStepping;   // listAt: when the list last took the keys (a press in it, a step of its own)
     function __run28() {   // run at start, in order (__start)
-    listPast = [], listLast = false, listStepping = Promise.resolve();
+    listPast = [], listLast = false, listAt = 0, listStepping = Promise.resolve();
     }
-    function listDid(undo, redo, e) { e = e || { undo: undo, redo: redo }; e.at = V.tick(true); listPast.push(e); if (listPast.length > 100) listPast.shift(); shared.listAhead = []; listLast = true; }
+    function listDid(undo, redo, e) { e = e || { undo: undo, redo: redo }; e.at = V.tick(true); listPast.push(e); if (listPast.length > 100) listPast.shift(); shared.listAhead = []; listLast = true; listAt = performance.now(); }
+    function listKeys() { return listLast && listAt >= (mapKeysAt || 0); }   // the list holds the keys: its last press or step is newer than the map's taking them (core.js mapKeys)
     function listTop(back) { var s = back ? listPast : shared.listAhead; return s.length ? s[s.length - 1].at || 0 : 0; }   // when the list's next undo (or redo) was taken (V.tick)
-    function toList() { var list = document.getElementById('m2-list'); return !!(list && list.offsetParent) && !(V.grid.classList.contains('m2-editing') && !listLast); }   // the list's undo or the map's: by the place of the last press, keys and buttons alike
+    function toList() { var list = document.getElementById('m2-list'); return !!(list && list.offsetParent) && !(V.grid.classList.contains('m2-editing') && !listKeys()); }   // the list's undo or the map's: by the place of the last press, keys and buttons alike
     function listGo(back) {   // undo (or redo) for the keys and the Edit window's buttons: a setting newer than the place's step first, then the list's step; false: the map's own undo
       var tl = toList();
       if (V.setFirst(back, tl ? listTop(back) : mapTop(back))) return true;   // a setting changed after the list's or the map's step: undone first (V.setDid)
@@ -5086,10 +5087,10 @@ import Places from '../../places.js';
     window.addEventListener('pointerdown', function (e) {   // where the last press was: the list, else elsewhere (a menu keeps it as it was)
       var t = e.target.closest ? e.target : e.target.parentElement;
       if (t && t.closest('.m2-cx, #m2-ed-undo, #m2-ed-redo')) return;   // the Undo and Redo buttons follow the press before them
-      listLast = !!(t && t.closest('#m2-list')) && !(V.grid.classList.contains('m2-editing') && t.closest('.m2-map'));   // a map chosen while editing: the keys to that map's undo, until the list itself changes (listDid)
+      listLast = !!(t && t.closest('#m2-list')) && !(V.grid.classList.contains('m2-editing') && t.closest('.m2-map')); if (listLast) listAt = performance.now();   // a map chosen while editing: the keys to that map's undo, until the list itself changes (listDid)
     }, true);
     window.addEventListener('keydown', function (e) {   // Cut, Copy, Paste of maps while the list has the keys (the last press in it)
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !listLast) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !listKeys()) return;
       var k = V.letter(e);
       if (k !== 'x' && k !== 'c' && k !== 'v') return;
       if (naming || V.typing() || document.querySelector('.m2-cx')) return;

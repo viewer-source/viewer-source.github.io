@@ -77,6 +77,7 @@ circle-stops.js	5	-
 circle-urea.js	6	-	--data={data}
 circles.js	7	-	
 clip-live.js	8	-	--data={data}
+clip-new-map.js	4	-	
 clip-select.js	9	-	--data={data}
 colour-schemes-more.js	10	-	
 colours-whole-map.js	10	-	

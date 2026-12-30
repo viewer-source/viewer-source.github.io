@@ -20136,7 +20136,7 @@
     ERASE_KEY = DEL_MAC ? DEL_KEY : "Ctrl+Del";
     document.addEventListener("keydown", function(e) {
       var bare2 = !DEL_MAC && e.key === "Delete" && !e.ctrlKey && !e.metaKey;
-      if (e.key !== "Delete" && e.key !== "Backspace" || e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) && !(bare2 && listLast)) return;
+      if (e.key !== "Delete" && e.key !== "Backspace" || e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) && !(bare2 && listKeys())) return;
       if (naming || document.querySelector(".m2-cx")) return;
       if (V.grid.classList.contains("m2-editing") && (shared.selN.length || shared.selP.length || shared.selE.length || shared.svSel || shared.cdBgOn && shared.cdBgOn())) return;
       if (!V.grid.classList.contains("m2-editing") && V.mapSelected && V.mapSelected()) return;
@@ -20899,9 +20899,10 @@
   }
   var listPast;
   var listLast;
+  var listAt;
   var listStepping;
   function __run282() {
-    listPast = [], listLast = false, listStepping = Promise.resolve();
+    listPast = [], listLast = false, listAt = 0, listStepping = Promise.resolve();
   }
   function listDid(undo2, redo, e) {
     e = e || { undo: undo2, redo };
@@ -20910,6 +20911,10 @@
     if (listPast.length > 100) listPast.shift();
     shared.listAhead = [];
     listLast = true;
+    listAt = performance.now();
+  }
+  function listKeys() {
+    return listLast && listAt >= (mapKeysAt || 0);
   }
   function listTop(back2) {
     var s = back2 ? listPast : shared.listAhead;
@@ -20917,7 +20922,7 @@
   }
   function toList() {
     var list3 = document.getElementById("m2-list");
-    return !!(list3 && list3.offsetParent) && !(V.grid.classList.contains("m2-editing") && !listLast);
+    return !!(list3 && list3.offsetParent) && !(V.grid.classList.contains("m2-editing") && !listKeys());
   }
   function listGo(back2) {
     var tl = toList();
@@ -21956,9 +21961,10 @@
       var t = e.target.closest ? e.target : e.target.parentElement;
       if (t && t.closest(".m2-cx, #m2-ed-undo, #m2-ed-redo")) return;
       listLast = !!(t && t.closest("#m2-list")) && !(V.grid.classList.contains("m2-editing") && t.closest(".m2-map"));
+      if (listLast) listAt = performance.now();
     }, true);
     window.addEventListener("keydown", function(e) {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !listLast) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !listKeys()) return;
       var k = V.letter(e);
       if (k !== "x" && k !== "c" && k !== "v") return;
       if (naming || V.typing() || document.querySelector(".m2-cx")) return;
@@ -31984,6 +31990,7 @@
     });
     rs.push(shiftSum);
     ts.push(V.tick(fresh2));
+    if (fresh2 && stack === undo) mapKeys();
     if (top >= 0) {
       var o = stack[top];
       stack[top] = typeof t === "string" && typeof o === "string" ? delta(t, o) : t.g != null && o.g != null ? { pg: delta(t.g, o.g), pb: t.b === o.b ? { a: o.b.length, b: 0, mid: "", len: o.b.length } : delta(t.b, o.b) } : o;
@@ -32153,6 +32160,10 @@
       shared.redo = [];
     } else if (undo.ts && undo.ts.length === undo.length && undo.length) undo.ts[undo.ts.length - 1] = V.tick(true);
     nudgeAt = merge ? now : 0;
+  }
+  var mapKeysAt;
+  function mapKeys() {
+    mapKeysAt = performance.now();
   }
   function mapTop(back2) {
     var s = back2 ? undo : shared.redo;
@@ -36481,6 +36492,7 @@
       if (mod && k === "a" || e.key === "Escape") keyFlush();
       if (mod && k === "a") {
         e.preventDefault();
+        mapKeys();
         shared.part = null;
         keyGuides = null;
         shared.selP = [];
