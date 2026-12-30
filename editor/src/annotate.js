@@ -311,13 +311,13 @@ function tablesDates() {
 }
 // Edit mode entered (core.js): the open map's pieces fetched beside the page, at idle, so Annotate's and Find's first
 // press read from memory (book viewer/smart-opening-3, piece 12): the worker makes an Annotate run on the whole map and
-// keeps only the pieces it read (a Find's reaction check reads the same: find.js context), at most about 500 KB a map
+// keeps only the pieces it read (a Find's reaction check reads the same: find.js context), at most about 600 KB a map
 // (warmCap, the owner's choice, book viewer/smart-opening-9, improvement 7: the rest at the press; the mast
 // cell's warm-up was 2.3 MB). Never the whole tables (a
 // site without pieces: nothing fetched), never for a lean connection (Save-Data or 2G: the page's V.lean), never on the page's thread (no worker: nothing), once
 // a map (key), nothing said
 var warmed;
-function warmCap() { return 500 * 1024; }
+function warmCap() { return 600 * 1024; }
 function warm(fmt, key) {
   if (V.lean || offNo || !fmt || !fmt.ids || !fmt.ids.items || typeof Worker === 'undefined') return;
   warmed = warmed || {};

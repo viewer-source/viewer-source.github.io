@@ -9121,7 +9121,7 @@
   }
   var warmed;
   function warmCap() {
-    return 500 * 1024;
+    return 600 * 1024;
   }
   function warm2(fmt2, key) {
     if (V.lean || offNo2 || !fmt2 || !fmt2.ids || !fmt2.ids.items || typeof Worker === "undefined") return;
