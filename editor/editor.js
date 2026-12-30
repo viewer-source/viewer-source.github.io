@@ -34855,8 +34855,7 @@
     box2.querySelector("#m2-ed-back").hidden = on || !shared.text;
     box2.querySelector("#m2-ed-back").textContent = "Back to " + name;
     box2.querySelector("#m2-ed-stop").hidden = !on;
-    var cur = V.workOf && V.workOf(V.current) || V.current;
-    var g = cur && cur.binned ? null : graphmlOf(cur);
+    var g = V.editable(V.current);
     box2.querySelector("#m2-ed-this").hidden = on || !g;
     var none2 = !on && !(shared.dirty && !site) && !V.current;
     var off2 = !on && !(shared.dirty && !site) && !g && !none2;
@@ -43184,6 +43183,12 @@
           return own.tool.add(m.id, t, name2 || m.name + " (" + tools.label(id) + ")");
         } });
       }
+    };
+    window.m2EditJudge = function() {
+      return (v.maps || []).map(function(m) {
+        var w = v.workOf && v.workOf(m) || m;
+        return [m.id, v.editable(m), !w.binned && !!graphmlOf(w)];
+      });
     };
     buttons();
     engines();

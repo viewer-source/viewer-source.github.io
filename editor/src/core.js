@@ -1989,8 +1989,7 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       box.querySelector('#m2-ed-back').hidden = on || !shared.text;
       box.querySelector('#m2-ed-back').textContent = 'Back to ' + name;
       box.querySelector('#m2-ed-stop').hidden = !on;
-      var cur = (V.workOf && V.workOf(V.current)) || V.current;   // a public version in Website: judged by its working map, which the tab opens
-      var g = cur && cur.binned ? null : graphmlOf(cur);   // a map in Deleted is not edited
+      var g = V.editable(V.current);   // the page's rule (atlas-app.html editable): a public version in Website judged by its working map, a map in Deleted never
       box.querySelector('#m2-ed-this').hidden = on || !g;
       // the Edit tab only on a map that can be edited, or while a file is being edited (no edit icon
       // for maps that cannot be edited); its window gives way to the Maps list when the tab goes

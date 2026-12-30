@@ -719,6 +719,8 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-pxids button.m2-ed-pxplus, #m2-editwin .m2-ed-pxids button.m2-ed-pxx { display: flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 22px; height: 22px; margin: 0; padding: 0; }
   #m2-editwin .m2-ed-pxids button.m2-ed-pxplus { float: right; margin-top: -3px; }
   #m2-editwin .m2-ed-pxids button svg { display: block; }
+  #m2-editwin :is(.m2-ed-pxids, .m2-ed-prefs) button.m2-ui-close { color: var(--m2-cross); }   /* a row's Remove cross: the close grey (recipe.css), its path drawn in currentColor, which was the button's black */
+  #m2-editwin :is(.m2-ed-pxids, .m2-ed-prefs) button.m2-ui-close svg { width: 9px; height: 9px; }   /* smaller than the heading's + (12 px), so the row's cross does not outweigh it */
   #m2-editwin .m2-ed-pxids tr[hidden] { display: none; }
   #m2-editwin .m2-ed-pxids tr.m2-ed-pxfrow > td { padding: 4px 0 2px; }
   #m2-editwin .m2-ed-pxids .m2-ed-ppic button.m2-ui-text { min-width: 0; height: auto; }

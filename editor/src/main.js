@@ -1,7 +1,7 @@
 // The editor's entry: the viewer loads the built editor.js (editor/build.js bundles this file and what it imports) once
 // its style turns --m2-edit on, and calls window.m2Editor with V. The parts start in this order.
 import { V, addFormats, plant, setV, stateNow } from './state.js';
-import { __start as start_core } from './core.js';
+import { __start as start_core, graphmlOf } from './core.js';
 import { __start as start_live } from './live.js';
 import { __start as start_drawing } from './drawing.js';
 import { __start as start_celldesigner } from './celldesigner.js';
@@ -70,6 +70,8 @@ window.m2Editor = function (v) {
         return tools.run(id, m, { map: m, text: function () { return own.tool.text(m.id); }, add: function (t, name) { return own.tool.add(m.id, t, name || m.name + ' (' + tools.label(id) + ')'); } });
       }
     };
+    // for tests/editable-rule.js: every map of the list, the page's rule beside the formats' own answer
+    window.m2EditJudge = function () { return (v.maps || []).map(function (m) { var w = (v.workOf && v.workOf(m)) || m; return [m.id, v.editable(m), !w.binned && !!graphmlOf(w)]; }); };
     buttons();
     engines();
     aheadSoon();
