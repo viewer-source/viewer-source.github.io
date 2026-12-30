@@ -714,22 +714,22 @@
         ['Add group', function () { addGroup(); }]
       ]; }, 'overlay-add', null);
     });
-    var signs = el('span', 'm2-ov-signs');
+    var signs = el('span', 'm2-ov-signs'), ki = null;
     if (s.files.length) {   // the legend behind its (i), closed until opened
-      var ki = el('button', 'm2-ui-sign m2-ov-key' + (keyOpen ? ' m2-on' : ''));
+      ki = el('button', 'm2-ui-sign m2-ov-key' + (keyOpen ? ' m2-on' : ''));
       ki.type = 'button'; ki.innerHTML = INFO; ki.title = keyOpen ? 'Close the legend' : 'Legend'; ki.setAttribute('aria-label', 'Legend'); ki.setAttribute('aria-expanded', String(keyOpen));
       ki.addEventListener('click', function () { keyOpen = !keyOpen; again(); });
-      signs.appendChild(ki);
     }
     signs.appendChild(plus);
     head.appendChild(signs);
-    // the + and the (i) in the panel's title row, before its x (no heading Datasets: Overlays says it);
-    // a box not yet in the panel keeps them on a row of its own
-    var top = box.parentNode && box.parentNode.querySelector('.m2-info-head');
+    // the (i) right after the word Overlays, the + at the title row's end, before its x (no heading Datasets: Overlays
+    // says it); a box not yet in the panel keeps them on a row of its own
+    var top = box.parentNode && box.parentNode.querySelector('.m2-info-head'), h = top && top.querySelector('h3');
     if (top) {
-      Array.prototype.forEach.call(top.querySelectorAll('.m2-ov-head'), function (o) { o.remove(); });
+      Array.prototype.forEach.call(top.querySelectorAll('.m2-ov-head, .m2-ov-key'), function (o) { o.remove(); });
+      if (ki) { if (h) h.insertAdjacentElement('afterend', ki); else signs.insertBefore(ki, plus); }
       head.classList.add('m2-ov-intitle'); top.insertBefore(head, top.querySelector('.m2-info-close'));
-    } else box.appendChild(head);
+    } else { if (ki) signs.insertBefore(ki, plus); box.appendChild(head); }
     box.classList.add('m2-ov-box');
     if (open) box.appendChild(dropArea(s, file));
     var o0 = compute(nodes), full = s.ticked.length >= 8;
@@ -1023,7 +1023,7 @@
   var css = document.createElement('style');
   css.textContent = '.m2-ov-head { display: flex; align-items: center; justify-content: flex-end; margin: 4px 0 4px; } .m2-ov-head.m2-ov-intitle { margin: 0 -4px 0 auto; align-self: center; } .m2-info .m2-ov-head .m2-ov-h { margin: 0; text-transform: none; }' +
     '.m2-ov-add { width: 28px; height: 28px; }' +
-    '.m2-ov-signs { display: flex; align-items: center; gap: 2px; } .m2-ov-key { width: 28px; height: 28px; }' +
+    '.m2-ov-signs { display: flex; align-items: center; gap: 2px; } .m2-ov-key { width: 28px; height: 28px; } .m2-info.m2-plug > .m2-info-head > h3 { flex: none; } .m2-info-head > .m2-ov-key { margin-left: -2px; align-self: center; }' +
     '.m2-ov-lgt { margin: 6px 0 0; font-size: 11px; opacity: .72; }' +
     '.m2-ov-drop { caret-color: transparent; outline: none; position: relative; border: 1px dashed #a6a6a6; border-radius: 6px; padding: 6px 8px 8px; min-height: 0; text-align: center; cursor: pointer; margin: 2px 0 10px; }' +
     '.m2-ov-drop-x { position: absolute; top: 6px; right: 6px; }' +   // its look: the close kind (recipe.css)
