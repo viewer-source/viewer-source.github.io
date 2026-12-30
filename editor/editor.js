@@ -3552,7 +3552,33 @@
           whole[PROP[n]] = TB2.index(obj(n, text2))[PROP[n]];
           got2[n + "|whole"] = 1;
         }
-        L = { ix: top, until, heads: heads2, preload, asked: 0, done: 0, wide: 0, step: null, pieces: function() {
+        function every(gap, stop2) {
+          var keys = [];
+          Object.keys(T).forEach(function(n2) {
+            if (!PROP[n2]) return;
+            if (PARTS[n2] && T[n2].parts) Object.keys(T[n2].parts).forEach(function(p) {
+              T[n2].parts[p].forEach(function(x, i2) {
+                keys.push(n2 + "|" + p + "|" + i2);
+              });
+            });
+            else if (T[n2].file) keys.push(n2 + "|whole");
+          });
+          var i = 0, n = 0;
+          function next() {
+            while (i < keys.length && got2[keys[i]]) i++;
+            if (i >= keys.length || stop2 && stop2()) return Promise.resolve(n);
+            wanted = {};
+            wanted[keys[i++]] = 1;
+            n++;
+            return more().then(function() {
+              return new Promise(function(r) {
+                setTimeout(r, gap);
+              });
+            }).then(next);
+          }
+          return next();
+        }
+        L = { ix: top, until, heads: heads2, preload, every, asked: 0, done: 0, wide: 0, step: null, pieces: function() {
           return Object.keys(got2).length;
         } };
         return L;
@@ -8428,21 +8454,23 @@
     got = [d, n];
     busyShow();
   }
+  var waitFor;
   function busyShow() {
     if (!shared.busy) return;
-    var t = !waits ? "" : Date.now() - waitAt < 1e3 ? "" : "Reading name tables" + (Date.now() - waitAt >= 5e3 && got && got[1] ? ", " + got[0] + " of " + got[1] : "");
+    var t = !waits ? "" : Date.now() - waitAt < 1e3 ? "" : "Reading name tables for " + waitFor + " in the background" + (Date.now() - waitAt >= 5e3 && got && got[1] ? " (" + got[0] + " of " + got[1] + ")" : "") + ". You can keep working.";
     shared.busy(t);
   }
   function tick() {
     busyShow();
     if (waits) waitT = setTimeout(tick, 250);
   }
-  function busy(p) {
+  function busy(p, op) {
     if (!waits) {
       waits = 0;
       waitAt = Date.now();
       got = null;
       waitT = setTimeout(tick, 250);
+      waitFor = op === "annotate" ? "Annotate" : "Find";
     }
     waits++;
     var end = function() {
@@ -8455,7 +8483,7 @@
     return p;
   }
   function offAsk(op, args) {
-    return busy(offAsk1(op, args));
+    return busy(offAsk1(op, args), op);
   }
   function offAsk1(op, args, quiet2) {
     if (!offNo2 && !offW2 && typeof Worker !== "undefined" && V && V.renderers) {
@@ -8604,6 +8632,13 @@
     if (!fmt2 || !fmt2.ids || !fmt2.ids.items) return Promise.resolve(false);
     var procs = fmt2.ids.procs ? fmt2.ids.procs() : [], items2 = fmt2.ids.items(ids || null) || [];
     return offAsk("annotate", { items: items2, all: ids ? fmt2.ids.items(null) || [] : items2, procs, ids: ids || null }).then(function(all) {
+      var now = {};
+      (fmt2.ids.items(null) || []).concat(fmt2.ids.procs ? fmt2.ids.procs() : []).forEach(function(x) {
+        now[x.id] = 1;
+      });
+      all = all.filter(function(w) {
+        return now[w.id];
+      });
       return all.length ? fmt2.ids.writeAll(all) : false;
     }, function() {
       if (warn2) warn2("Annotate needs its name tables; not reached.");
@@ -8673,8 +8708,13 @@
       return;
     }
     if (!items2.length) return;
-    offAsk1("warm", { items: items2, all: items2, procs, ids: null }, true).then(null, function() {
+    offAsk1("warm", { items: items2, all: items2, procs, ids: null }, true).then(function() {
+      if (prefetchAll()) return offAsk1("prefetch", { gap: 200 }, true);
+    }).then(null, function() {
     });
+  }
+  function prefetchAll() {
+    return typeof window !== "undefined" && window.atlasNamesPrefetch === true;
   }
   function annotateItem(fmt2, ids, warn2) {
     return fmt2 && fmt2.ids && fmt2.ids.items ? ["Annotate", function() {
@@ -34618,7 +34658,7 @@
       })();
     });
   }
-  function waitFor(m) {
+  function waitFor2(m) {
     return V.current && V.current.id === m.id ? idle() : calm();
   }
   function ahead(m, low) {
@@ -34672,7 +34712,7 @@
       if (!A.graphml) return p;
       return Promise.resolve(p.base || null).then(function(b) {
         if (p.base) p.b = b;
-        return waitFor(m);
+        return waitFor2(m);
       }).then(function() {
         if (!still()) throw 0;
         var keep3 = V.current && V.current.id === m.id ? m.id : false;
@@ -34711,7 +34751,7 @@
       g2 = F.ownFrame ? g : shiftedAhead(g, d);
       d2 = g2 === g ? d : rd(g2);
       p.docs = g2 === g ? [{ text: g, doc: d }] : [{ text: g, doc: d }, { text: g2, doc: d2 }];
-      return waitFor(m);
+      return waitFor2(m);
     }).then(function() {
       return Promise.all([frameOf(p), p.sitePub]);
     }).then(function(x) {
@@ -34720,7 +34760,7 @@
       if (fr && fr.svg && fr.svg.indexOf(' data-n="') >= 0 && fr.svg.indexOf(' data-act="') < 0 && p.t === x[1] && ofRendererNow(F, fr.svg) !== false) {
         dm = { cd: null, text: null, pic: null, own: fr.svg };
         p.memo = dm;
-        return waitFor(m);
+        return waitFor2(m);
       }
       if (F.ahead.draw) dm = F.ahead.draw(p.t, g);
       else {
@@ -34728,7 +34768,7 @@
         dm = { cd: false, text: g2, r: [window.yrender.stamp(y.svg), y.errors] };
       }
       p.memo = dm;
-      return waitFor(m);
+      return waitFor2(m);
     }).then(function() {
       if (!still() || p.memo !== dm) throw 0;
       if (dm.own && dm.own.length >= 3e6) return;
@@ -34736,7 +34776,7 @@
       dm.pic = document.importNode(new DOMParser().parseFromString(dm.rec, "image/svg+xml").documentElement, true);
     }).then(function() {
       if (!F.ahead.open) return;
-      return waitFor(m).then(function() {
+      return waitFor2(m).then(function() {
         if (still()) F.ahead.open(p.t, p.b || null);
       });
     });

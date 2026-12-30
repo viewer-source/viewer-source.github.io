@@ -88,24 +88,25 @@ function offDown() {
   if (w) try { w.terminate(); } catch (e) {}
   Object.keys(c).forEach(function (k) { c[k][1]('worker failed'); });
 }
-// the wait said (msgs.js sayBusy, through shared.busy): nothing under 1 s, then that the name tables are being read,
-// from 5 s with the files counted as they come
+// the wait said (msgs.js sayBusy, through shared.busy): nothing under 1 s, then what is read and for what, that it goes
+// on in the background and the person can keep working (the owner, top session), from 5 s with the files counted as they come
 var waits, waitAt, waitT, got;
 function progress(d, n) { got = [d, n]; busyShow(); }
+var waitFor;   // what the wait is for: Annotate or Find
 function busyShow() {
   if (!shared.busy) return;
-  var t = !waits ? '' : Date.now() - waitAt < 1000 ? '' : 'Reading name tables' + (Date.now() - waitAt >= 5000 && got && got[1] ? ', ' + got[0] + ' of ' + got[1] : '');
+  var t = !waits ? '' : Date.now() - waitAt < 1000 ? '' : 'Reading name tables for ' + waitFor + ' in the background' + (Date.now() - waitAt >= 5000 && got && got[1] ? ' (' + got[0] + ' of ' + got[1] + ')' : '') + '. You can keep working.';
   shared.busy(t);
 }
 function tick() { busyShow(); if (waits) waitT = setTimeout(tick, 250); }
-function busy(p) {
-  if (!waits) { waits = 0; waitAt = Date.now(); got = null; waitT = setTimeout(tick, 250); }
+function busy(p, op) {
+  if (!waits) { waits = 0; waitAt = Date.now(); got = null; waitT = setTimeout(tick, 250); waitFor = op === 'annotate' ? 'Annotate' : 'Find'; }
   waits++;
   var end = function () { if (--waits) return; clearTimeout(waitT); waitT = null; busyShow(); };
   p.then(end, end);
   return p;
 }
-function offAsk(op, args) { return busy(offAsk1(op, args)); }
+function offAsk(op, args) { return busy(offAsk1(op, args), op); }
 function offAsk1(op, args, quiet) {   // quiet: no run here when no worker runs (warm)
   if (!offNo && !offW && typeof Worker !== 'undefined' && V && V.renderers) {
     offCalls = {}; offSeq = 0;
@@ -213,6 +214,9 @@ function annotate(fmt, ids, warn) {
   if (!fmt || !fmt.ids || !fmt.ids.items) return Promise.resolve(false);
   var procs = fmt.ids.procs ? fmt.ids.procs() : [], items = fmt.ids.items(ids || null) || [];
   return offAsk('annotate', { items: items, all: ids ? fmt.ids.items(null) || [] : items, procs: procs, ids: ids || null }).then(function (all) {
+    // the person kept working during the wait: an element or process taken out meanwhile is left out
+    var now = {}; (fmt.ids.items(null) || []).concat(fmt.ids.procs ? fmt.ids.procs() : []).forEach(function (x) { now[x.id] = 1; });
+    all = all.filter(function (w) { return now[w.id]; });
     return all.length ? fmt.ids.writeAll(all) : false;
   }, function () { if (warn) warn('Annotate needs its name tables; not reached.'); return false; });
 }
@@ -274,8 +278,15 @@ function warm(fmt, key) {
   var items, procs;
   try { items = fmt.ids.items(null); procs = fmt.ids.procs ? fmt.ids.procs() : []; } catch (e) { return; }
   if (!items.length) return;
-  offAsk1('warm', { items: items, all: items, procs: procs, ids: null }, true).then(null, function () {});
+  offAsk1('warm', { items: items, all: items, procs: procs, ids: null }, true).then(function () {
+    if (prefetchAll()) return offAsk1('prefetch', { gap: 200 }, true);
+  }).then(null, function () {});
 }
+// the switch for the idle fetch of every piece, after the open map's (owner, top session: tables fetched beforehand
+// while the network is not used; not decided, so off): true fetches the rest of the pieces in the worker, one at a
+// time 200 ms apart, never the whole tables, never with Save-Data on (warm's own conditions); about 11 MB once a
+// version, the browser's cache and the offline copy keeping them as any file the page reads
+function prefetchAll() { return typeof window !== 'undefined' && window.atlasNamesPrefetch === true; }   // the setting: false here (a test sets the page's atlasNamesPrefetch)
 // the menu's item for a map whose format writes identifiers (not GraphML)
 function annotateItem(fmt, ids, warn) {
   return fmt && fmt.ids && fmt.ids.items ? ['Annotate', function () { annotate(fmt, ids, warn); }] : null;

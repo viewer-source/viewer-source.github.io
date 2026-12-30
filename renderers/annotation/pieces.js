@@ -148,7 +148,25 @@ function lazy(head, fetch) {
   function heads() { var h = {}; Object.keys(byProp).forEach(function (k) { h[k] = { head: T[byProp[k]].head }; }); return h; }
   // a table kept whole read at once (the learned table, which every run reads as text)
   function preload(n, text) { whole[PROP[n]] = TB.index(obj(n, text))[PROP[n]]; got[n + '|whole'] = 1; }
-  L = { ix: top, until: until, heads: heads, preload: preload, asked: 0, done: 0, wide: 0, step: null, pieces: function () { return Object.keys(got).length; } };
+  // every piece and cut-out table not yet in, fetched one at a time with gap ms between (the idle fetch of every
+  // piece, annotate.js prefetchAll); stop() true ends it; resolves with the count fetched
+  function every(gap, stop) {
+    var keys = [];
+    Object.keys(T).forEach(function (n) {
+      if (!PROP[n]) return;
+      if (PARTS[n] && T[n].parts) Object.keys(T[n].parts).forEach(function (p) { T[n].parts[p].forEach(function (x, i) { keys.push(n + '|' + p + '|' + i); }); });
+      else if (T[n].file) keys.push(n + '|whole');
+    });
+    var i = 0, n = 0;
+    function next() {
+      while (i < keys.length && got[keys[i]]) i++;
+      if (i >= keys.length || stop && stop()) return Promise.resolve(n);
+      wanted = {}; wanted[keys[i++]] = 1; n++;
+      return more().then(function () { return new Promise(function (r) { setTimeout(r, gap); }); }).then(next);
+    }
+    return next();
+  }
+  L = { ix: top, until: until, heads: heads, preload: preload, every: every, asked: 0, done: 0, wide: 0, step: null, pieces: function () { return Object.keys(got).length; } };
   return L;
 }
 

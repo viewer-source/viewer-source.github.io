@@ -47,6 +47,10 @@ var CD = require('../renderers/converter/cd_make.js');
   });
   // --pieces: the sample tables cut into pieces and served so (tests/lib/sample-pieces.js), the editor's pieces path
   var PS = process.argv.indexOf('--pieces') > 0 ? await require('./lib/sample-pieces.js').route(ctx, T) : null;
+  // --prefetch (with --pieces): the idle fetch of every piece switched on (annotate.js prefetchAll), checked to fetch
+  // them all, never a large table whole; without it, the switch off: only the map's pieces
+  var PF = PS && process.argv.indexOf('--prefetch') > 0;
+  if (PF) await ctx.addInitScript(function () { window.atlasNamesPrefetch = true; });
   // the tables' worker: this folder's, bundled now, with --local; the site's otherwise (its fetches routed as the page's)
   await ctx.route('**/annotation/worker.js*', function (r) {
     var w = local && require('./editor-now.js').annotationWorker(here);
@@ -81,7 +85,13 @@ var CD = require('../renderers/converter/cd_make.js');
   if (PS) { var w0 = Date.now(); for (var w = 0; w < 40 && !PS.asked.some(function (f) { return /^pieces\//.test(f); }); w++) await page.waitForTimeout(100); var wt = Date.now() - w0; ok('--pieces: the map\'s pieces asked for within 1.5 s of edit mode', wt < 1500, wt + ' ms'); await settle(page, 1500); warm0 = PS.asked.length; }
   else { await page.waitForTimeout(3000); ok('no pieces on the site: entering edit mode fetches none of the tables', !reqs.some(function (q) { return /\/annotation\/[^/]+\.tsv/.test(q.url); }), JSON.stringify(reqs.filter(function (q) { return /\/annotation\//.test(q.url); }).map(function (q) { return q.url; }))); }
   var t0 = await now(), r = await menu(await empty('ca1'), 'Annotate'), t1 = await now();
-  if (PS) ok('--pieces: the map\'s pieces fetched on entering edit mode, none at Annotate\'s press', warm0 > 0 && PS.asked.slice(0, warm0).some(function (f) { return /^pieces\//.test(f); }) && !PS.asked.slice(warm0).some(function (f) { return /^pieces\//.test(f); }), JSON.stringify([PS.asked.slice(0, warm0), PS.asked.slice(warm0)]));
+  if (PS && !PF) ok('--pieces: the map\'s pieces fetched on entering edit mode, none at Annotate\'s press', warm0 > 0 && PS.asked.slice(0, warm0).some(function (f) { return /^pieces\//.test(f); }) && !PS.asked.slice(warm0).some(function (f) { return /^pieces\//.test(f); }), JSON.stringify([PS.asked.slice(0, warm0), PS.asked.slice(warm0)]));
+  if (PF) {
+    var all = 0; require('fs').readdirSync(PS.dir + '/pieces').forEach(function (v) { all += require('fs').readdirSync(PS.dir + '/pieces/' + v).length; });
+    var pc = function () { return PS.asked.filter(function (f) { return /^pieces\//.test(f); }).length; };
+    for (var w2 = 0; w2 < 300 && pc() < all; w2++) await page.waitForTimeout(100);
+    ok('--prefetch: every piece fetched at idle, none twice', pc() === all && new Set(PS.asked).size === PS.asked.length, pc() + ' of ' + all);
+  }
   ok('CellDesigner: Annotate on the map\'s right-click', r === true, JSON.stringify(r));
   var ids = function (t, a) { try { return CD.idsOf(t, a).links.map(function (x) { return x.q.replace('bqbiol:', '') + ' ' + x.key; }); } catch (e) { return ['error ' + e.message]; } };
   var has = function (t, a, l) { var I = ids(t, a); return l.every(function (k) { return I.indexOf(k) >= 0; }); };
