@@ -761,7 +761,7 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-ptab tr.m2-mixed input[type="color"] { background: linear-gradient(to top right, transparent calc(50% - .6px), #9aa0a6 50%, transparent calc(50% + .6px)); }
   #m2-editwin .m2-ed-ptab tr.m2-mixed input[type="color"]::-webkit-color-swatch { background: transparent !important; }
   #m2-editwin .m2-ed-ptab tr.m2-mixed input[type="color"]::-moz-color-swatch { background: transparent !important; }
-  #m2-editwin .m2-ed-props :is(.m2-ed-pdef, .m2-ed-pidef, .m2-ed-pall, .m2-ed-pstd, .m2-ed-plall) { margin: 0 0 4px; }   /* on the text kind (recipe.css, the Edit window's greys); only their gap under them here */
+  #m2-editwin .m2-ed-props :is(.m2-ed-pdef, .m2-ed-pidef, .m2-ed-pall, .m2-ed-pstd, .m2-ed-plall) { margin: 0 4px 4px 0; }   /* on the text kind (recipe.css, the Edit window's greys); only their gaps here, 4 px right and under as the Add and Find row (.m2-ed-ppic): written back to back, they touched */
   #m2-view .m2-ed-palghost { position: absolute; z-index: 5; pointer-events: none; } #m2-view .m2-ed-palghost svg { display: block; }   /* the future node dragged from the palette, at its size */
   #m2-view .m2-ed-type { position: absolute; z-index: 5; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 0; background: #fff; color: #000; text-align: center; font-family: Dialog, Arial, Helvetica, sans-serif; outline: none; box-shadow: none; }   /* the text edited in place, in the glyph's own colours (create.js), no frame */
   /* How to edit (the "?" after the editing tools, or the ? key while editing; built by the editor from one list, editor/src/help.js) and
