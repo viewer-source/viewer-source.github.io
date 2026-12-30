@@ -1,7 +1,7 @@
 // The wait for the name tables said (editor/src/annotate.js busy, msgs.js sayBusy; book viewer/smart-opening-3, piece 9):
 // with two of the sample tables (tests/annotate/tables/) held 7 s, Annotate on a CellDesigner map added from a file says
-// nothing in its first second, then on the Edit window's grey line that the name tables are being read, from 5 s with
-// the tables' files counted, the page answering meanwhile, and the line gone with the result written; the second
+// nothing in its first second, then in a note by the pointer (the Edit window unmoved) that the name tables are being read, from 5 s with
+// the tables' files counted, the page answering meanwhile, and the note gone with the result written; the second
 // press, the tables in memory, says nothing.
 //   node tests/annotate-busy.js [base address] [--local]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), zlib = require('zlib');
@@ -62,7 +62,7 @@ var CD = require('../renderers/converter/cd_make.js');
   await page.goto(base, { waitUntil: 'load' });
   await OM.byFile(page, base, path.join(T, 'annotate-test.xml'));
   await edit();
-  var busyNow = function () { return page.evaluate(function () { var l = document.querySelector('#m2-editwin .m2-ed-trouble'); return { said: window.m2Messages.busy(), line: l && !l.hidden ? l.textContent : '', fault: !!(l && l.classList.contains('m2-ed-trouble-fault')) }; }); };
+  var busyNow = function () { return page.evaluate(function () { var l = document.querySelector('.m2-mbusy'), t = document.querySelector('#m2-editwin .m2-ed-trouble'), w = document.getElementById('m2-editwin'); return { said: window.m2Messages.busy(), line: l && !l.hidden ? l.textContent : '', fault: !!(t && !t.hidden), h: w ? Math.round(w.getBoundingClientRect().height) : 0 }; }); };
   var t0 = await now(), P = await empty('ca1');
   await page.keyboard.press('Escape'); await page.mouse.click(P[0], P[1], { button: 'right' }); await settle(page, 600);
   var at = Date.now();
@@ -78,7 +78,7 @@ var CD = require('../renderers/converter/cd_make.js');
   await settle(page, 600);
   var b4 = await busyNow();
   ok('nothing said in the first second', !b1.said && !b1.line, JSON.stringify(b1));
-  ok('from 1 s: Reading name tables, on the grey line', b2.said === 'Reading name tables' && b2.line === 'Reading name tables' && !b2.fault, JSON.stringify(b2));
+  ok('from 1 s: Reading name tables, in a note by the pointer, the Edit window unmoved', b2.said === 'Reading name tables' && b2.line === 'Reading name tables' && !b2.fault && b2.h === b1.h, JSON.stringify([b1, b2]));
   ok('the page answers meanwhile (a 50 ms timer within 200 ms)', stuck < 200, String(stuck));
   ok('from 5 s: the tables counted', /^Reading name tables, \d+ of \d+$/.test(b3.said) && b3.line === b3.said, JSON.stringify(b3));
   ok('the result written, the line gone', (await now()) !== t0 && !b4.said && !b4.line, JSON.stringify(b4));

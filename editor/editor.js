@@ -30707,6 +30707,8 @@
   var noteTimer;
   var px2;
   var py;
+  var busyEl;
+  var busyNow;
   function ready() {
     if (ctx) return;
     MAX = 200;
@@ -30774,7 +30776,7 @@
       },
       letGo: settle2,
       busy: function() {
-        return causes.busy || "";
+        return busyNow || "";
       },
       // the wait said now (sayBusy)
       say,
@@ -30838,10 +30840,30 @@
   }
   function sayBusy(t) {
     ready();
-    if ((causes.busy || "") === (t || "")) return;
-    if (t) causes.busy = t;
-    else delete causes.busy;
-    lineShow();
+    t = t || "";
+    if (busyNow === t) return;
+    busyNow = t;
+    if (!t) {
+      if (busyEl) busyEl.hidden = true;
+      return;
+    }
+    if (!busyEl || !busyEl.isConnected) {
+      busyEl = document.createElement("div");
+      busyEl.className = "m2-mnote m2-mnote-plain m2-mbusy";
+      busyEl.setAttribute("role", "status");
+      document.body.appendChild(busyEl);
+    }
+    var first = busyEl.hidden !== false || !busyEl.textContent;
+    busyEl.textContent = t;
+    busyEl.hidden = false;
+    if (!first) return;
+    var w = window.innerWidth, h = window.innerHeight, x = px2 != null ? px2 + 14 : w / 2 - 160, y = py != null ? py + 18 : 80, r;
+    busyEl.style.left = "0px";
+    busyEl.style.top = "0px";
+    r = busyEl.getBoundingClientRect();
+    var z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    busyEl.style.left = Math.max(8, Math.min(x, w - r.width - 8)) / z + "px";
+    busyEl.style.top = Math.max(8, Math.min(y, h - r.height - 8)) / z + "px";
   }
   function sayWait(t) {
     ready();
@@ -30906,7 +30928,7 @@
       return causes[k];
     }).join(" ");
     line2.classList.toggle("m2-ed-trouble-fault", ks.some(function(k) {
-      return k !== "offline" && k !== "folder" && k !== "busy";
+      return k !== "offline" && k !== "folder";
     }));
     line2.title = ks.length ? "The state now, and all messages" : "";
   }
