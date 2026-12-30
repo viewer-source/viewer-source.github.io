@@ -1936,7 +1936,12 @@ page, so its styles keep the base they were made on).
     if (!nearP) { nearP = near; near.then(function () { if (!editorComing) restNow(); else if (!restCap) restCap = setTimeout(restNow, 15000); }); }   // no editor to wait for: the rest at once; else at the latest 15 s on
     if (restGo) order.slice(NEAR).forEach(function (m) { files(m, true); });
   }
-  var idleWait = [function () { legendCard(); }];   // what comes at idle once the rest of the list is asked for (tier 2): the legend's cards, Overlays' code, the old map addresses
+  var idleWait = [];   // what comes at idle once the rest of the list is asked for (tier 2): the legend's cards, Overlays' code, the old map addresses
+  // a file fetched ahead at idle only so a later press is quick (the legend's cards, Overlays' code): none on a lean
+  // connection, where it comes at its press. The old map addresses are no such file (atIdle alone): the editor's first
+  // new ID is made free of them
+  function aheadAtIdle(f) { atIdle(function () { if (!lean()) f(); }); }
+  aheadAtIdle(function () { legendCard(); });
   function atIdle(f) { if (restGo) (window.requestIdleCallback || setTimeout)(f, { timeout: 3000 }); else idleWait.push(f); }
   function restNow() {   // the editor and its drawing code in (or failed, or none coming): the rest of the maps, then tier 2
     if (restGo) return;
@@ -1949,15 +1954,14 @@ page, so its styles keep the base they were made on).
   function afterFirst(f) { (window.requestIdleCallback || setTimeout)(f, { timeout: 2000 }); }
   // the legend's card loads quietly at idle once the rest of the maps are asked for (atIdle), so it shows at once when
   // opened, even on the first load; opened before, it loads its own picture (showLegend)
-  function legendCard() {   // both legends, the one that suits the map first
-    if (lean()) return;
+  function legendCard() {   // both legends, the one that suits the map first (aheadAtIdle)
     if (!document.querySelector('#m2-rail .m2-ri[data-win="leg"]') || getComputedStyle(document.getElementById('m2-rail')).display === 'none') return;
     var imgs = [].slice.call(document.querySelectorAll('#m2-legend img'));
     imgs.sort(function (a, b) { return (b.dataset.leg === suitedLegend()) - (a.dataset.leg === suitedLegend()); }).forEach(function (i) {
       get(i.dataset.src + BUILD, true).then(function () { if (!i.src) i.src = i.dataset.src + BUILD; });
     });
   }
-  window.addEventListener('resize', function () { if (current && restGo) legendCard(); });   // a style turning the icon column on later
+  window.addEventListener('resize', function () { if (current && restGo) aheadAtIdle(legendCard); });   // a style turning the icon column on later
   window.addEventListener('m2-flow', function () { if (siteList) { setMaps(siteList); route(); } });   // the picker's way of working changed: the list built for it, the address read again
   var view = document.getElementById('m2-view'), img = document.getElementById('m2-img');
   // the editor's drawing (an svg in the map window, replaced at each redraw, changed in place while dragging) marked for
@@ -4832,7 +4836,7 @@ page, so its styles keep the base they were made on).
   function infoHead(id) { return HEADS.filter(function (x) { return x.id === id && x.body; })[0] || null; }
   infoHeading('ovl', 'Overlays', function () { ovlBody(); });   // overlays: its code loaded the first time (ovlLoad)
   // at idle once the rest of the list is asked for, where the Overlays icon is, so its panel opens whole at its press
-  atIdle(function () { var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]'); if (b && b.offsetParent && !CLOSED && !lean()) ovlLoad(function () {}); });
+  aheadAtIdle(function () { var b = document.querySelector('#m2-rail .m2-ri[data-win="plug"]'); if (b && b.offsetParent && !CLOSED) ovlLoad(function () {}); });
   // fetched side by side, run in order (async false); now: pressed, at the link's front (else low, behind the maps' pictures)
   function ovlLoad(then, fail, now) {   // the overlay code, from the viewer's overlay/, in order (the panel last); fail: it did not load
     if (window.ViewerOverlay) { then(); return; }
