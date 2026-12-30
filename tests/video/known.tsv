@@ -1,3 +1,2 @@
 # Findings known and not yet fixed (book viewer/smart-opening-4): said as known by --ci, not red. One line each:
 # kind	moment	place (a regular expression)	since	what
-steps	annotate	^Annotate	2026-12-30	the same wait seen as a pressed menu, then the result
