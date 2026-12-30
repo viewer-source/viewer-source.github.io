@@ -14,6 +14,10 @@ baseurl: ""
 # short IDs for published maps (book File names and map IDs): a map moved to the website
 # has a short ID, written in its page, never in its file or name; #<ID> opens it. The template carries it to every own site
 map_ids: yes
+# the groups the list leaves out in every mode and never fetches ahead (the maps the browser tests open by address),
+# comma-separated: read by index.html and picker/index.html (atlas-app.html's hide=, the page head's first map in
+# _layouts/picker.html) and by release/budget.js
+hidden_groups: Tests
 
 collections:
   # one file per map in _maps/, written by build.py, published as /data/<name>/ (JSON), read by the atlas page

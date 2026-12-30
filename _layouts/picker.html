@@ -61,7 +61,7 @@
       // and a script after a sheet waits for that sheet, so asked for there it started a round trip late
       if (f) document.write('<link rel="preload" as="style" href="/picker/' + f + '?v={{ site.time | date: '%s' }}" />');
     })();
-{% if page.first %}{% assign hide = page.first.hide | split: "," %}{% assign fm = nil %}{% assign ms = site.maps | sort: "order" %}{% for m in ms %}{% unless hide contains m.group %}{% if m.deleted == nil or m.deleted == "" %}{% assign fm = m %}{% break %}{% endif %}{% endunless %}{% endfor %}
+{% if page.first %}{% assign hide = site.hidden_groups | split: "," %}{% assign fm = nil %}{% assign ms = site.maps | sort: "order" %}{% for m in ms %}{% unless hide contains m.group %}{% if m.deleted == nil or m.deleted == "" %}{% assign fm = m %}{% break %}{% endif %}{% endunless %}{% endfor %}
     // The first view's files asked for at once, while the page itself still arrives: the list of maps, and the first
     // map's picture and click data when the address names no other map (the map shown with no address: the first of
     // the list by order outside the hidden folders, as firstMap finds it for a visitor). Before, the list was asked for
