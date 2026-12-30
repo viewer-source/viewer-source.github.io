@@ -17,8 +17,8 @@
 //   mode     view to edit mode and back (the Edit icon), on an SBGN-ML and a CellDesigner map
 //   switch   the next map in the list, in view mode and in edit mode
 //   panels   every panel of the icon row opened and closed (Search, Info, Overlays, Settings, Downloads, Open in, ...)
-//   two steps (every gesture) the screen changed again more than 200 ms after its first change: a panel drawn empty,
-//            then filled; a button pressed, the answer later
+//   two steps (every gesture) the screen changed again more than 150 ms after its first change, still for 120 ms or
+//            more between: a panel drawn empty, then filled; a button pressed, the answer later
 //   freeze   (every moment) no animation frame for 300 ms or more: the page neither draws nor answers a click
 //   annotate Annotate on the map's right-click in edit mode, the name tables not yet read (a new context): the time
 //            until the map is annotated and the screen settles
@@ -54,7 +54,8 @@ function report(moment, place, fails, info) {
 }
 function fmtBox(b) { return b ? b.join(',') : '-'; }
 var LATE = 1000;    // ms: a part of the first view shown this long after the rest is a late part, its place empty meanwhile
-var STEP = 200;     // ms between the first change of a gesture and its last: past it, the person saw an unfinished screen
+var STEP = 150;     // ms between the first change of a gesture and its last: past it, the person saw an unfinished screen,
+var PAUSE = 120;    // when the screen stood still for this long between the two (an animation paints without a pause)
 var FREEZE = 300;   // ms without an animation frame: a person sees the editor stop (a click is not answered meanwhile)
 function describe(c, off) {
   off = off || 0; var T = function (t) { return Math.round(t - off); };
@@ -133,7 +134,10 @@ async function gesture(p, moment, place, act, o) {
   for (var i = 1; i < m.frames.length; i++) if (Object.keys(m.frames[i].reg).some(function (k) { return m.frames[i].reg[k].dStart > 1.5; })) { firstChange = Math.round(rec.frames[i].t - t0); break; }
   // a panel or a result drawn in two steps: part of the screen changes again well after the first change (a shell, then
   // its content), the person meanwhile looking at an empty or unfinished panel
-  if (firstChange != null && settle - firstChange > STEP) {
+  // (an animation paints frame after frame; a panel filled later shows a still pause between its two changes)
+  var pause = 0;
+  if (firstChange != null) { var ts = rec.frames.map(function (f) { return f.t - t0; }).filter(function (t) { return t >= firstChange - 1 && t <= settle + 1; }); for (var q = 1; q < ts.length; q++) pause = Math.max(pause, ts[q] - ts[q - 1]); }
+  if (firstChange != null && settle - firstChange > STEP && pause >= PAUSE) {
     var lateI = 0; m.frames.forEach(function (f, i) { if (Object.keys(f.reg).some(function (k) { return f.reg[k].dEnd > 1.5; })) lateI = i + 1; });
     fails.push({ kind: 'late', frame: Math.min(lateI, m.frames.length - 1), why: 'two steps: the screen changed at ' + firstChange + ' ms and again at ' + Math.round(settle) + ' ms (unfinished for ' + Math.round(settle - firstChange) + ' ms)' });
   }
