@@ -11,7 +11,7 @@ import { annotateItem } from './annotate.js';
 import { merge3 } from './merge.js';
 import { findHidden, hiddenWords } from './hidden.js';
 import { ask } from './say.js';
-import { markOff, markOn, msgNow, msgSetup, noteSay, say, sayFolder, sayWait, settle as msgSettle, windowSay } from './msgs.js';
+import { markOff, markOn, msgNow, msgSetup, noteSay, say, sayBusy, sayFolder, sayWait, settle as msgSettle, windowSay } from './msgs.js';
 import { outboxAll, outboxDone, outboxFresh, outboxGet, outboxKeep, outboxLoad } from './outbox.js';
 import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folderNow, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead, privSaved, privSoon } from './own.js';
 
@@ -877,6 +877,7 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     }
     function __run10() {   // run at start, in order (__start)
     msgSetup({ map: function () { return on ? name : ''; }, allow: allowFolder, editing: function () { return !!on; } });
+    shared.busy = sayBusy;   // a wait said on the Edit window's line (annotate.js: the name tables)
     document.addEventListener('click', folderAsk, true);   // before the page's own handler starts editing
     if (canFolder && V.folderName()) folder().catch(function () {});   // the handle read ahead, for the press
     window.m2EditSave = function () { return keptHereOnly() && V.current === map ? function () { save(); } : null; };   // the map's right-click, first (atlas-app.html)

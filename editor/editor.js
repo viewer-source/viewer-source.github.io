@@ -2560,27 +2560,27 @@
       }
       var OFF2 = {};
       function planAll(items2, procs, ix2, off2) {
-        var out = {}, got = {};
+        var out = {}, got2 = {};
         items2.forEach(function(it) {
-          got[it.id] = (it.keys || []).slice();
+          got2[it.id] = (it.keys || []).slice();
           if (it.kind === "complex") return;
           var r = M.exact(it.kind, it.label, ix2, it.keys);
           if (!r || !r.is.length && !r.encodedBy.length && !r.property.length) return;
-          got[it.id] = got[it.id].concat(r.is, r.encodedBy);
+          got2[it.id] = got2[it.id].concat(r.is, r.encodedBy);
           out[it.id] = { is: r.is, encodedBy: r.encodedBy, property: r.property, tier: "exact" };
         });
         items2.forEach(function(it) {
           if (it.kind !== "complex") return;
           var r = M.complex((it.members || []).map(function(m) {
-            return got[m] || [];
+            return got2[m] || [];
           }), ix2, it.keys);
           if (r) {
             out[it.id] = { is: r.is, encodedBy: [], property: [], tier: "complex1" };
-            got[it.id] = got[it.id].concat(r.is);
+            got2[it.id] = got2[it.id].concat(r.is);
           }
         });
         var two2 = plan2(items2.map(function(it) {
-          return Object.assign({}, it, { keys: got[it.id] });
+          return Object.assign({}, it, { keys: got2[it.id] });
         }), procs, ix2, off2 === void 0 ? OFF2 : off2);
         Object.keys(two2).forEach(function(id) {
           out[id] = two2[id];
@@ -3200,7 +3200,7 @@
         }).length;
         return { L: chem(p.ins), R: chem(p.outs), accs, open };
       }
-      function keyed2(procs, items2, got) {
+      function keyed2(procs, items2, got2) {
         var at2 = {}, by = {};
         items2.forEach(function(it) {
           by[it.id] = it;
@@ -3209,7 +3209,7 @@
           });
         });
         var K = function(it) {
-          return got && got[it.id] || it.keys || [];
+          return got2 && got2[it.id] || it.keys || [];
         };
         var of = function(L, enz) {
           var o = [];
@@ -3669,9 +3669,9 @@
           return fs.existsSync(file2) ? P.parse(fs.readFileSync(file2, "utf8")) : { rows: [], problems: [], warnings: [], unread: [], form: "id" };
         };
         if (what === "read" && args[1]) {
-          got = P.parse(args[1] === "-" ? stdin() : fs.readFileSync(args[1], "utf8"));
-          got.trees = { github: P.tree(got.rows, "github", true), website: P.tree(got.rows, "website", true) };
-          process.stdout.write(JSON.stringify(got));
+          got2 = P.parse(args[1] === "-" ? stdin() : fs.readFileSync(args[1], "utf8"));
+          got2.trees = { github: P.tree(got2.rows, "github", true), website: P.tree(got2.rows, "website", true) };
+          process.stdout.write(JSON.stringify(got2));
         } else if (what === "write") {
           rows = JSON.parse(stdin()), problems = P.check(rows);
           if (problems.length) {
@@ -3743,7 +3743,7 @@
       var stdin;
       var movedOf;
       var tableOf;
-      var got;
+      var got2;
       var rows;
       var problems;
       var t0;
@@ -3902,6 +3902,8 @@
       // the formats' own steps after a join of versions (merge.js fits; sbgn.js: line ends on their glyphs)
       cdBgOn: none,
       // whether a background image is selected (cdcreate.js), asked by Cmd+Delete (own.js)
+      busy: none,
+      // says a wait on the Edit window's line (msgs.js sayBusy, set by core.js), for annotate.js's name tables
       pics: none
       // the page's image cache and keeping by name (celldesigner.js), for an SBGN-ML map's images (sbgn.js, sbcreate.js, drawing.js)
     },
@@ -6564,12 +6566,12 @@
   }
   function cardAt(P) {
     if (!shared.sb || !sbJs || !sbJs.countsAt || shared.text.indexOf("<y:EdgeLabel") < 0) return null;
-    var o = cardAll(), pad = 2 / V.z, got = null;
+    var o = cardAll(), pad = 2 / V.z, got2 = null;
     Object.keys(o).forEach(function(id) {
       var b = o[id].box;
-      if (P[0] >= b[0] - pad && P[0] <= b[0] + b[2] + pad && P[1] >= b[1] - pad && P[1] <= b[1] + b[3] + pad) got = id;
+      if (P[0] >= b[0] - pad && P[0] <= b[0] + b[2] + pad && P[1] >= b[1] - pad && P[1] <= b[1] + b[3] + pad) got2 = id;
     });
-    return got;
+    return got2;
   }
   var SB_COLS;
   function __run33() {
@@ -7195,7 +7197,7 @@
     var C = cdCurves[1];
     if (!C) return null;
     if (!Object.prototype.hasOwnProperty.call(C, m[1])) {
-      var got = C[m[1]] = {}, o = null;
+      var got2 = C[m[1]] = {}, o = null;
       try {
         o = window.cdrender.one(t, m[1], { groups: true });
       } catch (e) {
@@ -7207,7 +7209,7 @@
           var v = xy.split(",");
           return [parseFloat(v[0]), parseFloat(v[1])];
         });
-        if (pts.length > 2) got[q[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&")] = pts;
+        if (pts.length > 2) got2[q[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&")] = pts;
       }
     }
     return C[m[1]][id] || null;
@@ -8057,7 +8059,7 @@
     });
     return h;
   }
-  function load(at2) {
+  function load(at2, step2) {
     return fetch(at2 + "tables.json").then(function(r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
@@ -8065,8 +8067,13 @@
       var T = head.tables || {}, names = import_tables.default.NAMES.filter(function(n) {
         return T[n] && T[n].file;
       });
+      var done = 0;
+      if (step2) step2(0, names.length);
       return Promise.all(names.map(function(n) {
-        return fetch(at2 + T[n].file).then(gunzip);
+        return fetch(at2 + T[n].file).then(gunzip).then(function(t) {
+          if (step2) step2(++done, names.length);
+          return t;
+        });
       })).then(function(texts) {
         var by = {};
         names.forEach(function(n, j) {
@@ -8081,7 +8088,7 @@
   function tables() {
     if (ix) return Promise.resolve(ix);
     if (loading) return loading;
-    loading = load(base()).then(function(r) {
+    loading = load(base(), progress).then(function(r) {
       ix = r.ix;
       learnedText = r.learned;
       heads = headsOf(ix);
@@ -8109,7 +8116,44 @@
       c[k][1]("worker failed");
     });
   }
+  var waits;
+  var waitAt;
+  var waitT;
+  var got;
+  function progress(d, n) {
+    got = [d, n];
+    busyShow();
+  }
+  function busyShow() {
+    if (!shared.busy) return;
+    var t = !waits ? "" : Date.now() - waitAt < 1e3 ? "" : "Reading name tables" + (Date.now() - waitAt >= 5e3 && got && got[1] ? ", " + got[0] + " of " + got[1] : "");
+    shared.busy(t);
+  }
+  function tick() {
+    busyShow();
+    if (waits) waitT = setTimeout(tick, 250);
+  }
+  function busy(p) {
+    if (!waits) {
+      waits = 0;
+      waitAt = Date.now();
+      got = null;
+      waitT = setTimeout(tick, 250);
+    }
+    waits++;
+    var end = function() {
+      if (--waits) return;
+      clearTimeout(waitT);
+      waitT = null;
+      busyShow();
+    };
+    p.then(end, end);
+    return p;
+  }
   function offAsk(op, args) {
+    return busy(offAsk1(op, args));
+  }
+  function offAsk1(op, args) {
     if (!offNo2 && !offW2 && typeof Worker !== "undefined" && V && V.renderers) {
       offCalls2 = {};
       offSeq2 = 0;
@@ -8117,6 +8161,10 @@
         offW2 = new Worker(V.renderers + "annotation/worker.js" + (V.build || ""));
         offW2.onmessage = function(e) {
           var m = e.data, c = offCalls2[m.id];
+          if (m.progress) {
+            progress(m.progress[0], m.progress[1]);
+            return;
+          }
           if (!c) return;
           delete offCalls2[m.id];
           if (m.heads) heads = m.heads;
@@ -8180,14 +8228,14 @@
       });
     }) : procs;
     if (!want.length) return [];
-    var got = {};
+    var got2 = {};
     items2.forEach(function(it) {
-      got[it.id] = (it.keys || []).slice();
+      got2[it.id] = (it.keys || []).slice();
     });
     list3.forEach(function(w) {
-      if (got[w.id]) got[w.id] = got[w.id].concat(w.is, w.encodedBy);
+      if (got2[w.id]) got2[w.id] = got2[w.id].concat(w.is, w.encodedBy);
     });
-    return import_process.default.plan(import_process.default.keyed(want, items2, got), I).map(function(w) {
+    return import_process.default.plan(import_process.default.keyed(want, items2, got2), I).map(function(w) {
       return { id: w.id, proc: true, is: w.is, encodedBy: [], property: [] };
     });
   }
@@ -8242,13 +8290,13 @@
       return null;
     });
   }
-  function findWrite(fmt2, id, kind, links, got, others) {
+  function findWrite(fmt2, id, kind, links, got2, others) {
     var del = import_find.default.replaced(kind, links), w;
-    if (got.sure) {
-      var all = got.sure.is.concat(got.sure.encodedBy, got.sure.property);
-      w = { is: got.sure.is, encodedBy: got.sure.encodedBy, property: got.sure.property, note: noteOf(all, today(), kind, got.sure.tier, heads) };
+    if (got2.sure) {
+      var all = got2.sure.is.concat(got2.sure.encodedBy, got2.sure.property);
+      w = { is: got2.sure.is, encodedBy: got2.sure.encodedBy, property: got2.sure.property, note: noteOf(all, today(), kind, got2.sure.tier, heads) };
     } else {
-      var rows = got.rows || [];
+      var rows = got2.rows || [];
       if (!rows.length) return false;
       if (rows.length === 1) w = { is: rows[0].write.is, encodedBy: rows[0].write.encodedBy, property: rows[0].write.property };
       else w = { is: [], encodedBy: [], property: [], version: [].concat.apply([], rows.map(function(r) {
@@ -8910,8 +8958,8 @@
   }
   function cdGateOk(i) {
     if (i < 0) return false;
-    var r = cdRole(i), need2 = cdMk.NEED[CD_GATE[tool.kind]], got = shared.cdGate && shared.cdGate.kind === CD_GATE[tool.kind] ? shared.cdGate.inputs : [];
-    if (got.length < need2) return r === "epn" && got.indexOf(nodes2[i].id) < 0;
+    var r = cdRole(i), need2 = cdMk.NEED[CD_GATE[tool.kind]], got2 = shared.cdGate && shared.cdGate.kind === CD_GATE[tool.kind] ? shared.cdGate.inputs : [];
+    if (got2.length < need2) return r === "epn" && got2.indexOf(nodes2[i].id) < 0;
     return r === "proc" || r === "epn" && !cdStrict();
   }
   function cdGateLand(i, P) {
@@ -8935,8 +8983,8 @@
     });
   }
   function cdGateLand0(k, P) {
-    var need2 = cdMk.NEED[CD_GATE[tool.kind]], got = shared.cdGate && shared.cdGate.kind === CD_GATE[tool.kind] ? shared.cdGate.inputs.length : 0;
-    return got >= need2 ? cdGateLand(k, P) : null;
+    var need2 = cdMk.NEED[CD_GATE[tool.kind]], got2 = shared.cdGate && shared.cdGate.kind === CD_GATE[tool.kind] ? shared.cdGate.inputs.length : 0;
+    return got2 >= need2 ? cdGateLand(k, P) : null;
   }
   function __run142() {
     V.view.addEventListener("pointerleave", function() {
@@ -16134,8 +16182,8 @@
     Object.keys(mine).forEach(function(k) {
       var r = mine[k], s = r.site && stems[r.site];
       if (!s) return;
-      var waits = on && site && rid(site.id) === k || r.saved != null && r.text !== r.saved;
-      if (waits || r.sha && s.src && s.src !== r.sha && Date.now() - r.at < 36e5) {
+      var waits2 = on && site && rid(site.id) === k || r.saved != null && r.text !== r.saved;
+      if (waits2 || r.sha && s.src && s.src !== r.sha && Date.now() - r.at < 36e5) {
         held3[s.id] = 1;
         return;
       }
@@ -16954,13 +17002,13 @@
       };
       return Promise.all([api("/git/commits/" + h).then(ghJson), a.acts.length ? read2("places.tsv") : null].concat(a.pages.map(function(p) {
         return read2(ghPath(filePath("maps", p.stem || stemOf(p.id), ".md")));
-      }))).then(function(got) {
+      }))).then(function(got2) {
         var tree = a.pages.map(function(p, i) {
-          var d = got[i + 2];
+          var d = got2[i + 2];
           return { path: filePath("maps", p.stem || stemOf(p.id), ".md"), mode: "100644", type: "blob", content: frontText(p.id, d ? textOf(d.content) : null, frontEdit(p.id, p.spec), at2) };
         });
         if (a.acts.length) {
-          var pl = got[1] ? import_places.default.parse(textOf(got[1].content)) : { rows: [], unread: [] };
+          var pl = got2[1] ? import_places.default.parse(textOf(got2[1].content)) : { rows: [], unread: [] };
           if (pl.unread.length) {
             placesUnread(pl.unread);
             throw new Error("places.tsv on GitHub has lines this viewer cannot read (" + pl.unread[0] + "), not written");
@@ -16969,7 +17017,7 @@
           text = import_places.default.write(rows);
           tree.push({ path: "places.tsv", mode: "100644", type: "blob", content: text });
         }
-        return ghPost("/git/trees", { base_tree: got[0].tree.sha, tree });
+        return ghPost("/git/trees", { base_tree: got2[0].tree.sha, tree });
       }).then(function(t) {
         return ghPost("/git/commits", { message: a.message, tree: t.sha, parents: [h] });
       }).then(function(c) {
@@ -17770,7 +17818,7 @@
     return btoa(s);
   }
   function siteGlyphs() {
-    var got = api("/contents/maps/glyphs?ref=main").then(function(r) {
+    var got2 = api("/contents/maps/glyphs?ref=main").then(function(r) {
       return r.status === 404 ? [] : ghJson(r);
     }).then(function(d) {
       return dirWhole("maps/glyphs", d).then(function(y) {
@@ -17784,7 +17832,7 @@
       return o;
     });
     return function(n) {
-      return got.then(function(o) {
+      return got2.then(function(o) {
         return o[n] || null;
       });
     };
@@ -18266,14 +18314,14 @@
         return [];
       });
     };
-    var got = Promise.all([gh2 ? fromGh().then(function(l) {
+    var got2 = Promise.all([gh2 ? fromGh().then(function(l) {
       recErr = null;
       return l;
     }, function(e) {
       recErr = e;
       return [];
     }) : Promise.resolve([]), fromBrowser(), fromFolder()]);
-    recsNow = got.then(function(ls) {
+    recsNow = got2.then(function(ls) {
       var seen2 = {}, l = [];
       ls.forEach(function(x) {
         (x || []).filter(Boolean).forEach(function(r) {
@@ -18764,7 +18812,7 @@
             });
           }), pl, api("/git/commits/" + h).then(j), more, texts]);
         }).then(function(cm) {
-          var d = cm[0], got = !cm[1] ? null : cm[1].content ? import_places.default.parse(textOf(cm[1].content)) : { rows: [], unread: [] };
+          var d = cm[0], got2 = !cm[1] ? null : cm[1].content ? import_places.default.parse(textOf(cm[1].content)) : { rows: [], unread: [] };
           var taken2 = Object.assign({}, used);
           d.forEach(function(f) {
             taken2[f.name.replace(/\.[^.]+$/, "")] = 1;
@@ -18772,7 +18820,7 @@
           (V.maps || []).forEach(function(m) {
             if (m.publicName) taken2[m.publicName] = 1;
           });
-          (got && got.rows || []).concat(plc ? plc.rows : []).forEach(function(r) {
+          (got2 && got2.rows || []).concat(plc ? plc.rows : []).forEach(function(r) {
             if (r.kind === "map") taken2[r.id] = 1;
           });
           ids = part.map(function(it) {
@@ -18781,11 +18829,11 @@
             taken2[id] = 1;
             return id;
           });
-          if (got && got.unread.length) placesUnread(got.unread);
-          else if (got) {
+          if (got2 && got2.unread.length) placesUnread(got2.unread);
+          else if (got2) {
             acts = placesMadeActs(part, ids);
             try {
-              rows = import_places.default.apply(got.rows, acts).rows;
+              rows = import_places.default.apply(got2.rows, acts).rows;
               text = import_places.default.write(rows);
             } catch (e) {
               late = acts;
@@ -20755,12 +20803,12 @@
         plc.sha = d.sha;
         return false;
       }
-      var was = plc && plc.repo === repo() ? import_places.default.write(plc.rows) : "", got = import_places.default.parse(textOf(d.content || ""));
-      if (got.unread.length) {
-        placesUnread(got.unread);
+      var was = plc && plc.repo === repo() ? import_places.default.write(plc.rows) : "", got2 = import_places.default.parse(textOf(d.content || ""));
+      if (got2.unread.length) {
+        placesUnread(got2.unread);
         return false;
       }
-      var rows = placesWaiting(got.rows);
+      var rows = placesWaiting(got2.rows);
       placesKeep(rows, d.sha);
       return import_places.default.write(rows) !== was;
     }).catch(function() {
@@ -20772,12 +20820,12 @@
     return api("/contents/places.tsv?ref=main").then(function(r) {
       return r.status === 404 ? {} : ghJson(r);
     }).then(function(d) {
-      var got = d.content ? import_places.default.parse(textOf(d.content)) : { rows: [], unread: [] };
-      if (got.unread.length) {
-        placesUnread(got.unread);
-        throw new Error("places.tsv on GitHub has lines this viewer cannot read (" + got.unread[0] + "), not written");
+      var got2 = d.content ? import_places.default.parse(textOf(d.content)) : { rows: [], unread: [] };
+      if (got2.unread.length) {
+        placesUnread(got2.unread);
+        throw new Error("places.tsv on GitHub has lines this viewer cannot read (" + got2.unread[0] + "), not written");
       }
-      rows = import_places.default.apply(got.rows, acts).rows;
+      rows = import_places.default.apply(got2.rows, acts).rows;
       return api("/contents/places.tsv", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, content: b64(import_places.default.write(rows)), sha: d.sha || void 0, branch: "main" }) });
     }).then(function(r) {
       if ((r.status === 409 || r.status === 422) && tries < 3) return new Promise(function(ok) {
@@ -20809,16 +20857,16 @@
   }
   function placesHere(acts) {
     if (!placesOn() || !acts || !acts.length) return null;
-    var got;
+    var got2;
     try {
-      got = import_places.default.apply(plc.rows, acts);
+      got2 = import_places.default.apply(plc.rows, acts);
     } catch (e) {
       warn("Places not changed (" + (e.places ? e.places[0] : e.message) + ").");
       return null;
     }
-    placesKeep(got.rows);
+    placesKeep(got2.rows);
     plcWrote.at = Date.now();
-    return got.back;
+    return got2.back;
   }
   function placesFlush() {
     var s = plSend;
@@ -22668,13 +22716,13 @@
         var x2 = a.name.match(/\.[^.]+$/)[0], y = b.name.match(/\.[^.]+$/)[0];
         return rank[x2] - rank[y] || (a.name < b.name ? -1 : 1);
       });
-      var checks = [], got = {}, todo = maps.filter(function(f) {
+      var checks = [], got2 = {}, todo = maps.filter(function(f) {
         var ext2 = f.name.match(/\.[^.]+$/)[0], id = f.name.slice(0, -ext2.length), c = had[id], mdSha = md[id] || "";
         f.ext = ext2;
         f.id = f.stem = id;
         f.mdSha = mdSha;
         if (c && c.sha === f.sha && c.mdSha === mdSha && c.ext === ext2 && "body" in c) {
-          got[f.path] = c;
+          got2[f.path] = c;
           return c.checked ? false : (checks.push(f), false);
         }
         return true;
@@ -22683,9 +22731,9 @@
         return Promise.all([privText(f.path, f.sha), f.mdSha ? privText(filePath("maps", f.stem, ".md"), f.mdSha) : ""]).then(function(t) {
           return drawText(t[0]).then(function(d) {
             news = true;
-            got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), body: privBody(t[1]), checked: true };
+            got2[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), body: privBody(t[1]), checked: true };
             var o = had[f.id];
-            if (o && o.sha === f.sha && o.click) got[f.path].click = o.click;
+            if (o && o.sha === f.sha && o.click) got2[f.path].click = o.click;
           });
         }).catch(function() {
         });
@@ -22698,25 +22746,25 @@
         return privClick(now[id], id, cl, st);
       };
       var check = Promise.all(checks.map(function(f) {
-        var c = got[f.path];
+        var c = got2[f.path];
         return blobSha(c.text).then(function(s) {
           if (s === c.sha) {
-            got[f.path] = Object.assign({}, c, { checked: true });
+            got2[f.path] = Object.assign({}, c, { checked: true });
             news = true;
           } else {
-            delete got[f.path];
+            delete got2[f.path];
             todo.push(f);
           }
         });
       }));
       var redraw = function() {
         return Promise.all(maps.map(function(f) {
-          var c = got[f.path];
+          var c = got2[f.path];
           if (!c || !c.text || !c.svg) return null;
           return drawnStale(c.text, c.svg).then(function(old) {
             if (!old) return;
             return drawText(c.text).then(function(d) {
-              got[f.path] = Object.assign({}, got[f.path], { svg: d.svg, width: d.width, height: d.height });
+              got2[f.path] = Object.assign({}, got2[f.path], { svg: d.svg, width: d.width, height: d.height });
               news = true;
             }, function() {
             });
@@ -22727,7 +22775,7 @@
         return Promise.all([lane(), lane(), lane(), lane()]);
       }).then(function() {
         maps.forEach(function(f) {
-          if (got[f.path]) now[f.id] = got[f.path];
+          if (got2[f.path]) now[f.id] = got2[f.path];
         });
         return Promise.all(Object.keys(now).map(click2).concat([privExtras(files, now, st)]));
       }).then(function() {
@@ -28513,10 +28561,10 @@
     }), add2 = P.keys.filter(function(k) {
       return had.indexOf(k) < 0;
     }), said = [];
-    var got = [];
-    if (add2.length) got.push(add2.length + " added");
-    if (P.keys.length > add2.length) got.push(P.keys.length - add2.length + " already there");
-    if (got.length) said.push(got.join(", "));
+    var got2 = [];
+    if (add2.length) got2.push(add2.length + " added");
+    if (P.keys.length > add2.length) got2.push(P.keys.length - add2.length + " already there");
+    if (got2.length) said.push(got2.join(", "));
     if (P.bad.length) said.push("Not read: " + P.bad.join(" ") + " (" + (ANN_DB[pick] ? ANN_DB[pick].say : R.dbs.map(function(d) {
       return ANN_DB[d].say;
     }).join("; ")) + ")" + P.fits.map(function(f) {
@@ -30725,6 +30773,10 @@
         });
       },
       letGo: settle2,
+      busy: function() {
+        return causes.busy || "";
+      },
+      // the wait said now (sayBusy)
       say,
       // a text put through the table, as the editor's warn() does (tests/messages.js)
       wait: sayWait
@@ -30782,6 +30834,13 @@
     if (!(cause in causes)) return;
     delete causes[cause];
     delete shownWin[cause];
+    lineShow();
+  }
+  function sayBusy(t) {
+    ready();
+    if ((causes.busy || "") === (t || "")) return;
+    if (t) causes.busy = t;
+    else delete causes.busy;
     lineShow();
   }
   function sayWait(t) {
@@ -30847,7 +30906,7 @@
       return causes[k];
     }).join(" ");
     line2.classList.toggle("m2-ed-trouble-fault", ks.some(function(k) {
-      return k !== "offline" && k !== "folder";
+      return k !== "offline" && k !== "folder" && k !== "busy";
     }));
     line2.title = ks.length ? "The state now, and all messages" : "";
   }
@@ -31651,11 +31710,11 @@
         });
         if (!(repo() && token())) return;
         return (navigator.locks && navigator.locks.query ? navigator.locks.query() : Promise.resolve({ held: [] })).then(function(q) {
-          var busy2 = (q.held || []).map(function(h) {
+          var busy3 = (q.held || []).map(function(h) {
             return h.name;
           });
           var list3 = here().filter(function(r) {
-            return !(on && site && site.id === r.id) && busy2.indexOf("atlas-edit-" + r.key) < 0;
+            return !(on && site && site.id === r.id) && busy3.indexOf("atlas-edit-" + r.key) < 0;
           }), back2 = [], says = [], sent = 0;
           return list3.reduce(function(p, r) {
             return p.then(function() {
@@ -32264,6 +32323,7 @@
     }, allow: allowFolder, editing: function() {
       return !!on;
     } });
+    shared.busy = sayBusy;
     document.addEventListener("click", folderAsk, true);
     if (canFolder && V.folderName()) folder().catch(function() {
     });
@@ -34687,9 +34747,9 @@
     w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + "</h3>" + nowP + cards + '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-tok" hidden><h3 id="m2-ask-th">Work on GitHub</h3><p class="m2-ask-how">' + tokHow() + '</p><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><p class="m2-ask-how m2-tok-classic" hidden>' + tokClassic() + '</p><button type="button" class="m2-ui-ask m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Back</button></div><div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div><div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder. GitHub is unchanged.</p><button type="button" class="m2-ui-ask m2-ask-ok">OK</button></div>';
     veil.appendChild(w);
     document.body.appendChild(veil);
-    var busy2 = false, cardOpen = false;
+    var busy3 = false, cardOpen = false;
     var close = function(then) {
-      if (busy2) return;
+      if (busy3) return;
       veil.remove();
       window.removeEventListener("keydown", key, true);
       document.removeEventListener("pointerdown", seen2, true);
@@ -34757,19 +34817,19 @@
     });
     var go = function() {
       var v = tin.value.trim();
-      if (!v || busy2) return;
-      busy2 = true;
+      if (!v || busy3) return;
+      busy3 = true;
       tgo.disabled = true;
       tsay.hidden = true;
       connect(v).then(function() {
-        busy2 = false;
+        busy3 = false;
         offSay = null;
         buttons();
         quiet();
         localBox();
         close(false);
       }, function(e) {
-        busy2 = false;
+        busy3 = false;
         tgo.disabled = false;
         tsay.hidden = false;
         tsay.classList.add("m2-ask-bad");
@@ -34790,7 +34850,7 @@
       });
     });
     var copyOut = function(dir) {
-      busy2 = true;
+      busy3 = true;
       say2.hidden = true;
       say2.classList.remove("m2-ask-bad");
       var where2 = dir ? "\u201C" + dir.name + "\u201D" : "this browser";
@@ -34841,10 +34901,10 @@
         done.hidden = false;
         done.querySelector("h3").textContent = dir ? "Working from " + where2 : "Working in this browser";
         done.querySelector("p").innerHTML = dir ? "Every change is saved in this folder. GitHub is unchanged." : "Every change is kept in this browser only. GitHub is unchanged.";
-        busy2 = false;
+        busy3 = false;
         done.querySelector(".m2-ask-ok").focus();
       }).catch(function(e) {
-        busy2 = false;
+        busy3 = false;
         wait.hidden = true;
         pick.hidden = false;
         say2.hidden = false;
@@ -36837,7 +36897,7 @@
     };
     window.m2EditMapItems = function() {
       if (!emptyClick()) return null;
-      var tick = function(v) {
+      var tick2 = function(v) {
         return v ? '<span class="m2-cx-key" aria-hidden="true">\u2713</span>' : "";
       };
       return [
@@ -36845,8 +36905,8 @@
         ["Repack all complexes", function() {
           pack([]);
         }],
-        ["Show grid", gridShow, tick(gridSet.shown), gridSet.shown],
-        ["Snap to grid", gridSnap, tick(gridSet.snap), gridSet.snap]
+        ["Show grid", gridShow, tick2(gridSet.shown), gridSet.shown],
+        ["Snap to grid", gridSnap, tick2(gridSet.snap), gridSet.snap]
       ].concat(shared.F.mapItems && shared.F.mapItems() || [], [annotateItem(propFmt(), null, warn)].filter(Boolean));
     };
     window.m2EditAddBend = function() {
@@ -38053,7 +38113,7 @@
   var tap;
   var drag2;
   var snapAt;
-  var busy;
+  var busy2;
   var loose;
   var slid;
   var railed1;
@@ -38518,11 +38578,11 @@
     return pts;
   }
   function settle3(c, C, O, At, how) {
-    busy++;
+    busy2++;
     try {
       settle1(c, C, O, At, how);
     } finally {
-      busy--;
+      busy2--;
     }
   }
   function settle1(c, C, O, At, how) {
@@ -39485,7 +39545,7 @@
     paint();
   }
   function follow2() {
-    if (busy || !active()) return;
+    if (busy2 || !active()) return;
     var L = list2(), ix2 = idx(), ch = false;
     var gone = [];
     L.forEach(function(c) {
@@ -39595,7 +39655,7 @@
     return ownSet;
   }
   function keep2() {
-    if (!active() || busy) return;
+    if (!active() || busy2) return;
     var L = list2(), ix2 = idx(), ch = false;
     L.forEach(function(c) {
       var C = circleOf(c), ms = c.m.map(function(id) {
@@ -40823,24 +40883,24 @@
   }
   function ringTidy() {
     if (!active() || !ringsOn()) return null;
-    var L = list2(), got = [], nb = ringNbs(), off2 = 0;
+    var L = list2(), got2 = [], nb = ringNbs(), off2 = 0;
     if (!L.length) return null;
     nodes2.forEach(function(n, i) {
       var k = ringOwner(i, L, nb, true);
       if (k < 0) return;
       var b = boxOf(i), c = L[k], q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]);
       if (!q) return;
-      got.push({ id: n.id, k });
+      got2.push({ id: n.id, k });
       var to = gridAt(c, q);
       if (Math.hypot(to[0] - b[0] - b[2] / 2, to[1] - b[1] - b[3] / 2) > 0.01) off2++;
     });
-    return { ids: got.map(function(g) {
+    return { ids: got2.map(function(g) {
       return g.id;
     }), moves: function() {
       return off2 > 0;
     }, place: function() {
       var ix2 = idx(), L22 = list2(), nb2 = {};
-      got.forEach(function(g) {
+      got2.forEach(function(g) {
         var i = ix2[g.id], c = L22[g.k];
         if (i == null || !c) return;
         var b = boxOf(i), q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]);
@@ -41108,14 +41168,14 @@
       return +fmt(v);
     });
     commit(null, { name: "moved along its circle", ids: [id], merge: true, parsed: true, sel: [id], selE: eids, write: function() {
-      busy++;
+      busy2++;
       try {
         var i0 = idx()[id], p0 = centre(i0), q0 = isProc(i0) ? portsNow(i0) : null;
         setBoxes(nb);
         settle3(c, C, C);
         if (depsAt(id, k, L).length) carryJoint(c, id, p0, q0);
       } finally {
-        busy--;
+        busy2--;
       }
       save2(L);
     } });
@@ -41203,7 +41263,7 @@
     });
     var gone = deps0.length && L[main0].m.indexOf(id) < 0 ? deps0 : [];
     if (gone.length) {
-      busy++;
+      busy2++;
       try {
         gone.forEach(function(c) {
           var q = c.m.indexOf(id);
@@ -41211,7 +41271,7 @@
           unmake(c);
         });
       } finally {
-        busy--;
+        busy2--;
       }
       L = L.filter(function(c) {
         return gone.indexOf(c) < 0;
@@ -41221,20 +41281,20 @@
     if (lev && !L.some(function(c) {
       return c.m.indexOf(id) >= 0;
     })) {
-      busy++;
+      busy2++;
       try {
         levelEnds([i], lev);
       } finally {
-        busy--;
+        busy2--;
       }
     }
     if (from && from.m.indexOf(id) < 0) {
-      busy++;
+      busy2++;
       try {
         plainLines(lg.ids);
         if (from.m.length && L.indexOf(from) >= 0) settle3(from, circleOf(from), circleOf(from));
       } finally {
-        busy--;
+        busy2--;
       }
     }
     if (ch) save2(L);
@@ -41260,7 +41320,7 @@
     nb[i] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]].map(function(v) {
       return +fmt(v);
     });
-    busy++;
+    busy2++;
     try {
       setBoxes(nb);
       c.m.push(id);
@@ -41275,7 +41335,7 @@
       }));
       settle3(c, [c.x, c.y, Math.max(c.r, need2)], C);
     } finally {
-      busy--;
+      busy2--;
     }
     save2(L);
   }
@@ -41485,14 +41545,14 @@
         shared.movedFrom[r.id[i]] = r.rest[i];
       });
     });
-    busy++;
+    busy2++;
     try {
       setBoxes(nb);
       Z.S.forEach(function(r) {
         settle3(L[r.k], r.C, r.C);
       });
     } finally {
-      busy--;
+      busy2--;
     }
     save2(L);
   }
@@ -41775,13 +41835,13 @@
       letGo2(c, L);
       change(L, "circle deleted");
     } else commit(null, { name: "circle deleted", parsed: true, write: function() {
-      busy++;
+      busy2++;
       try {
         unmake(c);
         letGo2(c, L);
         save2(L);
       } finally {
-        busy--;
+        busy2--;
       }
     } });
     sel = -1;
@@ -41920,7 +41980,7 @@
       L[k].m.splice(L[k].m.indexOf(id), 1);
     });
     commit(null, { name: "taken off the circle", parsed: true, write: function() {
-      busy++;
+      busy2++;
       try {
         if (isProc(i)) levelEnds([i], circleOf(c0));
         if (ids.length) plainLines(ids);
@@ -41931,7 +41991,7 @@
         if (c0.m.length) settle3(c0, circleOf(c0), circleOf(c0));
         save2(L22);
       } finally {
-        busy--;
+        busy2--;
       }
     } });
     paint();
@@ -42010,7 +42070,7 @@
     drag2 = null;
     snapAt = -1;
     railed1 = null;
-    busy = 0;
+    busy2 = 0;
     loose = null;
     slid = null;
     carry = [];

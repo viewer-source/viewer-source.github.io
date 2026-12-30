@@ -65,6 +65,7 @@ export function msgSetup(c) {
     marks: function () { return Object.assign({}, causes); },
     list: function () { return log.map(function (e) { return { text: e.text, where: e.where, map: e.map }; }); },
     letGo: settle,
+    busy: function () { return causes.busy || ''; },   // the wait said now (sayBusy)
     say: say,   // a text put through the table, as the editor's warn() does (tests/messages.js)
     wait: sayWait   // the changes waiting said, as core.js waitShow does (tests/messages.js)
   };
@@ -108,6 +109,14 @@ export function markOff(cause) {
   delete causes[cause]; delete shownWin[cause];
   lineShow();
 }
+// a wait being said (the name tables read for Annotate or Find, annotate.js): the Edit window's grey line while it
+// lasts, t empty ends it; not kept in the list, as it is no trouble
+export function sayBusy(t) {
+  ready();
+  if ((causes.busy || '') === (t || '')) return;
+  if (t) causes.busy = t; else delete causes.busy;
+  lineShow();
+}
 // the changes waiting and the passing lines (core.js waitShow): offline is the Edit window's line; a passing line a note while editing
 export function sayWait(t) {
   ready();
@@ -148,7 +157,7 @@ function lineShow() {
   if (ks.length && line.previousElementSibling !== tools) { if (tools) tools.insertAdjacentElement('afterend', line); else ew.insertBefore(line, ew.firstChild); }
   line.hidden = !ks.length;
   line.textContent = ks.map(function (k) { return causes[k]; }).join(' ');
-  line.classList.toggle('m2-ed-trouble-fault', ks.some(function (k) { return k !== 'offline' && k !== 'folder'; }));   // offline and the folder grey, as the list's line; a fault red
+  line.classList.toggle('m2-ed-trouble-fault', ks.some(function (k) { return k !== 'offline' && k !== 'folder' && k !== 'busy'; }));   // offline, the folder and a wait grey, as the list's line; a fault red
   line.title = ks.length ? 'The state now, and all messages' : '';
 }
 function pressed() {   // the folder alone: the browser's question, inside the press; else the state now

@@ -13,7 +13,7 @@
 // What is written, and when an item is left as it is: renderers/annotation/match.js exact() and complex(), then
 // renderers/annotation/layer2.js (learned names, families, previous symbols, charged forms, reactions); the learned
 // table is joined by the open map's own label and identifier pairs.
-import { V } from './state.js';
+import { V, shared } from './state.js';
 import TB from '../../renderers/annotation/tables.js';
 import L2 from '../../renderers/annotation/layer2.js';
 import FD from '../../renderers/annotation/find.js';
@@ -29,10 +29,12 @@ function gunzip(r) {
 function headsOf(I) { var h = {}; Object.keys(I || {}).forEach(function (k) { if (I[k] && I[k].head) h[k] = { head: I[k].head }; }); return h; }
 // every table read (tables.json names each file) from at, the index built once: here when no worker runs, and in the
 // worker (editor/worker/annotate.js) by the same code
-function load(at) {
+function load(at, step) {
   return fetch(at + 'tables.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (head) {
     var T = head.tables || {}, names = TB.NAMES.filter(function (n) { return T[n] && T[n].file; });
-    return Promise.all(names.map(function (n) { return fetch(at + T[n].file).then(gunzip); })).then(function (texts) {
+    var done = 0;
+    if (step) step(0, names.length);
+    return Promise.all(names.map(function (n) { return fetch(at + T[n].file).then(gunzip).then(function (t) { if (step) step(++done, names.length); return t; }); })).then(function (texts) {
       var by = {};
       names.forEach(function (n, j) { by[n] = texts[j]; });
       var learned = by.learned || '';
@@ -44,7 +46,7 @@ function load(at) {
 function tables() {
   if (ix) return Promise.resolve(ix);
   if (loading) return loading;
-  loading = load(base()).then(function (r) { ix = r.ix; learnedText = r.learned; heads = headsOf(ix); return ix; });
+  loading = load(base(), progress).then(function (r) { ix = r.ix; learnedText = r.learned; heads = headsOf(ix); return ix; });
   loading.catch(function () { loading = undefined; });   // tried again at the next Annotate
   return loading;
 }
@@ -60,13 +62,32 @@ function offDown() {
   if (w) try { w.terminate(); } catch (e) {}
   Object.keys(c).forEach(function (k) { c[k][1]('worker failed'); });
 }
-function offAsk(op, args) {
+// the wait said (msgs.js sayBusy, through shared.busy): nothing under 1 s, then that the name tables are being read,
+// from 5 s with the files counted as they come
+var waits, waitAt, waitT, got;
+function progress(d, n) { got = [d, n]; busyShow(); }
+function busyShow() {
+  if (!shared.busy) return;
+  var t = !waits ? '' : Date.now() - waitAt < 1000 ? '' : 'Reading name tables' + (Date.now() - waitAt >= 5000 && got && got[1] ? ', ' + got[0] + ' of ' + got[1] : '');
+  shared.busy(t);
+}
+function tick() { busyShow(); if (waits) waitT = setTimeout(tick, 250); }
+function busy(p) {
+  if (!waits) { waits = 0; waitAt = Date.now(); got = null; waitT = setTimeout(tick, 250); }
+  waits++;
+  var end = function () { if (--waits) return; clearTimeout(waitT); waitT = null; busyShow(); };
+  p.then(end, end);
+  return p;
+}
+function offAsk(op, args) { return busy(offAsk1(op, args)); }
+function offAsk1(op, args) {
   if (!offNo && !offW && typeof Worker !== 'undefined' && V && V.renderers) {
     offCalls = {}; offSeq = 0;
     try {
       offW = new Worker(V.renderers + 'annotation/worker.js' + (V.build || ''));
       offW.onmessage = function (e) {
         var m = e.data, c = offCalls[m.id];
+        if (m.progress) { progress(m.progress[0], m.progress[1]); return; }
         if (!c) return;
         delete offCalls[m.id];
         if (m.heads) heads = m.heads;
