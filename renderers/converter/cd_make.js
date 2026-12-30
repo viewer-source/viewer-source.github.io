@@ -2017,7 +2017,7 @@
     if (!C) fail('No compartment of ' + id + ' on the map.');
     return ownRdf(t, C, false);
   }
-  var ID_NS = { uniprot: 'uniprot', hgnc: 'hgnc', 'hgnc.symbol': 'hgnc.symbol', chebi: 'obo.chebi', go: 'obo.go', mesh: 'mesh', ncbigene: 'ncbigene', ensembl: 'ensembl', refseq: 'refseq', 'ec-code': 'ec-code', complexportal: 'complexportal' };
+  var ID_NS = { rhea: 'rhea', uniprot: 'uniprot', hgnc: 'hgnc', 'hgnc.symbol': 'hgnc.symbol', chebi: 'obo.chebi', go: 'obo.go', mesh: 'mesh', ncbigene: 'ncbigene', ensembl: 'ensembl', refseq: 'refseq', 'ec-code': 'ec-code', complexportal: 'complexportal' };
   function refKey(link) {   // db:id, CellDesigner's obo. namespaces as identifiers.org names them, ChEBI's and GO's prefix kept in the id, HGNC's not
     var m = /^urn:miriam:([\w.-]+):(.+)$/.exec(link) || /^https?:\/\/identifiers\.org\/(?:([\w.-]+)\/|([\w.-]+):)(.+)$/i.exec(link);
     if (!m) return null;
@@ -2045,6 +2045,9 @@
   function refUrn(k) { var c = k.indexOf(':'), db = k.slice(0, c), v = k.slice(c + 1); return 'urn:miriam:' + db + ':' + (db === 'doi' ? encodeURIComponent(v) : v); }
   function idUrn(k) { var c = k.indexOf(':'), db = k.slice(0, c); if (!ID_NS[db]) fail('No identifier ' + k + '.'); return 'urn:miriam:' + ID_NS[db] + ':' + k.slice(c + 1).replace(/:/g, '%3A'); }
   function setRefs(t, rid, add, del) { return setLinks(t, function (t) { return rxRdf(t, rid); }, 'bqbiol:isDescribedBy', add, del, refUrn); }
+  // setRxIds(t, rid, add, del) -> t with a reaction's identifiers under bqbiol:is (urn:miriam:rhea:15653), as setRefs
+  // writes its references
+  function setRxIds(t, rid, add, del) { return setLinks(t, function (t) { return rxRdf(t, rid); }, 'bqbiol:is', add, del, idUrn); }
   function setIds(t, id, add, del) {   // a family's members under bqbiol:hasVersion: a new one goes with them; del from either
     var loc = function (t) { return itemRdf(t, id); }, hv = linksOf(t, loc(t)).some(function (r) { return r.q === 'bqbiol:hasVersion' && r.key; });
     t = setLinks(t, loc, 'bqbiol:is', hv ? [] : add, del, idUrn);
@@ -2538,7 +2541,7 @@
       : 'The rate laws of ' + gaps.length + ' reactions still use ' + and + '; they were not changed.';
   }
 
-  var api = { sbgnKinds: sbgnKinds, cdOnlyKinds: cdOnlyKinds, clipOut: clipOut, clipIn: clipIn, refs: refs, setRefs: setRefs, idsOf: idsOf, setIds: setIds, setQual: setQual, noteLine: noteLine, picture: picture, pictureOf: pictureOf, backgrounds: backgrounds, bgStack: bgStack, background: background, backgroundSet: backgroundSet, backgroundRemove: backgroundRemove, freeTexts: freeTexts, freeText: freeText, freeTextSet: freeTextSet, freeTextRemove: freeTextRemove, freeTextFit: freeTextFit, LOOK: LOOK, COMP: COMP, lineColour: lineColour, recolourLine: recolourLine, lineWidth: lineWidth, rewidthLine: rewidthLine, stoichiometry: stoichiometry, restoich: restoich, participants: participants, PROCESS: PROCESS, REDUCED: REDUCED, stimStyle: stimStyle, MODS: MODS, NEED: NEED, about: about, aliasInfo: aliasInfo, classColour: classColour, compartmentColour: compartmentColour, classColours: classColours, classSize: classSize, empty: empty, species: newSpecies, compartment: compartment, rename: rename, namePlace: namePlace, nameAt: nameAt, nameInfo: nameInfo, retype: retype, remove: remove, reaction: reaction, reduced: reduced,
+  var api = { sbgnKinds: sbgnKinds, cdOnlyKinds: cdOnlyKinds, clipOut: clipOut, clipIn: clipIn, refs: refs, setRefs: setRefs, setRxIds: setRxIds, idsOf: idsOf, setIds: setIds, setQual: setQual, noteLine: noteLine, picture: picture, pictureOf: pictureOf, backgrounds: backgrounds, bgStack: bgStack, background: background, backgroundSet: backgroundSet, backgroundRemove: backgroundRemove, freeTexts: freeTexts, freeText: freeText, freeTextSet: freeTextSet, freeTextRemove: freeTextRemove, freeTextFit: freeTextFit, LOOK: LOOK, COMP: COMP, lineColour: lineColour, recolourLine: recolourLine, lineWidth: lineWidth, rewidthLine: rewidthLine, stoichiometry: stoichiometry, restoich: restoich, participants: participants, PROCESS: PROCESS, REDUCED: REDUCED, stimStyle: stimStyle, MODS: MODS, NEED: NEED, about: about, aliasInfo: aliasInfo, classColour: classColour, compartmentColour: compartmentColour, classColours: classColours, classSize: classSize, empty: empty, species: newSpecies, compartment: compartment, rename: rename, namePlace: namePlace, nameAt: nameAt, nameInfo: nameInfo, retype: retype, remove: remove, reaction: reaction, reduced: reduced,
     reactant: reactant, product: product, modifier: modifier, reactionType: reactionType, reversible: reversible, linkInfo: linkInfo, linkLine: linkLine, modifierType: modifierType, removeLine: removeLine,
     gate: gate, gateInput: gateInput, gateInputRemove: gateInputRemove, gateType: gateType, residue: residue, residueState: residueState,
     residueRemove: residueRemove, residueName: residueName, sitesOut: sitesOut, sitesIn: sitesIn, sitesState: sitesState, residueMove: residueMove, structuralMove: structuralMove, features: features, STATES: STATES, placesFor: placesFor, ratioAngle: ratioAngle, bounds: bounds, proteinAliases: proteinAliases, joinKin: joinKin, structural: structural, info: info, infoUnit: infoUnit, INFO: INFO, homodimer: homodimer, look: look, restyle: restyle, recolourAll: recolourAll, colours: colours, cdName: cdName, joinable: joinable, join: join, leave: leave };

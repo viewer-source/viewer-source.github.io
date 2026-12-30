@@ -64,10 +64,10 @@
   },
   "rhea": {
    "file": "rhea.tsv",
-   "rows": 40,
-   "bytes": 1864,
+   "rows": 44,
+   "bytes": 2937,
    "source": "UniProt and Rhea",
-   "date": "2026-12-27",
+   "date": "2026-12-30",
    "url": "https://rest.uniprot.org/uniprotkb/stream?compressed=true&format=tsv&fields=accession,gene_primary,cc_catalytic_activity&query=organism_id:9606%20AND%20reviewed:true",
    "licence": "CC BY 4.0",
    "credit": "UniProt Consortium, www.uniprot.org; Rhea, www.rhea-db.org"
@@ -99,6 +99,16 @@
    "date": "2026-12-27",
    "licence": "CC BY 4.0",
    "credit": "the public maps of the site, their curators' identifiers"
+  },
+  "rhea-reactions": {
+   "file": "rhea-reactions.tsv",
+   "rows": 83,
+   "bytes": 12658,
+   "source": "Rhea",
+   "date": "2026-12-30",
+   "url": "https://www.rhea-db.org/rhea?query=*&columns=rhea-id,equation,chebi-id&format=tsv&limit=100000",
+   "licence": "CC BY 4.0",
+   "credit": "Rhea, the reaction knowledgebase, SIB Swiss Institute of Bioinformatics, www.rhea-db.org"
   }
  }
 }

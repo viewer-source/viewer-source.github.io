@@ -23,6 +23,7 @@ import { liveOff, sizeOff } from './live.js';
     PF_SB = { sizable: sbSizable, size: sbSetSize, node: sbNode, set: sbSet, def: sbDef, ends: sbEnds, hub: function (i) { return !!hubGroup(i); },
       rx: { of: sbRxOf, set: function (pid, on) { return sbReversible(pid, on, true); }, withNode: true, all: sbRxAll, setAll: function (pids, on) { return sbReversibleAll(pids, on, true); } },
       refs: { of: sbRefsOf, set: sbRefsSet },   // a process's references (Properties, References)
+      rxIds: { of: sbRxIdsOf, set: sbRxIdsSet },   // a process's identifiers (Properties, Identifiers of a process: its Rhea reaction)
       ids: { of: sbIdsOf, set: sbIdsSet, items: sbAnnItems, procs: sbAnnProcs, writeAll: sbAnnWrite, twins: true },   // twins: Find offers the other glyphs of the same name (a CellDesigner species is one for all its boxes)   // an entity's or a compartment's identifiers (Properties, Identifiers)
       line: { colour: sbLineColour, set: sbLineSet, width: function (k) { return sbJs.widthOf(sbEdgeEl(k)); }, setWidth: sbLineWidth, ports: true,   // a line's colour, width and its ports' rows (edgeShow, edgeSet)
         count: sbCount, setCount: function (k, v) { return sbLineTo(k, sbJs.recount(shared.text, edges2[k].id, v)); },   // a consumption's or production's cardinality
@@ -302,6 +303,22 @@ import { liveOff, sizeOff } from './live.js';
         return { key: k, db: db, val: k.slice(c + 1), q: ab.indexOf(k) >= 0 ? 'bqmodel:isDescribedBy' : 'bqbiol:isDescribedBy', own: ab.indexOf(k) < 0 && /^(pubmed|doi)$/.test(db), about: ab.indexOf(k) >= 0 };
       }) };
     }
+    // a process's identifiers (Properties, Identifiers of a process): the links under bqbiol:is of its glyph (its Rhea
+    // reaction), as an entity's (sbgn_edit idsOf, setIds)
+    function sbRxIdsOf() {
+      var R = sbRefsOf();
+      if (!R || !sbJs.idsOf) return null;
+      var L; try { L = sbJs.idsOf(shared.text, shared.sb.base, R.id); } catch (e) { return null; }
+      return { id: R.id, items: L.filter(function (x) { return x.q === 'bqbiol:is'; }).map(function (x) { var c = x.key ? x.key.indexOf(':') : -1; return { key: x.key || x.link, db: c > 0 ? x.key.slice(0, c) : '', val: c > 0 ? x.key.slice(c + 1) : x.link, own: idOwn(x.q, x.key) }; }) };
+    }
+    function sbRxIdsSet(pid, add, del) {
+      var L = sbJs.idsOf(shared.text, shared.sb.base, pid), mine = L.filter(function (x) { return x.q === 'bqbiol:is' && idOwn(x.q, x.key); }).map(function (x) { return x.key; });
+      var keys = mine.filter(function (k) { return del.indexOf(k) < 0; }), t2;
+      add.forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
+      t2 = sbJs.setIds(shared.text, pid, keys);
+      if (t2 === shared.text) return false;
+      return commit(t2, { name: 'identifiers changed', ids: [pid], sel: shared.selN.map(function (i) { return nodes2[i].id; }), selE: shared.selE.map(function (k) { return edges2[k].id; }) });
+    }
     function sbRefsSet(pid, add, del) {
       var now = sbJs.refsOf(shared.text, pid).split(' ').filter(function (k) { return k && del.indexOf(k) < 0; });
       var t2 = sbJs.setRefs(shared.text, pid, now.concat(add.filter(function (k) { return now.indexOf(k) < 0; })).join(' '));
@@ -414,12 +431,16 @@ import { liveOff, sizeOff } from './live.js';
         own[id] = id;
         Array.prototype.forEach.call(g.childNodes, function (c) { if (c.localName === 'port' && c.getAttribute('id')) own[c.getAttribute('id')] = id; });
       });
-      var at = function (id) { return P[id] || (P[id] = out[out.push({ ins: [], outs: [], cats: [] }) - 1]); };
+      var at = function (id) {   // keys: the process's own identifiers (its Rhea reaction); enz: its catalysts (catalysis arcs)
+        if (P[id]) return P[id];
+        var keys = []; try { keys = sbJs.idsOf(shared.text, shared.sb.base, id).map(function (x) { return x.key; }).filter(Boolean); } catch (e) {}
+        return (P[id] = out[out.push({ id: id, nodes: [id], keys: keys, ins: [], outs: [], cats: [], enz: [] }) - 1]);
+      };
       Array.prototype.forEach.call(D.getElementsByTagNameNS('*', 'arc'), function (a) {
         var c = a.getAttribute('class') || '', s = a.getAttribute('source'), t = a.getAttribute('target');
         if (c === 'consumption' && own[t]) at(own[t]).ins.push(s);
         else if (c === 'production' && own[s]) at(own[s]).outs.push(t);
-        else if (CAT.test(c) && own[t]) at(own[t]).cats.push(s);
+        else if (CAT.test(c) && own[t]) { at(own[t]).cats.push(s); if (c === 'catalysis') at(own[t]).enz.push(s); }
       });
       return out;
     }

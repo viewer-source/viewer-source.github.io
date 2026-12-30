@@ -1847,9 +1847,19 @@
         return ix2;
       }
       function rheaIndex(text) {
-        var P = parse2(text), ix2 = { head: P.head, of: {}, rows: 0 };
+        var P = parse2(text), ix2 = { head: P.head, of: {}, rx: {}, gene: {}, rows: 0 };
         P.rows.forEach(function(f) {
           ix2.of[f[0]] = f[2] || [];
+          ix2.rx[f[0]] = f[3] || [];
+          ix2.gene[f[0]] = f[1];
+          ix2.rows++;
+        });
+        return ix2;
+      }
+      function rheaReactionsIndex(text) {
+        var P = parse2(text), ix2 = { head: P.head, of: {}, rows: 0 };
+        P.rows.forEach(function(f) {
+          ix2.of[f[0]] = { eq: f[1], left: f[2] || [], right: f[3] || [] };
           ix2.rows++;
         });
         return ix2;
@@ -1901,6 +1911,7 @@
           groups: t.groups != null ? groupsIndex(t.groups) : null,
           chebiGroups: t["chebi-groups"] != null ? chebiGroupsIndex(t["chebi-groups"]) : null,
           rhea: t.rhea != null ? rheaIndex(t.rhea) : null,
+          rheaReactions: t["rhea-reactions"] != null ? rheaReactionsIndex(t["rhea-reactions"]) : null,
           side: t.side != null ? sideIndex(t.side) : null,
           learned: t.learned != null || pairs ? learnedIndex(t.learned || "", pairs) : null
         };
@@ -1914,7 +1925,7 @@
         parse: parse2,
         index,
         stem: stem2,
-        NAMES: ["hgnc", "chebi", "go-cc", "go-bp", "complexes", "groups", "chebi-groups", "rhea", "side", "learned"]
+        NAMES: ["hgnc", "chebi", "go-cc", "go-bp", "complexes", "groups", "chebi-groups", "rhea", "rhea-reactions", "side", "learned"]
       };
     }
   });
@@ -2130,7 +2141,7 @@
       function rowKeys(kind, r) {
         var gene2 = ["hgnc:" + r.id, "hgnc.symbol:" + r.symbol].concat(pre("ncbigene", r.ncbigene), pre("ensembl", r.ensembl));
         if (kind === "gene") return { is: gene2, encodedBy: [], property: [] };
-        return { is: r.uniprot.length === 1 ? ["uniprot:" + r.uniprot[0]] : [], encodedBy: gene2.concat(pre("refseq", r.refseq)), property: pre("ec-code", r.ec) };
+        return { is: r.uniprot.length === 1 ? ["uniprot:" + r.uniprot[0]] : [], encodedBy: gene2.concat(pre("refseq", r.refseq)), property: [] };
       }
       function openOf(kind, label, ix2) {
         if (kind !== "molecule" || !ix2 || !ix2.chebi || !shown2(label)) return null;
@@ -3014,6 +3025,219 @@
         });
       }
       module.exports = { find, replaced, starting, mapWord, MAX: MAX2 };
+    }
+  });
+
+  // renderers/annotation/process.js
+  var require_process = __commonJS({
+    "renderers/annotation/process.js"(exports, module) {
+      "use strict";
+      var L22 = require_layer2();
+      var EXTRA2 = ["24636", "28938", "16134"];
+      var HOLD = /^(rhea|reactome|kegg\.reaction|ec-code):/i;
+      function num2(k) {
+        return String(k).replace(/^chebi:/i, "").replace(/^CHEBI:/i, "");
+      }
+      function isSide(n, ix2) {
+        return L22.side(n, ix2) || EXTRA2.some(function(x) {
+          return L22.groupKey(x, ix2) === L22.groupKey(n, ix2);
+        });
+      }
+      function groups(list3, ix2) {
+        var o = {};
+        (list3 || []).forEach(function(n) {
+          n = num2(n);
+          if (!isSide(n, ix2)) o[L22.groupKey(n, ix2)] = 1;
+        });
+        return o;
+      }
+      function reaction(id, ix2) {
+        var R = ix2.rheaReactions;
+        if (!R || !R.of[id]) return null;
+        var r = R.of[id];
+        if (!r.a) {
+          r.a = groups(r.left, ix2);
+          r.b = groups(r.right, ix2);
+        }
+        return r;
+      }
+      function within2(S, G2) {
+        return Object.keys(S).every(function(g) {
+          return G2[g];
+        });
+      }
+      function way(r, L, R) {
+        return within2(L, r.a) && within2(R, r.b) ? ">" : within2(L, r.b) && within2(R, r.a) ? "<" : null;
+      }
+      function byGroup(ix2) {
+        var R = ix2.rheaReactions;
+        if (!R.by) {
+          R.by = {};
+          Object.keys(R.of).forEach(function(id) {
+            var r = reaction(id, ix2);
+            Object.keys(r.a).concat(Object.keys(r.b)).forEach(function(g) {
+              (R.by[g] || (R.by[g] = [])).push(id);
+            });
+          });
+        }
+        return R.by;
+      }
+      function fits(p, ix2) {
+        var out = { fits: [], sure: null, why: null };
+        if (!ix2 || !ix2.rheaReactions) return out;
+        var L = groups(p.L, ix2), R = groups(p.R, ix2), all = Object.keys(L).concat(Object.keys(R));
+        if (!all.length) return out;
+        var pool = [], dir = {};
+        if (p.accs && p.accs.length) {
+          p.accs.forEach(function(a) {
+            (ix2.rhea && ix2.rhea.rx && ix2.rhea.rx[a] || []).forEach(function(x) {
+              var id = x.replace(/[<>]$/, ""), d = x.slice(id.length);
+              if (pool.indexOf(id) < 0) pool.push(id);
+              if (d) (dir[id] || (dir[id] = {}))[d] = 1;
+            });
+          });
+        } else {
+          var by = byGroup(ix2), lists = all.map(function(g) {
+            return by[g] || [];
+          });
+          pool = lists.reduce(function(a, b) {
+            return a.filter(function(x) {
+              return b.indexOf(x) >= 0;
+            });
+          });
+        }
+        var hit2 = pool.filter(function(id) {
+          var r = reaction(id, ix2);
+          return r && way(r, L, R);
+        });
+        out.fits = hit2.sort(function(a, b) {
+          return a - b;
+        }).map(function(id) {
+          return { id, eq: ix2.rheaReactions.of[id].eq };
+        });
+        if (!(p.accs && p.accs.length) || p.open || !Object.keys(L).length || !Object.keys(R).length) return out;
+        if (hit2.length === 1) {
+          out.sure = hit2[0];
+          out.why = "catalyst";
+          return out;
+        }
+        var keep3 = hit2.filter(function(id) {
+          var r = reaction(id, ix2), w = way(r, L, R);
+          return dir[id] && dir[id][w];
+        });
+        if (keep3.length === 1) {
+          out.sure = keep3[0];
+          out.why = "direction";
+        }
+        return out;
+      }
+      function sides(p, ix2) {
+        var chem = function(K) {
+          var o = [];
+          (K || []).forEach(function(keys) {
+            (keys || []).forEach(function(k) {
+              if (/^chebi:/i.test(k) && o.indexOf(num2(k)) < 0) o.push(num2(k));
+            });
+          });
+          return o;
+        };
+        var accs = [];
+        (p.enz || []).forEach(function(keys) {
+          L22.accsOf(keys, ix2).forEach(function(a) {
+            if (accs.indexOf(a) < 0) accs.push(a);
+          });
+        });
+        var open = (p.ins || []).concat(p.outs || []).filter(function(keys) {
+          return !(keys || []).some(function(k) {
+            return /^(chebi|uniprot|hgnc|hgnc\.symbol|ncbigene|complexportal):/i.test(k);
+          });
+        }).length;
+        return { L: chem(p.ins), R: chem(p.outs), accs, open };
+      }
+      function keyed2(procs, items2, got) {
+        var at2 = {}, by = {};
+        items2.forEach(function(it) {
+          by[it.id] = it;
+          (it.nodes || [it.id]).forEach(function(n) {
+            at2[n] = it;
+          });
+        });
+        var K = function(it) {
+          return got && got[it.id] || it.keys || [];
+        };
+        var of = function(L, enz) {
+          var o = [];
+          (L || []).forEach(function(n) {
+            var it = at2[n];
+            if (!it) return;
+            if (enz && it.kind === "complex" && !L22.accsOf(K(it), {}).length) (it.members || []).forEach(function(m) {
+              if (by[m]) o.push(K(by[m]));
+            });
+            else o.push(K(it));
+          });
+          return o;
+        };
+        return (procs || []).map(function(p) {
+          return { id: p.id, keys: p.keys || [], ins: of(p.ins), outs: of(p.outs), enz: of(p.enz, true) };
+        });
+      }
+      var LINK = "https://www.rhea-db.org/rhea/";
+      function find(p, ix2, have) {
+        var s = sides(p, ix2), f = fits(s, ix2), now = (have || []).filter(function(k) {
+          return /^rhea:/i.test(k);
+        }).map(function(k) {
+          return k.slice(5);
+        });
+        var genes = s.accs.map(function(a) {
+          return ix2.rhea && ix2.rhea.gene && ix2.rhea.gene[a] || a;
+        }).filter(function(g, i, a) {
+          return a.indexOf(g) === i;
+        });
+        var by = function(id) {
+          return s.accs.filter(function(a) {
+            return (ix2.rhea && ix2.rhea.rx && ix2.rhea.rx[a] || []).some(function(x) {
+              return x.replace(/[<>]$/, "") === id;
+            });
+          }).map(function(a) {
+            return ix2.rhea.gene && ix2.rhea.gene[a] || a;
+          }).filter(function(g, i, a) {
+            return a.indexOf(g) === i;
+          });
+        };
+        var note4 = function(id) {
+          var g = by(id);
+          return g.length ? "catalysed by " + g.slice(0, 3).join(", ") + (g.length > 3 ? " +" + (g.length - 3) : "") : "from the chemicals";
+        };
+        if (f.sure && now.indexOf(f.sure) < 0 && !now.length) {
+          var w = note4(f.sure) + (f.why === "direction" ? ", its direction" : "");
+          return { mode: "sure", head: "Written \xB7 " + w, rows: [], write: { is: ["rhea:" + f.sure] }, sure: f.sure };
+        }
+        var rows = f.fits.map(function(x) {
+          return { id: x.id, eq: x.eq, url: LINK + x.id, note: note4(x.id) + (f.sure === x.id && f.why === "direction" ? ", its direction" : ""), current: now.indexOf(x.id) >= 0 };
+        });
+        if (f.sure) rows.sort(function(a, b) {
+          return (b.id === f.sure) - (a.id === f.sure);
+        });
+        if (!rows.length) return { mode: "none", head: s.L.length + s.R.length ? "No match" : "No chemical identified", rows: [], genes };
+        return { mode: "list", head: rows.length === 1 ? "1 match" : rows.length + " matches", rows, genes };
+      }
+      function held3(keys) {
+        return (keys || []).some(function(k) {
+          return HOLD.test(k);
+        });
+      }
+      function plan2(procs, ix2) {
+        var out = [];
+        (procs || []).forEach(function(p) {
+          if (!p.id || held3(p.keys)) return;
+          var s = sides(p, ix2);
+          if (!s.accs.length) return;
+          var f = fits(s, ix2);
+          if (f.sure) out.push({ id: p.id, is: ["rhea:" + f.sure], why: f.why, eq: ix2.rheaReactions.of[f.sure].eq });
+        });
+        return out;
+      }
+      module.exports = { fits, sides, plan: plan2, keyed: keyed2, find, held: held3, EXTRA: EXTRA2, LINK };
     }
   });
 
@@ -5251,6 +5475,8 @@
       } },
       refs: { of: sbRefsOf, set: sbRefsSet },
       // a process's references (Properties, References)
+      rxIds: { of: sbRxIdsOf, set: sbRxIdsSet },
+      // a process's identifiers (Properties, Identifiers of a process: its Rhea reaction)
       ids: { of: sbIdsOf, set: sbIdsSet, items: sbAnnItems, procs: sbAnnProcs, writeAll: sbAnnWrite, twins: true },
       // twins: Find offers the other glyphs of the same name (a CellDesigner species is one for all its boxes)   // an entity's or a compartment's identifiers (Properties, Identifiers)
       line: {
@@ -5694,6 +5920,42 @@
       return { key: k, db: db2, val: k.slice(c + 1), q: ab.indexOf(k) >= 0 ? "bqmodel:isDescribedBy" : "bqbiol:isDescribedBy", own: ab.indexOf(k) < 0 && /^(pubmed|doi)$/.test(db2), about: ab.indexOf(k) >= 0 };
     }) };
   }
+  function sbRxIdsOf() {
+    var R = sbRefsOf();
+    if (!R || !sbJs.idsOf) return null;
+    var L;
+    try {
+      L = sbJs.idsOf(shared.text, shared.sb.base, R.id);
+    } catch (e) {
+      return null;
+    }
+    return { id: R.id, items: L.filter(function(x) {
+      return x.q === "bqbiol:is";
+    }).map(function(x) {
+      var c = x.key ? x.key.indexOf(":") : -1;
+      return { key: x.key || x.link, db: c > 0 ? x.key.slice(0, c) : "", val: c > 0 ? x.key.slice(c + 1) : x.link, own: idOwn(x.q, x.key) };
+    }) };
+  }
+  function sbRxIdsSet(pid, add2, del) {
+    var L = sbJs.idsOf(shared.text, shared.sb.base, pid), mine2 = L.filter(function(x) {
+      return x.q === "bqbiol:is" && idOwn(x.q, x.key);
+    }).map(function(x) {
+      return x.key;
+    });
+    var keys = mine2.filter(function(k) {
+      return del.indexOf(k) < 0;
+    }), t2;
+    add2.forEach(function(k) {
+      if (keys.indexOf(k) < 0) keys.push(k);
+    });
+    t2 = sbJs.setIds(shared.text, pid, keys);
+    if (t2 === shared.text) return false;
+    return commit(t2, { name: "identifiers changed", ids: [pid], sel: shared.selN.map(function(i) {
+      return nodes2[i].id;
+    }), selE: shared.selE.map(function(k) {
+      return edges2[k].id;
+    }) });
+  }
   function sbRefsSet(pid, add2, del) {
     var now = sbJs.refsOf(shared.text, pid).split(" ").filter(function(k) {
       return k && del.indexOf(k) < 0;
@@ -5883,13 +6145,24 @@
       });
     });
     var at2 = function(id) {
-      return P[id] || (P[id] = out[out.push({ ins: [], outs: [], cats: [] }) - 1]);
+      if (P[id]) return P[id];
+      var keys = [];
+      try {
+        keys = sbJs.idsOf(shared.text, shared.sb.base, id).map(function(x) {
+          return x.key;
+        }).filter(Boolean);
+      } catch (e) {
+      }
+      return P[id] = out[out.push({ id, nodes: [id], keys, ins: [], outs: [], cats: [], enz: [] }) - 1];
     };
     Array.prototype.forEach.call(D.getElementsByTagNameNS("*", "arc"), function(a) {
       var c = a.getAttribute("class") || "", s = a.getAttribute("source"), t = a.getAttribute("target");
       if (c === "consumption" && own2[t]) at2(own2[t]).ins.push(s);
       else if (c === "production" && own2[s]) at2(own2[s]).outs.push(t);
-      else if (CAT.test(c) && own2[t]) at2(own2[t]).cats.push(s);
+      else if (CAT.test(c) && own2[t]) {
+        at2(own2[t]).cats.push(s);
+        if (c === "catalysis") at2(own2[t]).enz.push(s);
+      }
     });
     return out;
   }
@@ -7708,6 +7981,7 @@
   var import_tables = __toESM(require_tables());
   var import_layer2 = __toESM(require_layer2());
   var import_find = __toESM(require_find());
+  var import_process = __toESM(require_process());
   var ix;
   var learnedText;
   var loading;
@@ -7769,11 +8043,30 @@
     });
     return out;
   }
+  function planProcs(fmt2, ids, procs, list3, I) {
+    var want = ids ? procs.filter(function(p) {
+      return ids.indexOf(p.id) >= 0 || (p.nodes || []).some(function(n) {
+        return ids.indexOf(n) >= 0;
+      });
+    }) : procs;
+    if (!want.length) return [];
+    var items2 = fmt2.ids.items(null) || [], got = {};
+    items2.forEach(function(it) {
+      got[it.id] = (it.keys || []).slice();
+    });
+    list3.forEach(function(w) {
+      if (got[w.id]) got[w.id] = got[w.id].concat(w.is, w.encodedBy);
+    });
+    return import_process.default.plan(import_process.default.keyed(want, items2, got), I).map(function(w) {
+      return { id: w.id, proc: true, is: w.is, encodedBy: [], property: [] };
+    });
+  }
   function annotate(fmt2, ids, warn2) {
     if (!fmt2 || !fmt2.ids || !fmt2.ids.items) return Promise.resolve(false);
     return tables().then(function(I) {
-      var list3 = plan(fmt2.ids.items(ids || null) || [], fmt2.ids.procs ? fmt2.ids.procs() : [], I);
-      return list3.length ? fmt2.ids.writeAll(list3) : false;
+      var procs = fmt2.ids.procs ? fmt2.ids.procs() : [], list3 = plan(fmt2.ids.items(ids || null) || [], procs, I);
+      var all = list3.concat(planProcs(fmt2, ids, procs, list3, I));
+      return all.length ? fmt2.ids.writeAll(all) : false;
     }, function() {
       if (warn2) warn2("Annotate needs its name tables; not reached.");
       return false;
@@ -7822,6 +8115,19 @@
       list3.push(Object.assign({ id: o, del: [] }, w));
     });
     return fmt2.ids.writeAll(list3);
+  }
+  function findProc(fmt2, pid, have, warn2) {
+    if (!fmt2 || !fmt2.ids || !fmt2.ids.procs) return Promise.resolve(null);
+    return tables().then(function(I) {
+      var p = fmt2.ids.procs().filter(function(q) {
+        return q.id === pid;
+      })[0];
+      if (!p) return null;
+      return import_process.default.find(import_process.default.keyed([p], fmt2.ids.items(null) || [])[0], I, have);
+    }, function() {
+      if (warn2) warn2("Find needs its name tables; not reached.");
+      return null;
+    });
   }
   function annotateItem(fmt2, ids, warn2) {
     return fmt2 && fmt2.ids && fmt2.ids.items ? ["Annotate", function() {
@@ -9241,6 +9547,8 @@
       if (rids) PF_CD.rx.setAll(rids, !ab.reversible);
       else cdReversible(rid2, !ab.reversible);
     }]);
+    var an = annotateItem(PF_CD, rx2, warn);
+    if (an) out.push(an);
     out.late = true;
     return out;
   }
@@ -10407,6 +10715,21 @@
       return { key: r.key || r.link, db: db2, val: v, q: r.q, own: r.q === "bqbiol:isDescribedBy" && /^(pubmed|doi)$/.test(db2), about: /^bqmodel:/.test(r.q) };
     }) };
   }
+  function cdRxIdsOf() {
+    var R = cdRefsOf();
+    if (!R) return null;
+    return { id: R.id, items: R.items.filter(function(x) {
+      return x.q === "bqbiol:is";
+    }).map(function(x) {
+      return { key: x.key, db: x.db, val: x.val, own: !!x.db };
+    }) };
+  }
+  function cdRxIdsSet(rid2, add2, del) {
+    var keep3 = shared.selE.length === 1 && !shared.selN.length && /\|[mrp]\d+$/.test(edges2[shared.selE[0]].id) ? edges2[shared.selE[0]].id : rid2;
+    return cdApply(function(t) {
+      return cdMk.setRxIds(t, rid2, add2, del);
+    }, [], [keep3]);
+  }
   function cdRefsSet(rid2, add2, del) {
     var keep3 = shared.selE.length === 1 && !shared.selN.length && /\|[mrp]\d+$/.test(edges2[shared.selE[0]].id) ? edges2[shared.selE[0]].id : rid2;
     return cdApply(function(t) {
@@ -10504,13 +10827,32 @@
           if (a) cats.push(a);
         });
       });
-      out.push({ ins: R.br.concat(R.rl), outs: R.bp.concat(R.pl), cats });
+      var enz = [], keys = [];
+      R.mods.forEach(function(ty, i) {
+        var g = R.gates && R.gates[i];
+        if (/^(UNKNOWN_)?CATALYSIS$/.test(ty || "") || g && /CATALYSIS/.test(g.out || "")) String(R.modAliases[i] || "").split(",").forEach(function(a) {
+          if (a && enz.indexOf(a) < 0) enz.push(a);
+        });
+      });
+      try {
+        keys = cdMk.refs(t, m[1]).map(function(r) {
+          return r.key;
+        }).filter(Boolean);
+      } catch (e) {
+      }
+      out.push({ id: m[1], nodes: [m[1] + "|proc"], keys, ins: R.br.concat(R.rl), outs: R.bp.concat(R.pl), cats, enz });
     }
     return out;
   }
   function cdAnnWrite(list3) {
     return cdApply(function(t) {
       list3.forEach(function(w) {
+        if (w.proc) {
+          t = cdMk.setRxIds(t, w.id, w.is, (w.del || []).map(function(x) {
+            return x.key;
+          }));
+          return;
+        }
         var dq = function(q) {
           return (w.del || []).filter(function(x) {
             return x.q === q;
@@ -10560,6 +10902,7 @@
       }, own: cdFtClip, ownDel: cdFtDelete },
       // copy and paste (create.js, notes/copy-paste.md)
       refs: { of: cdRefsOf, set: cdRefsSet },
+      rxIds: { of: cdRxIdsOf, set: cdRxIdsSet },
       ids: { of: cdIdsOf, set: cdIdsSet, items: cdAnnItems, procs: cdAnnProcs, writeAll: cdAnnWrite },
       rx: {
         of: cdRxOf,
@@ -17895,14 +18238,14 @@
     var base2 = at2 ? at2.path.split("/").pop().replace(/\.(xml|sbgn|sbml|graphml|nwt)$/i, "") + ".xml" : m.mine && mine[m.id] && mine[m.id].file ? mine[m.id].file.replace(/\.[^.]*$/, "") + ".xml" : bare(mapName(m)).replace(/[\/\\:*?"<>|]+/g, "-") + ".xml";
     return top ? base2 : "submaps/" + base2;
   }
-  function toPng(src2, px2) {
+  function toPng(src2, px3) {
     return new Promise(function(ok, no2) {
       var c = document.createElement("canvas");
-      c.width = px2[0];
-      c.height = px2[1];
+      c.width = px3[0];
+      c.height = px3[1];
       var g = c.getContext("2d");
       if (!g) return no2(new Error("too large for this browser to draw"));
-      g.drawImage(src2, 0, 0, px2[0], px2[1]);
+      g.drawImage(src2, 0, 0, px3[0], px3[1]);
       c.toBlob(function(b) {
         if (!b) return no2(new Error("too large for this browser to draw"));
         b.arrayBuffer().then(function(a) {
@@ -17918,19 +18261,19 @@
     }, vb = (s && s.getAttribute("viewBox") || "").split(/[\s,]+/).map(Number);
     return n("width") && n("height") ? [n("width"), n("height")] : vb.length === 4 && vb[2] > 0 && vb[3] > 0 ? [vb[2], vb[3]] : [300, 150];
   }
-  function svgPng(blob, px2) {
+  function svgPng(blob, px3) {
     return blob.text().then(function(t) {
       var doc2 = new DOMParser().parseFromString(t, "image/svg+xml"), s = doc2.documentElement;
       if (!s || s.localName !== "svg" || doc2.getElementsByTagName("parsererror").length) throw new Error("not a readable SVG");
       if (!s.getAttribute("viewBox")) s.setAttribute("viewBox", "0 0 " + svgSize(s).join(" "));
-      s.setAttribute("width", px2[0]);
-      s.setAttribute("height", px2[1]);
+      s.setAttribute("width", px3[0]);
+      s.setAttribute("height", px3[1]);
       s.setAttribute("preserveAspectRatio", "none");
       var u = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc2)], { type: "image/svg+xml" }));
       return new Promise(function(ok, no2) {
         var im = new Image();
         im.onload = function() {
-          toPng(im, px2).then(ok, no2);
+          toPng(im, px3).then(ok, no2);
         };
         im.onerror = function() {
           no2(new Error("not an SVG this browser can draw"));
@@ -17945,9 +18288,9 @@
       });
     });
   }
-  function pngFitted(d, px2) {
+  function pngFitted(d, px3) {
     return createImageBitmap(new Blob([d], { type: "image/png" })).then(function(bm) {
-      return toPng(bm, px2).then(function(x) {
+      return toPng(bm, px3).then(function(x) {
         bm.close();
         return x;
       });
@@ -18056,8 +18399,8 @@
                 return box3 ? Promise.resolve(svgPixels(box3)) : b.text().then(function(t) {
                   return svgPixels(svgSize(new DOMParser().parseFromString(t, "image/svg+xml").documentElement));
                 });
-              }).then(function(px2) {
-                return svgPng(b, px2);
+              }).then(function(px3) {
+                return svgPng(b, px3);
               }).then(
                 function(d) {
                   pics[gname] = d;
@@ -18069,14 +18412,14 @@
               );
             }
             return b.arrayBuffer().then(function(a) {
-              var d = new Uint8Array(a), sz = pngSize(d), px2 = sz && n && n.box ? fitPixels(sz, n.box) : null;
+              var d = new Uint8Array(a), sz = pngSize(d), px3 = sz && n && n.box ? fitPixels(sz, n.box) : null;
               if (!sz) throw new Error(gname + " is not a PNG");
               if (n && n.mixed) said.push(gname + " is on boxes of different shapes. Its PNG fits the first one.");
-              if (!px2) {
+              if (!px3) {
                 pics[gname] = d;
                 return;
               }
-              return pngFitted(d, px2).then(function(x) {
+              return pngFitted(d, px3).then(function(x) {
                 pics[gname] = x;
                 fitted.push(gname.replace(/^glyphs\//, ""));
               }, function(e) {
@@ -19343,8 +19686,8 @@
       var c = open.filter(function(k) {
         return ext2(f.files[k].name) === ext2(e.file);
       }).sort(function(x, y) {
-        var px2 = f.files[x].name, py2 = f.files[y].name, dx = dirOf2(px2) === dirOf2(e.file) ? 1 : 0, dy = dirOf2(py2) === dirOf2(e.file) ? 1 : 0;
-        return dy - dx || near2(py2, e.file) - near2(px2, e.file) || (px2 < py2 ? -1 : 1);
+        var px3 = f.files[x].name, py2 = f.files[y].name, dx = dirOf2(px3) === dirOf2(e.file) ? 1 : 0, dy = dirOf2(py2) === dirOf2(e.file) ? 1 : 0;
+        return dy - dx || near2(py2, e.file) - near2(px3, e.file) || (px3 < py2 ? -1 : 1);
       });
       return { e, c };
     });
@@ -24932,6 +25275,12 @@
         }), !rv.rev);
         else sbReversible(pid, !rv.rev, false);
       }]);
+      var pan = annotateItem(PF_SB, selMany(k) ? shared.selN.filter(function(i) {
+        return nodes2[i].shape.kind === "Process";
+      }).map(function(i) {
+        return nodes2[i].id;
+      }) : [pid], warn);
+      if (pan) pit.push(pan);
       return pit;
     }
     var stackOn = on && V.current === map && shared.F.stacks && !!sbJs;
@@ -27087,7 +27436,7 @@
   var field;
   var pNow;
   function __run442() {
-    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + table(IROWS, " m2-ed-picon") + table(AROWS, " m2-ed-pboth") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ui-text m2-ed-pgo">Add</button><button type="button" class="m2-ui-text m2-ed-pfind" hidden>Find</button></span></td></tr><tr class="m2-ed-pfrow" hidden><td colspan="2"><div class="m2-ed-pfl" aria-live="polite"></div></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ui-text m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ui-text m2-ed-pidef" title="The size a new one has on this map">Back to default</button><button type="button" class="m2-ui-text m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size, antenna and border width">Apply to all of this kind</button><button type="button" class="m2-ui-text m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button><button type="button" class="m2-ui-text m2-ed-plall" title="Every line on the map takes this line\u2019s bends and width">Apply to all lines</button>';
+    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + table(IROWS, " m2-ed-picon") + table(AROWS, " m2-ed-pboth") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-pxids" hidden><tbody class="m2-ed-pxh"></tbody><tbody><tr class="m2-ed-pxadd" hidden><td colspan="2"><span class="m2-ed-ppic"><input type="text" class="m2-ed-pxin" aria-label="Rhea ID to add" placeholder="Rhea ID" spellcheck="false" autocomplete="off"><button type="button" class="m2-ui-text m2-ed-pxgo">Add</button><button type="button" class="m2-ui-text m2-ed-pxfind">Find</button></span></td></tr><tr class="m2-ed-pxfrow" hidden><td colspan="2"><div class="m2-ed-pfl m2-ed-pxfl" aria-live="polite"></div></td></tr></tbody><tbody class="m2-ed-pxl"></tbody></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ui-text m2-ed-pgo">Add</button><button type="button" class="m2-ui-text m2-ed-pfind" hidden>Find</button></span></td></tr><tr class="m2-ed-pfrow" hidden><td colspan="2"><div class="m2-ed-pfl" aria-live="polite"></div></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ui-text m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ui-text m2-ed-pidef" title="The size a new one has on this map">Back to default</button><button type="button" class="m2-ui-text m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size, antenna and border width">Apply to all of this kind</button><button type="button" class="m2-ui-text m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button><button type="button" class="m2-ui-text m2-ed-plall" title="Every line on the map takes this line\u2019s bends and width">Apply to all lines</button>';
     pal.insertAdjacentElement("afterend", props);
     props.insertAdjacentElement("afterend", pmap);
     inW = props.querySelector("#m2-ed-w"), inH = props.querySelector("#m2-ed-h");
@@ -27121,6 +27470,7 @@
   }
   function propsShow(all) {
     propsShow0(all);
+    pxShow();
     refsShow();
   }
   function propsShow0(all) {
@@ -27500,7 +27850,12 @@
     prefsNew = null;
     findState = null;
     findSeq = 0;
-    REF_DB = { pubmed: "PubMed", doi: "DOI", uniprot: "UniProt", hgnc: "HGNC", "hgnc.symbol": "HGNC symbol", chebi: "ChEBI", go: "GO", mesh: "MeSH", ncbigene: "NCBI Gene", "entrez.gene": "NCBI Gene", ensembl: "Ensembl", refseq: "RefSeq", "pubchem.compound": "PubChem", hmdb: "HMDB", kegg: "KEGG", "kegg.compound": "KEGG", reactome: "Reactome", ec: "EC", "ec-code": "EC", taxonomy: "Taxonomy" };
+    px = props.querySelector(".m2-ed-pxids");
+    pxAt = null;
+    pxKey = null;
+    pxList = null;
+    pxSeq = 0;
+    REF_DB = { rhea: "Rhea", pubmed: "PubMed", doi: "DOI", uniprot: "UniProt", hgnc: "HGNC", "hgnc.symbol": "HGNC symbol", chebi: "ChEBI", go: "GO", mesh: "MeSH", ncbigene: "NCBI Gene", "entrez.gene": "NCBI Gene", ensembl: "Ensembl", refseq: "RefSeq", "pubchem.compound": "PubChem", hmdb: "HMDB", kegg: "KEGG", "kegg.compound": "KEGG", reactome: "Reactome", ec: "EC", "ec-code": "EC", taxonomy: "Taxonomy" };
     ID_DBS = { protein: ["hgnc.symbol", "uniprot"], gene: ["hgnc.symbol"], molecule: ["chebi"], phenotype: ["go", "mesh"], compartment: ["go", "mesh"] };
     ANN_DB = {
       pubmed: { ok: /^\d{1,9}$/, say: "a PubMed ID is digits, as 19461003" },
@@ -27512,6 +27867,29 @@
       go: { ok: /^GO:\d{7}$/, plain: /^\d{7}$/, say: "GO is seven digits, as GO:0016573" },
       mesh: { ok: /^[CD]\d{6,9}$/, plain: /^[CD]\d{6,9}$/i, say: "MeSH is D or C and digits, as D012345" }
     };
+    px.querySelector(".m2-ed-pxgo").addEventListener("click", pxAdd);
+    px.querySelector(".m2-ed-pxfind").addEventListener("click", pxFind);
+    px.querySelector(".m2-ed-pxin").addEventListener("keydown", function(e) {
+      if (e.key === "Enter" && !e.isComposing) {
+        e.preventDefault();
+        e.stopPropagation();
+        pxAdd();
+      } else if (e.key === "Escape") {
+        e.stopPropagation();
+        pxClose();
+        V.view.focus({ preventScroll: true });
+      }
+    });
+    px.addEventListener("click", pxClick);
+    px.querySelector(".m2-ed-pxfl").addEventListener("keydown", function(e) {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        pxListClose();
+      } else if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("m2-ed-pfr")) {
+        e.preventDefault();
+        pxClick(e);
+      }
+    });
     var pin = prefs.querySelector(".m2-ed-pin");
     var enterAt = 0, pressAt = 0;
     [".m2-ed-prefh", ".m2-ed-prefl", ".m2-ed-pfold", ".m2-ed-pfind", ".m2-ed-pfrow"].forEach(function(q) {
@@ -27718,6 +28096,136 @@
       prefsKey = null;
       refsShow();
     }
+  }
+  var px;
+  var pxAt;
+  var pxKey;
+  var pxList;
+  var pxSeq;
+  function pxNow() {
+    var pf = propFmt();
+    if (props.hidden || shared.svSel || propNodes().length > 1 || !props.querySelector(".m2-ed-pboth").hidden || !pf || !pf.rxIds) return null;
+    return pf.rxIds.of();
+  }
+  function rheaKey(v) {
+    var m = /^(?:https?:\/\/\S*?rhea[:/])?(?:RHEA:)?(\d{4,6})$/i.exec(String(v).trim());
+    return m ? "rhea:" + +m[1] : null;
+  }
+  function pxShow() {
+    var R = pxNow();
+    px.hidden = !R;
+    if (!R) {
+      pxKey = null;
+      pxAt = null;
+      pxList = null;
+      return;
+    }
+    if (R.id !== pxAt) {
+      pxAt = R.id;
+      px.querySelector(".m2-ed-pxin").value = "";
+      px.querySelector(".m2-ed-pxadd").hidden = true;
+      pxListClose();
+    }
+    var key = R.id + "\0" + R.items.map(function(x) {
+      return x.key + (x.own ? "" : "!");
+    }).join("\0");
+    if (key === pxKey) return;
+    pxKey = key;
+    px.querySelector(".m2-ed-pxh").innerHTML = '<tr><th colspan="2">Identifiers<button type="button" class="m2-ui-sign m2-ed-pxplus" title="Add identifiers" aria-label="Add identifiers">' + signPlus() + "</button></th></tr>";
+    px.querySelector(".m2-ed-pxl").innerHTML = R.items.map(function(x) {
+      var name2 = REF_DB[x.db] || x.db || "Link";
+      return '<tr title="' + escAttr(name2 + " " + x.val + (x.own ? "" : ", kept as written")) + '"><th>' + escHtml(name2) + '</th><td><span class="m2-ed-ppic"><span class="m2-ed-ppicname">' + escHtml(x.val) + "</span>" + (x.own ? '<button type="button" class="m2-ui-close m2-ed-pxx" data-key="' + escAttr(x.key) + '" title="Remove ' + escAttr(name2 + " " + x.val) + '" aria-label="Remove">' + signX() + "</button>" : "") + "</span></td></tr>";
+    }).join("");
+  }
+  function pxListClose() {
+    pxList = null;
+    px.querySelector(".m2-ed-pxfrow").hidden = true;
+    px.querySelector(".m2-ed-pxfl").innerHTML = "";
+  }
+  function pxClose() {
+    px.querySelector(".m2-ed-pxadd").hidden = true;
+    pxListClose();
+  }
+  function pxSay(words) {
+    var L = px.querySelector(".m2-ed-pxfl");
+    L.className = "m2-ed-pfl m2-ed-pxfl m2-ed-pfsaid";
+    L.innerHTML = '<div class="m2-ui-note m2-ed-pfh">' + escHtml(words) + "</div>";
+    px.querySelector(".m2-ed-pxfrow").hidden = false;
+  }
+  function pxAdd() {
+    var R = pxNow(), pf = propFmt(), f = px.querySelector(".m2-ed-pxin"), v = f.value.trim();
+    if (!R || !v) return;
+    var k = rheaKey(v);
+    if (!k) {
+      warn("A Rhea ID is digits, as 15653 or RHEA:15653.");
+      return;
+    }
+    if (pf.rxIds.set(R.id, [k], [])) {
+      f.value = "";
+      pxListClose();
+    }
+  }
+  function pxFind() {
+    var R = pxNow(), pf = propFmt();
+    if (!R || !pf) return;
+    var at2 = R.id, seq = ++pxSeq, have = R.items.map(function(x) {
+      return x.key;
+    });
+    findProc(pf, R.id, have, warn).then(function(F) {
+      var R22 = pxNow();
+      if (seq !== pxSeq || !R22 || R22.id !== at2) return;
+      if (!F) {
+        pxSay("No match");
+        return;
+      }
+      if (F.mode === "sure") {
+        pf.rxIds.set(at2, F.write.is, []);
+        pxSay(F.head);
+        return;
+      }
+      if (F.mode === "none") {
+        pxSay(F.head);
+        return;
+      }
+      pxList = { at: at2, res: F };
+      var L = px.querySelector(".m2-ed-pxfl");
+      L.className = "m2-ed-pfl m2-ed-pxfl";
+      L.innerHTML = '<div class="m2-ui-note m2-ed-pfh">' + escHtml(F.head) + "</div>" + F.rows.map(function(r, i) {
+        var link2 = '<a class="m2-ed-pfa" href="' + escAttr(r.url) + '" target="_blank" rel="noopener noreferrer">Rhea ' + escHtml(r.id) + "</a>";
+        return '<div class="m2-ed-pfr' + (r.current ? " m2-ed-pfcur" : "") + '" data-i="' + i + '" role="button" tabindex="0" title="Write Rhea ' + escAttr(r.id) + '"><span class="m2-ed-pfb"><span class="m2-ed-pfn">' + escHtml(r.eq) + "</span>" + link2 + '<span class="m2-ui-note m2-ed-pfw">' + escHtml(r.note + (r.current ? " \xB7 current" : "")) + "</span></span></div>";
+      }).join("") + '<div class="m2-ed-pffoot"><button type="button" class="m2-ui-text m2-ed-pfx">Close</button></div>';
+      px.querySelector(".m2-ed-pxfrow").hidden = false;
+    });
+  }
+  function pxClick(e) {
+    var t = e.target, R = pxNow(), pf = propFmt();
+    if (!t.closest || !R) return;
+    if (t.closest(".m2-ed-pxplus")) {
+      px.querySelector(".m2-ed-pxadd").hidden = false;
+      px.querySelector(".m2-ed-pxin").focus();
+      return;
+    }
+    var x = t.closest(".m2-ed-pxx");
+    if (x) {
+      pf.rxIds.set(R.id, [], [x.dataset.key]);
+      return;
+    }
+    if (t.closest(".m2-ed-pfa")) return;
+    if (t.closest(".m2-ed-pfx")) {
+      pxListClose();
+      return;
+    }
+    var r = t.closest(".m2-ed-pfr");
+    if (!r || !pxList || pxList.at !== R.id) return;
+    var w = pxList.res.rows[+r.dataset.i];
+    pxListClose();
+    if (w.current) return;
+    var del = R.items.filter(function(y) {
+      return y.own && /^rhea:/i.test(y.key);
+    }).map(function(y) {
+      return y.key;
+    });
+    if (pf.rxIds.set(R.id, ["rhea:" + w.id], del)) px.querySelector(".m2-ed-pxin").value = "";
   }
   function refsClose() {
     var row = prefs.querySelector(".m2-ed-padd");
@@ -29985,7 +30493,7 @@
   var line2;
   var noteEl;
   var noteTimer;
-  var px;
+  var px2;
   var py;
   function ready() {
     if (ctx) return;
@@ -30006,7 +30514,7 @@
     seen = {};
     line2 = null;
     noteEl = null;
-    px = py = null;
+    px2 = py = null;
   }
   function place(t) {
     for (var i = 0; i < PLACES2.length; i++) if (PLACES2[i][0].test(t)) return { at: PLACES2[i][1], cause: PLACES2[i][2] };
@@ -30027,11 +30535,11 @@
     ready();
     for (var k in c) ctx[k] = c[k];
     document.addEventListener("pointermove", function(e) {
-      px = e.clientX;
+      px2 = e.clientX;
       py = e.clientY;
     }, true);
     document.addEventListener("pointerdown", function(e) {
-      px = e.clientX;
+      px2 = e.clientX;
       py = e.clientY;
     }, true);
     settingsRow();
@@ -30205,7 +30713,7 @@
     noteEl.classList.toggle("m2-mnote-plain", !!plain);
     noteEl.hidden = false;
     var w = window.innerWidth, h = window.innerHeight, r;
-    var x = px != null ? px + 14 : w / 2 - 160, y = py != null ? py + 18 : 80;
+    var x = px2 != null ? px2 + 14 : w / 2 - 160, y = py != null ? py + 18 : 80;
     noteEl.style.left = "0px";
     noteEl.style.top = "0px";
     r = noteEl.getBoundingClientRect();

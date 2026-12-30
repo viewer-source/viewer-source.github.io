@@ -21,7 +21,7 @@ function run0(items) { return require(path.join(here, 'renderers/annotation/laye
 var P = M.exact('protein', 'PTGS1', ix, []);
 eq(P && P.is, ['uniprot:P23219'], 'PTGS1 is');
 ok(P && P.encodedBy.indexOf('hgnc:9604') >= 0 && P.encodedBy.indexOf('ncbigene:5742') >= 0 && P.encodedBy.indexOf('hgnc.symbol:PTGS1') >= 0, 'PTGS1 isEncodedBy holds HGNC, its symbol and NCBI Gene');
-eq(P && P.property, ['ec-code:1.14.99.1'], 'PTGS1 hasProperty');
+eq(P && P.property, [], 'PTGS1: no EC number written (hasProperty)');
 eq(M.exact('protein', 'ptgs1', ix, []) && M.exact('protein', 'ptgs1', ix, []).is, ['uniprot:P23219'], 'case aside');
 eq(M.exact('gene', 'PTGS1', ix, []).encodedBy, [], 'a gene: no isEncodedBy');
 ok(M.exact('gene', 'PTGS1', ix, []).is.indexOf('hgnc:9604') >= 0, 'a gene: HGNC under is');

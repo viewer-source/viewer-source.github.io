@@ -7,7 +7,7 @@ import { sbJs } from './engines.js';
 import { CD_DEF_KEY, CD_GATE, PF_CD, cdClick, cdDeleteItem, cdFill, cdGateMarks, cdGhost, cdInfo, cdItems, cdKind, cdMake, cdNameDown, cdOverMarks, cdPal } from './cdcreate.js';
 import { origAll, origKeep, origGh, origPut } from './own.js';
 import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table
-import { annotateItem, findFor, findWrite } from './annotate.js';
+import { annotateItem, findFor, findWrite, findProc } from './annotate.js';
 
     // ---------- making new things: the palette (editor/src/create.js) ----------
     // The full editor: entities taken from a palette in the Edit window, as in yEd and Newt. A click on
@@ -1537,6 +1537,8 @@ import { annotateItem, findFor, findWrite } from './annotate.js';
         // on a process among several processes selected: all of them, as Properties' tick box (sbReversibleAll)
         var rvAll = shared.selN.indexOf(k) >= 0 ? PF_SB.rx.all() : null;
         if (rv && (rv.can || rv.rev)) pit.push([rv.rev ? 'Make irreversible' : 'Make reversible', function () { if (rvAll) PF_SB.rx.setAll(rvAll.map(function (q) { return q.rid; }), !rv.rev); else sbReversible(pid, !rv.rev, false); }]);
+        var pan = annotateItem(PF_SB, selMany(k) ? shared.selN.filter(function (i) { return nodes2[i].shape.kind === 'Process'; }).map(function (i) { return nodes2[i].id; }) : [pid], warn);   // its Rhea reaction (annotate.js planProcs)
+        if (pan) pit.push(pan);
         return pit;
       }
       // a compartment's name in one of its nine places: Place name
@@ -3062,6 +3064,8 @@ import { annotateItem, findFor, findWrite } from './annotate.js';
     var inW, inH, field, pNow;
     function __run44() {   // run at start, in order (__start)
     props.innerHTML = '<p>Properties</p>' + table(ROWS, ' m2-ed-pnode') + table(EROWS, ' m2-ed-pedge') + table(RROWS, ' m2-ed-prx') + table(IROWS, ' m2-ed-picon') + table(AROWS, ' m2-ed-pboth') + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table>' +
+      '<table class="m2-ed-ptab m2-ed-pxids" hidden><tbody class="m2-ed-pxh"></tbody><tbody><tr class="m2-ed-pxadd" hidden><td colspan="2"><span class="m2-ed-ppic"><input type="text" class="m2-ed-pxin" aria-label="Rhea ID to add" placeholder="Rhea ID" spellcheck="false" autocomplete="off"><button type="button" class="m2-ui-text m2-ed-pxgo">Add</button><button type="button" class="m2-ui-text m2-ed-pxfind">Find</button></span></td></tr>' +
+      '<tr class="m2-ed-pxfrow" hidden><td colspan="2"><div class="m2-ed-pfl m2-ed-pxfl" aria-live="polite"></div></td></tr></tbody><tbody class="m2-ed-pxl"></tbody></table>' +   // a process's Identifiers (its Rhea reaction), above its References
       '<table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ui-text m2-ed-pgo">Add</button><button type="button" class="m2-ui-text m2-ed-pfind" hidden>Find</button></span></td></tr>' +
       '<tr class="m2-ed-pfrow" hidden><td colspan="2"><div class="m2-ed-pfl" aria-live="polite"></div></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table>' +   // the row to add under the heading, over the list it adds to
       '<button type="button" class="m2-ui-text m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button>' +
@@ -3092,7 +3096,7 @@ import { annotateItem, findFor, findWrite } from './annotate.js';
     // nodes of one measure only (a process, a gate: oneMeasure, core.js): Width named Size and Height not shown, the one
     // field setting both
     function sizeWord(ns) { var lb = props.querySelector('label[for="m2-ed-w"]'); if (lb) lb.textContent = ns.length && ns.every(oneMeasure) ? 'Size' : 'Width'; }
-    function propsShow(all) { propsShow0(all); refsShow(); }   // the item's references or identifiers after its other rows
+    function propsShow(all) { propsShow0(all); pxShow(); refsShow(); }   // the item's references or identifiers after its other rows
     function propsShow0(all) {   // all: every field shown again, the one focused too (Esc)
       var i = propNode(), k = propEdge(), r2 = function (v) { return String(Math.round(v * 100) / 100); }, ns = propNodes();
       if (ownAny()) { props.hidden = true; return; }   // a format's own objects selected with the rest (CellDesigner's free texts): no row common to both
@@ -3332,8 +3336,8 @@ import { annotateItem, findFor, findWrite } from './annotate.js';
     // uniprot:Q15831, hgnc:11389, chebi:CHEBI:15346, go:GO:0016573, mesh:D012345)
     var prefs, prefsKey, prefsRid, prefsFor, prefsNew, REF_DB, ID_DBS, ANN_DB, prefsOpen;   // prefsNew: [the item, the keys just added], shaded a moment where they landed   // prefsOpen: the whole list shown, not its first row and +N (kept from item to item until the page reloads)
     function __run62() {   // run at start, in order (__start)
-    prefs = props.querySelector('.m2-ed-prefs'); prefsKey = null; prefsRid = null; prefsFor = null; prefsOpen = false; prefsNew = null; findState = null; findSeq = 0;
-    REF_DB = { pubmed: 'PubMed', doi: 'DOI', uniprot: 'UniProt', hgnc: 'HGNC', 'hgnc.symbol': 'HGNC symbol', chebi: 'ChEBI', go: 'GO', mesh: 'MeSH', ncbigene: 'NCBI Gene', 'entrez.gene': 'NCBI Gene', ensembl: 'Ensembl', refseq: 'RefSeq', 'pubchem.compound': 'PubChem', hmdb: 'HMDB', kegg: 'KEGG', 'kegg.compound': 'KEGG', reactome: 'Reactome', ec: 'EC', 'ec-code': 'EC', taxonomy: 'Taxonomy' };
+    prefs = props.querySelector('.m2-ed-prefs'); prefsKey = null; prefsRid = null; prefsFor = null; prefsOpen = false; prefsNew = null; findState = null; findSeq = 0; px = props.querySelector('.m2-ed-pxids'); pxAt = null; pxKey = null; pxList = null; pxSeq = 0;
+    REF_DB = { rhea: 'Rhea', pubmed: 'PubMed', doi: 'DOI', uniprot: 'UniProt', hgnc: 'HGNC', 'hgnc.symbol': 'HGNC symbol', chebi: 'ChEBI', go: 'GO', mesh: 'MeSH', ncbigene: 'NCBI Gene', 'entrez.gene': 'NCBI Gene', ensembl: 'Ensembl', refseq: 'RefSeq', 'pubchem.compound': 'PubChem', hmdb: 'HMDB', kegg: 'KEGG', 'kegg.compound': 'KEGG', reactome: 'Reactome', ec: 'EC', 'ec-code': 'EC', taxonomy: 'Taxonomy' };
     ID_DBS = { protein: ['hgnc.symbol', 'uniprot'], gene: ['hgnc.symbol'], molecule: ['chebi'], phenotype: ['go', 'mesh'], compartment: ['go', 'mesh'] };
     // each database: its key's id as checked (identifiers.org's patterns), what a plain value of it looks like, the form
     // said when one is not read
@@ -3347,6 +3351,11 @@ import { annotateItem, findFor, findWrite } from './annotate.js';
       go: { ok: /^GO:\d{7}$/, plain: /^\d{7}$/, say: 'GO is seven digits, as GO:0016573' },
       mesh: { ok: /^[CD]\d{6,9}$/, plain: /^[CD]\d{6,9}$/i, say: 'MeSH is D or C and digits, as D012345' }
     };
+    px.querySelector('.m2-ed-pxgo').addEventListener('click', pxAdd);
+    px.querySelector('.m2-ed-pxfind').addEventListener('click', pxFind);
+    px.querySelector('.m2-ed-pxin').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); pxAdd(); } else if (e.key === 'Escape') { e.stopPropagation(); pxClose(); V.view.focus({ preventScroll: true }); } });
+    px.addEventListener('click', pxClick);
+    px.querySelector('.m2-ed-pxfl').addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); pxListClose(); } else if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('m2-ed-pfr')) { e.preventDefault(); pxClick(e); } });
     var pin = prefs.querySelector('.m2-ed-pin');
     var enterAt = 0, pressAt = 0;
     ['.m2-ed-prefh', '.m2-ed-prefl', '.m2-ed-pfold', '.m2-ed-pfind', '.m2-ed-pfrow'].forEach(function (q) { prefs.querySelector(q).addEventListener('pointerdown', function () { pressAt = Date.now(); }, true); });   // the + and the crosses; Find and its list (the box's text is a name, not added)
@@ -3465,6 +3474,79 @@ import { annotateItem, findFor, findWrite } from './annotate.js';
       findClose();
       prefs.querySelector('.m2-ed-pin').value = '';
       if (done) { prefsOpen = true; prefsKey = null; refsShow(); }
+    }
+    // ---------- a process's Identifiers (fmt.rxIds; renderers/annotation/process.js, annotate.js findProc) ----------
+    // Above References, on a process selected alone (its square or one of its lines): its Rhea reaction under
+    // bqbiol:is. + opens the row: a Rhea ID typed and Add, or Find: one sure reaction (an identified catalyst's own,
+    // as Annotate writes it) written at once, a line under the box saying so; several, or none from a catalyst, a list
+    // of the reactions the chemicals fit, a row's click writing it in place of the Rhea reaction held, one undo step
+    var px, pxAt, pxKey, pxList, pxSeq;
+    function pxNow() {
+      var pf = propFmt();
+      if (props.hidden || shared.svSel || propNodes().length > 1 || !props.querySelector('.m2-ed-pboth').hidden || !pf || !pf.rxIds) return null;
+      return pf.rxIds.of();
+    }
+    function rheaKey(v) { var m = /^(?:https?:\/\/\S*?rhea[:/])?(?:RHEA:)?(\d{4,6})$/i.exec(String(v).trim()); return m ? 'rhea:' + (+m[1]) : null; }
+    function pxShow() {
+      var R = pxNow();
+      px.hidden = !R;
+      if (!R) { pxKey = null; pxAt = null; pxList = null; return; }
+      if (R.id !== pxAt) { pxAt = R.id; px.querySelector('.m2-ed-pxin').value = ''; px.querySelector('.m2-ed-pxadd').hidden = true; pxListClose(); }
+      var key = R.id + '\u0000' + R.items.map(function (x) { return x.key + (x.own ? '' : '!'); }).join('\u0000');
+      if (key === pxKey) return;
+      pxKey = key;
+      px.querySelector('.m2-ed-pxh').innerHTML = '<tr><th colspan="2">Identifiers<button type="button" class="m2-ui-sign m2-ed-pxplus" title="Add identifiers" aria-label="Add identifiers">' + signPlus() + '</button></th></tr>';
+      px.querySelector('.m2-ed-pxl').innerHTML = R.items.map(function (x) {
+        var name = REF_DB[x.db] || x.db || 'Link';
+        return '<tr title="' + escAttr(name + ' ' + x.val + (x.own ? '' : ', kept as written')) + '"><th>' + escHtml(name) + '</th><td><span class="m2-ed-ppic"><span class="m2-ed-ppicname">' + escHtml(x.val) + '</span>' +
+          (x.own ? '<button type="button" class="m2-ui-close m2-ed-pxx" data-key="' + escAttr(x.key) + '" title="Remove ' + escAttr(name + ' ' + x.val) + '" aria-label="Remove">' + signX() + '</button>' : '') + '</span></td></tr>';
+      }).join('');
+    }
+    function pxListClose() { pxList = null; px.querySelector('.m2-ed-pxfrow').hidden = true; px.querySelector('.m2-ed-pxfl').innerHTML = ''; }
+    function pxClose() { px.querySelector('.m2-ed-pxadd').hidden = true; pxListClose(); }
+    function pxSay(words) { var L = px.querySelector('.m2-ed-pxfl'); L.className = 'm2-ed-pfl m2-ed-pxfl m2-ed-pfsaid'; L.innerHTML = '<div class="m2-ui-note m2-ed-pfh">' + escHtml(words) + '</div>'; px.querySelector('.m2-ed-pxfrow').hidden = false; }
+    function pxAdd() {
+      var R = pxNow(), pf = propFmt(), f = px.querySelector('.m2-ed-pxin'), v = f.value.trim();
+      if (!R || !v) return;
+      var k = rheaKey(v);
+      if (!k) { warn('A Rhea ID is digits, as 15653 or RHEA:15653.'); return; }
+      if (pf.rxIds.set(R.id, [k], [])) { f.value = ''; pxListClose(); }
+    }
+    function pxFind() {
+      var R = pxNow(), pf = propFmt();
+      if (!R || !pf) return;
+      var at = R.id, seq = ++pxSeq, have = R.items.map(function (x) { return x.key; });
+      findProc(pf, R.id, have, warn).then(function (F) {
+        var R2 = pxNow();
+        if (seq !== pxSeq || !R2 || R2.id !== at) return;
+        if (!F) { pxSay('No match'); return; }
+        if (F.mode === 'sure') { pf.rxIds.set(at, F.write.is, []); pxSay(F.head); return; }
+        if (F.mode === 'none') { pxSay(F.head); return; }
+        pxList = { at: at, res: F };
+        var L = px.querySelector('.m2-ed-pxfl');
+        L.className = 'm2-ed-pfl m2-ed-pxfl';
+        L.innerHTML = '<div class="m2-ui-note m2-ed-pfh">' + escHtml(F.head) + '</div>' + F.rows.map(function (r, i) {
+          var link = '<a class="m2-ed-pfa" href="' + escAttr(r.url) + '" target="_blank" rel="noopener noreferrer">Rhea ' + escHtml(r.id) + '</a>';
+          return '<div class="m2-ed-pfr' + (r.current ? ' m2-ed-pfcur' : '') + '" data-i="' + i + '" role="button" tabindex="0" title="Write Rhea ' + escAttr(r.id) + '"><span class="m2-ed-pfb"><span class="m2-ed-pfn">' + escHtml(r.eq) + '</span>' + link + '<span class="m2-ui-note m2-ed-pfw">' + escHtml(r.note + (r.current ? ' · current' : '')) + '</span></span></div>';
+        }).join('') + '<div class="m2-ed-pffoot"><button type="button" class="m2-ui-text m2-ed-pfx">Close</button></div>';
+        px.querySelector('.m2-ed-pxfrow').hidden = false;
+      });
+    }
+    function pxClick(e) {
+      var t = e.target, R = pxNow(), pf = propFmt();
+      if (!t.closest || !R) return;
+      if (t.closest('.m2-ed-pxplus')) { px.querySelector('.m2-ed-pxadd').hidden = false; px.querySelector('.m2-ed-pxin').focus(); return; }
+      var x = t.closest('.m2-ed-pxx');
+      if (x) { pf.rxIds.set(R.id, [], [x.dataset.key]); return; }
+      if (t.closest('.m2-ed-pfa')) return;   // the reaction's page, opened by the link alone
+      if (t.closest('.m2-ed-pfx')) { pxListClose(); return; }
+      var r = t.closest('.m2-ed-pfr');
+      if (!r || !pxList || pxList.at !== R.id) return;
+      var w = pxList.res.rows[+r.dataset.i];
+      pxListClose();
+      if (w.current) return;   // the reaction it holds: nothing to write
+      var del = R.items.filter(function (y) { return y.own && /^rhea:/i.test(y.key); }).map(function (y) { return y.key; });
+      if (pf.rxIds.set(R.id, ['rhea:' + w.id], del)) px.querySelector('.m2-ed-pxin').value = '';
     }
     function refsClose() { var row = prefs.querySelector('.m2-ed-padd'); if (row.contains(document.activeElement)) V.view.focus({ preventScroll: true }); row.hidden = true; }   // the map's keys back, none left in a hidden field
     // the selection's references or identifiers, with what the box takes for it (dbs, in the order a plain value is read)

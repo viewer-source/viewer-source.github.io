@@ -5,7 +5,10 @@
 //   fmt.ids.items(ids|null) -> [{ id, kind, label, keys, members }]   kind as match.js names it, complex 'complex';
 //     keys every key the item holds under any qualifier; members: a complex's member ids among the items
 //   fmt.ids.writeAll([{ id, is, encodedBy, property, note }]) -> true when the map changed (one undo step)
-//   fmt.ids.procs() -> [{ ins: [node], outs: [node], cats: [node] }]   the map's processes, for the second layer
+//   fmt.ids.procs() -> [{ id, nodes, keys, ins: [node], outs: [node], cats: [node], enz: [node] }]   the map's processes,
+//     for the second layer (cats) and their Rhea reaction (enz: the catalysts; keys: the process's own identifiers;
+//     nodes: the node ids that stand for it, its square)
+//   fmt.ids.writeAll([{ id, proc: true, is }]) writes a process's identifiers (its reaction's RDF, its glyph's)
 //   items' nodes: every node id that stands for the item (a CellDesigner species' aliases)
 // What is written, and when an item is left as it is: renderers/annotation/match.js exact() and complex(), then
 // renderers/annotation/layer2.js (learned names, families, previous symbols, charged forms, reactions); the learned
@@ -14,6 +17,7 @@ import { V } from './state.js';
 import TB from '../../renderers/annotation/tables.js';
 import L2 from '../../renderers/annotation/layer2.js';
 import FD from '../../renderers/annotation/find.js';
+import PR from '../../renderers/annotation/process.js';
 
 var ix, learnedText, loading;   // the index once built (the learned table kept as text, joined by each map's pairs); the read under way
 function base() { return String((V && V.renderers) || '/renderers/').replace(/renderers\/?$/, 'annotation/'); }
@@ -55,12 +59,23 @@ function plan(items, procs, I) {
   });
   return out;
 }
+// the processes' Rhea reactions (process.js plan), on the whole map or on the processes among ids, after the elements:
+// what this run writes on them counts. No notes line on a process
+function planProcs(fmt, ids, procs, list, I) {
+  var want = ids ? procs.filter(function (p) { return ids.indexOf(p.id) >= 0 || (p.nodes || []).some(function (n) { return ids.indexOf(n) >= 0; }); }) : procs;
+  if (!want.length) return [];
+  var items = fmt.ids.items(null) || [], got = {};
+  items.forEach(function (it) { got[it.id] = (it.keys || []).slice(); });
+  list.forEach(function (w) { if (got[w.id]) got[w.id] = got[w.id].concat(w.is, w.encodedBy); });
+  return PR.plan(PR.keyed(want, items, got), I).map(function (w) { return { id: w.id, proc: true, is: w.is, encodedBy: [], property: [] }; });
+}
 // fmt: the map's format object; ids: the nodes' ids (null: the whole map); warn: the editor's word by the pointer
 function annotate(fmt, ids, warn) {
   if (!fmt || !fmt.ids || !fmt.ids.items) return Promise.resolve(false);
   return tables().then(function (I) {
-    var list = plan(fmt.ids.items(ids || null) || [], fmt.ids.procs ? fmt.ids.procs() : [], I);
-    return list.length ? fmt.ids.writeAll(list) : false;
+    var procs = fmt.ids.procs ? fmt.ids.procs() : [], list = plan(fmt.ids.items(ids || null) || [], procs, I);
+    var all = list.concat(planProcs(fmt, ids, procs, list, I));
+    return all.length ? fmt.ids.writeAll(all) : false;
   }, function () { if (warn) warn('Annotate needs its name tables; not reached.'); return false; });
 }
 // Find in Properties (renderers/annotation/find.js): what the name gives one element, the whole map read for the
@@ -98,8 +113,18 @@ function findWrite(fmt, id, kind, links, got, others) {
   (others || []).forEach(function (o) { list.push(Object.assign({ id: o, del: [] }, w)); });
   return fmt.ids.writeAll(list);
 }
+// Find on a process (pid: its id as fmt.ids.procs gives it; have: the keys it holds): process.js find, the whole map's
+// items read for its chemicals' and catalysts' identities. Resolves to its result or null
+function findProc(fmt, pid, have, warn) {
+  if (!fmt || !fmt.ids || !fmt.ids.procs) return Promise.resolve(null);
+  return tables().then(function (I) {
+    var p = fmt.ids.procs().filter(function (q) { return q.id === pid; })[0];
+    if (!p) return null;
+    return PR.find(PR.keyed([p], fmt.ids.items(null) || [])[0], I, have);
+  }, function () { if (warn) warn('Find needs its name tables; not reached.'); return null; });
+}
 // the menu's item for a map whose format writes identifiers (not GraphML)
 function annotateItem(fmt, ids, warn) {
   return fmt && fmt.ids && fmt.ids.items ? ['Annotate', function () { annotate(fmt, ids, warn); }] : null;
 }
-export { annotate, annotateItem, plan, findFor, findWrite };
+export { annotate, annotateItem, plan, planProcs, findFor, findWrite, findProc };

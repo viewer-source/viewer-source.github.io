@@ -3,7 +3,7 @@
 // arachidonic acid, AA, PTGS2 holding a UniProt ID already, apoptotic process, a complex of SMAD2, SMAD3 and SMAD4), with
 // the name tables of tests/annotate/tables/ routed in place of the site's annotation/ (gzipped as the site serves them).
 // Annotate on the map's right-click (empty space in the cytosol) writes, in one undo step: PTGS1 UniProt P23219 under
-// bqbiol:is, HGNC 9604 and NCBI Gene 5742 under isEncodedBy, EC 1.14.99.1 under hasProperty; arachidonic acid
+// bqbiol:is, HGNC 9604 and NCBI Gene 5742 under isEncodedBy, no EC number (hasProperty); arachidonic acid
 // CHEBI:15843; cytosol GO:0005829; apoptotic process GO:0006915; the complex CPX-1 from its members; AA nothing (a ChEBI
 // synonym, not a name); PTGS2 left as it was; the line "Annotated automatically:" in each annotated item's notes.
 // Properties shows UniProt with its cross. Cmd or Ctrl+Z gives the file back byte for byte; the annotated file read back
@@ -70,7 +70,7 @@ var CD = require('../renderers/converter/cd_make.js');
   ok('CellDesigner: Annotate on the map\'s right-click', r === true, JSON.stringify(r));
   var ids = function (t, a) { try { return CD.idsOf(t, a).links.map(function (x) { return x.q.replace('bqbiol:', '') + ' ' + x.key; }); } catch (e) { return ['error ' + e.message]; } };
   var has = function (t, a, l) { var I = ids(t, a); return l.every(function (k) { return I.indexOf(k) >= 0; }); };
-  ok('PTGS1: UniProt under is, HGNC and NCBI Gene under isEncodedBy, EC under hasProperty', has(t1, 'sa1', ['is uniprot:P23219', 'isEncodedBy hgnc:9604', 'isEncodedBy ncbigene:5742', 'hasProperty ec-code:1.14.99.1']), JSON.stringify(ids(t1, 'sa1')));
+  ok('PTGS1: UniProt under is, HGNC and NCBI Gene under isEncodedBy, no EC (hasProperty)', has(t1, 'sa1', ['is uniprot:P23219', 'isEncodedBy hgnc:9604', 'isEncodedBy ncbigene:5742']) && !/hasProperty/.test(JSON.stringify(ids(t1, 'sa1'))), JSON.stringify(ids(t1, 'sa1')));
   ok('arachidonic acid: CHEBI:15843', has(t1, 'sa2', ['is chebi:CHEBI:15843']), JSON.stringify(ids(t1, 'sa2')));
   ok('AA: nothing (a synonym)', ids(t1, 'sa3').length === 0, JSON.stringify(ids(t1, 'sa3')));
   ok('PTGS2: left as it was (a UniProt ID already)', JSON.stringify(ids(t1, 'sa4')) === JSON.stringify(ids(t0, 'sa4')), JSON.stringify(ids(t1, 'sa4')));
@@ -106,7 +106,7 @@ var CD = require('../renderers/converter/cd_make.js');
   r = await menu(await empty('c1'), 'Annotate');
   var s1 = await now(), gl = function (t, id) { var m = new RegExp('<glyph[^>]*\\bid="' + id + '"[\\s\\S]*?(?=<glyph[^>]*\\bid="|</map>)').exec(t); return m ? m[0] : ''; };
   ok('SBGN-ML: Annotate on the map\'s right-click', r === true, JSON.stringify(r));
-  ok('PTGS1: UniProt under is, NCBI Gene under isEncodedBy, EC under hasProperty', /<bqbiol:is[\s>][\s\S]*?uniprot:P23219[\s\S]*?<\/bqbiol:is>/.test(gl(s1, 'g1')) && /<bqbiol:isEncodedBy[\s>][\s\S]*?ncbigene:5742[\s\S]*?<\/bqbiol:isEncodedBy>/.test(gl(s1, 'g1')) && /<bqbiol:hasProperty[\s>][\s\S]*?ec-code:1\.14\.99\.1[\s\S]*?<\/bqbiol:hasProperty>/.test(gl(s1, 'g1')), gl(s1, 'g1').slice(0, 1500));
+  ok('PTGS1: UniProt under is, NCBI Gene under isEncodedBy, no EC (hasProperty)', /<bqbiol:is[\s>][\s\S]*?uniprot:P23219[\s\S]*?<\/bqbiol:is>/.test(gl(s1, 'g1')) && /<bqbiol:isEncodedBy[\s>][\s\S]*?ncbigene:5742[\s\S]*?<\/bqbiol:isEncodedBy>/.test(gl(s1, 'g1')) && !/ec-code/.test(gl(s1, 'g1')), gl(s1, 'g1').slice(0, 1500));
   ok('arachidonic acid: CHEBI:15843', /CHEBI:15843/.test(gl(s1, 'g2')), gl(s1, 'g2').slice(0, 600));
   ok('AA: nothing', !/bqbiol|Annotated/.test(gl(s1, 'g3')), gl(s1, 'g3').slice(0, 600));
   ok('cytosol GO:0005829, apoptotic process GO:0006915', /GO:0005829/.test(gl(s1, 'c1')) && /GO:0006915/.test(gl(s1, 'g5')));

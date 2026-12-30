@@ -18,7 +18,7 @@
   },
   "editor/src/create.js": {
    "button": 9,
-   "text field": 8,
+   "text field": 9,
    "number box": 2
   },
   "editor/src/own.js": {

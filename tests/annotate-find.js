@@ -58,7 +58,7 @@ var CD = require('../renderers/converter/cd_make.js');
   };
   var list = function () {
     return page.evaluate(function () {
-      var L = document.querySelector('.m2-ed-pfl'), row = L && L.closest('tr');
+      var L = document.querySelector('.m2-ed-prefs .m2-ed-pfl'), row = L && L.closest('tr');
       if (!L || row.hidden) return { open: false, head: '', rows: [] };
       var h = L.querySelector('.m2-ed-pfh');
       return { open: true, framed: !L.classList.contains('m2-ed-pfsaid'), head: h ? h.textContent : '', also: L.querySelector('.m2-ed-pfalso') ? L.querySelector('.m2-ed-pfalso').textContent.trim() : '',

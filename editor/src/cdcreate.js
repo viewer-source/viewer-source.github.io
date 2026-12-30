@@ -969,6 +969,8 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
       })]] : [];
       var all = cdRxAll(), rids = all && all.some(function (q) { return q.rid === rid; }) ? all.map(function (q) { return q.rid; }) : null;   // a reaction among several selected: all of them, one step
       out.push([ab.reversible ? 'Make irreversible' : 'Make reversible', function () { if (rids) PF_CD.rx.setAll(rids, !ab.reversible); else cdReversible(rid, !ab.reversible); }]);
+      var an = annotateItem(PF_CD, rx, warn);   // its Rhea reaction (annotate.js planProcs), the selected reactions' when several
+      if (an) out.push(an);
       out.late = true;   // rarely used: after the common items, above Delete
       return out;
     }
@@ -1719,6 +1721,17 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
         return { key: r.key || r.link, db: db, val: v, q: r.q, own: r.q === 'bqbiol:isDescribedBy' && /^(pubmed|doi)$/.test(db), about: /^bqmodel:/.test(r.q) };
       }) };
     }
+    // a reaction's identifiers (Properties, Identifiers of a process): the links under bqbiol:is of its RDF (its Rhea
+    // reaction), read with its references; written under bqbiol:is, the reaction selected again
+    function cdRxIdsOf() {
+      var R = cdRefsOf();
+      if (!R) return null;
+      return { id: R.id, items: R.items.filter(function (x) { return x.q === 'bqbiol:is'; }).map(function (x) { return { key: x.key, db: x.db, val: x.val, own: !!x.db }; }) };
+    }
+    function cdRxIdsSet(rid, add, del) {
+      var keep = shared.selE.length === 1 && !shared.selN.length && /\|[mrp]\d+$/.test(edges2[shared.selE[0]].id) ? edges2[shared.selE[0]].id : rid;
+      return cdApply(function (t) { return cdMk.setRxIds(t, rid, add, del); }, [], [keep]);
+    }
     function cdRefsSet(rid, add, del) {   // keys (db:id); cd_make writes and finds each link in the file's own encoding
       var keep = shared.selE.length === 1 && !shared.selN.length && /\|[mrp]\d+$/.test(edges2[shared.selE[0]].id) ? edges2[shared.selE[0]].id : rid;
       return cdApply(function (t) { return cdMk.setRefs(t, rid, add, del); }, [], [keep]);
@@ -1765,13 +1778,17 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
         var R; try { R = cdMk.about(t, m[1]); } catch (e) { continue; }
         var cats = [];
         R.mods.forEach(function (ty, i) { if (/CATALYSIS|MODULATION|TRIGGER/.test(ty || '')) String(R.modAliases[i] || '').split(',').forEach(function (a) { if (a) cats.push(a); }); });
-        out.push({ ins: R.br.concat(R.rl), outs: R.bp.concat(R.pl), cats: cats });
+        var enz = [], keys = [];   // the catalysts (catalysis, unknown catalysis, a gate's inputs where it catalyses), for its Rhea reaction (process.js)
+        R.mods.forEach(function (ty, i) { var g = R.gates && R.gates[i]; if (/^(UNKNOWN_)?CATALYSIS$/.test(ty || '') || (g && /CATALYSIS/.test(g.out || ''))) String(R.modAliases[i] || '').split(',').forEach(function (a) { if (a && enz.indexOf(a) < 0) enz.push(a); }); });
+        try { keys = cdMk.refs(t, m[1]).map(function (r) { return r.key; }).filter(Boolean); } catch (e) {}
+        out.push({ id: m[1], nodes: [m[1] + '|proc'], keys: keys, ins: R.br.concat(R.rl), outs: R.bp.concat(R.pl), cats: cats, enz: enz });
       }
       return out;
     }
     function cdAnnWrite(list) {   // one step: del taken out ({ q, key }, Find replacing an identity), bqbiol:is (or a family's hasVersion), version under hasVersion, isEncodedBy, hasProperty, the notes line when there is one
       return cdApply(function (t) {
         list.forEach(function (w) {
+          if (w.proc) { t = cdMk.setRxIds(t, w.id, w.is, (w.del || []).map(function (x) { return x.key; })); return; }   // a reaction's identifiers (Rhea), under bqbiol:is in its RDF
           var dq = function (q) { return (w.del || []).filter(function (x) { return x.q === q; }).map(function (x) { return x.key; }); };
           var d1 = dq('bqbiol:is').concat(dq('bqbiol:hasVersion'));
           if (d1.length) t = cdMk.setIds(t, w.id, [], d1);
@@ -1790,7 +1807,7 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
     function __run33() {   // run at start, in order (__start)
     PF_CD = { sizable: cdProp, size: cdSetSize, def: cdDef, pic: { ids: function () { return cdPicIds(); }, set: function (ids, f) { return cdPicSet(ids, f); } },   // the Image row's buttons (create.js picChoose)
       clip: { fmt: 'cd', name: 'CellDesigner', out: cdClipOut, put: cdClipIn, why: function () { return null; }, copies: cdClipCopies, cuts: cdClipCuts, del: function (sel) { return cdDelete(sel, shared.selP.length ? [] : shared.selE, cdGrpNow().slice()); }, own: cdFtClip, ownDel: cdFtDelete },   // copy and paste (create.js, notes/copy-paste.md)
-      refs: { of: cdRefsOf, set: cdRefsSet }, ids: { of: cdIdsOf, set: cdIdsSet, items: cdAnnItems, procs: cdAnnProcs, writeAll: cdAnnWrite },
+      refs: { of: cdRefsOf, set: cdRefsSet }, rxIds: { of: cdRxIdsOf, set: cdRxIdsSet }, ids: { of: cdIdsOf, set: cdIdsSet, items: cdAnnItems, procs: cdAnnProcs, writeAll: cdAnnWrite },
       rx: { of: cdRxOf, set: cdReversible,   // a reaction's Reversible (propRx, create.js)
         all: cdRxAll, setAll: function (rids, on) { return cdApply(function (t) { rids.forEach(function (rid) { t = cdMk.reversible(t, rid, on); }); return t; }, [], rids); },   // several reactions at once, one step
         counts: cdParts,   // its reactants' and products' numbers by name (rxCounts)

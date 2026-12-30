@@ -146,7 +146,7 @@ function pre(db, list) { return (list || []).map(function (v) { return db + ':' 
 function rowKeys(kind, r) {
   var gene = ['hgnc:' + r.id, 'hgnc.symbol:' + r.symbol].concat(pre('ncbigene', r.ncbigene), pre('ensembl', r.ensembl));
   if (kind === 'gene') return { is: gene, encodedBy: [], property: [] };
-  return { is: r.uniprot.length === 1 ? ['uniprot:' + r.uniprot[0]] : [], encodedBy: gene.concat(pre('refseq', r.refseq)), property: pre('ec-code', r.ec) };
+  return { is: r.uniprot.length === 1 ? ['uniprot:' + r.uniprot[0]] : [], encodedBy: gene.concat(pre('refseq', r.refseq)), property: [] };   // EC numbers not written on a protein (an activity's, not the protein's identity)
 }
 // the ChEBI entry an exact name finds when the first layer leaves it for being open, else null
 function openOf(kind, label, ix) {

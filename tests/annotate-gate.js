@@ -10,10 +10,14 @@
 // Exit 1 when a tier that ships (the first layer's exact and complex1, a second layer's not in layer2.js OFF) wrote a
 // wrong identifier. Items left empty are counted per kind, and the first layer's chemicals left empty for a more
 // defined form or a class (match.js exact, ChEBI's open entries) are listed.
+// Processes (renderers/annotation/process.js plan): the Rhea reaction Annotate writes on a process, from the entities
+// it wrote itself (B), against the one the curator's own identifiers give (the same plan on the map as written):
+// right, wrong, empty; one PROCESS line each, readable (map, Rhea, its equation, by catalyst or direction). Exit 1 on
+// a wrong one as on an item.
 'use strict';
 var fs = require('fs'), path = require('path'), zlib = require('zlib');
 var here = path.join(__dirname, '..'), root = path.join(here, '..');
-var T = require(path.join(here, 'renderers/annotation/tables.js')), L2 = require(path.join(here, 'renderers/annotation/layer2.js'));
+var T = require(path.join(here, 'renderers/annotation/tables.js')), L2 = require(path.join(here, 'renderers/annotation/layer2.js')), PR = require(path.join(here, 'renderers/annotation/process.js'));
 var R = require(path.join(root, 'tools/annotation/cdmaps.js')), B = require(path.join(root, 'tools/annotation/tables.js'));
 var opt = {}; process.argv.slice(2).forEach(function (a) { var m = /^--(\w+)(?:=(.*))?$/.exec(a); if (m) opt[m[1]] = m[2] == null ? true : m[2]; });
 if (!opt.data || !opt.tables) { console.error('usage: node tests/annotate-gate.js --data=<data clone> --tables=<tables folder>'); process.exit(2); }
@@ -42,7 +46,7 @@ function verdict(it, w) {
   return 'right';
 }
 var NAMED = /^(PI3K|PP2AC|MO25|COX2|AA|CaM|cPLA2|HSP90|Sar1)$/i;
-var count = {}, wrongs = [], unjudged = [], named = [], opened = [], M = require(path.join(here, 'renderers/annotation/match.js'));
+var pcount = {}, plines = [], count = {}, wrongs = [], unjudged = [], named = [], opened = [], M = require(path.join(here, 'renderers/annotation/match.js'));
 function add(ctx, tier, kind, v) { var k = [ctx, tier, kind, v].join('\t'); count[k] = (count[k] || 0) + 1; }
 // an item left empty because its exact name finds an open ChEBI entry: what the curator wrote, what is open
 function open1(ctx, m, it, w) { var o = !w && M.openOf(it.kind, it.label, ix); if (o) opened.push([ctx, m.name, it.label, 'curator: ' + it.keys.filter(function (k) { return /^chebi:/i.test(k); }).join(' '), 'open: ' + o.id + ' ' + o.open.join('|')].join('\t')); }
@@ -60,6 +64,16 @@ maps.forEach(function (m) {
     if (v === 'wrong') wrongs.push(['B', tier, m.name, it.kind, it.label, 'curator: ' + it.keys.join(' '), 'wrote: ' + w.is.concat(w.encodedBy).join(' ')].join('\t'));
     if (NAMED.test(it.label)) named.push(['B', m.name, it.label, v, w ? w.tier + ' ' + w.is.join(' ') : ''].join('\t'));
   });
+  // processes: the curator's identifiers against Annotate's own (B)
+  var truth = {}; PR.plan(PR.keyed(procs, items), ix).forEach(function (w) { truth[w.id] = w; });
+  var mine = items.map(function (it) { var w = outB[it.id]; return Object.assign({}, it, { keys: w ? w.is.concat(w.encodedBy) : [] }); }), got = {};
+  PR.plan(PR.keyed(procs, mine), ix).forEach(function (w) { got[w.id] = w; });
+  Object.keys(truth).concat(Object.keys(got).filter(function (k) { return !truth[k]; })).forEach(function (id) {
+    var a = truth[id], w = got[id], v = !w ? 'empty' : !a ? 'not judged' : a.is[0] !== w.is[0] ? 'wrong' : 'right';   // not judged: the curator's identifiers give none (an entity they left empty), read by hand
+    pcount[v] = (pcount[v] || 0) + 1;
+    var x = w || a, p = procs.filter(function (q) { return q.id === id; })[0] || {}, lab = function (l) { return (l || []).map(function (n) { var it = items.filter(function (y) { return y.id === n || (y.nodes || []).indexOf(n) >= 0; })[0]; return it ? it.label : n; }).join(' + '); };
+    plines.push([v, m.name, x.is[0], x.why, ix.rheaReactions.of[x.is[0].slice(5)] ? ix.rheaReactions.of[x.is[0].slice(5)].eq : '', 'drawn: ' + lab(p.ins) + ' -> ' + lab(p.outs) + ' by ' + lab(p.enz || p.cats), v === 'wrong' ? 'curator gives ' + a.is[0] : ''].join('\t'));
+  });
   // A: one item at a time
   items.forEach(function (it) {
     if (!judged(it)) return;
@@ -75,8 +89,9 @@ Object.keys(count).forEach(function (k) { var f = k.split('\t'), t = f[1]; byTie
 // both layers gated: the first (exact, complex1) as the second, nothing written that differs from the curator
 var LAYER1 = { exact: 1, complex1: 1 };
 var fail = Object.keys(byTier).filter(function (t) { return t !== '-' && !L2.OFF[t] && ((byTier[t].A.wrong || 0) + (byTier[t].B.wrong || 0)) > 0; });
+if (pcount.wrong) fail.push('processes (Rhea)');
 var report = { maps: files.length, tables: Object.keys(texts).map(function (n) { return n + ' ' + ((T.parse(texts[n].split('\n')[0] + '\n').head || {}).date || ''); }),
-  byTier: byTier, count: count, open: opened, wrong: wrongs, named: named, unjudged: unjudged, failing: fail };
+  byTier: byTier, count: count, processes: { count: pcount, lines: plines }, open: opened, wrong: wrongs, named: named, unjudged: unjudged, failing: fail };
 if (opt.json) fs.writeFileSync(opt.json, JSON.stringify(report, null, 1) + '\n');
 if (!opt.quiet) {
   console.log('maps: ' + files.length);
@@ -86,6 +101,8 @@ if (!opt.quiet) {
   ['A', 'B'].forEach(function (c) { var e = {}; Object.keys(count).forEach(function (k) { var f = k.split('\t'); if (f[0] === c && f[3] === 'empty') e[f[2]] = (e[f[2]] || 0) + count[k]; }); console.log('EMPTY\t' + c + '\t' + JSON.stringify(e)); });
   opened.forEach(function (w) { console.log('OPEN\t' + w); });
   console.log('written on items the curator left empty (B): ' + unjudged.length);
+  plines.forEach(function (w) { console.log('PROCESS\t' + w); });
+  console.log('processes (Rhea, B): ' + JSON.stringify(pcount));
 }
 console.log(fail.length ? 'annotate-gate: tiers with wrong identifiers: ' + fail.join(', ') : 'annotate-gate: 0 wrong in every tier that ships, both layers');
 process.exit(fail.length ? 1 : 0);
