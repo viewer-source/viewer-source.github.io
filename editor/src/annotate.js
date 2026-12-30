@@ -31,14 +31,14 @@ function headsOf(I) { var h = {}; Object.keys(I || {}).forEach(function (k) { if
 // the tables from at: in pieces when the site has them and they are these tables' (pieces.json's version named in
 // tables.json; tools/annotation/split.js, renderers/annotation/pieces.js), each piece fetched when a run first reads it; else every table whole (tables.json names each file), the
 // index built once. Here when no worker runs, and in the worker (editor/worker/annotate.js) by the same code.
-// -> { ix, learned } whole, or { lazy, learned } in pieces
+// -> { ix, learned } whole, or { lazy, learned } in pieces; only: in pieces or nothing (null), never the whole tables
 function text(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }
-function load(at, step) {
+function load(at, step, only) {
   var json = function (f) { return fetch(at + f).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); };
   var P0 = json('pieces.json').then(null, function () { return null; });   // asked beside tables.json: one wait, not two
   return json('tables.json').then(function (head) {
     return P0.then(function (P) {
-      if (!P || !P.tables || !head.pieces || P.version !== head.pieces) return loadWhole(at, step, head);   // no pieces, or not these tables'
+      if (!P || !P.tables || !head.pieces || P.version !== head.pieces) return only ? null : loadWhole(at, step, head);   // no pieces, or not these tables'
       var get = function (f) { return fetch(at + f).then(/\.gz$/.test(f) ? gunzip : text).then(null, function (x) { var e = new Error(String(x && x.message || x)); e.tables = true; throw e; }); };   // tables: a piece not reached
       var L = PC.lazy(P, get), lt = P.tables.learned;
       L.step = step || null;
@@ -106,7 +106,7 @@ function busy(p) {
   return p;
 }
 function offAsk(op, args) { return busy(offAsk1(op, args)); }
-function offAsk1(op, args) {
+function offAsk1(op, args, quiet) {   // quiet: no run here when no worker runs (warm)
   if (!offNo && !offW && typeof Worker !== 'undefined' && V && V.renderers) {
     offCalls = {}; offSeq = 0;
     try {
@@ -123,13 +123,13 @@ function offAsk1(op, args) {
     } catch (e) { offNo = true; offW = null; }
   }
   var here = function () { return tables().then(function (T) { return runOn(T, op, args); }); };
-  if (!offW) return here();
+  if (!offW) return quiet ? Promise.resolve(null) : here();
   return new Promise(function (res, rej) {
     var id = ++offSeq;
     offCalls[id] = [res, rej];
     offW.postMessage({ id: id, op: op, at: new URL(base(), location.href).href, args: args });
   }).then(null, function (m) {
-    if (m && m.tables) throw new Error(m.err);   // the tables not reached from the worker: not reached from here either
+    if (m && m.tables || quiet) throw new Error(m && m.err || 'worker failed');   // the tables not reached from the worker: not reached from here either
     return here();   // the worker failed: this run made here
   });
 }
@@ -259,8 +259,25 @@ function tablesDates() {
     .then(function (head) { return TB.datesLine(head, today()); }, function () { datesText = undefined; return ''; });   // '': not reached, asked again next time
   return datesText;
 }
+// Edit mode entered (core.js): the open map's pieces fetched beside the page, at idle, so Annotate's and Find's first
+// press read from memory (book viewer/smart-opening-3, piece 12): the worker makes an Annotate run on the whole map and
+// keeps only the pieces it read (a Find's reaction check reads the same: find.js context). Never the whole tables (a
+// site without pieces: nothing fetched), never with Save-Data on, never on the page's thread (no worker: nothing), once
+// a map (key), nothing said
+var warmed;
+function warm(fmt, key) {
+  var c = typeof navigator !== 'undefined' && navigator.connection;
+  if (c && c.saveData || offNo || !fmt || !fmt.ids || !fmt.ids.items || typeof Worker === 'undefined') return;
+  warmed = warmed || {};
+  if (warmed[key]) return;
+  warmed[key] = 1;
+  var items, procs;
+  try { items = fmt.ids.items(null); procs = fmt.ids.procs ? fmt.ids.procs() : []; } catch (e) { return; }
+  if (!items.length) return;
+  offAsk1('warm', { items: items, all: items, procs: procs, ids: null }, true).then(null, function () {});
+}
 // the menu's item for a map whose format writes identifiers (not GraphML)
 function annotateItem(fmt, ids, warn) {
   return fmt && fmt.ids && fmt.ids.items ? ['Annotate', function () { annotate(fmt, ids, warn); }] : null;
 }
-export { annotate, annotateItem, plan, planProcs, findFor, findWrite, findProc, tablesDates, load, run, runOn, headsOf, headsFor };
+export { warm, annotate, annotateItem, plan, planProcs, findFor, findWrite, findProc, tablesDates, load, run, runOn, headsOf, headsFor };

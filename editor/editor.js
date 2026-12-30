@@ -8327,7 +8327,7 @@
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.text();
   }
-  function load(at2, step2) {
+  function load(at2, step2, only) {
     var json = function(f) {
       return fetch(at2 + f).then(function(r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
@@ -8339,7 +8339,7 @@
     });
     return json("tables.json").then(function(head) {
       return P0.then(function(P) {
-        if (!P || !P.tables || !head.pieces || P.version !== head.pieces) return loadWhole(at2, step2, head);
+        if (!P || !P.tables || !head.pieces || P.version !== head.pieces) return only ? null : loadWhole(at2, step2, head);
         var get = function(f) {
           return fetch(at2 + f).then(/\.gz$/.test(f) ? gunzip : text).then(null, function(x) {
             var e = new Error(String(x && x.message || x));
@@ -8457,7 +8457,7 @@
   function offAsk(op, args) {
     return busy(offAsk1(op, args));
   }
-  function offAsk1(op, args) {
+  function offAsk1(op, args, quiet2) {
     if (!offNo2 && !offW2 && typeof Worker !== "undefined" && V && V.renderers) {
       offCalls2 = {};
       offSeq2 = 0;
@@ -8489,13 +8489,13 @@
         return runOn(T, op, args);
       });
     };
-    if (!offW2) return here2();
+    if (!offW2) return quiet2 ? Promise.resolve(null) : here2();
     return new Promise(function(res, rej) {
       var id = ++offSeq2;
       offCalls2[id] = [res, rej];
       offW2.postMessage({ id, op, at: new URL(base(), location.href).href, args });
     }).then(null, function(m) {
-      if (m && m.tables) throw new Error(m.err);
+      if (m && m.tables || quiet2) throw new Error(m && m.err || "worker failed");
       return here2();
     });
   }
@@ -8657,6 +8657,24 @@
       return "";
     });
     return datesText;
+  }
+  var warmed;
+  function warm2(fmt2, key) {
+    var c = typeof navigator !== "undefined" && navigator.connection;
+    if (c && c.saveData || offNo2 || !fmt2 || !fmt2.ids || !fmt2.ids.items || typeof Worker === "undefined") return;
+    warmed = warmed || {};
+    if (warmed[key]) return;
+    warmed[key] = 1;
+    var items2, procs;
+    try {
+      items2 = fmt2.ids.items(null);
+      procs = fmt2.ids.procs ? fmt2.ids.procs() : [];
+    } catch (e) {
+      return;
+    }
+    if (!items2.length) return;
+    offAsk1("warm", { items: items2, all: items2, procs, ids: null }, true).then(null, function() {
+    });
   }
   function annotateItem(fmt2, ids, warn2) {
     return fmt2 && fmt2.ids && fmt2.ids.items ? ["Annotate", function() {
@@ -34227,6 +34245,7 @@
     goodNow();
     editLock(site && site.id);
     if (shared.F.opened) shared.F.opened();
+    warmSoon(site && site.id || n);
     V.nodes = null;
     V.sel = null;
     V.renderInfo();
@@ -35455,6 +35474,22 @@
       if (V.chosen) V.put(V.chosen);
       else stop();
     });
+  }
+  function warmSoon(key) {
+    var tries = 0, idle2 = window.requestIdleCallback || function(f) {
+      setTimeout(f, 300);
+    };
+    var go = function() {
+      if (!on) return;
+      var f = propFmt();
+      if (f) warm2(f, key);
+      else if (++tries < 3) setTimeout(function() {
+        idle2(go, { timeout: 3e3 });
+      }, 1500);
+    };
+    setTimeout(function() {
+      idle2(go, { timeout: 3e3 });
+    }, 500);
   }
   function resume() {
     V.current = map;

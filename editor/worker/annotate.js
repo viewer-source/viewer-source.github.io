@@ -7,16 +7,19 @@
 import { load, runOn, headsFor } from '../src/annotate.js';
 
 var got = null, loading = null;
-function tables(at) {
+// only (warm): in pieces or nothing (null), never the whole tables; a press that finds such a read under way waits for it,
+// and reads the whole tables if it found no pieces
+function tables(at, only) {
   if (got) return Promise.resolve(got);
-  if (!loading) loading = load(at, function (d, n) { self.postMessage({ progress: [d, n] }); }).then(function (r) { got = r; return r; }, function (e) { loading = null; throw e; });
-  return loading;
+  if (!loading) loading = load(at, function (d, n) { self.postMessage({ progress: [d, n] }); }, !!only).then(function (r) { if (r) got = r; else loading = null; return r; }, function (e) { loading = null; throw e; });
+  return only ? loading : loading.then(function (r) { return r || tables(at); });
 }
 self.onmessage = function (e) {
   var m = e.data;
   var reached = function (x) { self.postMessage({ id: m.id, err: String(x && x.message || x), tables: true }); };
-  tables(m.at).then(function (T) {
-    runOn(T, m.op, m.args).then(function (out) { self.postMessage({ id: m.id, out: out, heads: headsFor(T) }); },
+  tables(m.at, m.op === 'warm').then(function (T) {
+    if (m.op === 'warm' && (!T || !T.lazy)) { self.postMessage({ id: m.id, out: null }); return; }   // warm: only pieces, never the whole tables
+    runOn(T, m.op === 'warm' ? 'annotate' : m.op, m.args).then(function (out) { self.postMessage({ id: m.id, out: m.op === 'warm' ? null : out, heads: headsFor(T) }); },
       function (x) { if (x && x.tables) reached(x); else self.postMessage({ id: m.id, err: String(x && x.message || x) }); });
   }, reached);
 };

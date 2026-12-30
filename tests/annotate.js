@@ -14,7 +14,7 @@
 // nothing.
 //   node tests/annotate.js [base address] [--local] [--pieces]
 // --pieces: the sample tables served cut into pieces (tests/lib/sample-pieces.js), as the site serves the real ones:
-//   the large tables never fetched whole
+//   the large tables never fetched whole; the map's pieces fetched on entering edit mode, none at the press
 // --local: the editor bundled from editor/src/ and the converter's files of this folder routed into the page
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 var settle = require('./lib/settle.js');
@@ -76,7 +76,12 @@ var CD = require('../renderers/converter/cd_make.js');
   await page.goto(base, { waitUntil: 'load' });
   await OM.byFile(page, base, path.join(T, 'annotate-test.xml'));
   await edit();
+  // --pieces: the open map's pieces fetched once edit mode is entered (annotate.js warm), so Annotate reads from memory
+  var warm0 = 0;
+  if (PS) { for (var w = 0; w < 40 && !PS.asked.some(function (f) { return /^pieces\//.test(f); }); w++) await page.waitForTimeout(250); await settle(page, 1500); warm0 = PS.asked.length; }
+  else { await page.waitForTimeout(3000); ok('no pieces on the site: entering edit mode fetches none of the tables', !reqs.some(function (q) { return /\/annotation\/[^/]+\.tsv/.test(q.url); }), JSON.stringify(reqs.filter(function (q) { return /\/annotation\//.test(q.url); }).map(function (q) { return q.url; }))); }
   var t0 = await now(), r = await menu(await empty('ca1'), 'Annotate'), t1 = await now();
+  if (PS) ok('--pieces: the map\'s pieces fetched on entering edit mode, none at Annotate\'s press', warm0 > 0 && PS.asked.slice(0, warm0).some(function (f) { return /^pieces\//.test(f); }) && !PS.asked.slice(warm0).some(function (f) { return /^pieces\//.test(f); }), JSON.stringify([PS.asked.slice(0, warm0), PS.asked.slice(warm0)]));
   ok('CellDesigner: Annotate on the map\'s right-click', r === true, JSON.stringify(r));
   var ids = function (t, a) { try { return CD.idsOf(t, a).links.map(function (x) { return x.q.replace('bqbiol:', '') + ' ' + x.key; }); } catch (e) { return ['error ' + e.message]; } };
   var has = function (t, a, l) { var I = ids(t, a); return l.every(function (k) { return I.indexOf(k) >= 0; }); };
