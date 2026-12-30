@@ -76,8 +76,12 @@ var CD = require('../renderers/converter/cd_make.js');
         rows: Array.prototype.map.call(L.querySelectorAll('.m2-ed-pfr'), function (r) { return { name: r.querySelector('.m2-ed-pfn').textContent, link: r.querySelector('.m2-ed-pfa').textContent, href: r.querySelector('.m2-ed-pfa').getAttribute('href'), note: r.querySelector('.m2-ed-pfw').textContent, cur: r.classList.contains('m2-ed-pfcur') }; }) };
     });
   };
-  var row = async function (name) { await page.click('.m2-ed-pfr .m2-ed-pfn:text-is("' + name + '")'); await settle(page, 1500); };   // on its name: the identifier in the row is a link of its own
-  var tick = async function (names) { for (var n of names) await page.check('.m2-ed-pfr:has(.m2-ed-pfn:text-is("' + n + '")) input'); await page.click('.m2-ed-pfgo'); await settle(page, 1500); };
+  var only = async function (sel, names) {   // exactly these ticked (a row's text ticks its box), then Add
+    await page.$$eval(sel + ' .m2-ed-pfr', function (l, names) { l.forEach(function (r) { var c = r.querySelector('input'), want = names.indexOf(r.querySelector('.m2-ed-pfn').textContent) >= 0 || names.indexOf(r.querySelector('.m2-ed-pfa').textContent) >= 0; if (c.checked !== want) c.click(); }); }, names);
+    await page.click(sel + ' .m2-ed-pfgo'); await settle(page, 1500);
+  };
+  var row = function (name) { return only('.m2-ed-prefs .m2-ed-pfl', [name]); };   // ticked alone, then Add (create.js pickRow: a click on a name ticks, never writes)
+  var tick = function (names) { return only('.m2-ed-prefs .m2-ed-pfl', names); };
   var ids = function (t, a) { try { return CD.idsOf(t, a).links.map(function (x) { return x.q.replace('bqbiol:', '') + ' ' + x.key; }); } catch (e) { return ['error ' + e.message]; } };
   var has = function (t, a, l) { var I = ids(t, a); return l.every(function (k) { return I.indexOf(k) >= 0; }); };
   var marks = function (t) { return (t.match(/Annotated automatically: /g) || []).length; };
@@ -97,7 +101,7 @@ var CD = require('../renderers/converter/cd_make.js');
   ok('CellDesigner: no "also the other" (one species for all its boxes)', !L.also, L.also);
   await row('arachidonic acid');
   var t1 = await now();
-  ok('a click writes it: CHEBI:15843, no notes mark, the list closed', has(t1, 'sa1', ['is chebi:CHEBI:15843']) && marks(t1) === 0 && !(await list()).open, JSON.stringify(ids(t1, 'sa1')) + ' ' + marks(t1));
+  ok('ticked and Add writes it: CHEBI:15843, no notes mark, the list closed', has(t1, 'sa1', ['is chebi:CHEBI:15843']) && marks(t1) === 0 && !(await list()).open, JSON.stringify(ids(t1, 'sa1')) + ' ' + marks(t1));
   await undo();
   ok('one undo step gives the file back byte for byte', (await now()) === t0);
 
@@ -124,7 +128,7 @@ var CD = require('../renderers/converter/cd_make.js');
 
   await pick('sa4'); await find('');
   L = await list();
-  ok('Sar1: "Family", SAR1A, SAR1B, IQGAP1 as tick boxes, Write ticked', L.head === 'Family' && names(L) === 'SAR1A,SAR1B,IQGAP1' && L.ticks === 3 && L.write, JSON.stringify(L));
+  ok('Sar1: "Family", SAR1A, SAR1B, IQGAP1 as tick boxes, Add', L.head === 'Family' && names(L) === 'SAR1A,SAR1B,IQGAP1' && L.ticks === 3 && L.write, JSON.stringify(L));
   await tick(['SAR1A', 'SAR1B']);
   t1 = await now();
   ok('two ticked: each under hasVersion (symbol, HGNC, UniProt), none under is', has(t1, 'sa4', ['hasVersion hgnc.symbol:SAR1A', 'hasVersion uniprot:Q9NR31', 'hasVersion hgnc.symbol:SAR1B', 'hasVersion uniprot:Q9Y6B6']) && !ids(t1, 'sa4').some(function (k) { return /^is /.test(k); }), JSON.stringify(ids(t1, 'sa4')));

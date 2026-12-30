@@ -112,7 +112,7 @@ function parse(kind, answers, ix, keys) {
   var on = { db: d, release: release, sent: sent }, tag = d + (release ? ' ' + release : '') + ' · online';
   if (!rows.length) return { mode: 'none', head: tag, rows: [], online: on, said: 'Nothing found in ' + d + '. Edit the name in the box and press again.' };
   if (d === 'UniProt') return { mode: 'family', head: tag + ' · tick the ones meant', rows: strip(rows, keys, ix), family: true, online: on };
-  return { mode: 'list', head: tag + ' · searched "' + sent[0] + '" · ranked guess, pick one', rows: strip(rows, keys, ix), online: on };
+  return { mode: 'list', head: tag + ' · searched "' + sent[0] + '" · ranked guess, tick the one meant', rows: strip(rows, keys, ix), online: on };
 }
 // the notes line's words for a pick (annotate.js findWrite): the identifiers, the database, its release and the day
 function noteOf(keys, online, day) { return keys.join(' ') + ' (' + online.db + (online.release ? ' ' + online.release : '') + ', searched online ' + day + ')'; }

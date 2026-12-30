@@ -103,9 +103,10 @@ var CD = require('../renderers/converter/cd_make.js');
     var L = await list();
     ok(tag + 'Find on the process with no catalyst: Rhea 23728 from the chemicals', L.open && L.rows.length >= 1 && L.rows.some(function (x) { return x.link === 'Rhea 23728' && /^https:\/\/www\.rhea-db\.org\/rhea\/23728$/.test(x.href) && /prostaglandin H2/.test(x.eq) && x.note === 'from the chemicals'; }), JSON.stringify(L));
     if (L.open && L.rows.length) {
-      await page.click('.m2-ed-pxfl .m2-ed-pfr:has(.m2-ed-pfa:text-is("Rhea 23728")) .m2-ed-pfn'); await settle(page, 1500);
+      await page.$$eval('.m2-ed-pxfl .m2-ed-pfr', function (l) { l.forEach(function (r) { var c = r.querySelector('input'), want = r.querySelector('.m2-ed-pfa').textContent === 'Rhea 23728'; if (c.checked !== want) c.click(); }); });
+      await page.click('.m2-ed-pxfl .m2-ed-pfgo'); await settle(page, 1500);   // ticked alone, then Add (create.js pickRow)
       t1 = await now(); a2 = F.cd ? rxRdf(t1, 're2') : glyph(t1, 'p2');
-      ok(tag + 'a row\'s click writes it', /rhea[:\/]23728/.test(a2) && !(await list()).open, a2.slice(0, 800));
+      ok(tag + 'ticked and Add writes it', /rhea[:\/]23728/.test(a2) && !(await list()).open, a2.slice(0, 800));
       await undo();
       ok(tag + 'undone byte for byte', (await now()) === t0);
     }

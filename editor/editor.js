@@ -3864,7 +3864,7 @@
         var on2 = { db: d, release: release2, sent }, tag = d + (release2 ? " " + release2 : "") + " \xB7 online";
         if (!rows.length) return { mode: "none", head: tag, rows: [], online: on2, said: "Nothing found in " + d + ". Edit the name in the box and press again." };
         if (d === "UniProt") return { mode: "family", head: tag + " \xB7 tick the ones meant", rows: strip(rows, keys, ix), family: true, online: on2 };
-        return { mode: "list", head: tag + ' \xB7 searched "' + sent[0] + '" \xB7 ranked guess, pick one', rows: strip(rows, keys, ix), online: on2 };
+        return { mode: "list", head: tag + ' \xB7 searched "' + sent[0] + '" \xB7 ranked guess, tick the one meant', rows: strip(rows, keys, ix), online: on2 };
       }
       function noteOf2(keys, online, day) {
         return keys.join(" ") + " (" + online.db + (online.release ? " " + online.release : "") + ", searched online " + day + ")";
@@ -28924,10 +28924,10 @@
       if (e.key === "Escape") {
         e.stopPropagation();
         pxListClose();
-      } else if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("m2-ed-pfr")) {
-        e.preventDefault();
-        pxClick(e);
       }
+    });
+    px.querySelector(".m2-ed-pxfl").addEventListener("change", function() {
+      pickSync(px.querySelector(".m2-ed-pxfl"));
     });
     var pin = prefs.querySelector(".m2-ed-pin");
     var enterAt = 0, pressAt = 0;
@@ -28993,10 +28993,10 @@
       if (e.key === "Escape") {
         e.stopPropagation();
         findClose();
-      } else if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("m2-ed-pfr") && !e.target.querySelector("input")) {
-        e.preventDefault();
-        findClick(e);
       }
+    });
+    prefs.querySelector(".m2-ed-pfl").addEventListener("change", function() {
+      pickSync(prefs.querySelector(".m2-ed-pfl"));
     });
     prefs.addEventListener("click", function(e) {
       if (e.target.closest && e.target.closest(".m2-ed-pplus")) {
@@ -29034,6 +29034,35 @@
   }
   var findState;
   var findSeq;
+  function pickRow(i, body, cur, on2) {
+    return '<label class="m2-ed-pfr' + (cur ? " m2-ed-pfcur" : "") + '" data-i="' + i + '"><input type="checkbox"' + (on2 ? " checked" : "") + ' data-i="' + i + '"><span class="m2-ed-pfb">' + body + "</span></label>";
+  }
+  function pickFoot(n) {
+    return '<div class="m2-ed-pffoot"><button type="button" class="m2-ui-text m2-ed-pfx">Close</button>' + (n ? '<button type="button" class="m2-ui-text m2-ed-pfgo">Add</button>' : "") + "</div>";
+  }
+  function pickSync(L) {
+    var b = L.querySelector(".m2-ed-pfgo");
+    if (b) b.disabled = !L.querySelector('input[type="checkbox"][data-i]:checked');
+  }
+  function pickedRows(L, rows) {
+    return Array.prototype.filter.call(L.querySelectorAll('input[type="checkbox"][data-i]'), function(c) {
+      return c.checked;
+    }).map(function(c) {
+      return rows[+c.dataset.i];
+    });
+  }
+  function pickJoin(rows) {
+    var u = function(k) {
+      var o = [];
+      rows.forEach(function(r) {
+        (r.write[k] || []).forEach(function(x) {
+          if (o.indexOf(x) < 0) o.push(x);
+        });
+      });
+      return o;
+    };
+    return { is: u("is"), encodedBy: u("encodedBy"), property: u("property") };
+  }
   function findOn() {
     return !!findState;
   }
@@ -29103,7 +29132,7 @@
     });
   }
   function findDraw() {
-    var S = findState, res = S.res, L = prefs.querySelector(".m2-ed-pfl"), fam = res.mode === "family", esc2 = escHtml, ea = escAttr;
+    var S = findState, res = S.res, L = prefs.querySelector(".m2-ed-pfl"), esc2 = escHtml, ea = escAttr;
     L.className = "m2-ed-pfl";
     var off2 = findOff(res), db2 = findAgain(res) && onlineDb(S.kind);
     var h = '<div class="m2-ui-note m2-ed-pfh">' + esc2(off2 ? res.typed ? res.head.replace(/^No match/, "Not in the site's tables") : "Not in the site's tables" : res.head) + "</div>";
@@ -29112,13 +29141,14 @@
     h += res.rows.map(function(r, i) {
       var link2 = '<a class="m2-ed-pfa" href="' + ea(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc2(r.db + " " + r.val) + "</a>";
       var body = '<span class="m2-ed-pfn">' + esc2(r.name) + "</span>" + link2 + '<span class="m2-ui-note m2-ed-pfw">' + esc2(r.note + (r.current ? " \xB7 current" : "")) + "</span>";
-      return fam ? '<label class="m2-ed-pfr' + (r.current ? " m2-ed-pfcur" : "") + '" data-i="' + i + '"><input type="checkbox"' + (r.current ? " checked" : "") + ' data-i="' + i + '"><span class="m2-ed-pfb">' + body + "</span></label>" : '<div class="m2-ed-pfr' + (r.current ? " m2-ed-pfcur" : "") + '" data-i="' + i + '" role="button" tabindex="0" title="Write ' + ea(r.name) + '"><span class="m2-ed-pfb">' + body + "</span></div>";
+      return pickRow(i, body, r.current, r.current || res.rows.length === 1);
     }).join("");
     var R = annNow(), lab = R ? findName(R.id) : "";
     if (S.same.length && res.rows.length) h += '<label class="m2-ed-pfalso"><input type="checkbox" checked class="m2-ed-pfboth"><span class="m2-ui-note">also the ' + S.same.length + " other " + esc2(lab) + "</span></label>";
     if (db2) h += '<div class="m2-ed-pfon"><button type="button" class="m2-ui-text m2-ed-pfong" title="Send this name to ' + ea(db2) + '">' + esc2(S.onSay || "Search online") + '</button><span class="m2-ui-note">' + esc2(db2) + "</span></div>";
-    h += '<div class="m2-ed-pffoot">' + (fam && res.rows.length ? '<button type="button" class="m2-ui-text m2-ed-pfgo">Write ticked</button>' : "") + '<button type="button" class="m2-ui-text m2-ed-pfx">Close</button></div>';
+    h += pickFoot(res.rows.length);
     L.innerHTML = h;
+    pickSync(L);
     prefs.querySelector(".m2-ed-pfrow").hidden = false;
   }
   function findName(id) {
@@ -29145,23 +29175,18 @@
       return;
     }
     var both = prefs.querySelector(".m2-ed-pfboth"), others = both && both.checked ? S.same : [], rows;
-    if (t.closest(".m2-ed-pfgo")) {
-      rows = Array.prototype.filter.call(prefs.querySelectorAll('.m2-ed-pfl input[type="checkbox"][data-i]'), function(c) {
-        return c.checked;
-      }).map(function(c) {
-        return S.res.rows[+c.dataset.i];
-      });
-      if (!rows.length) return;
-    } else {
-      var row = t.closest(".m2-ed-pfr");
-      if (!row || S.res.mode === "family") return;
-      var r = S.res.rows[+row.dataset.i];
-      if (r.current && !others.length) {
-        findClose();
-        return;
-      }
-      rows = [r];
+    if (!t.closest(".m2-ed-pfgo")) return;
+    rows = pickedRows(prefs.querySelector(".m2-ed-pfl"), S.res.rows);
+    if (!rows.length) return;
+    if (rows.every(function(r) {
+      return r.current;
+    }) && rows.length === S.res.rows.filter(function(r) {
+      return r.current;
+    }).length && !others.length) {
+      findClose();
+      return;
     }
+    if (rows.length > 1 && S.res.mode !== "family") rows = [{ write: pickJoin(rows) }];
     var done = findWrite(pf, R.id, R.kind, R.items, { rows, online: S.res.online || null }, others);
     findClose();
     prefs.querySelector(".m2-ed-pin").value = "";
@@ -29267,8 +29292,9 @@
       L.className = "m2-ed-pfl m2-ed-pxfl";
       L.innerHTML = '<div class="m2-ui-note m2-ed-pfh">' + escHtml(F.head) + "</div>" + F.rows.map(function(r, i) {
         var link2 = '<a class="m2-ed-pfa" href="' + escAttr(r.url) + '" target="_blank" rel="noopener noreferrer">Rhea ' + escHtml(r.id) + "</a>";
-        return '<div class="m2-ed-pfr' + (r.current ? " m2-ed-pfcur" : "") + '" data-i="' + i + '" role="button" tabindex="0" title="Write Rhea ' + escAttr(r.id) + '"><span class="m2-ed-pfb"><span class="m2-ed-pfn">' + escHtml(r.eq) + "</span>" + link2 + '<span class="m2-ui-note m2-ed-pfw">' + escHtml(r.note + (r.current ? " \xB7 current" : "")) + "</span></span></div>";
-      }).join("") + '<div class="m2-ed-pffoot"><button type="button" class="m2-ui-text m2-ed-pfx">Close</button></div>';
+        return pickRow(i, '<span class="m2-ed-pfn">' + escHtml(r.eq) + "</span>" + link2 + '<span class="m2-ui-note m2-ed-pfw">' + escHtml(r.note + (r.current ? " \xB7 current" : "")) + "</span>", r.current, r.current || F.rows.length === 1);
+      }).join("") + pickFoot(F.rows.length);
+      pickSync(L);
       px.querySelector(".m2-ed-pxfrow").hidden = false;
     });
   }
@@ -29290,17 +29316,25 @@
       pxListClose();
       return;
     }
-    var r = t.closest(".m2-ed-pfr");
-    if (!r || !pxList || pxList.at !== R.id) return;
-    var w = pxList.res.rows[+r.dataset.i];
+    if (!t.closest(".m2-ed-pfgo") || !pxList || pxList.at !== R.id) return;
+    var ws = pickedRows(px.querySelector(".m2-ed-pxfl"), pxList.res.rows);
+    if (!ws.length) return;
     pxListClose();
-    if (w.current) return;
+    var put2 = ws.map(function(w) {
+      return "rhea:" + w.id;
+    });
     var del = R.items.filter(function(y) {
-      return y.own && /^rhea:/i.test(y.key);
+      return y.own && /^rhea:/i.test(y.key) && put2.indexOf("rhea:" + +y.key.split(":")[1]) < 0;
     }).map(function(y) {
       return y.key;
     });
-    if (pf.rxIds.set(R.id, ["rhea:" + w.id], del)) px.querySelector(".m2-ed-pxin").value = "";
+    put2 = put2.filter(function(k) {
+      return !R.items.some(function(y) {
+        return y.key.toLowerCase() === k;
+      });
+    });
+    if (!put2.length && !del.length) return;
+    if (pf.rxIds.set(R.id, put2, del)) px.querySelector(".m2-ed-pxin").value = "";
   }
   function refsClose() {
     var row = prefs.querySelector(".m2-ed-padd");

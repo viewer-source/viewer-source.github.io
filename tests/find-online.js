@@ -101,6 +101,10 @@ var EXTRA = { 'hgnc.tsv': 'hgnc-extra.tsv', 'chebi.tsv': 'chebi-extra.tsv', 'che
     });
   };
   var names = function (L) { return L.rows.map(function (r) { return r.name; }).join(','); };
+  var only = async function (sel, names) {   // exactly these ticked (a row's text ticks its box), then Add
+    await page.$$eval(sel + ' .m2-ed-pfr', function (l, names) { l.forEach(function (r) { var c = r.querySelector('input'), want = names.indexOf(r.querySelector('.m2-ed-pfn').textContent) >= 0 || names.indexOf(r.querySelector('.m2-ed-pfa').textContent) >= 0; if (c.checked !== want) c.click(); }); }, names);
+    await page.click(sel + ' .m2-ed-pfgo'); await settle(page, 1500);
+  };
   var ids = function (t, a) { try { return CD.idsOf(t, a).links.map(function (x) { return x.q.replace('bqbiol:', '') + ' ' + x.key; }); } catch (e) { return ['error ' + e.message]; } };
   var has = function (t, a, l) { var I = ids(t, a); return l.every(function (k) { return I.indexOf(k) >= 0; }); };
   var day = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; }, today = day.getFullYear() + '-' + p2(day.getMonth() + 1) + '-' + p2(day.getDate());
@@ -137,16 +141,16 @@ var EXTRA = { 'hgnc.tsv': 'hgnc-extra.tsv', 'chebi.tsv': 'chebi-extra.tsv', 'che
   await press();
   L = await box();
   ok('ChEBI asked "glucose 6-phosphate" (the name as Find reads it), once', online.length === 1 && online[0].host === 'chebi' && online[0].q === 'glucose 6-phosphate', JSON.stringify(online));
-  ok('"ChEBI 2026-12-30 · online · searched "glucose 6-phosphate" · ranked guess, pick one", five rows, no ticks', L.head === 'ChEBI 2026-12-30 · online · searched "glucose 6-phosphate" · ranked guess, pick one' && L.rows.length === 5 && !L.ticks && L.rows[0].name === 'alpha-D-glucose 6-phosphate' && L.rows[0].note === '1st', JSON.stringify(L));
+  ok('"ChEBI 2026-12-30 · online · searched "glucose 6-phosphate" · ranked guess, tick the one meant", five rows, none ticked', L.head === 'ChEBI 2026-12-30 · online · searched "glucose 6-phosphate" · ranked guess, tick the one meant' && L.rows.length === 5 && L.ticks === 5 && !L.ticked && L.rows[0].name === 'alpha-D-glucose 6-phosphate' && L.rows[0].note === '1st', JSON.stringify(L));
   ok('a charged form folded into its neutral entry', L.rows[4].link === 'ChEBI 15954' && L.rows[4].note === '5th, its neutral entry' && L.rows.every(function (r) { return !/58225|58247/.test(r.link); }), JSON.stringify(L.rows));
-  await page.click('.m2-ed-pfr .m2-ed-pfn:text-is("alpha-D-glucose 6-phosphate")'); await settle(page, 1500);
+  await only('.m2-ed-prefs .m2-ed-pfl', ['alpha-D-glucose 6-phosphate']);
   t1 = await now();
-  ok('a click writes CHEBI:17665 with its notes line', has(t1, A['glucose 6P'], ['is chebi:CHEBI:17665']) && t1.indexOf('Searched online: chebi:CHEBI:17665 (ChEBI 2026-12-30, searched online ' + today + ')') >= 0, JSON.stringify(ids(t1, A['glucose 6P'])) + ' ' + (t1.match(/Searched online:[^<\n]*/) || [''])[0]);
+  ok('ticked and Add writes CHEBI:17665 with its notes line', has(t1, A['glucose 6P'], ['is chebi:CHEBI:17665']) && t1.indexOf('Searched online: chebi:CHEBI:17665 (ChEBI 2026-12-30, searched online ' + today + ')') >= 0, JSON.stringify(ids(t1, A['glucose 6P'])) + ' ' + (t1.match(/Searched online:[^<\n]*/) || [''])[0]);
   await find(''); await press();
   L = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-ed-prefs .m2-ed-pfl .m2-ed-pfr'), function (r) { return r.classList.contains('m2-ed-pfcur'); }); });
   ok('Search online again on it: the entry it holds marked current', L[0] === true && L.slice(1).every(function (c) { return !c; }), JSON.stringify(L));
-  await page.click('.m2-ed-pfr .m2-ed-pfn:text-is("alpha-D-glucose 6-phosphate")'); await settle(page, 1500);
-  ok('a click on the entry it holds writes nothing', (await now()) === t1);
+  await page.click('.m2-ed-prefs .m2-ed-pfgo'); await settle(page, 1500);
+  ok('the entry it holds comes ticked; Add as it is writes nothing', (await now()) === t1);
   await undo();
   ok('undone byte for byte', (await now()) === t0);
 

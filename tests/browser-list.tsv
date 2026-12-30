@@ -124,6 +124,7 @@ error-catch.js	7	-
 examples.js	8	-	
 fanout.js	9	-	
 find-online.js	6	-	{base}
+find-pick.js	3	-	
 first-layout-look.js	manual	-	needs <files ...>
 first-visit.js	10	2	
 folder-allow.js	9	-	

@@ -3355,7 +3355,8 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
     px.querySelector('.m2-ed-pxfind').addEventListener('click', pxFind);
     px.querySelector('.m2-ed-pxin').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); pxAdd(); } else if (e.key === 'Escape') { e.stopPropagation(); pxClose(); V.view.focus({ preventScroll: true }); } });
     px.addEventListener('click', pxClick);
-    px.querySelector('.m2-ed-pxfl').addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); pxListClose(); } else if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('m2-ed-pfr')) { e.preventDefault(); pxClick(e); } });
+    px.querySelector('.m2-ed-pxfl').addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); pxListClose(); } });
+    px.querySelector('.m2-ed-pxfl').addEventListener('change', function () { pickSync(px.querySelector('.m2-ed-pxfl')); });
     var pin = prefs.querySelector('.m2-ed-pin');
     var enterAt = 0, pressAt = 0;
     ['.m2-ed-prefh', '.m2-ed-prefl', '.m2-ed-pfold', '.m2-ed-pfind', '.m2-ed-pfrow'].forEach(function (q) { prefs.querySelector(q).addEventListener('pointerdown', function () { pressAt = Date.now(); }, true); });   // the + and the crosses; Find and its list (the box's text is a name, not added)
@@ -3385,7 +3386,8 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
     prefs.querySelector('.m2-ed-pgo').addEventListener('click', refsAdd);
     prefs.querySelector('.m2-ed-pfind').addEventListener('click', findRun);
     prefs.querySelector('.m2-ed-pfl').addEventListener('click', findClick);
-    prefs.querySelector('.m2-ed-pfl').addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); findClose(); } else if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('m2-ed-pfr') && !e.target.querySelector('input')) { e.preventDefault(); findClick(e); } });
+    prefs.querySelector('.m2-ed-pfl').addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); findClose(); } });
+    prefs.querySelector('.m2-ed-pfl').addEventListener('change', function () { pickSync(prefs.querySelector('.m2-ed-pfl')); });
     prefs.addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('.m2-ed-pplus')) { refsOpen(); return; }
       if (e.target.closest && e.target.closest('.m2-ed-pmore')) { prefsOpen = !prefsOpen; prefsKey = null; refsShow(); return; }
@@ -3406,7 +3408,7 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
     // ---------- Find (renderers/annotation/find.js, annotate.js findFor and findWrite) ----------
     // Find beside Add, for identifiers: the box's text (empty: the element's label) looked up in the site's name
     // tables. One sure answer is written at once as Annotate writes it, a line under the box saying so; several are a
-    // list in a light grey frame, a row's click writes it; a family's members are tick boxes, Write ticked writes them;
+    // list in a light grey frame, each a tick box, Add writing those ticked (pickRow); a family's ticked under hasVersion;
     // nothing: the start of the text searched. Each write one undo step; the tick also the n other (the format's twins: the
     // same name and kind with no identifiers) ticked by default. findState: { at, res, same } of the list shown
     // Not in the site's tables (nothing, or only names starting with the text): Search online, the kind's database named
@@ -3414,6 +3416,14 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
     // to five answers listed as Find's own (proteins ticked, chemicals clicked), the pick's notes line naming the database,
     // its release and the day; no connection or not reached: the button says so. findState also { kind, name, onSay }
     var findState, findSeq;   // set with prefs in its __run
+    // every Find list (an element's, Search online's, a process's Rhea): a tick box per candidate, its text the box's
+    // label (a click ticks, never writes; the identifier's link opens its page alone), Close and Add at the foot, Add
+    // the last, off until a box is ticked; the entries held and a lone candidate come ticked, so Add writes what is seen
+    function pickRow(i, body, cur, on) { return '<label class="m2-ed-pfr' + (cur ? ' m2-ed-pfcur' : '') + '" data-i="' + i + '"><input type="checkbox"' + (on ? ' checked' : '') + ' data-i="' + i + '"><span class="m2-ed-pfb">' + body + '</span></label>'; }
+    function pickFoot(n) { return '<div class="m2-ed-pffoot"><button type="button" class="m2-ui-text m2-ed-pfx">Close</button>' + (n ? '<button type="button" class="m2-ui-text m2-ed-pfgo">Add</button>' : '') + '</div>'; }
+    function pickSync(L) { var b = L.querySelector('.m2-ed-pfgo'); if (b) b.disabled = !L.querySelector('input[type="checkbox"][data-i]:checked'); }
+    function pickedRows(L, rows) { return Array.prototype.filter.call(L.querySelectorAll('input[type="checkbox"][data-i]'), function (c) { return c.checked; }).map(function (c) { return rows[+c.dataset.i]; }); }
+    function pickJoin(rows) { var u = function (k) { var o = []; rows.forEach(function (r) { (r.write[k] || []).forEach(function (x) { if (o.indexOf(x) < 0) o.push(x); }); }); return o; }; return { is: u('is'), encodedBy: u('encodedBy'), property: u('property') }; }
     function findOn() { return !!findState; }
     function findClose() { findState = null; var r = prefs.querySelector('.m2-ed-pfrow'); r.hidden = true; prefs.querySelector('.m2-ed-pfl').innerHTML = ''; }
     function findSay(at, words) {   // one line under the box (case 1), no frame
@@ -3456,7 +3466,7 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
       });
     }
     function findDraw() {
-      var S = findState, res = S.res, L = prefs.querySelector('.m2-ed-pfl'), fam = res.mode === 'family', esc = escHtml, ea = escAttr;
+      var S = findState, res = S.res, L = prefs.querySelector('.m2-ed-pfl'), esc = escHtml, ea = escAttr;
       L.className = 'm2-ed-pfl';
       var off = findOff(res), db = findAgain(res) && onlineDb(S.kind);
       var h = '<div class="m2-ui-note m2-ed-pfh">' + esc(off ? (res.typed ? res.head.replace(/^No match/, "Not in the site's tables") : "Not in the site's tables") : res.head) + '</div>';
@@ -3465,14 +3475,14 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
       h += res.rows.map(function (r, i) {
         var link = '<a class="m2-ed-pfa" href="' + ea(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.db + ' ' + r.val) + '</a>';
         var body = '<span class="m2-ed-pfn">' + esc(r.name) + '</span>' + link + '<span class="m2-ui-note m2-ed-pfw">' + esc(r.note + (r.current ? ' · current' : '')) + '</span>';
-        return fam ? '<label class="m2-ed-pfr' + (r.current ? ' m2-ed-pfcur' : '') + '" data-i="' + i + '"><input type="checkbox"' + (r.current ? ' checked' : '') + ' data-i="' + i + '"><span class="m2-ed-pfb">' + body + '</span></label>'
-          : '<div class="m2-ed-pfr' + (r.current ? ' m2-ed-pfcur' : '') + '" data-i="' + i + '" role="button" tabindex="0" title="Write ' + ea(r.name) + '"><span class="m2-ed-pfb">' + body + '</span></div>';
+        return pickRow(i, body, r.current, r.current || res.rows.length === 1);
       }).join('');
       var R = annNow(), lab = R ? findName(R.id) : '';
       if (S.same.length && res.rows.length) h += '<label class="m2-ed-pfalso"><input type="checkbox" checked class="m2-ed-pfboth"><span class="m2-ui-note">also the ' + S.same.length + ' other ' + esc(lab) + '</span></label>';
       if (db) h += '<div class="m2-ed-pfon"><button type="button" class="m2-ui-text m2-ed-pfong" title="Send this name to ' + ea(db) + '">' + esc(S.onSay || 'Search online') + '</button><span class="m2-ui-note">' + esc(db) + '</span></div>';
-      h += '<div class="m2-ed-pffoot">' + (fam && res.rows.length ? '<button type="button" class="m2-ui-text m2-ed-pfgo">Write ticked</button>' : '') + '<button type="button" class="m2-ui-text m2-ed-pfx">Close</button></div>';
+      h += pickFoot(res.rows.length);
       L.innerHTML = h;
+      pickSync(L);
       prefs.querySelector('.m2-ed-pfrow').hidden = false;
     }
     function findName(id) { var i = nodes2.findIndex(function (n) { return n.id === id; }); return i >= 0 ? String(nameNow(i) || '').replace(/\s+/g, ' ').trim() : ''; }
@@ -3485,16 +3495,11 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
       var R = annNow(), pf = propFmt();
       if (!R || R.at !== S.at || !pf || !pf.ids) { findClose(); return; }
       var both = prefs.querySelector('.m2-ed-pfboth'), others = both && both.checked ? S.same : [], rows;
-      if (t.closest('.m2-ed-pfgo')) {
-        rows = Array.prototype.filter.call(prefs.querySelectorAll('.m2-ed-pfl input[type="checkbox"][data-i]'), function (c) { return c.checked; }).map(function (c) { return S.res.rows[+c.dataset.i]; });
-        if (!rows.length) return;
-      } else {
-        var row = t.closest('.m2-ed-pfr');
-        if (!row || S.res.mode === 'family') return;   // a family's row: its tick box only
-        var r = S.res.rows[+row.dataset.i];
-        if (r.current && !others.length) { findClose(); return; }   // the entry it holds: nothing to write
-        rows = [r];
-      }
+      if (!t.closest('.m2-ed-pfgo')) return;   // a row's text ticks its box (its label), never writes
+      rows = pickedRows(prefs.querySelector('.m2-ed-pfl'), S.res.rows);
+      if (!rows.length) return;
+      if (rows.every(function (r) { return r.current; }) && rows.length === S.res.rows.filter(function (r) { return r.current; }).length && !others.length) { findClose(); return; }   // the entries it holds, no more: nothing to write
+      if (rows.length > 1 && S.res.mode !== 'family') rows = [{ write: pickJoin(rows) }];   // several of a list: all under is, as one pick
       var done = findWrite(pf, R.id, R.kind, R.items, { rows: rows, online: S.res.online || null }, others);
       findClose();
       prefs.querySelector('.m2-ed-pin').value = '';
@@ -3504,7 +3509,7 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
     // Above References, on a process selected alone (its square or one of its lines): its Rhea reaction under
     // bqbiol:is; not on a signalling step (a protein, gene, RNA or complex in or out: fmt.rxIds signal) holding none. + opens the row: a Rhea ID typed and Add, or Find: one sure reaction (an identified catalyst's own,
     // as Annotate writes it) written at once, a line under the box saying so; several, or none from a catalyst, a list
-    // of the reactions the chemicals fit, a row's click writing it in place of the Rhea reaction held, one undo step
+    // of the reactions the chemicals fit as tick boxes, Add writing those ticked in place of the Rhea reactions held, one undo step
     var px, pxAt, pxKey, pxList, pxSeq;
     function pxNow() {
       var pf = propFmt();
@@ -3553,8 +3558,9 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
         L.className = 'm2-ed-pfl m2-ed-pxfl';
         L.innerHTML = '<div class="m2-ui-note m2-ed-pfh">' + escHtml(F.head) + '</div>' + F.rows.map(function (r, i) {
           var link = '<a class="m2-ed-pfa" href="' + escAttr(r.url) + '" target="_blank" rel="noopener noreferrer">Rhea ' + escHtml(r.id) + '</a>';
-          return '<div class="m2-ed-pfr' + (r.current ? ' m2-ed-pfcur' : '') + '" data-i="' + i + '" role="button" tabindex="0" title="Write Rhea ' + escAttr(r.id) + '"><span class="m2-ed-pfb"><span class="m2-ed-pfn">' + escHtml(r.eq) + '</span>' + link + '<span class="m2-ui-note m2-ed-pfw">' + escHtml(r.note + (r.current ? ' · current' : '')) + '</span></span></div>';
-        }).join('') + '<div class="m2-ed-pffoot"><button type="button" class="m2-ui-text m2-ed-pfx">Close</button></div>';
+          return pickRow(i, '<span class="m2-ed-pfn">' + escHtml(r.eq) + '</span>' + link + '<span class="m2-ui-note m2-ed-pfw">' + escHtml(r.note + (r.current ? ' · current' : '')) + '</span>', r.current, r.current || F.rows.length === 1);
+        }).join('') + pickFoot(F.rows.length);
+        pickSync(L);
         px.querySelector('.m2-ed-pxfrow').hidden = false;
       });
     }
@@ -3566,13 +3572,15 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
       if (x) { pf.rxIds.set(R.id, [], [x.dataset.key]); return; }
       if (t.closest('.m2-ed-pfa')) return;   // the reaction's page, opened by the link alone
       if (t.closest('.m2-ed-pfx')) { pxListClose(); return; }
-      var r = t.closest('.m2-ed-pfr');
-      if (!r || !pxList || pxList.at !== R.id) return;
-      var w = pxList.res.rows[+r.dataset.i];
+      if (!t.closest('.m2-ed-pfgo') || !pxList || pxList.at !== R.id) return;   // a row's text ticks its box (its label), never writes
+      var ws = pickedRows(px.querySelector('.m2-ed-pxfl'), pxList.res.rows);
+      if (!ws.length) return;
       pxListClose();
-      if (w.current) return;   // the reaction it holds: nothing to write
-      var del = R.items.filter(function (y) { return y.own && /^rhea:/i.test(y.key); }).map(function (y) { return y.key; });
-      if (pf.rxIds.set(R.id, ['rhea:' + w.id], del)) px.querySelector('.m2-ed-pxin').value = '';
+      var put = ws.map(function (w) { return 'rhea:' + w.id; });   // the reactions ticked are what it holds after Add
+      var del = R.items.filter(function (y) { return y.own && /^rhea:/i.test(y.key) && put.indexOf('rhea:' + (+y.key.split(':')[1])) < 0; }).map(function (y) { return y.key; });
+      put = put.filter(function (k) { return !R.items.some(function (y) { return y.key.toLowerCase() === k; }); });
+      if (!put.length && !del.length) return;   // the reactions it holds, ticked as they were: nothing to write
+      if (pf.rxIds.set(R.id, put, del)) px.querySelector('.m2-ed-pxin').value = '';
     }
     function refsClose() { var row = prefs.querySelector('.m2-ed-padd'); if (row.contains(document.activeElement)) V.view.focus({ preventScroll: true }); row.hidden = true; }   // the map's keys back, none left in a hidden field
     // the selection's references or identifiers, with what the box takes for it (dbs, in the order a plain value is read)
