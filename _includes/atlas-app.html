@@ -1891,8 +1891,8 @@ page, so its styles keep the base they were made on).
     pump();
     return g.p;
   }
-  function pump() {
-    while (busy < 3 && queue.length) {
+  function pump() {   // held while Edit pressed early waits for the editor's code (editEarly): the link is the code's
+    while (busy < 3 && queue.length && !earlyB) {
       var g = queue.shift();
       busy++;
       g.run();
@@ -3983,7 +3983,7 @@ page, so its styles keep the base they were made on).
   document.querySelectorAll('#m2-rail .m2-ri').forEach(function (b) {   // the pointer on Edit a sign of editing: the editor's code at once
     if (b.dataset.win === 'edit') b.addEventListener('pointerenter', function () { if (!editor && !CLOSED) editorLoad(true); });
     b.addEventListener('click', function () {   // Edit pressed before the editor's code is in: the window opens when it is
-      if (b.dataset.win === 'edit' && !editor && editEarly(b)) return;
+      if (b.dataset.win === 'edit' && !editReplay && !grid.classList.contains('m2-win-edit') && !(editor && editor.readyNow && editor.readyNow()) && editEarly(b)) return;
       if (b.dataset.win === 'full') return;   // full: the page full screen (pageFull)
       if (b.dataset.win === 'text') { textWin(!twBox.classList.contains('m2-open')); return; }
       if (b.dataset.win === 'plug') { plugWin(); return; }   // the plugins: the right panel on the last plugin heading shown
@@ -7916,7 +7916,7 @@ page, so its styles keep the base they were made on).
     recKey: { get: function () { return recKey; } }, recId: { get: function () { return recId; } }, recIn: { get: function () { return recIn; } }, recOut: { get: function () { return recOut; } }, recWhen: { get: function () { return recWhen; } },   // a map's records under its ID (keyLearn)
     moved: { get: function () { return MOVED; } },   // the list loadMoved read ({old: new}), null until it is read: the editor's IDs are made free of both columns (own.js idsTaken)
     loadMoved: { get: function () { return loadMoved; } },   // the old IDs and the new ({old: new}), for the IDs kept in this browser and a folder's record (own.js movedMap)   // on unless map_ids: no: every map entering GitHub has a short ID (own.js toSiteMany, tabGo)
-    setPrivate: { get: function () { return setPrivate; } }, codeIn: { get: function () { return restNow; } }, later: { get: function () { return atIdle; } },   // codeIn: the editor's drawing code in (main.js engines), the rest of the maps may come; later(f): f at idle with the rest (tier 2)
+    setPrivate: { get: function () { return setPrivate; } }, codeIn: { get: function () { return restNow; } }, pressed: { get: function () { return !!earlyB; } }, later: { get: function () { return atIdle; } },   // codeIn: the editor's drawing code in (main.js engines), the rest of the maps may come; later(f): f at idle with the rest (tier 2)
     liveOnSave: { get: function () { return liveOnSave; } },
     publicVersions: { get: function () { return publicVersions; } },   // the build's public versions of the owner's published maps, left out of the list
     closed: { get: function () { return closed; } },
@@ -7954,16 +7954,22 @@ page, so its styles keep the base they were made on).
     grid.classList.toggle('m2-edit-wait', !m);
     grid.classList.toggle('m2-edit-off', !!m && !can);
   }
-  var earlyB = null, earlyT = 0;
+  // While it waits, no other map's file starts (pump), and the editor's start runs its drawing code at once (V.pressed);
+  // the window opens once the editor says the shown map can be edited (ready: its scripts in), so it never opens half-built.
+  // Pressed with the editor's code in but not yet its drawing code, the same wait.
+  var earlyB = null, earlyT = 0, editReplay = false;
   function editEarly(b) {
     if (earlyB) return true;   // already waiting
     earlyB = b; b.classList.add('m2-open');
     earlyT = setTimeout(function () { b.classList.add('m2-ri-slow'); }, 1000);
-    editorWait.push(function () { editDone(); b.click(); });
-    editorLoad(true);
+    var wait = function () {
+      var go = function () { if (earlyB !== b) return; editDone(); editReplay = true; try { b.click(); } finally { editReplay = false; } };   // replayed once, ready or not (a failure is said by editing)
+      Promise.resolve(editor.ready && editor.ready()).then(go, go);
+    };
+    if (editor) wait(); else { editorWait.push(wait); editorLoad(true); }
     return true;
   }
-  function editDone() { if (!earlyB) return; clearTimeout(earlyT); earlyB.classList.remove('m2-ri-slow', 'm2-open'); earlyB = null; }
+  function editDone() { if (!earlyB) return; clearTimeout(earlyT); earlyB.classList.remove('m2-ri-slow', 'm2-open'); earlyB = null; pump(); }
   function editorIn() {   // the first map is in (or there is none): the editor's code may come, beside the nearest maps
     if (editorAfter === 'in') return;
     var w8 = editorAfter === 'wait'; editorAfter = 'in';

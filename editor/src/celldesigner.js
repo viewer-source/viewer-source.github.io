@@ -60,18 +60,18 @@ import { cdBreaks, cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCh
     }
     function cdpy() {   // the CellDesigner side: cdrender.js, then cd_edit.js (it reads cdrender), quick to load
       if (cdp) return cdp;
-      var script = function (f) {
-        return new Promise(function (res, rej) {
+      var script = function (f) {   // fetched side by side, run in the order asked (each reads the ones before it as it runs)
+        return window[f] ? Promise.resolve() : new Promise(function (res, rej) {
           var s = document.createElement('script');
+          s.async = false;
           s.src = V.renderers + 'converter/' + f + '.js' + V.build; s.onload = res; s.onerror = function () { rej(f + ' not found'); };
           document.head.appendChild(s);
         });
       };
       // cd_make, the writer of what the palette makes (cdcreate.js), last: it reads both. Not loaded, the maps are drawn and
       // moved as before and only the palette stays away (cdPal)
-      cdp = (window.cdrender ? Promise.resolve() : script('cdrender')).then(function () { return window.cd_edit ? null : script('cd_edit'); })
-        .then(function () { return window.cd_make ? null : script('cd_make').catch(function () {}); })
-        .then(function () { cdJs = window.cd_edit; cdMk = window.cd_make || null; if (cdMk) cdCheck(); return cdJs; });
+      var r = script('cdrender'), e = script('cd_edit'), k = script('cd_make').catch(function () {});
+      cdp = Promise.all([r, e, k]).then(function () { cdJs = window.cd_edit; cdMk = window.cd_make || null; if (cdMk) cdCheck(); return cdJs; });
       cdp.catch(function (e) { cdp = null; if (on || !warming) warn('Part of the editor did not load (CellDesigner renderer). Reload the page.'); console.warn(e); });
       return cdp;
     }
@@ -372,7 +372,7 @@ import { cdBreaks, cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCh
       warm = setTimeout(function () {
         var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
         if (cdp || !eb || !eb.offsetParent || !cdMap(V.current)) return;
-        (window.requestIdleCallback || function (f) { setTimeout(f, 0); })(function () {
+        (V.pressed ? function (f) { f(); } : window.requestIdleCallback || function (f) { setTimeout(f, 0); })(function () {   // Edit pressed and waiting: at once
           if (cdp || !cdMap(V.current)) return;
           warming = true;   // quietly: a renderer that does not load is said when editing asks for it
           var back = function () { warming = false; };

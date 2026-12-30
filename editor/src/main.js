@@ -5,7 +5,7 @@ import { __start as start_core } from './core.js';
 import { __start as start_live } from './live.js';
 import { __start as start_drawing } from './drawing.js';
 import { __start as start_celldesigner } from './celldesigner.js';
-import { __start as start_engines, sbpy } from './engines.js';
+import { __start as start_engines, sbJs, sbpy, sbScript } from './engines.js';
 import { __start as start_sbgn } from './sbgn.js';
 import { __start as start_create } from './create.js';
 import { __start as start_cdcreate } from './cdcreate.js';
@@ -14,9 +14,9 @@ import { __start as start_help } from './help.js';
 import { __start as start_own } from './own.js';
 import { __start as start_circles } from './circles.js';
 import { aheadSoon, away, between, buttons, chooseFolder, layout, map, on, paint, picWait, repo, sendWaiting, shown, stop, syncFolder, token, unkeep } from './core.js';
-import { cdFormat, cdKept, cdShown, warmUp } from './celldesigner.js';
+import { cdFormat, cdJs, cdKept, cdMap, cdpy, cdShown, warmUp } from './celldesigner.js';
 import { graphmlFormat } from './graphml.js';
-import { sbFormat } from './sbgn.js';
+import { sbFormat, sbMap } from './sbgn.js';
 import { own } from './own.js';
 import { shared } from './state.js';
 import { registry } from './tools.js';
@@ -26,12 +26,22 @@ import { registry } from './tools.js';
 // scripts come with its read-ahead (warmUp)
 function engines() {
   var done = function () { if (V.codeIn) V.codeIn(); };   // the viewer's other maps come once this code is in (atlas-app.html restNow)
-  (window.requestIdleCallback || function (f) { setTimeout(f, 0); })(function () {
+  (V.pressed ? function (f) { f(); } : window.requestIdleCallback || function (f) { setTimeout(f, 0); })(function () {   // Edit pressed and waiting: at once
     var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
     if (!eb || !eb.offsetParent) return done();
     Promise.all([sbpy(true), layout(true)]).then(done, done);   // quiet: offline or a script missing, nothing is said until Edit asks for it
   }, { timeout: 3000 });
 }
+// what editing the map shown waits on: the drawing code, the layout tools and the map's own reader (an SBGN-ML or SBML
+// map's sbgnml_read, as sbgn.js sbReader asks for it; a CellDesigner map's scripts);
+// the page opens a window pressed early once these are in (atlas-app.html editEarly); a failure is said by editing itself
+function ready() {
+  var all = [sbpy(true), layout(true)];
+  if (cdMap(V.current)) all.push(cdpy());
+  if (sbMap(V.current)) all.push(sbScript('sbgnml_read'));
+  return Promise.all(all.map(function (p) { return p.catch(function () {}); }));
+}
+function readyNow() { return !!sbJs && !!window.layout && !!window.yrender && (!cdMap(V.current) || !!cdJs) && (!sbMap(V.current) || !!window.sbgnml_read); }
 window.m2Editor = function (v) {
     addFormats({ graphml: graphmlFormat(), cd: cdFormat(), sb: sbFormat() });   // before setV: the map's F starts as GraphML's
     setV(v);
@@ -66,5 +76,5 @@ window.m2Editor = function (v) {
     syncFolder();   // the reader's folder read for the list of own maps, when the browser still allows it
     sendWaiting();   // saves left in the outbox (a send that failed, the last visit) sent now
     if (v.current) setTimeout(shown, 0);   // the Edit window already open (a reload in edit mode, or opened while this loaded): editing starts
-    return { fresh: function () { shared.redo = []; shared.listAhead = []; }, paint: paint, away: away, unkeep: unkeep, chooseFolder: chooseFolder, own: own, hasToken: function () { return !!(repo() && token()); }, leaving: function (m) { if (on && m !== map) { shared.switching = true; if (v.grid.classList.contains('m2-win-edit')) between(true); try { stop(); } finally { shared.switching = false; } } }, left: function (m) { cdShown(m && m.id); if (on && m !== map) stop(); buttons(); setTimeout(shown, 0); warmUp(); engines(); aheadSoon(); }, pictured: function (failed) { if (picWait) shown(!!failed); }, judge: buttons };   // judge: the Edit tab weighed again (a public version's working map known later)
+    return { fresh: function () { shared.redo = []; shared.listAhead = []; }, paint: paint, away: away, unkeep: unkeep, chooseFolder: chooseFolder, own: own, hasToken: function () { return !!(repo() && token()); }, leaving: function (m) { if (on && m !== map) { shared.switching = true; if (v.grid.classList.contains('m2-win-edit')) between(true); try { stop(); } finally { shared.switching = false; } } }, left: function (m) { cdShown(m && m.id); if (on && m !== map) stop(); buttons(); setTimeout(shown, 0); warmUp(); engines(); aheadSoon(); }, ready: ready, readyNow: readyNow, pictured: function (failed) { if (picWait) shown(!!failed); }, judge: buttons };   // judge: the Edit tab weighed again (a public version's working map known later)
 };

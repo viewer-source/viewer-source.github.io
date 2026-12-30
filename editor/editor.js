@@ -4566,10 +4566,11 @@
   function __run1() {
     sbp = null, sbJs = null;
   }
-  function sbScript(name2, dir) {
+  function sbScript(name2, dir, ordered) {
     return new Promise(function(res, rej) {
       if (window[name2]) return res();
       var s = document.createElement("script");
+      if (ordered) s.async = false;
       s.src = V.renderers + (dir || "converter/") + name2 + ".js" + V.build;
       s.onload = res;
       s.onerror = function() {
@@ -4583,10 +4584,9 @@
       if (!quiet2) sbp.asked = true;
       return sbp;
     }
-    var p = sbp = sbScript("sbgn_edit").then(function() {
-      return sbScript("sbml_edit").catch(function() {
-      });
-    }).then(yr).then(function() {
+    var se = sbScript("sbgn_edit", 0, true), sm = sbScript("sbml_edit", 0, true).catch(function() {
+    });
+    var p = sbp = Promise.all([se, sm, yr()]).then(function() {
       sbJs = window.sbgn_edit;
       return sbJs;
     });
@@ -7729,8 +7729,9 @@
   function cdpy() {
     if (cdp) return cdp;
     var script = function(f) {
-      return new Promise(function(res, rej) {
+      return window[f] ? Promise.resolve() : new Promise(function(res, rej) {
         var s = document.createElement("script");
+        s.async = false;
         s.src = V.renderers + "converter/" + f + ".js" + V.build;
         s.onload = res;
         s.onerror = function() {
@@ -7739,21 +7740,18 @@
         document.head.appendChild(s);
       });
     };
-    cdp = (window.cdrender ? Promise.resolve() : script("cdrender")).then(function() {
-      return window.cd_edit ? null : script("cd_edit");
-    }).then(function() {
-      return window.cd_make ? null : script("cd_make").catch(function() {
-      });
-    }).then(function() {
+    var r = script("cdrender"), e = script("cd_edit"), k = script("cd_make").catch(function() {
+    });
+    cdp = Promise.all([r, e, k]).then(function() {
       cdJs = window.cd_edit;
       cdMk = window.cd_make || null;
       if (cdMk) cdCheck();
       return cdJs;
     });
-    cdp.catch(function(e) {
+    cdp.catch(function(e2) {
       cdp = null;
       if (on || !warming) warn("Part of the editor did not load (CellDesigner renderer). Reload the page.");
-      console.warn(e);
+      console.warn(e2);
     });
     return cdp;
   }
@@ -8183,7 +8181,9 @@
     warm = setTimeout(function() {
       var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
       if (cdp || !eb || !eb.offsetParent || !cdMap(V.current)) return;
-      (window.requestIdleCallback || function(f) {
+      (V.pressed ? function(f) {
+        f();
+      } : window.requestIdleCallback || function(f) {
         setTimeout(f, 0);
       })(function() {
         if (cdp || !cdMap(V.current)) return;
@@ -43049,13 +43049,27 @@
     var done = function() {
       if (V.codeIn) V.codeIn();
     };
-    (window.requestIdleCallback || function(f) {
+    (V.pressed ? function(f) {
+      f();
+    } : window.requestIdleCallback || function(f) {
       setTimeout(f, 0);
     })(function() {
       var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
       if (!eb || !eb.offsetParent) return done();
       Promise.all([sbpy(true), layout(true)]).then(done, done);
     }, { timeout: 3e3 });
+  }
+  function ready2() {
+    var all = [sbpy(true), layout(true)];
+    if (cdMap(V.current)) all.push(cdpy());
+    if (sbMap(V.current)) all.push(sbScript("sbgnml_read"));
+    return Promise.all(all.map(function(p) {
+      return p.catch(function() {
+      });
+    }));
+  }
+  function readyNow() {
+    return !!sbJs && !!window.layout && !!window.yrender && (!cdMap(V.current) || !!cdJs) && (!sbMap(V.current) || !!window.sbgnml_read);
   }
   window.m2Editor = function(v) {
     addFormats({ graphml: graphmlFormat(), cd: cdFormat(), sb: sbFormat() });
@@ -43128,7 +43142,7 @@
       warmUp();
       engines();
       aheadSoon();
-    }, pictured: function(failed) {
+    }, ready: ready2, readyNow, pictured: function(failed) {
       if (picWait) shown(!!failed);
     }, judge: buttons };
   };
