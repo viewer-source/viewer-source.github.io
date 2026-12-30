@@ -118,7 +118,7 @@ edit-side-switch.js	4	-	{base} {data}
 edit-sides.js	4	-	
 edit-text-colours.js	5	-	
 edit-view-rounds.js	6	-	--data={data}
-editable-rule.js	2	-	
+editable-rule.js	2	2	
 empty-site.js	10	-	
 error-catch.js	7	-	
 examples.js	8	-	
@@ -126,6 +126,7 @@ fanout.js	9	-
 find-online.js	6	-	{base}
 find-pick.js	3	-	
 first-layout-look.js	manual	-	needs <files ...>
+first-map-head.js	3	1	
 first-visit.js	10	2	
 folder-allow.js	9	-	
 folder-click-tab.js	1	-	
@@ -252,6 +253,7 @@ offline-kill.js	7	-
 offline-list.js	8	-	
 offline-page.js	9	-	
 offline-probe.js	10	-	
+offline-quiet.js	4	-	
 offline.js	1	1	
 one-repo.js	2	-	
 original-folder.js	3	-	
