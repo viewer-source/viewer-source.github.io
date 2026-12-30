@@ -8353,9 +8353,10 @@
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.text();
   }
-  function load(at2, step2, only) {
+  function load(at2, step2, only, failed) {
+    var opt = failed ? { cache: "no-cache" } : void 0;
     var json = function(f) {
-      return fetch(at2 + f).then(function(r) {
+      return fetch(at2 + f, opt).then(function(r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
       });
@@ -8365,9 +8366,9 @@
     });
     return json("tables.json").then(function(head) {
       return P0.then(function(P) {
-        if (!P || !P.tables || !head.pieces || P.version !== head.pieces) return only ? null : loadWhole(at2, step2, head);
+        if (!P || !P.tables || !head.pieces || P.version !== head.pieces || failed === P.version) return only ? null : loadWhole(at2, step2, head, opt);
         var get = function(f) {
-          return fetch(at2 + f).then(/\.gz$/.test(f) ? gunzip : text).then(null, function(x) {
+          return fetch(at2 + f, opt).then(/\.gz$/.test(f) ? gunzip : text).then(null, function(x) {
             var e = new Error(String(x && x.message || x));
             e.tables = true;
             throw e;
@@ -8377,12 +8378,12 @@
         L.step = step2 || null;
         return (lt && lt.file ? get(lt.file) : Promise.resolve("")).then(function(learned) {
           if (lt && lt.file) L.preload("learned", learned);
-          return { lazy: L, learned };
+          return { lazy: L, learned, at: at2, step: step2, version: P.version };
         });
       });
     });
   }
-  function loadWhole(at2, step2, head) {
+  function loadWhole(at2, step2, head, opt) {
     return Promise.resolve().then(function() {
       var T = head.tables || {}, names = import_tables.default.NAMES.filter(function(n) {
         return T[n] && T[n].file;
@@ -8390,7 +8391,7 @@
       var done = 0;
       if (step2) step2(0, names.length);
       return Promise.all(names.map(function(n) {
-        return fetch(at2 + T[n].file).then(gunzip).then(function(t) {
+        return fetch(at2 + T[n].file, opt).then(gunzip).then(function(t) {
           if (step2) step2(++done, names.length);
           return t;
         });
@@ -8406,11 +8407,26 @@
     });
   }
   function runOn(T, op, a) {
-    if (T.lazy) return T.lazy.until(function(I) {
-      return run(op, I, T.learned, a);
-    });
-    return Promise.resolve().then(function() {
+    if (!T.lazy) return Promise.resolve().then(function() {
       return run(op, T.ix, T.learned, a);
+    });
+    return T.lazy.until(function(I) {
+      return run(op, I, T.learned, a);
+    }).then(null, function(x) {
+      if (!x || !x.tables || T.fell || op === "warm") throw x;
+      T.fell = true;
+      return load(T.at, T.step, false, T.version).then(function(r) {
+        delete T.lazy;
+        delete T.ix;
+        Object.keys(r).forEach(function(k) {
+          T[k] = r[k];
+        });
+        return runOn(T, op, a);
+      }, function(y) {
+        var e = new Error(String(y && y.message || y));
+        e.tables = true;
+        throw e;
+      });
     });
   }
   function headsFor(T) {

@@ -33,28 +33,29 @@ function headsOf(I) { var h = {}; Object.keys(I || {}).forEach(function (k) { if
 // index built once. Here when no worker runs, and in the worker (editor/worker/annotate.js) by the same code.
 // -> { ix, learned } whole, or { lazy, learned } in pieces; only: in pieces or nothing (null), never the whole tables
 function text(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }
-function load(at, step, only) {
-  var json = function (f) { return fetch(at + f).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); };
+function load(at, step, only, failed) {
+  var opt = failed ? { cache: 'no-cache' } : undefined;   // failed: the version whose piece was not reached (runOn's fall back), read past the browser's copy
+  var json = function (f) { return fetch(at + f, opt).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); };
   var P0 = json('pieces.json').then(null, function () { return null; });   // asked beside tables.json: one wait, not two
   return json('tables.json').then(function (head) {
     return P0.then(function (P) {
-      if (!P || !P.tables || !head.pieces || P.version !== head.pieces) return only ? null : loadWhole(at, step, head);   // no pieces, or not these tables'
-      var get = function (f) { return fetch(at + f).then(/\.gz$/.test(f) ? gunzip : text).then(null, function (x) { var e = new Error(String(x && x.message || x)); e.tables = true; throw e; }); };   // tables: a piece not reached
+      if (!P || !P.tables || !head.pieces || P.version !== head.pieces || failed === P.version) return only ? null : loadWhole(at, step, head, opt);   // no pieces, not these tables', or the version whose piece was not reached
+      var get = function (f) { return fetch(at + f, opt).then(/\.gz$/.test(f) ? gunzip : text).then(null, function (x) { var e = new Error(String(x && x.message || x)); e.tables = true; throw e; }); };   // tables: a piece not reached
       var L = PC.lazy(P, get), lt = P.tables.learned;
       L.step = step || null;
       return (lt && lt.file ? get(lt.file) : Promise.resolve('')).then(function (learned) {
         if (lt && lt.file) L.preload('learned', learned);
-        return { lazy: L, learned: learned };
+        return { lazy: L, learned: learned, at: at, step: step, version: P.version };
       });
     });
   });
 }
-function loadWhole(at, step, head) {
+function loadWhole(at, step, head, opt) {
   return Promise.resolve().then(function () {
     var T = head.tables || {}, names = TB.NAMES.filter(function (n) { return T[n] && T[n].file; });
     var done = 0;
     if (step) step(0, names.length);
-    return Promise.all(names.map(function (n) { return fetch(at + T[n].file).then(gunzip).then(function (t) { if (step) step(++done, names.length); return t; }); })).then(function (texts) {
+    return Promise.all(names.map(function (n) { return fetch(at + T[n].file, opt).then(gunzip).then(function (t) { if (step) step(++done, names.length); return t; }); })).then(function (texts) {
       var by = {};
       names.forEach(function (n, j) { by[n] = texts[j]; });
       var learned = by.learned || '';
@@ -64,9 +65,21 @@ function loadWhole(at, step, head) {
   });
 }
 // a run on what load() gave: in pieces, made again until it read nothing missing (pieces.js until)
+// A piece not reached (a tab left open across a tables release removes the old version's pieces; a piece lost): tables.json
+// and pieces.json read again past the browser's copy, once, and the run made on what they name: the new version's
+// pieces, else the whole tables. T is changed in place (the worker and the page keep it). warm never falls back: it reads
+// pieces only, and the next press does it.
 function runOn(T, op, a) {
-  if (T.lazy) return T.lazy.until(function (I) { return run(op, I, T.learned, a); });
-  return Promise.resolve().then(function () { return run(op, T.ix, T.learned, a); });
+  if (!T.lazy) return Promise.resolve().then(function () { return run(op, T.ix, T.learned, a); });
+  return T.lazy.until(function (I) { return run(op, I, T.learned, a); }).then(null, function (x) {
+    if (!x || !x.tables || T.fell || op === 'warm') throw x;
+    T.fell = true;
+    return load(T.at, T.step, false, T.version).then(function (r) {
+      delete T.lazy; delete T.ix;
+      Object.keys(r).forEach(function (k) { T[k] = r[k]; });
+      return runOn(T, op, a);
+    }, function (y) { var e = new Error(String(y && y.message || y)); e.tables = true; throw e; });
+  });
 }
 function headsFor(T) { return T.lazy ? T.lazy.heads() : headsOf(T.ix); }
 function tables() {
