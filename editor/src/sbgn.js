@@ -557,4 +557,4 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // what sbgn_edit is given on an SBGN-ML map: its new state variables and units made at the box the file will hold
     // (opt.file), where a GraphML map's take the map's shared size
     function sbO() { return onSbgnml() ? { file: true } : undefined; }
-    export { sbImages, sbImagesNow, sbNow, sbUpAuto, GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbFormat, sbClasses, sbOwnKind, sbOwnEntry, sbO };
+    export { sbImages, sbImagesNow, sbNow, sbUpAuto, GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbFormat, sbClasses, sbArcClasses, sbOwnKind, sbOwnEntry, sbO };

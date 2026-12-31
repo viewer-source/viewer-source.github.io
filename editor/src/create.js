@@ -3509,14 +3509,15 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     }
     // ---------- a process's Identifiers (fmt.rxIds; renderers/annotation/process.js, annotate.js findProc) ----------
     // Above References, on a process selected alone (its square or one of its lines): its Rhea reaction under
-    // bqbiol:is. + opens the row: a Rhea ID typed and Add, or Find: one sure reaction (an identified catalyst's own,
+    // bqbiol:is; not on a signalling step (a protein, gene, RNA or complex in or out: fmt.rxIds signal) holding none. + opens the row: a Rhea ID typed and Add, or Find: one sure reaction (an identified catalyst's own,
     // as Annotate writes it) written at once, a line under the box saying so; several, or none from a catalyst, a list
     // of the reactions the chemicals fit as tick boxes, Add writing those ticked in place of the Rhea reactions held, one undo step
     var px, pxAt, pxKey, pxList, pxSeq;
     function pxNow() {
       var pf = propFmt();
       if (props.hidden || shared.svSel || propNodes().length > 1 || !props.querySelector('.m2-ed-pboth').hidden || !pf || !pf.rxIds) return null;
-      return pf.rxIds.of();
+      var R = pf.rxIds.of();
+      return R && R.signal && !R.items.length ? null : R;   // a signalling step: no Rhea reaction to offer; one it holds stays shown
     }
     function rheaKey(v) { var m = /^(?:https?:\/\/\S*?rhea[:/])?(?:RHEA:)?(\d{4,6})$/i.exec(String(v).trim()); return m ? 'rhea:' + (+m[1]) : null; }
     function pxShow() {
