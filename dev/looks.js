@@ -200,7 +200,7 @@
     box.appendChild(how);
   }
   sections.push(['Looks', drawLooks], ['Values', drawValues], ['What this look changes', drawRecipe]);
-  var STYLE = '#m2-dev { position: fixed; left: 16px; bottom: 16px; z-index: 100000; width: 360px; max-height: 72vh; overflow: auto; box-sizing: border-box; padding: 8px 12px 12px;'
+  var STYLE = '#m2-dev { display: block; position: fixed; left: 16px; bottom: 16px; z-index: 100000; width: 360px; max-height: 72vh; overflow: auto; box-sizing: border-box; padding: 8px 12px 12px;'
     + ' background: var(--m2-pop, #fff); border: var(--m2-hair, 1px) solid var(--m2-line); border-radius: var(--m2-radius); box-shadow: 0 2px 10px rgba(0,0,0,.18); font-size: var(--m2-type); color: var(--m2-text-soft); }'
     + ' #m2-dev[hidden] { display: none; }'
     + ' #m2-dev .m2-dev-top { display: flex; align-items: center; justify-content: space-between; cursor: move; padding-bottom: 4px; }'
@@ -229,7 +229,7 @@
   function open() {
     if (!panel) {
       var st = el('style'); st.id = 'm2-dev-style'; st.textContent = STYLE; document.head.appendChild(st);
-      panel = el('div'); panel.id = 'm2-dev'; panel.className = 'm2';
+      panel = el('div'); panel.id = 'm2-dev';
       var top = el('div', 'm2-dev-top'), t = el('div', 'm2-ui-title', 'Developer: looks'), x = el('button', 'm2-ui-close');
       x.type = 'button'; x.title = 'Close (Ctrl+Shift+D)';
       x.innerHTML = '<svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></svg>';
@@ -243,6 +243,8 @@
         document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); e.preventDefault();
       });
       document.body.appendChild(panel);
+      var mv = document.getElementById('m2-view'), r = mv && mv.getBoundingClientRect(), z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+      if (r && r.width) panel.style.left = Math.round(r.left / z + 12) + 'px';   // over the map's lower left corner, never over the panels beside it
     }
     panel.hidden = false; put('atlas-dev-open', '1'); draw();
   }
