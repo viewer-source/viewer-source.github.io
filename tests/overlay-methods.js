@@ -76,7 +76,7 @@ function viewerHunks() {
   ok('cells pasted on the area added as a dataset', await page.evaluate(function () { return Array.prototype.some.call(document.querySelectorAll('#m2-info .m2-ov-set'), function (x) { return x.dataset.file === 'pasted cells'; }); }));
   ok('no text left in the area or the panel from the paste', await page.evaluate(function () { return !/NOS3\s/.test((document.querySelector('#m2-info .m2-ov-drop') || {}).textContent || ''); }));
   if (!(await page.$('#m2-info .m2-ov-remove'))) await page.click('#m2-info .m2-ov-more'); await settle(page, 300); await page.click('#m2-info .m2-ov-remove'); await settle(page, 800);
-  ok('the area at least 100 by 100 px (' + st.size + ')', st.size && st.size[0] >= 100 && st.size[1] >= 100);
+  ok('the area at least 100 by 80 px, the smaller zone of the interface recipe steps 4 and 5 (' + st.size + ')', st.size && st.size[0] >= 100 && st.size[1] >= 80);
   await page.keyboard.press('Escape'); await settle(page, 300);
   ok('Esc closes it', !(await page.$('#m2-info .m2-ov-drop')));
   await ovAdd(page);
