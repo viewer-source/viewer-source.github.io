@@ -200,12 +200,20 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       var d = new Date(until), msg = 'GitHub\'s hourly allowance for this token is spent; GitHub is asked again at ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       return new Response(JSON.stringify({ message: msg }), { status: 429, statusText: 'Rate limit', headers: { 'Content-Type': 'application/json', 'x-ratelimit-reset': String(Math.floor(until / 1000)) } });
     }
+    // the wait said to the owner once per wait, in a window at the page's foot (the map stays in view): a read refused
+    // shows the maps kept in this browser, never a blank map, and the owner's maps are read again at that time (own.js)
+    function ghLimitSay(until) {
+      if ((gh.said || 0) >= until) return;
+      gh.said = until;
+      var at = new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      setTimeout(function () { windowSay('GitHub\'s hourly limit reached, your maps come back at ' + at + '.', null, null, true); }, 0);
+    }
     function gh(full, opt) {
       opt = opt || {};
       opt.headers = Object.assign({ Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, opt.headers || {});
       opt.cache = 'no-store';
-      var w = ghWait();
-      if (w) return Promise.resolve(ghLimited(w));
+      var w = ghWait(), read = !opt.method || opt.method === 'GET';
+      if (w) { if (read) ghLimitSay(w); return Promise.resolve(ghLimited(w)); }
       // a read asked again (a listing, a file by its path) asks "changed since?" with the ETag of its last answer: a 304
       // is not counted against the allowance and is answered here with the text kept from that answer (this page only;
       // a blob by its sha never changes, so it is not kept)
@@ -220,6 +228,7 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
         if (!spent && !(after > 0)) return r;   // a refusal of its own (a token without the right), as GitHub gave it
         var until = spent && reset > 0 ? reset * 1000 : Date.now() + (after > 0 ? after : 60) * 1000;
         try { localStorage.setItem('atlas-gh-wait', String(until)); } catch (e) {}
+        if (read) ghLimitSay(until);
         return ghLimited(until);
       });
     }

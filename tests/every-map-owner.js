@@ -11,9 +11,10 @@
 // opened by its address before the owner's maps have arrived, Edit pressed at once, then the same looks.
 // Case: a counter of the picture queue shared the name of the held Website pair, so once a pair was held
 // every picture waited for ever and maps stood blank after reloads.
-//   node tests/every-map-owner.js [base address] [--cold] [--only=<id,...>]   (needs gh with read access to the data repository)
+//   node tests/every-map-owner.js [base address] [--cold] [--only=<id,...>] [--local]   (needs gh with read access to the data repository;
+//   --local: the working tree's editor in the live page)
 var { chromium } = require('playwright'), cp = require('child_process');
-var args = process.argv.slice(2), cold = args.indexOf('--cold') >= 0;
+var args = process.argv.slice(2), cold = args.indexOf('--cold') >= 0, local = args.indexOf('--local') >= 0, localEd = null;
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var only = (args.filter(function (a) { return a.indexOf('--only=') === 0; })[0] || '').slice(7).split(',').filter(Boolean);
 var DELAY = cold ? +(process.env.COLD || 5000) : +(process.env.DELAY || 600), WAIT = +(process.env.WAIT || 20000), EDITWAIT = +(process.env.EDITWAIT || (cold ? 1800000 : 240000));
@@ -33,6 +34,7 @@ function gh(pq, raw) {   // a read of GitHub, answered once per address
 async function context(b) {
   var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } });
   await ctx.addInitScript(function () { try { localStorage.setItem('atlas-remind-off', '{"site":1}'); } catch (e) {} });   // the website window kept off: the owner edits
+  if (local) { localEd = localEd || require('./editor-now.js')(require('path').join(__dirname, '..')); await ctx.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: localEd }); }); }
   await ctx.route('https://api.github.com/**', async function (route) {
     var r = route.request(), u = new URL(r.url());
     if (r.method() !== 'GET' && r.method() !== 'HEAD') {

@@ -150,6 +150,7 @@ group-checks.js	7	-
 group-drag.js	8	-	
 group-rename-place.js	9	-	
 group-token.js	10	-	
+hard-reloads.js	9	-	
 help-sign.js	1	-	
 hidden-group-open.js	2	-	
 hidden-live.js	3	-	--data={data}
@@ -268,6 +269,7 @@ overlay-unannotated.js	5	-	{base}
 overlay-view.js	5	-	{base}
 own-map-menu.js	6	-	--data={data}
 own-to-github.js	7	-	
+owner-reads.js	7	-	
 pad-away.js	8	-	
 pad-settings.js	9	-	
 page-full.js	10	-	

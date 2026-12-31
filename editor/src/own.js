@@ -2318,7 +2318,7 @@ import Places from '../../places.js';
       };
     }
     function storedPic(n) {   // a picture of the projects this browser keeps: the store read once for a batch of names
-      if (!storedAll) { storedAll = V.draftDo('readonly', function (st) { return st.getAll(); }, 'folder').catch(function () { return []; }); setTimeout(function () { storedAll = null; }, 2000); }
+      if (!storedAll) { storedAll = V.draftDo('readonly', function (st) { return st.getAll(keysFrom('minerva:')); }, 'folder').catch(function () { return []; }); setTimeout(function () { storedAll = null; }, 2000); }
       return storedAll.then(function (all) {
         var r = (all || []).filter(function (x) { return x && /^mz-/.test(x.id || '') && x.glyphs && x.glyphs[n]; })[0];
         return r ? r.glyphs[n] : null;
@@ -2369,7 +2369,7 @@ import Places from '../../places.js';
     // a zip found in the folder (core.js syncFolder): opened with no undo step (the page's own scan, not the reader's
     // act), and not when this browser keeps a project from a zip of that name and size (the folder chosen again)
     function openZipFolder(file) {
-      return V.draftDo('readonly', function (st) { return st.getAll(); }, 'folder').catch(function () { return []; }).then(function (all) {
+      return V.draftDo('readonly', function (st) { return st.getAll(keysFrom('minerva:')); }, 'folder').catch(function () { return []; }).then(function (all) {
         if ((all || []).some(function (r) { return r && /^mz-/.test(r.id || '') && r.zip === file.name && r.size === file.size; })) return;
         return addFiles([file], '');
       });
@@ -2415,7 +2415,7 @@ import Places from '../../places.js';
         });
       };
       var fromBrowser = function () {
-        return V.draftDo('readonly', function (st) { return st.getAll(); }, 'folder').then(function (all) {
+        return V.draftDo('readonly', function (st) { return st.getAll(keysFrom('minerva:')); }, 'folder').then(function (all) {
           return (all || []).filter(function (r) { return r && /^mz-/.test(r.id || '') && Array.isArray(r.maps); }).map(function (r) {
             var kept = {}; Object.keys(r.kept || {}).forEach(function (k) { kept[k] = bytesOfBlob(r.kept[k]); });
             return { id: r.id, maps: r.maps.map(asListed), kept: kept };
@@ -4787,9 +4787,14 @@ import Places from '../../places.js';
     // data never comes by itself: the page starts the site's build (privBuild) when none is queued or running and this
     // page wrote nothing in the last 15 minutes (its own save's build is on its way), at most once in 20 minutes in this
     // browser (BUILD_KEY), so a build that fails to write it starts no chain of builds
-    var PRIV_KEY, privRun, privURLs, privShown, privTimer, privSince, privPollT, privSig, privNow, privWrote, privBuilding, BUILD_KEY;
+    // Kept in this browser as one record per map (PRIV_KEY:<id>, its extras' bytes left out), each extra download by its
+    // blob sha (PRIV_X<sha>), and under PRIV_KEY the ids: one value of the browser's database may not pass about 133 MB
+    // (Chrome), which all the maps in one record passed (184 MB, refused), so nothing was kept and every load read every
+    // file again (1,224 reads, a quarter of GitHub's hourly allowance). Only a map whose record changed is written
+    // (privKeepSig); a map or an extra no longer listed is deleted.
+    var PRIV_KEY, PRIV_X, privRun, privURLs, privShown, privTimer, privSince, privPollT, privSig, privNow, privWrote, privBuilding, BUILD_KEY, privKeepSig, privKeepQ, privLimitT;
     function __run32() {   // run at start, in order (__start)
-    PRIV_KEY = 'private-maps', privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = '', privNow = null, privWrote = 0, privBuilding = false, BUILD_KEY = 'atlas-click-build';
+    PRIV_KEY = 'private-maps', PRIV_X = 'private-maps-x:', privKeepSig = {}, privKeepQ = Promise.resolve(), privLimitT = null, privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = '', privNow = null, privWrote = 0, privBuilding = false, BUILD_KEY = 'atlas-click-build';
     mineIn.then(privRead);
     }
     function privOn() { return !V.publishAll && !!(repo() && token()); }
@@ -4871,9 +4876,10 @@ import Places from '../../places.js';
     function privRead() {   // the data repository's maps into the list; the run under way given to a second caller
       if (!privOn()) return privOff(false);
       if (privRun) return privRun;
-      var refused = false, kept = V.draftDo('readonly', function (st) { return st.get(PRIV_KEY); }, 'folder').catch(function () { return null; });
+      var refused = false, kept = privKept();
       var list = api('/contents/maps?ref=main').then(function (r) {
         if (r.status === 401 || r.status === 403) { refused = true; privOff(true); throw new Error('refused'); }   // a token GitHub no longer takes: nothing private kept here
+        if (r.status === 429) { privLater(r); throw new Error('limit'); }   // GitHub's hourly allowance spent (core.js gh): the kept maps stay shown, read again at its reset
         return mapsNone(r);
       }).then(function (d) { return dirWhole('maps', d).then(function (y) { return y || d; }); });   // past 1,000 entries the git tree
       var clicks = api('/contents/atlas-data?ref=click-data').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });   // none before the first build that wrote it
@@ -4969,7 +4975,7 @@ import Places from '../../places.js';
     // still writes, its branch read again every 30 s for 15 minutes after the last write (privClicks)
     function privShow(now, changed, missing) {
       privNow = now;
-      if (changed) V.draftDo('readwrite', function (st) { return st.put({ id: PRIV_KEY, maps: now }, PRIV_KEY); }, 'folder').catch(function () {});
+      if (changed) privKeep(now);
       Object.keys(privURLs).forEach(function (id) { if (!now[id]) { privLetGo(privURLs[id]); delete privURLs[id]; } });
       var list = privEntries(now), sig = privSigOf(list);
       clearTimeout(privPollT); privPollT = null;
@@ -4993,14 +4999,18 @@ import Places from '../../places.js';
       if (!files.some(function (f) { return f.type === 'dir' && f.name === 'extra'; })) return drop();
       return api('/git/trees/main:maps/extra?recursive=1').then(function (r) { return r.ok ? r.json() : null; }).then(function (t) {
         if (!t || !Array.isArray(t.tree)) return;   // not read: the downloads as kept
-        var by = {};
+        var by = {}, once = {};   // once: a file several maps carry (the same sha) read once
+        ids.forEach(function (id) { (now[id].extras || []).forEach(function (y) { if (y.b64 && !once[y.sha]) once[y.sha] = Promise.resolve(y.b64); }); });
         t.tree.forEach(function (x) { var p = x.path.split('/'); if (x.type === 'blob' && p.length === 2 && privExtraLabel(p[1])) (by[p[0]] = by[p[0]] || []).push({ name: p[1], sha: x.sha }); });
         return Promise.all(ids.map(function (id) {
           var want = (by[id] || []).sort(function (a, b) { return a.name < b.name ? -1 : 1; }), was = now[id].extras || [];
           if (want.map(function (x) { return x.name + x.sha; }).join() === was.map(function (x) { return x.name + x.sha; }).join()) return null;
           return Promise.all(want.map(function (x) {
             var k = was.filter(function (y) { return y.sha === x.sha; })[0];
-            return k ? k : api('/git/blobs/' + x.sha).then(ghJson).then(function (d) { return { name: x.name, sha: x.sha, b64: (d.content || '').replace(/\s/g, '') }; });
+            if (k) return k;
+            var b = once[x.sha] || (once[x.sha] = api('/git/blobs/' + x.sha).then(ghJson).then(function (d) { return (d.content || '').replace(/\s/g, ''); }));
+            b.catch(function () { if (once[x.sha] === b) delete once[x.sha]; });
+            return b.then(function (b64) { return { name: x.name, sha: x.sha, b64: b64 }; });
           })).then(function (l) { now[id] = Object.assign({}, now[id], { extras: l }); if (!l.length) delete now[id].extras; st.news = true; }, function () {});   // one not read: the map's downloads as before
         }));
       }).catch(function () {});
@@ -5070,7 +5080,7 @@ import Places from '../../places.js';
       var m = /^maps\/([^/]+)(\.(graphml|xml|sbgn|sbml))$/.exec(path), c0 = m && privShown && privNow && privNow[m[1]];
       privSince = privWrote = Date.now();
       if (!c0 || c0.ext !== m[2] || !drawn || privRun) return privSoon();
-      var now = Object.assign({}, privNow), c = now[m[1]] = Object.assign({}, c0, { sha: sha, text: text, svg: drawn.svg, width: drawn.width, height: drawn.height });
+      var now = Object.assign({}, privNow), c = now[m[1]] = Object.assign({}, c0, { sha: sha, text: text, svg: drawn.svg, width: drawn.width, height: drawn.height, savedHere: true });
       delete c.click;
       privShow(now, true, 1);
     }
@@ -5079,7 +5089,77 @@ import Places from '../../places.js';
       clearTimeout(privPollT); privPollT = null; privSig = ''; privNow = null;
       if (privShown) { privShown = false; V.setPrivate([]); }
       Object.keys(privURLs).forEach(function (id) { privLetGo(privURLs[id]); delete privURLs[id]; });
-      if (drop && !V.publishAll) { V.draftDo('readwrite', function (st) { return st.delete(PRIV_KEY); }, 'folder').catch(function () {}); ghGsDrop(); placesDrop(); }
+      if (drop && !V.publishAll) { privKeepSig = {}; privKeepQ = privKeepQ.then(function () { return V.draftDo('readwrite', function (st) { st.delete(keysFrom(PRIV_KEY + ':')); st.delete(keysFrom(PRIV_X)); return st.delete(PRIV_KEY); }, 'folder'); }).catch(function () {}); ghGsDrop(); placesDrop(); }
+    }
+    // the owner's maps kept in this browser ({ maps: { id: entry } }, null: none): the ids, then each map's record and its
+    // extras' bytes in the same reading; a map or an extra not found is read from GitHub again (privRead, privExtras).
+    // A browser that kept them in one record (before) gives that record; the next write replaces it
+    function privKept() {
+      return V.draftDo('readonly', function (st) {
+        var head = st.get(PRIV_KEY), recs = {}, xs = {};
+        head.onsuccess = function () {
+          var k = head.result;
+          if (!k || k.maps || !Array.isArray(k.ids)) return;
+          k.ids.forEach(function (id) {
+            var q = st.get(PRIV_KEY + ':' + id);
+            q.onsuccess = function () {
+              var c = recs[id] = q.result || null;
+              (c && c.extras || []).forEach(function (x) { if (x.sha in xs) return; xs[x.sha] = null; var g = st.get(PRIV_X + x.sha); g.onsuccess = function () { xs[x.sha] = typeof g.result === 'string' ? g.result : null; }; });
+            };
+          });
+        };
+        return { get result() {
+          var k = head.result;
+          if (!k) return null;
+          if (k.maps) return k;
+          var maps = {};
+          Object.keys(recs).forEach(function (id) {
+            var c = recs[id]; if (!c) return;
+            if (c.extras) { var l = c.extras.filter(function (x) { return xs[x.sha]; }).map(function (x) { return { name: x.name, sha: x.sha, b64: xs[x.sha] }; }); c = Object.assign({}, c); if (l.length) c.extras = l; else delete c.extras; }
+            maps[id] = c; privKeepSig[id] = privKeepOne(c);
+          });
+          return { maps: maps };
+        } };
+      }, 'folder').catch(function () { return null; });
+    }
+    function keysFrom(a) { return window.IDBKeyRange.bound(a, a + '\uffff'); }   // the keys of the folder store that start with a
+    function privKeepOne(c) {   // what a map's record holds, to write it only when that changed
+      return [c.ext, c.sha, c.mdSha, c.checked ? 1 : 0, 'body' in c ? c.body.length : -1, c.click ? c.click.sha : '', (c.extras || []).map(function (x) { return x.name + x.sha; }).join(), c.svg ? c.svg.length : 0, c.width, c.height].join('|');
+    }
+    function privKeep(now) {   // the maps read into this browser: the changed records one by one (each its own value), then the ids, then the rest deleted
+      var ids = Object.keys(now), snap = {};
+      ids.forEach(function (id) { snap[id] = now[id]; });
+      privKeepQ = privKeepQ.then(function () {
+        // a version known only from this page's save is not kept: GitHub's listing may name the one before for a while, and
+        // a reload would show the kept one, then the listed one over the map being edited; the listing's version is kept
+        // once it names the save (privRead)
+        var todo = ids.filter(function (id) { return !snap[id].savedHere && privKeepSig[id] !== privKeepOne(snap[id]); }), xsNow = {};
+        ids.forEach(function (id) { (snap[id].extras || []).forEach(function (x) { xsNow[x.sha] = 1; }); });
+        var one = function () {
+          var id = todo.shift(); if (!id) return null;
+          var c = snap[id], sig = privKeepOne(c), rec = Object.assign({}, c);
+          if (c.extras) rec.extras = c.extras.map(function (x) { return { name: x.name, sha: x.sha }; });
+          return V.draftDo('readwrite', function (st) {
+            (c.extras || []).forEach(function (x) { if (x.b64) st.put(x.b64, PRIV_X + x.sha); });
+            return st.put(rec, PRIV_KEY + ':' + id);
+          }, 'folder').then(function () { privKeepSig[id] = sig; }, function () { delete privKeepSig[id]; }).then(one);
+        };
+        return Promise.resolve(one()).then(function () {
+          return V.draftDo('readwrite', function (st) {
+            st.put({ id: PRIV_KEY, ids: ids.filter(function (id) { return id in privKeepSig; }) }, PRIV_KEY);
+            var ks = st.getAllKeys(keysFrom(PRIV_KEY + ':')), xk = st.getAllKeys(keysFrom(PRIV_X));
+            ks.onsuccess = function () { ks.result.forEach(function (k) { var id = k.slice(PRIV_KEY.length + 1); if (!(id in snap)) { st.delete(k); delete privKeepSig[id]; } }); };
+            xk.onsuccess = function () { xk.result.forEach(function (k) { if (!xsNow[k.slice(PRIV_X.length)]) st.delete(k); }); };
+            return ks;
+          }, 'folder');
+        });
+      }).catch(function () {});
+      return privKeepQ;
+    }
+    function privLater(r) {   // the maps read again a few seconds after GitHub's allowance comes back (x-ratelimit-reset)
+      var at = parseInt(r.headers.get('x-ratelimit-reset'), 10) * 1000, wait = at > Date.now() ? at - Date.now() + 5000 : 60000;
+      clearTimeout(privLimitT);
+      privLimitT = setTimeout(function () { privLimitT = null; if (privOn()) privRead(); }, Math.min(wait, 3700000));
     }
     function placesDrop() { plc = null; plcTag = null; try { localStorage.removeItem(PLC_KEY); } catch (e) {} }   // places.tsv's copy in this browser (the private folders' names, map IDs and titles) let go with the token
     var own;

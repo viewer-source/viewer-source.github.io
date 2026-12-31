@@ -18210,7 +18210,7 @@
   function storedPic(n) {
     if (!storedAll) {
       storedAll = V.draftDo("readonly", function(st) {
-        return st.getAll();
+        return st.getAll(keysFrom("minerva:"));
       }, "folder").catch(function() {
         return [];
       });
@@ -18304,7 +18304,7 @@
   }
   function openZipFolder(file) {
     return V.draftDo("readonly", function(st) {
-      return st.getAll();
+      return st.getAll(keysFrom("minerva:"));
     }, "folder").catch(function() {
       return [];
     }).then(function(all) {
@@ -18393,7 +18393,7 @@
     };
     var fromBrowser = function() {
       return V.draftDo("readonly", function(st) {
-        return st.getAll();
+        return st.getAll(keysFrom("minerva:"));
       }, "folder").then(function(all) {
         return (all || []).filter(function(r) {
           return r && /^mz-/.test(r.id || "") && Array.isArray(r.maps);
@@ -22655,6 +22655,7 @@
     return acts;
   }
   var PRIV_KEY;
+  var PRIV_X;
   var privRun;
   var privURLs;
   var privShown;
@@ -22666,8 +22667,11 @@
   var privWrote;
   var privBuilding;
   var BUILD_KEY;
+  var privKeepSig;
+  var privKeepQ;
+  var privLimitT;
   function __run323() {
-    PRIV_KEY = "private-maps", privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = "", privNow = null, privWrote = 0, privBuilding = false, BUILD_KEY = "atlas-click-build";
+    PRIV_KEY = "private-maps", PRIV_X = "private-maps-x:", privKeepSig = {}, privKeepQ = Promise.resolve(), privLimitT = null, privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = "", privNow = null, privWrote = 0, privBuilding = false, BUILD_KEY = "atlas-click-build";
     mineIn.then(privRead);
   }
   function privOn() {
@@ -22812,16 +22816,16 @@
   function privRead() {
     if (!privOn()) return privOff(false);
     if (privRun) return privRun;
-    var refused = false, kept = V.draftDo("readonly", function(st) {
-      return st.get(PRIV_KEY);
-    }, "folder").catch(function() {
-      return null;
-    });
+    var refused = false, kept = privKept();
     var list3 = api("/contents/maps?ref=main").then(function(r) {
       if (r.status === 401 || r.status === 403) {
         refused = true;
         privOff(true);
         throw new Error("refused");
+      }
+      if (r.status === 429) {
+        privLater(r);
+        throw new Error("limit");
       }
       return mapsNone(r);
     }).then(function(d) {
@@ -22980,10 +22984,7 @@
   }
   function privShow(now, changed2, missing) {
     privNow = now;
-    if (changed2) V.draftDo("readwrite", function(st) {
-      return st.put({ id: PRIV_KEY, maps: now }, PRIV_KEY);
-    }, "folder").catch(function() {
-    });
+    if (changed2) privKeep(now);
     Object.keys(privURLs).forEach(function(id) {
       if (!now[id]) {
         privLetGo(privURLs[id]);
@@ -23034,7 +23035,12 @@
       return r.ok ? r.json() : null;
     }).then(function(t) {
       if (!t || !Array.isArray(t.tree)) return;
-      var by = {};
+      var by = {}, once2 = {};
+      ids.forEach(function(id) {
+        (now[id].extras || []).forEach(function(y) {
+          if (y.b64 && !once2[y.sha]) once2[y.sha] = Promise.resolve(y.b64);
+        });
+      });
       t.tree.forEach(function(x) {
         var p = x.path.split("/");
         if (x.type === "blob" && p.length === 2 && privExtraLabel(p[1])) (by[p[0]] = by[p[0]] || []).push({ name: p[1], sha: x.sha });
@@ -23052,8 +23058,15 @@
           var k = was.filter(function(y) {
             return y.sha === x.sha;
           })[0];
-          return k ? k : api("/git/blobs/" + x.sha).then(ghJson).then(function(d) {
-            return { name: x.name, sha: x.sha, b64: (d.content || "").replace(/\s/g, "") };
+          if (k) return k;
+          var b = once2[x.sha] || (once2[x.sha] = api("/git/blobs/" + x.sha).then(ghJson).then(function(d) {
+            return (d.content || "").replace(/\s/g, "");
+          }));
+          b.catch(function() {
+            if (once2[x.sha] === b) delete once2[x.sha];
+          });
+          return b.then(function(b642) {
+            return { name: x.name, sha: x.sha, b64: b642 };
           });
         })).then(function(l) {
           now[id] = Object.assign({}, now[id], { extras: l });
@@ -23162,7 +23175,7 @@
     var m = /^maps\/([^/]+)(\.(graphml|xml|sbgn|sbml))$/.exec(path), c0 = m && privShown && privNow && privNow[m[1]];
     privSince = privWrote = Date.now();
     if (!c0 || c0.ext !== m[2] || !drawn || privRun) return privSoon();
-    var now = Object.assign({}, privNow), c = now[m[1]] = Object.assign({}, c0, { sha, text, svg: drawn.svg, width: drawn.width, height: drawn.height });
+    var now = Object.assign({}, privNow), c = now[m[1]] = Object.assign({}, c0, { sha, text, svg: drawn.svg, width: drawn.width, height: drawn.height, savedHere: true });
     delete c.click;
     privShow(now, true, 1);
   }
@@ -23187,13 +23200,141 @@
       delete privURLs[id];
     });
     if (drop && !V.publishAll) {
-      V.draftDo("readwrite", function(st) {
-        return st.delete(PRIV_KEY);
-      }, "folder").catch(function() {
+      privKeepSig = {};
+      privKeepQ = privKeepQ.then(function() {
+        return V.draftDo("readwrite", function(st) {
+          st.delete(keysFrom(PRIV_KEY + ":"));
+          st.delete(keysFrom(PRIV_X));
+          return st.delete(PRIV_KEY);
+        }, "folder");
+      }).catch(function() {
       });
       ghGsDrop();
       placesDrop();
     }
+  }
+  function privKept() {
+    return V.draftDo("readonly", function(st) {
+      var head = st.get(PRIV_KEY), recs = {}, xs = {};
+      head.onsuccess = function() {
+        var k = head.result;
+        if (!k || k.maps || !Array.isArray(k.ids)) return;
+        k.ids.forEach(function(id) {
+          var q = st.get(PRIV_KEY + ":" + id);
+          q.onsuccess = function() {
+            var c = recs[id] = q.result || null;
+            (c && c.extras || []).forEach(function(x) {
+              if (x.sha in xs) return;
+              xs[x.sha] = null;
+              var g = st.get(PRIV_X + x.sha);
+              g.onsuccess = function() {
+                xs[x.sha] = typeof g.result === "string" ? g.result : null;
+              };
+            });
+          };
+        });
+      };
+      return { get result() {
+        var k = head.result;
+        if (!k) return null;
+        if (k.maps) return k;
+        var maps = {};
+        Object.keys(recs).forEach(function(id) {
+          var c = recs[id];
+          if (!c) return;
+          if (c.extras) {
+            var l = c.extras.filter(function(x) {
+              return xs[x.sha];
+            }).map(function(x) {
+              return { name: x.name, sha: x.sha, b64: xs[x.sha] };
+            });
+            c = Object.assign({}, c);
+            if (l.length) c.extras = l;
+            else delete c.extras;
+          }
+          maps[id] = c;
+          privKeepSig[id] = privKeepOne(c);
+        });
+        return { maps };
+      } };
+    }, "folder").catch(function() {
+      return null;
+    });
+  }
+  function keysFrom(a) {
+    return window.IDBKeyRange.bound(a, a + "\uFFFF");
+  }
+  function privKeepOne(c) {
+    return [c.ext, c.sha, c.mdSha, c.checked ? 1 : 0, "body" in c ? c.body.length : -1, c.click ? c.click.sha : "", (c.extras || []).map(function(x) {
+      return x.name + x.sha;
+    }).join(), c.svg ? c.svg.length : 0, c.width, c.height].join("|");
+  }
+  function privKeep(now) {
+    var ids = Object.keys(now), snap3 = {};
+    ids.forEach(function(id) {
+      snap3[id] = now[id];
+    });
+    privKeepQ = privKeepQ.then(function() {
+      var todo = ids.filter(function(id) {
+        return !snap3[id].savedHere && privKeepSig[id] !== privKeepOne(snap3[id]);
+      }), xsNow = {};
+      ids.forEach(function(id) {
+        (snap3[id].extras || []).forEach(function(x) {
+          xsNow[x.sha] = 1;
+        });
+      });
+      var one = function() {
+        var id = todo.shift();
+        if (!id) return null;
+        var c = snap3[id], sig = privKeepOne(c), rec = Object.assign({}, c);
+        if (c.extras) rec.extras = c.extras.map(function(x) {
+          return { name: x.name, sha: x.sha };
+        });
+        return V.draftDo("readwrite", function(st) {
+          (c.extras || []).forEach(function(x) {
+            if (x.b64) st.put(x.b64, PRIV_X + x.sha);
+          });
+          return st.put(rec, PRIV_KEY + ":" + id);
+        }, "folder").then(function() {
+          privKeepSig[id] = sig;
+        }, function() {
+          delete privKeepSig[id];
+        }).then(one);
+      };
+      return Promise.resolve(one()).then(function() {
+        return V.draftDo("readwrite", function(st) {
+          st.put({ id: PRIV_KEY, ids: ids.filter(function(id) {
+            return id in privKeepSig;
+          }) }, PRIV_KEY);
+          var ks = st.getAllKeys(keysFrom(PRIV_KEY + ":")), xk = st.getAllKeys(keysFrom(PRIV_X));
+          ks.onsuccess = function() {
+            ks.result.forEach(function(k) {
+              var id = k.slice(PRIV_KEY.length + 1);
+              if (!(id in snap3)) {
+                st.delete(k);
+                delete privKeepSig[id];
+              }
+            });
+          };
+          xk.onsuccess = function() {
+            xk.result.forEach(function(k) {
+              if (!xsNow[k.slice(PRIV_X.length)]) st.delete(k);
+            });
+          };
+          return ks;
+        }, "folder");
+      });
+    }).catch(function() {
+    });
+    return privKeepQ;
+  }
+  function privLater(r) {
+    var at2 = parseInt(r.headers.get("x-ratelimit-reset"), 10) * 1e3, wait = at2 > Date.now() ? at2 - Date.now() + 5e3 : 6e4;
+    clearTimeout(privLimitT);
+    privLimitT = setTimeout(function() {
+      privLimitT = null;
+      if (privOn()) privRead();
+    }, Math.min(wait, 37e5));
   }
   function placesDrop() {
     plc = null;
@@ -31462,12 +31603,23 @@
     var d = new Date(until), msg = "GitHub's hourly allowance for this token is spent; GitHub is asked again at " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     return new Response(JSON.stringify({ message: msg }), { status: 429, statusText: "Rate limit", headers: { "Content-Type": "application/json", "x-ratelimit-reset": String(Math.floor(until / 1e3)) } });
   }
+  function ghLimitSay(until) {
+    if ((gh.said || 0) >= until) return;
+    gh.said = until;
+    var at2 = new Date(until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    setTimeout(function() {
+      windowSay("GitHub's hourly limit reached, your maps come back at " + at2 + ".", null, null, true);
+    }, 0);
+  }
   function gh(full2, opt) {
     opt = opt || {};
     opt.headers = Object.assign({ Authorization: "Bearer " + token(), Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }, opt.headers || {});
     opt.cache = "no-store";
-    var w = ghWait();
-    if (w) return Promise.resolve(ghLimited(w));
+    var w = ghWait(), read2 = !opt.method || opt.method === "GET";
+    if (w) {
+      if (read2) ghLimitSay(w);
+      return Promise.resolve(ghLimited(w));
+    }
     var tags = gh.tags || (gh.tags = {}), key = !opt.method || opt.method === "GET" ? full2 + " " + opt.headers.Accept : null, had = key && !/\/git\/blobs\//.test(full2) ? tags[key] : null;
     if (had) opt.headers = Object.assign({}, opt.headers, { "If-None-Match": had.etag });
     return fetch("https://api.github.com/repos/" + full2, opt).then(function(r) {
@@ -31485,6 +31637,7 @@
         localStorage.setItem("atlas-gh-wait", String(until));
       } catch (e) {
       }
+      if (read2) ghLimitSay(until);
       return ghLimited(until);
     });
   }

@@ -3,10 +3,10 @@
 // navigation by itself. Case: the owner's tab kept its spinner for minutes after several hard reloads of
 // Glycolysis and MAPK cascade; not reproduced here yet, kept so a cause found later has its check.
 // GitHub is played by `gh api` (reads only, every answer held DELAY ms), as tests/public-version-save.js does.
-//   node tests/hard-reloads.js [address] [--soft] [--edit]   (--soft: ordinary reloads, the page under its worker;
-//   --edit: editing started before the reloads)   env: N reloads (7), GAP ms between them (400), DELAY (600), LIMIT (15)
+//   node tests/hard-reloads.js [address] [--soft] [--edit] [--local]   (--soft: ordinary reloads, the page under its worker;
+//   --edit: editing started before the reloads; --local: the working tree's editor in the live page)   env: N reloads (7), GAP ms between them (400), DELAY (600), LIMIT (15)
 var { chromium } = require('playwright'), cp = require('child_process');
-var args = process.argv.slice(2), soft = args.indexOf('--soft') >= 0, edit = args.indexOf('--edit') >= 0;
+var args = process.argv.slice(2), soft = args.indexOf('--soft') >= 0, edit = args.indexOf('--edit') >= 0, local = args.indexOf('--local') >= 0;
 var URL0 = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/#fncvwrqj';
 var N = +(process.env.N || 7), GAP = +(process.env.GAP || 400), DELAY = +(process.env.DELAY || 600), LIMIT = +(process.env.LIMIT || 15);
 var cache = {};
@@ -17,6 +17,7 @@ function gh(pq, raw) { var k = (raw ? 'R' : 'J') + pq; if (cache[k]) return cach
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), bad = 0;
   await ctx.addInitScript(function () { try { localStorage.setItem('atlas-sw-test', '1'); localStorage.setItem('atlas-remind-off', '{"site":1}'); localStorage.setItem('atlas-edit-token', 'test-token'); } catch (e) {} });
+  if (local) { var ed = require('./editor-now.js')(require('path').join(__dirname, '..')); await ctx.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); }); }
   await ctx.route('https://api.github.com/**', async function (route) { var r = route.request(), u = new URL(r.url());
     if (r.method() !== 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"content":{"sha":"t"}}' });   // writes never sent
     if (/^\/repos\/[^/]+\/[^/]+$/.test(u.pathname)) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"permissions":{"push":true}}' });
