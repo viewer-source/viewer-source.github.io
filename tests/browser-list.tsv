@@ -12,8 +12,10 @@ ahead-kept.js	8	-	{data} --data={data}
 ahead-worker.js	9	-	
 ann-name.js	10	-	
 annotate-find.js	6	-	{base}
+find-online.js	6	-	{base}
 annotate-process.js	7	-	
 annotate.js	6	-	{base}
+annotation-save.js	manual	-	needs gh with read access to the data repository; about 3 minutes
 antenna-binding.js	1	-	--data={data}
 antenna-circle.js	2	-	--data={data}
 antenna-landing.js	3	-	--data={data}
@@ -118,8 +120,10 @@ edit-text-colours.js	5	-
 edit-view-rounds.js	6	-	--data={data}
 empty-site.js	10	-	
 error-catch.js	7	-	
+every-map-owner.js	manual	-	needs gh with read access to the data repository; about an hour for every map of both tabs
 examples.js	8	-	
 fanout.js	9	-	
+find-pick.js	3	-	
 first-layout-look.js	manual	-	needs <files ...>
 first-visit.js	10	2	
 folder-allow.js	9	-	
@@ -154,6 +158,7 @@ hostile-files.js	5	-	{data}
 hover.js	6	-	
 icon-grid.js	8	-	
 icon-props-live.js	7	3	
+icon-rows-wrap.js	10	-	{base}
 identifiers.js	8	-	
 ids-versions.js	9	-	
 insets-kept.js	10	-	
@@ -290,6 +295,7 @@ private-view-after-edit.js	5	-	--data={data}
 process-names.js	6	-	
 process-square.js	7	-	
 props-range.js	8	-	
+public-version-save.js	manual	-	needs gh with read access to the data repository; about 5 minutes
 publish.js	9	-	
 quick-leave.js	10	-	
 rail-same-set.js	10	-	{base}

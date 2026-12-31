@@ -3100,7 +3100,7 @@ import Places from '../../places.js';
     // syncFolder and moveBack), the folder's says which file is which map. A map of the person's own in the folder (no
     // GitHub origin) has its entry too, { file, id, fileSha }, with no site: its ID lives here, so a cleared cache or
     // another browser reads it back (fromAdopt: by its file, else by fileSha after a rename in Finder; ownTake)
-    var FROM_DIR, FROM_FILE, fromLast, fromTimer, fromBusy, fromKnown, fromLost, fromHeld, fromAsked, ownLost, ownSha, recIds;
+    var FROM_DIR, FROM_FILE, fromLast, fromTimer, fromBusy, fromKnown, fromLost, fromHeld, fromAsked, ownLost, ownSha;
     function __run36() {   // run at start, in order (__start)
     FROM_DIR = '.viewer', FROM_FILE = 'from-github.json', fromLast = null, fromTimer = null, fromBusy = false, fromKnown = false;
     fromLost = [], fromHeld = {}, fromAsked = false;   // fromLost: entries matched to no file yet, kept in the record; fromHeld: files of a question left for later, sent as nothing

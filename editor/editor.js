@@ -1951,7 +1951,7 @@
         Object.keys(T).forEach(function(n) {
           var t = T[n];
           if (!t.source || t.source === "Annotate" || !t.date) return;
-          var rel = /^\d{4}_\d\d$/.test(t.release || "") ? t.release + " of " + t.date : "of " + t.date, s = t.source + " " + rel;
+          var uni = /^\d{4}_\d\d$/.test(t.release || ""), s = t.source + (uni ? (/UniProt/.test(t.source) ? " " : ", released with UniProt ") + t.release + " of " + t.date : " of " + t.date);
           if (seen2.indexOf(s) >= 0) return;
           seen2.push(s);
           var old = today2 && (Date.parse(today2) - Date.parse(t.date)) / 864e5 > 365;
@@ -3009,7 +3009,49 @@
         });
         return rows;
       }
-      function find(item, text, ix2, ctx2) {
+      function readings(kind, text) {
+        var t = M.shown(text), r = t.replace(/(\w)- (\w)/g, "$1$2");
+        r = r.replace(/\b(\d,\d)P2?\b/g, "$1-bisphosphate").replace(/\b(\d)P\b/g, "$1-phosphate").replace(/-P(?=$|\s)/g, " phosphate");
+        if (kind === "molecule") r = r.replace(/([A-Za-z])-(\d[\d,]*-(?:bis)?phosphate)/g, "$1 $2");
+        if (kind === "protein" || kind === "gene") {
+          var m = /^([A-Za-z][A-Za-z0-9]*[A-Za-z])(\d+)\/(\d+)$/.exec(r) || /^([A-Za-z][A-Za-z0-9]*\d)([A-Z])\/([A-Z])$/.exec(r);
+          if (m) return { pair: [m[1] + m[2], m[1] + m[3]] };
+        }
+        return r !== t ? { one: r } : null;
+      }
+      function rowOf(kind, w, ix2, note4) {
+        var all = (w.is || []).concat(w.encodedBy || []), h, c;
+        all.forEach(function(k) {
+          var m = /^hgnc:(\d+)$/.exec(k);
+          if (m && !h) h = ix2.hgnc && ix2.hgnc.id[m[1]];
+          m = /^chebi:(?:CHEBI:)?(\d+)$/i.exec(k);
+          if (m && !c) c = m[1];
+        });
+        if ((kind === "protein" || kind === "gene") && h) return geneRow(kind, h, note4, RANK.exact);
+        if (kind === "molecule" && c) return chemRow(ix2, c, note4, RANK.exact);
+        return null;
+      }
+      function readOn(item, name2, ix2, ctx2) {
+        var R = readings(item.kind, name2);
+        if (!R) return null;
+        var names = R.one ? [R.one] : R.pair, said = "read as " + names.join(" and "), rows = [];
+        for (var i = 0; i < names.length; i++) {
+          var res = find(item, names[i], ix2, ctx2, true), got;
+          if (res.mode === "sure") got = [rowOf(item.kind, res.write, ix2, said)].filter(Boolean);
+          else if (res.mode === "none" || res.typed) got = [];
+          else got = res.rows.map(function(r) {
+            r.note = r.note + " \xB7 " + said;
+            return r;
+          });
+          if (R.pair && got.length !== 1) return null;
+          rows = rows.concat(got);
+        }
+        if (!rows.length) return null;
+        markCurrent(item.kind, rows, item.keys, ix2);
+        var fam = !!R.pair || (item.kind === "protein" || item.kind === "gene") && rows.length > 1;
+        return { mode: fam ? "family" : "list", head: (R.pair ? "Family \xB7 " : head(rows.length) + " \xB7 ") + said, rows: clean(rows.slice(0, MAX2)), family: fam, read: names };
+      }
+      function find(item, text, ix2, ctx2, reading) {
         ix2 = ix2 || {};
         var kind = item.kind, name2 = M.shown(text != null && M.shown(text) ? text : item.label), held3 = M.holds(kind, item.keys);
         var none2 = { mode: "none", head: "No match", rows: [] };
@@ -3053,6 +3095,8 @@
           markCurrent(kind, rows, item.keys, ix2);
           return { mode: "list", head: head(rows.length), rows: clean(rows) };
         }
+        var rd = !reading && name2 && readOn(item, name2, ix2, ctx2);
+        if (rd) return rd;
         var st = name2 ? starting(kind, name2, ix2) : [];
         if (!st.length) return none2;
         markCurrent(kind, st, item.keys, ix2);
@@ -3069,7 +3113,7 @@
           return false;
         });
       }
-      module.exports = { find, replaced, starting, mapWord, MAX: MAX2 };
+      module.exports = { find, replaced, starting, readings, geneRow, chemRow, mapWord, MAX: MAX2 };
     }
   });
 
@@ -3294,6 +3338,174 @@
         return out;
       }
       module.exports = { fits, sides, plan: plan2, keyed: keyed2, find, held: held3, EXTRA: EXTRA2, LINK };
+    }
+  });
+
+  // renderers/annotation/online.js
+  var require_online = __commonJS({
+    "renderers/annotation/online.js"(exports, module) {
+      "use strict";
+      var M = require_match();
+      var L22 = require_layer2();
+      var FD2 = require_find();
+      var ROWS2 = 5;
+      var GREEK = {
+        "\u03B1": "alpha",
+        "\u03B2": "beta",
+        "\u03B3": "gamma",
+        "\u03B4": "delta",
+        "\u03B5": "epsilon",
+        "\u03B6": "zeta",
+        "\u03B7": "eta",
+        "\u03B8": "theta",
+        "\u03B9": "iota",
+        "\u03BA": "kappa",
+        "\u03BB": "lambda",
+        "\u03BC": "mu",
+        "\u03BD": "nu",
+        "\u03BE": "xi",
+        "\u03C0": "pi",
+        "\u03C1": "rho",
+        "\u03C3": "sigma",
+        "\u03C4": "tau",
+        "\u03C6": "phi",
+        "\u03C7": "chi",
+        "\u03C8": "psi",
+        "\u03C9": "omega"
+      };
+      function greek(t) {
+        return t.replace(/([A-Za-z0-9])?([α-ω])/g, function(m, a, g) {
+          return (a ? a + " " : "") + (GREEK[g] || g);
+        });
+      }
+      function db2(kind) {
+        return kind === "protein" || kind === "gene" ? "UniProt" : kind === "molecule" ? "ChEBI" : null;
+      }
+      function uniprotUrl(name2) {
+        var q = '(protein_name:"' + name2.replace(/"/g, "") + '" OR gene:"' + name2.replace(/"/g, "") + '") AND organism_id:9606 AND reviewed:true';
+        return "https://rest.uniprot.org/uniprotkb/search?query=" + encodeURIComponent(q) + "&fields=accession,gene_primary,protein_name,gene_synonym&format=tsv&size=25";
+      }
+      function chebiUrl(name2) {
+        return "https://www.ebi.ac.uk/chebi/backend/api/public/es_search/?term=" + encodeURIComponent(name2) + "&size=10";
+      }
+      function queries(kind, text) {
+        var d = db2(kind), name2 = M.shown(text);
+        if (!d || !name2) return null;
+        var R = FD2.readings(kind, name2);
+        if (d === "UniProt") {
+          var names = (R && R.pair ? R.pair : [name2]).map(greek);
+          return { db: d, sent: names, urls: names.map(uniprotUrl), first: false };
+        }
+        var tries = [R && R.one, name2].filter(function(x, i, a) {
+          return x && a.indexOf(x) === i;
+        });
+        return { db: d, sent: tries, urls: tries.map(chebiUrl), first: true };
+      }
+      var HOW = { "exact gene": 0, "exact name": 1, synonym: 2, partial: 3 };
+      function proteins(kind, answers, ix2) {
+        var H2 = ix2.hgnc, rows = [], seen2 = {};
+        answers.forEach(function(a) {
+          var sent = a.sent.toLowerCase();
+          String(a.text || "").split("\n").slice(1).forEach(function(line3, j) {
+            var c = line3.split("	");
+            if (!c[1]) return;
+            var r = H2 && M.look(H2.symbol, c[1]).filter(function(x) {
+              return x.symbol === c[1];
+            })[0];
+            if (!r || seen2[r.id] || kind === "protein" && !r.uniprot.length) return;
+            var names = String(c[2] || "").replace(/\)/g, "").split(" (").map(function(s) {
+              return s.trim().toLowerCase();
+            });
+            var syn = String(c[3] || "").toLowerCase().split(" ");
+            var how = c[1].toLowerCase() === sent ? "exact gene" : names[0] === sent ? "exact name" : names.indexOf(sent) >= 0 || syn.indexOf(sent) >= 0 ? "synonym" : "partial";
+            var row = FD2.geneRow(kind, r, String(c[2] || "").replace(/ \(.*$/, "") + " \xB7 " + how, HOW[how] * 1e3 + j);
+            seen2[r.id] = 1;
+            rows.push(row);
+          });
+        });
+        rows.sort(function(a, b) {
+          return a.rank - b.rank;
+        });
+        return rows;
+      }
+      var NTH = ["1st", "2nd", "3rd", "4th", "5th"];
+      function chemicals(answer3, ix2) {
+        var j = {}, rows = [], seen2 = {};
+        try {
+          j = JSON.parse(answer3.text || "{}");
+        } catch (e) {
+          j = {};
+        }
+        (j.results || []).forEach(function(x) {
+          var s = x && x._source || {}, n = String(s.chebi_accession || "").replace(/^CHEBI:/, "");
+          if (!/^\d+$/.test(n) || rows.length >= ROWS2) return;
+          var g = L22.groupKey(n, ix2);
+          if (seen2[g]) return;
+          seen2[g] = 1;
+          var G2 = L22.groupOf(n, ix2), to = G2 && G2.neutral && String(G2.neutral) !== n ? String(G2.neutral) : n;
+          var row = FD2.chemRow(ix2, to, "", rows.length);
+          if (to === n && !(ix2.chebi && ix2.chebi.id[n])) row.name = String(s.ascii_name || s.name || row.name).replace(/<[^>]+>/g, "");
+          row.note = NTH[rows.length] + (to !== n ? ", its neutral entry" : "");
+          rows.push(row);
+        });
+        return rows;
+      }
+      function chebiRelease(answer3) {
+        var m = /"_index"\s*:\s*"[^"]*?(\d{2})(\d{2})(\d{4})"/.exec(String(answer3.text || ""));
+        return m ? m[3] + "-" + m[2] + "-" + m[1] : "";
+      }
+      function strip(rows, keys, ix2) {
+        var K = (keys || []).map(function(k) {
+          return String(k).toLowerCase();
+        });
+        var chem = K.filter(function(k) {
+          return /^chebi:/.test(k);
+        }).map(function(k) {
+          return String(L22.groupKey(k.replace(/^chebi:(chebi:)?/, ""), ix2));
+        });
+        rows.forEach(function(r) {
+          if (r.chem != null) r.current = chem.indexOf(String(r.chem)) >= 0;
+          else r.current = [].concat(r.write.is, r.write.encodedBy, r.version || []).some(function(k) {
+            return /^(uniprot|hgnc):/i.test(k) && K.indexOf(k.toLowerCase()) >= 0;
+          });
+          delete r.rank;
+          delete r.gene;
+          delete r.chem;
+        });
+        return rows;
+      }
+      function parse2(kind, answers, ix2, keys) {
+        ix2 = ix2 || {};
+        var d = db2(kind), list3 = answers || [], ok = list3.filter(function(a2) {
+          return a2.status === 200 || a2.status === 404;
+        });
+        if (!d) return null;
+        if (!ok.length) return { mode: "off", head: "", rows: [], online: { db: d, release: "", sent: [] } };
+        var rows, release2, sent = ok.map(function(a2) {
+          return a2.sent;
+        });
+        if (d === "UniProt") {
+          rows = proteins(kind, ok.filter(function(a2) {
+            return a2.status === 200;
+          }), ix2).slice(0, ROWS2);
+          release2 = (ok[0].release || "").trim();
+        } else {
+          var a = ok.filter(function(x) {
+            return x.status === 200 && chemicals(x, ix2).length;
+          })[0] || ok[ok.length - 1];
+          rows = a.status === 200 ? chemicals(a, ix2) : [];
+          release2 = chebiRelease(a);
+          sent = [a.sent];
+        }
+        var on2 = { db: d, release: release2, sent }, tag = d + (release2 ? " " + release2 : "") + " \xB7 online";
+        if (!rows.length) return { mode: "none", head: tag, rows: [], online: on2, said: "Nothing found in " + d + ". Edit the name in the box and press again." };
+        if (d === "UniProt") return { mode: "family", head: tag + " \xB7 tick the ones meant", rows: strip(rows, keys, ix2), family: true, online: on2 };
+        return { mode: "list", head: tag + ' \xB7 searched "' + sent[0] + '" \xB7 ranked guess, tick the one meant', rows: strip(rows, keys, ix2), online: on2 };
+      }
+      function noteOf2(keys, online, day) {
+        return keys.join(" ") + " (" + online.db + (online.release ? " " + online.release : "") + ", searched online " + day + ")";
+      }
+      module.exports = { queries, parse: parse2, noteOf: noteOf2, db: db2, greek, ROWS: ROWS2 };
     }
   });
 
@@ -6258,6 +6470,7 @@
       });
       if (w.note) t2 = sbJs.noteLine(t2, w.id, "Annotated automatically:", w.note);
       else if (w.noteDrop) t2 = sbJs.noteLine(t2, w.id, "Annotated automatically:", null);
+      if (w.online) t2 = sbJs.noteLine(t2, w.id, "Searched online:", w.online);
     });
     if (t2 === shared.text) return false;
     var sel2 = shared.selN.map(function(k) {
@@ -8039,6 +8252,7 @@
   var import_layer2 = __toESM(require_layer2());
   var import_find = __toESM(require_find());
   var import_process = __toESM(require_process());
+  var import_online = __toESM(require_online());
   var ix;
   var learnedText;
   var loading;
@@ -8171,12 +8385,65 @@
         return r.version || r.write.is;
       })) };
       w.noteDrop = true;
+      if (got.online) w.online = import_online.default.noteOf(rows.length === 1 ? w.is.concat(w.encodedBy, w.property) : w.version, got.online, today());
     }
     var list3 = [Object.assign({ id, del }, w)];
     (others || []).forEach(function(o) {
       list3.push(Object.assign({ id: o, del: [] }, w));
     });
     return fmt2.ids.writeAll(list3);
+  }
+  function ask1(url, sent) {
+    var c = typeof AbortController !== "undefined" ? new AbortController() : null, t = c ? setTimeout(function() {
+      c.abort();
+    }, 15e3) : null;
+    return fetch(url, c ? { signal: c.signal } : void 0).then(function(r) {
+      return r.text().then(function(x) {
+        return { sent, status: r.status, text: x, release: r.headers.get("x-uniprot-release") || "" };
+      });
+    }).then(function(a) {
+      clearTimeout(t);
+      return a;
+    }, function() {
+      clearTimeout(t);
+      return { sent, status: 0, text: "", release: "" };
+    });
+  }
+  function findOnline(kind, text, keys) {
+    var Q = import_online.default.queries(kind, text);
+    if (!Q) return Promise.resolve(null);
+    var off2 = function(no2) {
+      return { mode: "off", offline: !!no2, head: "", rows: [], online: { db: Q.db, release: "", sent: [] } };
+    };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return Promise.resolve(off2(true));
+    var got = Q.first ? Q.urls.reduce(function(p, u, i) {
+      return p.then(function(list3) {
+        var last = list3[list3.length - 1];
+        if (last && last.status === 200 && /"chebi_accession"/.test(last.text)) return list3;
+        return ask1(u, Q.sent[i]).then(function(a) {
+          return list3.concat([a]);
+        });
+      });
+    }, Promise.resolve([])) : Promise.all(Q.urls.map(function(u, i) {
+      return ask1(u, Q.sent[i]);
+    }));
+    return got.then(function(answers) {
+      if (!answers.some(function(a) {
+        return a.status;
+      })) return off2(typeof navigator !== "undefined" && navigator.onLine === false);
+      return tables().then(
+        function(I) {
+          return import_online.default.parse(kind, answers, I, keys || []) || off2(false);
+        },
+        function() {
+          var o = off2(false);
+          o.tables = true;
+          return o;
+        }
+      );
+    }).then(null, function() {
+      return off2(false);
+    });
   }
   function findProc(fmt2, pid, have, warn2) {
     if (!fmt2 || !fmt2.ids || !fmt2.ids.procs) return Promise.resolve(null);
@@ -8201,7 +8468,7 @@
       return import_tables.default.datesLine(head, today());
     }, function() {
       datesText = void 0;
-      return "The name tables were not reached.";
+      return "";
     });
     return datesText;
   }
@@ -8209,6 +8476,9 @@
     return fmt2 && fmt2.ids && fmt2.ids.items ? ["Annotate", function() {
       annotate(fmt2, ids, warn2);
     }] : null;
+  }
+  function onlineDb(kind) {
+    return import_online.default.db(kind);
   }
 
   // editor/src/cdcreate.js
@@ -10948,6 +11218,7 @@
         if (w.property.length) t = cdMk.setQual(t, w.id, "bqbiol:hasProperty", w.property);
         if (w.note) t = cdMk.noteLine(t, w.id, "Annotated automatically:", w.note);
         else if (w.noteDrop) t = cdMk.noteLineDrop(t, w.id, "Annotated automatically:");
+        if (w.online) t = cdMk.noteLine(t, w.id, "Searched online:", w.online);
       });
       return t;
     }, shared.selN.map(function(k) {
@@ -19383,7 +19654,6 @@
   var fromAsked;
   var ownLost;
   var ownSha;
-  var recIds;
   function __run362() {
     FROM_DIR = ".viewer", FROM_FILE = "from-github.json", fromLast = null, fromTimer = null, fromBusy = false, fromKnown = false;
     fromLost = [], fromHeld = {}, fromAsked = false;
@@ -27962,10 +28232,10 @@
       if (e.key === "Escape") {
         e.stopPropagation();
         pxListClose();
-      } else if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("m2-ed-pfr")) {
-        e.preventDefault();
-        pxClick(e);
       }
+    });
+    px.querySelector(".m2-ed-pxfl").addEventListener("change", function() {
+      pickSync(px.querySelector(".m2-ed-pxfl"));
     });
     var pin = prefs.querySelector(".m2-ed-pin");
     var enterAt = 0, pressAt = 0;
@@ -28014,7 +28284,7 @@
     prefs.querySelector(".m2-ed-padd").addEventListener("focusout", function() {
       setTimeout(function() {
         var row = prefs.querySelector(".m2-ed-padd");
-        if (!row.contains(document.activeElement) && !pin.value.trim()) refsClose();
+        if (!row.contains(document.activeElement) && !pin.value.trim() && !findOn()) refsClose();
       }, 0);
     });
     pdb.addEventListener("focus", function() {
@@ -28031,10 +28301,10 @@
       if (e.key === "Escape") {
         e.stopPropagation();
         findClose();
-      } else if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("m2-ed-pfr") && !e.target.querySelector("input")) {
-        e.preventDefault();
-        findClick(e);
       }
+    });
+    prefs.querySelector(".m2-ed-pfl").addEventListener("change", function() {
+      pickSync(prefs.querySelector(".m2-ed-pfl"));
     });
     prefs.addEventListener("click", function(e) {
       if (e.target.closest && e.target.closest(".m2-ed-pplus")) {
@@ -28072,6 +28342,35 @@
   }
   var findState;
   var findSeq;
+  function pickRow(i, body, cur, on2) {
+    return '<label class="m2-ed-pfr' + (cur ? " m2-ed-pfcur" : "") + '" data-i="' + i + '"><input type="checkbox"' + (on2 ? " checked" : "") + ' data-i="' + i + '"><span class="m2-ed-pfb">' + body + "</span></label>";
+  }
+  function pickFoot(n) {
+    return '<div class="m2-ed-pffoot"><button type="button" class="m2-ui-text m2-ed-pfx">Close</button>' + (n ? '<button type="button" class="m2-ui-text m2-ed-pfgo">Add</button>' : "") + "</div>";
+  }
+  function pickSync(L) {
+    var b = L.querySelector(".m2-ed-pfgo");
+    if (b) b.disabled = !L.querySelector('input[type="checkbox"][data-i]:checked');
+  }
+  function pickedRows(L, rows) {
+    return Array.prototype.filter.call(L.querySelectorAll('input[type="checkbox"][data-i]'), function(c) {
+      return c.checked;
+    }).map(function(c) {
+      return rows[+c.dataset.i];
+    });
+  }
+  function pickJoin(rows) {
+    var u = function(k) {
+      var o = [];
+      rows.forEach(function(r) {
+        (r.write[k] || []).forEach(function(x) {
+          if (o.indexOf(x) < 0) o.push(x);
+        });
+      });
+      return o;
+    };
+    return { is: u("is"), encodedBy: u("encodedBy"), property: u("property") };
+  }
   function findOn() {
     return !!findState;
   }
@@ -28109,23 +28408,55 @@
         findSay(at2, F.res.head);
         return;
       }
-      findState = { at: at2, res: F.res, same: F.same || [] };
+      findState = { at: at2, res: F.res, same: F.same || [], kind: R.kind, name: text || F.item && F.item.label || "", label: F.item && F.item.label || "", keys: F.item && F.item.keys || [] };
+      findDraw();
+    });
+  }
+  function findOff(res) {
+    return !res.online && (res.mode === "none" || res.typed);
+  }
+  function findAgain(res) {
+    return findOff(res) || !!res.online && res.mode === "none";
+  }
+  function findOnlineRun() {
+    var S = findState, R = annNow(), b = prefs.querySelector(".m2-ed-pfong");
+    if (!S || !S.res || !findAgain(S.res) || !R || R.at !== S.at) return;
+    var seq = ++findSeq, name2 = prefs.querySelector(".m2-ed-pin").value.trim() || S.label;
+    if (!name2) return;
+    if (b) {
+      b.disabled = true;
+      b.textContent = "Searching online";
+    }
+    findOnline(S.kind, name2, S.keys).then(function(res) {
+      var R22 = annNow();
+      if (seq !== findSeq || !R22 || R22.at !== S.at || findState !== S) return;
+      if (!res || res.mode === "off") {
+        S.onSay = res && res.offline ? "Search online: no connection" : res && res.tables ? "Search online: name tables not reached" : "Search online: not reached";
+        findDraw();
+        return;
+      }
+      findState = { at: S.at, res, same: S.same, kind: S.kind, name: name2, label: S.label, keys: S.keys };
       findDraw();
     });
   }
   function findDraw() {
-    var S = findState, res = S.res, L = prefs.querySelector(".m2-ed-pfl"), fam = res.mode === "family", esc2 = escHtml, ea = escAttr;
+    var S = findState, res = S.res, L = prefs.querySelector(".m2-ed-pfl"), esc2 = escHtml, ea = escAttr;
     L.className = "m2-ed-pfl";
-    var h = '<div class="m2-ui-note m2-ed-pfh">' + esc2(res.head) + "</div>";
+    var off2 = findOff(res), db2 = findAgain(res) && onlineDb(S.kind);
+    var h = '<div class="m2-ui-note m2-ed-pfh">' + esc2(off2 ? res.typed ? res.head.replace(/^No match/, "Not in the site's tables") : "Not in the site's tables" : res.head) + "</div>";
+    if (off2 && !res.rows.length && S.name) h += '<div class="m2-ui-note m2-ed-pfw">Names starting with "' + esc2(S.name) + '": none</div>';
+    if (res.online && res.said) h += '<div class="m2-ui-note m2-ed-pfw">' + esc2(res.said) + "</div>";
     h += res.rows.map(function(r, i) {
       var link2 = '<a class="m2-ed-pfa" href="' + ea(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc2(r.db + " " + r.val) + "</a>";
       var body = '<span class="m2-ed-pfn">' + esc2(r.name) + "</span>" + link2 + '<span class="m2-ui-note m2-ed-pfw">' + esc2(r.note + (r.current ? " \xB7 current" : "")) + "</span>";
-      return fam ? '<label class="m2-ed-pfr' + (r.current ? " m2-ed-pfcur" : "") + '" data-i="' + i + '"><input type="checkbox"' + (r.current ? " checked" : "") + ' data-i="' + i + '"><span class="m2-ed-pfb">' + body + "</span></label>" : '<div class="m2-ed-pfr' + (r.current ? " m2-ed-pfcur" : "") + '" data-i="' + i + '" role="button" tabindex="0" title="Write ' + ea(r.name) + '"><span class="m2-ed-pfb">' + body + "</span></div>";
+      return pickRow(i, body, r.current, r.current || res.rows.length === 1);
     }).join("");
     var R = annNow(), lab = R ? findName(R.id) : "";
     if (S.same.length && res.rows.length) h += '<label class="m2-ed-pfalso"><input type="checkbox" checked class="m2-ed-pfboth"><span class="m2-ui-note">also the ' + S.same.length + " other " + esc2(lab) + "</span></label>";
-    h += '<div class="m2-ed-pffoot">' + (fam && res.rows.length ? '<button type="button" class="m2-ui-text m2-ed-pfgo">Write ticked</button>' : "") + '<button type="button" class="m2-ui-text m2-ed-pfx">Close</button></div>';
+    if (db2) h += '<div class="m2-ed-pfon"><button type="button" class="m2-ui-text m2-ed-pfong" title="Send this name to ' + ea(db2) + '">' + esc2(S.onSay || "Search online") + '</button><span class="m2-ui-note">' + esc2(db2) + "</span></div>";
+    h += pickFoot(res.rows.length);
     L.innerHTML = h;
+    pickSync(L);
     prefs.querySelector(".m2-ed-pfrow").hidden = false;
   }
   function findName(id) {
@@ -28142,30 +28473,29 @@
       findClose();
       return;
     }
+    if (t.closest(".m2-ed-pfong")) {
+      findOnlineRun();
+      return;
+    }
     var R = annNow(), pf = propFmt();
     if (!R || R.at !== S.at || !pf || !pf.ids) {
       findClose();
       return;
     }
     var both = prefs.querySelector(".m2-ed-pfboth"), others = both && both.checked ? S.same : [], rows;
-    if (t.closest(".m2-ed-pfgo")) {
-      rows = Array.prototype.filter.call(prefs.querySelectorAll('.m2-ed-pfl input[type="checkbox"][data-i]'), function(c) {
-        return c.checked;
-      }).map(function(c) {
-        return S.res.rows[+c.dataset.i];
-      });
-      if (!rows.length) return;
-    } else {
-      var row = t.closest(".m2-ed-pfr");
-      if (!row || S.res.mode === "family") return;
-      var r = S.res.rows[+row.dataset.i];
-      if (r.current && !others.length) {
-        findClose();
-        return;
-      }
-      rows = [r];
+    if (!t.closest(".m2-ed-pfgo")) return;
+    rows = pickedRows(prefs.querySelector(".m2-ed-pfl"), S.res.rows);
+    if (!rows.length) return;
+    if (rows.every(function(r) {
+      return r.current;
+    }) && rows.length === S.res.rows.filter(function(r) {
+      return r.current;
+    }).length && !others.length) {
+      findClose();
+      return;
     }
-    var done = findWrite(pf, R.id, R.kind, R.items, { rows }, others);
+    if (rows.length > 1 && S.res.mode !== "family") rows = [{ write: pickJoin(rows) }];
+    var done = findWrite(pf, R.id, R.kind, R.items, { rows, online: S.res.online || null }, others);
     findClose();
     prefs.querySelector(".m2-ed-pin").value = "";
     if (done) {
@@ -28269,8 +28599,9 @@
       L.className = "m2-ed-pfl m2-ed-pxfl";
       L.innerHTML = '<div class="m2-ui-note m2-ed-pfh">' + escHtml(F.head) + "</div>" + F.rows.map(function(r, i) {
         var link2 = '<a class="m2-ed-pfa" href="' + escAttr(r.url) + '" target="_blank" rel="noopener noreferrer">Rhea ' + escHtml(r.id) + "</a>";
-        return '<div class="m2-ed-pfr' + (r.current ? " m2-ed-pfcur" : "") + '" data-i="' + i + '" role="button" tabindex="0" title="Write Rhea ' + escAttr(r.id) + '"><span class="m2-ed-pfb"><span class="m2-ed-pfn">' + escHtml(r.eq) + "</span>" + link2 + '<span class="m2-ui-note m2-ed-pfw">' + escHtml(r.note + (r.current ? " \xB7 current" : "")) + "</span></span></div>";
-      }).join("") + '<div class="m2-ed-pffoot"><button type="button" class="m2-ui-text m2-ed-pfx">Close</button></div>';
+        return pickRow(i, '<span class="m2-ed-pfn">' + escHtml(r.eq) + "</span>" + link2 + '<span class="m2-ui-note m2-ed-pfw">' + escHtml(r.note + (r.current ? " \xB7 current" : "")) + "</span>", r.current, r.current || F.rows.length === 1);
+      }).join("") + pickFoot(F.rows.length);
+      pickSync(L);
       px.querySelector(".m2-ed-pxfrow").hidden = false;
     });
   }
@@ -28292,17 +28623,25 @@
       pxListClose();
       return;
     }
-    var r = t.closest(".m2-ed-pfr");
-    if (!r || !pxList || pxList.at !== R.id) return;
-    var w = pxList.res.rows[+r.dataset.i];
+    if (!t.closest(".m2-ed-pfgo") || !pxList || pxList.at !== R.id) return;
+    var ws = pickedRows(px.querySelector(".m2-ed-pxfl"), pxList.res.rows);
+    if (!ws.length) return;
     pxListClose();
-    if (w.current) return;
+    var put2 = ws.map(function(w) {
+      return "rhea:" + w.id;
+    });
     var del = R.items.filter(function(y) {
-      return y.own && /^rhea:/i.test(y.key);
+      return y.own && /^rhea:/i.test(y.key) && put2.indexOf("rhea:" + +y.key.split(":")[1]) < 0;
     }).map(function(y) {
       return y.key;
     });
-    if (pf.rxIds.set(R.id, ["rhea:" + w.id], del)) px.querySelector(".m2-ed-pxin").value = "";
+    put2 = put2.filter(function(k) {
+      return !R.items.some(function(y) {
+        return y.key.toLowerCase() === k;
+      });
+    });
+    if (!put2.length && !del.length) return;
+    if (pf.rxIds.set(R.id, put2, del)) px.querySelector(".m2-ed-pxin").value = "";
   }
   function refsClose() {
     var row = prefs.querySelector(".m2-ed-padd");
@@ -28486,8 +28825,9 @@
       prefs.querySelector(".m2-ed-pfind").hidden = !R.kind;
       var fi = prefs.querySelector(".m2-ed-pfinfo");
       fi.hidden = !R.kind;
-      if (R.kind && !fi.dataset.info) tablesDates().then(function(t) {
-        fi.dataset.info = t;
+      if (R.kind && !fi.dataset.read) tablesDates().then(function(t) {
+        fi.dataset.info = t || "The name tables were not reached.";
+        if (t) fi.dataset.read = "1";
       });
       var pdb = prefs.querySelector(".m2-ed-pdb");
       pdb.innerHTML = R.dbs.map(function(d) {
@@ -31288,6 +31628,12 @@
     keepOut(target, body);
     if (big) {
       warn("Not saved to GitHub: " + mapName2(target.id, target.id) + " is " + tooLargeErr(big).message + ". Kept in this browser. Download it to keep a copy.");
+      return Promise.resolve();
+    }
+    var pv = V.byId[target.id];
+    if (!target.sha && pv && pv.publicAt && !pv.priv && !pv.mine) {
+      if (!target.refused) warn("Not saved to GitHub: " + mapName2(target.id, target.id) + " is the website's version of a map, not its working file. Your change is kept in this browser.");
+      target.refused = true;
       return Promise.resolve();
     }
     sending[target.id] = body;
@@ -34267,9 +34613,19 @@
   function editShown() {
     return editMap(V.current);
   }
+  var workWait;
   function editMap(m, sure) {
     var url = graphmlOf(m);
     if (!url) return;
+    var wk = token() && repo() && V.workFor ? V.workFor(m) : m;
+    workWait = wk !== m && wk !== "switch";
+    if (wk !== m) {
+      if (workWait) {
+        buttons();
+        between(false);
+      }
+      return;
+    }
     clearTimeout(preTimer);
     if (!V.draftsDone()) {
       V.draftsIn.then(function() {
@@ -34388,14 +34744,14 @@
         }
       }, notLoaded);
     }
-    var k = keyOf3(m.id), had = null, gp = outboxLoad().then(function() {
-      had = outboxGet(k);
+    var obK = keyOf3(m.id), had = null, gp = outboxLoad().then(function() {
+      had = outboxGet(obK);
       return had ? sendWaiting() : null;
     }).then(function() {
-      return had && !outboxGet(k) ? ghRead(path) : p.gh;
+      return had && !outboxGet(obK) ? ghRead(path) : p.gh;
     });
     gp.then(function(g) {
-      var u = unsaved[m.id], o = outboxGet(k);
+      var u = unsaved[m.id], o = outboxGet(obK);
       if (!u && o) u = { text: o.text, site: { sha: o.sha, saved: o.saved }, also: o.also };
       var usha = u ? u.site.sha || null : void 0, j = null;
       delete unsaved[m.id];
@@ -34408,7 +34764,7 @@
       }
       if (u && g && g.text === u.text) {
         u = null;
-        outboxDone(k, o ? o.text : null).then(waitShow);
+        outboxDone(obK, o ? o.text : null).then(waitShow);
       }
       if (u) return go(u.text, g ? { path, sha: g.sha, saved: g.text } : { path, sha: null }).then(function() {
         if (tk !== opening2) return;
@@ -34429,7 +34785,7 @@
       }, notLoaded);
     }, function(e) {
       if (tk !== opening2) return;
-      var o = outboxGet(k);
+      var o = outboxGet(obK);
       if (o && !(e === 401 || e === 403)) return go(o.text, { path, sha: o.sha, saved: o.saved }).then(function() {
         if (tk === opening2) {
           shared.dirty = true;
@@ -37953,6 +38309,9 @@
     __run472();
     __run482();
   }
+  function workWaiting() {
+    return workWait;
+  }
 
   // editor/src/circles.js
   var THETA;
@@ -38502,7 +38861,7 @@
       return i != null;
     });
     var list22 = [], ids = lines(ms, C, c);
-    var sh = sharedIn(c);
+    sh = sharedIn(c);
     ms.forEach(function(i, j) {
       if (isProc(i) && !sh[nodes2[i].id]) list22 = list22.concat(procEnds(i, A[j], C, ids));
     });
@@ -42232,7 +42591,9 @@
       aheadSoon();
     }, pictured: function(failed) {
       if (picWait) shown(!!failed);
-    }, judge: buttons };
+    }, judge: buttons, again: function() {
+      if (!on && workWaiting()) setTimeout(shown, 0);
+    } };
   };
 })();
 //# sourceMappingURL=editor.js.map

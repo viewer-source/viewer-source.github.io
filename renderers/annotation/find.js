@@ -265,7 +265,50 @@ function order(rows) { return rows.map(function (r, j) { return [r, j]; }).sort(
 function head(n) { return n === 1 ? '1 match' : n + ' matches'; }
 function clean(rows) { rows.forEach(function (r) { delete r.rank; delete r.gene; delete r.chem; delete r.go; delete r.cpx; delete r.extra; }); return rows; }
 
-function find(item, text, ix, ctx) {
+// ---- the readings: when the tables give no candidate, the name read again (book viewer/annotating-processes-8) ----
+// a hyphen left by a line break joined ("phospho- creatine"); phosphate shorthand ("6P" as 6-phosphate, "1,6P" and
+// "1,6P2" as 1,6-bisphosphate, "-P" as phosphate; for a chemical a hyphen before the locant as a space); a pair
+// "ERK1/2" or "INPP4A/B" as its two names (proteins and genes, never after a hyphen: COX-1/2 went wrong). Returns
+// { one: text } or { pair: [a, b] } or null. Greek letters need none here (match.js variants spell them)
+function readings(kind, text) {
+  var t = M.shown(text), r = t.replace(/(\w)- (\w)/g, '$1$2');
+  r = r.replace(/\b(\d,\d)P2?\b/g, '$1-bisphosphate').replace(/\b(\d)P\b/g, '$1-phosphate').replace(/-P(?=$|\s)/g, ' phosphate');
+  if (kind === 'molecule') r = r.replace(/([A-Za-z])-(\d[\d,]*-(?:bis)?phosphate)/g, '$1 $2');
+  if (kind === 'protein' || kind === 'gene') {
+    var m = /^([A-Za-z][A-Za-z0-9]*[A-Za-z])(\d+)\/(\d+)$/.exec(r) || /^([A-Za-z][A-Za-z0-9]*\d)([A-Z])\/([A-Z])$/.exec(r);
+    if (m) return { pair: [m[1] + m[2], m[1] + m[3]] };
+  }
+  return r !== t ? { one: r } : null;
+}
+// a sure answer as one row (a reading's answer is offered, never written by itself)
+function rowOf(kind, w, ix, note) {
+  var all = (w.is || []).concat(w.encodedBy || []), h, c;
+  all.forEach(function (k) { var m = /^hgnc:(\d+)$/.exec(k); if (m && !h) h = ix.hgnc && ix.hgnc.id[m[1]]; m = /^chebi:(?:CHEBI:)?(\d+)$/i.exec(k); if (m && !c) c = m[1]; });
+  if ((kind === 'protein' || kind === 'gene') && h) return geneRow(kind, h, note, RANK.exact);
+  if (kind === 'molecule' && c) return chemRow(ix, c, note, RANK.exact);
+  return null;
+}
+// Find on the reading's names; the rows marked "read as", a pair's two answers a family to tick (one row each, only
+// where its name gives one answer)
+function readOn(item, name, ix, ctx) {
+  var R = readings(item.kind, name);
+  if (!R) return null;
+  var names = R.one ? [R.one] : R.pair, said = 'read as ' + names.join(' and '), rows = [];
+  for (var i = 0; i < names.length; i++) {
+    var res = find(item, names[i], ix, ctx, true), got;
+    if (res.mode === 'sure') got = [rowOf(item.kind, res.write, ix, said)].filter(Boolean);
+    else if (res.mode === 'none' || res.typed) got = [];
+    else got = res.rows.map(function (r) { r.note = r.note + ' · ' + said; return r; });
+    if (R.pair && got.length !== 1) return null;   // a pair: each name one answer, or nothing
+    rows = rows.concat(got);
+  }
+  if (!rows.length) return null;
+  markCurrent(item.kind, rows, item.keys, ix);
+  var fam = !!R.pair || (item.kind === 'protein' || item.kind === 'gene') && rows.length > 1;
+  return { mode: fam ? 'family' : 'list', head: (R.pair ? 'Family · ' : head(rows.length) + ' · ') + said, rows: clean(rows.slice(0, MAX)), family: fam, read: names };
+}
+
+function find(item, text, ix, ctx, reading) {
   ix = ix || {};
   var kind = item.kind, name = M.shown(text != null && M.shown(text) ? text : item.label), held = M.holds(kind, item.keys);
   var none = { mode: 'none', head: 'No match', rows: [] };
@@ -297,7 +340,9 @@ function find(item, text, ix, ctx) {
   else if (kind === 'compartment' || kind === 'phenotype') rows = goCands(kind, name, ix);
   else if (kind === 'complex') rows = cpxCands(item, ix, C);
   if (rows.length) { rows = order(rows).slice(0, MAX); markCurrent(kind, rows, item.keys, ix); return { mode: 'list', head: head(rows.length), rows: clean(rows) }; }
-  // nothing by the name: its start, in the kind's tables; a family's members ticked
+  // nothing by the name: its readings (readOn), then its start, in the kind's tables; a family's members ticked
+  var rd = !reading && name && readOn(item, name, ix, ctx);
+  if (rd) return rd;
   var st = name ? starting(kind, name, ix) : [];
   if (!st.length) return none;
   markCurrent(kind, st, item.keys, ix);
@@ -318,4 +363,4 @@ function replaced(kind, links) {
   });
 }
 
-module.exports = { find: find, replaced: replaced, starting: starting, mapWord: mapWord, MAX: MAX };
+module.exports = { find: find, replaced: replaced, starting: starting, readings: readings, geneRow: geneRow, chemRow: chemRow, mapWord: mapWord, MAX: MAX };

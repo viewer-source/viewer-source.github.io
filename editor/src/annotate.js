@@ -18,6 +18,7 @@ import TB from '../../renderers/annotation/tables.js';
 import L2 from '../../renderers/annotation/layer2.js';
 import FD from '../../renderers/annotation/find.js';
 import PR from '../../renderers/annotation/process.js';
+import ON from '../../renderers/annotation/online.js';
 
 var ix, learnedText, loading;   // the index once built (the learned table kept as text, joined by each map's pairs); the read under way
 function base() { return String((V && V.renderers) || '/renderers/').replace(/renderers\/?$/, 'annotation/'); }
@@ -113,10 +114,39 @@ function findWrite(fmt, id, kind, links, got, others) {
     if (rows.length === 1) w = { is: rows[0].write.is, encodedBy: rows[0].write.encodedBy, property: rows[0].write.property };
     else w = { is: [], encodedBy: [], property: [], version: [].concat.apply([], rows.map(function (r) { return r.version || r.write.is; })) };
     w.noteDrop = true;
+    if (got.online) w.online = ON.noteOf(rows.length === 1 ? w.is.concat(w.encodedBy, w.property) : w.version, got.online, today());   // Search online's pick: its own line, the database, its release and the day
   }
   var list = [Object.assign({ id: id, del: del }, w)];
   (others || []).forEach(function (o) { list.push(Object.assign({ id: o, del: [] }, w)); });
   return fmt.ids.writeAll(list);
+}
+// Find's Search online (renderers/annotation/online.js): the name alone sent to the kind's database (UniProt, ChEBI),
+// from the page, each request at most 15 s; the answers read against the tables here. Resolves to parse's result, mode
+// 'off' when nothing was reached (offline: the browser says it has no connection; tables: the service answered but the
+// name tables were not reached), or null for a kind with no service
+function ask1(url, sent) {
+  var c = typeof AbortController !== 'undefined' ? new AbortController() : null, t = c ? setTimeout(function () { c.abort(); }, 15000) : null;
+  return fetch(url, c ? { signal: c.signal } : undefined).then(function (r) {
+    return r.text().then(function (x) { return { sent: sent, status: r.status, text: x, release: r.headers.get('x-uniprot-release') || '' }; });
+  }).then(function (a) { clearTimeout(t); return a; }, function () { clearTimeout(t); return { sent: sent, status: 0, text: '', release: '' }; });
+}
+function findOnline(kind, text, keys) {   // keys: the element's own, its answers held marked current
+  var Q = ON.queries(kind, text);
+  if (!Q) return Promise.resolve(null);
+  var off = function (no) { return { mode: 'off', offline: !!no, head: '', rows: [], online: { db: Q.db, release: '', sent: [] } }; };
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve(off(true));
+  var got = Q.first ? Q.urls.reduce(function (p, u, i) {   // ChEBI: the read name, then the name as written if that gave nothing
+    return p.then(function (list) {
+      var last = list[list.length - 1];
+      if (last && last.status === 200 && /"chebi_accession"/.test(last.text)) return list;
+      return ask1(u, Q.sent[i]).then(function (a) { return list.concat([a]); });
+    });
+  }, Promise.resolve([])) : Promise.all(Q.urls.map(function (u, i) { return ask1(u, Q.sent[i]); }));
+  return got.then(function (answers) {
+    if (!answers.some(function (a) { return a.status; })) return off(typeof navigator !== 'undefined' && navigator.onLine === false);
+    return tables().then(function (I) { return ON.parse(kind, answers, I, keys || []) || off(false); },
+      function () { var o = off(false); o.tables = true; return o; });   // the service answered, the name tables did not: said as that, not as the network
+  }).then(null, function () { return off(false); });
 }
 // Find on a process (pid: its id as fmt.ids.procs gives it; have: the keys it holds): process.js find, the whole map's
 // items read for its chemicals' and catalysts' identities. Resolves to its result or null
@@ -128,16 +158,17 @@ function findProc(fmt, pid, have, warn) {
     return PR.find(PR.keyed([p], fmt.ids.items(null) || [])[0], I, have);
   }, function () { if (warn) warn('Find needs its name tables; not reached.'); return null; });
 }
-// the text of Find's circled i (tables.js datesLine), tables.json read alone, once a page
+// the text of Find's circled i (tables.js datesLine), tables.json read alone, once a page; '' when it was not reached
 var datesText;
 function tablesDates() {
   if (datesText) return datesText;
   datesText = fetch(base() + 'tables.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(function (head) { return TB.datesLine(head, today()); }, function () { datesText = undefined; return 'The name tables were not reached.'; });
+    .then(function (head) { return TB.datesLine(head, today()); }, function () { datesText = undefined; return ''; });   // '': not reached, asked again next time
   return datesText;
 }
 // the menu's item for a map whose format writes identifiers (not GraphML)
 function annotateItem(fmt, ids, warn) {
   return fmt && fmt.ids && fmt.ids.items ? ['Annotate', function () { annotate(fmt, ids, warn); }] : null;
 }
-export { annotate, annotateItem, plan, planProcs, findFor, findWrite, findProc, tablesDates };
+function onlineDb(kind) { return ON.db(kind); }   // Search online's database for a kind (create.js names it beside the button)
+export { onlineDb, annotate, annotateItem, plan, planProcs, findFor, findWrite, findOnline, findProc, tablesDates };

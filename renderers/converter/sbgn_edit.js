@@ -5015,7 +5015,7 @@
   // A line of the glyph's notes by its key (Annotated automatically:), the node property of that name in the editor's
   // GraphML holding its text: written into the notes at save as ptmWrite writes the PTM line, the line replaced where
   // its key starts one, else added at the end of the notes' body, the notes made where missing
-  var NOTE_LINES = ['Annotated automatically:'];
+  var NOTE_LINES = ['Annotated automatically:', 'Searched online:'];   // the second: Find's Search online, a pick's database, release and day
   function noteLineOf(T, g, key) {
     var nt = kid(g, 'notes'), p = { notes: nt, found: false };
     if (!nt) return p;
