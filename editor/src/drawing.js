@@ -83,6 +83,12 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       var L = imgList(), f = L.length ? images() : null;
       if (f && svg && L.some(function (q) { return f(q.id) && svg.indexOf(q.box ? '<g data-bg="1"><image ' : q.unit ? '<image data-u="' + q.id + '"' : 'data-n="' + q.id + '"><image ') < 0; })) render();   // a state variable's or unit's marked by its key (yrender iconImg)
     }
+    // whether a drawing made ahead (core.js drawMemo, drawn in the background with no images) has every image read now:
+    // else it is not taken, the map drawn with them (it was shown once as plain shapes, then drawn again with them)
+    function imagesIn(svg) {
+      var L = imgList(), f = L.length ? images() : null;
+      return !f || !svg || !L.some(function (q) { return f(q.id) && svg.indexOf(q.box ? '<g data-bg="1"><image ' : q.unit ? '<image data-u="' + q.id + '"' : 'data-n="' + q.id + '"><image ') < 0; });
+    }
     function imgKey() { var L = imgList(), P = shared.pics; if (!L.length) return ''; images(); return '|' + L.map(function (q) { return q.id + '=' + q.href + (P && P.url(q.href) ? '' : '?'); }).join(' '); }
     function drawGraphml(t) {   // the document the editor read is drawn when it is still this text (no second reading)
       var A = shared.afSbgn ? afGraphml(t === docText && doc ? doc.cloneNode(true) : new DOMParser().parseFromString(t, 'application/xml')) : null;
@@ -281,4 +287,4 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); }   // the part's statements, in their order
-    export { imagesAsk, AF_KINDS, drawGraphml, liveY, noNegative, ringKey, rings, shiftedAhead, viewGraphml, yr };
+    export { imagesAsk, imagesIn, AF_KINDS, drawGraphml, liveY, noNegative, ringKey, rings, shiftedAhead, viewGraphml, yr };

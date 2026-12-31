@@ -321,6 +321,7 @@ save-html-error.js	7	-
 save-paths.js	9	3	{base} {data}
 say-free.js	10	-	--data={data}
 sbgn-complex-delete.js	1	-	
+sbgn-images-first-draw.js	8	-	
 sbgn-images-live.js	2	-	--data={data}
 sbgn-name-drag.js	3	-	
 sbgn-overlap-live.js	4	-	

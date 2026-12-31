@@ -117,9 +117,18 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         return (via ? openedOff(via, t, g1).then(null, function () { return opened(t, g1); }) : opened(t, g1)).then(function (r) {
           var sb1 = { base: r.t, g0: g1 };
           var said = members.length ? sbJs.membersSaid(members) : null;
-          return { g: r.g, t: r.t, t0: t0, said: said, redraw: !!members.length, own: { sb: sb1, sbLast: [r.g, r.w, sb1] } };   // sbLast kept for src()
+          return sbPicsRead(r.t).then(function () {   // its images read before the editor's first drawing, as drawOwn's (else drawn once as plain shapes, then again with them)
+            return { g: r.g, t: r.t, t0: t0, said: said, redraw: !!members.length, own: { sb: sb1, sbLast: [r.g, r.w, sb1] } };   // sbLast kept for src()
+          });
         });
       });
+    }
+    // the images an SBGN-ML text names, read into the page's image cache (celldesigner.js picsRead); never refused: a name
+    // not found is drawn as its shape and said by drawing.js
+    function sbPicsRead(t) {
+      var L = isSb(t) ? sbImages(t) : [], P = shared.pics;
+      if (!L.length || !P) return Promise.resolve();
+      return P.read(L.map(function (q) { return q.href; })).catch(function (e) { failed("sbgn.js sbPicsRead", e); });
     }
     // the opening's own steps on the GraphML it opens on (g1): { t: the file with its fixes, g: its GraphML, w: the moves
     // written back once }. opened makes them here; openedOff the same steps in the worker, kept step for step the same

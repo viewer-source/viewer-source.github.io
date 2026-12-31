@@ -2,7 +2,7 @@ import { formatOfMap, formatOfText, formats, putMap, resetDrawing, resetMap, sha
 import GE from '../../renderers/converter/graphml_edit.js';   // the GraphML engine: the map's GraphML read and written as text
 import H from '../../renderers/layout/holding.js';   // what holds what: regrouping, growing a holder, the holder a box lies in
 import { bx, keyShift, liveFit, liveLines, liveOff, posePort, poseSize, shift, sizeLive, sizeOff, unshift } from './live.js';
-import { AF_KINDS, drawGraphml, imagesAsk, noNegative, ringKey, rings, shiftedAhead, viewGraphml } from './drawing.js';
+import { AF_KINDS, drawGraphml, imagesAsk, imagesIn, noNegative, ringKey, rings, shiftedAhead, viewGraphml } from './drawing.js';
 import { beyond, glyphArcs, glyphPort, joinAt, joinGuides, joinSolve, nodeCentre } from './geometry.js';
 import { sbpy } from './engines.js';
 import { noteSays, cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
@@ -1735,7 +1735,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
           var sh = !drag && shared.text !== keptFrame && noNegative();
           if (sh) { parse(); rebase(sh[0], sh[1]); var lc = shared.lastChange; shared.lastChange = { name: 'shift', ids: lc ? lc.ids : [], shift: sh, after: lc ? lc.name : null }; }
           if (drawMemo && drawMemo.rk === undefined) drawMemo.rk = ringKey();   // the circles it was drawn with: those of the file opened
-          r = drawMemo && drawMemo.r && drawMemo.text === shared.text && !shared.afSbgn && drawMemo.rk === ringKey() ? drawMemo.r : drawGraphml(shared.text);   // the read-ahead drawing is never in the SBGN AF view, nor after a change of the circles alone (an SBGN-ML map's are in its file)
+          r = drawMemo && drawMemo.r && drawMemo.text === shared.text && !shared.afSbgn && drawMemo.rk === ringKey() && imagesIn(drawMemo.r[0]) ? drawMemo.r : drawGraphml(shared.text);   // the read-ahead drawing is never in the SBGN AF view, nor after a change of the circles alone (an SBGN-ML map's are in its file)
         }
         if (t !== ticket) return;
         drawing = false;

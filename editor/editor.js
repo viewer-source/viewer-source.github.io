@@ -4429,6 +4429,12 @@
       return f(q.id) && svg.indexOf(q.box ? '<g data-bg="1"><image ' : q.unit ? '<image data-u="' + q.id + '"' : 'data-n="' + q.id + '"><image ') < 0;
     })) render();
   }
+  function imagesIn(svg) {
+    var L = imgList(), f = L.length ? images() : null;
+    return !f || !svg || !L.some(function(q) {
+      return f(q.id) && svg.indexOf(q.box ? '<g data-bg="1"><image ' : q.unit ? '<image data-u="' + q.id + '"' : 'data-n="' + q.id + '"><image ') < 0;
+    });
+  }
   function imgKey() {
     var L = imgList(), P = shared.pics;
     if (!L.length) return "";
@@ -4975,8 +4981,19 @@
       }) : opened(t, g1)).then(function(r) {
         var sb1 = { base: r.t, g0: g1 };
         var said = members.length ? sbJs.membersSaid(members) : null;
-        return { g: r.g, t: r.t, t0, said, redraw: !!members.length, own: { sb: sb1, sbLast: [r.g, r.w, sb1] } };
+        return sbPicsRead(r.t).then(function() {
+          return { g: r.g, t: r.t, t0, said, redraw: !!members.length, own: { sb: sb1, sbLast: [r.g, r.w, sb1] } };
+        });
       });
+    });
+  }
+  function sbPicsRead(t) {
+    var L = isSb(t) ? sbImages(t) : [], P = shared.pics;
+    if (!L.length || !P) return Promise.resolve();
+    return P.read(L.map(function(q) {
+      return q.href;
+    })).catch(function(e) {
+      failed3("sbgn.js sbPicsRead", e);
     });
   }
   function opened(t, g1) {
@@ -34212,7 +34229,7 @@
           shared.lastChange = { name: "shift", ids: lc ? lc.ids : [], shift: sh, after: lc ? lc.name : null };
         }
         if (drawMemo && drawMemo.rk === void 0) drawMemo.rk = ringKey();
-        r = drawMemo && drawMemo.r && drawMemo.text === shared.text && !shared.afSbgn && drawMemo.rk === ringKey() ? drawMemo.r : drawGraphml(shared.text);
+        r = drawMemo && drawMemo.r && drawMemo.text === shared.text && !shared.afSbgn && drawMemo.rk === ringKey() && imagesIn(drawMemo.r[0]) ? drawMemo.r : drawGraphml(shared.text);
       }
       if (t !== ticket) return;
       drawing = false;
