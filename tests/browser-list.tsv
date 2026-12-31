@@ -306,6 +306,7 @@ quick-leave.js	10	-
 rail-same-set.js	10	-	{base}
 rail-stays.js	10	-	
 rate-limit.js	1	-	
+edit-rate-limit.js	1	-	
 records-by-id.js	8	-	
 references.js	1	-	
 release-browsers.js	manual	-	its own job in Other browsers (set release), at the serious stages
@@ -350,6 +351,7 @@ strict-sbgn.js	9	-
 submap-terminals-live.js	7	-	{data}
 sv-shared.js	10	-	--data={data}
 switch-look.js	1	-	
+website-no-work.js	1	-	
 tab-drag.js	2	-	
 tab-line.js	9	-	
 tab-missing-address.js	10	-	--data={data}

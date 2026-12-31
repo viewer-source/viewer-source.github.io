@@ -32060,7 +32060,7 @@
       if (q.ok) {
         buildRefused = 0;
         markOff("build");
-      } else if (q.status >= 500) {
+      } else if (q.status >= 500 || q.status === 429) {
         if (!keep3) {
           clearTimeout(buildTimer);
           buildTimer = setTimeout(function() {
@@ -32240,7 +32240,7 @@
           });
         } else if (r.status === 401 || r.status === 403 || r.status === 404) {
           sendFailed("token");
-        } else if (r.status >= 500) sendFailed("net");
+        } else if (r.status >= 500 || r.status === 429) sendFailed("net");
         else warn("Not saved to GitHub (" + r.status + ": " + (d.message || "") + "). Kept in this browser, tried again with your next change.");
       });
     }).catch(function(e) {
@@ -32374,7 +32374,7 @@
   function whyFailed(e) {
     var s = typeof e === "number" ? e : e && e.status;
     if (s === 401 || s === 403) return "token";
-    if (s >= 500 || !s && e instanceof TypeError && /fetch|network|load failed|^no connection/i.test(e.message || "")) return "net";
+    if (s >= 500 || s === 429 || !s && e instanceof TypeError && /fetch|network|load failed|^no connection/i.test(e.message || "")) return "net";
     return "other";
   }
   function waitIds() {
@@ -32392,6 +32392,8 @@
   }
   function waitText() {
     var n = waitFail === "net" ? Object.keys(waitIds()).length : 0;
+    var w = n && ghWait(), at2 = w ? new Date(w).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    if (w) return "GitHub's hourly allowance is spent: changes to " + n + (n > 1 ? " maps" : " map") + " kept in this browser, sent at " + at2 + ".";
     return n ? "Offline: changes to " + n + (n > 1 ? " maps" : " map") + " kept in this browser, sent when back online." : passing2;
   }
   function cloudOn(b, id) {
@@ -35188,6 +35190,7 @@
         buttons();
         between(false);
       }
+      if (wk === null) warn(m.title + " has no working map in GitHub to edit (deleted or renamed there). Right-click it and choose Make a copy to edit a copy.");
       return;
     }
     clearTimeout(preTimer);
@@ -35349,17 +35352,20 @@
       }, notLoaded);
     }, function(e) {
       if (tk !== opening2) return;
-      var o = outboxGet(obK);
-      if (o && !(e === 401 || e === 403)) return go(o.text, { path, sha: o.sha, saved: o.saved }).then(function() {
+      var refused = e === 401 || e === 403, o = outboxGet(obK);
+      if (o && !refused) return go(o.text, { path, sha: o.sha, saved: o.saved }).then(function() {
         if (tk === opening2) {
           shared.dirty = true;
           changed();
           sendFailed("net");
         }
       }, notLoaded);
-      if (typeof e !== "number" && !p.F.ahead.path) return published.then(function(t) {
-        return go(t, { path, sha: m.src || null, saved: t });
-      }).catch(notLoaded);
+      if (!refused) {
+        var ksha = known[path] ? known[path].sha : p.F.ahead.path ? null : m.src || null;
+        return published.then(function(t) {
+          return go(t, { path, sha: ksha, saved: t });
+        }).catch(notLoaded);
+      }
       warn("Map not read from GitHub. Check the token (" + e + ").");
       ghAgain();
     });
@@ -35391,10 +35397,14 @@
       var v = box2.querySelector("#m2-ed-gh-token").value.trim();
       if (!v) return;
       connect(v).catch(function(e) {
-        warn(e === "keep" ? "This browser cannot store the token." : /^The token/.test(e) ? e : "The token was not accepted (" + e + ").");
+        warn(e === "keep" ? "This browser cannot store the token." : /^The token/.test(e) ? e : tokNot(e));
         ghAgain();
       });
     });
+  }
+  function tokNot(e) {
+    var w = e === 429 && ghWait();
+    return w ? "GitHub's hourly allowance is spent; connect again after " + new Date(w).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "." : "The token was not accepted (" + e + ").";
   }
   function connect(v) {
     try {
@@ -35620,7 +35630,7 @@
         tgo.disabled = false;
         tsay.hidden = false;
         tsay.classList.add("m2-ask-bad");
-        tsay.textContent = e === "keep" ? "This browser cannot store the token." : /^The token/.test(e) ? e : "The token was not accepted (" + e + ").";
+        tsay.textContent = e === "keep" ? "This browser cannot store the token." : /^The token/.test(e) ? e : tokNot(e);
       });
     };
     tgo.addEventListener("click", go);

@@ -4,7 +4,7 @@
 // back DELAY ms, default 600), the repository said writable; every write is recorded and never sent.
 // The lists read first: the site opened, the GitHub tab's rows waited for until no more arrive for 30 s. Then each map
 // by its own address in a fresh tab (the token kept, nothing of the tab before; PAR at once, default 4, each in its own
-// browser profile): view, two reloads, Edit pressed (20 s later, and once editing), two reloads in edit mode (20 s later, and once
+// browser profile, the owner's maps read into it first): view, two reloads, Edit pressed (20 s later, and once editing), two reloads in edit mode (20 s later, and once
 // editing again). A look waits
 // up to WAIT ms (default 20000) for the picture, then checks it still there 1 s later.
 // Cold start (--cold): a new browser, every GitHub answer held back COLD ms (default 5000), the first map of each tab
@@ -124,6 +124,10 @@ async function sweep(page, label, open) {   // eight looks on one map; open() br
     ['Website', 'GitHub'].forEach(function (t) { list[t].forEach(function (m) { if (!only.length || only.indexOf(m.id.replace(/@site$/, '')) >= 0) todo.push([t, m]); }); });
     var PAR = +(process.env.PAR || 4), ctxs = [B.ctx];
     while (ctxs.length < PAR) ctxs.push(await context(B.b));
+    // each further profile reads the owner's maps once before its first map, as the first one did with the lists: a map by
+    // its address in a new browser waits for all of them (atlas-app.html privHold), 55-75 s at this script's pace, so a
+    // profile left cold failed every look of its first map at 20 s while the first profile's passed (the cold case: --cold)
+    await Promise.all(ctxs.slice(1).map(async function (cx) { var w = await cx.newPage(); await w.goto(base, { waitUntil: 'load' }); await tabs(w); await clickTab(w, 'GitHub'); await settled(w); await w.close(); }));
     await Promise.all(ctxs.map(async function (cx) {
       for (var job; (job = todo.shift());) {
         var pg = await cx.newPage(); pg.on('pageerror', function (e) { errs.push(e.message); }); pg.on('dialog', function (d) { d.accept().catch(function () {}); });

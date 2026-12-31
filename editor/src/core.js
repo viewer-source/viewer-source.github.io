@@ -258,7 +258,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       return gh(o + '/' + o + '.github.io/actions/workflows/build.yml/dispatches', { method: 'POST', keepalive: !!keep, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }) })
         .then(function (q) {
           if (q.ok) { buildRefused = 0; markOff('build'); }
-          else if (q.status >= 500) { if (!keep) { clearTimeout(buildTimer); buildTimer = setTimeout(function () { buildTimer = null; dispatchBuild(false); }, 30000); } }   // GitHub not answering (or a proxy's error page): started again later, nothing said, as the token was not refused
+          else if (q.status >= 500 || q.status === 429) { if (!keep) { clearTimeout(buildTimer); buildTimer = setTimeout(function () { buildTimer = null; dispatchBuild(false); }, 30000); } }   // GitHub not answering (or a proxy's error page), or its hourly allowance spent: started again later, nothing said, as the token was not refused
           else if (waitFail !== 'token') { buildRefused = q.status; warn(buildNote()); }   // the token refused meanwhile: its line stays (the latest changes are not saved), no build note after it
         }, function (e) { failed("core.js dispatchBuild", e); });
     }
@@ -353,7 +353,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
                 }, function () { sendFailed('net'); });   // GitHub not reached to compare: no clash claimed; the text waits in the outbox
             } else if (r.status === 401 || r.status === 403 || r.status === 404) {
               sendFailed('token');
-            } else if (r.status >= 500) sendFailed('net');   // GitHub not answering for now: as a lost connection, sent again later
+            } else if (r.status >= 500 || r.status === 429) sendFailed('net');   // GitHub not answering for now, or its hourly allowance spent: as a lost connection, sent again later
             else warn('Not saved to GitHub (' + r.status + ': ' + (d.message || '') + '). Kept in this browser, tried again with your next change.');
           });
         })
@@ -441,13 +441,15 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function whyFailed(e) {
       var s = typeof e === 'number' ? e : e && e.status;
       if (s === 401 || s === 403) return 'token';
-      if (s >= 500 || (!s && e instanceof TypeError && /fetch|network|load failed|^no connection/i.test(e.message || ''))) return 'net';
+      if (s >= 500 || s === 429 || (!s && e instanceof TypeError && /fetch|network|load failed|^no connection/i.test(e.message || ''))) return 'net';
       return 'other';
     }
     function waitIds() { var o = {}; here().forEach(function (r) { o[r.id] = 1; }); opsIds().forEach(function (id) { o[id] = 1; }); return o; }   // the maps with a save or a change of the list waiting
     function waitingOf(id) { return !!waitFail && !!waitIds()[id]; }   // the cloud by a map: not on GitHub, and a send has failed
     function waitText() {
       var n = waitFail === 'net' ? Object.keys(waitIds()).length : 0;
+      var w = n && ghWait(), at = w ? new Date(w).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+      if (w) return 'GitHub\'s hourly allowance is spent: changes to ' + n + (n > 1 ? ' maps' : ' map') + ' kept in this browser, sent at ' + at + '.';
       return n ? 'Offline: changes to ' + n + (n > 1 ? ' maps' : ' map') + ' kept in this browser, sent when back online.' : passing;
     }
     function cloudOn(b, id) {   // the cloud put by a row of the list, or taken away (buildList asks for each row, waitShow for the rows shown)
@@ -2278,7 +2280,13 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       // name): the page shows its working map, which the Edit window then edits; until the owner's maps are read, it waits
       var wk = token() && repo() && V.workFor ? V.workFor(m) : m;
       workWait = wk !== m && wk !== 'switch';   // waiting for the owner's maps, or nothing to edit: tried again once they are read (main.js again)
-      if (wk !== m) { if (workWait) { buttons(); between(false); } return; }
+      if (wk !== m) {
+        if (workWait) { buttons(); between(false); }
+        // no working map at all (deleted or renamed in GitHub, its page no longer naming this map): said, never an empty
+        // window; Make a copy in Website works from the row itself (own.js webBare)
+        if (wk === null) warn(m.title + ' has no working map in GitHub to edit (deleted or renamed there). Right-click it and choose Make a copy to edit a copy.');
+        return;
+      }
       clearTimeout(preTimer);   // the opening reads what it needs itself
       if (!V.draftsDone()) { V.draftsIn.then(function () { setTimeout(shown, 0); }); return; }   // a draft of this map read first
       if (shared.dirty && !site && !sure) {
@@ -2393,11 +2401,16 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         }, notLoaded);
       }, function (e) {
         if (tk !== opening) return;
-        var o = outboxGet(obK);   // GitHub not reached: a save waiting for this map is edited further, sent later
-        if (o && !(e === 401 || e === 403)) return go(o.text, { path: path, sha: o.sha, saved: o.saved }).then(function () { if (tk === opening) { shared.dirty = true; changed(); sendFailed('net'); } }, notLoaded);
-        // no connection: edited from the site's own file, on the version the build drew (index.json's src, its blob
-        // sha); the first save waits in the outbox and finds out on sending whether GitHub has changed since
-        if (typeof e !== 'number' && !p.F.ahead.path) return published.then(function (t) { return go(t, { path: path, sha: m.src || null, saved: t }); }).catch(notLoaded);
+        // only a token GitHub refuses stops editing (401, a 403 of its own: a spent allowance comes as a 429, gh)
+        var refused = e === 401 || e === 403, o = outboxGet(obK);   // GitHub not reached: a save waiting for this map is edited further, sent later
+        if (o && !refused) return go(o.text, { path: path, sha: o.sha, saved: o.saved }).then(function () { if (tk === opening) { shared.dirty = true; changed(); sendFailed('net'); } }, notLoaded);
+        // GitHub not reached (no connection, its hourly allowance spent, not answering): edited from the copy kept in this
+        // browser or the site's own file, on the version last known (index.json's src for the site's file); the first
+        // save waits in the outbox and finds out on sending whether GitHub has changed since (a clash joined, push)
+        if (!refused) {
+          var ksha = known[path] ? known[path].sha : p.F.ahead.path ? null : m.src || null;
+          return published.then(function (t) { return go(t, { path: path, sha: ksha, saved: t }); }).catch(notLoaded);
+        }
         warn('Map not read from GitHub. Check the token (' + e + ').'); ghAgain();
       });
     }
@@ -2421,11 +2434,15 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     box.querySelector('#m2-ed-gh-go').addEventListener('click', function () {
       var v = box.querySelector('#m2-ed-gh-token').value.trim();
       if (!v) return;   // a classic token is said under the field (tokWatch), and taken
-      connect(v).catch(function (e) { warn(e === 'keep' ? 'This browser cannot store the token.' : /^The token/.test(e) ? e : 'The token was not accepted (' + e + ').'); ghAgain(); });
+      connect(v).catch(function (e) { warn(e === 'keep' ? 'This browser cannot store the token.' : /^The token/.test(e) ? e : tokNot(e)); ghAgain(); });
     });
     }
     // the token checked against the repository and kept; the maps kept elsewhere go to GitHub. Refused: the token
     // removed, the reason given to the caller (the Edit window's field, or the switch window)
+    function tokNot(e) {   // a token not taken: GitHub's hourly allowance spent is no refusal of the token (gh's 429)
+      var w = e === 429 && ghWait();
+      return w ? 'GitHub\'s hourly allowance is spent; connect again after ' + new Date(w).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.' : 'The token was not accepted (' + e + ').';
+    }
     function connect(v) {
       try { localStorage.setItem(TOKEN_KEY, v); } catch (e) { return Promise.reject('keep'); }
       quiet();
@@ -2558,7 +2575,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         busy = true; tgo.disabled = true; tsay.hidden = true;
         connect(v).then(function () { busy = false; offSay = null; buttons(); quiet(); localBox(); close(false); }, function (e) {
           busy = false; tgo.disabled = false; tsay.hidden = false; tsay.classList.add('m2-ask-bad');
-          tsay.textContent = e === 'keep' ? 'This browser cannot store the token.' : /^The token/.test(e) ? e : 'The token was not accepted (' + e + ').';
+          tsay.textContent = e === 'keep' ? 'This browser cannot store the token.' : /^The token/.test(e) ? e : tokNot(e);
         });
       };
       tgo.addEventListener('click', go);

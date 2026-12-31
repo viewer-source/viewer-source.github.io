@@ -7,7 +7,8 @@
 //      frame shows the palette, the map's rows and undo and redo as they were; to a CellDesigner map, its own set at the
 //      end; editing ended by E, the palette hidden.
 //   No script error.
-// GitHub played by tests/lib/gh-mock.js (the site's maps are the owner's website maps); the website window off.
+// GitHub played by tests/lib/gh-mock.js (the site's maps are the owner's website maps, each with its working map); the
+// website window off.
 //   node tests/switch-look.js [base address] [viewer folder: its editor served in place of the site's]
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
@@ -22,7 +23,17 @@ var A = 'sbgn-glycolysis-lines-2', B = 'mapk-cascade-lines-2';   // two website 
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { d.accept().catch(function () {}); });
   if (local) { var ed = require('./editor-now.js')(local); await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); }); }
-  await require('./lib/gh-mock.js')(page, ctx, base);
+  var S = await require('./lib/gh-mock.js')(page, ctx, base);
+  // signed in, E on a website map edits its working map (atlas-app.html workFor, since 709b4e8a): the owner's two maps
+  // as the data repository keeps them, a working file each that names its website map as its public version
+  var W = { 'sample-glycolysis-lines-2': [A, 'Glycolysis'], 'sample-mapk-cascade-lines-2': [B, 'MAPK cascade'] };
+  S.listing = [];
+  for (var w in W) {
+    var f = await ctx.request.get(new URL('/downloads/' + W[w][0] + '.sbgn', base).href);
+    S.files['maps/' + w + '.sbgn'] = await f.text();
+    S.files['maps/' + w + '.md'] = '---\ntitle: "' + W[w][1] + '"\ntopic: "' + W[w][1] + '"\npublic: "' + W[w][0] + '"\npublished: "live"\n---\n';
+    S.listing.push('maps/' + w + '.sbgn', 'maps/' + w + '.md');
+  }
   await page.goto(await mapAddr.url(base + '?style=site-and-my-maps'), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-remind-off', '{"site":1}'); });
   await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '?style=site-and-my-maps#' + A), { waitUntil: 'load' }); await settle(page, 6000);

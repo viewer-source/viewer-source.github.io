@@ -115,7 +115,10 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // the page opened afresh (a goto to its own address with a hash only would not load it again)
   load = async function (page) { await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000); await list(page); };
   var D = function () { return R('data').files; };
-  var stored = function (page) { return page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { try { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { res(q.result ? Object.keys(q.result.maps || {}).sort() : null); }; } catch (e) { res('err'); } }; r.onerror = function () { res('err'); }; }); }); };
+  // the owner's maps kept in this browser (own.js privKeep): under private-maps the ids, each map its own record private-maps:<id>
+  // (one value per map since the GitHub reads fix; before, every map in one record's maps); a read that fails answers null, never hangs
+  var recOf = function (pg, id) { return pg.evaluate(function (id) { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onerror = function () { res(null); }; r.onsuccess = function () { try { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps' + (id ? ':' + id : '')); q.onsuccess = function () { r.result.close(); res(q.result || null); }; q.onerror = function () { res(null); }; } catch (e) { res(null); } }; }); }, id || ''); };
+  var stored = async function (page) { var k = await recOf(page, ''); return k ? (k.ids || []).slice().sort() : null; };
   // the data repository: three maps of maps/ (files of the demo), their pages naming them into a group of their own
   var tp = await b.newPage(), get = function (u) { return tp.evaluate(function (u) { return fetch(u).then(function (r) { return r.text(); }); }, new URL(u, base).href); };
   await tp.goto(base, { waitUntil: 'load' });
@@ -197,7 +200,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // 5. edited: saved into maps/priv-one.graphml
   await page.click('#m2-list .m2-map[data-key~="priv-one"] .m2-name'); await settle(page, 2000);
   await page.click('.m2-ri[data-win="edit"]'); await settle(page, 5000);
-  var svgOf = function () { return page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { var m = q.result && q.result.maps && q.result.maps['priv-one']; res(m ? m.svg : null); }; }; }); }); };
+  var svgOf = async function () { var m = await recOf(page, 'priv-one'); return m ? m.svg : null; };
   var svg0 = await svgOf();
   puts = []; gets = [];
   await page.evaluate(function () { localStorage.removeItem('atlas-click-build'); });   // 11: only the page's recent write keeps it from starting one
@@ -209,13 +212,12 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await settle(page, 8000);
   ok('11. after the save one build, the save\'s own (the page wrote in the last 15 minutes)', dispatched - d5 === 1, 'started ' + (dispatched - d5));
   ok('5. the move saved into maps/priv-one.graphml of the data repository', puts.some(function (p) { return p === 'data:PUT:/contents/maps/priv-one.graphml'; }) && D()['maps/priv-one.graphml'] !== gml, puts.join());
-  var kept5 = await page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { var m = q.result && q.result.maps['priv-one']; res(m ? m.sha : null); }; }; }); });
+  var m5 = await recOf(page, 'priv-one'), kept5 = m5 ? m5.sha : null;
   ok('5. after the save the maps/ listing not read again (the save gives the row)', gets.indexOf('data:/contents/maps') < 0, gets.join());
+  // a save's own version is not kept in this browser: GitHub's listing may name the one before for a while (own.js privKeep,
+  // the GitHub reads fix); the record stays the listed version until a listing names the save (checked after the reload, 7)
   var svg5 = await svgOf();
-  ok('5. its kept drawing the moved one', !!svg5 && svg5 !== svg0 && / width="[\d.]+" height="[\d.]+"/.test(svg5), (svg5 || '').slice(0, 80));
-  ok('5. after the save: its entry of the saved file', kept5 === gitSha(D()['maps/priv-one.graphml']), kept5);
-  var ck5 = await page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { var m = q.result && q.result.maps; res(m ? [!!m['priv-one'].click, !!m['priv-two'].click] : null); }; }; }); });
-  ok('10. after the save the click data of the file before let go, the other map\'s kept', ck5 && !ck5[0] && ck5[1], JSON.stringify(ck5));
+  ok('5. after the save: its kept record still the listed version (the save\'s own kept once listed)', kept5 === gitSha(gml) && svg5 === svg0, kept5);
   if (sbx) {   // an SBGN-ML map of the owner's: its editing starts after a moment between view and editing, the editor's map already current
     await page.click('.m2-ri[data-win="list"]'); await settle(page, 1500);
     await page.click('#m2-list .m2-map[data-key~="priv-three"] .m2-name'); await settle(page, 2500);
@@ -240,6 +242,9 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var raw = gets.filter(function (g) { return /^data:\/contents\/maps\/priv-/.test(g); });
   var changedOne = sbx ? 'priv-three' : 'priv-two';
   ok('7. after a reload only the changed map read again', raw.every(function (g) { return g.indexOf(changedOne) >= 0 || g.indexOf('priv-one') >= 0; }) && !raw.some(function (g) { return /priv-two\.xml$/.test(g) && sbx; }), raw.join());
+  var m7 = await recOf(page, 'priv-one'), c7 = await recOf(page, 'priv-two'), svg7 = m7 && m7.svg;
+  ok('7. after a reload: priv-one kept as the saved file, its drawing the moved one', !!m7 && m7.sha === gitSha(D()['maps/priv-one.graphml']) && !!svg7 && svg7 !== svg0 && / width="[\d.]+" height="[\d.]+"/.test(svg7), m7 && m7.sha);
+  ok('10. after the reload the click data of the file before let go, the other map\'s kept', !!m7 && !m7.click && !!c7 && !!c7.click, JSON.stringify([!!(m7 && m7.click), !!(c7 && c7.click)]));
   ok('10. after a reload no click data read again', !gets.some(function (g) { return /^data:\/contents\/atlas-data\//.test(g); }), gets.filter(function (g) { return /atlas-data/.test(g); }).join());
   var r7 = await rows(page);
   ok('7. its new name shown', r7.some(function (x) { return x.id === changedOne && x.name === 'Private three renamed'; }), JSON.stringify(r7.filter(function (x) { return /^priv-/.test(x.id); })));
