@@ -64,7 +64,7 @@
   },
   "rhea": {
    "file": "rhea.tsv",
-   "rows": 47,
+   "rows": 44,
    "bytes": 2937,
    "source": "UniProt and Rhea",
    "date": "2026-12-30",
@@ -74,7 +74,7 @@
   },
   "chebi-groups": {
    "file": "chebi-groups.tsv",
-   "rows": 90,
+   "rows": 87,
    "bytes": 2462,
    "source": "ChEBI",
    "date": "2026-12-27",
@@ -102,7 +102,7 @@
   },
   "rhea-reactions": {
    "file": "rhea-reactions.tsv",
-   "rows": 85,
+   "rows": 83,
    "bytes": 12658,
    "source": "Rhea",
    "date": "2026-12-30",

@@ -5,8 +5,8 @@
 // CellDesigner, find-test.xml (no reaction): AA gives 2 matches, arachidonic acid first, a click writes CHEBI:15843
 // with no notes mark; COX2 2 matches, PTGS2 picked writes P35354 and the gene under isEncodedBy; cPLA2 one sure answer
 // (curated on the eicosanoid map) written at once with Written · curated and Annotate's notes line; Sar1 a Family of
-// tick boxes, two ticked written under hasVersion, one ticked as that protein; PKA Not in the site's tables · starting with PKA, then
-// PRKAC typed: Not in the site's tables · starting with PRKAC, PRKACA, B and G ticks. find-reaction.xml: AA made by PLA2G4A and used
+// tick boxes, two ticked written under hasVersion, one ticked as that protein; PKA No match · starting with PKA, then
+// PRKAC typed: No match · starting with PRKAC, PRKACA, B and G ticks. find-reaction.xml: AA made by PLA2G4A and used
 // by PTGS1 written at once (Written · reaction); COX2 held as MT-CO2: the list marks MT-CO2 current, PTGS2 first with
 // its reaction (uses arachidonic acid), picked replaces P00403 by P35354. SBGN-ML, find-test.sbgn: the first AA of
 // three, also the 2 other AA ticked, all three written in one step; Sar1 two ticked under hasVersion. Each write one
@@ -42,12 +42,6 @@ var CD = require('../renderers/converter/cd_make.js');
     if (!fs.existsSync(src)) return r.fulfill({ status: 404, body: '' });
     r.fulfill({ status: 200, contentType: 'application/gzip', body: zlib.gzipSync(fs.readFileSync(src)) });
   });
-  // the tables' worker: this folder's, bundled now, with --local; the site's otherwise (its fetches routed as the page's)
-  await ctx.route('**/annotation/worker.js*', function (r) {
-    var w = local && require('./editor-now.js').annotationWorker(here);
-    if (!w) return r.continue();
-    r.fulfill({ status: 200, contentType: 'application/javascript', body: w });
-  });
   page.on('request', function (q) { reqs.push({ url: q.url(), body: q.postData() || '' }); });
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n && n.text; }); };
   var edit = async function () {
@@ -72,12 +66,8 @@ var CD = require('../renderers/converter/cd_make.js');
         rows: Array.prototype.map.call(L.querySelectorAll('.m2-ed-pfr'), function (r) { return { name: r.querySelector('.m2-ed-pfn').textContent, link: r.querySelector('.m2-ed-pfa').textContent, href: r.querySelector('.m2-ed-pfa').getAttribute('href'), note: r.querySelector('.m2-ed-pfw').textContent, cur: r.classList.contains('m2-ed-pfcur') }; }) };
     });
   };
-  var only = async function (sel, names) {   // exactly these ticked (a row's text ticks its box), then Add
-    await page.$$eval(sel + ' .m2-ed-pfr', function (l, names) { l.forEach(function (r) { var c = r.querySelector('input'), want = names.indexOf(r.querySelector('.m2-ed-pfn').textContent) >= 0 || names.indexOf(r.querySelector('.m2-ed-pfa').textContent) >= 0; if (c.checked !== want) c.click(); }); }, names);
-    await page.click(sel + ' .m2-ed-pfgo'); await settle(page, 1500);
-  };
-  var row = function (name) { return only('.m2-ed-prefs .m2-ed-pfl', [name]); };   // ticked alone, then Add (create.js pickRow: a click on a name ticks, never writes)
-  var tick = function (names) { return only('.m2-ed-prefs .m2-ed-pfl', names); };
+  var row = async function (name) { await page.click('.m2-ed-pfr .m2-ed-pfn:text-is("' + name + '")'); await settle(page, 1500); };   // on its name: the identifier in the row is a link of its own
+  var tick = async function (names) { for (var n of names) await page.check('.m2-ed-pfr:has(.m2-ed-pfn:text-is("' + n + '")) input'); await page.click('.m2-ed-pfgo'); await settle(page, 1500); };
   var ids = function (t, a) { try { return CD.idsOf(t, a).links.map(function (x) { return x.q.replace('bqbiol:', '') + ' ' + x.key; }); } catch (e) { return ['error ' + e.message]; } };
   var has = function (t, a, l) { var I = ids(t, a); return l.every(function (k) { return I.indexOf(k) >= 0; }); };
   var marks = function (t) { return (t.match(/Annotated automatically: /g) || []).length; };
@@ -97,7 +87,7 @@ var CD = require('../renderers/converter/cd_make.js');
   ok('CellDesigner: no "also the other" (one species for all its boxes)', !L.also, L.also);
   await row('arachidonic acid');
   var t1 = await now();
-  ok('ticked and Add writes it: CHEBI:15843, no notes mark, the list closed', has(t1, 'sa1', ['is chebi:CHEBI:15843']) && marks(t1) === 0 && !(await list()).open, JSON.stringify(ids(t1, 'sa1')) + ' ' + marks(t1));
+  ok('a click writes it: CHEBI:15843, no notes mark, the list closed', has(t1, 'sa1', ['is chebi:CHEBI:15843']) && marks(t1) === 0 && !(await list()).open, JSON.stringify(ids(t1, 'sa1')) + ' ' + marks(t1));
   await undo();
   ok('one undo step gives the file back byte for byte', (await now()) === t0);
 
@@ -124,7 +114,7 @@ var CD = require('../renderers/converter/cd_make.js');
 
   await pick('sa4'); await find('');
   L = await list();
-  ok('Sar1: "Family", SAR1A, SAR1B, IQGAP1 as tick boxes, Add', L.head === 'Family' && names(L) === 'SAR1A,SAR1B,IQGAP1' && L.ticks === 3 && L.write, JSON.stringify(L));
+  ok('Sar1: "Family", SAR1A, SAR1B, IQGAP1 as tick boxes, Write ticked', L.head === 'Family' && names(L) === 'SAR1A,SAR1B,IQGAP1' && L.ticks === 3 && L.write, JSON.stringify(L));
   await tick(['SAR1A', 'SAR1B']);
   t1 = await now();
   ok('two ticked: each under hasVersion (symbol, HGNC, UniProt), none under is', has(t1, 'sa4', ['hasVersion hgnc.symbol:SAR1A', 'hasVersion uniprot:Q9NR31', 'hasVersion hgnc.symbol:SAR1B', 'hasVersion uniprot:Q9Y6B6']) && !ids(t1, 'sa4').some(function (k) { return /^is /.test(k); }), JSON.stringify(ids(t1, 'sa4')));
@@ -138,10 +128,10 @@ var CD = require('../renderers/converter/cd_make.js');
 
   await pick('sa5'); await find('');
   L = await list();
-  ok('PKA: "Not in the site\'s tables · starting with PKA" (aliases PKACa ...)', L.head === "Not in the site's tables · starting with PKA" && /PRKACA/.test(names(L)), JSON.stringify(L));
+  ok('PKA: "No match · starting with PKA" (aliases PKACa ...)', L.head === 'No match · starting with PKA' && /PRKACA/.test(names(L)), JSON.stringify(L));
   await find('PRKAC');
   L = await list();
-  ok('PRKAC typed: "Not in the site\'s tables · starting with PRKAC", PRKACA, PRKACB, PRKACG ticks', L.head === "Not in the site's tables · starting with PRKAC" && names(L) === 'PRKACA,PRKACB,PRKACG' && L.ticks === 3, JSON.stringify(L));
+  ok('PRKAC typed: "No match · starting with PRKAC", PRKACA, PRKACB, PRKACG ticks', L.head === 'No match · starting with PRKAC' && names(L) === 'PRKACA,PRKACB,PRKACG' && L.ticks === 3, JSON.stringify(L));
   await tick(['PRKACA']);
   t1 = await now();
   ok('PRKACA ticked: UniProt P17612, the label kept', has(t1, 'sa5', ['is uniprot:P17612']) && /name="PKA"/.test(t1), JSON.stringify(ids(t1, 'sa5')));

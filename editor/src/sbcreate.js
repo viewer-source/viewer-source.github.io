@@ -1,7 +1,7 @@
 import { shared, V } from './state.js';
 import { at, boxOf, commit, edgeAt, edges2, f1, hit, holds, ownCursors, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, roomy, setBoxes, setText, srcEd, warn } from './core.js';
 import { sbJs } from './engines.js';
-import { isSb, sbArcClasses, sbClasses, sbImages, sbImagesNow, sbKind, sbNow, sbO } from './sbgn.js';
+import { isSb, sbClasses, sbImages, sbImagesNow, sbKind, sbNow, sbO } from './sbgn.js';
 import { isScheme, sbFill, afUnitAt, countOff, multiOk, picChoose, picDims, picFitBox, svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svAt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI, packRound } from './create.js';
 import { liveOff, sizeOff } from './live.js';
 
@@ -309,18 +309,7 @@ import { liveOff, sizeOff } from './live.js';
       var R = sbRefsOf();
       if (!R || !sbJs.idsOf) return null;
       var L; try { L = sbJs.idsOf(shared.text, shared.sb.base, R.id); } catch (e) { return null; }
-      return { id: R.id, items: L.filter(function (x) { return x.q === 'bqbiol:is'; }).map(function (x) { var c = x.key ? x.key.indexOf(':') : -1; return { key: x.key || x.link, db: c > 0 ? x.key.slice(0, c) : '', val: c > 0 ? x.key.slice(c + 1) : x.link, own: idOwn(x.q, x.key) }; }) , signal: sbRxSignal(R.id) };
-    }
-    // a macromolecule, nucleic acid feature or complex consumed or produced: a signalling step, which no Rhea reaction of
-    // the name tables can match (process.js matches chemicals), so Properties offers it no Rhea identifier
-    function sbRxSignal(pid) {
-      var cls = sbClasses(), arc = sbArcClasses(), MACRO = /^(macromolecule|nucleic acid feature|complex)( multimer)?$/, p = -1;
-      nodes2.some(function (n, i) { if (n.id === pid) { p = i; return true; } return false; });
-      if (p < 0) return false;
-      return edges2.some(function (e) {
-        var c = e && arc[e.id];
-        return (c === 'consumption' && e.t === p && nodes2[e.s] && MACRO.test(cls[nodes2[e.s].id] || '')) || (c === 'production' && e.s === p && nodes2[e.t] && MACRO.test(cls[nodes2[e.t].id] || ''));
-      });
+      return { id: R.id, items: L.filter(function (x) { return x.q === 'bqbiol:is'; }).map(function (x) { var c = x.key ? x.key.indexOf(':') : -1; return { key: x.key || x.link, db: c > 0 ? x.key.slice(0, c) : '', val: c > 0 ? x.key.slice(c + 1) : x.link, own: idOwn(x.q, x.key) }; }) };
     }
     function sbRxIdsSet(pid, add, del) {
       var L = sbJs.idsOf(shared.text, shared.sb.base, pid), mine = L.filter(function (x) { return x.q === 'bqbiol:is' && idOwn(x.q, x.key); }).map(function (x) { return x.key; });
@@ -436,25 +425,12 @@ import { liveOff, sizeOff } from './live.js';
       if (!base || typeof DOMParser === 'undefined') return [];
       try { D = new DOMParser().parseFromString(base, 'application/xml'); } catch (e) { return []; }
       var own = {}, P = {}, out = [], PROC = /^(process|omitted process|uncertain process|association|dissociation)$/, CAT = /^(catalysis|modulation|stimulation|necessary stimulation)$/;
-      var gate = {}, into = {}, first = {}, side = {};   // logic operators (and their ports) and what goes into each; a process's first port
       Array.prototype.forEach.call(D.getElementsByTagNameNS('*', 'glyph'), function (g) {
-        var id = g.getAttribute('id'), cl = g.getAttribute('class') || '', ports = Array.prototype.filter.call(g.childNodes, function (c) { return c.localName === 'port' && c.getAttribute('id'); });
-        if (/^(and|or|not)$/.test(cl)) { gate[id] = id; ports.forEach(function (c) { gate[c.getAttribute('id')] = id; }); return; }
-        if (!PROC.test(cl)) return;
+        var id = g.getAttribute('id');
+        if (!PROC.test(g.getAttribute('class') || '')) return;
         own[id] = id;
-        ports.forEach(function (c, i) { own[c.getAttribute('id')] = id; if (!i) first[id] = c.getAttribute('id'); });
+        Array.prototype.forEach.call(g.childNodes, function (c) { if (c.localName === 'port' && c.getAttribute('id')) own[c.getAttribute('id')] = id; });
       });
-      Array.prototype.forEach.call(D.getElementsByTagNameNS('*', 'arc'), function (a) {
-        var t = a.getAttribute('target');
-        if (a.getAttribute('class') === 'logic arc' && gate[t]) (into[gate[t]] || (into[gate[t]] = [])).push(a.getAttribute('source'));
-      });
-      var through = function (s, seen) {   // a catalyst drawn through a logic operator: the operator's inputs, nested ones followed
-        if (!gate[s]) return [s];
-        var g = gate[s], o = []; seen = seen || {};
-        if (seen[g]) return o; seen[g] = 1;
-        (into[g] || []).forEach(function (x) { through(x, seen).forEach(function (y) { if (o.indexOf(y) < 0) o.push(y); }); });
-        return o;
-      };
       var at = function (id) {   // keys: the process's own identifiers (its Rhea reaction); enz: its catalysts (catalysis arcs)
         if (P[id]) return P[id];
         var keys = []; try { keys = sbJs.idsOf(shared.text, shared.sb.base, id).map(function (x) { return x.key; }).filter(Boolean); } catch (e) {}
@@ -463,14 +439,8 @@ import { liveOff, sizeOff } from './live.js';
       Array.prototype.forEach.call(D.getElementsByTagNameNS('*', 'arc'), function (a) {
         var c = a.getAttribute('class') || '', s = a.getAttribute('source'), t = a.getAttribute('target');
         if (c === 'consumption' && own[t]) at(own[t]).ins.push(s);
-        else if (c === 'production' && own[s]) { at(own[s]).outs.push(t); (side[own[s]] || (side[own[s]] = [])).push([s, t]); }
-        else if (CAT.test(c) && own[t]) through(s).forEach(function (x) { at(own[t]).cats.push(x); if (c === 'catalysis') at(own[t]).enz.push(x); });
-      });
-      out.forEach(function (p) {   // a reversible process: production arcs from both ports and none consumed; the first port's side read as its ins
-        var L = side[p.id] || [];
-        if (p.ins.length || !first[p.id] || !L.some(function (x) { return x[0] === first[p.id]; }) || L.every(function (x) { return x[0] === first[p.id]; })) return;
-        p.ins = L.filter(function (x) { return x[0] === first[p.id]; }).map(function (x) { return x[1]; });
-        p.outs = L.filter(function (x) { return x[0] !== first[p.id]; }).map(function (x) { return x[1]; });
+        else if (c === 'production' && own[s]) at(own[s]).outs.push(t);
+        else if (CAT.test(c) && own[t]) { at(own[t]).cats.push(s); if (c === 'catalysis') at(own[t]).enz.push(s); }
       });
       return out;
     }
@@ -494,7 +464,6 @@ import { liveOff, sizeOff } from './live.js';
         });
         if (w.note) t2 = sbJs.noteLine(t2, w.id, 'Annotated automatically:', w.note);
         else if (w.noteDrop) t2 = sbJs.noteLine(t2, w.id, 'Annotated automatically:', null);   // a pick by hand: Annotate's line no longer says what it holds
-        if (w.online) t2 = sbJs.noteLine(t2, w.id, 'Searched online:', w.online);   // Find's Search online: where the pick came from
       });
       if (t2 === shared.text) return false;
       var sel = shared.selN.map(function (k) { return nodes2[k].id; });

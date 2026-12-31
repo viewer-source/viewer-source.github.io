@@ -3,6 +3,8 @@
   <head>
     <title>{{ site.name }}{% if site.description != "" and site.description %} – {{ site.description }}{% endif %}</title>
     {% include meta.html %}
+    <link rel="stylesheet" href="/fonts/comfortaa.css" />
+    <link rel="stylesheet" href="/style.css?v={{ site.time | date: '%s' }}" />
     <!-- the chosen style, written here before the first paint so the page never shows the base look first (else the
          page jumps on a reload); the picker (style-picker.html) changes it later. The list is built in
          (_data/styles.json), the same rule as the picker's: ?style= on this page, else the page's own style -->
@@ -55,36 +57,12 @@
       var i = list.findIndex(function (s) { return s.id === want && page(s) === location.pathname; });
       if (i < 0) i = list.findIndex(function (s) { return page(s) === location.pathname; });
       window.spAt = Math.max(0, i);
-      var f = window.spFile = list[window.spAt].file;
+      var f = list[window.spAt].file;
       if (list[window.spAt].flow) document.documentElement.setAttribute('data-flow', list[window.spAt].flow);   // a way of working (flow in styles.json): read by the list
-      // asked for now, beside the site's own sheets: written as a sheet only after them (below), as it must win over them,
-      // and a script after a sheet waits for that sheet, so asked for there it started a round trip late
-      if (f) document.write('<link rel="preload" as="style" href="/picker/' + f + '?v={{ site.time | date: '%s' }}" />');
+      document.write(f ? '<link rel="stylesheet" id="style-file" href="/picker/' + f + '?v={{ site.time | date: '%s' }}" />'
+                       : '<link rel="stylesheet" id="style-file" disabled />');
     })();
-{% if page.first %}{% assign hide = site.hidden_groups | split: "," %}{% assign fm = nil %}{% assign ms = site.maps | sort: "order" %}{% for m in ms %}{% unless hide contains m.group %}{% if m.deleted == nil or m.deleted == "" %}{% assign fm = m %}{% break %}{% endif %}{% endunless %}{% endfor %}
-    // The first view's files asked for at once, while the page itself still arrives: the list of maps, and the first
-    // map's picture and click data when the address names no other map (the map shown with no address: the first of
-    // the list by order outside the hidden folders, as firstMap finds it for a visitor). Before, the list was asked for
-    // by the page's script at its end and the map only once the list was in: three round trips in a row. The page's
-    // script takes the list from m2First (its first check) and the map's files from the browser's preloads.
-    (function () {
-      try {
-        window.m2First = { list: fetch({{ page.first.index | relative_url | jsonify }}, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : null; }) };
-        window.m2First.list.catch(function () {});
-      } catch (e) {}
-{% if fm and fm.v %}      var h = location.hash.slice(1);
-      if (h && [{{ fm.slug | jsonify }}, {{ fm.map_id | default: "" | downcase | jsonify }}].indexOf(h) < 0) return;
-      [[{{ fm.annotation | relative_url | append: "?v=" | append: fm.v | jsonify }}, 'fetch'], [{{ fm.url | relative_url | append: "?v=" | append: fm.v | jsonify }}, 'fetch'], [{{ fm.image | relative_url | append: "?v=" | append: fm.v | jsonify }}, 'image']].forEach(function (u) {
-        var l = document.createElement('link');
-        l.rel = 'preload'; l.as = u[1]; l.href = u[0];
-        if (u[1] === 'fetch') l.crossOrigin = 'anonymous';   // as the page's fetch() asks for it (same origin, no credentials beyond it), so the preload is the one used
-        document.head.appendChild(l);
-      });
-{% endif %}    })();
-{% endif %}    </script>
-    <link rel="stylesheet" href="/fonts/comfortaa.css" />
-    <link rel="stylesheet" href="/style.css?v={{ site.time | date: '%s' }}" />
-    <script>document.write(window.spFile ? '<link rel="stylesheet" id="style-file" href="/picker/' + window.spFile + '?v={{ site.time | date: '%s' }}" />' : '<link rel="stylesheet" id="style-file" disabled />');</script>
+    </script>
   </head>
   <body>
     <!-- the site header as on a published site (presentation mode): the website's name (Viewer, no subtitle) -->

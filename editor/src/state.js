@@ -189,7 +189,6 @@ export var LIFETIMES = {
     vetoes: list,        // the checks every change passes (create.js), each called with no argument before it and with that result after (core.js commit)
     joinFits: list,      // the formats' own steps after a join of versions (merge.js fits; sbgn.js: line ends on their glyphs)
     cdBgOn: none,        // whether a background image is selected (cdcreate.js), asked by Cmd+Delete (own.js)
-    busy: none,          // says a wait on the Edit window's line (msgs.js sayBusy, set by core.js), for annotate.js's name tables
     pics: none           // the page's image cache and keeping by name (celldesigner.js), for an SBGN-ML map's images (sbgn.js, sbcreate.js, drawing.js)
   },
   map: {

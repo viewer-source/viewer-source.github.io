@@ -11,7 +11,7 @@ import { annotateItem } from './annotate.js';
 import { merge3 } from './merge.js';
 import { findHidden, hiddenWords } from './hidden.js';
 import { ask } from './say.js';
-import { markOff, markOn, msgNow, msgSetup, noteSay, say, sayBusy, sayFolder, sayWait, settle as msgSettle, windowSay } from './msgs.js';
+import { markOff, markOn, msgNow, msgSetup, noteSay, say, sayFolder, sayWait, settle as msgSettle, windowSay } from './msgs.js';
 import { outboxAll, outboxDone, outboxFresh, outboxGet, outboxKeep, outboxLoad } from './outbox.js';
 import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folderNow, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead, privSaved, privSoon } from './own.js';
 
@@ -292,10 +292,6 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       note();
       keepOut(target, body);   // kept in this browser first: a failed send, a reload or a closed tab loses nothing
       if (big) { warn('Not saved to GitHub: ' + mapName(target.id, target.id) + ' is ' + tooLargeErr(big).message + '. Kept in this browser. Download it to keep a copy.'); return Promise.resolve(); }
-      // a save with no file known (no sha: GitHub would make a new file) of the site's entry of a public version: its own
-      // file is its working map's, never one under the public name. Refused, the change kept in this browser (keepOut)
-      var pv = V.byId[target.id];
-      if (!target.sha && pv && pv.publicAt && !pv.priv && !pv.mine) { if (!target.refused) warn('Not saved to GitHub: ' + mapName(target.id, target.id) + ' is the website\'s version of a map, not its working file. Your change is kept in this browser.'); target.refused = true; return Promise.resolve(); }   // said once a map
       sending[target.id] = body;   // a text kept while this save is under way knows GitHub may have this one by then
       putOpen = target;   // GitHub's answer not in yet: the map may be edited again at once (editMap, after)
       saving = api('/contents/' + target.path, { method: 'PUT', fileSave: true, headers: { 'Content-Type': 'application/json' },
@@ -881,7 +877,6 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     }
     function __run10() {   // run at start, in order (__start)
     msgSetup({ map: function () { return on ? name : ''; }, allow: allowFolder, editing: function () { return !!on; } });
-    shared.busy = sayBusy;   // a wait said on the Edit window's line (annotate.js: the name tables)
     document.addEventListener('click', folderAsk, true);   // before the page's own handler starts editing
     if (canFolder && V.folderName()) folder().catch(function () {});   // the handle read ahead, for the press
     window.m2EditSave = function () { return keptHereOnly() && V.current === map ? function () { save(); } : null; };   // the map's right-click, first (atlas-app.html)
@@ -1992,7 +1987,8 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       box.querySelector('#m2-ed-back').hidden = on || !shared.text;
       box.querySelector('#m2-ed-back').textContent = 'Back to ' + name;
       box.querySelector('#m2-ed-stop').hidden = !on;
-      var g = V.editable(V.current);   // the page's rule (atlas-app.html editable): a public version in Website judged by its working map, a map in Deleted never
+      var cur = (V.workOf && V.workOf(V.current)) || V.current;   // a public version in Website: judged by its working map, which the tab opens
+      var g = cur && cur.binned ? null : graphmlOf(cur);   // a map in Deleted is not edited
       box.querySelector('#m2-ed-this').hidden = on || !g;
       // the Edit tab only on a map that can be edited, or while a file is being edited (no edit icon
       // for maps that cannot be edited); its window gives way to the Maps list when the tab goes
@@ -2245,7 +2241,6 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     // 0.9 s with the CPU four times slower on a 1.7 MB map). now: the pointer on the Edit tab, at once
     function aheadSoon(now) {
       clearTimeout(preTimer);
-      if (!now && V.lean) return;   // a lean connection (Save-Data or 2G): read at the pointer on Edit or the press only
       aheadFor = V.current ? V.current.id : null;
       var cur = V.current && V.byId[V.current.id], F = cur && graphmlOf(cur) && formatOfMap(cur), soon = now || !!(F && F.ahead && !(cur.size > 1e6) && !(F.ahead.slow && F.ahead.slow(cur)));
       preTimer = setTimeout(function () {
@@ -2257,15 +2252,9 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       }, soon ? 0 : 2000);
     }
     function editShown() { return editMap(V.current); }   // the map on screen, if it is drawn from its own GraphML or CellDesigner file
-    var workWait;   // set by editMap (undefined until the first opening: not waiting)
     function editMap(m, sure) {   // sure: the question below answered yes
       var url = graphmlOf(m);
       if (!url) return;
-      // connected to GitHub, a public version is never edited itself (its save would write a new file under its public
-      // name): the page shows its working map, which the Edit window then edits; until the owner's maps are read, it waits
-      var wk = token() && repo() && V.workFor ? V.workFor(m) : m;
-      workWait = wk !== m && wk !== 'switch';   // waiting for the owner's maps, or nothing to edit: tried again once they are read (main.js again)
-      if (wk !== m) { if (workWait) { buttons(); between(false); } return; }
       clearTimeout(preTimer);   // the opening reads what it needs itself
       if (!V.draftsDone()) { V.draftsIn.then(function () { setTimeout(shown, 0); }); return; }   // a draft of this map read first
       if (shared.dirty && !site && !sure) {
@@ -2352,13 +2341,13 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
       }
       // a save of this map still in the outbox (a send that failed, the last visit's): sent first, and GitHub read again
       // when it went, else the text waiting is taken up as moves not saved
-      var obK = keyOf(m.id), had = null, gp = outboxLoad().then(function () { had = outboxGet(obK); return had ? sendWaiting() : null; })
-        .then(function () { return had && !outboxGet(obK) ? ghRead(path) : p.gh; });
+      var k = keyOf(m.id), had = null, gp = outboxLoad().then(function () { had = outboxGet(k); return had ? sendWaiting() : null; })
+        .then(function () { return had && !outboxGet(k) ? ghRead(path) : p.gh; });
       gp.then(function (g) {
         // moves of this map not saved on GitHub when editing was left: taken up again and saved (saved: GitHub's text,
         // for the check of a refused save; an SBGN-ML map's edited copy not made yet: none on GitHub still); GitHub
         // changed elsewhere meanwhile: the versions joined (joined), the other side kept as a copy where both changed one item
-        var u = unsaved[m.id], o = outboxGet(obK);
+        var u = unsaved[m.id], o = outboxGet(k);
         if (!u && o) u = { text: o.text, site: { sha: o.sha, saved: o.saved }, also: o.also };
         var usha = u ? u.site.sha || null : undefined, j = null;
         delete unsaved[m.id];
@@ -2366,7 +2355,7 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
           var ub = u.site.saved != null ? u.site.saved : u.site.base;
           if (g.text !== ub && g.text !== u.also) { j = joined(ub, u.text, g.text); u.text = j.text; }
         }
-        if (u && g && g.text === u.text) { u = null; outboxDone(obK, o ? o.text : null).then(waitShow); }   // GitHub has it already (the record read let go, not a newer one)
+        if (u && g && g.text === u.text) { u = null; outboxDone(k, o ? o.text : null).then(waitShow); }   // GitHub has it already (the record read let go, not a newer one)
         if (u) return go(u.text, g ? { path: path, sha: g.sha, saved: g.text } : { path: path, sha: null }).then(function () {
           if (tk !== opening) return;
           shared.dirty = true; changed(); note();
@@ -2380,7 +2369,7 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
         }, notLoaded);
       }, function (e) {
         if (tk !== opening) return;
-        var o = outboxGet(obK);   // GitHub not reached: a save waiting for this map is edited further, sent later
+        var o = outboxGet(k);   // GitHub not reached: a save waiting for this map is edited further, sent later
         if (o && !(e === 401 || e === 403)) return go(o.text, { path: path, sha: o.sha, saved: o.saved }).then(function () { if (tk === opening) { shared.dirty = true; changed(); sendFailed('net'); } }, notLoaded);
         // no connection: edited from the site's own file, on the version the build drew (index.json's src, its blob
         // sha); the first save waits in the outbox and finds out on sending whether GitHub has changed since
@@ -4765,5 +4754,4 @@ import { rid, fromAdopt, diskDir, diskSync, groupMade, draftDrop, draftPut, fold
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    function workWaiting() { return workWait; }
-    export { workWaiting, dirWhole, between, mirrorLines, mirrorPick, mirrorShow, mirrorMarks, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, gridFix, tidyFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, answer, mapKeysAt, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { dirWhole, between, mirrorLines, mirrorPick, mirrorShow, mirrorMarks, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, gridFix, tidyFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, answer, mapKeysAt, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

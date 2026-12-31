@@ -168,7 +168,7 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   await p.click('#m2-keepbar [data-k="off"]'); await settle(p, 400);
   var nt = await p.evaluate(function () { var n = [].filter.call(document.querySelectorAll('.m2-mnote'), function (y) { return !y.hidden; })[0]; return n ? n.textContent : ''; });
   ok('10. Don\'t show again: the bar gone', !(await bar(p)));
-  ok('10. no note after Don\'t show again', nt === '', nt);
+  ok('10. the note says where it comes back', nt === 'Turned off. Turn it on again in Settings, Warnings.', nt);
   ok('10. Settings, Warnings: the bar\'s row unticked, the Safari row shown ticked', (await rows(p)) === 'bar:off safari:on', await rows(p));
   await p.mouse.click(760, 520); await p.keyboard.press('Control+z'); await settle(p, 600);
   ok('10. Cmd+Z: the bar back, its row ticked', !!(await bar(p)) && (await rows(p)) === 'bar:on safari:on', await rows(p));

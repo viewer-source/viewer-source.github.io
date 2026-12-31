@@ -1951,7 +1951,7 @@
         Object.keys(T).forEach(function(n) {
           var t = T[n];
           if (!t.source || t.source === "Annotate" || !t.date) return;
-          var uni = /^\d{4}_\d\d$/.test(t.release || ""), s = t.source + (uni ? (/UniProt/.test(t.source) ? " " : ", released with UniProt ") + t.release + " of " + t.date : " of " + t.date);
+          var rel = /^\d{4}_\d\d$/.test(t.release || "") ? t.release + " of " + t.date : "of " + t.date, s = t.source + " " + rel;
           if (seen2.indexOf(s) >= 0) return;
           seen2.push(s);
           var old = today2 && (Date.parse(today2) - Date.parse(t.date)) / 864e5 > 365;
@@ -2560,27 +2560,27 @@
       }
       var OFF2 = {};
       function planAll(items2, procs, ix2, off2) {
-        var out = {}, got2 = {};
+        var out = {}, got = {};
         items2.forEach(function(it) {
-          got2[it.id] = (it.keys || []).slice();
+          got[it.id] = (it.keys || []).slice();
           if (it.kind === "complex") return;
           var r = M.exact(it.kind, it.label, ix2, it.keys);
           if (!r || !r.is.length && !r.encodedBy.length && !r.property.length) return;
-          got2[it.id] = got2[it.id].concat(r.is, r.encodedBy);
+          got[it.id] = got[it.id].concat(r.is, r.encodedBy);
           out[it.id] = { is: r.is, encodedBy: r.encodedBy, property: r.property, tier: "exact" };
         });
         items2.forEach(function(it) {
           if (it.kind !== "complex") return;
           var r = M.complex((it.members || []).map(function(m) {
-            return got2[m] || [];
+            return got[m] || [];
           }), ix2, it.keys);
           if (r) {
             out[it.id] = { is: r.is, encodedBy: [], property: [], tier: "complex1" };
-            got2[it.id] = got2[it.id].concat(r.is);
+            got[it.id] = got[it.id].concat(r.is);
           }
         });
         var two2 = plan2(items2.map(function(it) {
-          return Object.assign({}, it, { keys: got2[it.id] });
+          return Object.assign({}, it, { keys: got[it.id] });
         }), procs, ix2, off2 === void 0 ? OFF2 : off2);
         Object.keys(two2).forEach(function(id) {
           out[id] = two2[id];
@@ -3009,49 +3009,7 @@
         });
         return rows;
       }
-      function readings(kind, text) {
-        var t = M.shown(text), r = t.replace(/(\w)- (\w)/g, "$1$2");
-        r = r.replace(/\b(\d,\d)P2?\b/g, "$1-bisphosphate").replace(/\b(\d)P\b/g, "$1-phosphate").replace(/-P(?=$|\s)/g, " phosphate");
-        if (kind === "molecule") r = r.replace(/([A-Za-z])-(\d[\d,]*-(?:bis)?phosphate)/g, "$1 $2");
-        if (kind === "protein" || kind === "gene") {
-          var m = /^([A-Za-z][A-Za-z0-9]*[A-Za-z])(\d+)\/(\d+)$/.exec(r) || /^([A-Za-z][A-Za-z0-9]*\d)([A-Z])\/([A-Z])$/.exec(r);
-          if (m) return { pair: [m[1] + m[2], m[1] + m[3]] };
-        }
-        return r !== t ? { one: r } : null;
-      }
-      function rowOf(kind, w, ix2, note4) {
-        var all = (w.is || []).concat(w.encodedBy || []), h, c;
-        all.forEach(function(k) {
-          var m = /^hgnc:(\d+)$/.exec(k);
-          if (m && !h) h = ix2.hgnc && ix2.hgnc.id[m[1]];
-          m = /^chebi:(?:CHEBI:)?(\d+)$/i.exec(k);
-          if (m && !c) c = m[1];
-        });
-        if ((kind === "protein" || kind === "gene") && h) return geneRow(kind, h, note4, RANK.exact);
-        if (kind === "molecule" && c) return chemRow(ix2, c, note4, RANK.exact);
-        return null;
-      }
-      function readOn(item, name2, ix2, ctx2) {
-        var R = readings(item.kind, name2);
-        if (!R) return null;
-        var names = R.one ? [R.one] : R.pair, said = "read as " + names.join(" and "), rows = [];
-        for (var i = 0; i < names.length; i++) {
-          var res = find(item, names[i], ix2, ctx2, true), got2;
-          if (res.mode === "sure") got2 = [rowOf(item.kind, res.write, ix2, said)].filter(Boolean);
-          else if (res.mode === "none" || res.typed) got2 = [];
-          else got2 = res.rows.map(function(r) {
-            r.note = r.note + " \xB7 " + said;
-            return r;
-          });
-          if (R.pair && got2.length !== 1) return null;
-          rows = rows.concat(got2);
-        }
-        if (!rows.length) return null;
-        markCurrent(item.kind, rows, item.keys, ix2);
-        var fam = !!R.pair || (item.kind === "protein" || item.kind === "gene") && rows.length > 1;
-        return { mode: fam ? "family" : "list", head: (R.pair ? "Family \xB7 " : head(rows.length) + " \xB7 ") + said, rows: clean(rows.slice(0, MAX2)), family: fam, read: names };
-      }
-      function find(item, text, ix2, ctx2, reading) {
+      function find(item, text, ix2, ctx2) {
         ix2 = ix2 || {};
         var kind = item.kind, name2 = M.shown(text != null && M.shown(text) ? text : item.label), held3 = M.holds(kind, item.keys);
         var none2 = { mode: "none", head: "No match", rows: [] };
@@ -3095,8 +3053,6 @@
           markCurrent(kind, rows, item.keys, ix2);
           return { mode: "list", head: head(rows.length), rows: clean(rows) };
         }
-        var rd = !reading && name2 && readOn(item, name2, ix2, ctx2);
-        if (rd) return rd;
         var st = name2 ? starting(kind, name2, ix2) : [];
         if (!st.length) return none2;
         markCurrent(kind, st, item.keys, ix2);
@@ -3113,7 +3069,7 @@
           return false;
         });
       }
-      module.exports = { find, replaced, starting, readings, geneRow, chemRow, mapWord, MAX: MAX2 };
+      module.exports = { find, replaced, starting, mapWord, MAX: MAX2 };
     }
   });
 
@@ -3133,14 +3089,12 @@
         });
       }
       function groups(list3, ix2) {
-        var o = {}, all = {};
+        var o = {};
         (list3 || []).forEach(function(n) {
           n = num2(n);
-          var g = L22.groupKey(n, ix2);
-          all[g] = 1;
-          if (!isSide(n, ix2)) o[g] = 1;
+          if (!isSide(n, ix2)) o[L22.groupKey(n, ix2)] = 1;
         });
-        return Object.keys(o).length ? o : all;
+        return o;
       }
       function reaction(id, ix2) {
         var R = ix2.rheaReactions;
@@ -3246,7 +3200,7 @@
         }).length;
         return { L: chem(p.ins), R: chem(p.outs), accs, open };
       }
-      function keyed2(procs, items2, got2) {
+      function keyed2(procs, items2, got) {
         var at2 = {}, by = {};
         items2.forEach(function(it) {
           by[it.id] = it;
@@ -3255,7 +3209,7 @@
           });
         });
         var K = function(it) {
-          return got2 && got2[it.id] || it.keys || [];
+          return got && got[it.id] || it.keys || [];
         };
         var of = function(L, enz) {
           var o = [];
@@ -3340,174 +3294,6 @@
         return out;
       }
       module.exports = { fits, sides, plan: plan2, keyed: keyed2, find, held: held3, EXTRA: EXTRA2, LINK };
-    }
-  });
-
-  // renderers/annotation/online.js
-  var require_online = __commonJS({
-    "renderers/annotation/online.js"(exports, module) {
-      "use strict";
-      var M = require_match();
-      var L22 = require_layer2();
-      var FD2 = require_find();
-      var ROWS2 = 5;
-      var GREEK = {
-        "\u03B1": "alpha",
-        "\u03B2": "beta",
-        "\u03B3": "gamma",
-        "\u03B4": "delta",
-        "\u03B5": "epsilon",
-        "\u03B6": "zeta",
-        "\u03B7": "eta",
-        "\u03B8": "theta",
-        "\u03B9": "iota",
-        "\u03BA": "kappa",
-        "\u03BB": "lambda",
-        "\u03BC": "mu",
-        "\u03BD": "nu",
-        "\u03BE": "xi",
-        "\u03C0": "pi",
-        "\u03C1": "rho",
-        "\u03C3": "sigma",
-        "\u03C4": "tau",
-        "\u03C6": "phi",
-        "\u03C7": "chi",
-        "\u03C8": "psi",
-        "\u03C9": "omega"
-      };
-      function greek(t) {
-        return t.replace(/([A-Za-z0-9])?([α-ω])/g, function(m, a, g) {
-          return (a ? a + " " : "") + (GREEK[g] || g);
-        });
-      }
-      function db2(kind) {
-        return kind === "protein" || kind === "gene" ? "UniProt" : kind === "molecule" ? "ChEBI" : null;
-      }
-      function uniprotUrl(name2) {
-        var q = '(protein_name:"' + name2.replace(/"/g, "") + '" OR gene:"' + name2.replace(/"/g, "") + '") AND organism_id:9606 AND reviewed:true';
-        return "https://rest.uniprot.org/uniprotkb/search?query=" + encodeURIComponent(q) + "&fields=accession,gene_primary,protein_name,gene_synonym&format=tsv&size=25";
-      }
-      function chebiUrl(name2) {
-        return "https://www.ebi.ac.uk/chebi/backend/api/public/es_search/?term=" + encodeURIComponent(name2) + "&size=10";
-      }
-      function queries(kind, text) {
-        var d = db2(kind), name2 = M.shown(text);
-        if (!d || !name2) return null;
-        var R = FD2.readings(kind, name2);
-        if (d === "UniProt") {
-          var names = (R && R.pair ? R.pair : [name2]).map(greek);
-          return { db: d, sent: names, urls: names.map(uniprotUrl), first: false };
-        }
-        var tries = [R && R.one, name2].filter(function(x, i, a) {
-          return x && a.indexOf(x) === i;
-        });
-        return { db: d, sent: tries, urls: tries.map(chebiUrl), first: true };
-      }
-      var HOW = { "exact gene": 0, "exact name": 1, synonym: 2, partial: 3 };
-      function proteins(kind, answers, ix2) {
-        var H2 = ix2.hgnc, rows = [], seen2 = {};
-        answers.forEach(function(a) {
-          var sent = a.sent.toLowerCase();
-          String(a.text || "").split("\n").slice(1).forEach(function(line3, j) {
-            var c = line3.split("	");
-            if (!c[1]) return;
-            var r = H2 && M.look(H2.symbol, c[1]).filter(function(x) {
-              return x.symbol === c[1];
-            })[0];
-            if (!r || seen2[r.id] || kind === "protein" && !r.uniprot.length) return;
-            var names = String(c[2] || "").replace(/\)/g, "").split(" (").map(function(s) {
-              return s.trim().toLowerCase();
-            });
-            var syn = String(c[3] || "").toLowerCase().split(" ");
-            var how = c[1].toLowerCase() === sent ? "exact gene" : names[0] === sent ? "exact name" : names.indexOf(sent) >= 0 || syn.indexOf(sent) >= 0 ? "synonym" : "partial";
-            var row = FD2.geneRow(kind, r, String(c[2] || "").replace(/ \(.*$/, "") + " \xB7 " + how, HOW[how] * 1e3 + j);
-            seen2[r.id] = 1;
-            rows.push(row);
-          });
-        });
-        rows.sort(function(a, b) {
-          return a.rank - b.rank;
-        });
-        return rows;
-      }
-      var NTH = ["1st", "2nd", "3rd", "4th", "5th"];
-      function chemicals(answer3, ix2) {
-        var j = {}, rows = [], seen2 = {};
-        try {
-          j = JSON.parse(answer3.text || "{}");
-        } catch (e) {
-          j = {};
-        }
-        (j.results || []).forEach(function(x) {
-          var s = x && x._source || {}, n = String(s.chebi_accession || "").replace(/^CHEBI:/, "");
-          if (!/^\d+$/.test(n) || rows.length >= ROWS2) return;
-          var g = L22.groupKey(n, ix2);
-          if (seen2[g]) return;
-          seen2[g] = 1;
-          var G2 = L22.groupOf(n, ix2), to = G2 && G2.neutral && String(G2.neutral) !== n ? String(G2.neutral) : n;
-          var row = FD2.chemRow(ix2, to, "", rows.length);
-          if (to === n && !(ix2.chebi && ix2.chebi.id[n])) row.name = String(s.ascii_name || s.name || row.name).replace(/<[^>]+>/g, "");
-          row.note = NTH[rows.length] + (to !== n ? ", its neutral entry" : "");
-          rows.push(row);
-        });
-        return rows;
-      }
-      function chebiRelease(answer3) {
-        var m = /"_index"\s*:\s*"[^"]*?(\d{2})(\d{2})(\d{4})"/.exec(String(answer3.text || ""));
-        return m ? m[3] + "-" + m[2] + "-" + m[1] : "";
-      }
-      function strip(rows, keys, ix2) {
-        var K = (keys || []).map(function(k) {
-          return String(k).toLowerCase();
-        });
-        var chem = K.filter(function(k) {
-          return /^chebi:/.test(k);
-        }).map(function(k) {
-          return String(L22.groupKey(k.replace(/^chebi:(chebi:)?/, ""), ix2));
-        });
-        rows.forEach(function(r) {
-          if (r.chem != null) r.current = chem.indexOf(String(r.chem)) >= 0;
-          else r.current = [].concat(r.write.is, r.write.encodedBy, r.version || []).some(function(k) {
-            return /^(uniprot|hgnc):/i.test(k) && K.indexOf(k.toLowerCase()) >= 0;
-          });
-          delete r.rank;
-          delete r.gene;
-          delete r.chem;
-        });
-        return rows;
-      }
-      function parse2(kind, answers, ix2, keys) {
-        ix2 = ix2 || {};
-        var d = db2(kind), list3 = answers || [], ok = list3.filter(function(a2) {
-          return a2.status === 200 || a2.status === 404;
-        });
-        if (!d) return null;
-        if (!ok.length) return { mode: "off", head: "", rows: [], online: { db: d, release: "", sent: [] } };
-        var rows, release2, sent = ok.map(function(a2) {
-          return a2.sent;
-        });
-        if (d === "UniProt") {
-          rows = proteins(kind, ok.filter(function(a2) {
-            return a2.status === 200;
-          }), ix2).slice(0, ROWS2);
-          release2 = (ok[0].release || "").trim();
-        } else {
-          var a = ok.filter(function(x) {
-            return x.status === 200 && chemicals(x, ix2).length;
-          })[0] || ok[ok.length - 1];
-          rows = a.status === 200 ? chemicals(a, ix2) : [];
-          release2 = chebiRelease(a);
-          sent = [a.sent];
-        }
-        var on2 = { db: d, release: release2, sent }, tag = d + (release2 ? " " + release2 : "") + " \xB7 online";
-        if (!rows.length) return { mode: "none", head: tag, rows: [], online: on2, said: "Nothing found in " + d + ". Edit the name in the box and press again." };
-        if (d === "UniProt") return { mode: "family", head: tag + " \xB7 tick the ones meant", rows: strip(rows, keys, ix2), family: true, online: on2 };
-        return { mode: "list", head: tag + ' \xB7 searched "' + sent[0] + '" \xB7 ranked guess, tick the one meant', rows: strip(rows, keys, ix2), online: on2 };
-      }
-      function noteOf2(keys, online, day) {
-        return keys.join(" ") + " (" + online.db + (online.release ? " " + online.release : "") + ", searched online " + day + ")";
-      }
-      module.exports = { queries, parse: parse2, noteOf: noteOf2, db: db2, greek, ROWS: ROWS2 };
     }
   });
 
@@ -3883,9 +3669,9 @@
           return fs.existsSync(file2) ? P.parse(fs.readFileSync(file2, "utf8")) : { rows: [], problems: [], warnings: [], unread: [], form: "id" };
         };
         if (what === "read" && args[1]) {
-          got2 = P.parse(args[1] === "-" ? stdin() : fs.readFileSync(args[1], "utf8"));
-          got2.trees = { github: P.tree(got2.rows, "github", true), website: P.tree(got2.rows, "website", true) };
-          process.stdout.write(JSON.stringify(got2));
+          got = P.parse(args[1] === "-" ? stdin() : fs.readFileSync(args[1], "utf8"));
+          got.trees = { github: P.tree(got.rows, "github", true), website: P.tree(got.rows, "website", true) };
+          process.stdout.write(JSON.stringify(got));
         } else if (what === "write") {
           rows = JSON.parse(stdin()), problems = P.check(rows);
           if (problems.length) {
@@ -3957,7 +3743,7 @@
       var stdin;
       var movedOf;
       var tableOf;
-      var got2;
+      var got;
       var rows;
       var problems;
       var t0;
@@ -4116,8 +3902,6 @@
       // the formats' own steps after a join of versions (merge.js fits; sbgn.js: line ends on their glyphs)
       cdBgOn: none,
       // whether a background image is selected (cdcreate.js), asked by Cmd+Delete (own.js)
-      busy: none,
-      // says a wait on the Edit window's line (msgs.js sayBusy, set by core.js), for annotate.js's name tables
       pics: none
       // the page's image cache and keeping by name (celldesigner.js), for an SBGN-ML map's images (sbgn.js, sbcreate.js, drawing.js)
     },
@@ -4269,11 +4053,10 @@
   function __run1() {
     sbp = null, sbJs = null;
   }
-  function sbScript(name2, dir, ordered) {
+  function sbScript(name2, dir) {
     return new Promise(function(res, rej) {
       if (window[name2]) return res();
       var s = document.createElement("script");
-      if (ordered) s.async = false;
       s.src = V.renderers + (dir || "converter/") + name2 + ".js" + V.build;
       s.onload = res;
       s.onerror = function() {
@@ -4287,9 +4070,10 @@
       if (!quiet2) sbp.asked = true;
       return sbp;
     }
-    var se = sbScript("sbgn_edit", 0, true), sm = sbScript("sbml_edit", 0, true).catch(function() {
-    });
-    var p = sbp = Promise.all([se, sm, yr()]).then(function() {
+    var p = sbp = sbScript("sbgn_edit").then(function() {
+      return sbScript("sbml_edit").catch(function() {
+      });
+    }).then(yr).then(function() {
       sbJs = window.sbgn_edit;
       return sbJs;
     });
@@ -6206,22 +5990,7 @@
     }).map(function(x) {
       var c = x.key ? x.key.indexOf(":") : -1;
       return { key: x.key || x.link, db: c > 0 ? x.key.slice(0, c) : "", val: c > 0 ? x.key.slice(c + 1) : x.link, own: idOwn(x.q, x.key) };
-    }), signal: sbRxSignal(R.id) };
-  }
-  function sbRxSignal(pid) {
-    var cls = sbClasses(), arc = sbArcClasses(), MACRO = /^(macromolecule|nucleic acid feature|complex)( multimer)?$/, p = -1;
-    nodes2.some(function(n, i) {
-      if (n.id === pid) {
-        p = i;
-        return true;
-      }
-      return false;
-    });
-    if (p < 0) return false;
-    return edges2.some(function(e) {
-      var c = e && arc[e.id];
-      return c === "consumption" && e.t === p && nodes2[e.s] && MACRO.test(cls[nodes2[e.s].id] || "") || c === "production" && e.s === p && nodes2[e.t] && MACRO.test(cls[nodes2[e.t].id] || "");
-    });
+    }) };
   }
   function sbRxIdsSet(pid, add2, del) {
     var L = sbJs.idsOf(shared.text, shared.sb.base, pid), mine2 = L.filter(function(x) {
@@ -6423,42 +6192,14 @@
       return [];
     }
     var own2 = {}, P = {}, out = [], PROC = /^(process|omitted process|uncertain process|association|dissociation)$/, CAT = /^(catalysis|modulation|stimulation|necessary stimulation)$/;
-    var gate = {}, into = {}, first = {}, side = {};
     Array.prototype.forEach.call(D.getElementsByTagNameNS("*", "glyph"), function(g) {
-      var id = g.getAttribute("id"), cl = g.getAttribute("class") || "", ports2 = Array.prototype.filter.call(g.childNodes, function(c) {
-        return c.localName === "port" && c.getAttribute("id");
-      });
-      if (/^(and|or|not)$/.test(cl)) {
-        gate[id] = id;
-        ports2.forEach(function(c) {
-          gate[c.getAttribute("id")] = id;
-        });
-        return;
-      }
-      if (!PROC.test(cl)) return;
+      var id = g.getAttribute("id");
+      if (!PROC.test(g.getAttribute("class") || "")) return;
       own2[id] = id;
-      ports2.forEach(function(c, i) {
-        own2[c.getAttribute("id")] = id;
-        if (!i) first[id] = c.getAttribute("id");
+      Array.prototype.forEach.call(g.childNodes, function(c) {
+        if (c.localName === "port" && c.getAttribute("id")) own2[c.getAttribute("id")] = id;
       });
     });
-    Array.prototype.forEach.call(D.getElementsByTagNameNS("*", "arc"), function(a) {
-      var t = a.getAttribute("target");
-      if (a.getAttribute("class") === "logic arc" && gate[t]) (into[gate[t]] || (into[gate[t]] = [])).push(a.getAttribute("source"));
-    });
-    var through = function(s, seen2) {
-      if (!gate[s]) return [s];
-      var g = gate[s], o = [];
-      seen2 = seen2 || {};
-      if (seen2[g]) return o;
-      seen2[g] = 1;
-      (into[g] || []).forEach(function(x) {
-        through(x, seen2).forEach(function(y) {
-          if (o.indexOf(y) < 0) o.push(y);
-        });
-      });
-      return o;
-    };
     var at2 = function(id) {
       if (P[id]) return P[id];
       var keys = [];
@@ -6473,31 +6214,11 @@
     Array.prototype.forEach.call(D.getElementsByTagNameNS("*", "arc"), function(a) {
       var c = a.getAttribute("class") || "", s = a.getAttribute("source"), t = a.getAttribute("target");
       if (c === "consumption" && own2[t]) at2(own2[t]).ins.push(s);
-      else if (c === "production" && own2[s]) {
-        at2(own2[s]).outs.push(t);
-        (side[own2[s]] || (side[own2[s]] = [])).push([s, t]);
-      } else if (CAT.test(c) && own2[t]) through(s).forEach(function(x) {
-        at2(own2[t]).cats.push(x);
-        if (c === "catalysis") at2(own2[t]).enz.push(x);
-      });
-    });
-    out.forEach(function(p) {
-      var L = side[p.id] || [];
-      if (p.ins.length || !first[p.id] || !L.some(function(x) {
-        return x[0] === first[p.id];
-      }) || L.every(function(x) {
-        return x[0] === first[p.id];
-      })) return;
-      p.ins = L.filter(function(x) {
-        return x[0] === first[p.id];
-      }).map(function(x) {
-        return x[1];
-      });
-      p.outs = L.filter(function(x) {
-        return x[0] !== first[p.id];
-      }).map(function(x) {
-        return x[1];
-      });
+      else if (c === "production" && own2[s]) at2(own2[s]).outs.push(t);
+      else if (CAT.test(c) && own2[t]) {
+        at2(own2[t]).cats.push(s);
+        if (c === "catalysis") at2(own2[t]).enz.push(s);
+      }
     });
     return out;
   }
@@ -6537,7 +6258,6 @@
       });
       if (w.note) t2 = sbJs.noteLine(t2, w.id, "Annotated automatically:", w.note);
       else if (w.noteDrop) t2 = sbJs.noteLine(t2, w.id, "Annotated automatically:", null);
-      if (w.online) t2 = sbJs.noteLine(t2, w.id, "Searched online:", w.online);
     });
     if (t2 === shared.text) return false;
     var sel2 = shared.selN.map(function(k) {
@@ -6844,12 +6564,12 @@
   }
   function cardAt(P) {
     if (!shared.sb || !sbJs || !sbJs.countsAt || shared.text.indexOf("<y:EdgeLabel") < 0) return null;
-    var o = cardAll(), pad = 2 / V.z, got2 = null;
+    var o = cardAll(), pad = 2 / V.z, got = null;
     Object.keys(o).forEach(function(id) {
       var b = o[id].box;
-      if (P[0] >= b[0] - pad && P[0] <= b[0] + b[2] + pad && P[1] >= b[1] - pad && P[1] <= b[1] + b[3] + pad) got2 = id;
+      if (P[0] >= b[0] - pad && P[0] <= b[0] + b[2] + pad && P[1] >= b[1] - pad && P[1] <= b[1] + b[3] + pad) got = id;
     });
-    return got2;
+    return got;
   }
   var SB_COLS;
   function __run33() {
@@ -7475,7 +7195,7 @@
     var C = cdCurves[1];
     if (!C) return null;
     if (!Object.prototype.hasOwnProperty.call(C, m[1])) {
-      var got2 = C[m[1]] = {}, o = null;
+      var got = C[m[1]] = {}, o = null;
       try {
         o = window.cdrender.one(t, m[1], { groups: true });
       } catch (e) {
@@ -7487,7 +7207,7 @@
           var v = xy.split(",");
           return [parseFloat(v[0]), parseFloat(v[1])];
         });
-        if (pts.length > 2) got2[q[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&")] = pts;
+        if (pts.length > 2) got[q[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&")] = pts;
       }
     }
     return C[m[1]][id] || null;
@@ -7495,9 +7215,8 @@
   function cdpy() {
     if (cdp) return cdp;
     var script = function(f) {
-      return window[f] ? Promise.resolve() : new Promise(function(res, rej) {
+      return new Promise(function(res, rej) {
         var s = document.createElement("script");
-        s.async = false;
         s.src = V.renderers + "converter/" + f + ".js" + V.build;
         s.onload = res;
         s.onerror = function() {
@@ -7506,18 +7225,21 @@
         document.head.appendChild(s);
       });
     };
-    var r = script("cdrender"), e = script("cd_edit"), k = script("cd_make").catch(function() {
-    });
-    cdp = Promise.all([r, e, k]).then(function() {
+    cdp = (window.cdrender ? Promise.resolve() : script("cdrender")).then(function() {
+      return window.cd_edit ? null : script("cd_edit");
+    }).then(function() {
+      return window.cd_make ? null : script("cd_make").catch(function() {
+      });
+    }).then(function() {
       cdJs = window.cd_edit;
       cdMk = window.cd_make || null;
       if (cdMk) cdCheck();
       return cdJs;
     });
-    cdp.catch(function(e2) {
+    cdp.catch(function(e) {
       cdp = null;
       if (on || !warming) warn("Part of the editor did not load (CellDesigner renderer). Reload the page.");
-      console.warn(e2);
+      console.warn(e);
     });
     return cdp;
   }
@@ -7946,10 +7668,8 @@
     clearTimeout(warm);
     warm = setTimeout(function() {
       var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
-      if (cdp || !eb || !eb.offsetParent || !cdMap(V.current) || V.lean && !V.pressed) return;
-      (V.pressed ? function(f) {
-        f();
-      } : window.requestIdleCallback || function(f) {
+      if (cdp || !eb || !eb.offsetParent || !cdMap(V.current)) return;
+      (window.requestIdleCallback || function(f) {
         setTimeout(f, 0);
       })(function() {
         if (cdp || !cdMap(V.current)) return;
@@ -8319,11 +8039,9 @@
   var import_layer2 = __toESM(require_layer2());
   var import_find = __toESM(require_find());
   var import_process = __toESM(require_process());
-  var import_online = __toESM(require_online());
   var ix;
   var learnedText;
   var loading;
-  var heads;
   function base() {
     return String(V && V.renderers || "/renderers/").replace(/renderers\/?$/, "annotation/");
   }
@@ -8331,150 +8049,34 @@
     if (!r.ok) throw new Error("HTTP " + r.status);
     return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text();
   }
-  function headsOf(I) {
-    var h = {};
-    Object.keys(I || {}).forEach(function(k) {
-      if (I[k] && I[k].head) h[k] = { head: I[k].head };
-    });
-    return h;
-  }
-  function load(at2, step2) {
-    return fetch(at2 + "tables.json").then(function(r) {
+  function tables() {
+    if (ix) return Promise.resolve(ix);
+    if (loading) return loading;
+    var at2 = base();
+    loading = fetch(at2 + "tables.json").then(function(r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     }).then(function(head) {
       var T = head.tables || {}, names = import_tables.default.NAMES.filter(function(n) {
         return T[n] && T[n].file;
       });
-      var done = 0;
-      if (step2) step2(0, names.length);
       return Promise.all(names.map(function(n) {
-        return fetch(at2 + T[n].file).then(gunzip).then(function(t) {
-          if (step2) step2(++done, names.length);
-          return t;
-        });
+        return fetch(at2 + T[n].file).then(gunzip);
       })).then(function(texts) {
         var by = {};
         names.forEach(function(n, j) {
           by[n] = texts[j];
         });
-        var learned = by.learned || "";
+        learnedText = by.learned || "";
         delete by.learned;
-        return { ix: import_tables.default.index(by), learned };
+        ix = import_tables.default.index(by);
+        return ix;
       });
-    });
-  }
-  function tables() {
-    if (ix) return Promise.resolve(ix);
-    if (loading) return loading;
-    loading = load(base(), progress).then(function(r) {
-      ix = r.ix;
-      learnedText = r.learned;
-      heads = headsOf(ix);
-      return ix;
     });
     loading.catch(function() {
       loading = void 0;
     });
     return loading;
-  }
-  var offW2;
-  var offCalls2;
-  var offSeq2;
-  var offNo2;
-  function offDown2() {
-    offNo2 = true;
-    var w = offW2, c = offCalls2 || {};
-    offW2 = null;
-    offCalls2 = {};
-    if (w) try {
-      w.terminate();
-    } catch (e) {
-    }
-    Object.keys(c).forEach(function(k) {
-      c[k][1]("worker failed");
-    });
-  }
-  var waits;
-  var waitAt;
-  var waitT;
-  var got;
-  function progress(d, n) {
-    got = [d, n];
-    busyShow();
-  }
-  var waitFor;
-  function busyShow() {
-    if (!shared.busy) return;
-    var t = !waits ? "" : Date.now() - waitAt < 1e3 ? "" : "Reading name tables for " + waitFor + " in the background" + (Date.now() - waitAt >= 5e3 && got && got[1] ? " (" + got[0] + " of " + got[1] + ")" : "") + ". You can keep working.";
-    shared.busy(t);
-  }
-  function tick() {
-    busyShow();
-    if (waits) waitT = setTimeout(tick, 250);
-  }
-  function busy(p, op) {
-    if (!waits) {
-      waits = 0;
-      waitAt = Date.now();
-      got = null;
-      waitT = setTimeout(tick, 250);
-      waitFor = op === "annotate" ? "Annotate" : "Find";
-    }
-    waits++;
-    var end = function() {
-      if (--waits) return;
-      clearTimeout(waitT);
-      waitT = null;
-      busyShow();
-    };
-    p.then(end, end);
-    return p;
-  }
-  function offAsk(op, args) {
-    return busy(offAsk1(op, args), op);
-  }
-  function offAsk1(op, args) {
-    if (!offNo2 && !offW2 && typeof Worker !== "undefined" && V && V.renderers) {
-      offCalls2 = {};
-      offSeq2 = 0;
-      try {
-        offW2 = new Worker(V.renderers + "annotation/worker.js" + (V.build || ""));
-        offW2.onmessage = function(e) {
-          var m = e.data, c = offCalls2[m.id];
-          if (m.progress) {
-            progress(m.progress[0], m.progress[1]);
-            return;
-          }
-          if (!c) return;
-          delete offCalls2[m.id];
-          if (m.heads) heads = m.heads;
-          if ("err" in m) c[1](m);
-          else c[0](m.out);
-        };
-        offW2.onerror = function(e) {
-          if (e && e.preventDefault) e.preventDefault();
-          offDown2();
-        };
-      } catch (e) {
-        offNo2 = true;
-        offW2 = null;
-      }
-    }
-    var here2 = function() {
-      return tables().then(function(I) {
-        return run(op, I, learnedText, args);
-      });
-    };
-    if (!offW2) return here2();
-    return new Promise(function(res, rej) {
-      var id = ++offSeq2;
-      offCalls2[id] = [res, rej];
-      offW2.postMessage({ id, op, at: new URL(base(), location.href).href, args });
-    }).then(null, function(m) {
-      if (m && m.tables) throw new Error(m.err);
-      return here2();
-    });
   }
   function noteOf(all, day, kind, tier, I) {
     var src2 = import_tables.default.sourcesOf(all, kind, tier, I);
@@ -8486,13 +8088,13 @@
     };
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
   }
-  function plan(items2, procs, I, learned) {
+  function plan(items2, procs, I) {
     var day = today(), pairs = [];
     items2.forEach(function(it) {
       var k = it.label && import_layer2.default.identity(it.kind, it.keys, I);
       if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: "" });
     });
-    var J = Object.assign({}, I, { learned: import_tables.default.index({ learned: learned != null ? learned : learnedText || "" }, pairs).learned });
+    var J = Object.assign({}, I, { learned: import_tables.default.index({ learned: learnedText || "" }, pairs).learned });
     var W = import_layer2.default.planAll(items2, procs || [], J), out = [];
     items2.forEach(function(it) {
       var r = W[it.id];
@@ -8502,72 +8104,29 @@
     });
     return out;
   }
-  function planProcs(items2, ids, procs, list3, I) {
+  function planProcs(fmt2, ids, procs, list3, I) {
     var want = ids ? procs.filter(function(p) {
       return ids.indexOf(p.id) >= 0 || (p.nodes || []).some(function(n) {
         return ids.indexOf(n) >= 0;
       });
     }) : procs;
     if (!want.length) return [];
-    var got2 = {};
+    var items2 = fmt2.ids.items(null) || [], got = {};
     items2.forEach(function(it) {
-      got2[it.id] = (it.keys || []).slice();
+      got[it.id] = (it.keys || []).slice();
     });
     list3.forEach(function(w) {
-      if (got2[w.id]) got2[w.id] = got2[w.id].concat(w.is, w.encodedBy);
+      if (got[w.id]) got[w.id] = got[w.id].concat(w.is, w.encodedBy);
     });
-    return import_process.default.plan(import_process.default.keyed(want, items2, got2), I).map(function(w) {
+    return import_process.default.plan(import_process.default.keyed(want, items2, got), I).map(function(w) {
       return { id: w.id, proc: true, is: w.is, encodedBy: [], property: [] };
     });
   }
-  function runAnnotate(I, learned, a) {
-    var list3 = plan(a.items, a.procs, I, learned);
-    return list3.concat(planProcs(a.all, a.ids, a.procs, list3, I));
-  }
-  function runFind(I, learned, a) {
-    var items2 = a.items, item = items2.filter(function(it) {
-      return (it.nodes || [it.id]).indexOf(a.id) >= 0;
-    })[0];
-    if (!item) return null;
-    var pairs = [];
-    items2.forEach(function(it) {
-      if (it === item) return;
-      var k = it.label && import_layer2.default.identity(it.kind, it.keys, I);
-      if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: "" });
-    });
-    var J = Object.assign({}, I, { learned: import_tables.default.index({ learned: learned || "" }, pairs).learned });
-    var res = import_find.default.find(item, a.text, J, { items: items2, procs: a.procs });
-    var same2 = [], name2 = function(l) {
-      return l.replace(/\s+/g, " ").trim().toLowerCase();
-    };
-    if (a.twins && item.label) items2.forEach(function(it) {
-      if (it !== item && it.kind === item.kind && !(it.keys || []).length && it.label && name2(it.label) === name2(item.label)) same2.push(it.id);
-    });
-    return { res, item, same: same2 };
-  }
-  function runProc(I, learned, a) {
-    var p = a.procs.filter(function(q) {
-      return q.id === a.pid;
-    })[0];
-    return p ? import_process.default.find(import_process.default.keyed([p], a.items)[0], I, a.have) : null;
-  }
-  function runOnline(I, learned, a) {
-    return import_online.default.parse(a.kind, a.answers, I, a.keys);
-  }
-  function run(op, I, learned, a) {
-    return (op === "annotate" ? runAnnotate : op === "find" ? runFind : op === "online" ? runOnline : runProc)(I, learned, a);
-  }
   function annotate(fmt2, ids, warn2) {
     if (!fmt2 || !fmt2.ids || !fmt2.ids.items) return Promise.resolve(false);
-    var procs = fmt2.ids.procs ? fmt2.ids.procs() : [], items2 = fmt2.ids.items(ids || null) || [];
-    return offAsk("annotate", { items: items2, all: ids ? fmt2.ids.items(null) || [] : items2, procs, ids: ids || null }).then(function(all) {
-      var now = {};
-      (fmt2.ids.items(null) || []).concat(fmt2.ids.procs ? fmt2.ids.procs() : []).forEach(function(x) {
-        now[x.id] = 1;
-      });
-      all = all.filter(function(w) {
-        return now[w.id];
-      });
+    return tables().then(function(I) {
+      var procs = fmt2.ids.procs ? fmt2.ids.procs() : [], list3 = plan(fmt2.ids.items(ids || null) || [], procs, I);
+      var all = list3.concat(planProcs(fmt2, ids, procs, list3, I));
       return all.length ? fmt2.ids.writeAll(all) : false;
     }, function() {
       if (warn2) warn2("Annotate needs its name tables; not reached.");
@@ -8576,25 +8135,42 @@
   }
   function findFor(fmt2, id, text, warn2) {
     if (!fmt2 || !fmt2.ids || !fmt2.ids.items) return Promise.resolve(null);
-    return offAsk("find", { items: fmt2.ids.items(null) || [], id, text, procs: fmt2.ids.procs ? fmt2.ids.procs() : [], twins: !!fmt2.ids.twins }).then(null, function() {
+    return tables().then(function(I) {
+      var items2 = fmt2.ids.items(null) || [], item = items2.filter(function(it) {
+        return (it.nodes || [it.id]).indexOf(id) >= 0;
+      })[0];
+      if (!item) return null;
+      var pairs = [];
+      items2.forEach(function(it) {
+        if (it === item) return;
+        var k = it.label && import_layer2.default.identity(it.kind, it.keys, I);
+        if (k) pairs.push({ label: it.label, kind: it.kind, keys: k, map: "" });
+      });
+      var J = Object.assign({}, I, { learned: import_tables.default.index({ learned: learnedText || "" }, pairs).learned });
+      var res = import_find.default.find(item, text, J, { items: items2, procs: fmt2.ids.procs ? fmt2.ids.procs() : [] });
+      var same2 = [];
+      if (fmt2.ids.twins && item.label) items2.forEach(function(it) {
+        if (it !== item && it.kind === item.kind && !(it.keys || []).length && it.label && it.label.replace(/\s+/g, " ").trim().toLowerCase() === item.label.replace(/\s+/g, " ").trim().toLowerCase()) same2.push(it.id);
+      });
+      return { res, item, same: same2 };
+    }, function() {
       if (warn2) warn2("Find needs its name tables; not reached.");
       return null;
     });
   }
-  function findWrite(fmt2, id, kind, links, got2, others) {
+  function findWrite(fmt2, id, kind, links, got, others) {
     var del = import_find.default.replaced(kind, links), w;
-    if (got2.sure) {
-      var all = got2.sure.is.concat(got2.sure.encodedBy, got2.sure.property);
-      w = { is: got2.sure.is, encodedBy: got2.sure.encodedBy, property: got2.sure.property, note: noteOf(all, today(), kind, got2.sure.tier, heads) };
+    if (got.sure) {
+      var all = got.sure.is.concat(got.sure.encodedBy, got.sure.property);
+      w = { is: got.sure.is, encodedBy: got.sure.encodedBy, property: got.sure.property, note: noteOf(all, today(), kind, got.sure.tier, ix) };
     } else {
-      var rows = got2.rows || [];
+      var rows = got.rows || [];
       if (!rows.length) return false;
       if (rows.length === 1) w = { is: rows[0].write.is, encodedBy: rows[0].write.encodedBy, property: rows[0].write.property };
       else w = { is: [], encodedBy: [], property: [], version: [].concat.apply([], rows.map(function(r) {
         return r.version || r.write.is;
       })) };
       w.noteDrop = true;
-      if (got2.online) w.online = import_online.default.noteOf(rows.length === 1 ? w.is.concat(w.encodedBy, w.property) : w.version, got2.online, today());
     }
     var list3 = [Object.assign({ id, del }, w)];
     (others || []).forEach(function(o) {
@@ -8602,61 +8178,15 @@
     });
     return fmt2.ids.writeAll(list3);
   }
-  function ask1(url, sent) {
-    var c = typeof AbortController !== "undefined" ? new AbortController() : null, t = c ? setTimeout(function() {
-      c.abort();
-    }, 15e3) : null;
-    return fetch(url, c ? { signal: c.signal } : void 0).then(function(r) {
-      return r.text().then(function(x) {
-        return { sent, status: r.status, text: x, release: r.headers.get("x-uniprot-release") || "" };
-      });
-    }).then(function(a) {
-      clearTimeout(t);
-      return a;
-    }, function() {
-      clearTimeout(t);
-      return { sent, status: 0, text: "", release: "" };
-    });
-  }
-  function findOnline(kind, text, keys) {
-    var Q = import_online.default.queries(kind, text);
-    if (!Q) return Promise.resolve(null);
-    var off2 = function(no2) {
-      return { mode: "off", offline: !!no2, head: "", rows: [], online: { db: Q.db, release: "", sent: [] } };
-    };
-    if (typeof navigator !== "undefined" && navigator.onLine === false) return Promise.resolve(off2(true));
-    var got2 = Q.first ? Q.urls.reduce(function(p, u, i) {
-      return p.then(function(list3) {
-        var last = list3[list3.length - 1];
-        if (last && last.status === 200 && /"chebi_accession"/.test(last.text)) return list3;
-        return ask1(u, Q.sent[i]).then(function(a) {
-          return list3.concat([a]);
-        });
-      });
-    }, Promise.resolve([])) : Promise.all(Q.urls.map(function(u, i) {
-      return ask1(u, Q.sent[i]);
-    }));
-    return got2.then(function(answers) {
-      if (!answers.some(function(a) {
-        return a.status;
-      })) return off2(typeof navigator !== "undefined" && navigator.onLine === false);
-      return offAsk("online", { kind, answers, keys: keys || [] }).then(
-        function(r) {
-          return r || off2(false);
-        },
-        function() {
-          var o = off2(false);
-          o.tables = true;
-          return o;
-        }
-      );
-    }).then(null, function() {
-      return off2(false);
-    });
-  }
   function findProc(fmt2, pid, have, warn2) {
     if (!fmt2 || !fmt2.ids || !fmt2.ids.procs) return Promise.resolve(null);
-    return offAsk("proc", { procs: fmt2.ids.procs(), pid, items: fmt2.ids.items(null) || [], have }).then(null, function() {
+    return tables().then(function(I) {
+      var p = fmt2.ids.procs().filter(function(q) {
+        return q.id === pid;
+      })[0];
+      if (!p) return null;
+      return import_process.default.find(import_process.default.keyed([p], fmt2.ids.items(null) || [])[0], I, have);
+    }, function() {
       if (warn2) warn2("Find needs its name tables; not reached.");
       return null;
     });
@@ -8671,7 +8201,7 @@
       return import_tables.default.datesLine(head, today());
     }, function() {
       datesText = void 0;
-      return "";
+      return "The name tables were not reached.";
     });
     return datesText;
   }
@@ -8679,9 +8209,6 @@
     return fmt2 && fmt2.ids && fmt2.ids.items ? ["Annotate", function() {
       annotate(fmt2, ids, warn2);
     }] : null;
-  }
-  function onlineDb(kind) {
-    return import_online.default.db(kind);
   }
 
   // editor/src/cdcreate.js
@@ -9305,8 +8832,8 @@
   }
   function cdGateOk(i) {
     if (i < 0) return false;
-    var r = cdRole(i), need2 = cdMk.NEED[CD_GATE[tool.kind]], got2 = shared.cdGate && shared.cdGate.kind === CD_GATE[tool.kind] ? shared.cdGate.inputs : [];
-    if (got2.length < need2) return r === "epn" && got2.indexOf(nodes2[i].id) < 0;
+    var r = cdRole(i), need2 = cdMk.NEED[CD_GATE[tool.kind]], got = shared.cdGate && shared.cdGate.kind === CD_GATE[tool.kind] ? shared.cdGate.inputs : [];
+    if (got.length < need2) return r === "epn" && got.indexOf(nodes2[i].id) < 0;
     return r === "proc" || r === "epn" && !cdStrict();
   }
   function cdGateLand(i, P) {
@@ -9330,8 +8857,8 @@
     });
   }
   function cdGateLand0(k, P) {
-    var need2 = cdMk.NEED[CD_GATE[tool.kind]], got2 = shared.cdGate && shared.cdGate.kind === CD_GATE[tool.kind] ? shared.cdGate.inputs.length : 0;
-    return got2 >= need2 ? cdGateLand(k, P) : null;
+    var need2 = cdMk.NEED[CD_GATE[tool.kind]], got = shared.cdGate && shared.cdGate.kind === CD_GATE[tool.kind] ? shared.cdGate.inputs.length : 0;
+    return got >= need2 ? cdGateLand(k, P) : null;
   }
   function __run142() {
     V.view.addEventListener("pointerleave", function() {
@@ -11271,24 +10798,7 @@
       return x.q === "bqbiol:is";
     }).map(function(x) {
       return { key: x.key, db: x.db, val: x.val, own: !!x.db };
-    }), signal: cdRxSignal(R.id) };
-  }
-  function cdRxSignal(rid2) {
-    var t = shared.cd.now, R;
-    try {
-      R = cdMk.about(t, rid2);
-    } catch (e) {
-      return false;
-    }
-    return R.br.concat(R.rl, R.bp, R.pl).some(function(a) {
-      var A;
-      try {
-        A = cdMk.aliasInfo(t, a);
-      } catch (e) {
-        return false;
-      }
-      return !!(A && /^(PROTEIN|GENE|RNA|ANTISENSE_RNA|COMPLEX|RECEPTOR|ION_CHANNEL|TRUNCATED)$/.test(A.cls || ""));
-    });
+    }) };
   }
   function cdRxIdsSet(rid2, add2, del) {
     var keep3 = shared.selE.length === 1 && !shared.selN.length && /\|[mrp]\d+$/.test(edges2[shared.selE[0]].id) ? edges2[shared.selE[0]].id : rid2;
@@ -11438,7 +10948,6 @@
         if (w.property.length) t = cdMk.setQual(t, w.id, "bqbiol:hasProperty", w.property);
         if (w.note) t = cdMk.noteLine(t, w.id, "Annotated automatically:", w.note);
         else if (w.noteDrop) t = cdMk.noteLineDrop(t, w.id, "Annotated automatically:");
-        if (w.online) t = cdMk.noteLine(t, w.id, "Searched online:", w.online);
       });
       return t;
     }, shared.selN.map(function(k) {
@@ -14533,9 +14042,7 @@
     dirP = null;
     dirNow = null;
     try {
-      if (V.mapIds && V.loadMoved) (V.later || function(f) {
-        f();
-      })(V.loadMoved);
+      if (V.mapIds && V.loadMoved) V.loadMoved();
     } catch (e) {
     }
   }
@@ -15103,7 +14610,7 @@
     return go();
   }
   function remapU(fn, also, disk) {
-    var log2 = null, web = webTab(), run2 = function() {
+    var log2 = null, web = webTab(), run = function() {
       plWebAt = web;
       try {
         log2 = fn ? remap(fn) : { gs: mineGroups(), recs: {}, moved: {}, pages: {}, pubs: {}, ex: [], order: V.orderNow(), closed: Object.assign({}, V.closed), sent: Promise.resolve() };
@@ -15117,14 +14624,14 @@
       }
       return disk ? Promise.all([log2.sent, diskGroup(disk[0], disk[1])]) : log2.sent;
     };
-    var fwd = run2();
+    var fwd = run();
     listDid(function() {
       var l = log2;
       return fwd.then(function() {
         return Promise.all([unmap(l), disk && diskGroup(disk[1], disk[0])]);
       });
     }, function() {
-      fwd = run2();
+      fwd = run();
       return fwd;
     });
     return fwd;
@@ -15632,8 +15139,8 @@
     });
   }
   function moveMany(ids, g, before) {
-    var top = before === true, run2 = top ? ids.slice().reverse() : ids;
-    return run2.reduce(function(p, id) {
+    var top = before === true, run = top ? ids.slice().reverse() : ids;
+    return run.reduce(function(p, id) {
       return p.then(function() {
         return moveTo(id, g, before, ids.indexOf(id), ids.length);
       });
@@ -15859,7 +15366,7 @@
       delete V.closed[to];
       V.saveClosed();
     }
-    var gone = null, run2 = function() {
+    var gone = null, run = function() {
       return ms.reduce(function(p, m) {
         return p.then(function() {
           return web ? webCopyOf(m, into(m.group || "")) : copyOf(m, null, mapName(m), false, null, into(m.group || ""));
@@ -15892,7 +15399,7 @@
       });
       return Promise.resolve();
     }
-    var fwd = listMade(run2), e = listPast[listPast.length - 1], u = e.undo, r = e.redo;
+    var fwd = listMade(run), e = listPast[listPast.length - 1], u = e.undo, r = e.redo;
     e.undo = function() {
       return Promise.resolve(u()).then(function() {
         drop();
@@ -16549,8 +16056,8 @@
     Object.keys(mine).forEach(function(k) {
       var r = mine[k], s = r.site && stems[r.site];
       if (!s) return;
-      var waits2 = on && site && rid(site.id) === k || r.saved != null && r.text !== r.saved;
-      if (waits2 || r.sha && s.src && s.src !== r.sha && Date.now() - r.at < 36e5) {
+      var waits = on && site && rid(site.id) === k || r.saved != null && r.text !== r.saved;
+      if (waits || r.sha && s.src && s.src !== r.sha && Date.now() - r.at < 36e5) {
         held3[s.id] = 1;
         return;
       }
@@ -16636,8 +16143,8 @@
   function restoreExamples() {
     var gh2 = !!(repo() && token());
     var ids = exampleIds(), was = null, done = null, step2 = {};
-    var fwd = run2();
-    function run2() {
+    var fwd = run();
+    function run() {
       was = examplesWas(ids);
       examplesHere(ids, gh2);
       if (!gh2) return Promise.resolve();
@@ -16669,7 +16176,7 @@
     };
     step2.redo = function() {
       done = null;
-      fwd = run2();
+      fwd = run();
       return fwd;
     };
     listDid(step2.undo, step2.redo, step2);
@@ -17369,13 +16876,13 @@
       };
       return Promise.all([api("/git/commits/" + h).then(ghJson), a.acts.length ? read2("places.tsv") : null].concat(a.pages.map(function(p) {
         return read2(ghPath(filePath("maps", p.stem || stemOf(p.id), ".md")));
-      }))).then(function(got2) {
+      }))).then(function(got) {
         var tree = a.pages.map(function(p, i) {
-          var d = got2[i + 2];
+          var d = got[i + 2];
           return { path: filePath("maps", p.stem || stemOf(p.id), ".md"), mode: "100644", type: "blob", content: frontText(p.id, d ? textOf(d.content) : null, frontEdit(p.id, p.spec), at2) };
         });
         if (a.acts.length) {
-          var pl = got2[1] ? import_places.default.parse(textOf(got2[1].content)) : { rows: [], unread: [] };
+          var pl = got[1] ? import_places.default.parse(textOf(got[1].content)) : { rows: [], unread: [] };
           if (pl.unread.length) {
             placesUnread(pl.unread);
             throw new Error("places.tsv on GitHub has lines this viewer cannot read (" + pl.unread[0] + "), not written");
@@ -17384,7 +16891,7 @@
           text = import_places.default.write(rows);
           tree.push({ path: "places.tsv", mode: "100644", type: "blob", content: text });
         }
-        return ghPost("/git/trees", { base_tree: got2[0].tree.sha, tree });
+        return ghPost("/git/trees", { base_tree: got[0].tree.sha, tree });
       }).then(function(t) {
         return ghPost("/git/commits", { message: a.message, tree: t.sha, parents: [h] });
       }).then(function(c) {
@@ -18185,7 +17692,7 @@
     return btoa(s);
   }
   function siteGlyphs() {
-    var got2 = api("/contents/maps/glyphs?ref=main").then(function(r) {
+    var got = api("/contents/maps/glyphs?ref=main").then(function(r) {
       return r.status === 404 ? [] : ghJson(r);
     }).then(function(d) {
       return dirWhole("maps/glyphs", d).then(function(y) {
@@ -18199,7 +17706,7 @@
       return o;
     });
     return function(n) {
-      return got2.then(function(o) {
+      return got.then(function(o) {
         return o[n] || null;
       });
     };
@@ -18681,14 +18188,14 @@
         return [];
       });
     };
-    var got2 = Promise.all([gh2 ? fromGh().then(function(l) {
+    var got = Promise.all([gh2 ? fromGh().then(function(l) {
       recErr = null;
       return l;
     }, function(e) {
       recErr = e;
       return [];
     }) : Promise.resolve([]), fromBrowser(), fromFolder()]);
-    recsNow = got2.then(function(ls) {
+    recsNow = got.then(function(ls) {
       var seen2 = {}, l = [];
       ls.forEach(function(x) {
         (x || []).filter(Boolean).forEach(function(r) {
@@ -19179,7 +18686,7 @@
             });
           }), pl, api("/git/commits/" + h).then(j), more, texts]);
         }).then(function(cm) {
-          var d = cm[0], got2 = !cm[1] ? null : cm[1].content ? import_places.default.parse(textOf(cm[1].content)) : { rows: [], unread: [] };
+          var d = cm[0], got = !cm[1] ? null : cm[1].content ? import_places.default.parse(textOf(cm[1].content)) : { rows: [], unread: [] };
           var taken2 = Object.assign({}, used);
           d.forEach(function(f) {
             taken2[f.name.replace(/\.[^.]+$/, "")] = 1;
@@ -19187,7 +18694,7 @@
           (V.maps || []).forEach(function(m) {
             if (m.publicName) taken2[m.publicName] = 1;
           });
-          (got2 && got2.rows || []).concat(plc ? plc.rows : []).forEach(function(r) {
+          (got && got.rows || []).concat(plc ? plc.rows : []).forEach(function(r) {
             if (r.kind === "map") taken2[r.id] = 1;
           });
           ids = part.map(function(it) {
@@ -19196,11 +18703,11 @@
             taken2[id] = 1;
             return id;
           });
-          if (got2 && got2.unread.length) placesUnread(got2.unread);
-          else if (got2) {
+          if (got && got.unread.length) placesUnread(got.unread);
+          else if (got) {
             acts = placesMadeActs(part, ids);
             try {
-              rows = import_places.default.apply(got2.rows, acts).rows;
+              rows = import_places.default.apply(got.rows, acts).rows;
               text = import_places.default.write(rows);
             } catch (e) {
               late = acts;
@@ -19876,6 +19383,7 @@
   var fromAsked;
   var ownLost;
   var ownSha;
+  var recIds;
   function __run362() {
     FROM_DIR = ".viewer", FROM_FILE = "from-github.json", fromLast = null, fromTimer = null, fromBusy = false, fromKnown = false;
     fromLost = [], fromHeld = {}, fromAsked = false;
@@ -21169,12 +20677,12 @@
         plc.sha = d.sha;
         return false;
       }
-      var was = plc && plc.repo === repo() ? import_places.default.write(plc.rows) : "", got2 = import_places.default.parse(textOf(d.content || ""));
-      if (got2.unread.length) {
-        placesUnread(got2.unread);
+      var was = plc && plc.repo === repo() ? import_places.default.write(plc.rows) : "", got = import_places.default.parse(textOf(d.content || ""));
+      if (got.unread.length) {
+        placesUnread(got.unread);
         return false;
       }
-      var rows = placesWaiting(got2.rows);
+      var rows = placesWaiting(got.rows);
       placesKeep(rows, d.sha);
       return import_places.default.write(rows) !== was;
     }).catch(function() {
@@ -21186,12 +20694,12 @@
     return api("/contents/places.tsv?ref=main").then(function(r) {
       return r.status === 404 ? {} : ghJson(r);
     }).then(function(d) {
-      var got2 = d.content ? import_places.default.parse(textOf(d.content)) : { rows: [], unread: [] };
-      if (got2.unread.length) {
-        placesUnread(got2.unread);
-        throw new Error("places.tsv on GitHub has lines this viewer cannot read (" + got2.unread[0] + "), not written");
+      var got = d.content ? import_places.default.parse(textOf(d.content)) : { rows: [], unread: [] };
+      if (got.unread.length) {
+        placesUnread(got.unread);
+        throw new Error("places.tsv on GitHub has lines this viewer cannot read (" + got.unread[0] + "), not written");
       }
-      rows = import_places.default.apply(got2.rows, acts).rows;
+      rows = import_places.default.apply(got.rows, acts).rows;
       return api("/contents/places.tsv", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, content: b64(import_places.default.write(rows)), sha: d.sha || void 0, branch: "main" }) });
     }).then(function(r) {
       if ((r.status === 409 || r.status === 422) && tries < 3) return new Promise(function(ok) {
@@ -21223,16 +20731,16 @@
   }
   function placesHere(acts) {
     if (!placesOn() || !acts || !acts.length) return null;
-    var got2;
+    var got;
     try {
-      got2 = import_places.default.apply(plc.rows, acts);
+      got = import_places.default.apply(plc.rows, acts);
     } catch (e) {
       warn("Places not changed (" + (e.places ? e.places[0] : e.message) + ").");
       return null;
     }
-    placesKeep(got2.rows);
+    placesKeep(got.rows);
     plcWrote.at = Date.now();
-    return got2.back;
+    return got.back;
   }
   function placesFlush() {
     var s = plSend;
@@ -22573,7 +22081,7 @@
     });
     return fwd;
   }
-  function listMade(run2) {
+  function listMade(run) {
     var ks = [], at2 = V.current ? V.current.id : location.hash.slice(1);
     var e = {
       undo: function() {
@@ -22599,7 +22107,7 @@
       Object.keys(mine).forEach(function(id) {
         had[id] = !mine[id].hidden;
       });
-      return Promise.resolve(run2()).then(function() {
+      return Promise.resolve(run()).then(function() {
         Object.keys(mine).forEach(function(id) {
           if (!had[id] && !mine[id].hidden) ks.push(listKey(mine[id]));
         });
@@ -23082,13 +22590,13 @@
         var x2 = a.name.match(/\.[^.]+$/)[0], y = b.name.match(/\.[^.]+$/)[0];
         return rank[x2] - rank[y] || (a.name < b.name ? -1 : 1);
       });
-      var checks = [], got2 = {}, todo = maps.filter(function(f) {
+      var checks = [], got = {}, todo = maps.filter(function(f) {
         var ext2 = f.name.match(/\.[^.]+$/)[0], id = f.name.slice(0, -ext2.length), c = had[id], mdSha = md[id] || "";
         f.ext = ext2;
         f.id = f.stem = id;
         f.mdSha = mdSha;
         if (c && c.sha === f.sha && c.mdSha === mdSha && c.ext === ext2 && "body" in c) {
-          got2[f.path] = c;
+          got[f.path] = c;
           return c.checked ? false : (checks.push(f), false);
         }
         return true;
@@ -23097,9 +22605,9 @@
         return Promise.all([privText(f.path, f.sha), f.mdSha ? privText(filePath("maps", f.stem, ".md"), f.mdSha) : ""]).then(function(t) {
           return drawText(t[0]).then(function(d) {
             news = true;
-            got2[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), body: privBody(t[1]), checked: true };
+            got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), body: privBody(t[1]), checked: true };
             var o = had[f.id];
-            if (o && o.sha === f.sha && o.click) got2[f.path].click = o.click;
+            if (o && o.sha === f.sha && o.click) got[f.path].click = o.click;
           });
         }).catch(function() {
         });
@@ -23112,25 +22620,25 @@
         return privClick(now[id], id, cl, st);
       };
       var check = Promise.all(checks.map(function(f) {
-        var c = got2[f.path];
+        var c = got[f.path];
         return blobSha(c.text).then(function(s) {
           if (s === c.sha) {
-            got2[f.path] = Object.assign({}, c, { checked: true });
+            got[f.path] = Object.assign({}, c, { checked: true });
             news = true;
           } else {
-            delete got2[f.path];
+            delete got[f.path];
             todo.push(f);
           }
         });
       }));
       var redraw = function() {
         return Promise.all(maps.map(function(f) {
-          var c = got2[f.path];
+          var c = got[f.path];
           if (!c || !c.text || !c.svg) return null;
           return drawnStale(c.text, c.svg).then(function(old) {
             if (!old) return;
             return drawText(c.text).then(function(d) {
-              got2[f.path] = Object.assign({}, got2[f.path], { svg: d.svg, width: d.width, height: d.height });
+              got[f.path] = Object.assign({}, got[f.path], { svg: d.svg, width: d.width, height: d.height });
               news = true;
             }, function() {
             });
@@ -23141,7 +22649,7 @@
         return Promise.all([lane(), lane(), lane(), lane()]);
       }).then(function() {
         maps.forEach(function(f) {
-          if (got2[f.path]) now[f.id] = got2[f.path];
+          if (got[f.path]) now[f.id] = got[f.path];
         });
         return Promise.all(Object.keys(now).map(click2).concat([privExtras(files, now, st)]));
       }).then(function() {
@@ -28454,10 +27962,10 @@
       if (e.key === "Escape") {
         e.stopPropagation();
         pxListClose();
+      } else if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("m2-ed-pfr")) {
+        e.preventDefault();
+        pxClick(e);
       }
-    });
-    px.querySelector(".m2-ed-pxfl").addEventListener("change", function() {
-      pickSync(px.querySelector(".m2-ed-pxfl"));
     });
     var pin = prefs.querySelector(".m2-ed-pin");
     var enterAt = 0, pressAt = 0;
@@ -28506,7 +28014,7 @@
     prefs.querySelector(".m2-ed-padd").addEventListener("focusout", function() {
       setTimeout(function() {
         var row = prefs.querySelector(".m2-ed-padd");
-        if (!row.contains(document.activeElement) && !pin.value.trim() && !findOn()) refsClose();
+        if (!row.contains(document.activeElement) && !pin.value.trim()) refsClose();
       }, 0);
     });
     pdb.addEventListener("focus", function() {
@@ -28523,10 +28031,10 @@
       if (e.key === "Escape") {
         e.stopPropagation();
         findClose();
+      } else if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("m2-ed-pfr") && !e.target.querySelector("input")) {
+        e.preventDefault();
+        findClick(e);
       }
-    });
-    prefs.querySelector(".m2-ed-pfl").addEventListener("change", function() {
-      pickSync(prefs.querySelector(".m2-ed-pfl"));
     });
     prefs.addEventListener("click", function(e) {
       if (e.target.closest && e.target.closest(".m2-ed-pplus")) {
@@ -28564,35 +28072,6 @@
   }
   var findState;
   var findSeq;
-  function pickRow(i, body, cur, on2) {
-    return '<label class="m2-ed-pfr' + (cur ? " m2-ed-pfcur" : "") + '" data-i="' + i + '"><input type="checkbox"' + (on2 ? " checked" : "") + ' data-i="' + i + '"><span class="m2-ed-pfb">' + body + "</span></label>";
-  }
-  function pickFoot(n) {
-    return '<div class="m2-ed-pffoot"><button type="button" class="m2-ui-text m2-ed-pfx">Close</button>' + (n ? '<button type="button" class="m2-ui-text m2-ed-pfgo">Add</button>' : "") + "</div>";
-  }
-  function pickSync(L) {
-    var b = L.querySelector(".m2-ed-pfgo");
-    if (b) b.disabled = !L.querySelector('input[type="checkbox"][data-i]:checked');
-  }
-  function pickedRows(L, rows) {
-    return Array.prototype.filter.call(L.querySelectorAll('input[type="checkbox"][data-i]'), function(c) {
-      return c.checked;
-    }).map(function(c) {
-      return rows[+c.dataset.i];
-    });
-  }
-  function pickJoin(rows) {
-    var u = function(k) {
-      var o = [];
-      rows.forEach(function(r) {
-        (r.write[k] || []).forEach(function(x) {
-          if (o.indexOf(x) < 0) o.push(x);
-        });
-      });
-      return o;
-    };
-    return { is: u("is"), encodedBy: u("encodedBy"), property: u("property") };
-  }
   function findOn() {
     return !!findState;
   }
@@ -28630,55 +28109,23 @@
         findSay(at2, F.res.head);
         return;
       }
-      findState = { at: at2, res: F.res, same: F.same || [], kind: R.kind, name: text || F.item && F.item.label || "", label: F.item && F.item.label || "", keys: F.item && F.item.keys || [] };
-      findDraw();
-    });
-  }
-  function findOff(res) {
-    return !res.online && (res.mode === "none" || res.typed);
-  }
-  function findAgain(res) {
-    return findOff(res) || !!res.online && res.mode === "none";
-  }
-  function findOnlineRun() {
-    var S = findState, R = annNow(), b = prefs.querySelector(".m2-ed-pfong");
-    if (!S || !S.res || !findAgain(S.res) || !R || R.at !== S.at) return;
-    var seq = ++findSeq, name2 = prefs.querySelector(".m2-ed-pin").value.trim() || S.label;
-    if (!name2) return;
-    if (b) {
-      b.disabled = true;
-      b.textContent = "Searching online";
-    }
-    findOnline(S.kind, name2, S.keys).then(function(res) {
-      var R22 = annNow();
-      if (seq !== findSeq || !R22 || R22.at !== S.at || findState !== S) return;
-      if (!res || res.mode === "off") {
-        S.onSay = res && res.offline ? "Search online: no connection" : res && res.tables ? "Search online: name tables not reached" : "Search online: not reached";
-        findDraw();
-        return;
-      }
-      findState = { at: S.at, res, same: S.same, kind: S.kind, name: name2, label: S.label, keys: S.keys };
+      findState = { at: at2, res: F.res, same: F.same || [] };
       findDraw();
     });
   }
   function findDraw() {
-    var S = findState, res = S.res, L = prefs.querySelector(".m2-ed-pfl"), esc2 = escHtml, ea = escAttr;
+    var S = findState, res = S.res, L = prefs.querySelector(".m2-ed-pfl"), fam = res.mode === "family", esc2 = escHtml, ea = escAttr;
     L.className = "m2-ed-pfl";
-    var off2 = findOff(res), db2 = findAgain(res) && onlineDb(S.kind);
-    var h = '<div class="m2-ui-note m2-ed-pfh">' + esc2(off2 ? res.typed ? res.head.replace(/^No match/, "Not in the site's tables") : "Not in the site's tables" : res.head) + "</div>";
-    if (off2 && !res.rows.length && S.name) h += '<div class="m2-ui-note m2-ed-pfw">Names starting with "' + esc2(S.name) + '": none</div>';
-    if (res.online && res.said) h += '<div class="m2-ui-note m2-ed-pfw">' + esc2(res.said) + "</div>";
+    var h = '<div class="m2-ui-note m2-ed-pfh">' + esc2(res.head) + "</div>";
     h += res.rows.map(function(r, i) {
       var link2 = '<a class="m2-ed-pfa" href="' + ea(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc2(r.db + " " + r.val) + "</a>";
       var body = '<span class="m2-ed-pfn">' + esc2(r.name) + "</span>" + link2 + '<span class="m2-ui-note m2-ed-pfw">' + esc2(r.note + (r.current ? " \xB7 current" : "")) + "</span>";
-      return pickRow(i, body, r.current, r.current || res.rows.length === 1);
+      return fam ? '<label class="m2-ed-pfr' + (r.current ? " m2-ed-pfcur" : "") + '" data-i="' + i + '"><input type="checkbox"' + (r.current ? " checked" : "") + ' data-i="' + i + '"><span class="m2-ed-pfb">' + body + "</span></label>" : '<div class="m2-ed-pfr' + (r.current ? " m2-ed-pfcur" : "") + '" data-i="' + i + '" role="button" tabindex="0" title="Write ' + ea(r.name) + '"><span class="m2-ed-pfb">' + body + "</span></div>";
     }).join("");
     var R = annNow(), lab = R ? findName(R.id) : "";
     if (S.same.length && res.rows.length) h += '<label class="m2-ed-pfalso"><input type="checkbox" checked class="m2-ed-pfboth"><span class="m2-ui-note">also the ' + S.same.length + " other " + esc2(lab) + "</span></label>";
-    if (db2) h += '<div class="m2-ed-pfon"><button type="button" class="m2-ui-text m2-ed-pfong" title="Send this name to ' + ea(db2) + '">' + esc2(S.onSay || "Search online") + '</button><span class="m2-ui-note">' + esc2(db2) + "</span></div>";
-    h += pickFoot(res.rows.length);
+    h += '<div class="m2-ed-pffoot">' + (fam && res.rows.length ? '<button type="button" class="m2-ui-text m2-ed-pfgo">Write ticked</button>' : "") + '<button type="button" class="m2-ui-text m2-ed-pfx">Close</button></div>';
     L.innerHTML = h;
-    pickSync(L);
     prefs.querySelector(".m2-ed-pfrow").hidden = false;
   }
   function findName(id) {
@@ -28695,29 +28142,30 @@
       findClose();
       return;
     }
-    if (t.closest(".m2-ed-pfong")) {
-      findOnlineRun();
-      return;
-    }
     var R = annNow(), pf = propFmt();
     if (!R || R.at !== S.at || !pf || !pf.ids) {
       findClose();
       return;
     }
     var both = prefs.querySelector(".m2-ed-pfboth"), others = both && both.checked ? S.same : [], rows;
-    if (!t.closest(".m2-ed-pfgo")) return;
-    rows = pickedRows(prefs.querySelector(".m2-ed-pfl"), S.res.rows);
-    if (!rows.length) return;
-    if (rows.every(function(r) {
-      return r.current;
-    }) && rows.length === S.res.rows.filter(function(r) {
-      return r.current;
-    }).length && !others.length) {
-      findClose();
-      return;
+    if (t.closest(".m2-ed-pfgo")) {
+      rows = Array.prototype.filter.call(prefs.querySelectorAll('.m2-ed-pfl input[type="checkbox"][data-i]'), function(c) {
+        return c.checked;
+      }).map(function(c) {
+        return S.res.rows[+c.dataset.i];
+      });
+      if (!rows.length) return;
+    } else {
+      var row = t.closest(".m2-ed-pfr");
+      if (!row || S.res.mode === "family") return;
+      var r = S.res.rows[+row.dataset.i];
+      if (r.current && !others.length) {
+        findClose();
+        return;
+      }
+      rows = [r];
     }
-    if (rows.length > 1 && S.res.mode !== "family") rows = [{ write: pickJoin(rows) }];
-    var done = findWrite(pf, R.id, R.kind, R.items, { rows, online: S.res.online || null }, others);
+    var done = findWrite(pf, R.id, R.kind, R.items, { rows }, others);
     findClose();
     prefs.querySelector(".m2-ed-pin").value = "";
     if (done) {
@@ -28734,8 +28182,7 @@
   function pxNow() {
     var pf = propFmt();
     if (props.hidden || shared.svSel || propNodes().length > 1 || !props.querySelector(".m2-ed-pboth").hidden || !pf || !pf.rxIds) return null;
-    var R = pf.rxIds.of();
-    return R && R.signal && !R.items.length ? null : R;
+    return pf.rxIds.of();
   }
   function rheaKey(v) {
     var m = /^(?:https?:\/\/\S*?rhea[:/])?(?:RHEA:)?(\d{4,6})$/i.exec(String(v).trim());
@@ -28822,9 +28269,8 @@
       L.className = "m2-ed-pfl m2-ed-pxfl";
       L.innerHTML = '<div class="m2-ui-note m2-ed-pfh">' + escHtml(F.head) + "</div>" + F.rows.map(function(r, i) {
         var link2 = '<a class="m2-ed-pfa" href="' + escAttr(r.url) + '" target="_blank" rel="noopener noreferrer">Rhea ' + escHtml(r.id) + "</a>";
-        return pickRow(i, '<span class="m2-ed-pfn">' + escHtml(r.eq) + "</span>" + link2 + '<span class="m2-ui-note m2-ed-pfw">' + escHtml(r.note + (r.current ? " \xB7 current" : "")) + "</span>", r.current, r.current || F.rows.length === 1);
-      }).join("") + pickFoot(F.rows.length);
-      pickSync(L);
+        return '<div class="m2-ed-pfr' + (r.current ? " m2-ed-pfcur" : "") + '" data-i="' + i + '" role="button" tabindex="0" title="Write Rhea ' + escAttr(r.id) + '"><span class="m2-ed-pfb"><span class="m2-ed-pfn">' + escHtml(r.eq) + "</span>" + link2 + '<span class="m2-ui-note m2-ed-pfw">' + escHtml(r.note + (r.current ? " \xB7 current" : "")) + "</span></span></div>";
+      }).join("") + '<div class="m2-ed-pffoot"><button type="button" class="m2-ui-text m2-ed-pfx">Close</button></div>';
       px.querySelector(".m2-ed-pxfrow").hidden = false;
     });
   }
@@ -28846,25 +28292,17 @@
       pxListClose();
       return;
     }
-    if (!t.closest(".m2-ed-pfgo") || !pxList || pxList.at !== R.id) return;
-    var ws = pickedRows(px.querySelector(".m2-ed-pxfl"), pxList.res.rows);
-    if (!ws.length) return;
+    var r = t.closest(".m2-ed-pfr");
+    if (!r || !pxList || pxList.at !== R.id) return;
+    var w = pxList.res.rows[+r.dataset.i];
     pxListClose();
-    var put2 = ws.map(function(w) {
-      return "rhea:" + w.id;
-    });
+    if (w.current) return;
     var del = R.items.filter(function(y) {
-      return y.own && /^rhea:/i.test(y.key) && put2.indexOf("rhea:" + +y.key.split(":")[1]) < 0;
+      return y.own && /^rhea:/i.test(y.key);
     }).map(function(y) {
       return y.key;
     });
-    put2 = put2.filter(function(k) {
-      return !R.items.some(function(y) {
-        return y.key.toLowerCase() === k;
-      });
-    });
-    if (!put2.length && !del.length) return;
-    if (pf.rxIds.set(R.id, put2, del)) px.querySelector(".m2-ed-pxin").value = "";
+    if (pf.rxIds.set(R.id, ["rhea:" + w.id], del)) px.querySelector(".m2-ed-pxin").value = "";
   }
   function refsClose() {
     var row = prefs.querySelector(".m2-ed-padd");
@@ -28997,10 +28435,10 @@
     }), add2 = P.keys.filter(function(k) {
       return had.indexOf(k) < 0;
     }), said = [];
-    var got2 = [];
-    if (add2.length) got2.push(add2.length + " added");
-    if (P.keys.length > add2.length) got2.push(P.keys.length - add2.length + " already there");
-    if (got2.length) said.push(got2.join(", "));
+    var got = [];
+    if (add2.length) got.push(add2.length + " added");
+    if (P.keys.length > add2.length) got.push(P.keys.length - add2.length + " already there");
+    if (got.length) said.push(got.join(", "));
     if (P.bad.length) said.push("Not read: " + P.bad.join(" ") + " (" + (ANN_DB[pick] ? ANN_DB[pick].say : R.dbs.map(function(d) {
       return ANN_DB[d].say;
     }).join("; ")) + ")" + P.fits.map(function(f) {
@@ -29048,9 +28486,8 @@
       prefs.querySelector(".m2-ed-pfind").hidden = !R.kind;
       var fi = prefs.querySelector(".m2-ed-pfinfo");
       fi.hidden = !R.kind;
-      if (R.kind && !fi.dataset.read) tablesDates().then(function(t) {
-        fi.dataset.info = t || "The name tables were not reached.";
-        if (t) fi.dataset.read = "1";
+      if (R.kind && !fi.dataset.info) tablesDates().then(function(t) {
+        fi.dataset.info = t;
       });
       var pdb = prefs.querySelector(".m2-ed-pdb");
       pdb.innerHTML = R.dbs.map(function(d) {
@@ -31143,8 +30580,6 @@
   var noteTimer;
   var px2;
   var py;
-  var busyEl;
-  var busyNow;
   function ready() {
     if (ctx) return;
     MAX = 200;
@@ -31211,10 +30646,6 @@
         });
       },
       letGo: settle2,
-      busy: function() {
-        return busyNow || "";
-      },
-      // the wait said now (sayBusy)
       say,
       // a text put through the table, as the editor's warn() does (tests/messages.js)
       wait: sayWait
@@ -31273,33 +30704,6 @@
     delete causes[cause];
     delete shownWin[cause];
     lineShow();
-  }
-  function sayBusy(t) {
-    ready();
-    t = t || "";
-    if (busyNow === t) return;
-    busyNow = t;
-    if (!t) {
-      if (busyEl) busyEl.hidden = true;
-      return;
-    }
-    if (!busyEl || !busyEl.isConnected) {
-      busyEl = document.createElement("div");
-      busyEl.className = "m2-mnote m2-mnote-plain m2-mbusy";
-      busyEl.setAttribute("role", "status");
-      document.body.appendChild(busyEl);
-    }
-    var first = busyEl.hidden !== false || !busyEl.textContent;
-    busyEl.textContent = t;
-    busyEl.hidden = false;
-    if (!first) return;
-    var w = window.innerWidth, h = window.innerHeight, x = px2 != null ? px2 + 14 : w / 2 - 160, y = py != null ? py + 18 : 80, r;
-    busyEl.style.left = "0px";
-    busyEl.style.top = "0px";
-    r = busyEl.getBoundingClientRect();
-    var z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
-    busyEl.style.left = Math.max(8, Math.min(x, w - r.width - 8)) / z + "px";
-    busyEl.style.top = Math.max(8, Math.min(y, h - r.height - 8)) / z + "px";
   }
   function sayWait(t) {
     ready();
@@ -31886,12 +31290,6 @@
       warn("Not saved to GitHub: " + mapName2(target.id, target.id) + " is " + tooLargeErr(big).message + ". Kept in this browser. Download it to keep a copy.");
       return Promise.resolve();
     }
-    var pv = V.byId[target.id];
-    if (!target.sha && pv && pv.publicAt && !pv.priv && !pv.mine) {
-      if (!target.refused) warn("Not saved to GitHub: " + mapName2(target.id, target.id) + " is the website's version of a map, not its working file. Your change is kept in this browser.");
-      target.refused = true;
-      return Promise.resolve();
-    }
     sending[target.id] = body;
     putOpen = target;
     saving = api("/contents/" + target.path, {
@@ -32174,11 +31572,11 @@
         });
         if (!(repo() && token())) return;
         return (navigator.locks && navigator.locks.query ? navigator.locks.query() : Promise.resolve({ held: [] })).then(function(q) {
-          var busy3 = (q.held || []).map(function(h) {
+          var busy2 = (q.held || []).map(function(h) {
             return h.name;
           });
           var list3 = here().filter(function(r) {
-            return !(on && site && site.id === r.id) && busy3.indexOf("atlas-edit-" + r.key) < 0;
+            return !(on && site && site.id === r.id) && busy2.indexOf("atlas-edit-" + r.key) < 0;
           }), back2 = [], says = [], sent = 0;
           return list3.reduce(function(p, r) {
             return p.then(function() {
@@ -32212,8 +31610,8 @@
         });
       });
     };
-    var run2 = navigator.locks ? navigator.locks.request("atlas-outbox", go) : go();
-    sendRun = run2.catch(function() {
+    var run = navigator.locks ? navigator.locks.request("atlas-outbox", go) : go();
+    sendRun = run.catch(function() {
     }).then(function() {
       sendRun = null;
     });
@@ -32787,7 +32185,6 @@
     }, allow: allowFolder, editing: function() {
       return !!on;
     } });
-    shared.busy = sayBusy;
     document.addEventListener("click", folderAsk, true);
     if (canFolder && V.folderName()) folder().catch(function() {
     });
@@ -34507,7 +33904,8 @@
     box2.querySelector("#m2-ed-back").hidden = on || !shared.text;
     box2.querySelector("#m2-ed-back").textContent = "Back to " + name;
     box2.querySelector("#m2-ed-stop").hidden = !on;
-    var g = V.editable(V.current);
+    var cur = V.workOf && V.workOf(V.current) || V.current;
+    var g = cur && cur.binned ? null : graphmlOf(cur);
     box2.querySelector("#m2-ed-this").hidden = on || !g;
     var none2 = !on && !(shared.dirty && !site) && !V.current;
     var off2 = !on && !(shared.dirty && !site) && !g && !none2;
@@ -34711,7 +34109,7 @@
       })();
     });
   }
-  function waitFor2(m) {
+  function waitFor(m) {
     return V.current && V.current.id === m.id ? idle() : calm();
   }
   function ahead(m, low) {
@@ -34765,7 +34163,7 @@
       if (!A.graphml) return p;
       return Promise.resolve(p.base || null).then(function(b) {
         if (p.base) p.b = b;
-        return waitFor2(m);
+        return waitFor(m);
       }).then(function() {
         if (!still()) throw 0;
         var keep3 = V.current && V.current.id === m.id ? m.id : false;
@@ -34804,7 +34202,7 @@
       g2 = F.ownFrame ? g : shiftedAhead(g, d);
       d2 = g2 === g ? d : rd(g2);
       p.docs = g2 === g ? [{ text: g, doc: d }] : [{ text: g, doc: d }, { text: g2, doc: d2 }];
-      return waitFor2(m);
+      return waitFor(m);
     }).then(function() {
       return Promise.all([frameOf(p), p.sitePub]);
     }).then(function(x) {
@@ -34813,7 +34211,7 @@
       if (fr && fr.svg && fr.svg.indexOf(' data-n="') >= 0 && fr.svg.indexOf(' data-act="') < 0 && p.t === x[1] && ofRendererNow(F, fr.svg) !== false) {
         dm = { cd: null, text: null, pic: null, own: fr.svg };
         p.memo = dm;
-        return waitFor2(m);
+        return waitFor(m);
       }
       if (F.ahead.draw) dm = F.ahead.draw(p.t, g);
       else {
@@ -34821,7 +34219,7 @@
         dm = { cd: false, text: g2, r: [window.yrender.stamp(y.svg), y.errors] };
       }
       p.memo = dm;
-      return waitFor2(m);
+      return waitFor(m);
     }).then(function() {
       if (!still() || p.memo !== dm) throw 0;
       if (dm.own && dm.own.length >= 3e6) return;
@@ -34829,7 +34227,7 @@
       dm.pic = document.importNode(new DOMParser().parseFromString(dm.rec, "image/svg+xml").documentElement, true);
     }).then(function() {
       if (!F.ahead.open) return;
-      return waitFor2(m).then(function() {
+      return waitFor(m).then(function() {
         if (still()) F.ahead.open(p.t, p.b || null);
       });
     });
@@ -34856,7 +34254,6 @@
   }
   function aheadSoon(now) {
     clearTimeout(preTimer);
-    if (!now && V.lean) return;
     aheadFor = V.current ? V.current.id : null;
     var cur = V.current && V.byId[V.current.id], F = cur && graphmlOf(cur) && formatOfMap(cur), soon = now || !!(F && F.ahead && !(cur.size > 1e6) && !(F.ahead.slow && F.ahead.slow(cur)));
     preTimer = setTimeout(function() {
@@ -34870,19 +34267,9 @@
   function editShown() {
     return editMap(V.current);
   }
-  var workWait;
   function editMap(m, sure) {
     var url = graphmlOf(m);
     if (!url) return;
-    var wk = token() && repo() && V.workFor ? V.workFor(m) : m;
-    workWait = wk !== m && wk !== "switch";
-    if (wk !== m) {
-      if (workWait) {
-        buttons();
-        between(false);
-      }
-      return;
-    }
     clearTimeout(preTimer);
     if (!V.draftsDone()) {
       V.draftsIn.then(function() {
@@ -35001,14 +34388,14 @@
         }
       }, notLoaded);
     }
-    var obK = keyOf3(m.id), had = null, gp = outboxLoad().then(function() {
-      had = outboxGet(obK);
+    var k = keyOf3(m.id), had = null, gp = outboxLoad().then(function() {
+      had = outboxGet(k);
       return had ? sendWaiting() : null;
     }).then(function() {
-      return had && !outboxGet(obK) ? ghRead(path) : p.gh;
+      return had && !outboxGet(k) ? ghRead(path) : p.gh;
     });
     gp.then(function(g) {
-      var u = unsaved[m.id], o = outboxGet(obK);
+      var u = unsaved[m.id], o = outboxGet(k);
       if (!u && o) u = { text: o.text, site: { sha: o.sha, saved: o.saved }, also: o.also };
       var usha = u ? u.site.sha || null : void 0, j = null;
       delete unsaved[m.id];
@@ -35021,7 +34408,7 @@
       }
       if (u && g && g.text === u.text) {
         u = null;
-        outboxDone(obK, o ? o.text : null).then(waitShow);
+        outboxDone(k, o ? o.text : null).then(waitShow);
       }
       if (u) return go(u.text, g ? { path, sha: g.sha, saved: g.text } : { path, sha: null }).then(function() {
         if (tk !== opening2) return;
@@ -35042,7 +34429,7 @@
       }, notLoaded);
     }, function(e) {
       if (tk !== opening2) return;
-      var o = outboxGet(obK);
+      var o = outboxGet(k);
       if (o && !(e === 401 || e === 403)) return go(o.text, { path, sha: o.sha, saved: o.saved }).then(function() {
         if (tk === opening2) {
           shared.dirty = true;
@@ -35221,9 +34608,9 @@
     w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + "</h3>" + nowP + cards + '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-tok" hidden><h3 id="m2-ask-th">Work on GitHub</h3><p class="m2-ask-how">' + tokHow() + '</p><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><p class="m2-ask-how m2-tok-classic" hidden>' + tokClassic() + '</p><button type="button" class="m2-ui-ask m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Back</button></div><div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div><div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder. GitHub is unchanged.</p><button type="button" class="m2-ui-ask m2-ask-ok">OK</button></div>';
     veil.appendChild(w);
     document.body.appendChild(veil);
-    var busy3 = false, cardOpen = false;
+    var busy2 = false, cardOpen = false;
     var close = function(then) {
-      if (busy3) return;
+      if (busy2) return;
       veil.remove();
       window.removeEventListener("keydown", key, true);
       document.removeEventListener("pointerdown", seen2, true);
@@ -35291,19 +34678,19 @@
     });
     var go = function() {
       var v = tin.value.trim();
-      if (!v || busy3) return;
-      busy3 = true;
+      if (!v || busy2) return;
+      busy2 = true;
       tgo.disabled = true;
       tsay.hidden = true;
       connect(v).then(function() {
-        busy3 = false;
+        busy2 = false;
         offSay = null;
         buttons();
         quiet();
         localBox();
         close(false);
       }, function(e) {
-        busy3 = false;
+        busy2 = false;
         tgo.disabled = false;
         tsay.hidden = false;
         tsay.classList.add("m2-ask-bad");
@@ -35324,7 +34711,7 @@
       });
     });
     var copyOut = function(dir) {
-      busy3 = true;
+      busy2 = true;
       say2.hidden = true;
       say2.classList.remove("m2-ask-bad");
       var where2 = dir ? "\u201C" + dir.name + "\u201D" : "this browser";
@@ -35375,10 +34762,10 @@
         done.hidden = false;
         done.querySelector("h3").textContent = dir ? "Working from " + where2 : "Working in this browser";
         done.querySelector("p").innerHTML = dir ? "Every change is saved in this folder. GitHub is unchanged." : "Every change is kept in this browser only. GitHub is unchanged.";
-        busy3 = false;
+        busy2 = false;
         done.querySelector(".m2-ask-ok").focus();
       }).catch(function(e) {
-        busy3 = false;
+        busy2 = false;
         wait.hidden = true;
         pick.hidden = false;
         say2.hidden = false;
@@ -37371,7 +36758,7 @@
     };
     window.m2EditMapItems = function() {
       if (!emptyClick()) return null;
-      var tick2 = function(v) {
+      var tick = function(v) {
         return v ? '<span class="m2-cx-key" aria-hidden="true">\u2713</span>' : "";
       };
       return [
@@ -37379,8 +36766,8 @@
         ["Repack all complexes", function() {
           pack([]);
         }],
-        ["Show grid", gridShow, tick2(gridSet.shown), gridSet.shown],
-        ["Snap to grid", gridSnap, tick2(gridSet.snap), gridSet.snap]
+        ["Show grid", gridShow, tick(gridSet.shown), gridSet.shown],
+        ["Snap to grid", gridSnap, tick(gridSet.snap), gridSet.snap]
       ].concat(shared.F.mapItems && shared.F.mapItems() || [], [annotateItem(propFmt(), null, warn)].filter(Boolean));
     };
     window.m2EditAddBend = function() {
@@ -38478,7 +37865,7 @@
       keyRun[1] += d[1];
       keyDue = function() {
         keyDue = null;
-        var run2 = keyRun || [0, 0];
+        var run = keyRun || [0, 0];
         keyRun = null;
         var near0 = keyNear;
         keyNear = null;
@@ -38491,7 +37878,7 @@
         fixMoved(set);
         var B0 = function(k2) {
           var b = boxOf(k2);
-          return set.has(k2) ? [b[0] - run2[0], b[1] - run2[1], b[2], b[3]] : b;
+          return set.has(k2) ? [b[0] - run[0], b[1] - run[1], b[2], b[3]] : b;
         };
         settle(
           full() ? regroup("plain", set, boxOf, B0) : /* @__PURE__ */ new Map(),
@@ -38566,9 +37953,6 @@
     __run472();
     __run482();
   }
-  function workWaiting() {
-    return workWait;
-  }
 
   // editor/src/circles.js
   var THETA;
@@ -38590,7 +37974,7 @@
   var tap;
   var drag2;
   var snapAt;
-  var busy2;
+  var busy;
   var loose;
   var slid;
   var railed1;
@@ -39055,11 +38439,11 @@
     return pts;
   }
   function settle3(c, C, O, At, how) {
-    busy2++;
+    busy++;
     try {
       settle1(c, C, O, At, how);
     } finally {
-      busy2--;
+      busy--;
     }
   }
   function settle1(c, C, O, At, how) {
@@ -39118,7 +38502,7 @@
       return i != null;
     });
     var list22 = [], ids = lines(ms, C, c);
-    sh = sharedIn(c);
+    var sh = sharedIn(c);
     ms.forEach(function(i, j) {
       if (isProc(i) && !sh[nodes2[i].id]) list22 = list22.concat(procEnds(i, A[j], C, ids));
     });
@@ -39551,12 +38935,12 @@
     });
     if (!M.length) return null;
     for (var q = 0; q < M.length; q++) {
-      var j0 = M[q], j1 = M[(q + 1) % M.length], g = M.length === 1 ? 2 * Math.PI : wrapUp(sg * (A[j1] - A[j0])), run2 = [];
-      for (var k = (j0 + 1) % n; k !== j1; k = (k + 1) % n) run2.push(k);
-      if (!run2.length) continue;
+      var j0 = M[q], j1 = M[(q + 1) % M.length], g = M.length === 1 ? 2 * Math.PI : wrapUp(sg * (A[j1] - A[j0])), run = [];
+      for (var k = (j0 + 1) % n; k !== j1; k = (k + 1) % n) run.push(k);
+      if (!run.length) continue;
       if (round) continue;
-      run2.forEach(function(k2, t) {
-        A[k2] = A[j0] + sg * g * (t + 1) / (run2.length + 1);
+      run.forEach(function(k2, t) {
+        A[k2] = A[j0] + sg * g * (t + 1) / (run.length + 1);
       });
     }
     return A;
@@ -39695,19 +39079,19 @@
     if (starts.length !== 1) return null;
     var s0 = starts[0], e0 = s0;
     while (onM[(e0 + 1) % n]) e0 = (e0 + 1) % n;
-    var run2 = [];
+    var run = [];
     for (var j0 = s0; ; j0 = (j0 + 1) % n) {
-      run2.push(j0);
+      run.push(j0);
       if (j0 === e0) break;
     }
     var mk = on2[s0].filter(function(k) {
-      return mainOf(k, L) < 0 && run2.every(function(j) {
+      return mainOf(k, L) < 0 && run.every(function(j) {
         return on2[j].indexOf(k) >= 0;
       });
     });
     if (mk.length !== 1) return null;
     mk = mk[0];
-    if (run2.some(function(j) {
+    if (run.some(function(j) {
       return on2[j].some(function(k) {
         return k !== mk && mainOf(k, L) !== mk;
       });
@@ -40022,7 +39406,7 @@
     paint();
   }
   function follow2() {
-    if (busy2 || !active()) return;
+    if (busy || !active()) return;
     var L = list2(), ix2 = idx(), ch = false;
     var gone = [];
     L.forEach(function(c) {
@@ -40132,7 +39516,7 @@
     return ownSet;
   }
   function keep2() {
-    if (!active() || busy2) return;
+    if (!active() || busy) return;
     var L = list2(), ix2 = idx(), ch = false;
     L.forEach(function(c) {
       var C = circleOf(c), ms = c.m.map(function(id) {
@@ -41360,24 +40744,24 @@
   }
   function ringTidy() {
     if (!active() || !ringsOn()) return null;
-    var L = list2(), got2 = [], nb = ringNbs(), off2 = 0;
+    var L = list2(), got = [], nb = ringNbs(), off2 = 0;
     if (!L.length) return null;
     nodes2.forEach(function(n, i) {
       var k = ringOwner(i, L, nb, true);
       if (k < 0) return;
       var b = boxOf(i), c = L[k], q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]);
       if (!q) return;
-      got2.push({ id: n.id, k });
+      got.push({ id: n.id, k });
       var to = gridAt(c, q);
       if (Math.hypot(to[0] - b[0] - b[2] / 2, to[1] - b[1] - b[3] / 2) > 0.01) off2++;
     });
-    return { ids: got2.map(function(g) {
+    return { ids: got.map(function(g) {
       return g.id;
     }), moves: function() {
       return off2 > 0;
     }, place: function() {
       var ix2 = idx(), L22 = list2(), nb2 = {};
-      got2.forEach(function(g) {
+      got.forEach(function(g) {
         var i = ix2[g.id], c = L22[g.k];
         if (i == null || !c) return;
         var b = boxOf(i), q = onRing(c, [b[0] + b[2] / 2, b[1] + b[3] / 2]);
@@ -41645,28 +41029,28 @@
       return +fmt(v);
     });
     commit(null, { name: "moved along its circle", ids: [id], merge: true, parsed: true, sel: [id], selE: eids, write: function() {
-      busy2++;
+      busy++;
       try {
         var i0 = idx()[id], p0 = centre(i0), q0 = isProc(i0) ? portsNow(i0) : null;
         setBoxes(nb);
         settle3(c, C, C);
         if (depsAt(id, k, L).length) carryJoint(c, id, p0, q0);
       } finally {
-        busy2--;
+        busy--;
       }
       save2(L);
     } });
-    var run2 = kRun;
-    clearTimeout(run2.t);
-    run2.t = setTimeout(function() {
-      holders(run2);
+    var run = kRun;
+    clearTimeout(run.t);
+    run.t = setTimeout(function() {
+      holders(run);
     }, 150);
     return true;
   }
-  function holders(run2) {
-    if (kRun === run2) kRun = null;
-    var id = run2.id, b0 = run2.b0;
-    run2.b0 = null;
+  function holders(run) {
+    if (kRun === run) kRun = null;
+    var id = run.id, b0 = run.b0;
+    run.b0 = null;
     if (!b0 || !full() || !active()) return;
     var j = idx()[id];
     if (j == null) return;
@@ -41740,7 +41124,7 @@
     });
     var gone = deps0.length && L[main0].m.indexOf(id) < 0 ? deps0 : [];
     if (gone.length) {
-      busy2++;
+      busy++;
       try {
         gone.forEach(function(c) {
           var q = c.m.indexOf(id);
@@ -41748,7 +41132,7 @@
           unmake(c);
         });
       } finally {
-        busy2--;
+        busy--;
       }
       L = L.filter(function(c) {
         return gone.indexOf(c) < 0;
@@ -41758,20 +41142,20 @@
     if (lev && !L.some(function(c) {
       return c.m.indexOf(id) >= 0;
     })) {
-      busy2++;
+      busy++;
       try {
         levelEnds([i], lev);
       } finally {
-        busy2--;
+        busy--;
       }
     }
     if (from && from.m.indexOf(id) < 0) {
-      busy2++;
+      busy++;
       try {
         plainLines(lg.ids);
         if (from.m.length && L.indexOf(from) >= 0) settle3(from, circleOf(from), circleOf(from));
       } finally {
-        busy2--;
+        busy--;
       }
     }
     if (ch) save2(L);
@@ -41797,7 +41181,7 @@
     nb[i] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]].map(function(v) {
       return +fmt(v);
     });
-    busy2++;
+    busy++;
     try {
       setBoxes(nb);
       c.m.push(id);
@@ -41812,7 +41196,7 @@
       }));
       settle3(c, [c.x, c.y, Math.max(c.r, need2)], C);
     } finally {
-      busy2--;
+      busy--;
     }
     save2(L);
   }
@@ -42022,14 +41406,14 @@
         shared.movedFrom[r.id[i]] = r.rest[i];
       });
     });
-    busy2++;
+    busy++;
     try {
       setBoxes(nb);
       Z.S.forEach(function(r) {
         settle3(L[r.k], r.C, r.C);
       });
     } finally {
-      busy2--;
+      busy--;
     }
     save2(L);
   }
@@ -42312,13 +41696,13 @@
       letGo2(c, L);
       change(L, "circle deleted");
     } else commit(null, { name: "circle deleted", parsed: true, write: function() {
-      busy2++;
+      busy++;
       try {
         unmake(c);
         letGo2(c, L);
         save2(L);
       } finally {
-        busy2--;
+        busy--;
       }
     } });
     sel = -1;
@@ -42457,7 +41841,7 @@
       L[k].m.splice(L[k].m.indexOf(id), 1);
     });
     commit(null, { name: "taken off the circle", parsed: true, write: function() {
-      busy2++;
+      busy++;
       try {
         if (isProc(i)) levelEnds([i], circleOf(c0));
         if (ids.length) plainLines(ids);
@@ -42468,7 +41852,7 @@
         if (c0.m.length) settle3(c0, circleOf(c0), circleOf(c0));
         save2(L22);
       } finally {
-        busy2--;
+        busy--;
       }
     } });
     paint();
@@ -42547,7 +41931,7 @@
     drag2 = null;
     snapAt = -1;
     railed1 = null;
-    busy2 = 0;
+    busy = 0;
     loose = null;
     slid = null;
     carry = [];
@@ -42766,30 +42150,14 @@
 
   // editor/src/main.js
   function engines() {
-    var done = function() {
-      if (V.codeIn) V.codeIn();
-    };
-    (V.pressed ? function(f) {
-      f();
-    } : window.requestIdleCallback || function(f) {
+    (window.requestIdleCallback || function(f) {
       setTimeout(f, 0);
     })(function() {
       var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
-      if (!eb || !eb.offsetParent || V.lean && !V.pressed) return done();
-      Promise.all([sbpy(true), layout(true)]).then(done, done);
+      if (!eb || !eb.offsetParent) return;
+      sbpy(true);
+      layout(true);
     }, { timeout: 3e3 });
-  }
-  function ready2() {
-    var all = [sbpy(true), layout(true)];
-    if (cdMap(V.current)) all.push(cdpy());
-    if (sbMap(V.current)) all.push(sbScript("sbgnml_read"));
-    return Promise.all(all.map(function(p) {
-      return p.catch(function() {
-      });
-    }));
-  }
-  function readyNow() {
-    return !!sbJs && !!window.layout && !!window.yrender && (!cdMap(V.current) || !!cdJs) && (!sbMap(V.current) || !!window.sbgnml_read);
   }
   window.m2Editor = function(v) {
     addFormats({ graphml: graphmlFormat(), cd: cdFormat(), sb: sbFormat() });
@@ -42833,12 +42201,6 @@
         } });
       }
     };
-    window.m2EditJudge = function() {
-      return (v.maps || []).map(function(m) {
-        var w = v.workOf && v.workOf(m) || m;
-        return [m.id, v.editable(m), !w.binned && !!graphmlOf(w)];
-      });
-    };
     buttons();
     engines();
     aheadSoon();
@@ -42868,11 +42230,9 @@
       warmUp();
       engines();
       aheadSoon();
-    }, ready: ready2, readyNow, pictured: function(failed) {
+    }, pictured: function(failed) {
       if (picWait) shown(!!failed);
-    }, judge: buttons, again: function() {
-      if (!on && workWaiting()) setTimeout(shown, 0);
-    } };
+    }, judge: buttons };
   };
 })();
 //# sourceMappingURL=editor.js.map

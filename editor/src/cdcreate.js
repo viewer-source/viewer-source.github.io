@@ -1726,14 +1726,7 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
     function cdRxIdsOf() {
       var R = cdRefsOf();
       if (!R) return null;
-      return { id: R.id, items: R.items.filter(function (x) { return x.q === 'bqbiol:is'; }).map(function (x) { return { key: x.key, db: x.db, val: x.val, own: !!x.db }; }), signal: cdRxSignal(R.id) };
-    }
-    // a protein, gene, RNA or complex among a reaction's reactants or products: a signalling step, which no Rhea reaction
-    // of the name tables can match (process.js matches chemicals), so Properties offers it no Rhea identifier
-    function cdRxSignal(rid) {
-      var t = shared.cd.now, R;
-      try { R = cdMk.about(t, rid); } catch (e) { return false; }
-      return R.br.concat(R.rl, R.bp, R.pl).some(function (a) { var A; try { A = cdMk.aliasInfo(t, a); } catch (e) { return false; } return !!(A && /^(PROTEIN|GENE|RNA|ANTISENSE_RNA|COMPLEX|RECEPTOR|ION_CHANNEL|TRUNCATED)$/.test(A.cls || '')); });
+      return { id: R.id, items: R.items.filter(function (x) { return x.q === 'bqbiol:is'; }).map(function (x) { return { key: x.key, db: x.db, val: x.val, own: !!x.db }; }) };
     }
     function cdRxIdsSet(rid, add, del) {
       var keep = shared.selE.length === 1 && !shared.selN.length && /\|[mrp]\d+$/.test(edges2[shared.selE[0]].id) ? edges2[shared.selE[0]].id : rid;
@@ -1806,7 +1799,6 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
           if (w.property.length) t = cdMk.setQual(t, w.id, 'bqbiol:hasProperty', w.property);
           if (w.note) t = cdMk.noteLine(t, w.id, 'Annotated automatically:', w.note);
           else if (w.noteDrop) t = cdMk.noteLineDrop(t, w.id, 'Annotated automatically:');   // a pick by hand: Annotate's line no longer says what it holds
-          if (w.online) t = cdMk.noteLine(t, w.id, 'Searched online:', w.online);   // Find's Search online: where the pick came from
         });
         return t;
       }, shared.selN.map(function (k) { return nodes2[k].id; }), [], 'annotated');

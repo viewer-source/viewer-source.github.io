@@ -336,7 +336,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       }
       ix = idx(); ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
       var list2 = [], ids = lines(ms, C, c);
-      sh = sharedIn(c);
+      var sh = sharedIn(c);
       ms.forEach(function (i, j) { if (isProc(i) && !sh[nodes2[i].id]) list2 = list2.concat(procEnds(i, A[j], C, ids)); });   // a shared process's ends are its main's: the second circle passes through them
       list2 = list2.concat(molEnds(ms, C, ids));
       if (list2.length) { setText(endsText(list2)); parse(); }

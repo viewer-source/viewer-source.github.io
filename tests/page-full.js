@@ -58,9 +58,7 @@ var LOCAL = [
   var even = function (xs) { for (var i = 2; i < xs.length; i++) if (Math.abs((xs[i] - xs[i - 1]) - (xs[1] - xs[0])) > 1) return false; return true; };
   var SIX = 'list search edit text plug set';
   var tb = await tabs();
-  // a panel too narrow for the row wraps the last icons onto a second row: all seven in sight, the first row evenly spaced
-  var row1 = function (xs) { var k = 1; while (k < xs.length && xs[k] > xs[k - 1]) k++; return xs.slice(0, k); };
-  ok('before: Maps, Search, Edit, About this map, Overlays, Settings and Full screen in sight, a row evenly spaced', tb.seen === SIX + ' full' && even(row1(tb.xs)), JSON.stringify(tb));
+  ok('before: Maps, Search, Edit, About this map, Overlays, Settings in sight, evenly spaced', tb.seen.indexOf(SIX) === 0 && even(tb.xs), JSON.stringify(tb));
   var a = await at();
   ok('before: the top bar is there', a.bar > 20 && !a.fs, JSON.stringify(a));
   // in: Shift with the map window's button (the sign itself is the tab the row drops at the panel's usual width)

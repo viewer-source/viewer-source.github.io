@@ -1,6 +1,5 @@
 ---
 layout: picker
-first: {index: /index.json}   # the list and the first map asked for by the page's head (_layouts/picker.html); the hidden groups: _config.yml hidden_groups
 permalink: /
 ---
-{% include atlas-app.html index=page.first.index search="/atlas-data/search.json" name="Viewer" drag=true look="version1" editor="/editor/" renderers="/renderers/" hide=site.hidden_groups %}
+{% include atlas-app.html index="/index.json" search="/atlas-data/search.json" name="Viewer" drag=true look="version1" editor="/editor/" renderers="/renderers/" hide="Tests" %}

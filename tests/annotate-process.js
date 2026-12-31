@@ -4,10 +4,7 @@
 // process only (CellDesigner: the reaction's RDF, urn:miriam:rhea:23728; SBGN-ML: the process glyph,
 // identifiers.org/rhea:23728), in the same undo step as the entities, and no EC number on PTGS1; a process's
 // Properties show Identifiers above References with the Rhea row; Find on the uncatalysed process lists 23728 from
-// the chemicals; a row's click writes it, one undo step; the right-click Annotate on a process writes its Rhea. A
-// signalling step (the same files with a process taking PTGS1, a protein, in) shows no Identifiers.
-// process-reversible.sbgn (the demo map Glycolysis, cardiac muscle): Find on a reversible process (GPI) and on one whose
-// catalysts come through an OR gate (ADCY5, ADCY6) writes Rhea 11816 and 15389.
+// the chemicals; a row's click writes it, one undo step; the right-click Annotate on a process writes its Rhea.
 //   node tests/annotate-process.js [base address] [--local]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 var settle = require('./lib/settle.js');
@@ -36,12 +33,6 @@ var CD = require('../renderers/converter/cd_make.js');
     var src = path.join(T, 'tables', f.replace(/\.gz$/, ''));
     if (!fs.existsSync(src)) return r.fulfill({ status: 404, body: '' });
     r.fulfill({ status: 200, contentType: 'application/gzip', body: zlib.gzipSync(fs.readFileSync(src)) });
-  });
-  // the tables' worker: this folder's, bundled now, with --local; the site's otherwise (its fetches routed as the page's)
-  await ctx.route('**/annotation/worker.js*', function (r) {
-    var w = local && require('./editor-now.js').annotationWorker(here);
-    if (!w) return r.continue();
-    r.fulfill({ status: 200, contentType: 'application/javascript', body: w });
   });
   page.on('request', function (q) { reqs.push({ url: q.url(), body: q.postData() || '' }); });
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n && n.text; }); };
@@ -99,10 +90,9 @@ var CD = require('../renderers/converter/cd_make.js');
     var L = await list();
     ok(tag + 'Find on the process with no catalyst: Rhea 23728 from the chemicals', L.open && L.rows.length >= 1 && L.rows.some(function (x) { return x.link === 'Rhea 23728' && /^https:\/\/www\.rhea-db\.org\/rhea\/23728$/.test(x.href) && /prostaglandin H2/.test(x.eq) && x.note === 'from the chemicals'; }), JSON.stringify(L));
     if (L.open && L.rows.length) {
-      await page.$$eval('.m2-ed-pxfl .m2-ed-pfr', function (l) { l.forEach(function (r) { var c = r.querySelector('input'), want = r.querySelector('.m2-ed-pfa').textContent === 'Rhea 23728'; if (c.checked !== want) c.click(); }); });
-      await page.click('.m2-ed-pxfl .m2-ed-pfgo'); await settle(page, 1500);   // ticked alone, then Add (create.js pickRow)
+      await page.click('.m2-ed-pxfl .m2-ed-pfr:has(.m2-ed-pfa:text-is("Rhea 23728")) .m2-ed-pfn'); await settle(page, 1500);
       t1 = await now(); a2 = F.cd ? rxRdf(t1, 're2') : glyph(t1, 'p2');
-      ok(tag + 'ticked and Add writes it', /rhea[:\/]23728/.test(a2) && !(await list()).open, a2.slice(0, 800));
+      ok(tag + 'a row\'s click writes it', /rhea[:\/]23728/.test(a2) && !(await list()).open, a2.slice(0, 800));
       await undo();
       ok(tag + 'undone byte for byte', (await now()) === t0);
     }
@@ -116,37 +106,7 @@ var CD = require('../renderers/converter/cd_make.js');
     ok(tag + 'Find on a process holding its reaction: the list, 23728 current', L.open && L.rows.some(function (x) { return x.link === 'Rhea 23728' && /current/.test(x.note); }), JSON.stringify(L));
     await undo();
   }
-  // a signalling step: a protein among a process's ins or outs, no Rhea reaction to offer (create.js pxNow)
-  var sig = fs.mkdtempSync(path.join(require('os').tmpdir(), 'signal-'));
-  var cdT = fs.readFileSync(path.join(T, 'process-test.xml'), 'utf8'), re2 = cdT.slice(cdT.indexOf('<reaction metaid="re2"'), cdT.indexOf('</listOfReactions>'));
-  var re3 = re2.replace(/re2/g, 're3').replace(/CDMT00009/, 'CDMT00019').replace(/CDMT00010/, 'CDMT00020').replace(/species="s4" alias="sa4"/, 'species="s3" alias="sa3"').replace(/species="s4"/, 'species="s3"').replace(/>sa4</, '>sa3<').replace(/species="s5" alias="sa5"/, 'species="s2" alias="sa2"').replace(/species="s5"/, 'species="s2"').replace(/>sa5</, '>sa2<');
-  fs.writeFileSync(path.join(sig, 'process-signal.xml'), cdT.replace('</listOfReactions>', re3 + '</listOfReactions>'));
-  var sbT = fs.readFileSync(path.join(T, 'process-test.sbgn'), 'utf8');
-  fs.writeFileSync(path.join(sig, 'process-signal.sbgn'), sbT.replace('  </map>', '    <glyph id="p3" class="process">\n      <bbox x="410" y="95" w="20" h="20"/>\n      <port id="p3.1" x="400" y="105"/>\n      <port id="p3.2" x="440" y="105"/>\n    </glyph>\n' +
-    '    <arc id="a6" class="consumption" source="r3" target="p3.1">\n      <start x="360" y="60"/>\n      <end x="400" y="105"/>\n    </arc>\n    <arc id="a7" class="production" source="p3.2" target="r2">\n      <start x="440" y="105"/>\n      <end x="520" y="160"/>\n    </arc>\n  </map>'));
-  for (var G of [{ f: 'process-signal.xml', cd: true }, { f: 'process-signal.sbgn', cd: false }]) {
-    var tg = G.cd ? 'CellDesigner: ' : 'SBGN-ML: ';
-    await page.goto(base, { waitUntil: 'load' });
-    await OM.byFile(page, base, path.join(sig, G.f));
-    await edit();
-    await pick(G.cd ? (await procOf('re3'))[0] : 'p3');
-    var S = await box();
-    ok(tg + 'a signalling step (a protein in): no Identifiers', S === null && !(await page.$eval('.m2-ed-prefs', function (r) { return r.hidden; })), JSON.stringify(S));
-    await pick(G.cd ? (await procOf('re2'))[0] : 'p2');
-    ok(tg + 'a step of chemicals beside it keeps its Identifiers', !!(await box()));
-  }
   ok('no page errors', !errs.length, errs.join(' | '));
-  // the owner's Glycolysis, cardiac muscle (SBGN-ML): GPI on a reversible process (two production arcs, one from each
-  // port) and adenylate cyclase through an OR gate (ADCY5, ADCY6) on ATP to cAMP and diphosphate, ATP the only
-  // substance on its side of Rhea 15389: Find writes each process's reaction by its catalysts
-  await page.goto(base, { waitUntil: 'load' });
-  await OM.byFile(page, base, path.join(T, 'process-reversible.sbgn'));
-  await edit();
-  for (var G of [{ id: 'n10', want: 'Written · catalysed by GPI', rx: '11816' }, { id: 'n21', want: 'Written · catalysed by ADCY5, ADCY6', rx: '15389' }]) {
-    await pick(G.id); await find();
-    var W = await list(), gl = await now();
-    ok('SBGN-ML: ' + G.want + ' (Rhea ' + G.rx + ')', W.head === G.want && new RegExp('rhea:' + G.rx).test(gl), JSON.stringify(W));
-  }
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');
   process.exit(bad ? 1 : 0);

@@ -61,7 +61,7 @@ maps.forEach(function (m) {
   var outB = L2.planAll(strip(function () { return false; }), procs, ix, {});
   items.forEach(function (it) {
     var w = outB[it.id];
-    written.push([m.name, it.id, w ? w.is.concat(w.encodedBy, w.property || []).slice().sort().join(' ') : ''].join('\t'));
+    written.push([m.name, it.id, w ? w.is.concat(w.encodedBy, w.property || []).join(' ') : ''].join('\t'));
     if (!judged(it)) { if (w) unjudged.push(['B', m.name, it.label, w.tier, w.is.concat(w.encodedBy).join(' ')].join('\t')); return; }
     var v = verdict(it, w), tier = w ? w.tier : '-';
     add('B', tier, it.kind, v); open1('B', m, it, w);
@@ -72,7 +72,7 @@ maps.forEach(function (m) {
   var truth = {}; PR.plan(PR.keyed(procs, items), ix).forEach(function (w) { truth[w.id] = w; });
   var mine = items.map(function (it) { var w = outB[it.id]; return Object.assign({}, it, { keys: w ? w.is.concat(w.encodedBy) : [] }); }), got = {};
   PR.plan(PR.keyed(procs, mine), ix).forEach(function (w) { got[w.id] = w; });
-  procs.forEach(function (p) { written.push([m.name, p.id, got[p.id] ? got[p.id].is.slice().sort().join(' ') : ''].join('\t')); });
+  procs.forEach(function (p) { written.push([m.name, p.id, got[p.id] ? got[p.id].is.join(' ') : ''].join('\t')); });
   Object.keys(truth).concat(Object.keys(got).filter(function (k) { return !truth[k]; })).forEach(function (id) {
     var a = truth[id], w = got[id], v = !w ? 'empty' : !a ? 'not judged' : a.is[0] !== w.is[0] ? 'wrong' : 'right';   // not judged: the curator's identifiers give none (an entity they left empty), read by hand
     pcount[v] = (pcount[v] || 0) + 1;

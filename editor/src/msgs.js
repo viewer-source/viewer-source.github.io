@@ -32,7 +32,7 @@ function passing(k) { return k === 'save' || k === 'changed' || k === 'kept' || 
 function oneWin(k) { return k === 'kept' || k === 'build' || k === 'token' || k === 'fault'; }
 // the list's length; a text said again within AGAIN ms (a redraw saying it again) is not shown or listed again
 var MAX, AGAIN, PLACES;
-var ctx, log, causes, shownWin, once, current, waitNow, seen, line, noteEl, noteTimer, px, py, busyEl, busyNow;
+var ctx, log, causes, shownWin, once, current, waitNow, seen, line, noteEl, noteTimer, px, py;
 function ready() {
   if (ctx) return;
   MAX = 200; AGAIN = 3000; PLACES = places();
@@ -65,7 +65,6 @@ export function msgSetup(c) {
     marks: function () { return Object.assign({}, causes); },
     list: function () { return log.map(function (e) { return { text: e.text, where: e.where, map: e.map }; }); },
     letGo: settle,
-    busy: function () { return busyNow || ''; },   // the wait said now (sayBusy)
     say: say,   // a text put through the table, as the editor's warn() does (tests/messages.js)
     wait: sayWait   // the changes waiting said, as core.js waitShow does (tests/messages.js)
   };
@@ -108,31 +107,6 @@ export function markOff(cause) {
   if (!(cause in causes)) return;
   delete causes[cause]; delete shownWin[cause];
   lineShow();
-}
-// a wait being said (the name tables read for Annotate or Find, annotate.js): the Edit window's grey line while it
-// lasts, t empty ends it; not kept in the list, as it is no trouble
-// shown as a note by the pointer that stays while the wait lasts, never as the Edit window's line: a line coming and
-// going would move everything under it (the video tests' jump)
-export function sayBusy(t) {
-  ready();
-  t = t || '';
-  if (busyNow === t) return;
-  busyNow = t;
-  if (!t) { if (busyEl) busyEl.hidden = true; return; }
-  if (!busyEl || !busyEl.isConnected) {
-    busyEl = document.createElement('div');
-    busyEl.className = 'm2-mnote m2-mnote-plain m2-mbusy'; busyEl.setAttribute('role', 'status');
-    document.body.appendChild(busyEl);
-  }
-  var first = busyEl.hidden !== false || !busyEl.textContent;
-  busyEl.textContent = t; busyEl.hidden = false;
-  if (!first) return;   // placed once, where the pointer was when the wait was first said; the count changes in place
-  var w = window.innerWidth, h = window.innerHeight, x = px != null ? px + 14 : w / 2 - 160, y = py != null ? py + 18 : 80, r;
-  busyEl.style.left = '0px'; busyEl.style.top = '0px';
-  r = busyEl.getBoundingClientRect();
-  var z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
-  busyEl.style.left = Math.max(8, Math.min(x, w - r.width - 8)) / z + 'px';
-  busyEl.style.top = Math.max(8, Math.min(y, h - r.height - 8)) / z + 'px';
 }
 // the changes waiting and the passing lines (core.js waitShow): offline is the Edit window's line; a passing line a note while editing
 export function sayWait(t) {

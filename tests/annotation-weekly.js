@@ -39,6 +39,7 @@ ok('same release: same', CS.compare({ release: 'c4e3', date: '2026-12-18' }, m).
 ok('a newer date: newer', CS.compare({ release: 'aaaa', date: '2026-11-01' }, m).state === 'newer');
 ok('an older table without its release, built after the source: same', CS.compare({ date: '2026-12-27' }, m).state === 'same');
 ok('a source older than the table that records its release: broken', CS.compare({ release: 'bbbb', date: '2026-12-25' }, m).state === 'broken');
+ok('a date going backwards since the last run: broken', CS.compare({ release: 'c4e3', date: '2026-12-18' }, m, { date: '2026-12-20' }).state === 'broken');
 ok('a table missing: broken', CS.compare(undefined, m).state === 'broken');
 
 // the whole check: one source broken, one quiet, a table over a year, a gap since the last run
@@ -49,7 +50,6 @@ var about = { made: '2026-12-27', tables: {
 var answers = {};
 answers[CS.SOURCES.hgnc.url] = { status: 200, headers: { 'last-modified': 'Mon, 28 Dec 2026 10:00:00 GMT', etag: '"x2"' } };
 answers[CS.SOURCES.chebi.url] = { status: 200, headers: { 'last-modified': 'Thu, 01 Oct 2025 10:00:00 GMT', etag: '"c1"' } };
-answers[CS.SOURCES.chebiRelation.url] = { status: 200, headers: { 'last-modified': 'Thu, 17 Dec 2026 17:17:58 GMT', etag: '"r1"' } };
 answers[CS.SOURCES.go.url] = { status: 206, headers: {}, body: 'data-version: releases/2026-07-26\n' };
 answers[CS.SOURCES.complexes.url] = { status: 302, headers: { location: '/elsewhere' } };
 answers[CS.SOURCES.uniprot.url] = { status: 200, headers: { 'x-uniprot-release': '2026_04', 'x-uniprot-release-date': '04-November-2026' } };
@@ -58,7 +58,6 @@ jobs.push(CS.check(about, { run: '2026-12-01T03:00Z', sources: {} }, '2026-12-30
   var keys = st.warnings.map(function (w) { return w.key; });
   ok('HGNC newer with its date', st.tables.hgnc.state === 'newer' && st.tables.hgnc.date === '2026-12-28' && st.tables.groups.state === 'newer', JSON.stringify(st.tables.hgnc));
   ok('Complex Portal redirected: broken, never same', st.tables.complexes.state === 'broken' && keys.indexOf('broken:complexes') >= 0, JSON.stringify(st.tables.complexes));
-  ok('chebi-groups compared with relation.tsv.gz, its own file', st.tables['chebi-groups'].state === 'same' && st.tables['chebi-groups'].marker.release === 'r1', JSON.stringify(st.tables['chebi-groups']));
   ok('GO and UniProt same', st.tables['go-cc'].state === 'same' && st.tables.rhea.state === 'same' && st.tables['rhea-reactions'].state === 'same');
   ok('ChEBI quiet for longer than 3 months: a warning', keys.indexOf('quiet:chebi') >= 0, keys.join(' '));
   ok('GO quiet 5 months, under its 9: no warning', keys.indexOf('quiet:go') < 0, keys.join(' '));
@@ -69,13 +68,6 @@ jobs.push(CS.check(about, { run: '2026-12-01T03:00Z', sources: {} }, '2026-12-30
   ok('the printed lines say newer, same and check broken', /hgnc\tHGNC\tnewer: x2 of 2026-12-28/.test(L) && /complexes\tComplex Portal\tcheck broken: redirected/.test(L), L);
   return CS.check(about, st, '2026-12-31T03:17Z', asker(answers)).then(function (st2) {
     ok('broken since its first day, kept from the last run', st2.sources.complexes.since === '2026-12-30', JSON.stringify(st2.sources.complexes));
-    // HGNC going back eight days: broken that week and the next, the higher marker kept
-    var back = Object.assign({}, answers); back[CS.SOURCES.hgnc.url] = { status: 200, headers: { 'last-modified': 'Sun, 20 Dec 2026 10:00:00 GMT', etag: '"x1"' } };
-    return CS.check(about, st2, '2027-01-03T03:17Z', asker(back)).then(function (b1) {
-      return CS.check(about, b1, '2027-01-10T03:17Z', asker(back)).then(function (b2) {
-        ok('a date going backwards: broken, and still broken the next week (never same)', b1.tables.hgnc.state === 'broken' && b2.tables.hgnc.state === 'broken' && b2.sources.hgnc.marker.date === '2026-12-28', JSON.stringify([b1.tables.hgnc, b2.tables.hgnc, b2.sources.hgnc]));
-      });
-    });
   });
 }));
 
@@ -111,17 +103,8 @@ ok('a complex: Complex Portal', T.sourcesOf(['complexportal:CPX-1'], 'complex', 
 ok('by its reaction: ChEBI and UniProt\'s release', T.sourcesOf(['chebi:CHEBI:15843'], 'molecule', 'reaction', ix) === 'ChEBI 2026-12-17, UniProt 2026_04', T.sourcesOf(['chebi:CHEBI:15843'], 'molecule', 'reaction', ix));
 ok('learned names named with their date', T.sourcesOf(['hgnc:9604'], 'protein', 'learned', ix) === 'HGNC 2026-12-18, learned names 2026-12-27', T.sourcesOf(['hgnc:9604'], 'protein', 'learned', ix));
 var dl = T.datesLine({ tables: { hgnc: { source: 'HGNC', date: '2026-12-18' }, groups: { source: 'HGNC', date: '2026-12-18' }, chebi: { source: 'ChEBI', date: '2025-10-01' },
-  rhea: { source: 'UniProt and Rhea', date: '2026-11-04', release: '2026_04' }, 'rhea-reactions': { source: 'Rhea', date: '2026-11-04', release: '2026_04' }, side: { source: 'Annotate', date: '2026-12-30' } } }, '2026-12-30');
-ok('Find\'s circled i: each source once, a release named, one over a year marked, Annotate\'s own left out', dl === 'Names are matched against tables kept on this site: HGNC of 2026-12-18, ChEBI of 2025-10-01 (over a year old), UniProt and Rhea 2026_04 of 2026-11-04, Rhea, released with UniProt 2026_04 of 2026-11-04.', dl);
-
-// a rebuild's cause: the same newer releases give the same key, week after week
-var st1 = { tables: { hgnc: { state: 'newer', marker: { release: 'x2' } }, chebi: { state: 'same' } } }, st1b = { tables: { chebi: { state: 'same' }, hgnc: { state: 'newer', marker: { release: 'x2' } } } };
-ok('the cause: one key for the same newer releases, another for another release', RB.cause(st1) === RB.cause(st1b) && RB.cause(st1) !== RB.cause({ tables: { hgnc: { state: 'newer', marker: { release: 'x3' } } } }) && /^[0-9a-f]{8}$/.test(RB.cause(st1)));
-// a rebuild that breaks (no data repository) still writes its summary, so its stop gets an issue
-var work = path.join(tmp, 'work'), sf = path.join(tmp, 'status.json');
-fs.writeFileSync(sf, JSON.stringify(st1));
-var code = RB.main({ data: path.join(tmp, 'nowhere'), status: sf, work: work });
-ok('a broken rebuild: exit 1 and a summary saying it stopped', code === 1 && /^Stopped: the rebuild broke/.test(fs.readFileSync(path.join(work, 'summary.md'), 'utf8')), code);
+  rhea: { source: 'UniProt and Rhea', date: '2026-11-04', release: '2026_04' }, side: { source: 'Annotate', date: '2026-12-30' } } }, '2026-12-30');
+ok('Find\'s circled i: each source once, a release named, one over a year marked, Annotate\'s own left out', dl === 'Names are matched against tables kept on this site: HGNC of 2026-12-18, ChEBI of 2025-10-01 (over a year old), UniProt and Rhea 2026_04 of 2026-11-04.', dl);
 
 // one issue per problem: opened, updated in place, closed when gone; a rebuild's issue left open
 var IS = require(path.join(root, 'tools/annotation/issues.js'));

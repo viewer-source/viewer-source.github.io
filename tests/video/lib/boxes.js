@@ -27,20 +27,15 @@ function sampler(sel) {
   out.long = [];
   try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { out.long.push({ t: Math.round(e.startTime), ms: Math.round(e.duration) }); }); }).observe({ type: 'longtask', buffered: true }); } catch (e) {}
   function key(e) { return e.id ? '#' + e.id : null; }
-  // elements running an animation of their transform (a window's pop as it opens: scale .98 to 1): the boxes inside
-  // are still arriving, and getBoundingClientRect gives them scaled, so they count as shown only once it ends
-  var moving = new Set();
   function look(e) {
-    var r = e.getBoundingClientRect(), cs = getComputedStyle(e), shown = r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05 && !moving.has(e);
-    for (var p = e.parentElement; shown && p && p !== document.documentElement; p = p.parentElement) { var c = getComputedStyle(p); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity <= 0.05 || moving.has(p)) shown = false; }
+    var r = e.getBoundingClientRect(), cs = getComputedStyle(e), shown = r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05;
+    for (var p = e.parentElement; shown && p && p !== document.documentElement; p = p.parentElement) { var c = getComputedStyle(p); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity <= 0.05) shown = false; }
     var src = e.tagName === 'IMG' ? (e.currentSrc || e.src || '').slice(-60) + (e.complete && e.naturalWidth ? '' : ' (loading)') : '';
     return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), shown ? 1 : 0, src];
   }
   (function f() {
     if (!out.on) return;
     var el = {};
-    moving = new Set();
-    try { document.getAnimations().forEach(function (a) { var t = a.effect && a.effect.target; if (t && a.playState === 'running' && a.effect.getKeyframes().some(function (k) { return k.transform && k.transform !== 'none'; })) moving.add(t); }); } catch (e) {}
     if (document.body) {
       document.querySelectorAll('[id^="m2-"]').forEach(function (e) { if (e.closest('#m2-img, svg') && e.tagName.toLowerCase() !== 'svg') return; el[key(e)] = look(e); });
       out.sel.forEach(function (q) { var e = document.querySelector(q); if (e && !el[q]) el[q] = look(e); });
