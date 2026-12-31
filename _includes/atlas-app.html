@@ -2227,9 +2227,10 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // kept loads nothing of it.
   var DEVP = '{{ include.dev | default: "/dev/" }}', devWait = null;
   function devTheme(t) {   // a look's theme drawn, never kept as Settings' choice; null: Settings' own again
-    if (t) { themeDraw(themeDrawn(t)); return; }
-    var k = themeKept(); themeDraw(themeDrawn(k && THEMES.some(function (x) { return x[0] === k; }) ? k : 'white'));
+    if (t) { themeDraw(themeDrawn(t)); devThemeShown(); return; }
+    var k = themeKept(); themeDraw(themeDrawn(k && THEMES.some(function (x) { return x[0] === k; }) ? k : 'white')); devThemeShown();
   }
+  function devThemeShown() { var s = document.getElementById('m2-set-theme'); if (s) s.value = themeNow(); }   // Settings' Theme names the theme drawn
   function devLoad(then) {
     if (!devWait) devWait = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = DEVP + 'looks.js' + BUILD; s.onload = res; s.onerror = rej; document.head.appendChild(s); })
       .then(function () { return window.M2Dev.init({ base: DEVP, build: BUILD, theme: devTheme }); })

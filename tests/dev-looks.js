@@ -14,7 +14,8 @@ function hunks() {   // the page's changes since HEAD with two lines round each,
   return d.split(/\n(?=@@ )/).slice(1).map(function (h) {
     var o = [], n = [];
     h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
-    return [o.join('\n'), n.join('\n').replace(/\{\{ include\.dev \| default: "\/dev\/" \}\}/g, '/dev/')];
+    var lq = function (s) { return s.replace(/\{\{ include\.dev \| default: "\/dev\/" \}\}/g, '/dev/'); };   // as the live page has it
+    return [lq(o.join('\n')), lq(n.join('\n'))];
   });
 }
 function norm(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
@@ -71,7 +72,7 @@ function norm(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCas
   await page.click('#m2-dev [data-look="greyish"]'); await settle(page, 500);
   var g = await values(), w2 = same(g, look('greyish'));
   ok('greyish: every named value its file\'s', !w2.length, w2.join('; '));
-  ok('greyish: its theme, Fog', (await page.getAttribute('html', 'data-theme')) === 'fog');
+  ok('greyish: its theme, Fog, named so in Settings', (await page.getAttribute('html', 'data-theme')) === 'fog' && (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'fog');
   var seen = await page.evaluate(function () {
     var k = document.querySelector('#m2-setwin .m2-set-k'), c = document.querySelector('#m2-setwin input[type="checkbox"]');
     return { head: k && getComputedStyle(k).color, tick: c && getComputedStyle(c).width };
