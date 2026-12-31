@@ -77,7 +77,7 @@ function norm(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCas
   });
   ok('the panel stands at the top of the map, between the two panels (' + Math.round(where.dl) + ' to ' + Math.round(where.dr) + ', the map ' + Math.round(where.vl) + ' to ' + Math.round(where.vr) + ')', where.dl >= where.vl && where.dr <= where.vr && where.dt < where.vt + 40 && Math.abs((where.dl + where.dr) / 2 - (where.vl + where.vr) / 2) < 30, JSON.stringify(where));
   ok('the panel lists the looks greyish and crisp', await page.$$eval('#m2-dev [data-look]', function (l) { return l.map(function (x) { return x.dataset.look; }).join(','); }).then(function (s) { return /greyish/.test(s) && /crisp/.test(s); }));
-  ok('the panel names the theme in force', /Theme: White and blue/.test(await page.textContent('#m2-dev .m2-dev-theme')));
+  ok('the panel names the theme in force', /Theme: Light/.test(await page.textContent('#m2-dev .m2-dev-theme')));
   // 3. switched
   await page.click('#m2-dev [data-look="greyish"]'); await settle(page, 500);
   var g = await values(), w2 = same(g, look('greyish').values);
@@ -142,7 +142,7 @@ function norm(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCas
   ok('an edit on Dark goes to the dark block', dnow && dnow.dark['#m2-editwin, #m2-setwin']['--m2-ed-name'] === '#e0e0e0' && dnow.values['#m2-editwin, #m2-setwin']['--m2-ed-name'] === '#5f6368', JSON.stringify(dnow && dnow.dark));
   await theme('white');
   var lt = await values(), wl = same(lt, look('greyish').values);
-  ok('back on White and blue: the light values untouched', !wl.length, wl.join('; '));
+  ok('back on Light: the light values untouched', !wl.length, wl.join('; '));
   await page.evaluate(function () { localStorage.removeItem('atlas-dev-draft'); window.M2Dev.use('crisp'); });
   // 6. the flip key
   await page.keyboard.press('Control+Shift+L'); await settle(page, 300);

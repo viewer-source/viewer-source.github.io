@@ -1,7 +1,7 @@
 // Overlays on a dark map window (Dark flat; notes/themes.md, Overlays on a dark map window): white is the value 0, so an
 // element in no ticked dataset is never white there. On the iNOS pathway with a small dataset: every faded element's
 // body is the dark node grey #34363a, never white; a value of 0 (CaM) is white; a complex none of whose own names is in
-// the data (IFNG:IFNGR1:IFNGR2:JAK1:JAK2) is dark with its measured members coloured; in White and blue the faded body
+// the data (IFNG:IFNGR1:IFNGR2:JAK1:JAK2) is dark with its measured members coloured; in Light the faded body
 // is white as before.
 //   node tests/overlay-dark.js [base] [--local]
 var mapAddr = require('./lib/map-id.js');
@@ -50,7 +50,7 @@ fs.writeFileSync(csv, 'name,lps\nIFNG,2\nSTAT1,3\niNOS,4\nIRF1,3\nJAK2,1.5\nIFNG
         return out;
       });
     });
-    var WHITE = /^(#fff|#ffffff|white|rgb\(255,255,255\))$/, T = theme ? 'Dark flat' : 'White and blue';
+    var WHITE = /^(#fff|#ffffff|white|rgb\(255,255,255\))$/, T = theme ? 'Dark flat' : 'Light';
     ok(T + ': some elements faded', r.faded.length > 5, r.faded.length);
     if (theme) {
       var white = r.faded.filter(function (f) { return WHITE.test(f[1]); });

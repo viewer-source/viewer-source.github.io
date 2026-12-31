@@ -3,7 +3,7 @@
 // lines and text; a black name on a colour stays black with a halo in that colour (a name wider than its node), on the
 // ground light. Tests from the design: the window's colour; a CellDesigner and an SBGN-ML map's picture marked so (the
 // page left out, a protein's colour and its name's halo, a complex white turned ground and its name light, a black line light,
-// a unit kept); back to White and blue the map as its file; the SVG download unchanged; the editor's drawing marked in
+// a unit kept); back to Light the map as its file; the SVG download unchanged; the editor's drawing marked in
 // place, its colours computed.
 //   node tests/dark-map.js [base address] [--local] [--data=<data clone>]   (--local routes the working tree's page and editor in)
 var { chromium } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
@@ -153,7 +153,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   var dl = dlHref ? await (await ctx.request.get(dlHref)).text() : '';
   ok('the SVG download as the file is', dl && dl.indexOf('data-dk') < 0 && dl.indexOf('<svg') >= 0, dlHref);
 
-  console.log('-- back to White and blue');
+  console.log('-- back to Light');
   if (!(await page.$eval('#m2-set-theme', function (x) { return !!x.offsetParent; }))) { await page.click('.m2-ri[data-win="set"]'); await settle(page, 600); }
   await page.selectOption('#m2-set-theme', 'white'); await settle(page, 2500);
   // the file's picture is loaded as an image of its own, which settle does not see: waited for (with files routed in, fetched anew)

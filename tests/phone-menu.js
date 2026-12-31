@@ -1,6 +1,6 @@
 // The phone's menu: on a narrow window a ⋮ at the top bar's right opens Theme (Light, Dark, Automatic), Map size and
 // Gestures; a choice applies at once, the menu stays open, a tap outside closes it; none on a wide window. Automatic draws
-// Dark while the device is dark and White and blue while it is light, and follows a change of the device's setting;
+// Dark while the device is dark and Light while it is light, and follows a change of the device's setting;
 // Automatic is offered here alone (not in Settings, which shows the theme it draws); a kept Cast iron opens as Dark.
 //   node tests/phone-menu.js [base address] [--local] [--shots=<folder>]
 var mapAddr = require('./lib/map-id.js');
@@ -68,13 +68,13 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   if (shots) await page.screenshot({ path: shots + '/menu-dark.png' });
   await page.tap('#m2-pm [data-theme-pick="auto"]'); await settle(page, 400);
   s = await st(page);
-  ok('Automatic on a light device: White and blue drawn, auto kept', s.theme === null && s.kept === 'auto' && s.picks === 'Light,Dark,Automatic*', JSON.stringify(s));
+  ok('Automatic on a light device: Light drawn, auto kept', s.theme === null && s.kept === 'auto' && s.picks === 'Light,Dark,Automatic*', JSON.stringify(s));
   await page.emulateMedia({ colorScheme: 'dark' }); await settle(page, 400);
   s = await st(page);
   ok('the device turns dark: Dark drawn, Automatic still chosen', s.theme === 'dark-flat' && s.kept === 'auto' && s.picks === 'Light,Dark,Automatic*', JSON.stringify(s));
   if (shots) await page.screenshot({ path: shots + '/menu-auto-night.png' });
   await page.emulateMedia({ colorScheme: 'light' }); await settle(page, 400);
-  ok('and light again: White and blue', (await st(page)).theme === null);
+  ok('and light again: Light', (await st(page)).theme === null);
   var box = await page.$eval('#m2-pm-size', function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top + r.height / 2, r.width]; });
   await page.mouse.click(box[0] + box[2] * 0.9, box[1]); await settle(page, 400);
   s = await st(page);
@@ -94,8 +94,8 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   // 3. Automatic in the phone's menu alone: Settings offers no Automatic and shows the theme drawn; a wide window keeps it
   P = await open({ viewport: { width: 1300, height: 860 } }, { f: function () { localStorage.setItem('atlas-theme', 'auto'); }, a: null }); page = P.page;
   s = await st(page);
-  ok('wide window, Automatic kept, light device: no ⋮, White and blue drawn', !s.btn && s.theme === null && s.kept === 'auto', JSON.stringify(s));
-  ok('Settings offers no Automatic and no Cast iron, and shows White and blue', await page.$eval('#m2-set-theme', function (e) { var v = [].map.call(e.options, function (o) { return o.value; }); return v.indexOf('auto') < 0 && v.indexOf('cast-iron') < 0 && e.value === 'white'; }));
+  ok('wide window, Automatic kept, light device: no ⋮, Light drawn', !s.btn && s.theme === null && s.kept === 'auto', JSON.stringify(s));
+  ok('Settings offers no Automatic and no Cast iron, and shows Light', await page.$eval('#m2-set-theme', function (e) { var v = [].map.call(e.options, function (o) { return o.value; }); return v.indexOf('auto') < 0 && v.indexOf('cast-iron') < 0 && e.value === 'white'; }));
   await page.setViewportSize({ width: 600, height: 860 }); await settle(page, 500);
   await page.click('#m2-pm-btn'); await settle(page, 300);
   s = await st(page);

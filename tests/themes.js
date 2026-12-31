@@ -1,4 +1,4 @@
-// Themes (Settings, Display, Theme; notes/themes.md): White and blue keeps the look's own colours; Fog gives the panels
+// Themes (Settings, Display, Theme; notes/themes.md): Light keeps the look's own colours; Fog gives the panels
 // beside the map and what floats over the page its grey, while the map window, fields and buttons stay white. Tests
 // from the design: the choice offered, the colours in each theme, the choice kept over a reload and set before the page
 // is painted, undo and redo of it, the right-click menu the panel colour, the SVG download the same in both themes, the
@@ -76,14 +76,14 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, then Fog, Washi paper fibers, Manga, Dark', opts.join() === 'White and blue (default),Fog,Washi paper fibers,Manga,Dark', opts.join());
-  ok('White and blue by default: chosen with nothing kept, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white' && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
+  ok('Settings, Display: Theme, a drop-down with Light first, then Fog, Washi paper fibers, Manga, Dark', opts.join() === 'Light,Fog,Washi paper fibers,Manga,Dark', opts.join());
+  ok('Light by default: chosen with nothing kept, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white' && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
   var __fontsWhite = await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); });
-  ok('White and blue chosen: no theme on the page, no key kept', (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
-  ok('White and blue: the chosen map in the accent blue', (await chosenBg()) === BLUE, await chosenBg());
-  ok('White and blue: the hover window dark grey #555, as Fog', (await tipBg()) === 'rgb(85, 85, 85)', await tipBg());
-  ok('White and blue: the list\'s column the page\'s own white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0, await bg('.m2-nav'));
+  ok('Light chosen: no theme on the page, no key kept', (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
+  ok('Light: the chosen map in the accent blue', (await chosenBg()) === BLUE, await chosenBg());
+  ok('Light: the hover window dark grey #555, as Fog', (await tipBg()) === 'rgb(85, 85, 85)', await tipBg());
+  ok('Light: the list\'s column the page\'s own white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0, await bg('.m2-nav'));
   var svgD = await svg();
 
   console.log('-- Fog, the panels and pop-ups');
@@ -127,7 +127,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   }
   ok('no grain picture left on the page', (await page.evaluate(function () { return getComputedStyle(document.documentElement).getPropertyValue('--m2-grain').trim(); })) === '');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'auto'); }); await page.reload({ waitUntil: 'load' }); await settle(); await openSet();
-  ok('a kept auto (the phone menu\'s Automatic) on a light device: White and blue drawn, Settings shows White and blue, the key kept for the phone menu', (await page.evaluate(function () { return window.__th0 + '|' + document.getElementById('m2-set-theme').value + '|' + localStorage.getItem('atlas-theme'); })) === 'null|white|auto');
+  ok('a kept auto (the phone menu\'s Automatic) on a light device: Light drawn, Settings shows Light, the key kept for the phone menu', (await page.evaluate(function () { return window.__th0 + '|' + document.getElementById('m2-set-theme').value + '|' + localStorage.getItem('atlas-theme'); })) === 'null|white|auto');
   console.log('-- Dark flat');
   await page.selectOption('#m2-set-theme', 'dark-flat'); await idle(page, 400);
   var fl = { nav: await iron('.m2-nav'), body: await iron('body'), view: await iron('#m2-view'), top: await page.$eval('.wrapper-masthead', function (e) { return getComputedStyle(e).boxShadow; }) };
@@ -140,7 +140,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Washi: the top bar #fbfbfa and the panels #fdfdfc with the paper fibres, the map window white with none', (await theme()) === 'washi' && wa.top[0] === 'rgb(251, 251, 250)' && wa.nav[0] === 'rgb(253, 253, 252)' && wa.view[0] === WHITE && wa.top[1] && wa.nav[1] && !wa.view[1], JSON.stringify(wa));
   ok('Washi: the chosen map a soft grey with white text', (await chosenBg()) === 'rgb(93, 97, 104)');
   ok('Washi: the map drawn as in every light theme (the nodes plain, no cast grain)', (await ironNodes()) === false);
-  ok('Washi: fonts as in White and blue', await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); }) === __fontsWhite);
+  ok('Washi: fonts as in Light', await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); }) === __fontsWhite);
   console.log('-- Manga');
   await page.selectOption('#m2-set-theme', 'manga'); await idle(page, 400);
   var mp = { top: await iron('.wrapper-masthead'), nav: await iron('.m2-nav'), view: await iron('#m2-view') };
@@ -159,15 +159,15 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('a reload keeps Fog', (await theme()) === 'fog' && (await bg('.m2-nav')) === PDGREY);
   ok('Fog set before the viewer is in the page', (await page.evaluate(function () { return window.__th0; })) === 'fog');
   await openSet(); await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
-  ok('White and blue again: the blue back, no key kept', (await chosenBg()) === BLUE && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
+  ok('Light again: the blue back, no key kept', (await chosenBg()) === BLUE && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.mouse.click(5, 880); await page.keyboard.press('Control+KeyZ'); await idle(page, 400);
   ok('Cmd+Z: Fog back, the drop-down with it', (await theme()) === 'fog' && (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'fog');
   await page.keyboard.press('Control+Shift+KeyZ'); await idle(page, 400);
-  ok('Cmd+Shift+Z: White and blue again', (await theme()) === null && (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white');
+  ok('Cmd+Shift+Z: Light again', (await theme()) === null && (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'gone'); }); await page.reload({ waitUntil: 'load' }); await settle();
-  ok('a theme no longer offered falls back to White and blue, the default, its key dropped', (await theme()) === null && (await chosenBg()) === BLUE && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
+  ok('a theme no longer offered falls back to Light, the default, its key dropped', (await theme()) === null && (await chosenBg()) === BLUE && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'pathwaydesigner'); }); await page.reload({ waitUntil: 'load' }); await settle();
-  ok('PathwayDesigner, no longer offered: White and blue, the default, its key dropped', (await theme()) === null && (await chosenBg()) === BLUE && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
+  ok('PathwayDesigner, no longer offered: Light, the default, its key dropped', (await theme()) === null && (await chosenBg()) === BLUE && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
 
   for (var lk of ['linen', 'linen-blue']) {
     await page.evaluate(function (k) { localStorage.setItem('atlas-theme', k); }, lk); await page.reload({ waitUntil: 'load' }); await settle();
@@ -176,7 +176,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'dark'); }); await page.reload({ waitUntil: 'load' }); await settle();
   ok('Dark (experimental), no longer offered: Dark flat', (await theme()) === 'dark-flat' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'dark-flat');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'grey'); }); await page.reload({ waitUntil: 'load' }); await settle();
-  ok('White and grey, no longer offered: White and blue, no key kept', (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null && (await chosenBg()) === BLUE, await chosenBg());
+  ok('White and grey, no longer offered: Light, no key kept', (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null && (await chosenBg()) === BLUE, await chosenBg());
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'manga-light'); }); await page.reload({ waitUntil: 'load' }); await settle();
   ok('Manga light, no longer offered: Manga', (await theme()) === 'manga' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'manga');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'manga-pale'); }); await page.reload({ waitUntil: 'load' }); await settle();

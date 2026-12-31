@@ -9,7 +9,7 @@ var argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); })
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1], MAP = 'fncvwrqj';
 var ROWS = [
   ['Map size', '.m2-set-sizerow', '100%'],
-  ['Theme', 'label:has(#m2-set-theme)', 'White and blue'],
+  ['Theme', 'label:has(#m2-set-theme)', 'Light'],
   ['Map description', 'label:has(#m2-set-mtext)', 'Floating panel'],
   ['Icons', '.m2-set-bar', 'Top'],
   ['Tools', '.m2-set-side', 'Right (Left in a window under 941 px wide)'],
