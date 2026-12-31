@@ -157,6 +157,9 @@ function norm(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCas
   ok('Panel widths: 300 and 320 px in force', (await lw()).join(' ') === '300px 320px', (await lw()).join(' '));
   await page.click('#m2-dev [data-look="crisp"]'); await page.keyboard.press('Control+Shift+L'); await settle(page, 300);
   ok('a look switched: the widths stay', (await lw()).join(' ') === '300px 320px', (await lw()).join(' '));
+  await page.evaluate(function () { window.M2Dev.setWidths(310, 330); });
+  ok('widths set from elsewhere: the fields follow', (await page.$eval('#m2-dev .m2-dev-num[data-side="l"]', function (e) { return e.value; })) === '310');
+  await page.evaluate(function () { window.M2Dev.setWidths(300, 320); });
   ok('the make-default line given', /node tests\/looks\.js widths 300 320 --write/.test(await page.textContent('#m2-dev [data-sec="Panel widths"]')));
   // 8. folded and moved, kept with the look and the widths at a reload
   await page.click('#m2-dev .m2-dev-fold'); await settle(page, 200);

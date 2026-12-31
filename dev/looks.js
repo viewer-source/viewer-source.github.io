@@ -277,6 +277,7 @@
     st.textContent = '.m2 { --m2-list-w: ' + l + 'px; --m2-info-w: ' + r + 'px; }';
     put('atlas-dev-widths', JSON.stringify({ l: l, r: r })); put('atlas-dev-wcss', st.textContent);
     window.dispatchEvent(new Event('resize'));
+    var f = document.activeElement; if (!(f && f.closest && f.closest('#m2-dev .m2-dev-wrow'))) draw();   // the fields follow, unless one is in hand
   }
   function dragged() {   // a width dragged by hand, kept in this browser: it wins over the default
     var g = document.querySelector('.m2'); if (!g) return {};
@@ -307,7 +308,7 @@
     if (w.kept) { var acts = el('div', 'm2-dev-acts'), b = el('button', 'm2-ui-text', 'Back to the page\'s'); b.type = 'button'; b.addEventListener('click', function () { setWidths(null); }); acts.appendChild(b); box.appendChild(acts); }
     box.appendChild(el('div', 'm2-ui-note m2-dev-gap', w.kept ? 'Make them the default: from viewer/, node tests/looks.js widths ' + w.l + ' ' + w.r + ' --write, then commit.' : 'The page\'s defaults: ' + cfg.listW + ' and ' + cfg.infoW + ' px, in px before the page\'s zoom.'));
   }
-  sections.push(['Looks', drawLooks], ['Values', drawValues], ['What this look changes', drawRecipe], ['Panel widths', drawWidths]);
+  sections.push(['Looks', drawLooks], ['Panel widths', drawWidths], ['Values', drawValues], ['What this look changes', drawRecipe]);
   var STYLE = '#m2-dev { position: fixed; top: 64px; left: 40%; z-index: 100000; width: 320px; max-height: 70vh; box-sizing: border-box; display: flex; flex-direction: column;'
     + ' background: var(--m2-pop, #fff); border: var(--m2-hair, 1px) solid var(--m2-line); border-radius: var(--m2-radius); box-shadow: 0 2px 10px rgba(0,0,0,.18); font-size: var(--m2-type); color: var(--m2-text-soft); }'
     + ' #m2-dev[hidden] { display: none; }'
