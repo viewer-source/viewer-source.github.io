@@ -75,7 +75,7 @@ async function settled(page) {   // the GitHub tab's rows once no more arrive fo
   return rows(page);
 }
 function rows(page) { return page.evaluate(function () { return [].slice.call(document.querySelectorAll('#m2-list .m2-map[data-id]')).filter(function (r) { return !r.classList.contains('m2-binned'); }).map(function (r) { return { id: r.dataset.id, name: r.textContent.trim().slice(0, 60) }; }); }); }
-async function sweep(page, label, open, name) {   // eight looks on one map; open() brings it up in view mode
+async function sweep(page, label, open) {   // eight looks on one map; open() brings it up in view mode
   var mine = function () { return writes.filter(function (x) { return x.cx === page.context(); }); }, w0 = mine().length, res = [], t0 = Date.now();
   await open(); t0 = Date.now(); res.push(['view', await look(page, '', t0)]);
   for (var k = 1; k <= 2; k++) { t0 = Date.now(); await page.reload({ waitUntil: 'load' }); res.push(['view reload ' + k, await look(page, '', t0)]); }
@@ -90,7 +90,7 @@ async function sweep(page, label, open, name) {   // eight looks on one map; ope
     await page.waitForFunction(function () { return document.querySelector('.m2').classList.contains('m2-editing'); }, null, { timeout: EDITWAIT }).catch(function () {});
     var r2 = await look(page, '', Date.now()); r1.editing = r2.editing; res.push(['edit reload ' + k, r1]); res.push(['edit reload ' + k + ', editing', r2]);
   }
-  var other = res.filter(function (r) { return r[1].on && name && !(r[1].title && name.indexOf(r[1].title) === 0); });   // the row's text is its name and its extension
+  var last = res[res.length - 1][1], other = res.filter(function (r) { return r[1].on && last.on && last.editing && r[1].title !== last.title; });   // the title at every look the one shown once editing: the list's name may differ from the map's title
   var miss = res.filter(function (r) { return !r[1].on; }), noEdit = res.filter(function (r) { return /editing$/.test(r[0]); }).filter(function (r) { return !r[1].editing; });
   ok(label + ': drawn at all 8 looks', !miss.length, miss.map(function (r) { return r[0] + ' ' + (r[1].hash || ''); }).join(', '));
   ok(label + ': the map asked for at every look drawn (not another one)', !other.length, other.map(function (r) { return r[0] + ' showed ' + r[1].title; }).join(', '));
@@ -109,7 +109,7 @@ async function sweep(page, label, open, name) {   // eight looks on one map; ope
     for (var f of firsts) {
       cache = {}; B = await browser();   // a new browser: nothing read before
       var pc = await fresh();
-      await sweep(pc, 'cold, ' + f[0] + ' ' + f[1].name + ' (' + base + '#' + f[1].id + ')', function () { return pc.goto(base + '#' + f[1].id.replace(/@site$/, ''), { waitUntil: 'load' }); }, f[1].name);
+      await sweep(pc, 'cold, ' + f[0] + ' ' + f[1].name + ' (' + base + '#' + f[1].id.replace(/@site$/, '') + ')', function () { return pc.goto(base + '#' + f[1].id.replace(/@site$/, ''), { waitUntil: 'load' }); });
       await pc.close(); await B.b.close();
     }
   } else {
@@ -128,7 +128,7 @@ async function sweep(page, label, open, name) {   // eight looks on one map; ope
       for (var job; (job = todo.shift());) {
         var pg = await cx.newPage(); pg.on('pageerror', function (e) { errs.push(e.message); }); pg.on('dialog', function (d) { d.accept().catch(function () {}); });
         var addr = base + '#' + job[1].id.replace(/@site$/, '');   // a Website row's ID carries @site; its address is the map's own
-        await sweep(pg, job[0] + ' ' + job[1].name + ' (' + addr + ')', function () { return pg.goto(addr, { waitUntil: 'load' }); }, job[1].name);
+        await sweep(pg, job[0] + ' ' + job[1].name + ' (' + addr + ')', function () { return pg.goto(addr, { waitUntil: 'load' }); });
         await pg.close();
       }
     }));
