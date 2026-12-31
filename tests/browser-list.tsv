@@ -12,7 +12,6 @@ ahead-kept.js	8	-	{data} --data={data}
 ahead-worker.js	9	-	
 ann-name.js	10	-	
 annotate-find.js	6	-	{base}
-find-online.js	6	-	{base}
 annotate-process.js	7	-	
 annotate.js	6	-	{base}
 annotation-save.js	manual	-	needs gh with read access to the data repository; about 3 minutes
@@ -123,6 +122,7 @@ error-catch.js	7	-
 every-map-owner.js	manual	-	needs gh with read access to the data repository; about an hour for every map of both tabs
 examples.js	8	-	
 fanout.js	9	-	
+find-online.js	6	-	{base}
 find-pick.js	3	-	
 first-layout-look.js	manual	-	needs <files ...>
 first-visit.js	10	2	
@@ -331,6 +331,7 @@ sbml-turn-live.js	4	-	{base} '' {data}
 select-kind.js	9	-	
 select-lines.js	8	-	--data={data}
 sent-map-moves.js	7	-	
+settings-defaults.js	1	-	
 settings-reset.js	3	-	
 shift-select.js	10	-	
 side-scroll.js	1	-	{base}
