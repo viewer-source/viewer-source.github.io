@@ -4,26 +4,40 @@
 // writable, writes never sent; an If-None-Match that matches the answer's ETag is answered 304, as GitHub does (a 304
 // is not counted against the hourly allowance). A load is over once no read came for QUIET s (default 20).
 // Checks: a warm reload and a reload after one change read at most WARM reads (default 40) counted against the
-// allowance; the changed map is read (its file once) and its new version shown in the list.
+// allowance; the changed map is read (its file once) and its new version shown in the list. Passed on the working
+// tree (--local), it writes tests/owner-reads-stamp.json, which release/check.js reads (release/owner-reads-stamp.js):
+// a release is refused when the code that reads GitHub changed since, or a reload read over 20 files. The play keeps
+// what never changes (a file by its blob sha) in the system's temporary folder, so a run after the first asks GitHub
+// a few dozen times, not a thousand.
 // With --limit: every read answered 403 with x-ratelimit-remaining 0 from the warm reload on; the page says the hourly
 // limit in one line with the time, and the map shown stays drawn.
 //   node tests/owner-reads.js [address] [--local] [--limit]   (--local: the working tree's editor in the live page)
 var { chromium } = require('playwright'), cp = require('child_process'), path = require('path'), crypto = require('crypto');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, limit = args.indexOf('--limit') >= 0, here = path.join(__dirname, '..');
 var URL0 = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/#fncvwrqj';
-var DELAY = +(process.env.DELAY || 100), QUIET = +(process.env.QUIET || 20), WARM = +(process.env.WARM || 40), MAX = +(process.env.MAX || 300);
+var DELAY = +(process.env.DELAY || 100), QUIET = +(process.env.QUIET || 20), WARM = +(process.env.WARM || 20), MAX = +(process.env.MAX || 300);
 var OWNER = new URL(URL0).hostname.split('.')[0], REPO = OWNER + '/' + OWNER + '-data', CHANGED = process.env.CHANGED || 'maps/sample-glycolysis-cardiac.sbgn';
 var bad = 0, ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
-var cache = {};
+var cache = {}, fs = require('fs'), os = require('os'), DISK = path.join(os.tmpdir(), 'owner-reads-cache'), shaOf = {};
+try { fs.mkdirSync(DISK, { recursive: true }); } catch (e) {}
+function lasting(pq, raw) {   // the blob sha an answer is fixed by, or null: a blob by sha, a file of main read by its path
+  var m = pq.match(/\/git\/blobs\/([0-9a-f]{40})/); if (m) return m[1] + (raw ? 'r' : 'j');
+  m = pq.match(/\/contents\/([^?]+)\?ref=(main|click-data)$/); var s = m && raw && shaOf[m[2] + ':' + decodeURIComponent(m[1])]; if (s) return s + 'r';
+  return null;
+}
 function gh(pq, raw, tries) {   // a read of GitHub, answered once per address: status, ETag, body; a 403 of this script's own token asked again
   var k = (raw ? 'R' : 'J') + pq; if (cache[k] && !tries) return cache[k];
+  var lk = lasting(pq, raw), f = lk && path.join(DISK, lk);
+  if (f && !tries) try { var h0 = JSON.parse(fs.readFileSync(f + '.json', 'utf8')); return cache[k] = Promise.resolve({ status: h0.status, etag: h0.etag, body: fs.readFileSync(f) }); } catch (e) {}
   return cache[k] = new Promise(function (res) {
     var a = ['api', '-i', pq]; if (raw) a.splice(1, 0, '-H', 'Accept: application/vnd.github.raw');
     cp.execFile('gh', a, { maxBuffer: 1 << 28, encoding: 'buffer', timeout: 90000 }, function (e, out) {
       out = out || Buffer.alloc(0); var i = out.indexOf('\r\n\r\n'), n = 4; if (i < 0) { i = out.indexOf('\n\n'); n = 2; }
       var head = out.slice(0, Math.max(i, 0)).toString(), st = +(head.match(/HTTP\/[\d.]+ (\d+)/) || [0, e ? 404 : 200])[1];
       if ((st === 403 || st === 429) && (tries || 0) < 5) return setTimeout(function () { res(gh(pq, raw, (tries || 0) + 1)); }, 3000);
-      res({ status: st, etag: (head.match(/^etag: *(.+?)\s*$/mi) || [])[1] || null, body: i < 0 ? out : out.slice(i + n) });
+      var x = { status: st, etag: (head.match(/^etag: *(.+?)\s*$/mi) || [])[1] || null, body: i < 0 ? out : out.slice(i + n) };
+      if (f && st === 200) try { fs.writeFileSync(f, x.body); fs.writeFileSync(f + '.json', JSON.stringify({ status: st, etag: x.etag })); } catch (e2) {}
+      res(x);
     });
   });
 }
@@ -40,6 +54,10 @@ var extraShas = {};
 (async function () {
   var xt = await gh('repos/' + REPO + '/git/trees/main:maps/extra?recursive=1');
   try { JSON.parse(xt.body.toString()).tree.forEach(function (e) { extraShas[e.sha] = 1; }); } catch (e) {}
+  for (var br of ['main', 'click-data']) {   // every file's blob sha on the two branches the page reads, for the kept answers
+    var all = await gh('repos/' + REPO + '/git/trees/' + br + '?recursive=1');
+    try { JSON.parse(all.body.toString()).tree.forEach(function (e) { if (e.type === 'blob') shaOf[br + ':' + e.path] = e.sha; }); } catch (e) {}
+  }
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } });
   await ctx.addInitScript(function () { try { localStorage.setItem('atlas-remind-off', '{"site":1}'); localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-say-test', '1'); } catch (e) {} });
   var page = await ctx.newPage(), errs = [];
@@ -148,5 +166,11 @@ var extraShas = {};
   var k2 = await kept(), shown = Object.keys(k2).some(function (id) { return k2[id] === change.sha; });
   ok('reload after one map changed: at most ' + WARM + ' reads (' + n2 + '), the changed map read (' + cr + ') and its new version in the list', n2 <= WARM && cr >= 1 && shown);
   if (errs.length) console.log('page errors: ' + errs.slice(0, 3).join(' | '));
+  var fl = await page.evaluate(function () { return (self.__failures || []).map(function (x) { return x.where + ': ' + x.what; }); }).catch(function () { return []; });
+  console.log('failures noted by the page (self.__failures): ' + fl.length + (fl.length ? ', ' + fl.slice(0, 5).join(' | ') : ''));
+  if (!bad && local) {
+    var st = require('../../release/owner-reads-stamp.js'), out = { cold: n0, warm: n1, changed: n2, source: st.sourceHash(here), maps: p0 };
+    fs.writeFileSync(path.join(here, st.STAMP), JSON.stringify(out, null, 1) + '\n'); console.log('written ' + st.STAMP + ': ' + JSON.stringify(out));
+  }
   await b.close(); process.exit(bad ? 1 : 0);
 })();
