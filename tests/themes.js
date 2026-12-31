@@ -12,7 +12,7 @@ var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var MAP = 'testing-glycolysis-sbgn',   // from the test set: its address in this browser given by OM.resolve
     SVGMAP = 'test-colour-glycolysis-sbgn',   // a site SBGN-ML map, for the SVG download
-    BLUE = 'rgb(65, 131, 196)', LGREY = 'rgb(250, 251, 252)', PDGREY = 'rgb(250, 250, 250)', GREY = 'rgb(113, 119, 124)', WHITE = 'rgb(255, 255, 255)';
+    BLUE = 'rgb(65, 131, 196)', LGREY = 'rgb(250, 251, 252)', PDGREY = 'rgb(249, 249, 249)', GREY = 'rgb(113, 119, 124)', WHITE = 'rgb(255, 255, 255)';
 function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer changed since HEAD
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];
   d.split(/\n(?=@@ )/).slice(1).forEach(function (h) {
