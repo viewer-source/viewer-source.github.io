@@ -130,7 +130,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // display: the layout is still measured (fit, the list's width)
   // A reload in edit mode (the record atlas-reload, written at pagehide while the Edit window is open) holds the map's
   // area only (m2-hold-map): Chrome keeps the page before on screen only briefly, so a whole page held until editing
-  // starts showed white; the rail, the list, the bar and the Edit window are drawn at once, in their places
+  // starts showed white; the rail, the list, the bar and the Edit window are drawn at once, in their places; nothing in them takes a click until editing has started (pointer-events, no queue)
   var m2EdRe = (function () { try { var n = performance.getEntriesByType('navigation')[0]; return !!(n && n.type === 'reload' && sessionStorage.getItem('atlas-reload')); } catch (e) { return false; } })();
   document.documentElement.classList.add(m2EdRe ? 'm2-hold-map' : 'm2-hold');
   window.m2Shown = function () { document.documentElement.classList.remove('m2-hold', 'm2-hold-map'); };
@@ -153,7 +153,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     if (r > 0.97) d.style.setProperty('--zoom', '1');
   })();
 </script>
-<style>html.m2-hold body, html.m2-hold-map .m2-main { visibility: hidden; }</style>
+<style>html.m2-hold body, html.m2-hold-map .m2-main { visibility: hidden; } html.m2-hold-map body { pointer-events: none; }</style>
 <style>
   /* The look in one place: colours and corners the rules below use. A site or a style changes
      them by redefining them on :root (this :where() has no weight, so any later :root wins). */
