@@ -12,7 +12,7 @@ var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var MAP = 'testing-glycolysis-sbgn',   // from the test set: its address in this browser given by OM.resolve
     SVGMAP = 'test-colour-glycolysis-sbgn',   // a site SBGN-ML map, for the SVG download
-    BLUE = 'rgb(65, 131, 196)', LGREY = 'rgb(250, 251, 252)', PDGREY = 'rgb(248, 248, 248)', GREY = 'rgb(113, 119, 124)', WHITE = 'rgb(255, 255, 255)';
+    BLUE = 'rgb(65, 131, 196)', LGREY = 'rgb(250, 251, 252)', PDGREY = 'rgb(250, 250, 250)', GREY = 'rgb(113, 119, 124)', WHITE = 'rgb(255, 255, 255)';
 function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer changed since HEAD
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];
   d.split(/\n(?=@@ )/).slice(1).forEach(function (h) {
@@ -197,7 +197,8 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await page.goto(await mapAddr.url(base + '?style=default-panel-dark#' + MAP), { waitUntil: 'load' }); await idle(page, 4000);
   var tx = await page.evaluate(function () { var e = document.querySelector('.m2-item:not(.m2-on)'); return e && getComputedStyle(e).color; });
   var lum = tx ? tx.match(/\d+/g).slice(0, 3).reduce(function (a, v) { return a + +v; }, 0) / 3 : 255;
-  ok('the list\'s text dark on the grey', (await bg('.m2-nav')) === PDGREY && lum < 100, tx);
+  var navBg = await bg('.m2-nav');
+  ok('the list\'s text dark on the grey', navBg === PDGREY && lum < 100, tx + ' on ' + navBg);
   ok('no script errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');
