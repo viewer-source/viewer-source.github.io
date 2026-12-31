@@ -189,7 +189,7 @@
   }
   function drawLooks(box) {
     var now = current(), d = draft();
-    box.appendChild(el('div', 'm2-ui-note m2-dev-theme', 'Theme: ' + themeName() + ' (Settings). A look never changes it; ' + (dark() ? 'on this dark theme the panel shows and edits the look\'s dark block.' : 'on Cast iron and Dark a look draws its dark block.')));
+    box.appendChild(el('div', 'm2-ui-note m2-dev-theme', 'Theme: ' + themeName().replace(/\s*\(default\)$/, '') + ', chosen in Settings. A look never changes it; ' + (dark() ? 'on this dark theme the panel shows and edits the look\'s dark block.' : 'on Cast iron and Dark a look draws its dark block.')));
     var line = function (name, label, note) {
       var b = el('button', 'm2-ui-radio' + (now === name ? ' m2-on' : ''), label); b.type = 'button'; b.dataset.look = name;
       b.addEventListener('click', function () { use(name); });
@@ -324,13 +324,18 @@
     + ' #m2-dev .m2-dev-val.m2-dev-diff { background: var(--m2-soft); }'
     + ' #m2-dev .m2-dev-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--m2-ed-name, #5f6368); }'
     + ' #m2-dev .m2-dev-cr { flex: none; width: 38px; text-align: right; font-variant-numeric: tabular-nums; color: var(--m2-ed-name, #5f6368); }'
-    + ' #m2-dev .m2-dev-cr.m2-dev-low { color: var(--m2-error, #c62828); font-weight: 600; }'
+    + ' #m2-dev .m2-dev-cr.m2-dev-low { font-weight: 600; }'
     + ' #m2-dev input[type="color"] { flex: none; width: 22px; height: 20px; padding: 0; border: var(--m2-hair, 1px) solid var(--m2-frame); border-radius: 3px; background: none; }'
     + ' #m2-dev .m2-dev-field { flex: none; width: 84px; height: 20px; box-sizing: border-box; padding: 0 4px; font: inherit; font-size: var(--m2-type); border: var(--m2-hair, 1px) solid var(--m2-dd-edge, var(--m2-button)); border-radius: var(--m2-radius-button); }'
     + ' #m2-dev .m2-dev-wrow input[type="range"] { flex: none; width: 84px; }'
     + ' #m2-dev .m2-dev-num { flex: none; width: 52px; height: 20px; box-sizing: border-box; font: inherit; font-size: var(--m2-type); }'
     + ' #m2-dev .m2-dev-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }'
-    + ' #m2-dev .m2-dev-rec { margin: 1px 0; color: var(--m2-text-soft); }';
+    + ' #m2-dev .m2-dev-rec { margin: 1px 0; color: var(--m2-text-soft); }'
+    // the panel's own text in the theme's greys (root level, so readable on Cast iron and Dark too), never a look's
+    + ' #m2-dev :is(.m2-ui-title, .m2-ui-head) { color: var(--m2-text); }'
+    + ' #m2-dev .m2-ui-label { color: var(--m2-text-soft); font-weight: 600; }'
+    + ' #m2-dev :is(.m2-ui-note, .m2-dev-name, .m2-dev-cr) { color: var(--m2-muted); }'
+    + ' #m2-dev .m2-dev-cr.m2-dev-low { color: var(--m2-error, #c62828); }';
   function body() { return panel && panel.querySelector('.m2-dev-body'); }
   function draw() {
     if (!panel) return;
