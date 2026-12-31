@@ -52,7 +52,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
 
   console.log('-- a CellDesigner map, viewed');
   await OM.byAddress(page, base, CD); await settle(page, 3000);
-  ok('the map window Dark flat\'s #232528 (Cast iron\'s)', (await bg('#m2-view')) === 'rgb(35, 37, 40)', await bg('#m2-view'));
+  ok('the map window Dark flat\'s #232528', (await bg('#m2-view')) === 'rgb(35, 37, 40)', await bg('#m2-view'));
   var p = await pic();
   ok('the picture from a blob, with the dark rules in its own style', /^blob:/.test(p.src) && /<style[^>]*>\[data-dkf/.test(p.text));
   await parse(p.text);

@@ -1,7 +1,7 @@
 // The developer panel's looks hold together (dev/looks/, book viewer/interface-looks-3 and -4). Reads files, no browser:
 //  1. every look file in dev/looks/ has its line in dev/looks/index.tsv, and every line its file;
 //  2. a look sets only the names of dev/looks/names.tsv, each under the scope written there, in its light block or its
-//     dark block (the values that must differ on Cast iron and Dark; never a size there, sizes are one for all themes);
+//     dark block (the values that must differ on Dark; never a size there, sizes are one for all themes);
 //  3. every name of names.tsv is read by a rule of the page (var(--name in atlas-app.html, recipe.css, style.scss);
 //  4. the default look (end "default" in index.tsv) sets every line of names.tsv but those its themes decide ("by
 //     theme"), with the page's own value: the default look is the page's values written out, light and dark;
@@ -55,10 +55,10 @@ function lastPlain(scope, name, dark) {   // the one definition outside any @med
       var dm, dre = new RegExp('(^|[\\s;{])' + name.replace(/-/g, '\\-') + '\\s*:\\s*([^;]+);', 'g'), sel = sels.length ? sels[sels.length - 1] : '';
       while ((dm = dre.exec(line))) {
         if (media.length) continue;
-        var th = /data-theme="(cast-iron|dark-flat)"/.test(sel), both = /cast-iron/.test(sel) && /dark-flat/.test(sel);
-        var bare = sel.replace(/:is\(html\[data-theme="cast-iron"\], html\[data-theme="dark-flat"\]\)\s*/g, '').replace(/html\[data-theme="[\w-]+"\]\s*/g, '').replace(/,\s*$/, '');
+        var th = /data-theme="dark-flat"/.test(sel);
+        var bare = sel.replace(/html\[data-theme="[\w-]+"\]\s*/g, '').replace(/,\s*$/, '');
         bare = bare.split(',').map(function (x) { return x.trim(); }).filter(function (x, i, a) { return x && a.indexOf(x) === i && x !== '#m2-pm'; }).join(', ');
-        if (dark ? th && (both || /cast-iron/.test(sel)) && scopeOf(bare || ':root') === scope : !/data-theme/.test(sel) && scopeOf(sel) === scope) all.push({ file: f, line: i, value: dm[2].trim(), raw: raw });
+        if (dark ? th && scopeOf(bare || ':root') === scope : !/data-theme/.test(sel) && scopeOf(sel) === scope) all.push({ file: f, line: i, value: dm[2].trim(), raw: raw });
       }
       var closes = (line.match(/\}/g) || []).length;
       for (var c = 0; c < closes; c++) { depth--; sels.pop(); if (media.length && media[media.length - 1] === depth) media.pop(); }

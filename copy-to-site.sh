@@ -25,6 +25,5 @@ rm -rf "$site/overlay" && mkdir -p "$site/overlay" && cp "$here"/overlay/*.js "$
 cp "$here/sw.js" "$site/sw.js"   # the page kept for offline, registered by the viewer at the site's root
 mkdir -p "$site/images/legend" && cp "$here"/images/legend/* "$site/images/legend/"   # the legend card the viewer opens
 git -C "$here" log -1 --format='viewer-source/viewer-source.github.io %h' > "$site/_includes/VERSION"
-mkdir -p "$site/images/theme" && cp "$here"/images/theme/* "$site/images/theme/"   # the pictures a theme lays (Cast iron 2's grain)
 cat "$site/_includes/VERSION"
 grep -q '"v":' "$site"/pages/*index.json "$site"/index.json 2>/dev/null || echo 'note: the site'"'"'s map index has no "v" field (each map'"'"'s version); add it as in index.json here'

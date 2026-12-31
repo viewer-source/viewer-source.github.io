@@ -82,7 +82,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   await page.mouse.click(s3.sx, s3.sy); await settle(page, 500);
   var s4 = await st();
   ok('a click on the separator brings both back', s4.rail && !s4.shut, JSON.stringify(s4));
-  for (var th of ['', 'linen-blue', 'washi', 'manga', 'cast-iron', 'dark-flat']) {
+  for (var th of ['', 'linen-blue', 'washi', 'manga', 'dark-flat']) {
     await page.evaluate(function (t) { if (t) document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }, th);
     var c = await page.evaluate(function () {
       var r = getComputedStyle(document.getElementById('m2-rail')), n = getComputedStyle(document.querySelector('.m2-nav'));

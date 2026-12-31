@@ -5,7 +5,7 @@
 // percent, Settings, the Edit window, the floating map description) and the icon row's signs, against the panels under
 // them, 3:1 or more; the map ID and the zoom percent must be among those read, as dark themes can leave a grey
 // written for a white panel on a dark one.
-//   node tests/theme-contrast.js [base address] [--themes=dark-flat,default] [--text-themes=cast-iron,white]
+//   node tests/theme-contrast.js [base address] [--themes=dark-flat,default] [--text-themes=dark-flat,white]
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var { chromium } = require('playwright');

@@ -1,6 +1,6 @@
 /* look: crisp
    The page's own values since 30 December 2026, written out: the default (index.tsv). Its light block holds every
-   named value the light themes share; its dark block the colours Cast iron and Dark draw in their place. The values
+   named value the light themes share; its dark block the colours Dark draws in their place. The values
    each theme decides (by theme in names.tsv: section titles, drop-down edges, dividers) are left to the theme. */
 :root {
   --m2-sign: #70757a;

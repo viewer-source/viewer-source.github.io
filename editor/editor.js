@@ -31692,7 +31692,7 @@
     var s = gridSet.step;
     while (s * V.z < 6) s *= 2;
     var a = s * V.z, ox = V.tx - x0 * V.z, oy = V.ty - y0 * V.z;
-    var dk = /^(cast-iron|dark-flat)$/.test(document.documentElement.getAttribute("data-theme"));
+    var dk = document.documentElement.getAttribute("data-theme") === "dark-flat";
     [[dk ? "rgba(255,255,255,.09)" : "rgba(0,0,0,.07)", 1], [dk ? "rgba(255,255,255,.16)" : "rgba(0,0,0,.13)", 0]].forEach(function(t) {
       c.strokeStyle = t[0];
       c.beginPath();
@@ -41172,7 +41172,7 @@
   }
   function ringPaint(cx, scr, z) {
     if (!active() || !ringsOn()) return;
-    var dk = /^(cast-iron|dark-flat)$/.test(document.documentElement.getAttribute("data-theme")), rgb = dk ? "255,255,255" : "0,0,0", A = dk ? [0.09, 0.16, 0.26, 0.36] : [0.07, 0.13, 0.22, 0.32];
+    var dk = document.documentElement.getAttribute("data-theme") === "dark-flat", rgb = dk ? "255,255,255" : "0,0,0", A = dk ? [0.09, 0.16, 0.26, 0.36] : [0.07, 0.13, 0.22, 0.32];
     var L = list2(), nd = drag && drag.n != null && !drag.ringFree && mv && mv.n && mv.n.size === 1 && gridSet.snap && snapAt < 0 ? drag : null, kd = nd ? ringOwner(nd.n, L) : -1;
     if (!L.length) return;
     var sq2 = squareDrag(L), fa = sq2 ? 0.35 : 1;

@@ -148,7 +148,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       var c = gridCv.getContext('2d'); c.clearRect(0, 0, cw, ch); c.lineWidth = 1;
       var s = gridSet.step; while (s * V.z < 6) s *= 2;   // never denser than 6 px on screen
       var a = s * V.z, ox = V.tx - x0 * V.z, oy = V.ty - y0 * V.z;
-      var dk = /^(cast-iron|dark-flat)$/.test(document.documentElement.getAttribute('data-theme'));   // the dark map window: light lines
+      var dk = document.documentElement.getAttribute('data-theme') === 'dark-flat';   // the dark map window: light lines
       [[dk ? 'rgba(255,255,255,.09)' : 'rgba(0,0,0,.07)', 1], [dk ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.13)', 0]].forEach(function (t) {   // finer lines, then every second stronger
         c.strokeStyle = t[0]; c.beginPath();
         [[ox, W, cw, true], [oy, H, ch, false]].forEach(function (A) {

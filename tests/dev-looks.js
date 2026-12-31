@@ -127,19 +127,19 @@ function norm(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCas
   ok('every role reaches its probe on the screen (' + names.filter(function (n) { return n.probe; }).length + ' probes' + (absent.length ? ', ' + absent.length + ' not on this page: ' + absent.join(', ') : '') + ')', !miss.length, miss.join('; '));
   // 5. a dark theme: the dark block drawn and edited, the light values untouched
   await page.click('#m2-dev [data-look="greyish"]'); await settle(page, 300);
-  await theme('cast-iron');
+  await theme('dark-flat');
   var dk = await values(), w6 = same(dk, look('greyish').dark);
-  ok('Cast iron: greyish\'s dark block drawn', !w6.length, w6.join('; '));
-  ok('Cast iron: greyish\'s sizes too (a tick box 12 px)', (await page.$eval('#m2-setwin input[type="checkbox"]', function (c) { return getComputedStyle(c).width; })) === '12px');
-  ok('Cast iron: the panel says so', /Theme: Cast iron/.test(await page.textContent('#m2-dev .m2-dev-theme')) && /dark block/.test(await page.textContent('#m2-dev')));
+  ok('Dark: greyish\'s dark block drawn', !w6.length, w6.join('; '));
+  ok('Dark: greyish\'s sizes too (a tick box 12 px)', (await page.$eval('#m2-setwin input[type="checkbox"]', function (c) { return getComputedStyle(c).width; })) === '12px');
+  ok('Dark: the panel says so', /Theme: Dark/.test(await page.textContent('#m2-dev .m2-dev-theme')) && /dark block/.test(await page.textContent('#m2-dev')));
   var readable = await page.evaluate(function () {   // the panel's own titles and names readable on the dark theme
     var bg = window.M2Dev.contrast, pb = getComputedStyle(document.getElementById('m2-dev')).backgroundColor, m = pb.match(/[\d.]+/g), g = { r: +m[0], g: +m[1], b: +m[2] };
     return ['.m2-ui-title', '.m2-ui-head', '.m2-ui-label', '.m2-dev-name'].map(function (s) { return bg(getComputedStyle(document.querySelector('#m2-dev ' + s)).color, g); });
   });
-  ok('Cast iron: the panel\'s titles and names readable (' + readable.join(', ') + ':1, 4.5 at least)', readable.every(function (k) { return k >= 4.5; }));
+  ok('Dark: the panel\'s titles and names readable (' + readable.join(', ') + ':1, 4.5 at least)', readable.every(function (k) { return k >= 4.5; }));
   await page.fill('#m2-dev .m2-dev-field[data-name="--m2-ed-name"]', '#e0e0e0'); await page.press('#m2-dev .m2-dev-field[data-name="--m2-ed-name"]', 'Enter'); await settle(page, 300);
   var dnow = await page.evaluate(function () { return JSON.parse(localStorage.getItem('atlas-dev-draft')); });
-  ok('an edit on Cast iron goes to the dark block', dnow && dnow.dark['#m2-editwin, #m2-setwin']['--m2-ed-name'] === '#e0e0e0' && dnow.values['#m2-editwin, #m2-setwin']['--m2-ed-name'] === '#5f6368', JSON.stringify(dnow && dnow.dark));
+  ok('an edit on Dark goes to the dark block', dnow && dnow.dark['#m2-editwin, #m2-setwin']['--m2-ed-name'] === '#e0e0e0' && dnow.values['#m2-editwin, #m2-setwin']['--m2-ed-name'] === '#5f6368', JSON.stringify(dnow && dnow.dark));
   await theme('white');
   var lt = await values(), wl = same(lt, look('greyish').values);
   ok('back on White and blue: the light values untouched', !wl.length, wl.join('; '));

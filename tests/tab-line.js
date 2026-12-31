@@ -1,14 +1,12 @@
-// The tabs' line in Cast iron (book Tabs, step 10): the one line that runs under the closed tab and round the open one
-// keeps the frame colour, one screen pixel wide, and is the seam at the top bar's foot: its dark band (--m2-rim-lo)
-// outside it and its light band (--m2-rim-hi) inside it, 2 px of each shown, for both pairs
-// (the map list's Website and GitHub, the Edit panel's PD and AF). Tests from the design: the line, both bands in Cast
-// iron on both pairs, the bands on the line's own path and clipped to their sides, still so after a switch, and the
-// other themes with the line alone.
+// The tabs' line (book Tabs, step 10): the one line that runs under the closed tab and round the open one keeps the
+// frame colour, one screen pixel wide, for both pairs (the map list's Website and GitHub, the Edit panel's PD and AF),
+// still so after a switch, in Dark and in the light themes, with no bands beside it (the dark bands left with the
+// theme that drew them).
 //   node tests/tab-line.js [base address] [--local]   (--local routes the working tree's viewer in)
+var mapAddr = require('./lib/map-id.js');
 var { chromium } = require('playwright'), cp = require('child_process'), path = require('path'), crypto = require('crypto');
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
-var LO = 'rgba(0, 0, 0, 0.2)', HI = 'rgba(255, 255, 255, 0.08)';
 var sha = function (t) { var b = Buffer.from(t); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 function viewerHunks() {
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
@@ -45,7 +43,7 @@ function viewerHunks() {
       return j(404, {});
     });
     await page.addInitScript(function (t) { if (t) localStorage.setItem('atlas-theme', t); localStorage.setItem('atlas-edit-token', 'test-token'); }, theme);
-    await page.goto(base, { waitUntil: 'networkidle' });
+    await page.goto(await mapAddr.url(base + '#test-glycolysis-sbgn'), { waitUntil: 'networkidle' });   // an SBGN-ML map, so the Edit panel shows its PD and AF tabs
     await page.waitForSelector('.m2-space-sw', { timeout: 30000 });
     await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin .m2-ed-pnot', { state: 'visible', timeout: 30000 });
@@ -67,36 +65,35 @@ function viewerHunks() {
   var rgb = function (page, c) { return page.evaluate(function (c) { var s = document.createElement('span'); s.style.color = c; document.body.appendChild(s); var v = getComputedStyle(s).color; s.remove(); return v; }, c); };
   var PAIRS = [['.m2-space-sw', 'map list'], ['#m2-editwin .m2-ed-pnot', 'PD and AF']];
 
-  // Cast iron: both pairs the frame-colour line with its dark band outside and light edge inside, after a switch too
-  var s = await open('cast-iron'), page = s.page;
+  // Dark: both pairs the frame-colour line, no bands, after a switch too
+  var s = await open('dark-flat'), page = s.page;
   var cut = function (l, what) {
-    ok('Cast iron, ' + what + ': the line the frame colour', l.stroke === '' + l.want, l.stroke);
-    ok('Cast iron, ' + what + ': one screen pixel wide', Math.abs(l.px - 1) < 0.01, String(l.px));
-    ok('Cast iron, ' + what + ': the dark band outside, on the line\'s path', !!l.lo && l.lo.stroke === LO && l.lo.w === 4 && l.lo.d === l.d && l.lo.clip.indexOf(l.d) > 0 && /^M-50 /.test(l.lo.clip), l.lo && l.lo.stroke + ' ' + l.lo.w);
-    ok('Cast iron, ' + what + ': the light edge inside, on the line\'s path', !!l.hi && l.hi.stroke === HI && l.hi.w === 4 && l.hi.d === l.d && l.hi.clip.indexOf(l.d) === 0, l.hi && l.hi.stroke + ' ' + l.hi.w);
+    ok('Dark, ' + what + ': the line the frame colour', l.stroke === '' + l.want, l.stroke);
+    ok('Dark, ' + what + ': one screen pixel wide', Math.abs(l.px - 1) < 0.01, String(l.px));
+    ok('Dark, ' + what + ': no bands beside the line', !l.lo && !l.hi);
   };
   var withFrame = async function (sel) { var l = await line(page, sel); l.want = await rgb(page, l.frame); return l; };
   for (var i = 0; i < PAIRS.length; i++) cut(await withFrame(PAIRS[i][0]), PAIRS[i][1]);
   var before = (await line(page, '.m2-space-sw')).d;
   await page.click('.m2-space-sw button[aria-pressed="false"]'); await page.waitForTimeout(1200);
   var after = await withFrame('.m2-space-sw');
-  ok('Cast iron, map list: the other tab opened, the line round it', after.d !== before);
+  ok('Dark, map list: the other tab opened, the line round it', after.d !== before);
   cut(after, 'map list, the other tab open');
   var beforeN = (await line(page, '#m2-editwin .m2-ed-pnot')).d;
   await page.click('#m2-editwin .m2-ed-pnot button[aria-selected="false"]'); await page.waitForTimeout(800);
   var afterN = await withFrame('#m2-editwin .m2-ed-pnot');
-  ok('Cast iron, PD and AF: the other tab chosen, the line round it', afterN.d !== beforeN);
+  ok('Dark, PD and AF: the other tab chosen, the line round it', afterN.d !== beforeN);
   cut(afterN, 'PD and AF, the other tab chosen');
   await s.ctx.close();
 
-  // the other themes: the frame colour, as before
+  // the light themes: the frame colour, no bands
   var others = ['', 'washi', 'linen-blue'];
   for (var t = 0; t < others.length; t++) {
     s = await open(others[t]);
     for (var j = 0; j < PAIRS.length; j++) {
       var o = await line(s.page, PAIRS[j][0]), want = await rgb(s.page, o.frame || '#ddd');
       ok((others[t] || 'white') + ', ' + PAIRS[j][1] + ': the line the frame colour', o.stroke === want, o.stroke + ' (frame ' + want + ')');
-      ok((others[t] || 'white') + ', ' + PAIRS[j][1] + ': no bands', (!o.lo || o.lo.stroke === 'none') && (!o.hi || o.hi.stroke === 'none'), o.lo && o.lo.stroke + ' / ' + (o.hi && o.hi.stroke));
+      ok((others[t] || 'white') + ', ' + PAIRS[j][1] + ': no bands', !o.lo && !o.hi);
     }
     await s.ctx.close();
   }

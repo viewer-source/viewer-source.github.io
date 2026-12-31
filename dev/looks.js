@@ -3,15 +3,15 @@
 // widths or an open panel kept in this browser; never loaded otherwise.
 // A look is a small file of named values (dev/looks/<look>.css, its names and roles in dev/looks/names.tsv) laid over
 // the page's own, whatever the theme: its light block on the light themes, its dark block (the colours that must differ)
-// on Cast iron and Dark, its sizes on every theme. A look never changes the theme; Settings keeps it.
+// on Dark, its sizes on every theme. A look never changes the theme; Settings keeps it.
 // Kept in this browser: atlas-dev-open, atlas-dev-place (where the panel stands, and folded), atlas-dev-look and
 // atlas-dev-css (the look and its style, put in by the page's first script before anything is painted), atlas-dev-flip
 // (the look before, for the flip key), atlas-dev-looks (looks saved here), atlas-dev-draft (values changed, not saved),
 // atlas-dev-widths and atlas-dev-wcss (the panels' default widths tried, and their style).
 (function () {
   function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
-  var DARKS = ['cast-iron', 'dark-flat'];
-  var DARK_NOT = ':not([data-theme="cast-iron"]):not([data-theme="dark-flat"])', DARK_IS = ':is([data-theme="cast-iron"], [data-theme="dark-flat"])';
+  var DARKS = ['dark-flat'];
+  var DARK_NOT = ':not([data-theme="dark-flat"])', DARK_IS = '[data-theme="dark-flat"]';
   var cfg = { base: '/dev/', build: '', listW: 244, infoW: 258 }, names = [], roles = {}, files = {}, order = [], panel = null, ready = null;
   var sections = [];   // the panel's parts, in order; another kind of experiment is one more: M2Dev.section(title, draw)
   function get(k) { try { return localStorage.getItem(k); } catch (e) { failed('dev/looks.js get', e); return null; } }
@@ -67,7 +67,7 @@
   function themeName() {   // the theme drawn, as Settings names it
     var s = document.getElementById('m2-set-theme'), t = themeNow();
     if (s) for (var i = 0; i < s.options.length; i++) if (s.options[i].value === t) return s.options[i].textContent;
-    return { white: 'White and blue', fog: 'Fog', 'linen-blue': 'Linen', washi: 'Washi', manga: 'Manga', 'cast-iron': 'Cast iron', 'dark-flat': 'Dark' }[t] || t;
+    return { white: 'White and blue', fog: 'Fog', 'linen-blue': 'Linen', washi: 'Washi', manga: 'Manga', 'dark-flat': 'Dark' }[t] || t;
   }
   function draft() { var d = json('atlas-dev-draft'); return d && d.of === current() ? d : null; }
   function lookNow() { var d = draft(), l = find(current()); return d ? d : l ? { values: l.values, dark: l.dark || {} } : null; }
@@ -189,7 +189,7 @@
   }
   function drawLooks(box) {
     var now = current(), d = draft();
-    box.appendChild(el('div', 'm2-ui-note m2-dev-theme', 'Theme: ' + themeName().replace(/\s*\(default\)$/, '') + ', chosen in Settings. A look never changes it; ' + (dark() ? 'on this dark theme the panel shows and edits the look\'s dark block.' : 'on Cast iron and Dark a look draws its dark block.')));
+    box.appendChild(el('div', 'm2-ui-note m2-dev-theme', 'Theme: ' + themeName().replace(/\s*\(default\)$/, '') + ', chosen in Settings. A look never changes it; ' + (dark() ? 'on this dark theme the panel shows and edits the look\'s dark block.' : 'on Dark a look draws its dark block.')));
     var line = function (name, label, note) {
       var b = el('button', 'm2-ui-radio' + (now === name ? ' m2-on' : ''), label); b.type = 'button'; b.dataset.look = name;
       b.addEventListener('click', function () { use(name); });
@@ -207,7 +207,7 @@
   }
   function drawValues(box) {
     var now = current(), lk = lookNow(), onDark = dark(), role = '';
-    if (onDark) box.appendChild(el('div', 'm2-ui-note', 'Dark block: colours changed here reach Cast iron and Dark only; sizes are one for every theme.'));
+    if (onDark) box.appendChild(el('div', 'm2-ui-note', 'Dark block: colours changed here reach Dark only; sizes are one for every theme.'));
     names.forEach(function (r) {
       if (r.role !== role) {
         role = r.role; box.appendChild(el('div', 'm2-ui-label m2-dev-kind', role));
@@ -332,7 +332,7 @@
     + ' #m2-dev .m2-dev-num { flex: none; width: 52px; height: 20px; box-sizing: border-box; font: inherit; font-size: var(--m2-type); }'
     + ' #m2-dev .m2-dev-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }'
     + ' #m2-dev .m2-dev-rec { margin: 1px 0; color: var(--m2-text-soft); }'
-    // the panel's own text in the theme's greys (root level, so readable on Cast iron and Dark too), never a look's
+    // the panel's own text in the theme's greys (root level, so readable on Dark too), never a look's
     + ' #m2-dev :is(.m2-ui-title, .m2-ui-head) { color: var(--m2-text); }'
     + ' #m2-dev .m2-ui-label { color: var(--m2-text-soft); font-weight: 600; }'
     + ' #m2-dev :is(.m2-ui-note, .m2-dev-name, .m2-dev-cr) { color: var(--m2-muted); }'
