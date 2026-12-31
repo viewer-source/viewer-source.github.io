@@ -25412,8 +25412,17 @@
   }
   function onBorder(b, q) {
     var c = [b[0] + b[2] / 2, b[1] + b[3] / 2], L = Math.max(b[2], b[3]), S = Math.min(b[2], b[3]);
-    var oy = Math.max(q[1] - c[1], 0, c[1] - q[1] - q[3]), ox = Math.max(q[0] - c[0], 0, c[0] - q[0] - q[2]);
-    var d = [Math.hypot(c[0] - q[0], oy), Math.hypot(q[0] + q[2] - c[0], oy), Math.hypot(ox, c[1] - q[1]), Math.hypot(ox, q[1] + q[3] - c[1])], k = d.indexOf(Math.min.apply(null, d));
+    var seg = function(u, lo, hi) {
+      return Math.max(lo - u, 0, u - Math.max(lo, hi));
+    }, d;
+    if (c[0] >= q[0] && c[0] <= q[0] + q[2] && c[1] >= q[1] && c[1] <= q[1] + q[3]) {
+      var ty = seg(c[1], q[1] + S / 2, q[1] + q[3] - S / 2), tx2 = seg(c[0], q[0] + S / 2, q[0] + q[2] - S / 2);
+      d = [Math.hypot(c[0] - q[0] - L / 2, ty), Math.hypot(q[0] + q[2] - L / 2 - c[0], ty), Math.hypot(tx2, c[1] - q[1] - L / 2), Math.hypot(tx2, q[1] + q[3] - L / 2 - c[1])];
+    } else {
+      var oy = seg(c[1], q[1], q[1] + q[3]), ox = seg(c[0], q[0], q[0] + q[2]);
+      d = [Math.hypot(c[0] - q[0], oy), Math.hypot(q[0] + q[2] - c[0], oy), Math.hypot(ox, c[1] - q[1]), Math.hypot(ox, q[1] + q[3] - c[1])];
+    }
+    var k = d.indexOf(Math.min.apply(null, d));
     var clamp = function(v, lo, hi) {
       return Math.max(lo, Math.min(v, Math.max(lo, hi)));
     };

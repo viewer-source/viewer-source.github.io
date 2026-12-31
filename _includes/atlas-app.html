@@ -7364,7 +7364,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // a download of the map's image: the site's file by its link, else made here (the PNG drawn as Copy image as PNG draws it)
     function saveImage(m, url, ext, r, sh) {
       var href = ext === 'svg' ? svgOf(m, url) : url.PNG;
-      var name = (href && !/^blob:/.test(href) && fileName(href)) || ((sh && sh.file ? fileName(sh.file).replace(/\.[^.]*$/, '') : '') || m.id || 'map') + '.' + ext;
+      var own0 = sh && sh.file ? fileName(sh.file) : fileName((m.downloads || [])[0] && m.downloads[0].url) || fileName(svgOf(m, url));   // a made image named as the map's file, as the site's SVG and its source are
+      var name = (href && !/^blob:/.test(href) && fileName(href)) || (own0.replace(/\.[^.]*$/, '') || m.id || 'map') + '.' + ext;
       if (ext === 'svg' && sh && sh.svg) return svgText(m, url, sh).then(function (t) { saveBlob(new Blob([t], { type: 'image/svg+xml' }), name); },
         function () { if (r) say('Not saved', r.left, r.top); });
       if (href && !(sh && sh.svg)) return saveAs(href, name);
