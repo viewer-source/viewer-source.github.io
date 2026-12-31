@@ -201,6 +201,7 @@ list-select.js	2	-
 live-drag.js	manual	-	compares a commit with the working tree
 live-yed.js	4	-	LIVE=1
 loading-order.js	manual	-	its own job in Compare renderers
+looks-same.js	manual	-	needs --since=<rev>
 made-here-icons-live.js	2	-	
 make-check-files-lines.js	5	-	{out} --data={data}
 make-check-files.js	6	-	{out}

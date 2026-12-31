@@ -1,32 +1,50 @@
 /* look: crisp
-   theme: white
-   The page's own values since 30 December 2026, written out: the default (index.tsv). */
+   The page's own values since 30 December 2026, written out: the default (index.tsv). Its light block holds every
+   named value the light themes share; its dark block the colours Cast iron and Dark draw in their place. The values
+   each theme decides (by theme in names.tsv: section titles, drop-down edges, dividers) are left to the theme. */
 :root {
   --m2-sign: #70757a;
   --m2-sign-hover: #70757a;
   --m2-sign-on: #5f6368;
+  --m2-cross: #b4b4b4;
+  --m2-glyph: #70757a;
+  --m2-glyph-hover: #70757a;
+  --m2-glyph-on: #5f6368;
+  --m2-tick-edge: #767676;
   --m2-tick-size: 14.44px;
-  --m2-dd-edge: #777;
   --m2-control-h: 22px;
   --m2-radius-button: 5px;
   --m2-hair: calc(1px / 0.9);
-  --m2-cross: #b4b4b4;
   --m2-type: 12px;
   --m2-type-big: 14px;
   --m2-type-title: 13px;
   --m2-label-col: 96px;
 }
 #m2-editwin, #m2-setwin {
-  --m2-ed-name: #3c4043;
   --m2-ed-value: #202124;
+  --m2-ed-name: #3c4043;
   --m2-ed-tick: #5f6368;
   --m2-tick-size: 14.44px;
 }
 #m2-setwin {
-  --m2-head: #888;
   --m2-label-line: #3c4043;
 }
 #m2-editwin {
-  --m2-dd-edge: #777;
   --m2-radius-button: 5px;
+}
+dark :root {
+  --m2-sign: #d0d2d5;
+  --m2-sign-hover: #d0d2d5;
+  --m2-sign-on: #d0d2d5;
+  --m2-glyph: #d0d2d5;
+  --m2-glyph-hover: #d0d2d5;
+  --m2-glyph-on: #d0d2d5;
+}
+dark #m2-editwin, #m2-setwin {
+  --m2-ed-value: #eceded;
+  --m2-ed-name: #c0c2c5;
+  --m2-ed-tick: #a7aaae;
+}
+dark #m2-setwin {
+  --m2-label-line: #c0c2c5;
 }

@@ -1,26 +1,27 @@
 /* look: greyish
-   theme: fog
-   The values of 22 December 2026 (viewer-source 8c32838) over today's recipe (book viewer/interface-looks-2,
-   section 1): lighter signs and names, smaller tick boxes, section titles and line labels in the values' dark, the
-   Edit window's drop-downs in the fields' light edge with 4 px corners, edges of 1 px. */
+   The look of 22 December 2026 (viewer-source 8c32838) laid over today's recipe: paler names, smaller tick boxes,
+   dark section titles, light drop-down edges in the Edit window. Its dark block is crisp's, untouched. */
 :root {
   --m2-sign: #80868b;
   --m2-sign-hover: #80868b;
   --m2-sign-on: #70757a;
+  --m2-cross: #b4b4b4;
+  --m2-glyph: #80868b;
+  --m2-glyph-hover: #80868b;
+  --m2-glyph-on: #70757a;
+  --m2-tick-edge: #767676;
   --m2-tick-size: 13px;
-  --m2-dd-edge: #777;
   --m2-control-h: 22px;
   --m2-radius-button: 5px;
   --m2-hair: 1px;
-  --m2-cross: #b4b4b4;
   --m2-type: 12px;
   --m2-type-big: 14px;
   --m2-type-title: 13px;
   --m2-label-col: 96px;
 }
 #m2-editwin, #m2-setwin {
-  --m2-ed-name: #5f6368;
   --m2-ed-value: #202124;
+  --m2-ed-name: #5f6368;
   --m2-ed-tick: #70757a;
   --m2-tick-size: 12px;
 }
@@ -31,4 +32,20 @@
 #m2-editwin {
   --m2-dd-edge: #ddd;
   --m2-radius-button: 4px;
+}
+dark :root {
+  --m2-sign: #d0d2d5;
+  --m2-sign-hover: #d0d2d5;
+  --m2-sign-on: #d0d2d5;
+  --m2-glyph: #d0d2d5;
+  --m2-glyph-hover: #d0d2d5;
+  --m2-glyph-on: #d0d2d5;
+}
+dark #m2-editwin, #m2-setwin {
+  --m2-ed-value: #eceded;
+  --m2-ed-name: #c0c2c5;
+  --m2-ed-tick: #a7aaae;
+}
+dark #m2-setwin {
+  --m2-label-line: #c0c2c5;
 }

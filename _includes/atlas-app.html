@@ -137,9 +137,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   setTimeout(window.m2Shown, 1000);
   // the theme (Settings, Display) set before anything is painted, so the page never shows another theme's colours first
   try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'fog-new') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Linen and grey, gone: Linen and blue */ if (m2Th === 'linen') { m2Th = 'linen-blue'; localStorage.setItem('atlas-theme', m2Th); }   /* the blue and the light top bar, gone: Fog, whose top bar is its panels' grey */ if (m2Th === 'fog-blue' || m2Th === 'fog-light') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* the second Fog is Fog */ if (m2Th === 'neutral' || m2Th === 'pathwaydesigner') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* themes no longer offered: Default */ if (m2Th === 'white' || m2Th === 'grey') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* White and blue, the default, keeps no key; White and grey, gone: White and blue */ if (m2Th === 'fog-grey' || m2Th === 'fog-dark') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Fog with a grey or dark top bar, gone: Fog */ if (m2Th === 'washi-plain') { m2Th = 'washi'; localStorage.setItem('atlas-theme', m2Th); }   /* Washi, plain map, gone: Washi */ if (m2Th === 'dark') { m2Th = 'dark-flat'; localStorage.setItem('atlas-theme', m2Th); }   /* Dark (experimental), gone: Dark flat */ if (m2Th === 'manga-light' || m2Th === 'manga-pale') { m2Th = 'manga'; localStorage.setItem('atlas-theme', m2Th); }   /* Manga light and Manga very light, gone: Manga */ if (m2Th === 'cast-iron-brushed') { m2Th = 'cast-iron'; localStorage.setItem('atlas-theme', m2Th); }   /* Cast iron, brushed, gone: Cast iron */   /* Cast iron, brushed: Cast iron with the brush on */ if (m2Th === 'auto') m2Th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark-flat' : null;   /* Automatic: Dark while the device is dark, else White and blue */ if (m2Th === 'cast-iron-2') { m2Th = 'cast-iron'; localStorage.setItem('atlas-theme', m2Th); }   /* Cast iron 2, now Cast iron */ if (m2Th === 'cast-iron' && matchMedia('(max-width: 940px)').matches) m2Th = 'dark-flat';   /* Cast iron's grain is too heavy for a phone: Dark there, the choice kept */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) { failed("atlas-app.html top", e); }
-  // a look of the developer panel (dev/looks.js), kept only in a browser that chose one: put in before anything is
-  // painted, as the theme; ?dev=0 drops it (devStart)
-  try { var m2Lk = localStorage.getItem('atlas-dev-look'), m2Lc = m2Lk && !/[?&]dev=0(&|$)/.test(location.search) && localStorage.getItem('atlas-dev-css'); if (m2Lc) { var m2Ls = document.createElement('style'); m2Ls.id = 'm2-dev-look'; m2Ls.textContent = m2Lc; document.head.appendChild(m2Ls); document.documentElement.setAttribute('data-look', m2Lk); var m2Lt = localStorage.getItem('atlas-dev-theme'); if (m2Lt === 'white') document.documentElement.removeAttribute('data-theme'); else if (m2Lt) document.documentElement.setAttribute('data-theme', m2Lt); } } catch (e) { failed("atlas-app.html top, the developer look", e); }
+  // the developer panel's look and panel widths (dev/looks.js), kept only in a browser that chose them: put in before
+  // anything is painted, as the theme; ?dev=0 drops them (devStart)
+  try { if (!/[?&]dev=0(&|$)/.test(location.search)) { var m2Lk = localStorage.getItem('atlas-dev-look'), m2Lc = m2Lk && localStorage.getItem('atlas-dev-css'), m2Lw = localStorage.getItem('atlas-dev-wcss'); if (m2Lc) { var m2Ls = document.createElement('style'); m2Ls.id = 'm2-dev-look'; m2Ls.textContent = m2Lc; document.head.appendChild(m2Ls); document.documentElement.setAttribute('data-look', m2Lk); } if (m2Lw) { var m2Lv = document.createElement('style'); m2Lv.id = 'm2-dev-widths'; m2Lv.textContent = m2Lw; document.head.appendChild(m2Lv); } } } catch (e) { failed("atlas-app.html top, the developer look", e); }
   // --zoom (style.scss) undoes the page's zoom for window-based sizes (calc(100vw / var(--zoom))). Engines differ: Chrome
   // draws 100vw zoomed like everything else, so the stylesheet's 0.9 is right; Safari draws it at the window's full
   // width, where 0.9 made the page a ninth wider than the window. Measured here against the page's own width, both in
@@ -181,6 +181,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     --m2-sign-on: #5f6368;       /* a pressed sign on its --m2-soft square: a step darker than the rest */
     --m2-sign-edge: #70757a;     /* edges and marks of a chosen or focused control in the panels: a held sign's edge, a field in focus, a chosen radio, the panels' small tick boxes */
     --m2-sign-strong: #3c4043;   /* the Properties' + and x under the pointer */
+    --m2-glyph: var(--m2-sign);          /* the Edit window palette's glyphs: the signs' greys of the theme in force, a look may set their own (dev/looks/) */
+    --m2-glyph-hover: var(--m2-sign-hover);
+    --m2-glyph-on: var(--m2-sign-on);
     --m2-soft: #f1f3f4;          /* the light square of a sign button under the pointer or on, in a panel */
     --m2-control-bg: #fffffff0;  /* the zoom buttons over the map */
     --m2-error: #c62828;         /* image error */
@@ -549,7 +552,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
      within the default panel size): every block keeps the width it has in the panel at its
      usual 258 px, so the tools, the palette and the fields stay where they are; tests/panel-width.js */
   #m2-editwin > *, #m2-setwin > .m2-set-tools { max-width: 320px; }   /* the window's whole width at the usual 258 px, up to the scrollbar; capped when the panel is dragged wider */
-  #m2-editwin .m2-ed-tools, #m2-setwin .m2-set-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2.3px; margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-frame); }
+  #m2-editwin .m2-ed-tools, #m2-setwin .m2-set-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2.3px; margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-divider, var(--m2-frame)); }
   #m2-editwin .m2-ed-tools button, #m2-setwin .m2-set-tools button { display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; margin: 0; }   /* the tools' size; their look, at rest, under the pointer and on, is the sign kind's (.m2-ui-sign, recipe.css) */
   #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign)):hover:not(:disabled) { background: var(--m2-soft); border-color: transparent; color: var(--m2-sign-hover); }   /* the one hover of the sign buttons, as .m2-ui-sign's */
   #m2-editwin .m2-ed-tools svg, #m2-setwin .m2-set-tools svg { width: 21px; height: 21px; stroke-width: 1.6; }
@@ -561,7 +564,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-editwin .m2-ed-pdd svg path { stroke-width: 1.2; }   /* the small arrow at the signs' outline weight */
   /* the palette (the full editor, as yEd's and Newt's): signs under the tools, shown at the full level (every map but an SBML map and a page whose include says edit="layout"); a sign in hand on the
      tools' grey square, one kept in hand for several (a double click) with a darker edge as well */
-  #m2-editwin .m2-ed-palette { margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-frame); }
+  #m2-editwin .m2-ed-palette { margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-divider, var(--m2-frame)); }
   #m2-editwin .m2-ed-palette p { margin: 2px 0 2px; font-size: 12px; line-height: 16px; color: var(--m2-ed-name); }
   #m2-editwin .m2-ed-prow { display: flex; flex-wrap: wrap; gap: 4px 2.3px;   /* six 32 px signs across the 204 px, half a pixel to spare: at a zoom Firefox rounds the row past 204 and wraps the sixth */ margin: 0 0 4px; }
   #m2-editwin .m2-ed-pbr { flex-basis: 100%; height: 0; }   /* a block of the one list starts a row (palSigns), its gap one row gap more */
@@ -570,6 +573,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign)) { border-radius: 6px; background: none; color: var(--m2-sign); }   /* the palette's other buttons; its signs take the sign kind's look (.m2-ui-sign, recipe.css) */
   #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign))[aria-pressed="true"], #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign))[aria-pressed="true"]:hover { background: var(--m2-soft); color: var(--m2-sign-on); }
   #m2-editwin .m2-ed-palette button.m2-ed-sticky, #m2-editwin .m2-ed-palette button.m2-ed-sticky:hover { border-color: var(--m2-sign-edge); }
+  #m2-editwin .m2-ed-palette { --m2-sign: var(--m2-glyph); --m2-sign-hover: var(--m2-glyph-hover); --m2-sign-on: var(--m2-glyph-on); }   /* the palette's glyphs in greys of their own (--m2-glyph, at the root: the signs' greys of the theme in force unless a look sets them) */
   #m2-editwin .m2-ed-palette svg { width: 21px; height: 21px; stroke-width: 1.37; }   /* 1.2 px on screen; the tools above 1.4 */
   /* One size for the palette (a Normal size of 21 px drawings removed): one grid, the window's 204
      px, the icon row's span: tools and palette 32 px tiles 2.3 px apart, six in a row, rows 4 px apart, the tools'
@@ -643,7 +647,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-editwin .m2-ed-psec .m2-ed-ptab[hidden] { display: none; }
   #m2-editwin .m2-ed-psec .m2-ed-pc input[type="text"] { width: 72px; }   /* #RRGGBB whole */
   #m2-editwin .m2-ed-poff .m2-ed-phyb, #m2-editwin .m2-ed-poff .m2-ed-phyb input { opacity: .45; cursor: default; }   /* a tick box out of use (Reduced notation under Strict SBGN): pale, not clickable, its tick kept */
-  #m2-editwin .m2-ed-pmap { margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-frame); font-size: 12px; line-height: 16px; color: var(--m2-ed-name); }   /* the map's choices for new nodes (palDrop, create.js), under the palette's own line, a line under them as under Properties (Switch where maps are saved below it) */
+  #m2-editwin .m2-ed-pmap { margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-divider, var(--m2-frame)); font-size: 12px; line-height: 16px; color: var(--m2-ed-name); }   /* the map's choices for new nodes (palDrop, create.js), under the palette's own line, a line under them as under Properties (Switch where maps are saved below it) */
   #m2-editwin .m2-ed-pmap[hidden] { display: none; }
   .m2.m2-ed-between:not(.m2-editing) #m2-editwin { pointer-events: none; }   /* held through a map switch (core.js between): shown as it was, no clicks until editing is on the next map */
   #m2-editwin .m2-ed-pmap .m2-ed-ptab { margin: 0; } #m2-editwin .m2-ed-pmap .m2-ed-ptab th { width: var(--m2-label-col); box-sizing: border-box; }   /* Style, Colours, Background: the label column of Grid size, so every control starts at one place */
@@ -682,7 +686,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   /* Properties (compact, as graph editors show them): yEd's two columns under the palette, the names on
      the left in the palette's grey, small plain fields with a light edge on the right; a colour as its swatch (the picker)
      beside its hex; Size step last, the step of a resize by the handles */
-  #m2-editwin .m2-ed-props { margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-frame); font-size: 12px; line-height: 16px; color: var(--m2-ed-name); }
+  #m2-editwin .m2-ed-props { margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-divider, var(--m2-frame)); font-size: 12px; line-height: 16px; color: var(--m2-ed-name); }
   #m2-editwin .m2-ed-props[hidden], #m2-editwin .m2-ed-props tr[hidden], #m2-editwin .m2-ed-props table[hidden] { display: none; }
   #m2-editwin .m2-ed-props p { margin: 2px 0 4px; }
   #m2-editwin .m2-ed-ptab { width: 100%; border-collapse: collapse; margin: 0 0 8px; }
@@ -905,7 +909,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
      --m2-tick is the ticked colour, set beside accent-color where a box has its own. One size for every tick box,
      --m2-tick-size: 13 px as seen (14.44 px under the page's 0.9), the boxes' size in Fresh's Settings; a place never sets its own */
   html { --m2-tick-size: 14.44px; }
-  input[type="checkbox"] { -webkit-appearance: none; appearance: none; box-sizing: border-box; display: inline-block; vertical-align: middle; width: var(--m2-tick-size); height: var(--m2-tick-size); border: var(--m2-hair) solid #767676; border-radius: 2px; background: #fff; }
+  input[type="checkbox"] { -webkit-appearance: none; appearance: none; box-sizing: border-box; display: inline-block; vertical-align: middle; width: var(--m2-tick-size); height: var(--m2-tick-size); border: var(--m2-hair) solid var(--m2-tick-edge, #767676); border-radius: 2px; background: #fff; }
   input[type="checkbox"]:checked { border-color: var(--m2-tick, var(--m2-accent, #0075ff)); background: var(--m2-tick, var(--m2-accent, #0075ff)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3l2.3 2.3 4.6-4.9' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
   input[type="checkbox"]:indeterminate { border-color: var(--m2-tick, var(--m2-accent, #0075ff)); background: var(--m2-tick, var(--m2-accent, #0075ff)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }   /* half-ticked (an Overlays section with some of its datasets ticked): the ticked fill with a dash */
   input[type="checkbox"]:disabled { opacity: .5; }
@@ -1280,7 +1284,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   /* Settings, Menus: the window arranging the right-click menus (menuEdit) */
   #m2-setwin .m2-set-menus { margin: 14px 0 0; }
   #m2-setwin > div:not(.m2-set-tools):not(.m2-set-sizerow) { margin: 0 0 14px !important; }   /* one gap after every section, whatever order they come in (the sections' own and inline margins were set for their earlier places) */
-  #m2-setwin > div:not(.m2-set-tools):not(.m2-set-sizerow) { padding-top: 5.56px; border-top: var(--m2-hair) solid var(--m2-frame); }   /* 5 px as seen, as Fresh's; a line above every section's title, so the sections are told apart; Map size has the tools' line above it */
+  #m2-setwin > div:not(.m2-set-tools):not(.m2-set-sizerow) { padding-top: 5.56px; border-top: var(--m2-hair) solid var(--m2-divider, var(--m2-frame)); }   /* 5 px as seen, as Fresh's; a line above every section's title, so the sections are told apart; Map size has the tools' line above it */
   #m2-setwin .m2-set-row.m2-set-one { grid-template-columns: 1fr; }
   .m2-me-veil { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: center; }
   /* a question that guards a change of setup (Switch where maps are saved; core.js askOff): Cancel first and focused */
@@ -2221,32 +2225,26 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     if (v === was) return;
     setDid(setTheme, was, v);
     try { if (v === 'white') localStorage.removeItem('atlas-theme'); else localStorage.setItem('atlas-theme', v); } catch (e) { failed("atlas-app.html setTheme", e); }
-    try { localStorage.removeItem('atlas-dev-theme'); } catch (e) { failed("atlas-app.html setTheme, the developer look's theme", e); }   // a theme chosen here wins over a developer look's (dev/looks.js) until its next switch
     themeDraw(themeDrawn(v));
     showSettings();
   }
   function themeFollow() { themeDraw(themeDrawn(themeNow())); }   // the device turned dark or light, or the window narrow or wide
   if (darkMq.addEventListener) { darkMq.addEventListener('change', themeFollow); thinMq.addEventListener('change', themeFollow); }
-  // The developer panel (dev/looks.js, book viewer/interface-looks-3): looks of the interface switched and compared, out
-  // of Settings. ?dev in the address opens it, ?dev=0 ends it and drops its look; Ctrl+Shift+D opens and closes it (Ctrl
+  // The developer panel (dev/looks.js, book viewer/interface-looks-3): looks of the interface and the panels' default
+  // widths tried, out of Settings. ?dev in the address opens it, ?dev=0 ends it and drops its look; Ctrl+Shift+D opens and closes it (Ctrl
   // on the Mac too: Chrome keeps Cmd+Shift+D). Its code is fetched on first use: a browser with no look or open panel
   // kept loads nothing of it.
   var DEVP = '{{ include.dev | default: "/dev/" }}', devWait = null;
-  function devTheme(t) {   // a look's theme drawn, never kept as Settings' choice; null: Settings' own again
-    if (t) { themeDraw(themeDrawn(t)); devThemeShown(); return; }
-    var k = themeKept(); themeDraw(themeDrawn(k && THEMES.some(function (x) { return x[0] === k; }) ? k : 'white')); devThemeShown();
-  }
-  function devThemeShown() { var s = document.getElementById('m2-set-theme'); if (s) s.value = themeNow(); }   // Settings' Theme names the theme drawn
   function devLoad(then) {
     if (!devWait) devWait = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = DEVP + 'looks.js' + BUILD; s.onload = res; s.onerror = rej; document.head.appendChild(s); })
-      .then(function () { return window.M2Dev.init({ base: DEVP, build: BUILD, theme: devTheme }); })
+      .then(function () { return window.M2Dev.init({ base: DEVP, build: BUILD, listW: LIST_W, infoW: 258 }); })   // infoW: the right panel's default width, the grid's fallback
       .catch(function (e) { devWait = null; failed("atlas-app.html devLoad", e); });
     devWait.then(function () { if (window.M2Dev) then(window.M2Dev); });
   }
   (function devStart() {
     var q = location.search, kept = function (k) { try { return localStorage.getItem(k); } catch (e) { failed("atlas-app.html devStart", e); return null; } };
     if (/[?&]dev=0(&|$)/.test(q)) {
-      try { ['atlas-dev-open', 'atlas-dev-look', 'atlas-dev-css', 'atlas-dev-theme', 'atlas-dev-flip', 'atlas-dev-draft'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { failed("atlas-app.html devStart, ?dev=0", e); }
+      try { ['atlas-dev-open', 'atlas-dev-look', 'atlas-dev-css', 'atlas-dev-flip', 'atlas-dev-draft', 'atlas-dev-widths', 'atlas-dev-wcss'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { failed("atlas-app.html devStart, ?dev=0", e); }
       document.documentElement.removeAttribute('data-look');
     } else if (/[?&]dev(=[^0&][^&]*)?(&|$)/.test(q)) devLoad(function (d) { d.open(); });
     else if (kept('atlas-dev-open') || kept('atlas-dev-look')) devLoad(function (d) { if (kept('atlas-dev-open')) d.open(); });

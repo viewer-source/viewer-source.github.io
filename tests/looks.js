@@ -1,16 +1,21 @@
-// The developer panel's looks hold together (dev/looks/, book viewer/interface-looks-3). Reads files, no browser:
+// The developer panel's looks hold together (dev/looks/, book viewer/interface-looks-3 and -4). Reads files, no browser:
 //  1. every look file in dev/looks/ has its line in dev/looks/index.tsv, and every line its file;
-//  2. a look sets only the names of dev/looks/names.tsv, each under the scope written there;
+//  2. a look sets only the names of dev/looks/names.tsv, each under the scope written there, in its light block or its
+//     dark block (the values that must differ on Cast iron and Dark; never a size there, sizes are one for all themes);
 //  3. every name of names.tsv is read by a rule of the page (var(--name in atlas-app.html, recipe.css, style.scss);
-//  4. the default look (end "default" in index.tsv) sets every line of names.tsv, and where the page defines a name
-//     under that scope, with the same value: the default look is the page's own values written out;
-//  5. every other look has an end date; past it, a warning: kept as the default (adopt) or removed.
+//  4. the default look (end "default" in index.tsv) sets every line of names.tsv but those its themes decide ("by
+//     theme"), with the page's own value: the default look is the page's values written out, light and dark;
+//  5. every other look has an end date; past it, a warning: kept as the default (adopt) or removed;
+//  6. a colour that has a role name is not written again as a raw number in the page's rules: the count of each
+//     default colour in colour declarations of atlas-app.html and recipe.css only falls (dev/looks/raw-baseline.json).
 //   node tests/looks.js                          the check: "red: " lines and exit 1, "warn: " lines
-//   node tests/looks.js diff <a> <b>             the names whose value differs between two looks, by kind
+//   node tests/looks.js diff <a> <b>             the names whose value differs between two looks, by role
 //   node tests/looks.js adopt <look> [--write]   the change that makes <look> the default, printed; --write writes it
 //   node tests/looks.js add <file.css> [end]     a look exported from the panel, put in dev/looks/ with its line
+//   node tests/looks.js widths <left> <right> [--write]   the panels' default widths changed in the page, printed
+//   node tests/looks.js raw --write              the raw-number counts written down (after they fell)
 var fs = require('fs'), path = require('path');
-var V = path.join(__dirname, '..'), L = path.join(V, 'dev', 'looks');
+var V = path.join(__dirname, '..'), L = path.join(V, 'dev', 'looks'), R = path.join(V, '..');
 var PAGE = ['_includes/atlas-app.html', '_includes/recipe.css', 'style.scss'];
 function tsv(f) {
   return fs.readFileSync(path.join(L, f), 'utf8').split('\n').filter(function (l) { return l.trim() && l[0] !== '#'; })
@@ -21,30 +26,39 @@ function scopeOf(sel) {   // one spelling per scope: the page's root as :root, a
   if (/^(:where\(:root\)|:root|html)$/.test(s)) return ':root';
   return s.split(',').map(function (x) { return x.trim(); }).join(', ');
 }
-function parse(text) {   // a look file: its header (theme) and its blocks, scope -> name -> value
-  var head = (text.match(/\/\*([\s\S]*?)\*\//) || ['', ''])[1], theme = (head.match(/^\s*theme:\s*(\S+)/m) || [])[1] || '';
-  var body = text.replace(/\/\*[\s\S]*?\*\//g, ''), out = {}, m, re = /([^{}]+)\{([^}]*)\}/g;
+function parse(text) {   // a look file: its blocks, scope -> name -> value; a block whose selector starts "dark " is the dark block
+  var head = (text.match(/\/\*([\s\S]*?)\*\//) || ['', ''])[1];
+  var body = text.replace(/\/\*[\s\S]*?\*\//g, ''), out = {}, dark = {}, m, re = /([^{}]+)\{([^}]*)\}/g;
   while ((m = re.exec(body))) {
-    var sc = scopeOf(m[1]), d, dre = /(--[\w-]+)\s*:\s*([^;]+);/g;
-    while ((d = dre.exec(m[2]))) (out[sc] = out[sc] || {})[d[1]] = d[2].trim();
+    var sel = m[1].trim(), isDark = /^dark\s/.test(sel), sc = scopeOf(sel.replace(/^dark\s+/, '')), d, dre = /(--[\w-]+)\s*:\s*([^;]+);/g, to = isDark ? dark : out;
+    while ((d = dre.exec(m[2]))) (to[sc] = to[sc] || {})[d[1]] = d[2].trim();
   }
-  return { theme: theme, values: out };
+  var name = (head.match(/^\s*look:\s*([\w-]+)/m) || [])[1] || '', about = head.replace(/^\s*(look|theme):.*$/gm, '').replace(/\s+/g, ' ').trim();
+  return { name: name, values: out, dark: dark, about: about };
 }
 function look(name) { return parse(fs.readFileSync(path.join(L, name + '.css'), 'utf8')); }
-function names() { return tsv('names.tsv').slice(1).map(function (r) { return { name: r[0], scope: scopeOf(r[1]), kind: r[2], what: r[3], fallback: r[4] || '' }; }); }
+function names() {
+  return tsv('names.tsv').slice(1).map(function (r) {
+    var fb = r[4] || '', bt = /^by theme/.test(fb);
+    return { name: r[0], scope: scopeOf(r[1]), role: r[2], what: r[3], fallback: bt ? fb.replace(/^by theme\s*\(?|\)$/g, '').trim() : fb, byTheme: bt, probe: r[5] || '', floor: r[6] || '', size: r[2] === 'sizes' };
+  });
+}
 function index() { return tsv('index.tsv').slice(1).map(function (r) { return { look: r[0], end: r[1], about: r[2] || '' }; }); }
-function lastPlain(scope, name) {   // the one definition outside any @media: what a wide window and a narrow one share
+function lastPlain(scope, name, dark) {   // the one definition outside any @media (what a wide window and a narrow one share), on the light themes' rules or the dark themes'
   var all = [];
   PAGE.forEach(function (f) {
     var t = fs.readFileSync(path.join(V, f), 'utf8'), lines = t.split('\n'), depth = 0, media = [], sels = [];
     for (var i = 0; i < lines.length; i++) {
-      var raw = lines[i], line = raw.replace(/\/\*.*?\*\//g, '').replace(/\/\/.*$/, f.endsWith('.scss') ? '' : '$&');
-      var dm, dre = new RegExp('(^|[\\s;{])' + name.replace(/-/g, '\\-') + '\\s*:\\s*([^;]+);');
+      var raw = lines[i], line = raw.replace(/\/\*.*?\*\//g, '');
       var pre = line.indexOf('{');
       if (pre >= 0) { var s = line.slice(0, pre).trim() || (sels.length ? sels[sels.length - 1] : ''); if (/^@media/.test(s)) media.push(depth); sels.push(s); depth++; }
-      if ((dm = line.match(dre))) {
-        var sel = sels.length ? sels[sels.length - 1] : '', inM = media.length > 0;
-        if (!inM && scopeOf(sel) === scope) all.push({ file: f, line: i, value: dm[2].trim(), raw: raw });
+      var dm, dre = new RegExp('(^|[\\s;{])' + name.replace(/-/g, '\\-') + '\\s*:\\s*([^;]+);', 'g'), sel = sels.length ? sels[sels.length - 1] : '';
+      while ((dm = dre.exec(line))) {
+        if (media.length) continue;
+        var th = /data-theme="(cast-iron|dark-flat)"/.test(sel), both = /cast-iron/.test(sel) && /dark-flat/.test(sel);
+        var bare = sel.replace(/:is\(html\[data-theme="cast-iron"\], html\[data-theme="dark-flat"\]\)\s*/g, '').replace(/html\[data-theme="[\w-]+"\]\s*/g, '').replace(/,\s*$/, '');
+        bare = bare.split(',').map(function (x) { return x.trim(); }).filter(function (x, i, a) { return x && a.indexOf(x) === i && x !== '#m2-pm'; }).join(', ');
+        if (dark ? th && (both || /cast-iron/.test(sel)) && scopeOf(bare || ':root') === scope : !/data-theme/.test(sel) && scopeOf(sel) === scope) all.push({ file: f, line: i, value: dm[2].trim(), raw: raw });
       }
       var closes = (line.match(/\}/g) || []).length;
       for (var c = 0; c < closes; c++) { depth--; sels.pop(); if (media.length && media[media.length - 1] === depth) media.pop(); }
@@ -55,6 +69,23 @@ function lastPlain(scope, name) {   // the one definition outside any @media: wh
 function readBy(name) {
   return PAGE.some(function (f) { return fs.readFileSync(path.join(V, f), 'utf8').indexOf('var(' + name) >= 0; });
 }
+var COLOUR_PROP = /^\s*(color|background(-color)?|border(-(top|right|bottom|left))?(-color)?|stroke|fill|accent-color|outline(-color)?)\s*:/;
+function rawCounts() {   // how often each colour of the default look's light block is written as a number in a colour declaration
+  var idx = index(), d = idx.filter(function (r) { return r.end === 'default'; })[0], out = {};
+  if (!d) return out;
+  var lk = look(d.look), hexes = {};
+  names().forEach(function (n) { if (n.size) return; var v = (lk.values[n.scope] || {})[n.name]; if (v && /^#[0-9a-f]{3,8}$/i.test(v)) hexes[v.toLowerCase()] = 1; });
+  Object.keys(hexes).forEach(function (h) { out[h] = 0; });
+  ['_includes/atlas-app.html', '_includes/recipe.css'].forEach(function (f) {
+    var t = fs.readFileSync(path.join(V, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    t.split(/[;{}]/).forEach(function (decl) {
+      if (!COLOUR_PROP.test(decl)) return;
+      Object.keys(hexes).forEach(function (h) { var m = decl.match(new RegExp(h + '(?![0-9a-f])', 'gi')); if (m) out[h] += m.length; });
+    });
+  });
+  return out;
+}
+var RAW = path.join(L, 'raw-baseline.json');
 function check() {
   var red = [], warn = [];
   if (!fs.existsSync(L)) { console.log('red: no dev/looks/ folder'); process.exit(1); }
@@ -66,48 +97,64 @@ function check() {
   N.forEach(function (n) { if (!readBy(n.name)) red.push('names.tsv: ' + n.name + ' is read by no rule of the page (no var(' + n.name + ')'); });
   var defaults = idx.filter(function (r) { return r.end === 'default'; });
   if (defaults.length !== 1) red.push('index.tsv: ' + defaults.length + ' looks marked default, one expected');
+  var resolve = function (v, vals, sc) {   // a page value that names another (var(--x)) read through the look's own values
+    var m = /^var\((--[\w-]+)\)$/.exec(v || ''); if (!m) return v;
+    return (vals[sc] || {})[m[1]] || (vals[':root'] || {})[m[1]] || v;
+  };
   idx.forEach(function (r) {
     if (files.indexOf(r.look) < 0) return;
     var lk = look(r.look);
-    Object.keys(lk.values).forEach(function (sc) {
-      Object.keys(lk.values[sc]).forEach(function (nm) { if (!key[sc + '|' + nm]) red.push(r.look + '.css sets ' + nm + ' under ' + sc + ', not a line of names.tsv'); });
+    [['', lk.values], ['dark ', lk.dark]].forEach(function (b) {
+      Object.keys(b[1]).forEach(function (sc) {
+        Object.keys(b[1][sc]).forEach(function (nm) {
+          var n = key[sc + '|' + nm];
+          if (!n) red.push(r.look + '.css sets ' + nm + ' under ' + b[0] + sc + ', not a line of names.tsv');
+          else if (b[0] && n.size) red.push(r.look + '.css sets the size ' + nm + ' in its dark block: sizes are one for every theme');
+        });
+      });
     });
     if (r.end === 'default') {
       N.forEach(function (n) {
         var v = (lk.values[n.scope] || {})[n.name];
+        if (n.byTheme) { if (v !== undefined || (lk.dark[n.scope] || {})[n.name] !== undefined) red.push('the default look ' + r.look + ' sets ' + n.name + ', which each theme decides (by theme in names.tsv)'); return; }
         if (v === undefined) { red.push('the default look ' + r.look + ' leaves out ' + n.name + ' under ' + n.scope); return; }
-        var d = n.fallback === 'by window width' ? null : lastPlain(n.scope, n.name);   // a value set apart for wide windows (style.scss) is the browser test's to compare
-        if (d && d.value.replace(/\s+/g, ' ') !== v.replace(/\s+/g, ' ')) red.push('the default look ' + r.look + ' gives ' + n.name + ' ' + v + ' under ' + n.scope + ', the page ' + d.value + ' (' + d.file + ':' + (d.line + 1) + ')');
+        var d = n.fallback === 'by window width' ? null : lastPlain(n.scope, n.name, false);   // a value set apart for wide windows (style.scss) is the browser test's to compare
+        var want = d ? resolve(d.value, lk.values, n.scope) : /^#|^\d/.test(n.fallback) ? n.fallback : null;
+        if (want && want.replace(/\s+/g, ' ') !== v.replace(/\s+/g, ' ')) red.push('the default look ' + r.look + ' gives ' + n.name + ' ' + v + ' under ' + n.scope + ', the page ' + want + (d ? ' (' + d.file + ':' + (d.line + 1) + ')' : ' (its fallback)'));
+        if (n.size) return;
+        var dd = lastPlain(n.scope, n.name, true), dv = (lk.dark[n.scope] || {})[n.name];
+        if (dd && dv === undefined) red.push('the default look ' + r.look + ' has no dark value for ' + n.name + ' under ' + n.scope + ' (the dark themes set ' + dd.value + ')');
+        else if (dd && !/^var\(/.test(dd.value) && dd.value !== dv) red.push('the default look ' + r.look + ' gives ' + n.name + ' ' + dv + ' on the dark themes, the page ' + dd.value + ' (' + dd.file + ':' + (dd.line + 1) + ')');
       });
     } else if (!/^\d{4}-\d\d-\d\d$/.test(r.end)) red.push('index.tsv: ' + r.look + ' has no end date (YYYY-MM-DD)');
     else if (r.end < today) warn.push('look ' + r.look + ' is past its end ' + r.end + ': adopt it (node tests/looks.js adopt ' + r.look + ') or remove it');
   });
+  if (fs.existsSync(RAW) && defaults.length === 1) {
+    var was = JSON.parse(fs.readFileSync(RAW, 'utf8')), now = rawCounts();
+    Object.keys(now).forEach(function (h) {
+      if (was[h] === undefined) return;
+      if (now[h] > was[h]) red.push(h + ' written as a number in ' + (now[h] - was[h]) + ' more colour declaration(s) of the page (' + now[h] + ', was ' + was[h] + '): it has a role name in dev/looks/names.tsv, use var(--m2-...)');
+      else if (now[h] < was[h]) warn.push(h + ' written as a number ' + now[h] + ' times, down from ' + was[h] + ': node tests/looks.js raw --write');
+    });
+  } else red.push('no dev/looks/raw-baseline.json: node tests/looks.js raw --write');
   red.forEach(function (l) { console.log('red: ' + l); });
   warn.forEach(function (l) { console.log('warn: ' + l); });
-  if (!red.length) console.log('looks: ' + files.length + ' looks, ' + N.length + ' named values, whole' + (warn.length ? ', ' + warn.length + ' past their end' : ''));
+  if (!red.length) console.log('looks: ' + files.length + ' looks, ' + N.length + ' named values, whole' + (warn.length ? ', ' + warn.length + ' warning(s)' : ''));
   process.exit(red.length ? 1 : 0);
 }
 function diff(a, b) {
-  var A = look(a).values, B = look(b).values, by = {};
+  var A = look(a), B = look(b), by = {};
   names().forEach(function (n) {
-    var x = (A[n.scope] || {})[n.name], y = (B[n.scope] || {})[n.name];
-    if (x !== y) (by[n.kind] = by[n.kind] || []).push('  ' + n.name + (n.scope === ':root' ? '' : ' in ' + n.scope) + ': ' + (x || '(not set)') + ' -> ' + (y || '(not set)') + '   ' + n.what);
+    [['', 'values'], [' (dark)', 'dark']].forEach(function (k) {
+      var x = (A[k[1]][n.scope] || {})[n.name], y = (B[k[1]][n.scope] || {})[n.name];
+      if (x !== y) (by[n.role] = by[n.role] || []).push('  ' + n.name + (n.scope === ':root' ? '' : ' in ' + n.scope) + k[0] + ': ' + (x || '(not set)') + ' -> ' + (y || '(not set)') + '   ' + n.what);
+    });
   });
-  if (look(a).theme !== look(b).theme) (by.theme = by.theme || []).push('  theme: ' + (look(a).theme || 'white') + ' -> ' + (look(b).theme || 'white'));
   var ks = Object.keys(by);
   if (!ks.length) console.log(a + ' and ' + b + ': the same values');
   ks.forEach(function (k) { console.log(k); by[k].forEach(function (l) { console.log(l); }); });
 }
-function adopt(name, write) {
-  var idx = index(), old = idx.filter(function (r) { return r.end === 'default'; })[0], lk = look(name), base = look(old.look), edits = {}, hand = [];
-  if (old.look === name) { console.log(name + ' is the default already'); return; }
-  names().forEach(function (n) {
-    var v = (lk.values[n.scope] || {})[n.name], was = (base.values[n.scope] || {})[n.name];
-    if (v === undefined || v === was) return;
-    var d = n.fallback === 'by window width' ? null : lastPlain(n.scope, n.name);
-    if (!d) { hand.push('  ' + n.scope + ' { ' + n.name + ': ' + v + '; }   (the page has no definition: its rules read it with a fallback, ' + (n.fallback || 'none') + ')'); return; }
-    (edits[d.file] = edits[d.file] || []).push({ line: d.line, from: d.value, to: v, name: n.name });
-  });
+function editLines(edits, write) {
   Object.keys(edits).forEach(function (f) {
     var lines = fs.readFileSync(path.join(V, f), 'utf8').split('\n');
     edits[f].forEach(function (e) {
@@ -117,8 +164,28 @@ function adopt(name, write) {
     });
     if (write) fs.writeFileSync(path.join(V, f), lines.join('\n'));
   });
+}
+function freshRow(what) {   // a change of the default look or widths changes what Fresh's catch-up copies: one row in its list
+  var f = path.join(R, 'notes', 'fresh-checklist.tsv'), t = fs.readFileSync(f, 'utf8'), ids = t.match(/^C(\d{4})\t/gm) || [];
+  var n = ids.reduce(function (m, x) { return Math.max(m, parseInt(x.slice(1), 10)); }, 0) + 1, id = 'C' + String(n).padStart(4, '0');
+  fs.appendFileSync(f, (t.endsWith('\n') ? '' : '\n') + [id, new Date().toISOString().slice(0, 10), 'self', what, 'viewer/tests/looks.js', '', 'look', 'no', ''].join('\t') + '\n');
+  return id;
+}
+function adopt(name, write) {
+  var idx = index(), old = idx.filter(function (r) { return r.end === 'default'; })[0], lk = look(name), base = look(old.look), edits = {}, hand = [], changed = [];
+  if (old.look === name) { console.log(name + ' is the default already'); return; }
+  names().forEach(function (n) {
+    [[false, 'values'], [true, 'dark']].forEach(function (k) {
+      var v = (lk[k[1]][n.scope] || {})[n.name], was = (base[k[1]][n.scope] || {})[n.name];
+      if (v === undefined || v === was) return;
+      changed.push(n.name + (k[0] ? ' (dark)' : '') + ' ' + v);
+      var d = n.fallback === 'by window width' || n.byTheme ? null : lastPlain(n.scope, n.name, k[0]);
+      if (!d) { hand.push('  ' + (k[0] ? 'dark themes, ' : '') + n.scope + ' { ' + n.name + ': ' + v + '; }   (no plain definition to change: ' + (n.byTheme ? 'each theme decides it, through ' : 'its rules read it with a fallback, ') + (n.fallback || 'none') + ')'); return; }
+      (edits[d.file] = edits[d.file] || []).push({ line: d.line, from: d.value, to: v, name: n.name });
+    });
+  });
+  editLines(edits, write);
   if (hand.length) { console.log('by hand (no definition to change):'); hand.forEach(function (l) { console.log(l); }); }
-  if (lk.theme !== base.theme) console.log('theme: the look\'s ' + (lk.theme || 'white') + '; the page\'s default theme is not changed by adopt (Settings, THEMES)');
   var end = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
   console.log('index.tsv: ' + name + ' default, ' + old.look + ' kept as a look until ' + end);
   if (write) {
@@ -128,7 +195,29 @@ function adopt(name, write) {
       return c.join('\t');
     }).join('\n');
     fs.writeFileSync(path.join(L, 'index.tsv'), t);
-    console.log('written: commit it as "Look ' + name + ' made the default"');
+    var id = freshRow('The interface look ' + name + ' made the default in place of ' + old.look + ': ' + changed.join(', ') + '.');
+    console.log('written, with Fresh\'s catch-up row ' + id + ' (notes/fresh-checklist.tsv). Commit it as:');
+    console.log('  Look ' + name + ' made the default (Fresh catch-up ' + id + ': the default values changed)');
+  }
+}
+function widths(lw, rw, write) {   // the panels' default widths: the list's LIST_W and its CSS fallbacks, the right panel's 258
+  lw = Math.round(+lw); rw = Math.round(+rw);
+  if (!(lw >= 160 && lw <= 600) || !(rw >= 200 && rw <= 480)) { console.log('left 160 to 600, right 200 to 480'); process.exit(1); }
+  var f = '_includes/atlas-app.html', t = fs.readFileSync(path.join(V, f), 'utf8'), n = 0;
+  var L0 = +(t.match(/LIST_W = (\d+)/) || [])[1], R0 = +(t.match(/var\(--m2-info-w, (\d+)px\)/) || [])[1];
+  var rep = function (re, to) { t = t.replace(re, function () { n++; return to.apply(null, arguments); }); };
+  rep(/LIST_W = \d+/g, function () { return 'LIST_W = ' + lw; });
+  rep(/var\(--m2-list-w, \d+px\)/g, function () { return 'var(--m2-list-w, ' + lw + 'px)'; });
+  rep(/(typeof listW === 'number' \? listW : )\d+/g, function (m, a) { return a + lw; });
+  rep(/var\(--m2-info-w, \d+px\)/g, function () { return 'var(--m2-info-w, ' + rw + 'px)'; });
+  rep(new RegExp("(getPropertyValue\\('--m2-info-w'\\)\\)( \\|\\| parseFloat\\(getComputedStyle\\(info\\)\\.width\\))? \\|\\| )" + R0, 'g'), function (m, a) { return a + rw; });
+  rep(/(infoW: )\d+/g, function (m, a) { return a + rw; });
+  console.log(f + ': left ' + L0 + ' -> ' + lw + ', right ' + R0 + ' -> ' + rw + ', ' + n + ' places');
+  if (write) {
+    fs.writeFileSync(path.join(V, f), t);
+    var id = freshRow('The panels\' default widths: the list ' + L0 + ' -> ' + lw + ' px, the right panel (properties, Edit, Settings) ' + R0 + ' -> ' + rw + ' px; a width dragged by hand and kept in the browser still wins.');
+    console.log('written, with Fresh\'s catch-up row ' + id + '. Commit it as:');
+    console.log('  Panels\' default widths ' + lw + ' and ' + rw + ' px (Fresh catch-up ' + id + ')');
   }
 }
 function add(file, end) {
@@ -146,5 +235,7 @@ if (require.main !== module) a = null;
 else if (a[0] === 'diff') diff(a[1], a[2]);
 else if (a[0] === 'adopt') adopt(a[1], a.indexOf('--write') > 0);
 else if (a[0] === 'add') add(a[1], a[2]);
+else if (a[0] === 'widths') widths(a[1], a[2], a.indexOf('--write') > 0);
+else if (a[0] === 'raw') { var c = rawCounts(); console.log(JSON.stringify(c)); if (a.indexOf('--write') > 0) fs.writeFileSync(RAW, JSON.stringify(c, null, 1) + '\n'); }
 else check();
-module.exports = { parse: parse, scopeOf: scopeOf };
+module.exports = { parse: parse, scopeOf: scopeOf, names: names };
