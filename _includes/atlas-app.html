@@ -3905,13 +3905,16 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (nav && nav.type === 'reload') r = JSON.parse(sessionStorage.getItem('atlas-reload') || 'null');
       sessionStorage.removeItem('atlas-reload');
     } catch (e) { r = null; }
-    reloaded.r = r && r.path === location.pathname && r.map && (r.map === location.hash.slice(1) || r.at === location.hash.slice(1) || !location.hash) ? r : null;   // at: the address it had, a published map's public name   // no map in the address: the one route() opens
+    reloaded.r = r && r.path === location.pathname && r.map && (r.map === location.hash.slice(1) || r.at === location.hash.slice(1) || (r.hash && r.hash === location.hash.slice(1)) || !location.hash) ? r : null;   // at: the address it had, a published map's public name; hash: the page's own address at its exit (a map edited behind a website row keeps the row's)   // no map in the address: the one route() opens
     return reloaded.r;
   }
   addEventListener('pagehide', function () {
     try {
-      if (chosen && grid.classList.contains('m2-win-edit') && (eRight() || !grid.classList.contains('m2-list-shut')))
-        sessionStorage.setItem('atlas-reload', JSON.stringify({ path: location.pathname, map: recKey(chosen.id), at: addr(chosen.id), z: z, tx: tx, ty: ty, bz: bz, moved: moved }));
+      var rv = reloaded.r, inEdit = grid.classList.contains('m2-win-edit') && (eRight() || !grid.classList.contains('m2-list-shut'));
+      if (chosen && inEdit)
+        sessionStorage.setItem('atlas-reload', JSON.stringify({ path: location.pathname, map: recKey(chosen.id), at: addr(chosen.id), hash: location.hash.slice(1), z: z, tx: tx, ty: ty, bz: bz, moved: moved }));
+      else if (!chosen && rv && !rv.done && inEdit)   // reloaded again before the map list came (no map chosen yet): the record read at this load goes on as it was
+        sessionStorage.setItem('atlas-reload', JSON.stringify({ path: rv.path, map: rv.map, at: rv.at, hash: rv.hash, z: rv.z, tx: rv.tx, ty: rv.ty, bz: rv.bz, moved: rv.moved }));
       else sessionStorage.removeItem('atlas-reload');
     } catch (e) { failed("atlas-app.html top", e); }
     try {
