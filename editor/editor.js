@@ -34958,7 +34958,7 @@
       }).join("");
     });
   }
-  function ghFor(path, sitePub) {
+  function ghFor(path, sitePub, listed) {
     if (!(repo() && token())) return Promise.resolve(void 0);
     if (reGh && reGh.path === path) {
       var r0 = reGh;
@@ -34969,7 +34969,7 @@
     return L.p.then(function(d) {
       if (!d || !window.crypto || !crypto.subtle) return ghRead(path);
       var k = known[path], sha = k && k.at >= L.at ? k.sha : d[path];
-      if (!sha) return ghRead(path);
+      if (!sha) return listed ? null : ghRead(path);
       return sitePub.then(blobSha).then(function(h) {
         return h === sha ? sitePub.then(function(t) {
           return { sha, text: t };
@@ -35049,7 +35049,7 @@
       if (!r.ok) throw r.status;
       return r.text();
     });
-    p.gh = m.mine ? Promise.resolve(null) : ghFor(path, p.sitePub);
+    p.gh = m.mine ? Promise.resolve(null) : ghFor(path, p.sitePub, !!m.publicAt && !m.priv);
     var drop = function() {
       p.bad = p.bad || Date.now();
     };

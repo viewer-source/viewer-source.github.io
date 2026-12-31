@@ -2117,14 +2117,14 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       all.set(h); all.set(u, h.length);
       return crypto.subtle.digest('SHA-1', all).then(function (b) { return Array.from(new Uint8Array(b)).map(function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join(''); });
     }
-    function ghFor(path, sitePub) {
+    function ghFor(path, sitePub, listed) {   // listed: a map the listing settles (a public version: a file of that name in maps/ or none, never one added since)
       if (!(repo() && token())) return Promise.resolve(undefined);
       if (reGh && reGh.path === path) { var r0 = reGh; reGh = null; return Promise.resolve({ sha: r0.sha, text: r0.text }); }
       var L = ghList();
       return L.p.then(function (d) {
         if (!d || !window.crypto || !crypto.subtle) return ghRead(path);
         var k = known[path], sha = k && k.at >= L.at ? k.sha : d[path];
-        if (!sha) return ghRead(path);   // not in the listing (a map added since): GitHub asked, its 404 says not a map of this repository
+        if (!sha) return listed ? null : ghRead(path);   // not in the listing (a map added since): GitHub asked, its 404 says not a map of this repository
         return sitePub.then(blobSha).then(function (h) {
           return h === sha ? sitePub.then(function (t) { return { sha: sha, text: t }; }) : ghBlob(path, sha);
         }, function () { return ghBlob(path, sha); });
@@ -2170,7 +2170,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       p.sitePub = fetch(url, { cache: 'no-cache', priority: low ? 'low' : 'auto' }).then(function (r) { if (!r.ok) throw r.status; return r.text(); });
       // the repository's version (newer than the site while a build runs) and its sha, which makes GitHub refuse a save
       // over a version changed meanwhile; null: not a map of this repository (saved as a file)
-      p.gh = m.mine ? Promise.resolve(null) : ghFor(path, p.sitePub);
+      p.gh = m.mine ? Promise.resolve(null) : ghFor(path, p.sitePub, !!m.publicAt && !m.priv);   // a public version's file is the build's name, in maps/ only by chance: not asked for by its path at each showing (two reads answered 404)
       // a file or GitHub that failed: the sweep leaves the map for 5 minutes (a refused token, a rate limit, no
       // connection: else every map switch asked again for every map); opening the map asks afresh
       var drop = function () { p.bad = p.bad || Date.now(); };
