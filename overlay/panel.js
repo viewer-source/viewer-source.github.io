@@ -1047,7 +1047,7 @@
     '.m2-ov-lgt { margin: 6px 0 0; font-size: 11px; opacity: .72; }' +
     '.m2-ov-drop { caret-color: transparent; outline: none; position: relative; border: 1px dashed #a6a6a6; border-radius: 6px; padding: 6px 8px 8px; min-height: 0; text-align: center; cursor: pointer; margin: 2px 0 10px; }' +
     '.m2-ov-drop-x { position: absolute; top: 6px; right: 6px; }' +   // its look: the close kind (recipe.css)
-    '.m2-ov-pick { display: flex; align-items: center; justify-content: center; margin: 0 auto 6px; width: 44px; height: 44px; padding: 8px; box-sizing: border-box; color: var(--m2-sign); pointer-events: none; }' +   // a plain sign, no square: the area is the control
+    '.m2-ov-pick { display: flex; align-items: center; justify-content: center; margin: 0 auto; width: 44px; height: 44px; padding: 8px; box-sizing: border-box; color: var(--m2-sign); pointer-events: none; }' +   // a plain sign, no square: the area is the control
     '.m2-ov-drop-main, .m2-ov-drop-sub { display: block; } .m2-ov-drop-sub { font-size: 11px; opacity: .6; margin-top: 3px; }' +
     '.m2-ov-over .m2-ov-drop, .m2-ov-drop:hover { background: rgba(0,0,0,.03); } .m2-ov-over .m2-ov-drop { border: 1px solid var(--m2-sign-edge); background: var(--m2-soft); }' +
     '.m2-ov-h { text-transform: none; }' +
