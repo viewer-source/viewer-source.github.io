@@ -128,8 +128,12 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // until its first map's picture is in (m2Shown), at most 1 s, so no half-built frame is seen; with nothing painted,
   // Chrome keeps the page before on screen until then (paint holding), so a reload swaps in one step. visibility, not
   // display: the layout is still measured (fit, the list's width)
-  document.documentElement.classList.add('m2-hold');
-  window.m2Shown = function () { document.documentElement.classList.remove('m2-hold'); };
+  // A reload in edit mode (the record atlas-reload, written at pagehide while the Edit window is open) holds the map's
+  // area only (m2-hold-map): Chrome keeps the page before on screen only briefly, so a whole page held until editing
+  // starts showed white; the rail, the list, the bar and the Edit window are drawn at once, in their places
+  var m2EdRe = (function () { try { var n = performance.getEntriesByType('navigation')[0]; return !!(n && n.type === 'reload' && sessionStorage.getItem('atlas-reload')); } catch (e) { return false; } })();
+  document.documentElement.classList.add(m2EdRe ? 'm2-hold-map' : 'm2-hold');
+  window.m2Shown = function () { document.documentElement.classList.remove('m2-hold', 'm2-hold-map'); };
   setTimeout(window.m2Shown, 1000);
   // the theme (Settings, Display) set before anything is painted, so the page never shows another theme's colours first
   try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'fog-new') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Linen and grey, gone: Linen and blue */ if (m2Th === 'linen') { m2Th = 'linen-blue'; localStorage.setItem('atlas-theme', m2Th); }   /* the blue and the light top bar, gone: Fog, whose top bar is its panels' grey */ if (m2Th === 'fog-blue' || m2Th === 'fog-light') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* the second Fog is Fog */ if (m2Th === 'neutral' || m2Th === 'pathwaydesigner') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* themes no longer offered: Default */ if (m2Th === 'white' || m2Th === 'grey') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* White and blue, the default, keeps no key; White and grey, gone: White and blue */ if (m2Th === 'fog-grey' || m2Th === 'fog-dark') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Fog with a grey or dark top bar, gone: Fog */ if (m2Th === 'washi-plain') { m2Th = 'washi'; localStorage.setItem('atlas-theme', m2Th); }   /* Washi, plain map, gone: Washi */ if (m2Th === 'dark') { m2Th = 'dark-flat'; localStorage.setItem('atlas-theme', m2Th); }   /* Dark (experimental), gone: Dark flat */ if (m2Th === 'manga-light' || m2Th === 'manga-pale') { m2Th = 'manga'; localStorage.setItem('atlas-theme', m2Th); }   /* Manga light and Manga very light, gone: Manga */ if (m2Th === 'cast-iron-brushed') { m2Th = 'cast-iron'; localStorage.setItem('atlas-theme', m2Th); }   /* Cast iron, brushed, gone: Cast iron */   /* Cast iron, brushed: Cast iron with the brush on */ if (m2Th === 'auto') m2Th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark-flat' : null;   /* Automatic: Dark while the device is dark, else White and blue */ if (m2Th === 'cast-iron-2') { m2Th = 'cast-iron'; localStorage.setItem('atlas-theme', m2Th); }   /* Cast iron 2, now Cast iron */ if (m2Th === 'cast-iron' && matchMedia('(max-width: 940px)').matches) m2Th = 'dark-flat';   /* Cast iron's grain is too heavy for a phone: Dark there, the choice kept */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) { failed("atlas-app.html top", e); }
@@ -149,7 +153,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     if (r > 0.97) d.style.setProperty('--zoom', '1');
   })();
 </script>
-<style>html.m2-hold body { visibility: hidden; }</style>
+<style>html.m2-hold body, html.m2-hold-map .m2-main { visibility: hidden; }</style>
 <style>
   /* The look in one place: colours and corners the rules below use. A site or a style changes
      them by redefining them on :root (this :where() has no weight, so any later :root wins). */
@@ -427,6 +431,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   /* while the editor's code loads (m2-edit-wait) the Edit tab keeps its place, unseen, so the tabs after it do not move
      when it shows */
   .m2.m2-edit-on.m2-edit-wait .m2-ri[data-win="edit"] { display: flex; visibility: hidden; pointer-events: none; }
+  /* a reload in edit mode (m2-hold-map): the map was being edited, so its Edit tab shows from the first frame */
+  html.m2-hold-map .m2.m2-edit-on.m2-edit-wait .m2-ri[data-win="edit"] { visibility: visible; }
   @media (min-width: 941px) {
     .m2.m2-icons-on { box-sizing: border-box; padding-left: 52px; }
     .m2-icons-on #m2-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; position: absolute; left: 0; top: 0; bottom: 0; width: 52px;
@@ -6512,7 +6518,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (pic !== img) { img.removeAttribute('id'); pic.id = 'm2-img'; pic.alt = m.title; img.replaceWith(pic); img = pic; }
       img.style.visibility = '';
       draw();
-      if (!reloaded()) m2Shown();   // the first map in: the page shown whole (reloaded in edit mode: once editing has started, core.js begin, or at the limit)
+      if (!reloaded()) { if (editorAsked && !editor) editorWait.push(m2Shown); else m2Shown(); }   // the first map in: the page shown whole, with the Edit tab when the editor's code is already coming (it shows once that code is in), within the 1 s limit; reloaded in edit mode: once editing has started, core.js begin, or at the limit
       editorIn();
       ed.pictured();   // the Edit window waiting for this picture (a reload in edit mode): editing starts on it
     });
@@ -7981,7 +7987,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (!now) s.fetchPriority = 'low';   // behind the next maps' pictures
       s.src = EDITOR + 'editor.js' + BUILD;
       s.onload = function () { offCode(); grid.classList.remove('m2-edit-wait'); editor = window.m2Editor(V); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
-      s.onerror = function () { grid.classList.remove('m2-edit-wait'); editorAsked = false; ownIn = true; var pe = editorWait.indexOf(privEnd); if (pe >= 0) { editorWait.splice(pe, 1); privEnd(); } if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };   // privEnd waiting for the code: the wait for the owner's maps ends, no editor to read them
+      s.onerror = function () { grid.classList.remove('m2-edit-wait'); m2Shown(); editorAsked = false; ownIn = true; var pe = editorWait.indexOf(privEnd); if (pe >= 0) { editorWait.splice(pe, 1); privEnd(); } if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };   // privEnd waiting for the code: the wait for the owner's maps ends, no editor to read them
       document.head.appendChild(s);
     }, 0);
   }

@@ -54,7 +54,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
     window.__early = 0;
     var t0 = performance.now(), look = function () {
       var g = document.querySelector('.m2');
-      if (g && !document.documentElement.classList.contains('m2-hold') && g.classList.contains('m2-win-edit') && !g.classList.contains('m2-editing')) window.__early++;
+      if (g && !document.documentElement.classList.contains('m2-hold') && !document.documentElement.classList.contains('m2-hold-map') && g.classList.contains('m2-win-edit') && !g.classList.contains('m2-editing')) window.__early++;
       if (performance.now() - t0 < 5000) requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
