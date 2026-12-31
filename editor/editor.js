@@ -4952,8 +4952,9 @@
   }
   var openMemo;
   function opening(t, g0, off2) {
-    var t0 = t, members = [];
+    var t0 = t, members = [], early = null;
     return sbpy().then(function() {
+      early = sbPicsRead(t);
       return isSbml(t) || hasIcons(t) ? sbReader(t) : null;
     }).then(function() {
       var t1 = sbLaid(t), via = off2 && isSb(t1) && sbJs && sbJs.membersOut ? sbOff() : null;
@@ -4983,7 +4984,9 @@
       }) : opened(t, g1)).then(function(r) {
         var sb1 = { base: r.t, g0: g1 };
         var said = members.length ? sbJs.membersSaid(members) : null;
-        return sbPicsRead(r.t).then(function() {
+        return Promise.resolve(early).then(function() {
+          return sbPicsRead(r.t);
+        }).then(function() {
           return { g: r.g, t: r.t, t0, said, redraw: !!members.length, own: { sb: sb1, sbLast: [r.g, r.w, sb1] } };
         });
       });

@@ -100,8 +100,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // what opening a text makes (open, below): its GraphML, the file with the opening's fixes, the moves written back once
     var openMemo;
     function opening(t, g0, off) {   // off: made in the read-ahead, its longest steps in the worker where it can (sbOff)
-      var t0 = t, members = [];
-      return sbpy().then(function () { return isSbml(t) || hasIcons(t) ? sbReader(t) : null; }).then(function () {
+      var t0 = t, members = [], early = null;
+      return sbpy().then(function () { early = sbPicsRead(t); return isSbml(t) || hasIcons(t) ? sbReader(t) : null; }).then(function () {   // early: the file's images asked for at once, beside its reading and conversion
         var t1 = sbLaid(t), via = off && isSb(t1) && sbJs && sbJs.membersOut ? sbOff() : null;   // a first layout for a model with none
         var here = function () { var mo = { text: t1, said: [] }; try { if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t1); } catch (e) { failed("sbgn.js here", e); } return mo; };   // lines at complex members put right (membersOut); a file it cannot read as it is
         return via ? via('membersOut', [t1]).then(null, here) : here();
@@ -117,7 +117,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         return (via ? openedOff(via, t, g1).then(null, function () { return opened(t, g1); }) : opened(t, g1)).then(function (r) {
           var sb1 = { base: r.t, g0: g1 };
           var said = members.length ? sbJs.membersSaid(members) : null;
-          return sbPicsRead(r.t).then(function () {   // its images read before the editor's first drawing, as drawOwn's (else drawn once as plain shapes, then again with them)
+          return Promise.resolve(early).then(function () { return sbPicsRead(r.t); }).then(function () {   // those the conversion added, read after the first ones (a name already read is not read again); its images read before the editor's first drawing, as drawOwn's (else drawn once as plain shapes, then again with them)
             return { g: r.g, t: r.t, t0: t0, said: said, redraw: !!members.length, own: { sb: sb1, sbLast: [r.g, r.w, sb1] } };   // sbLast kept for src()
           });
         });
