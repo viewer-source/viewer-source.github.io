@@ -125,12 +125,12 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
 
 <script>
   // Whole on a reload, as if nothing happened: the page stays unpainted
-  // until its first map's picture is in (m2Shown), at most 1 s, so no half-built frame is seen; with nothing painted,
+  // until its first map's picture is in (m2Shown), at most 0.4 s (Chrome keeps the page before only up to 0.5 s), so no half-built frame is seen; with nothing painted,
   // Chrome keeps the page before on screen until then (paint holding), so a reload swaps in one step. visibility, not
   // display: the layout is still measured (fit, the list's width)
   document.documentElement.classList.add('m2-hold');
   window.m2Shown = function () { document.documentElement.classList.remove('m2-hold'); };
-  setTimeout(window.m2Shown, 1000);
+  setTimeout(window.m2Shown, 400);
   // the theme (Settings, Display) set before anything is painted, so the page never shows another theme's colours first
   try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'fog-new') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); } if (m2Th === 'linen' || m2Th === 'linen-blue') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Linen, gone: Fog, the nearest look */   /* the blue and the light top bar, gone: Fog, whose top bar is its panels' grey */ if (m2Th === 'fog-blue' || m2Th === 'fog-light') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* the second Fog is Fog */ if (m2Th === 'neutral' || m2Th === 'pathwaydesigner') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* themes no longer offered: Default */ if (m2Th === 'white' || m2Th === 'grey') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* Light, the default, keeps no key; White and grey, gone: Light */ if (m2Th === 'fog-grey' || m2Th === 'fog-dark') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Fog with a grey or dark top bar, gone: Fog */ if (m2Th === 'washi-plain') { m2Th = 'washi'; localStorage.setItem('atlas-theme', m2Th); }   /* Washi, plain map, gone: Washi */ if (m2Th === 'dark') { m2Th = 'dark-flat'; localStorage.setItem('atlas-theme', m2Th); }   /* Dark (experimental), gone: Dark flat */ if (m2Th === 'manga-light' || m2Th === 'manga-pale') { m2Th = 'manga'; localStorage.setItem('atlas-theme', m2Th); }   /* Manga light and Manga very light, gone: Manga */ if (m2Th === 'cast-iron' || m2Th === 'cast-iron-2' || m2Th === 'cast-iron-brushed') { m2Th = 'dark-flat'; localStorage.setItem('atlas-theme', m2Th); }   /* Cast iron (and its earlier versions), gone: Dark, the nearest look */ if (m2Th === 'auto') m2Th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark-flat' : null;   /* Automatic (the phone's menu): Dark while the device is dark, else Light */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) { failed("atlas-app.html top", e); }
   // the developer panel's look and panel widths (dev/looks.js), kept only in a browser that chose them: put in before
@@ -1894,7 +1894,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   function prefetch() {
     var here = Math.max(0, maps.indexOf(current));
     maps.map(function (m, i) { return [Math.abs(i - here), m]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; })
-      .forEach(function (m, i) { files(m, true); if (i === 4) legendCard(); });
+      .forEach(function (m, i) { if (!m.priv) files(m, true); if (i === 4) legendCard(); });   // the owner's kept maps are in this browser already, each made when first used (own.js privEntry)
     legendCard();   // fewer than five maps
   }
   // the legend's card loads quietly with the maps, after the nearest ones, so it shows at once when opened,
@@ -5797,15 +5797,22 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // under its ID. A store read before the list is in keeps the keys as stored until keyLearn runs its re-keying (recWhen),
   // which writes it back under the IDs, the old keys going in the same write as the new ones
   var keyTo = {}, keyWas = {}, keyFns = keyFns || [];   // keyFns: given before this line too (recWhen, the stores read at the start)
-  // a list entry under its key (setMaps): its ID on a site of IDs, its file name kept as its stem; the file name where it
+  // a copy of a list entry with fields changed, a field made at its first reading (own.js privLazy: a kept map's files)
+  // copied as it is, never read here, so a list of the owner's maps is not made all at once at a reload
+  function keepCopy(m, more) {
+    var o = Object.defineProperties({}, Object.getOwnPropertyDescriptors(m));
+    Object.keys(more).forEach(function (k) { Object.defineProperty(o, k, { value: more[k], writable: true, configurable: true, enumerable: true }); });
+    return o;
+  }
+  // a list entry under its key (setMaps, keyAs): its ID on a site of IDs, its file name kept as its stem; the file name where it
   // has no ID or another entry has that ID already; a map of this browser is keyed by own.js withMine (its ID where it is its own)
   function keyAs(seen) {
     return function (m) {
-      if (m.stem === undefined) m = Object.assign({}, m, { stem: m.id });
+      if (m.stem === undefined) m = keepCopy(m, { stem: m.id });
       var k = MAP_IDS && m.mapId && !m.mine ? m.mapId : m.id;
       if (seen[k]) k = m.stem;
       seen[k] = 1;
-      return k === m.id ? m : Object.assign({}, m, { id: k, id0: m.id });   // id0: the id the index gave, taken back when the list is given again (setMaps)
+      return k === m.id ? m : keepCopy(m, { id: k, id0: m.id });   // id0: the id the index gave, taken back when the list is given again (setMaps)
     };
   }
   // the key in the list of a name that is a key or a file name (a path read back, a places.tsv row, a map sent): the key
@@ -6681,7 +6688,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   }
   function setMaps(list) {
     var fresh = list !== siteList;   // the site's index read again, not the list kept (refreshMine)
-    list = list.map(function (m) { return m.id0 === undefined ? m : Object.assign({}, m, { id: m.id0, id0: undefined }); });   // the list kept is keyed (keyAs): read as the index gave it, its public versions known by their public names below
+    list = list.map(function (m) { return m.id0 === undefined ? m : keepCopy(m, { id: m.id0, id0: undefined }); });   // the list kept is keyed (keyAs): read as the index gave it, its public versions known by their public names below
     // a link (kind "link", url; e.g. the KEGG hover pictures): a list entry that opens another page, kept
     // apart from the maps (siteList included, which the editor reads), so it is never routed, stepped, loaded, counted
     // or edited here

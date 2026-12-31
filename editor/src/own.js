@@ -1210,7 +1210,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
           : tp && m.deleted && m.deleted === tp.deleted ? binState(tp, pend) : (tp && binState(tp, pend)) || binState(m, pend);   // a twin in Deleted with its GraphML map (the build gives it the same date), or on its own
         if (d === 'forever') return false;   // deleted forever, the build not run since
         if (!d && (!gh || hid.indexOf(m.id) < 0)) return true;   // an older version's hiding: without a token no longer hides (a map is kept or deleted), with one it is in Deleted until moved there (binMigrate)
-        if (gh) binned.push(Object.assign({}, m, { binned: d ? Date.parse(d) || Date.now() : Date.now() }));   // deleted: seen in Deleted with a token, else not at all
+        if (gh) binned.push(keepCopy(m, { binned: d ? Date.parse(d) || Date.now() : Date.now() }));   // deleted: seen in Deleted with a token, else not at all
         return false;
       });
       if (Object.keys(pend).length !== n0) binPendingSet(pend);   // entries the build has now let go
@@ -3929,7 +3929,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         if (m.mine || !m.priv) return m;   // the GitHub tab's maps (the Website tab's are the website's: its pages, 2d)
         var pg = m.pageGroup !== undefined ? m.pageGroup : m.group || '', po = m.pageGroup !== undefined ? m.pageOrder : m.order, p = at[stemOf(m)];   // rows by file name
         var rid = plRowMid(stemOf(m));   // its ID from its row in the newer form, where its page holds none
-        return Object.assign({}, m, p ? { group: p.path, order: p.i } : { group: pg, order: 1e6 + (po || 0) }, { placed: true, pageGroup: pg, pageOrder: po }, rid ? { mapId: rid } : {});
+        return keepCopy(m, p ? { group: p.path, order: p.i } : { group: pg, order: 1e6 + (po || 0) }, { placed: true, pageGroup: pg, pageOrder: po }, rid ? { mapId: rid } : {});
       });
     }
     // the GitHub tab's folders the list draws when empty: places.tsv's (with a new one being named, plNew, in its place), else
@@ -4799,6 +4799,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // that may name one of them (atlas-app.html route)
     function __run32() {   // run at start, in order (__start)
     PRIV_KEY = 'private-maps', PRIV_X = 'private-maps-x:', privKeepSig = {}, privKeepQ = Promise.resolve(), privLimitT = null, privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = '', privNow = null, privWrote = 0, privBuilding = false, BUILD_KEY = 'atlas-click-build';
+    privWarmT = null; privWarmQ = [];
     privFirst = new Promise(function (r) { privFirstEnd = r; });
     mineIn.then(privRead).then(privFirstEnd, privFirstEnd);
     }
@@ -4835,8 +4836,13 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         return '<p>' + inl(ls.join('\n')) + '</p>';
       }).join('\n');
     }
-    function privEntry(id, ext, c) {   // c: { sha, mdSha, text, svg, width, height, meta }
+    // A kept map's in-browser files (its picture, file, page text, click data and extra downloads as blob addresses) are
+    // made the first time something reads them (privEntry's fields, privLazy), or at idle after the list is shown
+    // (privWarm), never all at once at a reload: making all 286 of them held the page 1.7 to 2.1 s (book Reload
+    // blinks, step 1; Loading maps, step 2). What is kept and saved is unchanged.
+    function privMake(id, ext, c) {   // c: { sha, mdSha, text, svg, width, height, meta }
       var u = privURLs[id], k = c.sha + c.mdSha;
+      if (u && u.k !== k && privNow && privNow[id] && privNow[id] !== c) return u;   // an older entry read after a newer one was made: the newer files
       if (!u || u.k !== k) {
         if (u) privLetGo(u);
         var svg = URL.createObjectURL(new Blob([c.svg], { type: 'image/svg+xml' })), text = URL.createObjectURL(new Blob([c.text], { type: 'application/xml' }));
@@ -4851,15 +4857,37 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         if (u.ckRaw) { privLetGo({ raw: [u.ckRaw] }); u.raw = u.raw.filter(function (x) { return x !== u.ckRaw; }); }
         u.raw.push(ck); u.ckRaw = ck; u.ck = c.click.sha; u.click = ck + '#/' + id + '.json';
       }
+      return u;
+    }
+    // a list entry copied with fields changed (as Object.assign), a field made at its first reading (privLazy) kept so,
+    // never read by the copy (atlas-app.html keepCopy): the owner's maps not all made at once by the list's copies
+    function keepCopy(m) {
+      var o = Object.defineProperties({}, Object.getOwnPropertyDescriptors(m));
+      [].slice.call(arguments, 1).forEach(function (more) { Object.keys(more).forEach(function (k) { Object.defineProperty(o, k, { value: more[k], writable: true, configurable: true, enumerable: true }); }); });
+      return o;
+    }
+    function privLazy(e, name, make) {   // e[name] made at its first reading (or set), then a plain field
+      var put = function (o, v) { Object.defineProperty(o, name, { value: v, writable: true, configurable: true, enumerable: true }); return v; };   // on the entry read (a copy that kept the getter, atlas-app.html keepCopy, gets its own)
+      Object.defineProperty(e, name, { configurable: true, enumerable: true, get: function () { return put(this, make()); }, set: function (v) { put(this, v); } });
+    }
+    function privEntry(id, ext, c) {
+      var u = function () { return privMake(id, ext, c); };
       var meta = tabMeta(id, c.meta), title = meta.title || id, cdm = ext === '.xml', fmt = cdm ? 'CellDesigner' : ext === '.sbgn' ? 'SBGN-ML' : ext === '.sbml' ? 'SBML' : 'GraphML';
       var e = { id: id, stem: id, title: title, topic: 'topic' in meta ? meta.topic : title, tab: '', page: '', group: meta.group || '', order: parseInt(meta.order, 10) || 0, kind: 'map', draft: false, tag: '',
-        image: u.svg, width: c.width, height: c.height, scale: 1, v: c.sha.slice(0, 8) + c.mdSha.slice(0, 8) + (c.click ? c.click.sha.slice(0, 6) : ''), src: c.sha, written: meta.written || '', colours: true, legend: cdm ? 'celldesigner' : 'sbgn',
-        downloads: [{ label: fmt, url: u.text }].concat(privExtraRow(u, c.extras || [])), priv: true };
-      if (meta.minerva) e.downloads.push({ label: 'MINERVA', url: meta.minerva });   // as build.py extra
+        width: c.width, height: c.height, scale: 1, v: c.sha.slice(0, 8) + c.mdSha.slice(0, 8) + (c.click ? c.click.sha.slice(0, 6) : ''), src: c.sha, written: meta.written || '', colours: true, legend: cdm ? 'celldesigner' : 'sbgn',
+        priv: true };
+      privLazy(e, 'image', function () { return u().svg; });
+      // the downloads' labels known at once (the list's formats read them, atlas-app.html formatOf), each file's
+      // address made when it is first read (a download, a zip, a publish)
+      var xs = c.extras || [], d = [{ label: fmt }].concat(xs.map(function (x) { return { label: privExtraLabel(x.name, x.b64) }; }));
+      privLazy(d[0], 'url', function () { return u().text; });
+      xs.forEach(function (x, i) { privLazy(d[i + 1], 'url', function () { return privExtraRow(u(), xs)[i].url; }); });
+      if (meta.minerva) d.push({ label: 'MINERVA', url: meta.minerva });   // as build.py extra
+      e.downloads = d;
       e.xv = (c.extras || []).map(function (x) { return x.sha; }).join();
       // scale 1 and colours: its picture is the editor's drawing with the role classes, as a reader's own map's (mineEntry)
-      if (c.click) e.annotation = u.click;
-      if (u.data) { e.data = u.data; e.hasText = true; }
+      if (c.click) privLazy(e, 'annotation', function () { return u().click; });
+      if (c.body) { privLazy(e, 'data', function () { return u().data; }); e.hasText = true; }
       if (meta.deleted) e.deleted = meta.deleted;
       if (meta.example === 'true') e.example = true;
       e.drawnText = function () { return c.text; };   // the text drawn, sha c.sha
@@ -4868,6 +4896,30 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (rowId) e.mapId = rowId; else if (/^[0-9a-hjkmnp-tv-z]{6,}$/.test(meta['map-id'] || '')) e.mapId = meta['map-id'];
       if (sbOwnKind(c.text)) sbOwnEntry(e, function () { return c.text; }, filePath('maps', e.stem, ext));   // edited from the GraphML of its own text, saved into its file (sbgn.js)
       return e;
+    }
+    // the rest made at idle once the list is shown, the map shown's neighbours in the list first, in slices of about 40 ms,
+    // so a few seconds after a reload every map is ready, as before (the arrow keys go from map to map at once)
+    var privWarmT, privWarmQ;   // set in __run32
+    function privWarmSoon() {
+      clearTimeout(privWarmT); privWarmQ = [];
+      privWarmT = setTimeout(function () { privWarmT = null; privIdle(privWarmStep, true); }, 1000);   // after the page is shown and quiet
+    }
+    function privIdle(f, first) { if (window.requestIdleCallback) requestIdleCallback(function () { f(first); }, { timeout: 2000 }); else setTimeout(function () { f(first); }, 50); }
+    function privWarmStep(first) {
+      var now = privNow;
+      if (!now || !privShown) return;
+      if (first) {
+        var l = (V.maps || []).filter(function (m) { return m.priv && now[m.id]; }).map(function (m) { return m.id; }), cur = V.current ? l.indexOf(V.current.id) : -1;
+        Object.keys(now).forEach(function (id) { if (l.indexOf(id) < 0) l.push(id); });   // hidden or not listed: last
+        privWarmQ = l.map(function (id, i) { return [cur < 0 ? i : Math.abs(i - cur), id]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
+      }
+      var t0 = Date.now();
+      while (privWarmQ.length && Date.now() - t0 < 40) {
+        var id = privWarmQ.shift(), c = now[id];
+        if (!c) continue;
+        try { privExtraRow(privMake(id, c.ext, c), c.extras || []); } catch (x) { failed("own.js privWarmStep", x); }
+      }
+      if (privWarmQ.length) privIdle(privWarmStep, false);
     }
     // the listing of maps/ as ghJson gives it, [] where the data repository has no maps/ yet (a new one: GitHub answers
     // 404 for the folder while the repository itself answers), so its first map or folder can be made
@@ -4989,6 +5041,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (privShown && sig === privSig) return;   // nothing new: the list left as it is
       privShown = true; privSig = sig;
       V.setPrivate(list);
+      privWarmSoon();
     }
     function privEntries(now) { return Object.keys(now).map(function (id) { return privEntry(id, now[id].ext, now[id]); }); }
     function privSigOf(list) { return list.map(function (e) { return [e.id, e.v, e.xv || '', e.publicName || '', e.publishedAt || ''].join(' '); }).join('\n'); }
@@ -5092,6 +5145,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function privLetGo(u) { setTimeout(function () { u.raw.forEach(function (x) { URL.revokeObjectURL(x); }); }, 60000); }   // an old version's blobs, once the list and the map shown have the new ones
     function privOff(drop) {   // the private maps out of the list; drop: their drawings kept in this browser too (the token gone)
       clearTimeout(privPollT); privPollT = null; privSig = ''; privNow = null;
+      clearTimeout(privWarmT); privWarmT = null; privWarmQ = [];
       if (privShown) { privShown = false; V.setPrivate([]); }
       Object.keys(privURLs).forEach(function (id) { privLetGo(privURLs[id]); delete privURLs[id]; });
       if (drop && !V.publishAll) { privKeepSig = {}; privKeepQ = privKeepQ.then(function () { return V.draftDo('readwrite', function (st) { st.delete(keysFrom(PRIV_KEY + ':')); st.delete(keysFrom(PRIV_X)); return st.delete(PRIV_KEY); }, 'folder'); }).catch(function (e) { failed("own.js privOff", e); }); ghGsDrop(); placesDrop(); }

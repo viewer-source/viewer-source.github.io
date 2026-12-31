@@ -16469,7 +16469,7 @@
       var tb = twinBase(m), tp = tb && (stems[tb + "-graphml"] || stems[tb]), ms = stemOf(m), ts = tp && stemOf(tp), d = pd && ms in pd ? pd[ms] : pd && tp && ts in pd ? pd[ts] : tp && m.deleted && m.deleted === tp.deleted ? binState(tp, pend) : tp && binState(tp, pend) || binState(m, pend);
       if (d === "forever") return false;
       if (!d && (!gh2 || hid.indexOf(m.id) < 0)) return true;
-      if (gh2) binned.push(Object.assign({}, m, { binned: d ? Date.parse(d) || Date.now() : Date.now() }));
+      if (gh2) binned.push(keepCopy(m, { binned: d ? Date.parse(d) || Date.now() : Date.now() }));
       return false;
     });
     if (Object.keys(pend).length !== n0) binPendingSet(pend);
@@ -21231,7 +21231,7 @@
       if (m.mine || !m.priv) return m;
       var pg = m.pageGroup !== void 0 ? m.pageGroup : m.group || "", po = m.pageGroup !== void 0 ? m.pageOrder : m.order, p = at2[stemOf(m)];
       var rid2 = plRowMid(stemOf(m));
-      return Object.assign({}, m, p ? { group: p.path, order: p.i } : { group: pg, order: 1e6 + (po || 0) }, { placed: true, pageGroup: pg, pageOrder: po }, rid2 ? { mapId: rid2 } : {});
+      return keepCopy(m, p ? { group: p.path, order: p.i } : { group: pg, order: 1e6 + (po || 0) }, { placed: true, pageGroup: pg, pageOrder: po }, rid2 ? { mapId: rid2 } : {});
     });
   }
   var plNew;
@@ -22819,6 +22819,8 @@
   var privFirstEnd;
   function __run323() {
     PRIV_KEY = "private-maps", PRIV_X = "private-maps-x:", privKeepSig = {}, privKeepQ = Promise.resolve(), privLimitT = null, privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = "", privNow = null, privWrote = 0, privBuilding = false, BUILD_KEY = "atlas-click-build";
+    privWarmT = null;
+    privWarmQ = [];
     privFirst = new Promise(function(r) {
       privFirstEnd = r;
     });
@@ -22875,8 +22877,9 @@
       return "<p>" + inl(ls.join("\n")) + "</p>";
     }).join("\n");
   }
-  function privEntry(id, ext2, c) {
+  function privMake(id, ext2, c) {
     var u = privURLs[id], k = c.sha + c.mdSha;
+    if (u && u.k !== k && privNow && privNow[id] && privNow[id] !== c) return u;
     if (!u || u.k !== k) {
       if (u) privLetGo(u);
       var svg = URL.createObjectURL(new Blob([c.svg], { type: "image/svg+xml" })), text = URL.createObjectURL(new Blob([c.text], { type: "application/xml" }));
@@ -22900,6 +22903,32 @@
       u.ck = c.click.sha;
       u.click = ck + "#/" + id + ".json";
     }
+    return u;
+  }
+  function keepCopy(m) {
+    var o = Object.defineProperties({}, Object.getOwnPropertyDescriptors(m));
+    [].slice.call(arguments, 1).forEach(function(more) {
+      Object.keys(more).forEach(function(k) {
+        Object.defineProperty(o, k, { value: more[k], writable: true, configurable: true, enumerable: true });
+      });
+    });
+    return o;
+  }
+  function privLazy(e, name2, make2) {
+    var put2 = function(o, v) {
+      Object.defineProperty(o, name2, { value: v, writable: true, configurable: true, enumerable: true });
+      return v;
+    };
+    Object.defineProperty(e, name2, { configurable: true, enumerable: true, get: function() {
+      return put2(this, make2());
+    }, set: function(v) {
+      put2(this, v);
+    } });
+  }
+  function privEntry(id, ext2, c) {
+    var u = function() {
+      return privMake(id, ext2, c);
+    };
     var meta = tabMeta(id, c.meta), title = meta.title || id, cdm = ext2 === ".xml", fmt2 = cdm ? "CellDesigner" : ext2 === ".sbgn" ? "SBGN-ML" : ext2 === ".sbml" ? "SBML" : "GraphML";
     var e = {
       id,
@@ -22913,7 +22942,6 @@
       kind: "map",
       draft: false,
       tag: "",
-      image: u.svg,
       width: c.width,
       height: c.height,
       scale: 1,
@@ -22922,16 +22950,34 @@
       written: meta.written || "",
       colours: true,
       legend: cdm ? "celldesigner" : "sbgn",
-      downloads: [{ label: fmt2, url: u.text }].concat(privExtraRow(u, c.extras || [])),
       priv: true
     };
-    if (meta.minerva) e.downloads.push({ label: "MINERVA", url: meta.minerva });
+    privLazy(e, "image", function() {
+      return u().svg;
+    });
+    var xs = c.extras || [], d = [{ label: fmt2 }].concat(xs.map(function(x) {
+      return { label: privExtraLabel(x.name, x.b64) };
+    }));
+    privLazy(d[0], "url", function() {
+      return u().text;
+    });
+    xs.forEach(function(x, i) {
+      privLazy(d[i + 1], "url", function() {
+        return privExtraRow(u(), xs)[i].url;
+      });
+    });
+    if (meta.minerva) d.push({ label: "MINERVA", url: meta.minerva });
+    e.downloads = d;
     e.xv = (c.extras || []).map(function(x) {
       return x.sha;
     }).join();
-    if (c.click) e.annotation = u.click;
-    if (u.data) {
-      e.data = u.data;
+    if (c.click) privLazy(e, "annotation", function() {
+      return u().click;
+    });
+    if (c.body) {
+      privLazy(e, "data", function() {
+        return u().data;
+      });
       e.hasText = true;
     }
     if (meta.deleted) e.deleted = meta.deleted;
@@ -22951,6 +22997,56 @@
       return c.text;
     }, filePath("maps", e.stem, ext2));
     return e;
+  }
+  var privWarmT;
+  var privWarmQ;
+  function privWarmSoon() {
+    clearTimeout(privWarmT);
+    privWarmQ = [];
+    privWarmT = setTimeout(function() {
+      privWarmT = null;
+      privIdle(privWarmStep, true);
+    }, 1e3);
+  }
+  function privIdle(f, first) {
+    if (window.requestIdleCallback) requestIdleCallback(function() {
+      f(first);
+    }, { timeout: 2e3 });
+    else setTimeout(function() {
+      f(first);
+    }, 50);
+  }
+  function privWarmStep(first) {
+    var now = privNow;
+    if (!now || !privShown) return;
+    if (first) {
+      var l = (V.maps || []).filter(function(m) {
+        return m.priv && now[m.id];
+      }).map(function(m) {
+        return m.id;
+      }), cur = V.current ? l.indexOf(V.current.id) : -1;
+      Object.keys(now).forEach(function(id2) {
+        if (l.indexOf(id2) < 0) l.push(id2);
+      });
+      privWarmQ = l.map(function(id2, i) {
+        return [cur < 0 ? i : Math.abs(i - cur), id2];
+      }).sort(function(a, b) {
+        return a[0] - b[0];
+      }).map(function(x) {
+        return x[1];
+      });
+    }
+    var t0 = Date.now();
+    while (privWarmQ.length && Date.now() - t0 < 40) {
+      var id = privWarmQ.shift(), c = now[id];
+      if (!c) continue;
+      try {
+        privExtraRow(privMake(id, c.ext, c), c.extras || []);
+      } catch (x) {
+        failed10("own.js privWarmStep", x);
+      }
+    }
+    if (privWarmQ.length) privIdle(privWarmStep, false);
   }
   var mapsRepo;
   function mapsNone(r) {
@@ -23154,6 +23250,7 @@
     privShown = true;
     privSig = sig;
     V.setPrivate(list3);
+    privWarmSoon();
   }
   function privEntries(now) {
     return Object.keys(now).map(function(id) {
@@ -23350,6 +23447,9 @@
     privPollT = null;
     privSig = "";
     privNow = null;
+    clearTimeout(privWarmT);
+    privWarmT = null;
+    privWarmQ = [];
     if (privShown) {
       privShown = false;
       V.setPrivate([]);
