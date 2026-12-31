@@ -773,12 +773,11 @@
     var t = document.querySelector('#m2-info .m2-ov-group[data-group="' + g.name.replace(/"/g, '\\"') + '"] .m2-ov-ghead .m2-ov-title');
     if (t) rename(t, g.name, function (v) { if (v != null) { g.name = v; save(); } again(); });
   }
-  function dropArea(s, file) {   // the area to add a file: the upload arrow (the picker), one line, the formats, pasting
-    var drop = el('div', 'm2-ov-drop'), x = el('button', 'm2-ui-close m2-ov-drop-x'), pick = el('button', 'm2-ui-sign m2-ov-pick');
+  function dropArea(s, file) {   // the area to add a file: the upload arrow (a plain sign, the whole area is the picker), one line, the formats, pasting
+    var drop = el('div', 'm2-ov-drop'), x = el('button', 'm2-ui-close m2-ov-drop-x'), pick = el('span', 'm2-ov-pick');
     x.type = 'button'; x.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg>'; x.title = 'Close'; x.setAttribute('aria-label', 'Close');
     x.addEventListener('click', function (ev) { ev.stopPropagation(); s.adding = false; s.into = null; again(); });
-    pick.type = 'button'; pick.innerHTML = UP; pick.title = 'Choose a file'; pick.setAttribute('aria-label', 'Choose a file');
-    pick.addEventListener('click', function (ev) { ev.stopPropagation(); file.click(); });
+    pick.innerHTML = UP; pick.setAttribute('aria-hidden', 'true');
     drop.appendChild(x); drop.appendChild(pick);
     drop.appendChild(el('span', 'm2-ov-drop-main', 'Drop a file or click to choose'));
     drop.appendChild(el('span', 'm2-ov-drop-sub', 'Excel, CSV or TSV'));
@@ -788,7 +787,10 @@
     drop.contentEditable = 'true'; drop.spellcheck = false;
     [x, pick].forEach(function (c) { c.contentEditable = 'false'; });
     drop.addEventListener('beforeinput', function (ev) { ev.preventDefault(); });   // the paste event reads the cells; nothing is ever typed in
-    drop.addEventListener('keydown', function (ev) { if (!(ev.metaKey || ev.ctrlKey) && ev.key.length === 1) ev.preventDefault(); });
+    drop.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && ev.target === drop) { ev.preventDefault(); file.click(); return; }   // the keyboard's way to the picker
+      if (!(ev.metaKey || ev.ctrlKey) && ev.key.length === 1) ev.preventDefault();
+    });
     drop.addEventListener('click', function () { file.click(); });
     return drop;
   }
@@ -1045,7 +1047,7 @@
     '.m2-ov-lgt { margin: 6px 0 0; font-size: 11px; opacity: .72; }' +
     '.m2-ov-drop { caret-color: transparent; outline: none; position: relative; border: 1px dashed #a6a6a6; border-radius: 6px; padding: 6px 8px 8px; min-height: 0; text-align: center; cursor: pointer; margin: 2px 0 10px; }' +
     '.m2-ov-drop-x { position: absolute; top: 6px; right: 6px; }' +   // its look: the close kind (recipe.css)
-    '.m2-ov-pick { display: flex; margin: 0 auto 6px; width: 44px; height: 44px; padding: 8px; box-sizing: border-box; }' +   // its look: the sign kind (recipe.css)
+    '.m2-ov-pick { display: flex; align-items: center; justify-content: center; margin: 0 auto 6px; width: 44px; height: 44px; padding: 8px; box-sizing: border-box; color: var(--m2-sign); pointer-events: none; }' +   // a plain sign, no square: the area is the control
     '.m2-ov-drop-main, .m2-ov-drop-sub { display: block; } .m2-ov-drop-sub { font-size: 11px; opacity: .6; margin-top: 3px; }' +
     '.m2-ov-over .m2-ov-drop, .m2-ov-drop:hover { background: rgba(0,0,0,.03); } .m2-ov-over .m2-ov-drop { border: 1px solid var(--m2-sign-edge); background: var(--m2-soft); }' +
     '.m2-ov-h { text-transform: none; }' +
