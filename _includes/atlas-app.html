@@ -3910,7 +3910,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   }
   addEventListener('pagehide', function () {
     try {
-      var rv = reloaded.r, inEdit = grid.classList.contains('m2-win-edit') && (eRight() || !grid.classList.contains('m2-list-shut'));
+      var rv = reloaded.r, inEdit = grid.classList.contains('m2-win-edit') && (eRight() || !grid.classList.contains('m2-list-shut')) && !editHeld;   // editHeld: a press on the pencil still waiting for the editor's code, here a press to leave edit mode
       if (chosen && inEdit)
         sessionStorage.setItem('atlas-reload', JSON.stringify({ path: location.pathname, map: recKey(chosen.id), at: addr(chosen.id), hash: location.hash.slice(1), z: z, tx: tx, ty: ty, bz: bz, moved: moved }));
       else if (!chosen && rv && !rv.done && inEdit)   // reloaded again before the map list came (no map chosen yet): the record read at this load goes on as it was
