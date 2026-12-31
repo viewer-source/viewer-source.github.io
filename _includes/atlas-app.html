@@ -427,9 +427,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
      (its separator). The download row under the map goes, its files are in the Downloads window. Wide windows only. */
   #m2-rail, .m2 .m2-winhead, #m2-dlwin, #m2-extwin, #m2-infowin, #m2-setwin, #m2-editwin { display: none; }
   .m2:not(.m2-edit-on) .m2-ri[data-win="edit"], .m2-edit-off .m2-ri[data-win="edit"] { display: none; }
-  /* while the editor's code loads (m2-edit-wait) the Edit tab keeps its place, unseen, so the tabs after it do not move
-     when it shows */
-  .m2.m2-edit-on.m2-edit-wait .m2-ri[data-win="edit"] { display: flex; visibility: hidden; pointer-events: none; }
+  /* while the editor's code loads (m2-edit-wait) the Edit tab stands with the other tabs, as it will be, never hidden
+     and shown again; a press meanwhile is held until the code is in (editHeld) */
+  .m2.m2-edit-on.m2-edit-wait .m2-ri[data-win="edit"] { display: flex; }
   @media (min-width: 941px) {
     .m2.m2-icons-on { box-sizing: border-box; padding-left: 52px; }
     .m2-icons-on #m2-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; position: absolute; left: 0; top: 0; bottom: 0; width: 52px;
@@ -3991,6 +3991,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (b.dataset.win === 'text') { textWin(!twBox.classList.contains('m2-open')); return; }
       if (b.dataset.win === 'plug') { plugWin(); return; }   // the plugins: the right panel on the last plugin heading shown
       if (b.dataset.win === 'leg') { legBtn = b; legend(!document.getElementById('m2-legend').classList.contains('m2-open')); return; }
+      if (b.dataset.win === 'edit' && !editor && !CLOSED) { if (!editHeld) { editHeld = true; editorWait.push(function () { editHeld = false; b.click(); }); editorLoad(true); } return; }   // the editor's code not in yet: the press held until it is (the tab shown from the first frame)
       if (b.dataset.win === 'edit' && !grid.classList.contains('m2-editing') && siteToMine(function () { b.click(); })) return;   // Website and GitHub: the working version
       if (b.dataset.win === 'edit' && eRight()) { eRight.open = !eRight.open; railMark(); window.dispatchEvent(new Event('resize')); return; }   // the panel on the right opened or closed; the left panel stays
       setFromEdit = b.dataset.win === 'set' && win === 'edit' && !grid.classList.contains('m2-list-shut');   // Settings opened from the Edit window (the side chosen there, above)
@@ -7953,7 +7954,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     inSight: { get: function () { return inSight; } },   // a map of the list's tab in sight (a group heading's actions)
     maps: { get: function () { return maps; } }   // the list in its order
   });
-  var editor = null, editorAsked, editorAfter, ownIn, ownWait, editorWait = [];   // the editor once loaded; no initial value: editorLoad can run before this line; ownIn: the reader's maps read (or the editor failed, or 3 s passed); ownWait: that timer
+  var editor = null, editorAsked, editorAfter, ownIn, ownWait, editorWait = [], editHeld = false;   // the editor once loaded; no initial value: editorLoad can run before this line; ownIn: the reader's maps read (or the editor failed, or 3 s passed); ownWait: that timer
   // the editor's code asked for once the first map is in (put, its picture or its failure), so it never shares the
   // network with the first view of a first visit; at once when editing is already asked for (the Edit window open: a
   // reload in edit mode), when this browser keeps work of the reader's (drafts, own maps, a place chosen for saving:
@@ -7979,7 +7980,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (!now) s.fetchPriority = 'low';   // behind the next maps' pictures
       s.src = EDITOR + 'editor.js' + BUILD;
       s.onload = function () { offCode(); grid.classList.remove('m2-edit-wait'); editor = window.m2Editor(V); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
-      s.onerror = function () { grid.classList.remove('m2-edit-wait'); editorAsked = false; ownIn = true; var pe = editorWait.indexOf(privEnd); if (pe >= 0) { editorWait.splice(pe, 1); privEnd(); } if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };   // privEnd waiting for the code: the wait for the owner's maps ends, no editor to read them
+      s.onerror = function () { grid.classList.remove('m2-edit-wait'); editHeld = false; editorAsked = false; ownIn = true; var pe = editorWait.indexOf(privEnd); if (pe >= 0) { editorWait.splice(pe, 1); privEnd(); } if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };   // privEnd waiting for the code: the wait for the owner's maps ends, no editor to read them
       document.head.appendChild(s);
     }, 0);
   }
