@@ -22798,9 +22798,14 @@
   var privKeepSig;
   var privKeepQ;
   var privLimitT;
+  var privFirst;
+  var privFirstEnd;
   function __run323() {
     PRIV_KEY = "private-maps", PRIV_X = "private-maps-x:", privKeepSig = {}, privKeepQ = Promise.resolve(), privLimitT = null, privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = "", privNow = null, privWrote = 0, privBuilding = false, BUILD_KEY = "atlas-click-build";
-    mineIn.then(privRead);
+    privFirst = new Promise(function(r) {
+      privFirstEnd = r;
+    });
+    mineIn.then(privRead).then(privFirstEnd, privFirstEnd);
   }
   function privOn() {
     return !V.publishAll && !!(repo() && token());
@@ -23529,6 +23534,9 @@
     own = {
       read: function() {
         return mineIn;
+      },
+      privFirst: function() {
+        return privFirst;
       },
       here: groupsNow,
       groups: function() {

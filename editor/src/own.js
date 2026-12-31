@@ -4794,10 +4794,13 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // (Chrome), which all the maps in one record passed (184 MB, refused), so nothing was kept and every load read every
     // file again (1,224 reads, a quarter of GitHub's hourly allowance). Only a map whose record changed is written
     // (privKeepSig); a map or an extra no longer listed is deleted.
-    var PRIV_KEY, PRIV_X, privRun, privURLs, privShown, privTimer, privSince, privPollT, privSig, privNow, privWrote, privBuilding, BUILD_KEY, privKeepSig, privKeepQ, privLimitT;
+    var PRIV_KEY, PRIV_X, privRun, privURLs, privShown, privTimer, privSince, privPollT, privSig, privNow, privWrote, privBuilding, BUILD_KEY, privKeepSig, privKeepQ, privLimitT, privFirst, privFirstEnd;
+    // privFirst: the first reading of them ended, read or not (none to read: at once), for the page's wait on an address
+    // that may name one of them (atlas-app.html route)
     function __run32() {   // run at start, in order (__start)
     PRIV_KEY = 'private-maps', PRIV_X = 'private-maps-x:', privKeepSig = {}, privKeepQ = Promise.resolve(), privLimitT = null, privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = '', privNow = null, privWrote = 0, privBuilding = false, BUILD_KEY = 'atlas-click-build';
-    mineIn.then(privRead);
+    privFirst = new Promise(function (r) { privFirstEnd = r; });
+    mineIn.then(privRead).then(privFirstEnd, privFirstEnd);
     }
     function privOn() { return !V.publishAll && !!(repo() && token()); }
     function privSoon() {   // after a write to the data repository: its maps read again, once the writes have paused
@@ -5195,6 +5198,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // what the viewer asks of this part (the list's entries and groups, a map's record)
     own = {
       read: function () { return mineIn; },
+      privFirst: function () { return privFirst; },
       here: groupsNow, groups: function () { return groupsHere; }, order: mineGroups, kept: ghKept, placed: placed, placesOn: placesOn, folderId: function (path) { return placesOn() && path ? placesFid(path) : null; }, folderPath: function (id) { if (!placesOn()) return null; var t = Places.tree(plc.rows, 'github'); return t.path[id] != null ? t.path[id] : null; }, webKept: webKept, webOn: webOn, webAt: webAt, webPlaced: webPlaced, webFolderId: function (path) { return webOn() && path ? placesFid(path, 'website') : null; }, webFolderPath: function (id) { if (!webOn()) return null; var t = webTree(); return t.path[id] != null ? t.path[id] : null; },   // kept: the GitHub tab's groups that stay when empty; order: every group the reader made, on the site or not, in their order
       withMine: withMine, addPaint: addPaint, newFolderItem: newFolderItem, ask: ask, isGroup: ownGroup, movable: movable, webOrder: webOrder, webOrderCan: webOrderCan, webGroupOrder: webGroupOrder, webGroupCan: webGroupCan, webMove: webMove, webMoveCan: webMoveCan, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, groupMove: groupMove, groupCan: groupCan, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, webItems: webItems, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
       rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, named: named, nameIn: nameIn, goLive: goLive, isLive: isLive, tabHeld: tabHeld, tabDrop: tabDrop, tabOffs: tabOffs, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,

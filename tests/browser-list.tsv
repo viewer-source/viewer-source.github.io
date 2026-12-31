@@ -3,6 +3,7 @@
 test	part	smoke	args
 add-files.js	1	-	
 add-group.js	2	-	
+address-before-maps.js	manual	-	needs gh with read access to the data repository; about 5 minutes for two GitHub maps
 af-leave-view.js	3	-	
 af-tab-kept.js	4	-	
 af-unit-props-live.js	5	-	--data={data}

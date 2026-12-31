@@ -1018,7 +1018,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   @keyframes m2-spin { to { transform: rotate(360deg); } }
   /* offline: a map whose picture this browser has not kept (sw.js), its name grey; chosen, the note in the view */
   .m2-map.m2-off .m2-name { color: #9aa0a6; }
-  #m2-offnote { position: absolute; left: 0; right: 0; top: 45%; margin: 0; text-align: center; color: var(--m2-sign); pointer-events: none; }
+  #m2-offnote, #m2-opening { position: absolute; left: 0; right: 0; top: 45%; margin: 0; text-align: center; color: var(--m2-sign); pointer-events: none; }
   .m2-wait-bad { color: var(--m2-error); cursor: pointer; }
   .m2-wait-why { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .m2-pend-n { float: right; font-size: 11px; color: #9aa0a6; }
@@ -6569,10 +6569,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var fq = folderOf(location.hash.slice(1));
     if (fq !== null) {   // a link to a folder: its first map shown at that map's own address, the folder open and the others closed
       var fm = fq && folderFirst(fq);
-      if (!fm && !privIn) {   // the owner's private maps may hold it: the same wait as for a private map named in the address
-        if (!privWait) privWait = setTimeout(function () { privIn = true; if (!chosen) route(); }, 10000);
-        return buildList(document.getElementById('m2-search').value);
-      }
+      if (!fm && !privIn) return privHold();   // the owner's private maps may hold it: the same wait as for a private map named in the address
       var to = fm || firstMap();
       if (!to) { blank(); editorIn(); if (signInHere() && !connected()) buildList(''); return m2Shown(); }   // an empty site: the owner's sign-in in the list
       folderMiss = fm ? null : { name: fq, at: to.id };   // its first map lit as any map shown, no heading marked
@@ -6597,10 +6594,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (!ownWait) ownWait = setTimeout(function () { ownIn = true; if (!chosen) route(); }, 3000);
       return buildList(document.getElementById('m2-search').value);
     }
-    if (h0 && !privIn && !nm0 && !byIdA && !((spacesFlow() && siteVers[h0]) || byId[akaOf[h0]] || byId[h0])) {   // a private map named in the address: the same wait, for the editor's reading of them (at most 10 s); none for a listed map's own name, which is not read on a site of short IDs
-      if (!privWait) privWait = setTimeout(function () { privIn = true; if (!chosen) route(); }, 10000);
-      return buildList(document.getElementById('m2-search').value);
-    }
+    if (h0 && !privIn && !nm0 && !byIdA && !((spacesFlow() && siteVers[h0]) || byId[akaOf[h0]] || byId[h0])) return privHold();   // a private map named in the address: the wait for the editor's reading of them; none for a listed map's own name, which is not read on a site of short IDs
+    opening(false);
     var gn0 = !nm0 && !byIdA && h0 ? goneOf(h0) : null;   // an ID of a map deleted forever, or an old one moved to it
     goneAsked = gn0 ? Object.assign({ at: m.id }, gn0) : null;
     idAsked = !gn0 && ia && (byIdA === m || !byIdA && /^[0-9A-Za-z]{6,}$/.test(ia.typed) && !nm0) ? Object.assign({ found: byIdA === m, at: m.id }, ia) : null;   // said under the title: an ID no map has
@@ -6634,7 +6629,29 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (fh) lb.scrollTop += fh.getBoundingClientRect().top - lb.getBoundingClientRect().top;
     }
   }
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', route);   // a link followed, back, forward, an address typed
+  // an address that may name one of the owner's private maps, before they are read: the editor, which reads them, asked
+  // for at once (it waits for a first map otherwise, and no map is shown meanwhile), the view saying so, and the map
+  // asked for shown once they are in (setPrivate); not read (refused, no editor) or not among them: the first map, the
+  // address said under its title (route). Without this the wait ended after 10 s, before the editor had even started,
+  // and the first Website map stood in its place until the owner's maps came (about 80 s in a new browser)
+  function privHold() {
+    if (editorAfter === 'wait') editorLoad(true);
+    opening(true);
+    if (!privWait) privWait = setTimeout(privEnd, 10000);
+    return buildList(document.getElementById('m2-search').value);
+  }
+  function privEnd() {   // 10 s on: the wait goes on while the editor is still coming or still reading them
+    var done = function () { if (privIn) return; privIn = true; opening(false); if (!chosen) route(); };
+    if (own && own.privFirst) return own.privFirst().then(done, done);
+    if (editorAsked && !editor) return editorWait.push(privEnd);   // the editor's code still coming (a failure ends the wait: its onerror)
+    done();
+  }
+  function opening(on) {   // the view while the map asked for is read (privHold)
+    var n = document.getElementById('m2-opening');
+    if (!on) { if (n) n.remove(); return; }
+    if (!n) { n = el('p', '', 'Opening your map\u2026'); n.id = 'm2-opening'; view.appendChild(n); }
+  }
 
   // the list id a short ID opens: the GitHub row when the GitHub tab is shown and the map has one there (a map published
   // at a commit keeps a row in each tab, both under its ID), else the website's row, else the owner's map
@@ -6665,7 +6682,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // first (the site's maps alone, their own groups empty, no Website | GitHub) and then jumps to the right one; the map is shown meanwhile
   var listHold = !privIn && !CLOSED;
   if (listHold) setTimeout(function () { if (listHold) { listHold = false; if (siteList) buildList(document.getElementById('m2-search').value); } }, 3000);
-  function setPrivate(list) { privList = list; privIn = true; listHold = false; if (siteList) refreshMine(); ed.again(); }   // again: an Edit window waiting for the working map (workFor 'wait') goes on
+  function setPrivate(list) { privList = list; privIn = true; listHold = false; opening(false); if (siteList) refreshMine(); ed.again(); }   // again: an Edit window waiting for the working map (workFor 'wait') goes on
   // a Website row's folder and place from its row in places.tsv (own.js webAt; rid: its working map's file name, else
   // its own id); a row the file lacks at its folder's end, as the build puts it (build.py place_all)
   function webRowAt(s, rid) {
@@ -7933,7 +7950,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (!now) s.fetchPriority = 'low';   // behind the next maps' pictures
       s.src = EDITOR + 'editor.js' + BUILD;
       s.onload = function () { offCode(); grid.classList.remove('m2-edit-wait'); editor = window.m2Editor(V); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
-      s.onerror = function () { grid.classList.remove('m2-edit-wait'); editorAsked = false; ownIn = true; if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };
+      s.onerror = function () { grid.classList.remove('m2-edit-wait'); editorAsked = false; ownIn = true; var pe = editorWait.indexOf(privEnd); if (pe >= 0) { editorWait.splice(pe, 1); privEnd(); } if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };   // privEnd waiting for the code: the wait for the owner's maps ends, no editor to read them
       document.head.appendChild(s);
     }, 0);
   }
