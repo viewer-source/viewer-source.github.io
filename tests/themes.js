@@ -1,8 +1,8 @@
-// Themes (Settings, Display, Theme; notes/themes.md): Default keeps the look's own colours; Linen gives the accent
-// #71777c and the panels beside the map #faf9f7, while the map window, fields, buttons and what floats over the page
-// stay white. Tests from the design: the choice offered, the colours in both themes, no accent blue left in Linen, the
-// light square of a palette sign seen against the panel, the choice kept over a reload and set before the page is
-// painted, undo and redo of it, the right-click menu the panel colour, the SVG download the same in both themes.
+// Themes (Settings, Display, Theme; notes/themes.md): White and blue keeps the look's own colours; Fog gives the panels
+// beside the map and what floats over the page its grey, while the map window, fields and buttons stay white. Tests
+// from the design: the choice offered, the colours in each theme, the choice kept over a reload and set before the page
+// is painted, undo and redo of it, the right-click menu the panel colour, the SVG download the same in both themes, the
+// keys of themes no longer offered opening on the nearest one.
 //   node tests/themes.js [base address] [--local] --data=<clone of the data repository>   (default: the root page; --local routes the working tree's viewer in)
 var mapAddr = require('./lib/map-id.js');
 var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
@@ -12,7 +12,7 @@ var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var MAP = 'testing-glycolysis-sbgn',   // from the test set: its address in this browser given by OM.resolve
     SVGMAP = 'test-colour-glycolysis-sbgn',   // a site SBGN-ML map, for the SVG download
-    BLUE = 'rgb(65, 131, 196)', LGREY = 'rgb(250, 251, 252)', PDGREY = 'rgb(248, 248, 248)', GREY = 'rgb(113, 119, 124)', LINEN = 'rgb(250, 249, 247)', WHITE = 'rgb(255, 255, 255)';
+    BLUE = 'rgb(65, 131, 196)', LGREY = 'rgb(250, 251, 252)', PDGREY = 'rgb(248, 248, 248)', GREY = 'rgb(113, 119, 124)', WHITE = 'rgb(255, 255, 255)';
 function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer changed since HEAD
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];
   d.split(/\n(?=@@ )/).slice(1).forEach(function (h) {
@@ -76,24 +76,24 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, then Fog, Linen, Washi paper fibers, Manga, Dark', opts.join() === 'White and blue (default),Fog,Linen,Washi paper fibers,Manga,Dark', opts.join());
+  ok('Settings, Display: Theme, a drop-down with White and blue (default) first, then Fog, Washi paper fibers, Manga, Dark', opts.join() === 'White and blue (default),Fog,Washi paper fibers,Manga,Dark', opts.join());
   ok('White and blue by default: chosen with nothing kept, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white' && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
   var __fontsWhite = await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); });
   ok('White and blue chosen: no theme on the page, no key kept', (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   ok('White and blue: the chosen map in the accent blue', (await chosenBg()) === BLUE, await chosenBg());
-  ok('White and blue: the hover window dark grey #555, as Fog and Linen', (await tipBg()) === 'rgb(85, 85, 85)', await tipBg());
+  ok('White and blue: the hover window dark grey #555, as Fog', (await tipBg()) === 'rgb(85, 85, 85)', await tipBg());
   ok('White and blue: the list\'s column the page\'s own white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0, await bg('.m2-nav'));
   var svgD = await svg();
 
-  console.log('-- Linen and blue');
-  await openSet(); await page.selectOption('#m2-set-theme', 'linen-blue'); await idle(page, 400);
-  ok('Linen and blue chosen: kept in the browser', (await theme()) === 'linen-blue' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'linen-blue');
+  console.log('-- Fog, the panels and pop-ups');
+  await openSet(); await page.selectOption('#m2-set-theme', 'fog'); await idle(page, 400);
+  ok('Fog chosen: kept in the browser', (await theme()) === 'fog' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'fog');
   ok('the chosen map in the accent blue', (await chosenBg()) === BLUE, await chosenBg());
-  ok('the list\'s column linen', (await bg('.m2-nav')) === LINEN, await bg('.m2-nav'));
+  ok('the list\'s column Fog\'s grey', (await bg('.m2-nav')) === PDGREY, await bg('.m2-nav'));
   ok('the map window white', (await bg('#m2-view')) === WHITE, await bg('#m2-view'));
-  ok('the annotation panel beside the map linen', (await bg('.m2-info')) === LINEN, await bg('.m2-info'));
-  ok('the Theme drop-down white on the linen', (await bg('#m2-set-theme')) === WHITE, await bg('#m2-set-theme'));
+  ok('the annotation panel beside the map Fog\'s grey', (await bg('.m2-info')) === PDGREY, await bg('.m2-info'));
+  ok('the Theme drop-down white on the grey', (await bg('#m2-set-theme')) === WHITE, await bg('#m2-set-theme'));
   await page.click('.m2-ri[data-win="maps"]').catch(function () {}); await idle(page, 300);
   await page.click('.m2-ri[data-win="search"]').catch(function () {}); await idle(page, 400);
   ok('the search field white', (await bg('#m2-search')) === WHITE, await bg('#m2-search'));
@@ -101,16 +101,12 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   var box = await page.$eval('#m2-view', function (e) { var r = e.getBoundingClientRect(); return { x: r.x + r.width - 60, y: r.y + r.height - 60 }; });
   await page.mouse.click(box.x, box.y, { button: 'right' }); await idle(page, 400);
   var cx = await page.evaluate(function () { var m = [].slice.call(document.querySelectorAll('.m2-cx')).filter(function (e) { return e.offsetParent || getComputedStyle(e).display !== 'none'; })[0]; return m ? getComputedStyle(m).backgroundColor : null; });
-  ok('the right-click menu the panel colour (--m2-pop, since 2026-12-15)', cx === LINEN, cx);
+  ok('the right-click menu the panel colour (--m2-pop, since 2026-12-15)', cx === PDGREY, cx);
   await page.keyboard.press('Escape'); await idle(page, 200);
   var svgL = await svg();
   ok('Download SVG the same file in both themes', svgD && svgL && svgD === svgL, svgD ? svgD.length + ' and ' + (svgL || '').length + ' characters' : 'no download');
 
   await openSet();
-  console.log('-- Linen and blue');
-  await page.selectOption('#m2-set-theme', 'linen-blue'); await idle(page, 400);
-  ok('Linen and blue: the chosen map blue, the panels and the top bar linen, the map window white', (await theme()) === 'linen-blue' && (await chosenBg()) === BLUE && (await bg('.m2-nav')) === LINEN && (await bg('.wrapper-masthead')) === LINEN && (await bg('#m2-view')) === WHITE, await chosenBg() + ' ' + await bg('.m2-nav'));
-
   console.log('-- Fog');
   await page.selectOption('#m2-set-theme', 'fog'); await idle(page, 400);
   ok('Fog: the chosen map in the accent blue, kept as fog', (await theme()) === 'fog' && (await chosenBg()) === BLUE && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'fog', await chosenBg());
@@ -156,16 +152,16 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Manga: the line under the top bar is its frame\'s bottom, no second line', await page.$eval('.wrapper-masthead', function (e) { var c = getComputedStyle(e); return c.borderBottomColor === 'rgb(168, 168, 168)' && !/0px 0px 0px [\d.]+px inset/.test(c.boxShadow) && /0px 1.6px 0px 0px inset/.test(c.boxShadow); }));
   var fw = await page.evaluate(function () { var w = function (s, p) { var n = (getComputedStyle(document.querySelector(s), p).boxShadow.replace(/rgba?\([^)]*\)/g, '').match(/-?[\d.]+px/g) || []).map(function (x) { return Math.abs(parseFloat(x)); }).filter(Boolean); return n.length ? Math.max.apply(null, n) : null; }; return [w('.wrapper-masthead'), w('.m2-nav', '::after'), w('#m2-view', '::after')]; });
   ok('Manga: the frames of the top bar, the left panel and the map window 1.6 px', fw.every(function (v) { return v === 1.6; }), JSON.stringify(fw));
-  await page.selectOption('#m2-set-theme', 'linen-blue'); await idle(page, 300);
+  await page.selectOption('#m2-set-theme', 'fog'); await idle(page, 300);
 
   console.log('-- reload, undo, redo');
   await page.reload({ waitUntil: 'load' }); await settle();
-  ok('a reload keeps Linen and blue', (await theme()) === 'linen-blue' && (await bg('.m2-nav')) === LINEN);
-  ok('Linen and blue set before the viewer is in the page', (await page.evaluate(function () { return window.__th0; })) === 'linen-blue');
+  ok('a reload keeps Fog', (await theme()) === 'fog' && (await bg('.m2-nav')) === PDGREY);
+  ok('Fog set before the viewer is in the page', (await page.evaluate(function () { return window.__th0; })) === 'fog');
   await openSet(); await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
   ok('White and blue again: the blue back, no key kept', (await chosenBg()) === BLUE && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.mouse.click(5, 880); await page.keyboard.press('Control+KeyZ'); await idle(page, 400);
-  ok('Cmd+Z: Linen and blue back, the drop-down with it', (await theme()) === 'linen-blue' && (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'linen-blue');
+  ok('Cmd+Z: Fog back, the drop-down with it', (await theme()) === 'fog' && (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'fog');
   await page.keyboard.press('Control+Shift+KeyZ'); await idle(page, 400);
   ok('Cmd+Shift+Z: White and blue again', (await theme()) === null && (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'gone'); }); await page.reload({ waitUntil: 'load' }); await settle();
@@ -173,8 +169,10 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'pathwaydesigner'); }); await page.reload({ waitUntil: 'load' }); await settle();
   ok('PathwayDesigner, no longer offered: White and blue, the default, its key dropped', (await theme()) === null && (await chosenBg()) === BLUE && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
 
-  await page.evaluate(function () { localStorage.setItem('atlas-theme', 'linen'); }); await page.reload({ waitUntil: 'load' }); await settle();
-  ok('Linen and grey, no longer offered: Linen and blue', (await theme()) === 'linen-blue' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'linen-blue');
+  for (var lk of ['linen', 'linen-blue']) {
+    await page.evaluate(function (k) { localStorage.setItem('atlas-theme', k); }, lk); await page.reload({ waitUntil: 'load' }); await settle();
+    ok('a kept ' + lk + ' (Linen, no longer offered) opens as Fog, the key renamed', (await theme()) === 'fog' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'fog');
+  }
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'dark'); }); await page.reload({ waitUntil: 'load' }); await settle();
   ok('Dark (experimental), no longer offered: Dark flat', (await theme()) === 'dark-flat' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'dark-flat');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'grey'); }); await page.reload({ waitUntil: 'load' }); await settle();
@@ -183,23 +181,23 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Manga light, no longer offered: Manga', (await theme()) === 'manga' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'manga');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'manga-pale'); }); await page.reload({ waitUntil: 'load' }); await settle();
   ok('Manga very light, no longer offered: Manga', (await theme()) === 'manga' && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === 'manga');
-  console.log('-- Edit window in Linen');
-  await page.evaluate(function () { localStorage.setItem('atlas-theme', 'linen-blue'); localStorage.setItem('atlas-info-side', 'left'); localStorage.setItem('atlas-edit-level', 'full'); }); await page.reload({ waitUntil: 'load' }); await settle();
+  console.log('-- Edit window in Fog');
+  await page.evaluate(function () { localStorage.setItem('atlas-theme', 'fog'); localStorage.setItem('atlas-info-side', 'left'); localStorage.setItem('atlas-edit-level', 'full'); }); await page.reload({ waitUntil: 'load' }); await settle();
   await page.click('.m2-ri[data-win="edit"]'); await idle(page, 3500);
   var pal = await page.$('#m2-editwin .m2-ed-palette .m2-ed-psigns button:not(.m2-ed-pinfo):not([aria-pressed="true"])');
   if (pal) { await pal.hover(); await idle(page, 200); }
   var sq = pal ? await pal.evaluate(function (e) { return getComputedStyle(e).backgroundColor; }) : null;
-  ok('a palette sign under the pointer: a square darker than the panel', sq && sq !== LINEN && sq !== 'rgba(0, 0, 0, 0)' && sq !== 'rgb(241, 243, 244)', sq);
-  ok('the Edit window on the linen column', (await bg('.m2-nav')) === LINEN);
+  ok('a palette sign under the pointer: a square darker than the panel', sq && sq !== PDGREY && sq !== 'rgba(0, 0, 0, 0)' && sq !== 'rgb(241, 243, 244)', sq);
+  ok('the Edit window on the grey column', (await bg('.m2-nav')) === PDGREY);
   await page.click('.m2-ri[data-win="set"]'); await idle(page, 800);   // Edit panel Right while editing, as a reader does
   await page.click('#m2-set-side button[data-side="right"]'); await idle(page, 3000);
-  ok('the Edit panel on the right linen', (await page.$eval('#m2-epanel', function (e) { return !!e.offsetParent; })) && (await bg('#m2-epanel')) === LINEN, await bg('#m2-epanel'));
+  ok('the Edit panel on the right grey', (await page.$eval('#m2-epanel', function (e) { return !!e.offsetParent; })) && (await bg('#m2-epanel')) === PDGREY, await bg('#m2-epanel'));
 
-  console.log('-- a dark style in Linen');
+  console.log('-- a dark style in Fog');
   await page.goto(await mapAddr.url(base + '?style=default-panel-dark#' + MAP), { waitUntil: 'load' }); await idle(page, 4000);
   var tx = await page.evaluate(function () { var e = document.querySelector('.m2-item:not(.m2-on)'); return e && getComputedStyle(e).color; });
   var lum = tx ? tx.match(/\d+/g).slice(0, 3).reduce(function (a, v) { return a + +v; }, 0) / 3 : 255;
-  ok('the list\'s text dark on the linen', (await bg('.m2-nav')) === LINEN && lum < 100, tx);
+  ok('the list\'s text dark on the grey', (await bg('.m2-nav')) === PDGREY && lum < 100, tx);
   ok('no script errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');

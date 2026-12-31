@@ -1,4 +1,4 @@
-// Nothing visible changes when the interface's values are named (book viewer/interface-looks-3): in all six themes, the
+// Nothing visible changes when the interface's values are named (book viewer/interface-looks-3): in all five themes, the
 // computed styles of every element of Settings, the Edit window (its palette included) and the icon row, compared
 // between the page before (the live page with the changes since <rev> taken back) and after (the live page with the
 // working tree's changes); and the same with the default look (crisp) in force, which must change nothing either. A
@@ -10,7 +10,7 @@ var { chromium } = require('playwright'), fs = require('fs'), path = require('pa
 var arg = function (k) { var a = process.argv.filter(function (x) { return x.indexOf('--' + k + '=') === 0; })[0]; return a ? a.slice(k.length + 3) : null; };
 var base = process.argv.slice(2).filter(function (x) { return x[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var here = path.join(__dirname, '..'), since = arg('since') || 'HEAD', out = arg('out'), namesOut = arg('names');
-var THEMES = process.env.THEMES ? process.env.THEMES.split(',') : ['white', 'fog', 'linen-blue', 'washi', 'manga', 'dark-flat'];
+var THEMES = process.env.THEMES ? process.env.THEMES.split(',') : ['white', 'fog', 'washi', 'manga', 'dark-flat'];
 var PROPS = ['color', 'background-color', 'border-top-color', 'border-bottom-color', 'border-left-color', 'border-top-width', 'border-bottom-width',
   'border-radius', 'font-size', 'width', 'height', 'fill', 'stroke', 'accent-color', 'opacity', 'outline-color', 'box-shadow'];
 function hunks(a, b) {   // [old, new] pieces of the page between two states, two lines round each, the Liquid as the live page has it

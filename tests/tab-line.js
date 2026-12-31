@@ -87,7 +87,7 @@ function viewerHunks() {
   await s.ctx.close();
 
   // the light themes: the frame colour, no bands
-  var others = ['', 'washi', 'linen-blue'];
+  var others = ['', 'washi', 'fog'];
   for (var t = 0; t < others.length; t++) {
     s = await open(others[t]);
     for (var j = 0; j < PAIRS.length; j++) {
