@@ -5,6 +5,8 @@ import { sbJs, sbScript, sbpy } from './engines.js';
 import { sbJoinEnds } from './sbjoin.js';
 import RF from '../../renderers/converter/refusals.js';   // the editor's words for a file it does not open, shared with the test files' runner
 
+// a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
+function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
     // ---------- the SBGN-ML part (editor/src/sbgn.js) ----------
     // An SBGN-ML map edited as the GraphML the converter makes of it (as a GraphML map, layout only):
     // the build keeps that GraphML (atlas-data/<id>.graphml, the entry's editBase), renderers/converter/sbgn_edit.js
@@ -101,7 +103,7 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
       var t0 = t, members = [];
       return sbpy().then(function () { return isSbml(t) || hasIcons(t) ? sbReader(t) : null; }).then(function () {
         var t1 = sbLaid(t), via = off && isSb(t1) && sbJs && sbJs.membersOut ? sbOff() : null;   // a first layout for a model with none
-        var here = function () { var mo = { text: t1, said: [] }; try { if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t1); } catch (e) {} return mo; };   // lines at complex members put right (membersOut); a file it cannot read as it is
+        var here = function () { var mo = { text: t1, said: [] }; try { if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t1); } catch (e) { failed("sbgn.js here", e); } return mo; };   // lines at complex members put right (membersOut); a file it cannot read as it is
         return via ? via('membersOut', [t1]).then(null, here) : here();
       }).then(function (mo) {
         members = mo.said;
@@ -169,7 +171,7 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
       offNo = true;
       var w = offW, c = offCalls || {};
       offW = null; offCalls = {};
-      if (w) try { w.terminate(); } catch (e) {}
+      if (w) try { w.terminate(); } catch (e) { failed("sbgn.js offDown", e); }
       Object.keys(c).forEach(function (k) { c[k][1]('worker failed'); });
     }
     // the read-ahead's GraphML of an SBGN-ML text made in the worker (core.js readyOf); null: made on the page
@@ -372,7 +374,7 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
     function sitesOn() {
       if (!sitesOk()) return false;
       var s = srcEd();
-      if (!sitesMemo || sitesMemo[0] !== s) { var st = { drawn: false, hidden: false }, ch = {}; try { st = sbJs.sitesState(s); ch = sbJs.choices(s); } catch (e) {} sitesMemo = [s, st, ch]; }
+      if (!sitesMemo || sitesMemo[0] !== s) { var st = { drawn: false, hidden: false }, ch = {}; try { st = sbJs.sitesState(s); ch = sbJs.choices(s); } catch (e) { failed("sbgn.js sitesOn", e); } sitesMemo = [s, st, ch]; }
       var S = sitesMemo[1], C = sitesMemo[2];
       return S.drawn || (!S.hidden && (C.sites != null ? C.sites === true : sitesNew()));   // a file with no choice: Settings' New maps
     }
@@ -477,7 +479,7 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
         // leaving, the text kept with its GraphML, so it is reopened on the very GraphML it was left with (keeper)
         ahead: { load: sbpy, path: function (m) { return m.editPath; }, base: sbBase, graphml: sbGraphml, graphmlOff: sbGraphmlOff, sbgn: true,
           slow: function (m) { return !!m.layoutOnly || !!offNo || typeof Worker === 'undefined'; },   // read ahead only after 2 s still (core.js aheadSoon): an SBML map (its reading made on the page), or no worker
-          open: function (t, g0) { var p = opening(t, g0, true); p.catch(function () {}); openMemo = { t: t, g0: g0, p: p }; },   // the opening made in an idle moment (core.js drawAhead), its longest steps in the worker
+          open: function (t, g0) { var p = opening(t, g0, true); p.catch(function (e) { failed("sbgn.js open", e); }); openMemo = { t: t, g0: g0, p: p }; },   // the opening made in an idle moment (core.js drawAhead), its longest steps in the worker
           keeper: function () { var g0 = shared.sb && shared.sb.g0; return function (t, g) { openMemo = null; sbRemember(t, g, g0); return null; }; } },   // an opening made ahead before the leaving is let go: reopened on the GraphML left with
         kind: function (n) { var c = sbClasses()[n.id]; return c ? c.replace(/ multimer$/, '') : null; },   // a glyph's class, a multimer with its plain kind
         lineKind: function (e) { return sbArcClasses()[e.id] || null; },   // an arc's class

@@ -15,6 +15,8 @@ page, so its styles keep the base they were made on).
 {% endcomment %}
 
 <script>
+// a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
+function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
   // The page's pending work, counted so a browser test can wait for it in place of a fixed time: window.m2Idle(ms)
   // resolves true once, for two checks in a row, nothing is pending and no timer is due before ms have passed (one due
   // later is work the fixed wait did not cover either), false when ms pass first. Pending: an animation frame, an idle
@@ -130,7 +132,7 @@ page, so its styles keep the base they were made on).
   window.m2Shown = function () { document.documentElement.classList.remove('m2-hold'); };
   setTimeout(window.m2Shown, 1000);
   // the theme (Settings, Display) set before anything is painted, so the page never shows another theme's colours first
-  try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'fog-new') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Linen and grey, gone: Linen and blue */ if (m2Th === 'linen') { m2Th = 'linen-blue'; localStorage.setItem('atlas-theme', m2Th); }   /* the blue and the light top bar, gone: Fog, whose top bar is its panels' grey */ if (m2Th === 'fog-blue' || m2Th === 'fog-light') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* the second Fog is Fog */ if (m2Th === 'neutral' || m2Th === 'pathwaydesigner') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* themes no longer offered: Default */ if (m2Th === 'white' || m2Th === 'grey') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* White and blue, the default, keeps no key; White and grey, gone: White and blue */ if (m2Th === 'fog-grey' || m2Th === 'fog-dark') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Fog with a grey or dark top bar, gone: Fog */ if (m2Th === 'washi-plain') { m2Th = 'washi'; localStorage.setItem('atlas-theme', m2Th); }   /* Washi, plain map, gone: Washi */ if (m2Th === 'dark') { m2Th = 'dark-flat'; localStorage.setItem('atlas-theme', m2Th); }   /* Dark (experimental), gone: Dark flat */ if (m2Th === 'manga-light' || m2Th === 'manga-pale') { m2Th = 'manga'; localStorage.setItem('atlas-theme', m2Th); }   /* Manga light and Manga very light, gone: Manga */ if (m2Th === 'cast-iron-brushed') { m2Th = 'cast-iron'; localStorage.setItem('atlas-theme', m2Th); }   /* Cast iron, brushed, gone: Cast iron */   /* Cast iron, brushed: Cast iron with the brush on */ if (m2Th === 'auto') m2Th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark-flat' : null;   /* Automatic: Dark while the device is dark, else White and blue */ if (m2Th === 'cast-iron-2') { m2Th = 'cast-iron'; localStorage.setItem('atlas-theme', m2Th); }   /* Cast iron 2, now Cast iron */ if (m2Th === 'cast-iron' && matchMedia('(max-width: 940px)').matches) m2Th = 'dark-flat';   /* Cast iron's grain is too heavy for a phone: Dark there, the choice kept */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) {}
+  try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'fog-new') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Linen and grey, gone: Linen and blue */ if (m2Th === 'linen') { m2Th = 'linen-blue'; localStorage.setItem('atlas-theme', m2Th); }   /* the blue and the light top bar, gone: Fog, whose top bar is its panels' grey */ if (m2Th === 'fog-blue' || m2Th === 'fog-light') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* the second Fog is Fog */ if (m2Th === 'neutral' || m2Th === 'pathwaydesigner') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* themes no longer offered: Default */ if (m2Th === 'white' || m2Th === 'grey') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* White and blue, the default, keeps no key; White and grey, gone: White and blue */ if (m2Th === 'fog-grey' || m2Th === 'fog-dark') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Fog with a grey or dark top bar, gone: Fog */ if (m2Th === 'washi-plain') { m2Th = 'washi'; localStorage.setItem('atlas-theme', m2Th); }   /* Washi, plain map, gone: Washi */ if (m2Th === 'dark') { m2Th = 'dark-flat'; localStorage.setItem('atlas-theme', m2Th); }   /* Dark (experimental), gone: Dark flat */ if (m2Th === 'manga-light' || m2Th === 'manga-pale') { m2Th = 'manga'; localStorage.setItem('atlas-theme', m2Th); }   /* Manga light and Manga very light, gone: Manga */ if (m2Th === 'cast-iron-brushed') { m2Th = 'cast-iron'; localStorage.setItem('atlas-theme', m2Th); }   /* Cast iron, brushed, gone: Cast iron */   /* Cast iron, brushed: Cast iron with the brush on */ if (m2Th === 'auto') m2Th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark-flat' : null;   /* Automatic: Dark while the device is dark, else White and blue */ if (m2Th === 'cast-iron-2') { m2Th = 'cast-iron'; localStorage.setItem('atlas-theme', m2Th); }   /* Cast iron 2, now Cast iron */ if (m2Th === 'cast-iron' && matchMedia('(max-width: 940px)').matches) m2Th = 'dark-flat';   /* Cast iron's grain is too heavy for a phone: Dark there, the choice kept */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) { failed("atlas-app.html top", e); }
   // --zoom (style.scss) undoes the page's zoom for window-based sizes (calc(100vw / var(--zoom))). Engines differ: Chrome
   // draws 100vw zoomed like everything else, so the stylesheet's 0.9 is right; Safari draws it at the window's full
   // width, where 0.9 made the page a ninth wider than the window. Measured here against the page's own width, both in
@@ -1451,7 +1453,7 @@ page, so its styles keep the base they were made on).
 <script>
 (function () {
   // the one browser key the smart opening's code left: its test knob for the offline copy's quiet minute, removed
-  try { localStorage.removeItem('atlas-off-quiet'); } catch (e) {}
+  try { localStorage.removeItem('atlas-off-quiet'); } catch (e) { failed("atlas-app.html top", e); }
   // ---------- a closed page (closed="<folder>" on the include) ----------
   // Every address under the page's folder (its index, pictures, click data, texts, downloads) is read from the
   // organisation's private data repository, <owner>/<owner>-data, path closed/<folder>/, through GitHub's API with the
@@ -1494,13 +1496,13 @@ page, so its styles keep the base they were made on).
     return (keep ? closedStore() : Promise.resolve(null)).then(function (c) {
       return (c ? c.match(key) : Promise.resolve(null)).then(function (hit) {
         return hit || closedApi(path, token).then(function (r) {
-          if (r.status === 401) { try { localStorage.removeItem(CLOSED_KEY); } catch (e) {} }
+          if (r.status === 401) { try { localStorage.removeItem(CLOSED_KEY); } catch (e) { failed("atlas-app.html fetch", e); } }
           // refused, or the list missing at the start (the page has nothing to show); a later check that fails keeps the page
           if (!r.ok && (r.status === 401 || !listText && /\/index\.json$/.test(path))) closedSignIn(closedWhy(r));
           if (r.ok && c) {   // kept, and the file's older versions let go
             var at = key.split('?')[0];
             c.keys().then(function (ks) { ks.forEach(function (k) { if (k.url.split('?')[0] === at && k.url !== key) c.delete(k); }); });
-            c.put(key, r.clone()).catch(function () {});
+            c.put(key, r.clone()).catch(function (e) { failed("atlas-app.html fetch", e); });
           }
           return r;
         });
@@ -1547,12 +1549,12 @@ page, so its styles keep the base they were made on).
         var u = URL.createObjectURL(b), s = document.createElement('a');
         s.href = u; s.download = name; document.body.appendChild(s); s.click(); s.remove();
         setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
-      }).catch(function () {});
+      }).catch(function (e) { failed("atlas-app.html top", e); });
     });
     document.getElementById('m2-signout').addEventListener('click', function () {
-      try { localStorage.removeItem(CLOSED_KEY); } catch (e) {}
+      try { localStorage.removeItem(CLOSED_KEY); } catch (e) { failed("atlas-app.html top", e); }
       // the token is shared by every closed page of the site, so their kept files all go (closed-<folder>, any folder)
-      ('caches' in window ? caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('closed-') === 0; }).map(function (k) { return caches.delete(k); })); }) : Promise.resolve()).catch(function () {}).then(function () { location.reload(); });
+      ('caches' in window ? caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('closed-') === 0; }).map(function (k) { return caches.delete(k); })); }) : Promise.resolve()).catch(function (e) { failed("atlas-app.html top", e); }).then(function () { location.reload(); });
     });
     if (!closedToken()) closedSignIn('');
   }
@@ -1596,14 +1598,14 @@ page, so its styles keep the base they were made on).
   // how a map opens: 'fit' (the default) or 'read' at the standard zoom. Set by the mode
   // button and remembered by the browser where it can
   var mode = 'fit';
-  try { if (localStorage.getItem('atlas-view') === 'read') mode = 'read'; } catch (e) {}
+  try { if (localStorage.getItem('atlas-view') === 'read') mode = 'read'; } catch (e) { failed("atlas-app.html top", e); }
   // the reader's map size (Settings): what 100% is, a factor on the standard zoom, kept in the browser;
   // the reading size and the cap of the whole-map view follow it, the % shown is against it
   // 5% steps from 75 to 300%: 150% draws one map unit as one screen point, the map at its own
   // size; up to 300% for large and 4K screens at arm's length, where browser zoom does not help (bz cancels it)
   var SIZES = [], SIZE = 1;
   for (var si = 75; si <= 300; si += 5) SIZES.push(si / 100);
-  try { var sv = parseFloat(localStorage.getItem('atlas-map-size')); if (SIZES.indexOf(sv) >= 0) SIZE = sv; } catch (e) {}
+  try { var sv = parseFloat(localStorage.getItem('atlas-map-size')); if (SIZES.indexOf(sv) >= 0) SIZE = sv; } catch (e) { failed("atlas-app.html top", e); }
   // the Default colours by role (the official site's /colours/ code: compartment complex protein metabolite hlProtein
   // white ink; genes as white), read by the CellDesigner palette for a class the map has none of (schemeFill). The
   // renderers still write each fill's role as a class beside its colour (c-<role>, t-<role>), the ground for overlays.
@@ -1614,19 +1616,19 @@ page, so its styles keep the base they were made on).
     var i = SCHEME_ROLES.indexOf(role === 'gene' ? 'white' : role), c = SCHEMES[name] && SCHEMES[name].split(' ')[i];
     return c && c !== '-' ? c : null;
   }
-  try { localStorage.removeItem('atlas-map-colours'); } catch (e) {}   // a recolouring kept from the former Settings row, dropped
+  try { localStorage.removeItem('atlas-map-colours'); } catch (e) { failed("atlas-app.html top", e); }   // a recolouring kept from the former Settings row, dropped
   // Association and dissociation, clone markers: the map's own choice (its edit panel), never a setting of the browser;
   // the former Display ticks (atlas-hide-binding, atlas-hide-clones, atlas-sbgn-shapes) let go
-  try { ['atlas-hide-binding', 'atlas-hide-clones', 'atlas-sbgn-shapes'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+  try { ['atlas-hide-binding', 'atlas-hide-clones', 'atlas-sbgn-shapes'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { failed("atlas-app.html top", e); }
   // A process's name (Reactome writes each reaction's name on its process) is never drawn: kept in the file and in
   // Properties' Label; the former Settings tick (atlas-process-names) let go
-  try { localStorage.removeItem('atlas-process-names'); } catch (e) {}
+  try { localStorage.removeItem('atlas-process-names'); } catch (e) { failed("atlas-app.html top", e); }
   function pictureMap(url) {   // the map whose picture (or SBGN-ML drawing) is at url
     for (var i = 0; i < maps.length; i++) if ([maps[i], maps[i].sbgn].some(function (e) { return e && e.image && url.indexOf(e.image) === 0; })) return maps[i];
     return null;
   }
   // Hide sites (Settings, Display) is gone: each map shows its sites as its file has them (the edit panel's Show sites)
-  try { localStorage.removeItem('atlas-hide-sites'); localStorage.removeItem('atlas-show-sites'); } catch (e) {}
+  try { localStorage.removeItem('atlas-hide-sites'); localStorage.removeItem('atlas-show-sites'); } catch (e) { failed("atlas-app.html top", e); }
   function isMapPicture(url) { return (/\.svg\?/.test(url) && url.indexOf('/images/') < 0) || /^blob:/.test(url); }
   // current: the map on screen; chosen: the map last asked for (the list, the arrow keys, the address), which
   // becomes current once its files are loaded. The list marks chosen, so a click or an arrow key shows at once
@@ -1637,7 +1639,7 @@ page, so its styles keep the base they were made on).
   // Kept in the browser. A map shown from its SBGN-ML has that file first in its downloads, so it is not edited (the
   // editor edits a map's own GraphML, CellDesigner or SBGN-ML file, never the SBGN-ML drawn from another format).
   var SOURCE = 'file';
-  try { if (localStorage.getItem('atlas-map-source') === 'sbgn') SOURCE = 'sbgn'; } catch (e) {}
+  try { if (localStorage.getItem('atlas-map-source') === 'sbgn') SOURCE = 'sbgn'; } catch (e) { failed("atlas-app.html top", e); }
   function asSource(m) {
     if (SOURCE !== 'sbgn' || !m.sbgn) return m;
     var b = m.sbgn, own = (m.downloads || []).filter(function (d) { return ['SBGN-ML', 'SVG', 'PNG'].indexOf(d.label) < 0; });   // the PNG made from the SVG shown
@@ -1870,7 +1872,7 @@ page, so its styles keep the base they were made on).
   function decoded(s) {   // the image at s, decoded before it is shown
     return new Promise(function (res, rej) {
       var i = new Image();
-      i.onload = function () { (i.decode ? i.decode() : Promise.resolve()).catch(function () {}).then(function () { res(i); }); };
+      i.onload = function () { (i.decode ? i.decode() : Promise.resolve()).catch(function (e) { failed("atlas-app.html decoded", e); }).then(function () { res(i); }); };
       i.onerror = rej;
       i.src = s;
     });
@@ -2077,7 +2079,7 @@ page, so its styles keep the base they were made on).
   document.getElementById('m2-out').addEventListener('click', function () { var c = centre(); zoomAt(z / 1.25, c[0], c[1]); });
   function setMode(m) {
     mode = m;
-    try { localStorage.setItem('atlas-view', m); } catch (e) {}
+    try { localStorage.setItem('atlas-view', m); } catch (e) { failed("atlas-app.html setMode", e); }
     showMode();
     if (m === 'fit') fit(); else standard();
   }
@@ -2099,7 +2101,7 @@ page, so its styles keep the base they were made on).
     var from = back ? setPast : setAhead, s = from[from.length - 1], r;
     if (!s) return false;
     setStepping = true;
-    try { r = s.apply(back ? s.was : s.now); } catch (e) {} finally { setStepping = false; }
+    try { r = s.apply(back ? s.was : s.now); } catch (e) { failed("atlas-app.html setStep", e); } finally { setStepping = false; }
     if (r === false) return false;
     from.pop(); s.at = tick(); (back ? setAhead : setPast).push(s);
     return true;
@@ -2122,7 +2124,7 @@ page, so its styles keep the base they were made on).
       try {
         if (p.length > 1) { var all = JSON.parse(localStorage.getItem(p[0]) || '{}') || {}, sk = recKey(p[1]); if (o[k] == null) delete all[sk]; else all[sk] = JSON.parse(o[k]); if (sk !== p[1]) delete all[p[1]]; localStorage.setItem(p[0], JSON.stringify(all)); }
         else if (o[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, o[k]);
-      } catch (e) {}
+      } catch (e) { failed("atlas-app.html lsPut", e); }
     });
   }
   function lsDid(before, refresh) { setDid(function (o) { lsPut(o); refresh(); }, before, lsSnap(Object.keys(before))); }
@@ -2140,7 +2142,7 @@ page, so its styles keep the base they were made on).
   // list window's place as in MINERVA; kept in the browser (atlas-info-side, set only for left). The Edit window's
   // own key of before (atlas-edit-side) is dropped: the annotations' choice decides for both
   var SIDE = eSide();
-  try { localStorage.removeItem('atlas-edit-side'); } catch (e) {}
+  try { localStorage.removeItem('atlas-edit-side'); } catch (e) { failed("atlas-app.html top", e); }
   function sideMark() {
     var g = document.querySelector('.m2'), i = document.getElementById('m2-info'), on = SIDE === 'left' && g.classList.contains('m2-nav-float');
     g.classList.toggle('m2-info-left', on);
@@ -2172,7 +2174,7 @@ page, so its styles keep the base they were made on).
       if (b.dataset.side === SIDE) return;
       var toRight = b.dataset.side === 'right', editing = toRight ? setFromEdit : eRight() && eRight.open;   // read before the choice is kept
       SIDE = b.dataset.side;
-      try { if (toRight) localStorage.removeItem('atlas-info-side'); else localStorage.setItem('atlas-info-side', 'left'); } catch (e) {}
+      try { if (toRight) localStorage.removeItem('atlas-info-side'); else localStorage.setItem('atlas-info-side', 'left'); } catch (e) { failed("atlas-app.html top", e); }
       setFromEdit = false;
       if (editing && toRight && eRight()) win = 'set';   // Settings stay where the choice was made
       if (editing && !toRight) win = 'edit';   // editing goes on, the Edit window moved into the list's place: never stopped and started again (the map would move)
@@ -2185,7 +2187,7 @@ page, so its styles keep the base they were made on).
   // kept in the browser; the same tabs and behaviour either way
   document.querySelectorAll('#m2-set-bar button').forEach(function (b) {
     b.addEventListener('click', function () {
-      try { if (b.dataset.bar === 'top') localStorage.removeItem('atlas-icon-bar'); else localStorage.setItem('atlas-icon-bar', 'left'); } catch (e) {}
+      try { if (b.dataset.bar === 'top') localStorage.removeItem('atlas-icon-bar'); else localStorage.setItem('atlas-icon-bar', 'left'); } catch (e) { failed("atlas-app.html top", e); }
       railMark(); placeInfo(); sideMark(); showSettings(); window.dispatchEvent(new Event('resize'));
     });
   });
@@ -2209,7 +2211,7 @@ page, so its styles keep the base they were made on).
     var was = themeNow();
     if (v === was) return;
     setDid(setTheme, was, v);
-    try { if (v === 'white') localStorage.removeItem('atlas-theme'); else localStorage.setItem('atlas-theme', v); } catch (e) {}
+    try { if (v === 'white') localStorage.removeItem('atlas-theme'); else localStorage.setItem('atlas-theme', v); } catch (e) { failed("atlas-app.html setTheme", e); }
     themeDraw(themeDrawn(v));
     showSettings();
   }
@@ -2221,7 +2223,7 @@ page, so its styles keep the base they were made on).
     var v = document.documentElement.getAttribute('data-theme');
     if (v !== null && !THEMES.some(function (x) { return x[0] === v; }) && !THEMES.some(function (x) { return x[0] === themeKept(); })) {   // a theme no longer offered: White and blue, the default, no key
       document.documentElement.removeAttribute('data-theme');
-      try { localStorage.removeItem('atlas-theme'); } catch (e) {}
+      try { localStorage.removeItem('atlas-theme'); } catch (e) { failed("atlas-app.html top", e); }
     }
     s.addEventListener('change', function () { if (pressedOn === s) s.blur(); setTheme(s.value); });   // chosen by the pointer: the keys go back to the map (chosen by the keys, they stay to choose on)
   })();
@@ -2273,7 +2275,7 @@ page, so its styles keep the base they were made on).
   // layoutOnly (SBML). Settings has no Layout only tick; its key written 'full' once, so an old Layout choice is
   // forgotten and the frozen V4 (a missing key read as Layout) stays full
   var EDIT_CAP = '{{ include.edit | default: "full" }}';   // EDIT_CAP: the include's edit= (the editor's ceiling)
-  try { localStorage.setItem('atlas-edit-level', 'full'); } catch (e) {}
+  try { localStorage.setItem('atlas-edit-level', 'full'); } catch (e) { failed("atlas-app.html top", e); }
   function editLevel() { return EDIT_CAP !== 'layout' && !(current && (current.site || current).layoutOnly) ? 'full' : 'layout'; }   // a map whose entry says layoutOnly (SBML) is edited for its layout alone
   function editRow() {
     var r = document.querySelector('.m2-set-edit');
@@ -2285,7 +2287,7 @@ page, so its styles keep the base they were made on).
   // compartments alike, complexes As Repack (what Repack leaves, the default) or a number; steps of 4, to sit on a
   // 4 grid, 0 the closest
   var PAD_KEY = 'atlas-edit-padding', PAD_STEPS = [0, 4, 8, 12, 16, 24, 32, 48, 64], CX_STEPS = [0, 4, 8, 12, 16, 24, 32];
-  function padsGet() { var p = {}; try { p = JSON.parse(localStorage.getItem(PAD_KEY) || '{}') || {}; } catch (e) {} return p; }
+  function padsGet() { var p = {}; try { p = JSON.parse(localStorage.getItem(PAD_KEY) || '{}') || {}; } catch (e) { failed("atlas-app.html padsGet", e); } return p; }
   [['m2-set-pad-comp', 'comp', 12], ['m2-set-pad-cx', 'cx', 'repack']].forEach(function (q) {
     var sel = document.getElementById(q[0]), now = padsGet()[q[1]], steps = q[1] === 'cx' ? ['repack'].concat(CX_STEPS) : PAD_STEPS;
     steps.forEach(function (v) {
@@ -2296,7 +2298,7 @@ page, so its styles keep the base they were made on).
     sel.addEventListener('change', function () {
       sel.blur();   // the keys go back to the map once a value is chosen
       var was = lsSnap([PAD_KEY]), p = padsGet(); p[q[1]] = sel.value === 'repack' ? 'repack' : +sel.value;
-      try { localStorage.setItem(PAD_KEY, JSON.stringify(p)); } catch (e) {}
+      try { localStorage.setItem(PAD_KEY, JSON.stringify(p)); } catch (e) { failed("atlas-app.html top", e); }
       lsDid(was, shown);
       if (q[1] === 'cx') cxNote();
     });
@@ -2316,7 +2318,7 @@ page, so its styles keep the base they were made on).
   }
   cxNote(); window.addEventListener('m2-layout', cxNote);
   // a key no longer read (Replace CellDesigner-only glyphs, now per map by the right-click's Replace with SBGN glyphs): forgotten
-  try { localStorage.removeItem('atlas-cd-sbgn-open'); } catch (e) {}
+  try { localStorage.removeItem('atlas-cd-sbgn-open'); } catch (e) { failed("atlas-app.html top", e); }
   // Notation (Settings, book/settings-logic.md): Environment, a list of presets and Custom (the ticks below match none);
   // a preset fills every tick. Limits (Strict SBGN, CellDesigner compatible): new drawing keeps to them on a new map and
   // on every map edited in this browser that does not already break them (create.js mapBreaks), whatever a map's file
@@ -2339,7 +2341,7 @@ page, so its styles keep the base they were made on).
       w = ws && wc ? 'both' : ws ? 'sbgn' : wc ? 'cdc' : '';
       if (w) localStorage.setItem(WITHIN_KEY, w); else localStorage.removeItem(WITHIN_KEY);
       OLD.forEach(function (k) { localStorage.removeItem(k); });
-    } catch (e) {}
+    } catch (e) { failed("atlas-app.html top", e); }
   })();
   (function () {   // New maps start with Strict SBGN or CellDesigner compatible, kept before they became limits: read once as limits
     try {
@@ -2350,10 +2352,10 @@ page, so its styles keep the base they were made on).
       localStorage.setItem(NOTE_KEY, JSON.stringify(o));
       w = ws && wc ? 'both' : ws ? 'sbgn' : wc ? 'cdc' : '';
       if (w) localStorage.setItem(WITHIN_KEY, w); else localStorage.removeItem(WITHIN_KEY);
-    } catch (e) {}
+    } catch (e) { failed("atlas-app.html top", e); }
   })();
   function withinNow() {   // 'cdc', 'sbgn', 'both'; none kept: All allowed
-    var w = ''; try { w = localStorage.getItem(WITHIN_KEY) || ''; } catch (e) {}
+    var w = ''; try { w = localStorage.getItem(WITHIN_KEY) || ''; } catch (e) { failed("atlas-app.html withinNow", e); }
     return { cdc: w === 'cdc' || w === 'both', sbgn: w === 'sbgn' || w === 'both' };
   }
   // Settings that depend on each other (book/settings-dependencies.md, the table of pairs, its specification): one row
@@ -2399,13 +2401,13 @@ page, so its styles keep the base they were made on).
   function noteNow() { if (!noteMemo) { noteMemo = noteGet(); noteMemo.preset = presetNow(); noteMemo.within = withinNow(); } return noteMemo; }
   function noteGet() {
     var o = {}, n = { val: {} };
-    try { o = JSON.parse(localStorage.getItem(NOTE_KEY) || '{}') || {}; } catch (e) {}
+    try { o = JSON.parse(localStorage.getItem(NOTE_KEY) || '{}') || {}; } catch (e) { failed("atlas-app.html noteGet", e); }
     Object.keys(N_VAL0).forEach(function (k) { n.val[k] = o.val && o.val[k] != null ? !!o.val[k] : !!N_VAL0[k]; });
     n.val.prot = false;   // no longer in Settings: a new map starts without the unit
     n.val.sbgn = false; n.val.cdc = false;   // no map's own choice: the limits hold on a new map, and are lifted on one that breaks them
     return n;
   }
-  function notePut(n) { noteMemo = null; try { localStorage.setItem(NOTE_KEY, JSON.stringify(n)); } catch (e) {} }
+  function notePut(n) { noteMemo = null; try { localStorage.setItem(NOTE_KEY, JSON.stringify(n)); } catch (e) { failed("atlas-app.html notePut", e); } }
   function noteVal(k, n) {
     if (k === 'within') { try { return localStorage.getItem(WITHIN_KEY) || ''; } catch (e) { return ''; } }
     return (n || noteGet()).val[k];
@@ -2451,7 +2453,7 @@ page, so its styles keep the base they were made on).
       notePut(n);
       try {
         if (P[1]) localStorage.setItem(WITHIN_KEY, P[1]); else localStorage.removeItem(WITHIN_KEY);
-      } catch (e) {}
+      } catch (e) { failed("atlas-app.html notePreset", e); }
     });
   }
   noteShow();
@@ -2461,7 +2463,7 @@ page, so its styles keep the base they were made on).
       var w = withinNow(); w[c.dataset.w] = c.checked;
       var v = w.sbgn && w.cdc ? 'both' : w.sbgn ? 'sbgn' : w.cdc ? 'cdc' : '', hold = c.dataset.w === 'sbgn' && c.checked;
       noteDo(function () {
-        try { if (v) localStorage.setItem(WITHIN_KEY, v); else localStorage.removeItem(WITHIN_KEY); } catch (e) {}
+        try { if (v) localStorage.setItem(WITHIN_KEY, v); else localStorage.removeItem(WITHIN_KEY); } catch (e) { failed("atlas-app.html top", e); }
         if (hold) { var n = noteGet(); Object.keys(SBGN_HOLDS).forEach(function (k) { n.val[k] = !!SBGN_HOLDS[k]; }); notePut(n); }   // what it holds, as shown
       });
     });
@@ -2472,25 +2474,25 @@ page, so its styles keep the base they were made on).
       var w = withinNow(), off = w.sbgn && k in SBGN_HOLDS && !!v !== !!SBGN_HOLDS[k];   // a held row unticked: Strict SBGN taken off with it, one undo
       noteDo(function () {
         var n = noteGet(); n.val[k] = v; notePut(n);
-        if (off) try { if (w.cdc) localStorage.setItem(WITHIN_KEY, 'cdc'); else localStorage.removeItem(WITHIN_KEY); } catch (e) {}
+        if (off) try { if (w.cdc) localStorage.setItem(WITHIN_KEY, 'cdc'); else localStorage.removeItem(WITHIN_KEY); } catch (e) { failed("atlas-app.html top", e); }
       });
     });
   });
   // a key no longer read (Website maps not editable, removed from Settings): forgotten
-  try { localStorage.removeItem('atlas-website-ro'); } catch (e) {}
+  try { localStorage.removeItem('atlas-website-ro'); } catch (e) { failed("atlas-app.html top", e); }
   // Reminders that can be turned off (book/keeping.md): reminders about a way of working the person chose, the bar at the
   // map's top ('bar') and the window in Safari after days away ('safari'); turned off where shown, without a note,
   // turned on again in Settings, Warnings, undone as every setting. Messages about work in danger
   // now (saving stopped, the token refused, a save failed) are the editor's and never turned off (editor/src/msgs.js)
   var REMIND_KEY = 'atlas-remind-off', remindOff = {}, remindAfter = null;   // remindAfter: the bar and the rows again (set where the bar is)
-  try { remindOff = JSON.parse(localStorage.getItem(REMIND_KEY) || '{}') || {}; } catch (e) {}
+  try { remindOff = JSON.parse(localStorage.getItem(REMIND_KEY) || '{}') || {}; } catch (e) { failed("atlas-app.html top", e); }
   function remindOn(k) { return !remindOff[k]; }
   function setRemind(k, on) {
     var was = remindOn(k);
     if (was === on) return;
     setDid(function (v) { setRemind(k, v); }, was, on);
     if (on) delete remindOff[k]; else remindOff[k] = 1;
-    try { if (Object.keys(remindOff).length) localStorage.setItem(REMIND_KEY, JSON.stringify(remindOff)); else localStorage.removeItem(REMIND_KEY); } catch (e) {}
+    try { if (Object.keys(remindOff).length) localStorage.setItem(REMIND_KEY, JSON.stringify(remindOff)); else localStorage.removeItem(REMIND_KEY); } catch (e) { failed("atlas-app.html setRemind", e); }
     if (remindAfter) remindAfter();
   }
   document.querySelector('#m2-setwin .m2-set-notices').addEventListener('change', function (e) {
@@ -2500,17 +2502,17 @@ page, so its styles keep the base they were made on).
   // a map's file downloaded (the bar's Download, the Safari window's, the map's own file from Downloads): when, per map,
   // so the Safari window knows the changes made since; the last visit to the page, for the days away
   var DL_KEY = 'atlas-keep-dl', VISIT_KEY = 'atlas-last-visit', lastVisit = 0;
-  try { ['atlas-here-never', 'atlas-edit-told', 'atlas-edit-nudged', 'atlas-view-height:menu:' + location.pathname].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}   // kept by ways of saying it the bar replaced, and by the menu rows: let go
+  try { ['atlas-here-never', 'atlas-edit-told', 'atlas-edit-nudged', 'atlas-view-height:menu:' + location.pathname].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { failed("atlas-app.html top", e); }   // kept by ways of saying it the bar replaced, and by the menu rows: let go
   function dlGot() { try { return recIn(JSON.parse(localStorage.getItem(DL_KEY) || '{}') || {}); } catch (e) { return {}; } }   // each map's under its ID (recKey)
-  function dlSet(g) { try { localStorage.setItem(DL_KEY, JSON.stringify(recOut(g))); } catch (e) {} }
+  function dlSet(g) { try { localStorage.setItem(DL_KEY, JSON.stringify(recOut(g))); } catch (e) { failed("atlas-app.html dlSet", e); } }
   function dlMark(id) { var g = dlGot(); g[id] = Date.now(); dlSet(g); }
   recWhen(function () { var t = localStorage.getItem(DL_KEY), g = dlGot(); if (t && Object.keys(g).length && JSON.stringify(recOut(g)) !== t) dlSet(g); });
-  try { lastVisit = +localStorage.getItem(VISIT_KEY) || 0; localStorage.setItem(VISIT_KEY, String(Date.now())); } catch (e) {}
-  window.addEventListener('pagehide', function () { try { localStorage.setItem(VISIT_KEY, String(Date.now())); } catch (e) {} });
+  try { lastVisit = +localStorage.getItem(VISIT_KEY) || 0; localStorage.setItem(VISIT_KEY, String(Date.now())); } catch (e) { failed("atlas-app.html top", e); }
+  window.addEventListener('pagehide', function () { try { localStorage.setItem(VISIT_KEY, String(Date.now())); } catch (e) { failed("atlas-app.html top", e); } });
   // Safari, where a site's stored data goes after seven days without a visit (WebKit); atlas-safari-test: a test's browser
   // taken as Safari (tests/keeping.js), as atlas-where-test
   function isSafari() {
-    try { if (localStorage.getItem('atlas-safari-test')) return true; } catch (e) {}
+    try { if (localStorage.getItem('atlas-safari-test')) return true; } catch (e) { failed("atlas-app.html isSafari", e); }
     var u = navigator.userAgent;
     return /Safari\//.test(u) && !/Chrome\/|Chromium|CriOS|FxiOS|Edg|OPR\//.test(u);
   }
@@ -2518,14 +2520,14 @@ page, so its styles keep the base they were made on).
   // recommended set (a drag selects an area, two fingers the one way to move the map), with (recommended) in its name and the
   // reason behind the circled i. Kept in the browser, for view and edit mode alike (V.grab)
   var GRAB_KEY = 'atlas-drag-moves', GRAB = true;
-  try { GRAB = localStorage.getItem(GRAB_KEY) !== 'off'; } catch (e) {}
+  try { GRAB = localStorage.getItem(GRAB_KEY) !== 'off'; } catch (e) { failed("atlas-app.html top", e); }
   function gestRow() {
     document.getElementById('m2-set-grab').checked = !GRAB;
   }
   function setGrab(v) {
     setDid(setGrab, GRAB, v);
     GRAB = v;
-    try { if (v) localStorage.removeItem(GRAB_KEY); else localStorage.setItem(GRAB_KEY, 'off'); } catch (e) {}
+    try { if (v) localStorage.removeItem(GRAB_KEY); else localStorage.setItem(GRAB_KEY, 'off'); } catch (e) { failed("atlas-app.html setGrab", e); }
     if (tipsBox) { tipsBox.remove(); tipsBox = null; }   // Gestures and keys built again with the set chosen
     gestRow();
   }
@@ -2533,15 +2535,15 @@ page, so its styles keep the base they were made on).
   // the circle grid has no switch and no setting of its own: it follows the square grid (drawn with Grid shown, snapped to
   // with Snap on, its ring step Grid size or the circle's own), its spokes every 5 degrees (circles.js angStep). The keys
   // of the old tick and of the Angle step a browser kept are let go
-  try { localStorage.removeItem('atlas-circle-grid'); localStorage.removeItem('atlas-circle-angle'); } catch (e) {}
-  try { localStorage.removeItem('atlas-circle-look'); } catch (e) {}   // the looks Grown and Rays were taken out: one look, Rings, so the key a browser kept is cleared
+  try { localStorage.removeItem('atlas-circle-grid'); localStorage.removeItem('atlas-circle-angle'); } catch (e) { failed("atlas-app.html top", e); }
+  try { localStorage.removeItem('atlas-circle-look'); } catch (e) { failed("atlas-app.html top", e); }   // the looks Grown and Rays were taken out: one look, Rings, so the key a browser kept is cleared
   // Source: the list made again from the site's list, the map on screen drawn from the other source where it is
   function sourceRow() { var sb = document.querySelector('.m2-set-source'); if (sb) sb.style.display = current && current.sbgn ? '' : 'none'; }
   function setSource(v) {
     if (v === SOURCE || !siteList || grid.classList.contains('m2-editing')) return false;
     setDid(setSource, SOURCE, v);
     SOURCE = v;
-    try { if (v === 'sbgn') localStorage.setItem('atlas-map-source', v); else localStorage.removeItem('atlas-map-source'); } catch (e) {}
+    try { if (v === 'sbgn') localStorage.setItem('atlas-map-source', v); else localStorage.removeItem('atlas-map-source'); } catch (e) { failed("atlas-app.html setSource", e); }
     var was = chosen, loading = chosen && current && chosen.id !== current.id;
     setMaps(siteList);
     if (was) chosen = byId[was.id] || chosen;
@@ -2583,7 +2585,7 @@ page, so its styles keep the base they were made on).
     document.getElementById('m2-set-formats').checked = !FORMATS_OFF;
   }
   document.getElementById('m2-set-formats').addEventListener('change', function () { setFormats(!this.checked); });
-  try { localStorage.removeItem('atlas-addr'); } catch (e) {}   // Settings' Address, gone: one form, the ID alone (book Map identity, The address is the ID alone)
+  try { localStorage.removeItem('atlas-addr'); } catch (e) { failed("atlas-app.html top", e); }   // Settings' Address, gone: one form, the ID alone (book Map identity, The address is the ID alone)
   // an address that names a short ID: six or more characters of Crockford's base32 (ten given now, a letter
   // first; never a fixed length, so longer ones can come beside them), read as Crockford's (capitals as small letters,
   // i and l as 1, o as 0); a .N after it is kept as ver: an ID has no versions, so no map is opened by it and the line
@@ -2641,7 +2643,7 @@ page, so its styles keep the base they were made on).
   function setFormats(off) {   // File extensions ticked or not, kept in the browser
     setDid(setFormats, FORMATS_OFF, off);
     FORMATS_OFF = off;
-    try { if (off) localStorage.setItem('atlas-format-ext', 'hidden'); else localStorage.removeItem('atlas-format-ext'); } catch (e) {}
+    try { if (off) localStorage.setItem('atlas-format-ext', 'hidden'); else localStorage.removeItem('atlas-format-ext'); } catch (e) { failed("atlas-app.html setFormats", e); }
     buildList(document.getElementById('m2-search').value);
     listRow();
   }
@@ -2768,7 +2770,7 @@ page, so its styles keep the base they were made on).
   function menuAny() { return Object.keys(menuStore()).length + Object.keys(MENU_SHIPPED).length > 0; }
   function menuSave(s) {   // a menu back in the code's order is no arrangement: left as built
     Object.keys(s).forEach(function (id) { if (!MENU_SHIPPED[id] && JSON.stringify(menuTidy(s[id])) === JSON.stringify(menuDefault(id))) delete s[id]; });
-    try { if (Object.keys(s).length) localStorage.setItem(MENU_KEY, JSON.stringify(s)); else localStorage.removeItem(MENU_KEY); } catch (e) {}
+    try { if (Object.keys(s).length) localStorage.setItem(MENU_KEY, JSON.stringify(s)); else localStorage.removeItem(MENU_KEY); } catch (e) { failed("atlas-app.html menuSave", e); }
   }
   function menuLabel(n) {
     var b = n.classList.contains('m2-cx-sub') ? n.querySelector('button') : n;
@@ -3241,7 +3243,7 @@ page, so its styles keep the base they were made on).
   var sizeWas = null;
   function setSize(v) {
     SIZE = v;
-    try { if (v === 1) localStorage.removeItem('atlas-map-size'); else localStorage.setItem('atlas-map-size', v); } catch (e) {}
+    try { if (v === 1) localStorage.removeItem('atlas-map-size'); else localStorage.setItem('atlas-map-size', v); } catch (e) { failed("atlas-app.html setSize", e); }
     showSettings();
     if (current) { if (mode === 'fit') fit(); else standard(); }
   }
@@ -3406,7 +3408,7 @@ page, so its styles keep the base they were made on).
   // the ? in Settings: this window, in view and edit mode alike; a second click closes it
   var helpSignEl = document.getElementById('m2-set-help');
   helpSignEl.addEventListener('click', function () { tips(); });   // Reset (the circular arrow beside the ?): every Settings key, the panels' kept choices and the list's width back to none, after a question; maps, drafts, overlays, places and the GitHub connection untouched; the page loaded again with Settings open, so every part reads its default
-  var RESET_KEYS = ['atlas-map-size', 'atlas-theme', 'atlas-map-text', 'atlas-icon-bar', 'atlas-info-side', 'atlas-map-source', 'atlas-format-ext', 'atlas-drag-moves', 'atlas-work-within', 'atlas-notation', 'atlas-cd-compatible', 'atlas-edit-padding', 'atlas-menus', 'atlas-remind-off', 'atlas-edit-grid', 'atlas-edit-defaults', 'atlas-edit-cd-defaults', 'atlas-view', 'atlas-ed-notation-open']; document.getElementById('m2-set-reset').addEventListener('click', function (e) { e.currentTarget.blur(); var q = { title: 'Reset settings', text: 'Reset every setting to its default?', yes: 'Reset', no: 'Cancel' }; (typeof own !== 'undefined' && own && own.ask ? own.ask(q) : Promise.resolve(confirm(q.text))).then(function (yes) { if (!yes) return; try { RESET_KEYS.concat(Object.keys(localStorage).filter(function (k) { return k.indexOf('atlas-list-width:') === 0; })).forEach(function (k) { localStorage.removeItem(k); }); sessionStorage.setItem('atlas-reset-open', '1'); } catch (x) {} location.reload(); }); }); (function () { var n = 0; try { if (!sessionStorage.getItem('atlas-reset-open')) return; sessionStorage.removeItem('atlas-reset-open'); } catch (x) { return; } (function open() { var r = document.querySelector('.m2-ri[data-win="set"]'); if (r && r.offsetParent) { if (!document.querySelector('#m2-setwin:not([hidden])') || !document.getElementById('m2-setwin').offsetParent) r.click(); } else if (n++ < 40) setTimeout(open, 150); })(); })();
+  var RESET_KEYS = ['atlas-map-size', 'atlas-theme', 'atlas-map-text', 'atlas-icon-bar', 'atlas-info-side', 'atlas-map-source', 'atlas-format-ext', 'atlas-drag-moves', 'atlas-work-within', 'atlas-notation', 'atlas-cd-compatible', 'atlas-edit-padding', 'atlas-menus', 'atlas-remind-off', 'atlas-edit-grid', 'atlas-edit-defaults', 'atlas-edit-cd-defaults', 'atlas-view', 'atlas-ed-notation-open']; document.getElementById('m2-set-reset').addEventListener('click', function (e) { e.currentTarget.blur(); var q = { title: 'Reset settings', text: 'Reset every setting to its default?', yes: 'Reset', no: 'Cancel' }; (typeof own !== 'undefined' && own && own.ask ? own.ask(q) : Promise.resolve(confirm(q.text))).then(function (yes) { if (!yes) return; try { RESET_KEYS.concat(Object.keys(localStorage).filter(function (k) { return k.indexOf('atlas-list-width:') === 0; })).forEach(function (k) { localStorage.removeItem(k); }); sessionStorage.setItem('atlas-reset-open', '1'); } catch (x) { failed("atlas-app.html top", x); } location.reload(); }); }); (function () { var n = 0; try { if (!sessionStorage.getItem('atlas-reset-open')) return; sessionStorage.removeItem('atlas-reset-open'); } catch (x) { return; } (function open() { var r = document.querySelector('.m2-ri[data-win="set"]'); if (r && r.offsetParent) { if (!document.querySelector('#m2-setwin:not([hidden])') || !document.getElementById('m2-setwin').offsetParent) r.click(); } else if (n++ < 40) setTimeout(open, 150); })(); })();
   document.addEventListener('pointerdown', function (e) { if (tipsBox && !tipsBox.hidden && !tipsBox.contains(e.target) && !helpSignEl.contains(e.target)) tips(false); }, true);
   document.addEventListener('keydown', function (e) {
     if (tipsBox && !tipsBox.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); tips(false); return; }
@@ -3616,7 +3618,7 @@ page, so its styles keep the base they were made on).
   var heightKey = null, userH = null;
   function viewHeight() {
     var k = 'atlas-view-height:' + location.pathname;
-    if (k !== heightKey) { heightKey = k; userH = null; try { userH = parseFloat(localStorage.getItem(k)) || null; } catch (e) {} }
+    if (k !== heightKey) { heightKey = k; userH = null; try { userH = parseFloat(localStorage.getItem(k)) || null; } catch (e) { failed("atlas-app.html viewHeight", e); } }
     var ROW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m2-below-view')) || 56;
     var top = (view.getBoundingClientRect().top + window.scrollY) / pz();
     // Map description as a floating panel: the map window to the browser window's bottom, its lower edge and corners not drawn
@@ -3681,11 +3683,11 @@ page, so its styles keep the base they were made on).
     window.addEventListener('scroll', function () { if (drag && drag.moved) follow(); }, { passive: true });
     function end() {
       if (!drag) return;
-      if (drag.moved) { userH = view.getBoundingClientRect().height / pz(); try { localStorage.setItem(heightKey, Math.round(userH)); } catch (e) {} }
+      if (drag.moved) { userH = view.getBoundingClientRect().height / pz(); try { localStorage.setItem(heightKey, Math.round(userH)); } catch (e) { failed("atlas-app.html end", e); } }
       drag = null; document.body.classList.remove('m2-splitting-h');
     }
     grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
-    grip.addEventListener('dblclick', function () { userH = null; try { localStorage.removeItem(heightKey); } catch (e) {} viewHeight(); });
+    grip.addEventListener('dblclick', function () { userH = null; try { localStorage.removeItem(heightKey); } catch (e) { failed("atlas-app.html top", e); } viewHeight(); });
   })();
   // the list ends where the download row ends, whatever the map window's height (set by the page)
   // and however many rows the buttons take (a fixed height stops short of the buttons once the map window
@@ -3738,13 +3740,13 @@ page, so its styles keep the base they were made on).
   split.title = 'Drag to change the width of the list; double-click for the usual width';
   document.querySelector('.m2-main').insertBefore(split, document.querySelector('.m2-main').firstChild);
   var widthKey = 'atlas-list-width:' + location.pathname, LIST_W = 244, listW = LIST_W, lastW = LIST_W;
-  try { var savedW = parseFloat(localStorage.getItem(widthKey)); if (savedW >= 0) listW = savedW; } catch (e) {}
+  try { var savedW = parseFloat(localStorage.getItem(widthKey)); if (savedW >= 0) listW = savedW; } catch (e) { failed("atlas-app.html top", e); }
   // with the icon column: the column itself out of sight too, by the separator alone (the icons and the cross keep it)
   var railKey = 'atlas-rail-shut:' + location.pathname, railShut = false;
-  try { railShut = localStorage.getItem(railKey) === '1' && listW === 0; } catch (e) {}
+  try { railShut = localStorage.getItem(railKey) === '1' && listW === 0; } catch (e) { failed("atlas-app.html top", e); }
   function setRailShut(v) {
     railShut = v; grid.classList.toggle('m2-rail-shut', v);
-    try { if (v) localStorage.setItem(railKey, '1'); else localStorage.removeItem(railKey); } catch (e) {}
+    try { if (v) localStorage.setItem(railKey, '1'); else localStorage.removeItem(railKey); } catch (e) { failed("atlas-app.html setRailShut", e); }
   }
   // in full screen with tools the icon row keeps every tab, the exit sign included: a panel at its usual width
   // or wider grows, while full screen lasts, to the row's whole width (a panel narrowed by hand wraps them onto a second row)
@@ -3773,7 +3775,7 @@ page, so its styles keep the base they were made on).
     railMark();
     var useW = Math.max(listW, fullRowW());
     if (useW === LIST_W) grid.style.removeProperty('--m2-list-w'); else grid.style.setProperty('--m2-list-w', useW + 'px');
-    if (save) { try { if (listW === LIST_W) localStorage.removeItem(widthKey); else localStorage.setItem(widthKey, listW); } catch (e) {} }
+    if (save) { try { if (listW === LIST_W) localStorage.removeItem(widthKey); else localStorage.setItem(widthKey, listW); } catch (e) { failed("atlas-app.html setListWidth", e); } }
     listHeight();
     draw();   // the map stays where it is (followPanel)
   }
@@ -3880,7 +3882,7 @@ page, so its styles keep the base they were made on).
     try {
       if (win && win !== 'list' && win !== 'edit') sessionStorage.setItem('atlas-left-win', JSON.stringify({ path: location.pathname, win: win }));
       else sessionStorage.removeItem('atlas-left-win');
-    } catch (e) {}
+    } catch (e) { failed("atlas-app.html top", e); }
   });
   // Edit mode kept over a reload of this tab: the open Edit window, the map, its place and zoom,
   // written as the page goes while the Edit window is open, read back only when the page is reloaded (a new tab, a link
@@ -3902,7 +3904,7 @@ page, so its styles keep the base they were made on).
       if (chosen && grid.classList.contains('m2-win-edit') && (eRight() || !grid.classList.contains('m2-list-shut')))
         sessionStorage.setItem('atlas-reload', JSON.stringify({ path: location.pathname, map: recKey(chosen.id), at: addr(chosen.id), z: z, tx: tx, ty: ty, bz: bz, moved: moved }));
       else sessionStorage.removeItem('atlas-reload');
-    } catch (e) {}
+    } catch (e) { failed("atlas-app.html top", e); }
   });
   // the icons' place: the row on top (--m2-icon-row), unless the reader chose the left column in Settings
   // (--m2-bar-choice); either way the row's tabs and behaviour (class m2-bar-tabs). Functions, not vars: railMark runs
@@ -4000,7 +4002,7 @@ page, so its styles keep the base they were made on).
       var old = parseFloat(localStorage.getItem(key)), ik = 'atlas-info-width:' + location.pathname, iv = localStorage.getItem(ik);
       if (old > 0) { iv = iv === null ? 258 : parseFloat(iv); if (!(iv >= 60) || old > iv) localStorage.setItem(ik, Math.round(old)); }
       localStorage.removeItem(key);
-    } catch (e) {}
+    } catch (e) { failed("atlas-app.html top", e); }
     rs.addEventListener('pointerdown', function (e) {
       if (e.button !== 0) return;
       e.preventDefault(); rs.setPointerCapture(e.pointerId);
@@ -4169,7 +4171,7 @@ page, so its styles keep the base they were made on).
     info.addEventListener('pointerdown', function (e) {
       if (!info.classList.contains('m2-sheet') || !e.target.closest('.m2-info-head') || e.target.closest('.m2-info-close')) return;
       drag = { y: e.clientY, h: info.getBoundingClientRect().height, id: e.pointerId };
-      try { info.setPointerCapture(e.pointerId); } catch (x) {}
+      try { info.setPointerCapture(e.pointerId); } catch (x) { failed("atlas-app.html top", x); }
       e.preventDefault();
     });
     info.addEventListener('pointermove', function (e) {
@@ -4206,7 +4208,7 @@ page, so its styles keep the base they were made on).
         if (w === null) grid.style.removeProperty('--m2-info-w');
         else grid.style.setProperty('--m2-info-w', Math.max(200, Math.min(480, Math.round(w))) + 'px');
       }
-      if (save) { try { if (w === null) localStorage.removeItem(key); else localStorage.setItem(key, shut ? 0 : Math.round(w)); } catch (e) {} }
+      if (save) { try { if (w === null) localStorage.removeItem(key); else localStorage.setItem(key, shut ? 0 : Math.round(w)); } catch (e) { failed("atlas-app.html setW", e); } }
       place();
     }
     function place() {
@@ -4229,7 +4231,7 @@ page, so its styles keep the base they were made on).
       if (info.childNodes.length) return info.getBoundingClientRect().width / pz();
       return parseFloat(getComputedStyle(grid).getPropertyValue('--m2-info-w')) || parseFloat(getComputedStyle(info).width) || 258;
     }
-    try { var saved = localStorage.getItem(key); if (saved !== null && parseFloat(saved) >= 0) setW(parseFloat(saved), false); } catch (e) {}
+    try { var saved = localStorage.getItem(key); if (saved !== null && parseFloat(saved) >= 0) setW(parseFloat(saved), false); } catch (e) { failed("atlas-app.html top", e); }
     reopenInfo = function () { if (shut && info.childNodes.length) setW(lastW, true); };
     rightW = function (w, save) { setW(w, save); window.dispatchEvent(new Event('resize')); };   // the Edit panel's separator
     rs.addEventListener('pointerdown', function (e) {
@@ -4278,7 +4280,7 @@ page, so its styles keep the base they were made on).
   function loadNodes(m) {
     nodes = null; sel = null; lines = null; lit = null; renderInfo(); drawPin(); drawLit();
     var done = function (list) { if (current === m) { nodes = list; renderInfo(); focusNode(); } };
-    if (!m.annotation) { if (m.clickOwn) m.clickOwn().then(done, function () {}); return; }   // a reader's map: its molecules from its drawing (own.js clickOf)
+    if (!m.annotation) { if (m.clickOwn) m.clickOwn().then(done, function (e) { failed("atlas-app.html loadNodes", e); }); return; }   // a reader's map: its molecules from its drawing (own.js clickOf)
     var kp = ed && !m.shownAs ? ed.keep(m) : null;   // a map just edited: the boxes of the moved nodes where they are drawn now
     // its lines only once the site's build has drawn the map as it is (an edited drawing's lines are not in the data)
     get(m.annotation + ver(m)).then(function (d) { if (d) { if (current === m && !kp) lines = (d.lines || []).map(polys); done(kp ? ed.boxes(kp, d.nodes) : d.nodes); } });
@@ -4447,7 +4449,7 @@ page, so its styles keep the base they were made on).
   // unfinished; its code is kept, reached by atlas-map-text = 'below' in the browser. The name, ID and text are moved,
   // never copied, so whatever fills them fills either place. Kept in the browser (atlas-map-text, none for the window)
   var MTEXT = 'window', twBox = document.getElementById('m2-textwin'), twBody = twBox.querySelector('.m2-tw-body');
-  try { if (localStorage.getItem('atlas-map-text') === 'below') MTEXT = 'below'; } catch (e) {}
+  try { if (localStorage.getItem('atlas-map-text') === 'below') MTEXT = 'below'; } catch (e) { failed("atlas-app.html top", e); }
   document.body.appendChild(twBox);   // under the body, as the Legend
   // over the map window, its top and bottom. Side by side: the text's fixed width and place below the map (twFixed). A narrow window: as wide as the text was under the map (with the Edit panel on the right, the map as it is with the panel open, so Edit on or off keeps one width) (the map's width, as the text's under it, less the
   // style's padding either side of the text there, twLess, read once from its style) with the body's 28 px and the 1 px border either side, centred on the map, never
@@ -4514,7 +4516,7 @@ page, so its styles keep the base they were made on).
     if (v === MTEXT) return;
     setDid(setMText, MTEXT, v);
     MTEXT = v;
-    try { if (v === 'below') localStorage.setItem('atlas-map-text', v); else localStorage.removeItem('atlas-map-text'); } catch (e) {}
+    try { if (v === 'below') localStorage.setItem('atlas-map-text', v); else localStorage.removeItem('atlas-map-text'); } catch (e) { failed("atlas-app.html setMText", e); }
     mtextPlace(); showSettings();
     window.dispatchEvent(new Event('resize'));
   }
@@ -4795,14 +4797,14 @@ page, so its styles keep the base they were made on).
   function ovlShown() { return plugShown === 'ovl'; }
   function ovlOn() { return !!(window.ViewerOverlay && window.ViewerOverlay.on() && ovlShown()); }
   function ovlReopen() {   // once, at the first map shown: the panel shown again when it was shown before the reload
-    var again = false; try { again = !!localStorage.getItem(OVL_OPEN); } catch (e) {}
+    var again = false; try { again = !!localStorage.getItem(OVL_OPEN); } catch (e) { failed("atlas-app.html ovlReopen", e); }
     if (again && !ovlWas && !plugShown && !grid.classList.contains('m2-editing')) { ovlWas = true; infoOn = plugShown = 'ovl'; renderInfo(); }
   }
   function ovlKeep() {   // called by renderInfo: the shown state kept, the map drawn again when it changed with data ticked
     var now = ovlShown();
     if (now === ovlWas) return;
     ovlWas = now;
-    try { if (now) localStorage.setItem(OVL_OPEN, '1'); else localStorage.removeItem(OVL_OPEN); } catch (e) {}
+    try { if (now) localStorage.setItem(OVL_OPEN, '1'); else localStorage.removeItem(OVL_OPEN); } catch (e) { failed("atlas-app.html ovlKeep", e); }
     if (window.ViewerOverlay && window.ViewerOverlay.on()) setTimeout(darkSwitched, 0);
   }
   // the datasets added (overlay/panel.js keeps them in this browser), each shown on this map, this folder or every map
@@ -4874,7 +4876,7 @@ page, so its styles keep the base they were made on).
   // remembered in the reader's browser, one set per atlas page (the view as the reader left it)
   var closedKey = 'atlas-closed:' + location.pathname;
   try { closed = JSON.parse(localStorage.getItem(closedKey) || '{}') || {}; } catch (e) { closed = {}; }
-  function saveClosed() { try { localStorage.setItem(closedKey, JSON.stringify(closed)); } catch (e) {} }
+  function saveClosed() { try { localStorage.setItem(closedKey, JSON.stringify(closed)); } catch (e) { failed("atlas-app.html saveClosed", e); } }
   // development mode (include ... mode="development"): what the presentation mode never has
   var DEV = {% if include.mode == "development" %}true{% else %}false{% endif %};
   // The site's groups, in development mode only (include ... groups=site.data.groups): a list of {name, closed} in
@@ -4973,7 +4975,7 @@ page, so its styles keep the base they were made on).
     if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).catch(function () { copyOld(t); });
     copyOld(t);
   }
-  function copyOld(t) { var a = el('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) {} a.remove(); }
+  function copyOld(t) { var a = el('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) { failed("atlas-app.html copyOld", e); } a.remove(); }
   function gAbove(p) { var out = [], k = -1; while ((k = p.indexOf('/', k + 1)) >= 0) out.push(p.slice(0, k)); return out; }   // the groups holding p, the top one first
   function gJoin(up, leaf) { return up ? up + '/' + leaf : leaf; }
   function gNorm(p) { return p && (p.charAt(0) === '/' || p.charAt(p.length - 1) === '/' || p.indexOf('//') >= 0) ? p.split('/').filter(Boolean).join('/') : p || ''; }   // a path with no empty part ("/A", "A//B", "A/" read as "A", "A/B"), so every map has a heading to stand under
@@ -5025,7 +5027,7 @@ page, so its styles keep the base they were made on).
     var ms = {}; Object.keys(o.maps).forEach(function (g) { ms[g] = (o.maps[g] || []).map(f).filter(function (x, i, a) { return a.indexOf(x) === i; }); });
     return Object.assign({}, o, { maps: ms });
   }
-  function saveOrder() { try { localStorage.setItem(orderKey, JSON.stringify(orderIds(order, recKey))); } catch (e) {} }
+  function saveOrder() { try { localStorage.setItem(orderKey, JSON.stringify(orderIds(order, recKey))); } catch (e) { failed("atlas-app.html saveOrder", e); } }
   recWhen(function () { order = orderIds(order, recId); var t = JSON.stringify(orderIds(order, recKey)); if (order.maps && t !== localStorage.getItem(orderKey)) saveOrder(); });
   function orderNow() { return JSON.stringify(order); }
   function orderPut(t) { order = JSON.parse(t); saveOrder(); maps = arrange(maps); buildList(document.getElementById('m2-search').value); }   // an order taken back (the list's undo)
@@ -5042,7 +5044,7 @@ page, so its styles keep the base they were made on).
   // reordering mode; dropped once the site's list gives the map that group (a move written to the site, built)
   var regroupKey = 'atlas-moved:' + location.pathname, regrouped = {};
   try { regrouped = recIn(JSON.parse(localStorage.getItem(regroupKey) || '{}') || {}); } catch (e) { regrouped = {}; }
-  function movedSave() { try { if (Object.keys(regrouped).length) localStorage.setItem(regroupKey, JSON.stringify(recOut(regrouped))); else localStorage.removeItem(regroupKey); } catch (e) {} }
+  function movedSave() { try { if (Object.keys(regrouped).length) localStorage.setItem(regroupKey, JSON.stringify(recOut(regrouped))); else localStorage.removeItem(regroupKey); } catch (e) { failed("atlas-app.html movedSave", e); } }
   function setMoved(id, g) {
     id = keyOf(id);   // a site map's file name: its key
     if (g === null) delete regrouped[id]; else regrouped[id] = g;
@@ -5055,7 +5057,7 @@ page, so its styles keep the base they were made on).
   // the page as it was before the delete), settles nothing, as builds lag and overlap
   var sentKey = 'atlas-page-sent:' + location.pathname;
   function sentRead() { try { var o = JSON.parse(localStorage.getItem(sentKey) || '{}'); return o && typeof o === 'object' ? recIn(o) : {}; } catch (e) { return {}; } }   // read each time: another tab writes it too
-  function sentWrite(sent) { try { if (Object.keys(sent).length) localStorage.setItem(sentKey, JSON.stringify(recOut(sent))); else localStorage.removeItem(sentKey); } catch (e) {} }
+  function sentWrite(sent) { try { if (Object.keys(sent).length) localStorage.setItem(sentKey, JSON.stringify(recOut(sent))); else localStorage.removeItem(sentKey); } catch (e) { failed("atlas-app.html sentWrite", e); } }
   function pageSent(id, at) {   // '' as the write is asked for, its time once GitHub has it, null: let go (failed, or the build has it)
     var sent = sentRead(); id = keyOf(id);
     if (at === null) delete sent[id]; else sent[id] = [at, Date.now()];
@@ -5676,7 +5678,7 @@ page, so its styles keep the base they were made on).
     return r && r.path === location.pathname && typeof r.top === 'number' ? r : null;
   })();
   addEventListener('pagehide', function () {
-    try { sessionStorage.setItem('atlas-list-top', JSON.stringify({ path: location.pathname, map: recKey((chosen || current || {}).id) || null, top: document.getElementById('m2-list').scrollTop })); } catch (e) {}
+    try { sessionStorage.setItem('atlas-list-top', JSON.stringify({ path: location.pathname, map: recKey((chosen || current || {}).id) || null, top: document.getElementById('m2-list').scrollTop })); } catch (e) { failed("atlas-app.html top", e); }
   });
   ['wheel', 'pointerdown', 'touchstart', 'keydown'].forEach(function (t) {
     document.getElementById('m2-list').addEventListener(t, function () { listTop = null; }, { passive: true });
@@ -5748,7 +5750,7 @@ page, so its styles keep the base they were made on).
       if (!on) {
         if (Math.abs(ev.clientX - startX) < 5) return;
         on = true; b.classList.add('m2-tab-drag');
-        try { b.setPointerCapture(pid); } catch (er) {}
+        try { b.setPointerCapture(pid); } catch (er) { failed("atlas-app.html move", er); }
       }
       ev.preventDefault();
       var at = place(ev.clientX), prev = b.previousElementSibling, next = b.nextElementSibling;
@@ -5763,7 +5765,7 @@ page, so its styles keep the base they were made on).
       b.classList.remove('m2-tab-drag'); b.removeAttribute('data-dx'); b.style.transform = '';
       spaceLine(sw);
       var o = [].map.call(sw.querySelectorAll('button[data-space]'), function (t) { return t.getAttribute('data-space'); });
-      try { localStorage.setItem('atlas-space-order', JSON.stringify(o)); } catch (er) {}
+      try { localStorage.setItem('atlas-space-order', JSON.stringify(o)); } catch (er) { failed("atlas-app.html end", er); }
       var eat = function (c) { c.stopPropagation(); c.preventDefault(); };   // the click a drag's release makes
       window.addEventListener('click', eat, true);
       setTimeout(function () { window.removeEventListener('click', eat, true); }, 0);
@@ -5782,12 +5784,12 @@ page, so its styles keep the base they were made on).
     if (gone) { chosen = byId[to[was]]; if (location.hash.slice(1) !== addr(chosen.id)) history.replaceState(history.state, '', '#' + addr(chosen.id)); }
     return gone;
   }
-  function setSpace(s) { space = s; try { localStorage.setItem('atlas-space', s); } catch (e) {} }
+  function setSpace(s) { space = s; try { localStorage.setItem('atlas-space', s); } catch (e) { failed("atlas-app.html setSpace", e); } }
   var tabKept = null;   // the map shown when a tab was chosen that had no map to open: the list stays on that tab until another map is shown
   // the map last shown in each space, so a tab opens on it again (the first map of the space only when there is none,
   // or it is gone)
   var spaceLast = (function () { try { return JSON.parse(localStorage.getItem('atlas-space-last') || '{}') || {}; } catch (e) { return {}; } })();
-  function lastSave() { var o = {}; Object.keys(spaceLast).forEach(function (sp) { o[sp] = recKey(spaceLast[sp]); }); try { localStorage.setItem('atlas-space-last', JSON.stringify(o)); } catch (e) {} }   // each map under its ID (recKey)
+  function lastSave() { var o = {}; Object.keys(spaceLast).forEach(function (sp) { o[sp] = recKey(spaceLast[sp]); }); try { localStorage.setItem('atlas-space-last', JSON.stringify(o)); } catch (e) { failed("atlas-app.html lastSave", e); } }   // each map under its ID (recKey)
   function keepLast(sp, id) { if (!id || spaceLast[sp] === id) return; spaceLast[sp] = id; lastSave(); }
   recWhen(function () {
     var o = {}; Object.keys(spaceLast).forEach(function (sp) { o[sp] = recKey(spaceLast[sp] = recId(spaceLast[sp])); });
@@ -5844,7 +5846,7 @@ page, so its styles keep the base they were made on).
     Object.keys(o || {}).forEach(function (k) { var id = recId(k), p = k === recKey(id); if (pri[id] && !p) return; out[id] = o[k]; pri[id] = p; });   // the record under the map's stored key (its ID) first
     return out;
   }
-  function recWhen(fn) { (keyFns = keyFns || []).push(fn); if (keyTo && Object.keys(keyTo).length) try { fn(); } catch (e) {} }
+  function recWhen(fn) { (keyFns = keyFns || []).push(fn); if (keyTo && Object.keys(keyTo).length) try { fn(); } catch (e) { failed("atlas-app.html recWhen", e); } }
   function keyLearn(list) {
     var seen = {}, by = {}; (list || []).forEach(function (m) { if (m && m.id) by[m.id] = m; });
     (list || []).forEach(function (m) {
@@ -5855,7 +5857,7 @@ page, so its styles keep the base they were made on).
       if (seen[k] && !(seen[k].binned && !m.binned)) return;   // one ID on two maps: the one not in Deleted
       seen[k] = m; keyTo[k] = m.id; keyWas[m.id] = k;
     });
-    keyFns.forEach(function (fn) { try { fn(); } catch (e) {} });
+    keyFns.forEach(function (fn) { try { fn(); } catch (e) { failed("atlas-app.html keyLearn", e); } });
   }
   function ownerOf(m) { return isSite(m) ? ownerByPn[pnOf[m.id]] || null : null; }
   // a map whose public version follows it as saved (own.js isLive) is the website's: its row in Website only, GitHub
@@ -5877,8 +5879,8 @@ page, so its styles keep the base they were made on).
   // editing the edited map stays shown there. held: { site: the public version's
   // list id, own: the working map's }, kept for this tab (a reload in Website opens the map as edited).
   var held = null;
-  try { held = JSON.parse(sessionStorage.getItem('atlas-site-held') || 'null'); } catch (e) {}
-  function setHeld(h) { held = h; try { if (h) sessionStorage.setItem('atlas-site-held', JSON.stringify({ site: recKey(h.site), own: recKey(h.own) })); else sessionStorage.removeItem('atlas-site-held'); } catch (e) {} }   // under their IDs (recKey)
+  try { held = JSON.parse(sessionStorage.getItem('atlas-site-held') || 'null'); } catch (e) { failed("atlas-app.html top", e); }
+  function setHeld(h) { held = h; try { if (h) sessionStorage.setItem('atlas-site-held', JSON.stringify({ site: recKey(h.site), own: recKey(h.own) })); else sessionStorage.removeItem('atlas-site-held'); } catch (e) { failed("atlas-app.html setHeld", e); } }   // under their IDs (recKey)
   recWhen(function () { if (held && held.site && held.own) { var h = { site: recId(held.site), own: recId(held.own) }; if (h.site !== held.site || h.own !== held.own) setHeld(h); } });
   function isHeld(m) { return !!(held && m && m.id === held.own); }
   // edited on the website directly (book/website-editing.md): the first save of a map edited as a website row makes its
@@ -6451,7 +6453,7 @@ page, so its styles keep the base they were made on).
     if (!MAP_IDS && !nm && !fmiss) return;
     if (fmiss !== null) { p.textContent = fmiss ? 'No folder named ' + fmiss + '.' : 'No folder named.'; p.hidden = false; return; }
     if (gn) { p.textContent = 'Map ' + gn.id + ' was deleted' + (gn.date ? ' on ' + dayWords(gn.date) : '') + '.'; p.hidden = false; return; }   // a map deleted forever: said as gone, signed in or out, never as an ID mistyped
-    if (nm) { var nmd = nm; try { nmd = decodeURIComponent(nm); } catch (er) {} p.textContent = 'No map named ' + nmd + '.'; p.hidden = false; return; }
+    if (nm) { var nmd = nm; try { nmd = decodeURIComponent(nm); } catch (er) { failed("atlas-app.html idLine", er); } p.textContent = 'No map named ' + nmd + '.'; p.hidden = false; return; }
     if (a && !a.found) { p.textContent = a.ver ? 'No version ' + a.ver + ' of ID ' + a.id + ': an ID has no versions.' : (editor && editor.hasToken() ? 'No map with ID ' : 'No public map with ID ') + a.id + '.'; p.hidden = false; return; }
     if (!m.mapId) return;
     p.appendChild(document.createTextNode('ID ')); p.appendChild(el('b', null, m.mapId));   // copied by selecting it
@@ -6802,7 +6804,7 @@ page, so its styles keep the base they were made on).
         if (was) chosen = byId[was.id] || m || chosen;
         buildList(document.getElementById('m2-search').value);
         prefetch();
-      }).catch(function () {});
+      }).catch(function (e) { failed("atlas-app.html check", e); });
   }
   check();
   setInterval(check, 30000);
@@ -6821,7 +6823,7 @@ page, so its styles keep the base they were made on).
   // browser (kept by themselves, so Stop keeping leaves them); both per page, kept in this browser
   var OFF_KEEP = 'atlas-offline-keep:' + location.pathname, OFF_OPENED = 'atlas-offline-opened:' + location.pathname;
   function offRead(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
-  function offWrite(k, v) { try { localStorage.setItem(k, JSON.stringify(k === OFF_OPENED ? recOut(v) : v.maps ? Object.assign({}, v, { maps: recOut(v.maps) }) : v)); } catch (e) {} }   // the maps under their IDs (recKey)
+  function offWrite(k, v) { try { localStorage.setItem(k, JSON.stringify(k === OFF_OPENED ? recOut(v) : v.maps ? Object.assign({}, v, { maps: recOut(v.maps) }) : v)); } catch (e) { failed("atlas-app.html offWrite", e); } }   // the maps under their IDs (recKey)
   var offChoice = offRead(OFF_KEEP, {}), offOpened = recIn(offRead(OFF_OPENED, {}));
   offChoice.maps = recIn(offChoice.maps || {}); offChoice.groups = offChoice.groups || {};
   recWhen(function () {
@@ -6843,7 +6845,7 @@ page, so its styles keep the base they were made on).
     if (!w) return;
     var at = '{{ include.sw | default: "" }}' || EDITOR.replace(/editor\/$/, '') + 'sw.js';
     var scope0 = new URL(EDITOR.replace(/editor\/$/, ''), location.href).href;
-    if (at === 'off') return void w.getRegistration(scope0).then(function (g) { if (g && g.scope === scope0) g.unregister(); }, function () {});   // a copy that keeps nothing for offline (sw="off" on the include): its own worker let go, never an enclosing one
+    if (at === 'off') return void w.getRegistration(scope0).then(function (g) { if (g && g.scope === scope0) g.unregister(); }, function (e) { failed("atlas-app.html offStart", e); });   // a copy that keeps nothing for offline (sw="off" on the include): its own worker let go, never an enclosing one
     try { if (navigator.webdriver && !localStorage.getItem('atlas-sw-test')) return; } catch (e) { return; }   // a browser driven by a test: none, so its routes see every request (tests/offline-page.js asks for it)
     w.addEventListener('message', function (e) {
       if (e.data && e.data.net && (e.data.net === 'down') !== offDown) {   // the connection as the worker meets it
@@ -6855,13 +6857,13 @@ page, so its styles keep the base they were made on).
       offCheck(); offSoon();
     });
     w.addEventListener('controllerchange', offAsk);
-    w.register(at, { updateViaCache: 'none' }).then(offAsk, function () {});
+    w.register(at, { updateViaCache: 'none' }).then(offAsk, function (e) { failed("atlas-app.html offStart", e); });
     window.addEventListener('online', function () { offCheck(); offSoon(); if (offDown) offProbe(true); });
     window.addEventListener('offline', offCheck);
   }
   function offFirst() {   // what loaded before the worker took over (the first visit): the page, the list, the editor, kept now
     if (offline()) return;
-    [location.pathname, '{{ include.index | relative_url }}'].forEach(function (u) { offAsked[u] = 1; netFetch(u, { cache: 'no-cache' }).catch(function () {}); });
+    [location.pathname, '{{ include.index | relative_url }}'].forEach(function (u) { offAsked[u] = 1; netFetch(u, { cache: 'no-cache' }).catch(function (e) { failed("atlas-app.html offFirst", e); }); });
     if (editor) offCode();   // loaded before the worker: its code kept now (while it loads, its onload does it)
   }
   function offPage() {   // the page's stylesheets, scripts and the fonts they name, fetched before the worker took over (the first
@@ -6882,7 +6884,7 @@ page, so its styles keep the base they were made on).
     if (!offName || !window.caches) return Promise.resolve();
     return offOpen().then(function (c) { return c ? c.keys() : []; }).then(function (ks) {
       var k = {}; ks.forEach(function (r) { k[pathOf(r.url)] = 1; }); offHave = k;
-    }).catch(function () {});
+    }).catch(function (e) { failed("atlas-app.html offRefresh", e); });
   }
   function offCheck() {   // offline: the paths this browser keeps (the worker's own copies), the list drawn again
     var was = !!offKept;
@@ -6901,7 +6903,7 @@ page, so its styles keep the base they were made on).
       offKept = k;
       buildList(document.getElementById('m2-search').value, true);
       if (current && !current.mine && !current.priv && img.style.visibility === 'hidden' && !k[pathOf(asSource(current).image)]) offNote(true);   // only where nothing is shown
-    }).catch(function () {});
+    }).catch(function (e) { failed("atlas-app.html offCheck", e); });
   }
   function offSoon() { clearTimeout(offTimer); offTimer = setTimeout(offAhead, 3000); }
   // the worker's down holds until one of the site's fetches comes through it, and offAhead makes none while it holds:
@@ -6912,7 +6914,7 @@ page, so its styles keep the base they were made on).
     probeTimer = setTimeout(function () {
       probeTimer = null;
       if (!offDown) return;
-      fetch('{{ include.index | relative_url }}', { cache: 'no-cache' }).catch(function () {}).then(function () { if (offDown) offProbe(); });
+      fetch('{{ include.index | relative_url }}', { cache: 'no-cache' }).catch(function (e) { failed("atlas-app.html offProbe", e); }).then(function () { if (offDown) offProbe(); });
     }, now ? 0 : 15000);
   }
   function offFiles(m) {
@@ -6990,7 +6992,7 @@ page, so its styles keep the base they were made on).
     if (!window.caches || !offName) return;
     offOpen().then(function (c) {
       return c && c.keys().then(function (ks) { return Promise.all(ks.filter(function (r) { return paths[pathOf(r.url)]; }).map(function (r) { return c.delete(r); })); });
-    }).then(offCheck, function () {});   // offline the list greys the maps let go at once
+    }).then(offCheck, function (e) { failed("atlas-app.html offStop", e); });   // offline the list greys the maps let go at once
   }
   function offPump() {   // one file at a time, only while the page's own loading is idle
     if (!offQueue.length) return void offRefresh();
@@ -6998,7 +7000,7 @@ page, so its styles keep the base they were made on).
     var u = offQueue.shift();
     fetch(u, { priority: 'low' }).then(function (r) { return r.ok && r.blob(); }).catch(function () { delete offAsked[u]; }).then(function () {
       var p = pathOf(u);
-      if (offGone[p] && window.caches && offName) offOpen().then(function (c) { return c && c.delete(new URL(p, location.href).href); }).catch(function () {});   // let go while it was fetched
+      if (offGone[p] && window.caches && offName) offOpen().then(function (c) { return c && c.delete(new URL(p, location.href).href); }).catch(function (e) { failed("atlas-app.html offPump", e); });   // let go while it was fetched
       setTimeout(offPump, 50);
     });
   }
@@ -7567,7 +7569,7 @@ page, so its styles keep the base they were made on).
     var draftsWere = '';
     function draftIds() {
       var ids = Object.keys(drafts);
-      try { if (ids.length) localStorage.setItem(DRAFT_KEY, JSON.stringify(ids)); else localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+      try { if (ids.length) localStorage.setItem(DRAFT_KEY, JSON.stringify(ids)); else localStorage.removeItem(DRAFT_KEY); } catch (e) { failed("atlas-app.html draftIds", e); }
       var now = ids.sort().join(' ');
       if (now !== draftsWere) { draftsWere = now; setTimeout(function () { if (spacesFlow()) buildList(document.getElementById('m2-search').value, true); keepBar(); }, 0); }   // a map edited or let go: its tag (Default page) and the bar follow
     }
@@ -7599,7 +7601,7 @@ page, so its styles keep the base they were made on).
         draftIds();   // ids whose records are gone let go
         draftsShown();
         draftsKeyed();
-      }).catch(function () {}).then(function () { draftsDone = true; });
+      }).catch(function (e) { failed("atlas-app.html top", e); }).then(function () { draftsDone = true; });
     })();
     // each draft kept under its map's ID (recKey): draftAt, the key it has in the database; one read under a list id is
     // written under the ID and the old key deleted in the same transaction, so a draft is never under neither; where both
@@ -7619,7 +7621,7 @@ page, so its styles keep the base they were made on).
       var old = draftOld.splice(0);
       if (!mv.length && !old.length) return;
       draftDo('readwrite', function (st) { var q; mv.forEach(function (x) { q = st.put(drafts[x[0]], x[2]); st.delete(x[1]); }); old.forEach(function (k) { q = st.delete(k); }); return q; })
-        .then(function () { mv.forEach(function (x) { if (drafts[x[0]]) draftAt[x[0]] = x[2]; }); draftIds(); }, function () {});
+        .then(function () { mv.forEach(function (x) { if (drafts[x[0]]) draftAt[x[0]] = x[2]; }); draftIds(); }, function (e) { failed("atlas-app.html draftsKeyed", e); });
     }
     recWhen(function () { if (draftsDone) draftsKeyed(); });
     function draftSet(id, rec) {   // a draft written under its map's ID (rec), or let go (null): its other keys go in the same transaction
@@ -7655,7 +7657,7 @@ page, so its styles keep the base they were made on).
       var a = actRead(), t = Date.now(), was = (a.ms || 0) >= ACT_DUE, gap = t - (a.last || 0);
       if (a.last && gap > 0 && gap < ACT_GAP) a.ms = (a.ms || 0) + gap;
       a.last = t;
-      try { localStorage.setItem(ACT_KEY, JSON.stringify(a)); } catch (e) {}
+      try { localStorage.setItem(ACT_KEY, JSON.stringify(a)); } catch (e) { failed("atlas-app.html keepTick", e); }
       if (!was && (a.ms || 0) >= ACT_DUE) keepBar();
     }
     function keepShut() { try { return JSON.parse(sessionStorage.getItem('atlas-keep-x') || '[]'); } catch (e) { return []; } }
@@ -7765,11 +7767,11 @@ page, so its styles keep the base they were made on).
       var b = e.target.closest('button'), m = keepMap();
       if (!b || !m) return;
       var k = b.getAttribute('data-k');
-      if (k === 'x') { var x = keepShut(); x.push(recKey(m.id)); try { sessionStorage.setItem('atlas-keep-x', JSON.stringify(x)); } catch (er) {} return keepBar(); }
+      if (k === 'x') { var x = keepShut(); x.push(recKey(m.id)); try { sessionStorage.setItem('atlas-keep-x', JSON.stringify(x)); } catch (er) { failed("atlas-app.html top", er); } return keepBar(); }
       if (k === 'dl') { if (keepDl) keepDl(m); return; }
       if (k === 'off') { setRemind('bar', false); return; }
       var run = function () {
-        if (k === 'folder') editor.chooseFolder().then(keepBar, function () {});
+        if (k === 'folder') editor.chooseFolder().then(keepBar, function (e) { failed("atlas-app.html run", e); });
         else if (k === 'back' && own.backToSite) own.backToSite([m]);
       };
       if (editor) run(); else { editorWait.push(run); editorLoad(); }
@@ -7937,7 +7939,7 @@ page, so its styles keep the base they were made on).
   }
   // the site's owner on a site that draws only the published maps: the editor loads with the page, as it reads their
   // private maps into the list (own.js privRead), also with editing off in Settings
-  (function () { var t = null; try { t = localStorage.getItem('atlas-edit-token'); } catch (e) {} if (!PUBLISH_ALL && t && !CLOSED) editorLoad(); })();
+  (function () { var t = null; try { t = localStorage.getItem('atlas-edit-token'); } catch (e) { failed("atlas-app.html top", e); } if (!PUBLISH_ALL && t && !CLOSED) editorLoad(); })();
   var ed = { paint: function () { if (editor) editor.paint(); }, away: function () { if (editor) editor.away(); },
              leaving: function (m) { if (editor) editor.leaving(m); }, left: function (m) { if (editor) editor.left(m); },
              pictured: function (failed) { if (editor && editor.pictured) editor.pictured(failed); },

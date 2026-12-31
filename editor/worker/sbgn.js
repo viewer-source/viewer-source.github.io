@@ -5,6 +5,8 @@
 // calls ({ id, fn, args }) answered with { id, out } or { id, err }; a call that fails here is made again on the page.
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 
+// a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
+function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
 self.DOMParser = DOMParser;
 self.XMLSerializer = XMLSerializer;
 var se = null;
@@ -14,7 +16,7 @@ self.onmessage = function (e) {
   var m = e.data;
   if (m.load) {
     try { importScripts(m.load); se = self.sbgn_edit || null; } catch (x) { se = null; }
-    if (m.read) try { importScripts(m.read); } catch (x) {}   // the editor's reader, for iconsBack (else iconsBack leaves the GraphML as it is)
+    if (m.read) try { importScripts(m.read); } catch (x) { failed("sbgn.js top", x); }   // the editor's reader, for iconsBack (else iconsBack leaves the GraphML as it is)
     self.postMessage({ id: 0, ok: !!se });
     return;
   }

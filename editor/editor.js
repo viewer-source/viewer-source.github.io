@@ -4260,6 +4260,10 @@
   var import_holding = __toESM(require_holding());
 
   // editor/src/engines.js
+  function failed(where2, e) {
+    var l = self.__failures || (self.__failures = []);
+    if (l.length < 500) l.push({ where: where2, at: Date.now(), what: String(e && e.message ? (e.name || "Error") + ": " + e.message : e).slice(0, 300) });
+  }
   var sbp;
   var sbJs;
   function __run1() {
@@ -4283,7 +4287,8 @@
       return sbp;
     }
     var p = sbp = sbScript("sbgn_edit").then(function() {
-      return sbScript("sbml_edit").catch(function() {
+      return sbScript("sbml_edit").catch(function(e) {
+        failed("engines.js sbpy", e);
       });
     }).then(yr).then(function() {
       sbJs = window.sbgn_edit;
@@ -4302,6 +4307,10 @@
   }
 
   // editor/src/drawing.js
+  function failed2(where2, e) {
+    var l = self.__failures || (self.__failures = []);
+    if (l.length < 500) l.push({ where: where2, at: Date.now(), what: String(e && e.message ? (e.name || "Error") + ": " + e.message : e).slice(0, 300) });
+  }
   var yrp;
   function __run12() {
     yrp = null;
@@ -4576,6 +4585,7 @@
       try {
         if (on && !mv && !shared.keyed && window.yrender && window.yrender.live && t === shared.text) ySession(t);
       } catch (x) {
+        failed2("drawing.js go", x);
       }
     };
     if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2e3 });
@@ -4801,6 +4811,10 @@
 
   // editor/src/sbgn.js
   var import_refusals = __toESM(require_refusals());
+  function failed3(where2, e) {
+    var l = self.__failures || (self.__failures = []);
+    if (l.length < 500) l.push({ where: where2, at: Date.now(), what: String(e && e.message ? (e.name || "Error") + ": " + e.message : e).slice(0, 300) });
+  }
   var EMPTY_BASE;
   var baseURL;
   function __run13() {
@@ -4940,6 +4954,7 @@
         try {
           if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t1);
         } catch (e) {
+          failed3("sbgn.js here", e);
         }
         return mo;
       };
@@ -5043,6 +5058,7 @@
     if (w) try {
       w.terminate();
     } catch (e) {
+      failed3("sbgn.js offDown", e);
     }
     Object.keys(c).forEach(function(k) {
       c[k][1]("worker failed");
@@ -5335,6 +5351,7 @@
         st = sbJs.sitesState(s);
         ch = sbJs.choices(s);
       } catch (e) {
+        failed3("sbgn.js sitesOn", e);
       }
       sitesMemo = [s, st, ch];
     }
@@ -5580,7 +5597,8 @@
         // read ahead only after 2 s still (core.js aheadSoon): an SBML map (its reading made on the page), or no worker
         open: function(t, g0) {
           var p = opening(t, g0, true);
-          p.catch(function() {
+          p.catch(function(e) {
+            failed3("sbgn.js open", e);
           });
           openMemo = { t, g0, p };
         },
@@ -5713,6 +5731,10 @@
   }
 
   // editor/src/sbcreate.js
+  function failed4(where2, e) {
+    var l = self.__failures || (self.__failures = []);
+    if (l.length < 500) l.push({ where: where2, at: Date.now(), what: String(e && e.message ? (e.name || "Error") + ": " + e.message : e).slice(0, 300) });
+  }
   var TAGS;
   var sbRxSeen;
   var sbCountMemo;
@@ -6420,6 +6442,7 @@
           return x.key;
         }).filter(Boolean);
       } catch (e) {
+        failed4("sbcreate.js at", e);
       }
       return P[id] = out[out.push({ id, nodes: [id], keys, ins: [], outs: [], cats: [], enz: [] }) - 1];
     };
@@ -6714,6 +6737,7 @@
       var D = defOf(c);
       if (D && D.w && D.h) return [D.w, D.h];
     } catch (e) {
+      failed4("sbcreate.js svBase", e);
     }
     return [b[2], b[3]];
   }
@@ -7236,6 +7260,7 @@
       try {
         c = sbJs.choices(s);
       } catch (e) {
+        failed4("sbcreate.js sbLimits", e);
       }
       limMemo = [s, { strict: c.strict == null ? null : c.strict, pdOnly: c.pdOnly == null ? null : c.pdOnly, cdc: c.cdc == null ? null : c.cdc }];
     }
@@ -7376,6 +7401,10 @@
   }
 
   // editor/src/celldesigner.js
+  function failed5(where2, e) {
+    var l = self.__failures || (self.__failures = []);
+    if (l.length < 500) l.push({ where: where2, at: Date.now(), what: String(e && e.message ? (e.name || "Error") + ": " + e.message : e).slice(0, 300) });
+  }
   var cdp;
   var cdJs;
   var cdMk;
@@ -7441,7 +7470,8 @@
     cdp = (window.cdrender ? Promise.resolve() : script("cdrender")).then(function() {
       return window.cd_edit ? null : script("cd_edit");
     }).then(function() {
-      return window.cd_make ? null : script("cd_make").catch(function() {
+      return window.cd_make ? null : script("cd_make").catch(function(e) {
+        failed5("celldesigner.js cdpy", e);
       });
     }).then(function() {
       cdJs = window.cd_edit;
@@ -7864,7 +7894,8 @@
         }, 1e3);
       };
       i.src = url;
-    }).catch(function() {
+    }).catch(function(e) {
+      failed5("celldesigner.js plainCanvas", e);
     });
   }
   function cdMap(m) {
@@ -8482,6 +8513,10 @@
   }
 
   // editor/src/cdcreate.js
+  function failed6(where2, e) {
+    var l = self.__failures || (self.__failures = []);
+    if (l.length < 500) l.push({ where: where2, at: Date.now(), what: String(e && e.message ? (e.name || "Error") + ": " + e.message : e).slice(0, 300) });
+  }
   var CD_SP;
   function __run16() {
     CD_SP = [
@@ -8688,6 +8723,7 @@
           try {
             localStorage.setItem(PAL_KEY, JSON.stringify(all));
           } catch (er) {
+            failed6("cdcreate.js __run6", er);
           }
         }
       });
@@ -8706,6 +8742,7 @@
       try {
         st = cdMk.sitesState(s);
       } catch (e) {
+        failed6("cdcreate.js cdSitesSt", e);
       }
       cdSitesMemo = [s, st];
     }
@@ -11185,6 +11222,7 @@
           return r.key;
         }).filter(Boolean);
       } catch (e) {
+        failed6("cdcreate.js cdAnnProcs", e);
       }
       out.push({ id: m[1], nodes: [m[1] + "|proc"], keys, ins: R.br.concat(R.rl), outs: R.bp.concat(R.pl), cats, enz });
     }
@@ -11767,6 +11805,7 @@
     try {
       el.setPointerCapture(e.pointerId);
     } catch (er) {
+      failed6("cdcreate.js cdBgDown", er);
     }
     var move2 = function(ev) {
       var Q = at(ev), dx = Q[0] - P[0], dy = Q[1] - P[1], nb = b0.slice();
@@ -12366,6 +12405,7 @@
     try {
       el.setPointerCapture(e.pointerId);
     } catch (er) {
+      failed6("cdcreate.js cdFtDown", er);
     }
     var move2 = function(ev) {
       var Q = at(ev), dx = Q[0] - P[0], dy = Q[1] - P[1], nb = b0.slice();
@@ -12419,6 +12459,7 @@
     try {
       el.setPointerCapture(e.pointerId);
     } catch (er) {
+      failed6("cdcreate.js cdGrpDrag", er);
     }
     cdGrpDragD = d;
     var move2 = function(ev) {
@@ -12691,6 +12732,7 @@
     try {
       el.setPointerCapture(e.pointerId);
     } catch (er) {
+      failed6("cdcreate.js cdSlideDown", er);
     }
     var move2 = function(ev) {
       var Q = at(ev), s = (Q[0] - A[0]) * u[0] + (Q[1] - A[1]) * u[1];
@@ -12997,6 +13039,10 @@
 
   // editor/src/graphml.js
   var import_refusals2 = __toESM(require_refusals());
+  function failed7(where2, e) {
+    var l = self.__failures || (self.__failures = []);
+    if (l.length < 500) l.push({ where: where2, at: Date.now(), what: String(e && e.message ? (e.name || "Error") + ": " + e.message : e).slice(0, 300) });
+  }
   function noLayout(t) {
     return import_refusals2.default.noLayout(t);
   }
@@ -13034,6 +13080,7 @@
       try {
         st = sbJs.graphmlSitesState(t);
       } catch (e) {
+        failed7("graphml.js sitesSt", e);
       }
       sitesMemo2 = [sig, st];
     }
@@ -13150,6 +13197,7 @@
           try {
             if (sbJs && sbJs.graphmlCirclesCheck) t1 = sbJs.graphmlCirclesCheck(t1);
           } catch (e) {
+            failed7("graphml.js fix", e);
           }
           t1 = turnBack2(t1);
           return mo && mo.said.length ? { g: t1, t: t1, t0: t, said: sbJs.membersSaid(mo.said), redraw: true } : t1 !== t ? { g: t1, t: t1, t0: t } : { g: t, t };
@@ -13164,7 +13212,8 @@
         var no2 = noLayout(t);
         if (no2) return Promise.reject(new Error(no2));
         return yr().then(function() {
-          return sbpy().catch(function() {
+          return sbpy().catch(function(e) {
+            failed7("graphml.js drawOwn", e);
           });
         }).then(function() {
           return window.yrender.stamp(window.yrender.render(turnBack2(t), { classes: true, groups: true, sbgn: false }).svg);
@@ -13204,6 +13253,10 @@
   }
 
   // editor/src/outbox.js
+  function failed8(where2, e) {
+    var l = self.__failures || (self.__failures = []);
+    if (l.length < 500) l.push({ where: where2, at: Date.now(), what: String(e && e.message ? (e.name || "Error") + ": " + e.message : e).slice(0, 300) });
+  }
   var dbP;
   var opsP;
   var box;
@@ -13219,9 +13272,11 @@
     try {
       if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(function(y) {
         if (!y) return navigator.storage.persist();
-      }).catch(function() {
+      }).catch(function(e) {
+        failed8("outbox.js keepAsked", e);
       });
     } catch (e) {
+      failed8("outbox.js keepAsked", e);
     }
   }
   function db() {
@@ -13306,7 +13361,8 @@
       if (again) Object.keys(box).forEach(function(k) {
         if (!seen2[k] && box[k].kept) delete box[k];
       });
-    }, function() {
+    }, function(e) {
+      failed8("outbox.js outboxLoad", e);
     }).then(function() {
       return box;
     });
@@ -13390,11 +13446,16 @@
   function opsDone(seq) {
     return tx("readwrite", function(st) {
       return st.delete(seq);
-    }, "ops").catch(function() {
+    }, "ops").catch(function(e) {
+      failed8("outbox.js opsDone", e);
     });
   }
 
   // editor/src/minerva.js
+  function failed9(where2, e) {
+    var l = self.__failures || (self.__failures = []);
+    if (l.length < 500) l.push({ where: where2, at: Date.now(), what: String(e && e.message ? (e.name || "Error") + ": " + e.message : e).slice(0, 300) });
+  }
   function u16(b, i) {
     return b[i] | b[i + 1] << 8;
   }
@@ -13632,6 +13693,7 @@
     try {
       walk2(JSON.parse(text));
     } catch (e) {
+      failed9("minerva.js configGlyphs", e);
     }
     return out;
   }
@@ -14288,6 +14350,10 @@
 
   // editor/src/own.js
   var import_places = __toESM(require_places());
+  function failed10(where2, e) {
+    var l = self.__failures || (self.__failures = []);
+    if (l.length < 500) l.push({ where: where2, at: Date.now(), what: String(e && e.message ? (e.name || "Error") + ": " + e.message : e).slice(0, 300) });
+  }
   function draftPut(id, rec) {
     keepAsked();
     rec.id = id;
@@ -14304,7 +14370,8 @@
     V.draftIds();
     return (V.draftSet ? V.draftSet(id, null) : V.draftDo("readwrite", function(st) {
       return st.delete(id);
-    })).catch(function() {
+    })).catch(function(e) {
+      failed10("own.js draftDrop", e);
     });
   }
   var dirP;
@@ -14315,6 +14382,7 @@
     try {
       if (V.mapIds && V.loadMoved) V.loadMoved();
     } catch (e) {
+      failed10("own.js __run1", e);
     }
   }
   function folder() {
@@ -14325,7 +14393,8 @@
       }, "folder");
       dirP.then(function(d) {
         dirNow = d || null;
-      }, function() {
+      }, function(e) {
+        failed10("own.js folder", e);
       });
     }
     dirP.catch(function() {
@@ -14347,6 +14416,7 @@
       try {
         localStorage.setItem(V.folderKey, dir.name);
       } catch (e) {
+        failed10("own.js folderSet", e);
       }
     });
   }
@@ -14372,13 +14442,15 @@
     try {
       localStorage.removeItem(V.folderKey);
     } catch (e) {
+      failed10("own.js folderForget", e);
     }
     dirP = null;
     dirNow = null;
     return V.draftDo("readwrite", function(st) {
       st.delete("files");
       return st.delete("dir");
-    }, "folder").catch(function() {
+    }, "folder").catch(function(e) {
+      failed10("own.js folderForget", e);
     });
   }
   var MINE_KEY;
@@ -14429,6 +14501,7 @@
       if (Object.keys(mine).length) localStorage.setItem(MINE_KEY, "1");
       else localStorage.removeItem(MINE_KEY);
     } catch (e) {
+      failed10("own.js mineFlag", e);
     }
   }
   var mineIn;
@@ -14438,6 +14511,7 @@
       try {
         has = localStorage.getItem(MINE_KEY);
       } catch (e) {
+        failed10("own.js __run3", e);
       }
       if (!has || !window.indexedDB) return Promise.resolve();
       return V.draftDo("readonly", function(st) {
@@ -14451,24 +14525,28 @@
           legacy = localStorage.getItem("atlas-mine-group");
           localStorage.removeItem("atlas-mine-group");
         } catch (e) {
+          failed10("own.js __run3", e);
         }
         if (legacy && mineGroups().indexOf(legacy) < 0) mineGroupsSet(mineGroups().concat([legacy]));
         Object.keys(mine).forEach(function(k) {
           var r = mine[k], had = r.mapId;
           if (r.group === void 0) {
             r.group = legacy || "";
-            minePut(r).catch(function() {
+            minePut(r).catch(function(e) {
+              failed10("own.js __run3", e);
             });
             return;
           }
           mineId(r);
           if (r.mapId !== had) V.draftDo("readwrite", function(st) {
             return st.put(r, r.id);
-          }, "mine").catch(function() {
+          }, "mine").catch(function(e) {
+            failed10("own.js __run3", e);
           });
         });
         return movedMine();
-      }).catch(function() {
+      }).catch(function(e) {
+        failed10("own.js __run3", e);
       });
     }();
   }
@@ -14523,7 +14601,8 @@
         }
         if (ch) V.draftDo("readwrite", function(st) {
           return st.put(r, r.id);
-        }, "mine").catch(function() {
+        }, "mine").catch(function(e) {
+          failed10("own.js movedMine", e);
         });
       });
     });
@@ -14569,6 +14648,7 @@
       if (a.length) localStorage.setItem(GROUPS_KEY, JSON.stringify(a));
       else localStorage.removeItem(GROUPS_KEY);
     } catch (e) {
+      failed10("own.js mineGroupsSet", e);
     }
   }
   var groupsHere;
@@ -14750,7 +14830,8 @@
       if (n === null) return;
       log2.recs[id] = r.group;
       r.group = n;
-      minePut(r).catch(function() {
+      minePut(r).catch(function(e) {
+        failed10("own.js remap", e);
       });
     });
     var plFile = placesOn() && !plWeb(), plWebFile = plWeb() && webOn();
@@ -14796,7 +14877,8 @@
       var r = mine[id];
       if (r) {
         r.group = log2.recs[id];
-        minePut(r).catch(function() {
+        minePut(r).catch(function(e) {
+          failed10("own.js unmap", e);
         });
       }
     });
@@ -15147,7 +15229,8 @@
       var r = mine[k];
       if (r.group !== name2) return false;
       r.group = "";
-      minePut(r).catch(function() {
+      minePut(r).catch(function(e) {
+        failed10("own.js removeGroup", e);
       });
       return true;
     });
@@ -15370,7 +15453,8 @@
     var disk = null;
     if (r) {
       r.group = g;
-      minePut(r).catch(function() {
+      minePut(r).catch(function(e) {
+        failed10("own.js moveTo", e);
       });
       disk = diskSync([id]);
       if (r.pub && r.site && g !== (m ? m.group || "" : "") && !plGh(r.site)) {
@@ -15855,7 +15939,8 @@
       var r = mine[m.id];
       if (!r) return;
       r.title = v;
-      minePut(r).catch(function() {
+      minePut(r).catch(function(e) {
+        failed10("own.js nameTo", e);
       });
       if (r.site && !(r.pub && local2)) {
         var sid = r.site, was0 = renamed[sid] ? renamed[sid].was : r.siteTitle || shown2;
@@ -16076,7 +16161,8 @@
       if (now !== r.text) {
         r.text = now;
         mine[r.id] = r;
-        minePut(r).catch(function() {
+        minePut(r).catch(function(e) {
+          failed10("own.js keepBeside", e);
         });
         if (!(repo() && token())) toFolder(r.id, r.file, now);
       }
@@ -16118,7 +16204,8 @@
       });
     };
     var p = (toolLast || Promise.resolve()).then(go, go);
-    toolLast = p.catch(function() {
+    toolLast = p.catch(function(e) {
+      failed10("own.js fromTool", e);
     });
     return p;
   }
@@ -16175,6 +16262,7 @@
     try {
       localStorage.removeItem("atlas-examples");
     } catch (e) {
+      failed10("own.js __run10", e);
     }
   }
   function letGo(url) {
@@ -16306,6 +16394,7 @@
       if (ids.length) localStorage.setItem(HIDDEN_KEY, JSON.stringify(ids.map(RK.key)));
       else localStorage.removeItem(HIDDEN_KEY);
     } catch (e) {
+      failed10("own.js hiddenSet", e);
     }
   }
   function siteHidden() {
@@ -16342,7 +16431,8 @@
       mineFlag();
       V.draftDo("readwrite", function(st) {
         return st.delete(k);
-      }, "mine").catch(function() {
+      }, "mine").catch(function(e) {
+        failed10("own.js withMine", e);
       });
       var shownK = function() {
         var h = location.hash.slice(1);
@@ -16485,7 +16575,8 @@
     });
     namedSave();
     Object.keys(was.drafts).forEach(function(id) {
-      if (!(V.drafts[id] && (V.drafts[id].at || 0) > was.at)) draftPut(id, Object.assign({}, was.drafts[id])).catch(function() {
+      if (!(V.drafts[id] && (V.drafts[id].at || 0) > was.at)) draftPut(id, Object.assign({}, was.drafts[id])).catch(function(e) {
+        failed10("own.js examplesPut", e);
       });
     });
     var m = V.current && V.byId[V.current.id];
@@ -16544,7 +16635,8 @@
     all.forEach(function(id) {
       if (gh2 && deleted[id]) pend[id] = ["", Date.now()];
       else delete pend[id];
-      unkeep(id).catch(function() {
+      unkeep(id).catch(function(e) {
+        failed10("own.js examplesHere", e);
       });
       delete hiddenGone[id];
       delete renamed[id];
@@ -16714,7 +16806,8 @@
       var r = { id: newId(), title, file, text, svg: d.svg, width: d.width, height: d.height, at: Date.now(), src: textHash(text), hidden: false, group: group || "" };
       var up2 = repo() && token() ? toSite(title, ext2, text, r.group, siteOrder(r.group)).then(function(s) {
         onSite(r, s, title);
-      }, function() {
+      }, function(e) {
+        failed10("own.js newMap", e);
       }) : null;
       return Promise.resolve(up2).then(function() {
         return minePut(r);
@@ -16754,6 +16847,7 @@
         renamed[id] = Object.assign({ local: true }, nk[id]);
       });
     } catch (e) {
+      failed10("own.js __run14", e);
     }
     RK.when(function() {
       recInPlace(renamed);
@@ -16780,6 +16874,7 @@
       if (Object.keys(o).length) localStorage.setItem(NAMED_KEY, JSON.stringify(o));
       else localStorage.removeItem(NAMED_KEY);
     } catch (e) {
+      failed10("own.js namedSave", e);
     }
   }
   function isPub(m) {
@@ -17085,19 +17180,22 @@
             acts = b.back;
             return b.sent;
           }
-        }).catch(said("Not undone")).catch(function() {
+        }).catch(said("Not undone")).catch(function(e2) {
+          failed10("own.js undo", e2);
         });
       },
       redo: function() {
         var b = tabRun(acts, fwd, say2(web));
         if (!b) return Promise.resolve();
         r = b;
-        return b.sent.catch(said("Not redone")).catch(function() {
+        return b.sent.catch(said("Not redone")).catch(function(e2) {
+          failed10("own.js redo", e2);
         });
       }
     };
     listDid(e.undo, e.redo, e);
-    return sent.catch(function() {
+    return sent.catch(function(e2) {
+      failed10("own.js tabGo", e2);
     });
   }
   function tabRun(acts, pages, message) {
@@ -17360,7 +17458,8 @@
         mineFlag();
         V.draftDo("readwrite", function(st) {
           return st.delete(p.rec);
-        }, "mine").catch(function() {
+        }, "mine").catch(function(e) {
+          failed10("own.js unpublish", e);
         });
       }
       if (addrs.indexOf(location.hash.slice(1)) >= 0) leaveIf([{ id: p.rec || p.sid, site: p.sid }]);
@@ -17393,7 +17492,8 @@
       }
     };
     listDid(e.undo, e.redo, e);
-    return fwd.catch(function() {
+    return fwd.catch(function(e2) {
+      failed10("own.js unpublishU", e2);
     });
   }
   function canDelete(m, gh2) {
@@ -18032,7 +18132,8 @@
   var picQ;
   function inTurn(fn) {
     var p = picQ.then(fn);
-    picQ = p.catch(function() {
+    picQ = p.catch(function(e) {
+      failed10("own.js inTurn", e);
     });
     return p;
   }
@@ -18503,6 +18604,7 @@
     try {
       localStorage.setItem("atlas-minerva-groups", JSON.stringify(packedGroups));
     } catch (e) {
+      failed10("own.js packedSaved", e);
     }
   }
   function minervaGroup(g) {
@@ -18880,7 +18982,8 @@
   function toSiteMany(items2, extra) {
     if (!(repo() && token())) return Promise.reject(new Error("not connected to GitHub"));
     var j = ghJson, post = ghPost, used = {}, more = extra ? extra.blobs() : Promise.resolve(null), rowIds = plIdForm();
-    more.catch(function() {
+    more.catch(function(e) {
+      failed10("own.js toSiteMany", e);
     });
     var slugOf = function(base2) {
       return (base2.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "map").replace(/-(sbgn|sbgnml)$|^external-/, function(x) {
@@ -18942,7 +19045,8 @@
           });
         });
       }, Promise.resolve([])) : Promise.resolve(null);
-      texts.catch(function() {
+      texts.catch(function(e) {
+        failed10("own.js send", e);
       });
       var go = function() {
         var ids, h, acts = null, rows = null, text = null, late = null;
@@ -19102,7 +19206,8 @@
           var s = a[0];
           if (!mine[id]) return null;
           var n = onSite(Object.assign({}, mine[id]), s, title), was = r.mapId;
-          if (n.hidden) siteBin(s.id, true).catch(function() {
+          if (n.hidden) siteBin(s.id, true).catch(function(e) {
+            failed10("own.js upOne", e);
           });
           if (n.title !== title) {
             renamed[s.id] = { was: title, to: n.title };
@@ -19125,7 +19230,8 @@
   }
   function savedMine(s, t, took) {
     var r = mine[s.id];
-    if (r && r.site) minePut(Object.assign({}, r, { sha: s.sha, saved: t }, took ? { text: t } : {})).catch(function() {
+    if (r && r.site) minePut(Object.assign({}, r, { sha: s.sha, saved: t }, took ? { text: t } : {})).catch(function(e) {
+      failed10("own.js savedMine", e);
     });
   }
   function toGh(s) {
@@ -19163,7 +19269,7 @@
   function upAll() {
     if (!(repo() && token())) return Promise.resolve();
     if (upRun) return upRun;
-    var went = [], failed = [], big = 0, stuck2 = null, fail = function(r) {
+    var went = [], failed15 = [], big = 0, stuck2 = null, fail = function(r) {
       return function(e) {
         var why = whyFailed(e);
         if (why !== "other") {
@@ -19171,8 +19277,8 @@
           stuck2 = why;
         } else if (ghTooLarge(e)) {
           big++;
-          failed.push(r.title + " (" + (e.tooLarge ? e.message : "too large for GitHub") + ")");
-        } else failed.push(r.title + " (" + (e && e.message ? e.message : e) + ")");
+          failed15.push(r.title + " (" + (e.tooLarge ? e.message : "too large for GitHub") + ")");
+        } else failed15.push(r.title + " (" + (e && e.message ? e.message : e) + ")");
       };
     };
     var sent = function(r) {
@@ -19204,9 +19310,9 @@
       }, Promise.resolve());
     }).then(function() {
       upRun = null;
-      if (went.length || failed.length) V.refreshMine();
+      if (went.length || failed15.length) V.refreshMine();
       if (stuck2) sendFailed(stuck2);
-      if (failed.length) warn("Not on GitHub, kept in this browser only: " + failed.join(", ") + "." + (big ? " Download " + (big > 1 ? "them" : "it") + " to keep a copy." : ""));
+      if (failed15.length) warn("Not on GitHub, kept in this browser only: " + failed15.join(", ") + "." + (big ? " Download " + (big > 1 ? "them" : "it") + " to keep a copy." : ""));
       else if (went.length && !stuck2) note();
     });
   }
@@ -19449,7 +19555,8 @@
     mineFlag();
     return V.draftDo("readwrite", function(st) {
       return st.delete(k);
-    }, "mine").catch(function() {
+    }, "mine").catch(function(e) {
+      failed10("own.js dropCopy", e);
     });
   }
   function putOn(path, t, sha) {
@@ -19469,7 +19576,7 @@
   }
   function moveBack() {
     if (!(repo() && token())) return Promise.resolve();
-    var joins = [], said = [], failed = [], back2 = 0, ks;
+    var joins = [], said = [], failed15 = [], back2 = 0, ks;
     return fromAdopt(true).then(function() {
       ks = Object.keys(mine).filter(function(k) {
         return mine[k].from && !fromHeld[k];
@@ -19566,7 +19673,7 @@
               });
             }
           }).catch(function(e) {
-            failed.push(r.title + " (" + (e && e.message ? e.message : e) + ")");
+            failed15.push(r.title + " (" + (e && e.message ? e.message : e) + ")");
           });
         });
       }, Promise.resolve());
@@ -19585,10 +19692,11 @@
     }).then(function() {
       return folderQueue(function() {
         return fromSave(true);
-      }).catch(function() {
+      }).catch(function(e) {
+        failed15("own.js moveBack", e);
       });
     }).then(function() {
-      if (said.length || failed.length) tellBack(back2, said, failed);
+      if (said.length || failed15.length) tellBack(back2, said, failed15);
     });
   }
   function joinBack(fr, t) {
@@ -19603,7 +19711,7 @@
       });
     });
   }
-  function tellBack(back2, said, failed) {
+  function tellBack(back2, said, failed15) {
     var esc2 = function(t) {
       return String(t).replace(/[&<>"]/g, function(c) {
         return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
@@ -19617,7 +19725,7 @@
     w.setAttribute("aria-labelledby", "m2-back-h");
     w.innerHTML = '<h3 id="m2-back-h">Connected to GitHub again</h3>' + (back2 ? "<p>" + back2 + (back2 === 1 ? " map" : " maps") + " back on GitHub.</p>" : "") + said.map(function(l) {
       return "<p>" + esc2(l) + "</p>";
-    }).join("") + (failed.length ? "<p>Not on GitHub yet: " + failed.map(esc2).join(", ") + ". Kept in the folder, sent when you connect.</p>" : "") + '<div class="m2-ask-row"><button type="button" class="m2-ui-ask m2-ask-no">OK</button></div>';
+    }).join("") + (failed15.length ? "<p>Not on GitHub yet: " + failed15.map(esc2).join(", ") + ". Kept in the folder, sent when you connect.</p>" : "") + '<div class="m2-ask-row"><button type="button" class="m2-ui-ask m2-ask-no">OK</button></div>';
     veil.appendChild(w);
     document.body.appendChild(veil);
     var ok = w.querySelector("button");
@@ -19749,7 +19857,8 @@
       fromTimer = null;
       folderQueue(function() {
         return fromSave(false);
-      }).catch(function() {
+      }).catch(function(e) {
+        failed10("own.js fromSoon", e);
       });
     }, 200);
   }
@@ -20156,6 +20265,7 @@
       if (Object.keys(o).length) localStorage.setItem(BIN_KEY, JSON.stringify(RK.out(o)));
       else localStorage.removeItem(BIN_KEY);
     } catch (e) {
+      failed10("own.js binPendingSet", e);
     }
   }
   function binState(m, pend) {
@@ -20324,7 +20434,7 @@
   function opsRound() {
     if (!(repo() && token())) return Promise.resolve({ sent: 0, stuck: null, back: [] });
     if (roundRun) return roundRun;
-    var out = { sent: 0, stuck: null, back: [] }, failed = [];
+    var out = { sent: 0, stuck: null, back: [] }, failed15 = [];
     roundRun = opsLoad().then(function(all) {
       return all.reduce(function(q, op) {
         return q.then(function() {
@@ -20357,7 +20467,7 @@
             }
             opForget(op);
             opsOut[op.seq] = { e };
-            if (!opsAwait[op.seq]) failed.push(opUndone(op, e));
+            if (!opsAwait[op.seq]) failed15.push(opUndone(op, e));
             return opsDone(op.seq);
           });
         });
@@ -20369,9 +20479,9 @@
         opsHold();
         sendFailed(out.stuck);
       }
-      if (failed.length) {
+      if (failed15.length) {
         V.refreshMine();
-        warn("Not changed on GitHub: " + failed.join(", ") + ". The list shows the GitHub version.");
+        warn("Not changed on GitHub: " + failed15.join(", ") + ". The list shows the GitHub version.");
       }
       return out;
     }, function() {
@@ -20704,6 +20814,7 @@
     if (!passing3) try {
       localStorage.setItem(GHGS_KEY, JSON.stringify(ghGs));
     } catch (e) {
+      failed10("own.js ghGsKeep", e);
     }
   }
   var ghGsWrote;
@@ -20720,6 +20831,7 @@
     try {
       localStorage.removeItem(GHGS_KEY);
     } catch (e) {
+      failed10("own.js ghGsDrop", e);
     }
   }
   function ghGsNow() {
@@ -20785,6 +20897,7 @@
         try {
           f = JSON.parse(textOf(d.content));
         } catch (e) {
+          failed10("own.js ghGsWrite", e);
         }
         var str = function(a) {
           return Array.isArray(a) ? a.filter(function(g) {
@@ -20810,7 +20923,8 @@
         if (sha) ghGsWrote.shas[sha] = 1;
         ghGsWrote.at = Date.now();
         if (ghGs && ghGs.repo === repo() && ghGs.groups.join("\n") === groups.join("\n") && (ghGs.web || []).join("\n") === (web || []).join("\n")) ghGsKeep(groups, sha);
-      }, function() {
+      }, function(e) {
+        failed10("own.js ghGsWrite", e);
       });
     });
   }
@@ -20841,6 +20955,7 @@
       try {
         o = JSON.parse(t);
       } catch (e) {
+        failed10("own.js ghGsRead", e);
       }
       var gs = o && Array.isArray(o.groups) ? o.groups.filter(function(g) {
         return typeof g === "string" && g;
@@ -20906,6 +21021,7 @@
     try {
       localStorage.setItem(PLC_KEY, JSON.stringify({ repo: plc.repo, sha: plc.sha, text: import_places.default.write(rows) }));
     } catch (e) {
+      failed10("own.js placesKeep", e);
     }
   }
   function placesStale() {
@@ -20920,6 +21036,7 @@
       try {
         rows = import_places.default.apply(rows, o.args.acts).rows;
       } catch (e) {
+        failed10("own.js placesWaiting", e);
       }
     });
     return rows;
@@ -20980,7 +21097,8 @@
       if (!r.ok) throw ghErr(r.status);
       return answer(r).then(function(j) {
         placesSent(rows, j && j.content ? j.content.sha : null, acts);
-      }, function() {
+      }, function(e) {
+        failed10("own.js placesWrite", e);
       });
     });
   }
@@ -21255,6 +21373,7 @@
       if (Object.keys(o).length) localStorage.setItem(GONE_KEY, JSON.stringify(o));
       else localStorage.removeItem(GONE_KEY);
     } catch (e) {
+      failed10("own.js goneWrite", e);
     }
   }
   function goneBack(name2) {
@@ -21451,7 +21570,8 @@
       if (!r) return;
       r.hidden = true;
       r.deleted = Date.now();
-      minePut(r).catch(function() {
+      minePut(r).catch(function(e) {
+        failed10("own.js bin", e);
       });
       folderMove(m.id, true);
       sent = r.site && repo() && token() ? siteBin(r.site, true).catch(say2) : null;
@@ -21486,7 +21606,8 @@
       r.hidden = false;
       delete r.deleted;
       if (to) r.title = to;
-      minePut(r).catch(function() {
+      minePut(r).catch(function(e) {
+        failed10("own.js restore", e);
       });
       folderMove(m.id, false);
       var sent = r.site && repo() && token() ? siteBin(r.site, false, to).catch(say2) : null;
@@ -21915,7 +22036,8 @@
           return dirTidy(f, gUp(p));
         });
       });
-    }).catch(function() {
+    }).catch(function(e) {
+      failed10("own.js dirTidy", e);
     });
   }
   function moveInto(src2, dst) {
@@ -21997,7 +22119,8 @@
       return diskOn().then(function(f) {
         return f && syncIn(f, ids || Object.keys(mine), quiet2);
       });
-    }).catch(function() {
+    }).catch(function(e) {
+      failed10("own.js diskSync", e);
     });
   }
   function syncIn(f, ids, quiet2) {
@@ -22054,7 +22177,8 @@
           }, "folder");
         });
       });
-    }).catch(function() {
+    }).catch(function(e) {
+      failed10("own.js folderErase", e);
     });
   }
   var hiddenGone;
@@ -22075,7 +22199,8 @@
         if (!r) return;
         if (r.from) {
           folderErase(m.id);
-          minePut(Object.assign({}, r, { hidden: true, gone: true, text: "", svg: "" })).catch(function() {
+          minePut(Object.assign({}, r, { hidden: true, gone: true, text: "", svg: "" })).catch(function(e) {
+            failed10("own.js erase", e);
           });
           return;
         }
@@ -22094,7 +22219,8 @@
         mineFlag();
         V.draftDo("readwrite", function(st) {
           return st.delete(rk);
-        }, "mine").catch(function() {
+        }, "mine").catch(function(e) {
+          failed10("own.js erase", e);
         });
         folderErase(m.id);
         fromSoon();
@@ -22187,7 +22313,8 @@
     listStepping = listStepping.then(function() {
       return new Promise(function(ok) {
         ok(back2 ? s.undo() : s.redo());
-      }).catch(function() {
+      }).catch(function(e) {
+        failed10("own.js listStep", e);
       }).then(function() {
         V.refreshMine();
       });
@@ -22433,7 +22560,8 @@
                   warn(pubSay(e, "Published map not moved back on the website"));
                 });
               }
-              return siteFront(w.id, { set }, "Map moved back in the viewer").catch(function() {
+              return siteFront(w.id, { set }, "Map moved back in the viewer").catch(function(e) {
+                failed10("own.js undo", e);
               });
             }
           }).then(function() {
@@ -22883,7 +23011,8 @@
             var o = had[f.id];
             if (o && o.sha === f.sha && o.click) got[f.path].click = o.click;
           });
-        }).catch(function() {
+        }).catch(function(e) {
+          failed10("own.js one", e);
         });
       };
       var lane = function() {
@@ -22914,7 +23043,8 @@
             return drawText(c.text).then(function(d) {
               got[f.path] = Object.assign({}, got[f.path], { svg: d.svg, width: d.width, height: d.height });
               news = true;
-            }, function() {
+            }, function(e) {
+              failed10("own.js redraw", e);
             });
           });
         }));
@@ -22937,11 +23067,13 @@
         });
       });
     });
-    p.catch(function() {
+    p.catch(function(e) {
+      failed10("own.js privRead", e);
     }).then(function() {
       if (privRun === p) privRun = null;
     });
-    return p.catch(function() {
+    return p.catch(function(e) {
+      failed10("own.js privRead", e);
     });
   }
   function privText(path, sha) {
@@ -23072,10 +23204,12 @@
           now[id] = Object.assign({}, now[id], { extras: l });
           if (!l.length) delete now[id].extras;
           st.news = true;
-        }, function() {
+        }, function(e) {
+          failed10("own.js privExtras", e);
         });
       }));
-    }).catch(function() {
+    }).catch(function(e) {
+      failed10("own.js privExtras", e);
     });
   }
   function b64Bytes(b642) {
@@ -23117,6 +23251,7 @@
     try {
       last = +localStorage.getItem(BUILD_KEY) || 0;
     } catch (e) {
+      failed10("own.js privBuild", e);
     }
     if (Date.now() - last < 12e5) return;
     privBuilding = true;
@@ -23129,13 +23264,15 @@
       try {
         localStorage.setItem(BUILD_KEY, String(Date.now()));
       } catch (e) {
+        failed10("own.js privBuild", e);
       }
       return gh(siteRepo() + "/actions/workflows/build.yml/dispatches", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: "main" }) }).then(function(q) {
         if (!q.ok) return;
         privSince = Date.now();
         if (!privPollT) privPollT = setTimeout(privPoll, 3e4);
       });
-    }).catch(function() {
+    }).catch(function(e) {
+      failed10("own.js privBuild", e);
     }).then(function() {
       privBuilding = false;
     });
@@ -23207,7 +23344,8 @@
           st.delete(keysFrom(PRIV_X));
           return st.delete(PRIV_KEY);
         }, "folder");
-      }).catch(function() {
+      }).catch(function(e) {
+        failed10("own.js privOff", e);
       });
       ghGsDrop();
       placesDrop();
@@ -23324,7 +23462,8 @@
           return ks;
         }, "folder");
       });
-    }).catch(function() {
+    }).catch(function(e) {
+      failed10("own.js privKeep", e);
     });
     return privKeepQ;
   }
@@ -23342,6 +23481,7 @@
     try {
       localStorage.removeItem(PLC_KEY);
     } catch (e) {
+      failed10("own.js placesDrop", e);
     }
   }
   var own;
@@ -23526,6 +23666,10 @@
 
   // editor/src/create.js
   var import_notation2 = __toESM(require_notation());
+  function failed11(where2, e) {
+    var l = self.__failures || (self.__failures = []);
+    if (l.length < 500) l.push({ where: where2, at: Date.now(), what: String(e && e.message ? (e.name || "Error") + ": " + e.message : e).slice(0, 300) });
+  }
   var PRESET;
   function __run111() {
     PRESET = { "nucleic acid feature ct:gene": ["nucleic acid feature", ["ct:gene"]], "nucleic acid feature ct:mRNA": ["nucleic acid feature", ["ct:mRNA"]] };
@@ -23722,6 +23866,7 @@
           var t = localStorage.getItem(k), all = t && RK.in(JSON.parse(t) || {});
           if (all && JSON.stringify(RK.out(all)) !== t) localStorage.setItem(k, JSON.stringify(RK.out(all)));
         } catch (e) {
+          failed11("create.js __run4", e);
         }
       });
     });
@@ -23748,6 +23893,7 @@
     try {
       localStorage.setItem(PAL_KEY, JSON.stringify(RK.out(all)));
     } catch (e) {
+      failed11("create.js palKeep", e);
     }
   }
   function palSign(q) {
@@ -23843,10 +23989,12 @@
         D.circles.push(c.m || []);
       });
     } catch (e) {
+      failed11("create.js mapBreaks", e);
     }
     try {
       if (shared.text.indexOf("style.bead") >= 0 && sbJs && sbJs.beadIds) D.beads = sbJs.beadIds(shared.text).slice();
     } catch (e) {
+      failed11("create.js mapBreaks", e);
     }
     nodes2.forEach(function(n, i) {
       if (roleOf(i) === "tag") (n.sub != null ? D.terminals : D.tags).push(n.id);
@@ -24286,6 +24434,7 @@
         localStorage.removeItem(k);
       });
     } catch (e) {
+      failed11("create.js __run12", e);
     }
   }
   function choicesKept() {
@@ -24307,6 +24456,7 @@
     try {
       localStorage.setItem(CHOICE_KEY, JSON.stringify(RK.out(all)));
     } catch (e) {
+      failed11("create.js keepMapChoice", e);
     }
   }
   var pickSeq;
@@ -24567,6 +24717,7 @@
       try {
         localStorage.setItem(PAL_KEY, JSON.stringify(RK.out(all)));
       } catch (e) {
+        failed11("create.js sitesKeep", e);
       }
     });
   }
@@ -24612,6 +24763,7 @@
       if (open) localStorage.setItem("atlas-ed-notation-open", "on");
       else localStorage.removeItem("atlas-ed-notation-open");
     } catch (e) {
+      failed11("create.js palFold", e);
     }
   }
   function palOk(kind) {
@@ -26554,6 +26706,7 @@
       try {
         B = sbJs.actUnitBoxes(shared.text, sbO());
       } catch (e) {
+        failed11("create.js afUnitList", e);
       }
       afBoxes = [shared.text, B];
     }
@@ -29576,6 +29729,7 @@
         if (w && h && +w[1] > 0 && +h[1] > 0) return Promise.resolve([+w[1], +h[1]]);
         if (vb && +vb[1] > 0 && +vb[2] > 0) return Promise.resolve([+vb[1], +vb[2]]);
       } catch (e) {
+        failed11("create.js picDims", e);
       }
     }
     return new Promise(function(res) {
@@ -29779,6 +29933,10 @@
   }
 
   // editor/src/live.js
+  function failed12(where2, e) {
+    var l = self.__failures || (self.__failures = []);
+    if (l.length < 500) l.push({ where: where2, at: Date.now(), what: String(e && e.message ? (e.name || "Error") + ": " + e.message : e).slice(0, 300) });
+  }
   function liveFmt() {
     return shared.F.live();
   }
@@ -30013,6 +30171,7 @@
       try {
         R = rimOf(n, b, still);
       } catch (x) {
+        failed12("live.js tipAt", x);
       }
       var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, inn = function(q) {
         return !!R && inRim(R, [q[0] - cx, q[1] - cy]);
@@ -31319,6 +31478,10 @@
   }
 
   // editor/src/core.js
+  function failed13(where2, e) {
+    var l = self.__failures || (self.__failures = []);
+    if (l.length < 500) l.push({ where: where2, at: Date.now(), what: String(e && e.message ? (e.name || "Error") + ": " + e.message : e).slice(0, 300) });
+  }
   var lastSvg;
   var lastFor;
   var Y;
@@ -31448,6 +31611,7 @@
     try {
       localStorage.setItem(GRID_KEY, JSON.stringify(gridSet));
     } catch (e) {
+      failed13("core.js gridKeep", e);
     }
   }
   function gridButtons() {
@@ -31596,6 +31760,7 @@
     try {
       t = +localStorage.getItem("atlas-gh-wait") || 0;
     } catch (e) {
+      failed13("core.js ghWait", e);
     }
     return t > Date.now() ? t : 0;
   }
@@ -31627,7 +31792,8 @@
       var tag = r.ok && key && !/\/git\/blobs\//.test(full2) ? r.headers.get("etag") : null;
       if (tag && !(+r.headers.get("content-length") > 1e6)) r.clone().text().then(function(b) {
         if (b.length <= 1e6) tags[key] = { etag: tag, body: b, type: r.headers.get("content-type") || "application/json" };
-      }, function() {
+      }, function(e) {
+        failed13("core.js gh", e);
       });
       if (r.status !== 403 && r.status !== 429) return r;
       var spent = r.headers.get("x-ratelimit-remaining") === "0", after2 = parseInt(r.headers.get("retry-after"), 10), reset2 = parseInt(r.headers.get("x-ratelimit-reset"), 10);
@@ -31636,6 +31802,7 @@
       try {
         localStorage.setItem("atlas-gh-wait", String(until));
       } catch (e) {
+        failed13("core.js gh", e);
       }
       if (read2) ghLimitSay(until);
       return ghLimited(until);
@@ -31648,7 +31815,8 @@
         startBuild();
         if (!opt.fileSave) privSoon();
       }
-    }, function() {
+    }, function(e) {
+      failed13("core.js api", e);
     });
     return r;
   }
@@ -31656,7 +31824,8 @@
     var r = gh(siteRepo() + path, opt);
     if (opt && opt.method && opt.method !== "GET") r.then(function(q) {
       if (q.ok) startBuild();
-    }, function() {
+    }, function(e) {
+      failed13("core.js siteApi", e);
     });
     return r;
   }
@@ -31683,7 +31852,8 @@
         buildRefused = q.status;
         warn(buildNote());
       }
-    }, function() {
+    }, function(e) {
+      failed13("core.js dispatchBuild", e);
     });
   }
   function startBuild() {
@@ -31935,7 +32105,8 @@
       r.sha = t.sha;
       r.saved = body;
       r.also = null;
-      outboxKeep(r).catch(function() {
+      outboxKeep(r).catch(function(e) {
+        failed13("core.js outSent", e);
       });
     } else outboxDone(k, body);
     sendOk();
@@ -32053,7 +32224,8 @@
     });
     navigator.locks.request("atlas-edit-" + keyOf3(id), function() {
       return p;
-    }).catch(function() {
+    }).catch(function(e) {
+      failed13("core.js editLock", e);
     });
   }
   function editUnlock() {
@@ -32094,9 +32266,9 @@
             if (why === "other") warn("Not on GitHub, kept in this browser (" + e + ").");
             else sendFailed(why);
             return why;
-          }).then(function(failed) {
+          }).then(function(failed15) {
             return opsDrain().then(function(x) {
-              if (!failed && !x.stuck && (sent || x.sent) && !(on && site && outboxGet(keyOf3(site.id)))) sendOk();
+              if (!failed15 && !x.stuck && (sent || x.sent) && !(on && site && outboxGet(keyOf3(site.id)))) sendOk();
               x.back.forEach(function(id) {
                 if (back2.indexOf(keyOf3(id)) < 0) back2.push(keyOf3(id));
               });
@@ -32110,7 +32282,8 @@
       });
     };
     var run = navigator.locks ? navigator.locks.request("atlas-outbox", go) : go();
-    sendRun = run.catch(function() {
+    sendRun = run.catch(function(e) {
+      failed13("core.js sendWaiting", e);
     }).then(function() {
       sendRun = null;
     });
@@ -32235,7 +32408,8 @@
     return lq.then(function() {
       return fq;
     }).then(function() {
-    }, function() {
+    }, function(e) {
+      failed13("core.js keptFlush", e);
     });
   }
   function unkeep(id) {
@@ -32309,7 +32483,8 @@
   }
   function folderQueue(fn) {
     var p = fq.then(fn);
-    fq = p.catch(function() {
+    fq = p.catch(function(e) {
+      failed13("core.js folderQueue", e);
     });
     return p;
   }
@@ -32403,7 +32578,8 @@
   function origFolderDrop(f, nm) {
     return origAt(f, nm, false).then(function(a) {
       return a[0].removeEntry(a[1]);
-    }).catch(function() {
+    }).catch(function(e) {
+      failed13("core.js origFolderDrop", e);
     });
   }
   function origRead(f, nm) {
@@ -32568,7 +32744,8 @@
               return folderFile("zip:" + h.name, { name: h.name, mod: fl.lastModified, size: fl.size }).then(function() {
                 return openZipFolder(fl);
               });
-            }).catch(function() {
+            }).catch(function(e) {
+              failed13("core.js syncFolder", e);
             });
           }, Promise.resolve()).then(function() {
             return hs;
@@ -32595,7 +32772,8 @@
                     if (g !== void 0) groupMade(g);
                     return mineAdd(h.name, t, d, id || null, g);
                   }, function(e) {
-                    if (!id) folderFile("skip:" + h.path, { name: h.path, mod: fl.lastModified, size: fl.size }).catch(function() {
+                    if (!id) folderFile("skip:" + h.path, { name: h.path, mod: fl.lastModified, size: fl.size }).catch(function(e2) {
+                      failed13("core.js syncFolder", e2);
                     });
                     throw e;
                   }).then(function(n) {
@@ -32603,7 +32781,8 @@
                     return folderFile(n.id, { name: h.path, mod: fl.lastModified, size: fl.size });
                   });
                 });
-              }).catch(function() {
+              }).catch(function(e) {
+                failed13("core.js syncFolder", e);
               });
             });
           }, Promise.resolve());
@@ -32611,7 +32790,8 @@
       });
     }).then(function() {
       if (news) V.refreshMine();
-    }, function() {
+    }, function(e) {
+      failed13("core.js syncFolder", e);
     }).then(function() {
       return diskSync(null, true);
     }).then(function() {
@@ -32653,7 +32833,8 @@
           });
         }, none2);
       });
-    }).catch(function() {
+    }).catch(function(e) {
+      failed13("core.js siteEdited", e);
     });
   }
   function ofRendererNow(F, svg) {
@@ -32685,7 +32866,8 @@
       return !!on;
     } });
     document.addEventListener("click", folderAsk, true);
-    if (canFolder && V.folderName()) folder().catch(function() {
+    if (canFolder && V.folderName()) folder().catch(function(e) {
+      failed13("core.js __run10", e);
     });
     window.m2EditSave = function() {
       return keptHereOnly() && V.current === map ? function() {
@@ -32782,7 +32964,8 @@
         }
         if (now !== t) {
           var j2 = joined(t, now, x.text);
-          outboxKeep(Object.assign(recOf2(s, j2.text), j2.broken ? { sha: null, saved: t } : { sha: x.sha, saved: x.text }, { also: null })).catch(function() {
+          outboxKeep(Object.assign(recOf2(s, j2.text), j2.broken ? { sha: null, saved: t } : { sha: x.sha, saved: x.text }, { also: null })).catch(function(e) {
+            failed13("core.js joinOpen", e);
           });
         }
         var m = V.current && V.current.id === s.id ? V.current : V.byId[s.id];
@@ -32889,6 +33072,7 @@
         render();
         paint();
       } catch (e) {
+        failed13("core.js caught", e);
       }
     }
     var inner = /^[A-Z]\w*Error: |^Error constructing the DOM|^NamespaceError/.test(msg) || /^(TypeError|ReferenceError|RangeError|SyntaxError|InternalError)$/.test(err && err.name || "");
@@ -32958,6 +33142,7 @@
     try {
       localStorage.setItem("atlas-where-asked", "1");
     } catch (e) {
+      failed13("core.js markAsked", e);
     }
   }
   function tokHow() {
@@ -33289,6 +33474,7 @@
     try {
       p = JSON.parse(localStorage.getItem(PAD_KEY) || "{}") || {};
     } catch (e) {
+      failed13("core.js pads", e);
     }
     var ok = function(v, m) {
       return typeof v === "number" && v >= 0 && v <= m && v % 4 === 0;
@@ -34178,6 +34364,7 @@
       try {
         parse();
       } catch (e2) {
+        failed13("core.js begin", e2);
       }
       var r = String(e && e.message ? e.message : e);
       warn(n + " cannot be edited" + (/\.$/.test(r) ? ": " + r : " (" + r + ")."));
@@ -34355,7 +34542,8 @@
     p.gh.catch(function() {
       if (bank[p.id] === p) forget(p.id);
     });
-    p.sitePub.catch(function() {
+    p.sitePub.catch(function(e) {
+      failed13("core.js keepAhead", e);
     });
     bank[p.id] = p;
     var S = src(), g = shared.text, d0 = doc, el = V.img, svg = lastSvg;
@@ -34387,7 +34575,8 @@
     if (!shared.dirty && !saving && S === (s.saved || s.base)) make2();
     else p.gh.then(function(r) {
       if (r && r.text === S && bank[p.id] === p && !on) make2();
-    }, function() {
+    }, function(e) {
+      failed13("core.js keepAhead", e);
     });
     return true;
   }
@@ -34748,7 +34937,8 @@
       else if (id !== m.id && !bank[id].kept) dropDrawing(bank[id]);
     });
     var p = ahead(m, true);
-    if (p) drawAhead(p, m).catch(function() {
+    if (p) drawAhead(p, m).catch(function(e) {
+      failed13("core.js sweep", e);
     });
   }
   function aheadSoon(now) {
@@ -34966,7 +35156,8 @@
         on = false;
         editMap(m);
       }
-    }).catch(function() {
+    }).catch(function(e) {
+      failed13("core.js recheck", e);
     });
   }
   function __run245() {
@@ -35013,7 +35204,8 @@
       if (on && site) {
         var keep3 = shared.text;
         var s0 = site, copy = !!shared.F.ahead.path;
-        Promise.resolve(saving).catch(function() {
+        Promise.resolve(saving).catch(function(e) {
+          failed13("core.js connect", e);
         }).then(function() {
           return Promise.all([
             api("/contents/" + s0.path + "?ref=main").then(function(r) {
@@ -35037,7 +35229,8 @@
             s0.sha = f[0].sha || null;
             if (s0.id) Promise.resolve(unkeep(s0.id)).then(function() {
               s0.known = null;
-            }, function() {
+            }, function(e) {
+              failed13("core.js connect", e);
             });
             if (moved) {
               setText(keep3);
@@ -35054,6 +35247,7 @@
       try {
         localStorage.removeItem(TOKEN_KEY);
       } catch (x) {
+        failed13("core.js connect", x);
       }
       privOff(true);
       throw e;
@@ -35073,12 +35267,14 @@
     try {
       localStorage.removeItem(TOKEN_KEY);
     } catch (e) {
+      failed13("core.js disconnect", e);
     }
     if (s && !s.pending) {
       s.pending = true;
       s.pub = s.saved || s.base;
       s.fromDraft = false;
-      Promise.resolve(w).catch(function() {
+      Promise.resolve(w).catch(function(e) {
+        failed13("core.js disconnect", e);
       }).then(function() {
         if (s.pending && s.saved != null) s.pub = s.saved;
       });
@@ -35216,7 +35412,8 @@
         if (V.folderName()) markAsked();
         buttons();
         localBox();
-      }, function() {
+      }, function(e) {
+        failed13("core.js askSwitch", e);
       });
     });
     var copyOut = function(dir) {
@@ -35247,7 +35444,8 @@
         if (st && !st.hidden) st.click();
       }
       var res;
-      return Promise.resolve(saveTimer ? push() : saving).catch(function() {
+      return Promise.resolve(saveTimer ? push() : saving).catch(function(e) {
+        failed13("core.js copyOut", e);
       }).then(function() {
         return moveOut(dir, tell);
       }).then(function(r) {
@@ -35542,6 +35740,7 @@
           put2(rec);
         }
       } catch (e) {
+        failed13("core.js __run31", e);
       }
     });
     HANDLE = 5, BEND = 5;
@@ -36517,6 +36716,7 @@
     try {
       hidMarksOn(over);
     } catch (e) {
+      failed13("core.js hidMarks", e);
     }
   }
   function hidMarksOn(over) {
@@ -38467,6 +38667,10 @@
   }
 
   // editor/src/circles.js
+  function failed14(where2, e) {
+    var l = self.__failures || (self.__failures = []);
+    if (l.length < 500) l.push({ where: where2, at: Date.now(), what: String(e && e.message ? (e.name || "Error") + ": " + e.message : e).slice(0, 300) });
+  }
   var THETA;
   var TOL;
   var ADD_R;
@@ -42132,6 +42336,7 @@
       try {
         el.setPointerCapture(e.pointerId);
       } catch (er) {
+        failed14("circles.js down", er);
       }
       var move2 = function(ev) {
         var Q = at(ev);
@@ -42742,8 +42947,8 @@
       warmUp();
       engines();
       aheadSoon();
-    }, pictured: function(failed) {
-      if (picWait) shown(!!failed);
+    }, pictured: function(failed15) {
+      if (picWait) shown(!!failed15);
     }, judge: buttons, again: function() {
       if (!on && workWaiting()) setTimeout(shown, 0);
     } };

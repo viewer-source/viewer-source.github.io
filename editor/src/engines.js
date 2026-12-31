@@ -2,6 +2,8 @@ import { V } from './state.js';
 import { warn } from './core.js';
 import { yr } from './drawing.js';
 
+// a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
+function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
     // ---------- the converter's engines in the browser (editor/src/engines.js) ----------
     // renderers/converter/sbgn_edit.js and sbml_edit.js (which uses it), loaded once a map is edited, whatever its format:
     // besides writing SBGN-ML and SBML, sbgn_edit's stacking and moveInto serve every map edited as GraphML. sbJs is
@@ -20,7 +22,7 @@ import { yr } from './drawing.js';
     }
     function sbpy(quiet) {   // sbgn_edit.js, sbml_edit.js (which uses it), then the yEd renderer; quiet: a load in the background, its failure said only to a caller that asked for it since
       if (sbp) { if (!quiet) sbp.asked = true; return sbp; }
-      var p = sbp = sbScript('sbgn_edit').then(function () { return sbScript('sbml_edit').catch(function () {}); }).then(yr).then(function () { sbJs = window.sbgn_edit; return sbJs; });   // a copy without sbml_edit keeps SBGN-ML
+      var p = sbp = sbScript('sbgn_edit').then(function () { return sbScript('sbml_edit').catch(function (e) { failed("engines.js sbpy", e); }); }).then(yr).then(function () { sbJs = window.sbgn_edit; return sbJs; });   // a copy without sbml_edit keeps SBGN-ML
       p.asked = !quiet;
       p.catch(function (e) { if (sbp === p) sbp = null; if (p.asked) warn('Part of the editor did not load (engine). Reload the page.'); console.warn(e); });
       return p;

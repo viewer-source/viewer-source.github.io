@@ -4,6 +4,8 @@ import { bx, dropCopies, picOff, toPic } from './live.js';
 import { glyphMid } from './geometry.js';
 import { cdBreaks, cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat, cdFront, cdGateOf, cdHow, cdLineAt, cdLineKind, cdLink, cdLinkMarks, cdLiveEnds, cdMoveSays, cdNameOf, cdOnLine, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen } from './cdcreate.js';
 
+// a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
+function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
     // ---------- the CellDesigner part (editor/src/celldesigner.js) ----------
     // A CellDesigner map edited in CellDesigner's own model: the GraphML renderers/converter/cd_edit.js makes of it, the
     // moves written back into the CellDesigner text by it, the map drawn by cdrender.js (both in JavaScript, their output
@@ -70,7 +72,7 @@ import { cdBreaks, cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCh
       // cd_make, the writer of what the palette makes (cdcreate.js), last: it reads both. Not loaded, the maps are drawn and
       // moved as before and only the palette stays away (cdPal)
       cdp = (window.cdrender ? Promise.resolve() : script('cdrender')).then(function () { return window.cd_edit ? null : script('cd_edit'); })
-        .then(function () { return window.cd_make ? null : script('cd_make').catch(function () {}); })
+        .then(function () { return window.cd_make ? null : script('cd_make').catch(function (e) { failed("celldesigner.js cdpy", e); }); })
         .then(function () { cdJs = window.cd_edit; cdMk = window.cd_make || null; if (cdMk) cdCheck(); return cdJs; });
       cdp.catch(function (e) { cdp = null; if (on || !warming) warn('Part of the editor did not load (CellDesigner renderer). Reload the page.'); console.warn(e); });
       return cdp;
@@ -358,7 +360,7 @@ import { cdBreaks, cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCh
           if (old.indexOf('blob:') === 0) setTimeout(function () { URL.revokeObjectURL(old); }, 1000);
         };
         i.src = url;
-      }).catch(function () {});
+      }).catch(function (e) { failed("celldesigner.js plainCanvas", e); });
     }
     // the CellDesigner side loaded in the background in the first idle moment after the page has shown a CellDesigner map
     // where the Edit tab is (its scripts, so opening for editing does not wait on them)

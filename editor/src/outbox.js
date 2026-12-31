@@ -12,6 +12,8 @@
 // map deleted forever; Deleted's file for the build's own maps), one record per change in the order made, its key the
 // store's own counter (seq): { seq, key: the data repository, kind, args, ids, show, at }; own.js sends them (opSend,
 // opsDrain) one at a time and lets each go once GitHub has it.
+// a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
+function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
 var dbP, opsP, box, loaded, persisted, due;
 // the browser asked to keep the site's data when storage runs short (Safari's seven days, a full disk) at a change kept
 // here once the quiet start's ten minutes of editing have passed (due, given by own.js from the page's keepDue), not at
@@ -20,7 +22,7 @@ export function keepGate(f) { due = f; }
 export function keepAsked() {
   if (persisted || (due && !due())) return;
   persisted = true;
-  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(function (y) { if (!y) return navigator.storage.persist(); }).catch(function () {}); } catch (e) {}
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(function (y) { if (!y) return navigator.storage.persist(); }).catch(function (e) { failed("outbox.js keepAsked", e); }); } catch (e) { failed("outbox.js keepAsked", e); }
 }
 function db() {
   if (!dbP) dbP = new Promise(function (res, rej) {
@@ -63,7 +65,7 @@ export function outboxLoad(again) {
       var seen = {};
       (all || []).forEach(function (r) { if (r && r.key) { seen[r.key] = 1; if (!box[r.key] || (r.at || 0) >= (box[r.key].at || 0)) box[r.key] = r; } });
       if (again) Object.keys(box).forEach(function (k) { if (!seen[k] && box[k].kept) delete box[k]; });   // let go by another tab
-    }, function () {})
+    }, function (e) { failed("outbox.js outboxLoad", e); })
     .then(function () { return box; });
   return loaded;
 }
@@ -109,4 +111,4 @@ export function opsAll(key) {
   });
 }
 export function opsHas(seq) { return tx('readonly', function (st) { return st.get(seq); }, 'ops').then(function (o) { return !!o; }); }
-export function opsDone(seq) { return tx('readwrite', function (st) { return st.delete(seq); }, 'ops').catch(function () {}); }
+export function opsDone(seq) { return tx('readwrite', function (st) { return st.delete(seq); }, 'ops').catch(function (e) { failed("outbox.js opsDone", e); }); }

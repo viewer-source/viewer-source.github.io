@@ -9,6 +9,8 @@ import { origAll, origKeep, origGh, origPut } from './own.js';
 import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table
 import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, tablesDates } from './annotate.js';
 
+// a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
+function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
     // ---------- making new things: the palette (editor/src/create.js) ----------
     // The full editor: entities taken from a palette in the Edit window, as in yEd and Newt. A click on
     // a sign takes it for one use: the next click on the map puts it there and the sign lets go; a double click keeps it
@@ -171,7 +173,7 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
     // which set the palette shows: PD or AF, and AF's look, per map in this browser; a map not chosen yet
     // starts on what its file is (an Activity Flow file AF in the SBGN view, else PD)
     PAL_KEY = 'atlas-edit-palette', palSet = { lang: 'pd' };
-    RK.when(function () { [PAL_KEY, CHOICE_KEY || 'atlas-edit-map-choices'].forEach(function (k) { try { var t = localStorage.getItem(k), all = t && RK.in(JSON.parse(t) || {}); if (all && JSON.stringify(RK.out(all)) !== t) localStorage.setItem(k, JSON.stringify(RK.out(all))); } catch (e) {} }); });   // the palettes and the map choices under the IDs once the list is in
+    RK.when(function () { [PAL_KEY, CHOICE_KEY || 'atlas-edit-map-choices'].forEach(function (k) { try { var t = localStorage.getItem(k), all = t && RK.in(JSON.parse(t) || {}); if (all && JSON.stringify(RK.out(all)) !== t) localStorage.setItem(k, JSON.stringify(RK.out(all))); } catch (e) { failed("create.js __run4", e); } }); });   // the palettes and the map choices under the IDs once the list is in
     }
     function palStore() { try { return RK.in(JSON.parse(localStorage.getItem(PAL_KEY)) || {}); } catch (e) { return {}; } }   // each map's under its ID (rec.key), written so (rec.out)
     function palId() { return site && (site.id || site.path) || name || null; }   // the map edited (V.current is the editor's own entry then)
@@ -181,7 +183,7 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
       if (k && (k.lang === 'pd' || k.lang === 'af')) return { lang: af ? 'af' : k.lang, strict: k.strict === true, sbgn: k.sbgn === true, cdc: k.cdc != null ? k.cdc === true : nt().val.cdc };
       return { lang: af ? 'af' : 'pd', strict: !nt().val.rn, sbgn: nt().val.sbgn, cdc: nt().val.cdc };   // a map with no choice of its own: Settings, Notation, New maps start with
     }
-    function palKeep() { var all = palStore(), id = palId(); if (!id) return; all[id] = palSet; try { localStorage.setItem(PAL_KEY, JSON.stringify(RK.out(all))); } catch (e) {} }
+    function palKeep() { var all = palStore(), id = palId(); if (!id) return; all[id] = palSet; try { localStorage.setItem(PAL_KEY, JSON.stringify(RK.out(all))); } catch (e) { failed("create.js palKeep", e); } }
     function palSign(q) {
       return '<button type="button" class="m2-ui-sign" data-make="' + q[0] + '" title="' + q[1] + ((q[0] === 'and' || q[0] === 'or') && !noteSays('fan').refuse ? ', several lines out (experimental)' : '') + (ARCS[q[0]] ? ': drag from one node to another (click: once; double click: several)' : CD_GATE[q[0]] ? (/^(NOT|UNKNOWN)$/.test(CD_GATE[q[0]]) ? ': drag from the input to the reaction\u2019s square or the target species, or click one then the other' : ': click the inputs, then the reaction\u2019s square or the target species') + ' (double click: several)' : ' (click: once; double click: several)') + '" aria-label="' + q[1] + '" aria-pressed="false">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + q[2] + '</svg></button>';
@@ -272,8 +274,8 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
       // the detectors, each the items of one kind a map holds (notation.js FEATURES names them), then each limit's rows
       var D = { strictLines: [], reducedLines: [], gateFanout: [], beads: [], circles: [], equivalences: [], tags: [], terminals: [], delays: [], cdUnits: [], naStates: [], complexStates: [], gateChains: [] }, outs = {}, arc = {};
       brMemo = [shared.text, {}, lang];   // the checks' own reasons ask within() again while this runs
-      try { (shared.F.circles && shared.F.circles.read() || []).forEach(function (c) { D.circles.push(c.m || []); }); } catch (e) {}
-      try { if (shared.text.indexOf('style.bead') >= 0 && sbJs && sbJs.beadIds) D.beads = sbJs.beadIds(shared.text).slice(); } catch (e) {}
+      try { (shared.F.circles && shared.F.circles.read() || []).forEach(function (c) { D.circles.push(c.m || []); }); } catch (e) { failed("create.js mapBreaks", e); }
+      try { if (shared.text.indexOf('style.bead') >= 0 && sbJs && sbJs.beadIds) D.beads = sbJs.beadIds(shared.text).slice(); } catch (e) { failed("create.js mapBreaks", e); }
       nodes2.forEach(function (n, i) {
         if (roleOf(i) === 'tag') (n.sub != null ? D.terminals : D.tags).push(n.id);
         var k = ntKind(i); if (k && k.kind === 'gate' && k.cls === 'delay') D.delays.push(n.id);
@@ -610,7 +612,7 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
     var CHOICE_KEY, choiceMemo;
     function __run12() {   // run at start, in order (__start)
     CHOICE_KEY = 'atlas-edit-map-choices', choiceMemo = {};
-    try { ['atlas-edit-style', 'atlas-edit-sb-colours', 'atlas-edit-cd-colours'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+    try { ['atlas-edit-style', 'atlas-edit-sb-colours', 'atlas-edit-cd-colours'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { failed("create.js __run12", e); }
     }   // the earlier choices for every map at once
     function choicesKept() { try { return RK.in(JSON.parse(localStorage.getItem(CHOICE_KEY)) || {}); } catch (e) { return {}; } }   // the same (rec.in)
     function mapChoice(what, ids) { var id = palId(), k = id && choicesKept()[id], v = k && k[what]; return ids.indexOf(v) >= 0 ? v : null; }
@@ -619,7 +621,7 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
       choiceMemo = {};
       if (!id) return;
       (all[id] = all[id] || {})[what] = v;
-      try { localStorage.setItem(CHOICE_KEY, JSON.stringify(RK.out(all))); } catch (e) {}
+      try { localStorage.setItem(CHOICE_KEY, JSON.stringify(RK.out(all))); } catch (e) { failed("create.js keepMapChoice", e); }
     }
     // Original, Colours' first choice: the map's own colours. Taken (the format's colours(), by element) when another
     // choice is made while the map is in its own colours, kept per map in this browser and with the map on GitHub
@@ -816,7 +818,7 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
         if (!id) return;
         all[id] = Object.assign({}, all[id]);
         all[id].sites = on;
-        try { localStorage.setItem(PAL_KEY, JSON.stringify(RK.out(all))); } catch (e) {}
+        try { localStorage.setItem(PAL_KEY, JSON.stringify(RK.out(all))); } catch (e) { failed("create.js sitesKeep", e); }
       });
     }
     var sitesHelp;
@@ -844,7 +846,7 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
     function palFoldKept() { try { return localStorage.getItem('atlas-ed-notation-open') === 'on'; } catch (e) { return false; } }
     function palFold(open) {
       pal.querySelector('.m2-ed-pfoldin').hidden = !open; pal.querySelector('.m2-ed-pfoldb').setAttribute('aria-expanded', String(open));
-      try { if (open) localStorage.setItem('atlas-ed-notation-open', 'on'); else localStorage.removeItem('atlas-ed-notation-open'); } catch (e) {}
+      try { if (open) localStorage.setItem('atlas-ed-notation-open', 'on'); else localStorage.removeItem('atlas-ed-notation-open'); } catch (e) { failed("create.js palFold", e); }
     }
     function palOk(kind) { return palSet0(PALS[palKey()]).some(function (s) { return s[1].some(function (q) { return q[0] === kind; }); }); }
     var palMap;
@@ -2052,7 +2054,7 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
     var afBoxes;
     function afUnitList() {
       if (!palOn() || !shared.afSbgn || !sbJs.actUnitBoxes) return {};
-      if (!afBoxes || afBoxes[0] !== shared.text) { var B = {}; try { B = sbJs.actUnitBoxes(shared.text, sbO()); } catch (e) {} afBoxes = [shared.text, B]; }
+      if (!afBoxes || afBoxes[0] !== shared.text) { var B = {}; try { B = sbJs.actUnitBoxes(shared.text, sbO()); } catch (e) { failed("create.js afUnitList", e); } afBoxes = [shared.text, B]; }
       return afBoxes[1];
     }
     function afEntry(i) {   // node i's unit as an svList entry ([text, centre, size, kind, index among its kind, true]), null for none
@@ -4069,7 +4071,7 @@ import { annotateItem, findFor, findWrite, findOnline, onlineDb, findProc, table
           var w = /\swidth="([\d.]+)(?:px)?"/.exec(a), h = /\sheight="([\d.]+)(?:px)?"/.exec(a), vb = /\sviewBox="\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)/i.exec(a);
           if (w && h && +w[1] > 0 && +h[1] > 0) return Promise.resolve([+w[1], +h[1]]);
           if (vb && +vb[1] > 0 && +vb[2] > 0) return Promise.resolve([+vb[1], +vb[2]]);
-        } catch (e) {}
+        } catch (e) { failed("create.js picDims", e); }
       }
       return new Promise(function (res) { var im = new Image(); im.onload = function () { res(im.naturalWidth > 0 && im.naturalHeight > 0 ? [im.naturalWidth, im.naturalHeight] : null); }; im.onerror = function () { res(null); }; im.src = src; });
     }

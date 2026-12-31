@@ -7,6 +7,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
 import { annotateItem } from './annotate.js';
 import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, packRound, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
 
+// a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
+function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
     // ---------- the CellDesigner palette (editor/src/cdcreate.js) ----------
     // The CellDesigner palette, writing the CellDesigner file directly: on a CellDesigner map at the full level (every map but an SBML map and a page whose include says edit="layout"), the Edit
     // window's palette offers CellDesigner's own set, SBGN-suited only: species, logic gates, reactions,
@@ -144,7 +146,7 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
       palDid([PAL_KEY], function () {
         var all = palStore(), id = palId();
         shared.cdStrictMemo = [id, e.target.checked];
-        if (id) { all[id] = Object.assign({}, all[id], { lang: 'pd', look: 'rn', strict: e.target.checked }); try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (er) {} }
+        if (id) { all[id] = Object.assign({}, all[id], { lang: 'pd', look: 'rn', strict: e.target.checked }); try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (er) { failed("cdcreate.js __run6", er); } }
       });
       shared.palShown = null; palShow();
     });
@@ -157,7 +159,7 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
     function cdSitesOk() { return cdPal() && !!cdMk.sitesState; }
     function cdSitesSt() {
       var s = shared.cd.base;
-      if (!cdSitesMemo || cdSitesMemo[0] !== s) { var st = { drawn: false, hidden: false }; try { st = cdMk.sitesState(s); } catch (e) {} cdSitesMemo = [s, st]; }
+      if (!cdSitesMemo || cdSitesMemo[0] !== s) { var st = { drawn: false, hidden: false }; try { st = cdMk.sitesState(s); } catch (e) { failed("cdcreate.js cdSitesSt", e); } cdSitesMemo = [s, st]; }
       return cdSitesMemo[1];
     }
     function cdSitesOn() {
@@ -1780,7 +1782,7 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
         R.mods.forEach(function (ty, i) { if (/CATALYSIS|MODULATION|TRIGGER/.test(ty || '')) String(R.modAliases[i] || '').split(',').forEach(function (a) { if (a) cats.push(a); }); });
         var enz = [], keys = [];   // the catalysts (catalysis, unknown catalysis, a gate's inputs where it catalyses), for its Rhea reaction (process.js)
         R.mods.forEach(function (ty, i) { var g = R.gates && R.gates[i]; if (/^(UNKNOWN_)?CATALYSIS$/.test(ty || '') || (g && /CATALYSIS/.test(g.out || ''))) String(R.modAliases[i] || '').split(',').forEach(function (a) { if (a && enz.indexOf(a) < 0) enz.push(a); }); });
-        try { keys = cdMk.refs(t, m[1]).map(function (r) { return r.key; }).filter(Boolean); } catch (e) {}
+        try { keys = cdMk.refs(t, m[1]).map(function (r) { return r.key; }).filter(Boolean); } catch (e) { failed("cdcreate.js cdAnnProcs", e); }
         out.push({ id: m[1], nodes: [m[1] + '|proc'], keys: keys, ins: R.br.concat(R.rl), outs: R.bp.concat(R.pl), cats: cats, enz: enz });
       }
       return out;
@@ -2095,7 +2097,7 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
       var pic = Array.prototype.filter.call(document.querySelectorAll('#m2-img image[pointer-events="none"], #m2-img use[pointer-events="none"]'), function (q) {
         return ['x', 'y', 'width', 'height'].every(function (k, j) { return Math.abs(+q.getAttribute(k) - b0[j]) < 0.01; });
       })[0];
-      try { el.setPointerCapture(e.pointerId); } catch (er) {}
+      try { el.setPointerCapture(e.pointerId); } catch (er) { failed("cdcreate.js cdBgDown", er); }
       var move = function (ev) {
         var Q = at(ev), dx = Q[0] - P[0], dy = Q[1] - P[1], nb = b0.slice();
         if (!onHandle) { nb[0] += dx; nb[1] += dy; }
@@ -2402,7 +2404,7 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
       var b0 = cdFt.box.slice(), r0 = cdFt.ref, el = V.view, hx = hd ? hd[0] : -1, hy = hd ? hd[1] : -1;
       var g = document.querySelector('#m2-img g[data-ft="' + r0.n + '"]');
       cdFt.drag = true;
-      try { el.setPointerCapture(e.pointerId); } catch (er) {}
+      try { el.setPointerCapture(e.pointerId); } catch (er) { failed("cdcreate.js cdFtDown", er); }
       var move = function (ev) {
         var Q = at(ev), dx = Q[0] - P[0], dy = Q[1] - P[1], nb = b0.slice();
         if (!hd) { nb[0] += dx; nb[1] += dy; if (g) g.setAttribute('transform', 'translate(' + dx + ' ' + dy + ')'); }
@@ -2429,7 +2431,7 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
     function cdGrpDrag(e, P, ref) {
       e.preventDefault(); e.stopImmediatePropagation();
       var el = V.view, x0c = e.clientX, y0c = e.clientY, d = [0, 0];
-      try { el.setPointerCapture(e.pointerId); } catch (er) {}
+      try { el.setPointerCapture(e.pointerId); } catch (er) { failed("cdcreate.js cdGrpDrag", er); }
       cdGrpDragD = d;
       var move = function (ev) { if (cdGrpDragD !== d) return; var Q = at(ev); d[0] = Q[0] - P[0]; d[1] = Q[1] - P[1]; paint(); };
       var esc = function (ev) { if (ev.key !== 'Escape' || cdGrpDragD !== d) return; ev.preventDefault(); ev.stopImmediatePropagation(); cdGrpDragD = null; paint(); };
@@ -2549,7 +2551,7 @@ import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox,
       if (!G0) return;
       var gi = G0.gi, u = G0.u, L = G0.L, A = G0.A, b0 = G0.b0, c0 = G0.c0, c = c0, ks = G0.ks;
       e.preventDefault(); e.stopImmediatePropagation();
-      var el = V.view; try { el.setPointerCapture(e.pointerId); } catch (er) {}
+      var el = V.view; try { el.setPointerCapture(e.pointerId); } catch (er) { failed("cdcreate.js cdSlideDown", er); }
       var move = function (ev) {
         var Q = at(ev), s = (Q[0] - A[0]) * u[0] + (Q[1] - A[1]) * u[1];
         s = Math.max(SLIDE_END, Math.min(L - SLIDE_END, s));

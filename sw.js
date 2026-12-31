@@ -12,6 +12,8 @@
 // unregister is asked for while it installs, before it takes over: a navigation the earlier worker answers while this
 // one takes over can be left unanswered in Chromium (as WebKit bug 191986), and a registration marked for removal is
 // passed over by the next navigation, which then goes to the network.
+// a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
+function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
 var LAYOUT = 1;   // the kept copies' layout: a new number drops the copies of the earlier one
 var KILL = false;
 var WAIT = 4000;
@@ -28,9 +30,9 @@ function net(d) {   // the pages are told when that changes: navigator.onLine st
 
 self.addEventListener('install', function (e) {
   if (!KILL) return void self.skipWaiting();
-  self.registration.unregister().catch(function () {});   // queued behind this install, never waited on here: waiting on it would wait on itself
+  self.registration.unregister().catch(function (e) { failed("sw.js top", e); });   // queued behind this install, never waited on here: waiting on it would wait on itself
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(mine).map(function (k) { return caches.delete(k); })); })
-    .catch(function () {}).then(function () { return self.skipWaiting(); }));
+    .catch(function (e) { failed("sw.js top", e); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) { e.waitUntil(activate()); });
 function mine(k) { return k.indexOf('offline-') === 0 && k.slice(k.indexOf(':') + 1) === SCOPE; }
@@ -54,7 +56,7 @@ function keep(req, r) {   // a whole answer kept under its path, with the addres
     var h = new Headers(c.headers);
     h.set(FROM, req.url);
     return caches.open(NAME).then(function (cache) { return cache.put(keyOf(req.url), new Response(b, { status: 200, statusText: c.statusText, headers: h })); });
-  }).then(function () { if (idx) return prune(idx); }).catch(function () {});
+  }).then(function () { if (idx) return prune(idx); }).catch(function (e) { failed("sw.js keep", e); });
 }
 function kept(url) { return caches.open(NAME).then(function (c) { return c.match(keyOf(url)); }); }
 function network(req, e, wait) {   // the network's answer at once, kept beside it (e.waitUntil); null when it fails.
@@ -122,5 +124,5 @@ function prune(r) {   // r: the index's answer (its own body, not read elsewhere
       });
     });
     });
-  }).catch(function () {});
+  }).catch(function (e) { failed("sw.js prune", e); });
 }

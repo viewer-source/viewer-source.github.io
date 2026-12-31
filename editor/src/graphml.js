@@ -3,6 +3,8 @@ import { liveY, yr } from './drawing.js';
 import { sbJs, sbpy } from './engines.js';
 import RF from '../../renderers/converter/refusals.js';   // the editor's words for a file it does not open, shared with the test files' runner
 
+// a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
+function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
     // ---------- the GraphML part (editor/src/graphml.js) ----------
     // A yEd GraphML file, edited as it is and drawn by the shared drawing (drawing.js).
 
@@ -29,7 +31,7 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
       var t = shared.text, k = t.match(/attr\.name="PTM"[^>]*\sid="([^"]+)"|\sid="([^"]+)"[^>]*attr\.name="PTM"/), K = k ? k[1] || k[2] : null;
       var re = K ? new RegExp('<node\\s|iconData="[^"]*"|<data key="' + K.replace(/[^\w-]/g, '\\$&') + '">[^<]*', 'g') : /<node\s|iconData="[^"]*"/g;
       var r0 = t.indexOf('<y:Resources'), sig = (t.match(re) || []).join('') + (r0 < 0 ? '' : t.slice(r0, t.indexOf('</y:Resources>', r0)));
-      if (!sitesMemo || sitesMemo[0] !== sig) { var st = { drawn: false, hidden: false }; try { st = sbJs.graphmlSitesState(t); } catch (e) {} sitesMemo = [sig, st]; }
+      if (!sitesMemo || sitesMemo[0] !== sig) { var st = { drawn: false, hidden: false }; try { st = sbJs.graphmlSitesState(t); } catch (e) { failed("graphml.js sitesSt", e); } sitesMemo = [sig, st]; }
       return sitesMemo[1];
     }
     function sitesOn(H) { if (!sitesOk()) return false; var st = sitesSt(); return st.drawn || (!st.hidden && !!H && H.kept()); }
@@ -67,13 +69,13 @@ import RF from '../../renderers/converter/refusals.js';   // the editor's words 
           var fix = function () {   // a file the engine cannot read, or an engine without it: edited as it is, as before
             try { var mo = sbJs && sbJs.membersOut ? sbJs.membersOut(t) : null; } catch (e) { mo = null; }
             var t1 = mo && mo.said.length ? mo.text : t;
-            try { if (sbJs && sbJs.graphmlCirclesCheck) t1 = sbJs.graphmlCirclesCheck(t1); } catch (e) {}   // a circle of Make a circle that no longer fits (another tool moved a member or a line): dropped (a member off its rail let go), written at the next save
+            try { if (sbJs && sbJs.graphmlCirclesCheck) t1 = sbJs.graphmlCirclesCheck(t1); } catch (e) { failed("graphml.js fix", e); }   // a circle of Make a circle that no longer fits (another tool moved a member or a line): dropped (a member off its rail let go), written at the next save
             t1 = turnBack(t1);   // its processes turned back on their circles and lines, the circle's lines laid along it (the file holds them level)
             return mo && mo.said.length ? { g: t1, t: t1, t0: t, said: sbJs.membersSaid(mo.said), redraw: true } : t1 !== t ? { g: t1, t: t1, t0: t } : { g: t, t: t };
           };
           return sbJs ? fix() : sbpy().then(function () { return still && !still() ? null : fix(); }, function () { return still && !still() ? null : { g: t, t: t }; });
         },
-        drawOwn: function (t) { var no = noLayout(t); if (no) return Promise.reject(new Error(no)); return yr().then(function () { return sbpy().catch(function () {}); }).then(function () { return window.yrender.stamp(window.yrender.render(turnBack(t), { classes: true, groups: true, sbgn: false }).svg); }); },   // a reader's own map drawn for the list (core.js drawText), as the build draws
+        drawOwn: function (t) { var no = noLayout(t); if (no) return Promise.reject(new Error(no)); return yr().then(function () { return sbpy().catch(function (e) { failed("graphml.js drawOwn", e); }); }).then(function () { return window.yrender.stamp(window.yrender.render(turnBack(t), { classes: true, groups: true, sbgn: false }).svg); }); },   // a reader's own map drawn for the list (core.js drawText), as the build draws
         renderer: function () { return window.yrender || null; },   // the renderer its drawings are made by, once loaded
         ahead: { load: yr },   // the read-ahead: the renderer; the file is edited as it is
         reads: function (t) { return /<graphml[\s>]/.test(t.slice(0, 3000)); },

@@ -5,6 +5,8 @@ import { isSb, sbClasses, sbImages, sbImagesNow, sbKind, sbNow, sbO } from './sb
 import { isScheme, sbFill, afUnitAt, countOff, multiOk, picChoose, picDims, picFitBox, svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svAt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI, packRound } from './create.js';
 import { liveOff, sizeOff } from './live.js';
 
+// a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
+function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
     // ---------- the SBGN-ML palette's own part (editor/src/sbcreate.js) ----------
     // What the palette (create.js) asks of an SBGN-ML map, as it asks a CellDesigner map's of cdcreate.js: whether the
     // SBGN-ML palette is on, what the map is (PD, AF, hybrid, empty) and what its file starts as; Properties of an
@@ -433,7 +435,7 @@ import { liveOff, sizeOff } from './live.js';
       });
       var at = function (id) {   // keys: the process's own identifiers (its Rhea reaction); enz: its catalysts (catalysis arcs)
         if (P[id]) return P[id];
-        var keys = []; try { keys = sbJs.idsOf(shared.text, shared.sb.base, id).map(function (x) { return x.key; }).filter(Boolean); } catch (e) {}
+        var keys = []; try { keys = sbJs.idsOf(shared.text, shared.sb.base, id).map(function (x) { return x.key; }).filter(Boolean); } catch (e) { failed("sbcreate.js at", e); }
         return (P[id] = out[out.push({ id: id, nodes: [id], keys: keys, ins: [], outs: [], cats: [], enz: [] }) - 1]);
       };
       Array.prototype.forEach.call(D.getElementsByTagNameNS('*', 'arc'), function (a) {
@@ -612,7 +614,7 @@ import { liveOff, sizeOff } from './live.js';
     }
     function svBase(i) {
       var c = ((sbClasses()[nodes2[i].id] || '').replace(/ multimer$/, '')) || 'macromolecule', b = boxOf(i);
-      try { var D = defOf(c); if (D && D.w && D.h) return [D.w, D.h]; } catch (e) { /* its own size */ }
+      try { var D = defOf(c); if (D && D.w && D.h) return [D.w, D.h]; } catch (e) { failed("sbcreate.js svBase", e); }
       return [b[2], b[3]];
     }
     function svCopies(id) {   // the other macromolecules named as node id (an SBGN-ML map's, Process Description): their ids
@@ -914,7 +916,7 @@ import { liveOff, sizeOff } from './live.js';
     var limMemo;
     function sbLimits() {
       if (!shared.sb || !sbJs || !sbJs.choices) return null;
-      var s = srcEd(); if (!limMemo || limMemo[0] !== s) { var c = {}; try { c = sbJs.choices(s); } catch (e) {} limMemo = [s, { strict: c.strict == null ? null : c.strict, pdOnly: c.pdOnly == null ? null : c.pdOnly, cdc: c.cdc == null ? null : c.cdc }]; }
+      var s = srcEd(); if (!limMemo || limMemo[0] !== s) { var c = {}; try { c = sbJs.choices(s); } catch (e) { failed("sbcreate.js sbLimits", e); } limMemo = [s, { strict: c.strict == null ? null : c.strict, pdOnly: c.pdOnly == null ? null : c.pdOnly, cdc: c.cdc == null ? null : c.cdc }]; }
       return limMemo[1];
     }
     function sbCloneColour(v) {   // #RRGGBB or #RRGGBBAA; empty: the default grey

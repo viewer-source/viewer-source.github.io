@@ -1,3 +1,5 @@
+// a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
+function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
     // ---------- MINERVA projects and COMBINE archives (editor/src/minerva.js) ----------
     // A MINERVA project zip or a COMBINE archive (.omex) read in the browser, with no library and no other module: the
     // zip's central directory read by hand, each entry inflated by the browser's own DecompressionStream (stored and
@@ -171,7 +173,7 @@
     // the images a MINERVA config.json names (any value glyphs/<name>.png, as its custom_elements give them), none when unreadable
     function configGlyphs(text) {
       var out = [], walk = function (v) { if (typeof v === 'string') { if (/^glyphs\/[^/]+\.png$/i.test(v) && out.indexOf(v) < 0) out.push(v); } else if (v && typeof v === 'object') Object.keys(v).forEach(function (k) { walk(v[k]); }); };
-      try { walk(JSON.parse(text)); } catch (e) {}
+      try { walk(JSON.parse(text)); } catch (e) { failed("minerva.js configGlyphs", e); }
       return out;
     }
     // a picture name in a map's notes changed (another picture of that name is kept already): every Glyph line of it

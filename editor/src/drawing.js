@@ -3,6 +3,8 @@ import { G, GE, Y, boxOf, doc, docText, drag, edges2, gE, gN, gridBlock, lastFor
 import { bx, dropCopies, posePort, restBox, restPt, ringMid } from './live.js';
 import { sbJs } from './engines.js';
 
+// a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
+function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
     // ---------- the drawing of the editor's GraphML (editor/src/drawing.js) ----------
     // Shared by every map edited as GraphML (yEd GraphML and SBGN-ML maps; a CellDesigner map is drawn by cdrender, its
     // part's redraw): the GraphML drawn again by the viewer's yEd renderer in JavaScript (renderers/yrender/yrender.js),
@@ -191,7 +193,7 @@ import { sbJs } from './engines.js';
       return yLive;
     }
     function yAhead(t) {   // made while the browser is idle after a drawing, so the next drag starts at once (0.2 s on the largest map)
-      var go = function () { try { if (on && !mv && !shared.keyed && window.yrender && window.yrender.live && t === shared.text) ySession(t); } catch (x) {} };
+      var go = function () { try { if (on && !mv && !shared.keyed && window.yrender && window.yrender.live && t === shared.text) ySession(t); } catch (x) { failed("drawing.js go", x); } };
       if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 300);
     }
     function R2(as) {   // the circles with those the drag shows elsewhere (shared.ringAs: id -> [x, y, r]) put there; null when none is

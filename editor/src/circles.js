@@ -4,6 +4,8 @@ import { sbJs } from './engines.js';
 import { link, noteSays, tool } from './create.js';
 import { livePose, poseNodes, unshift } from './live.js';
 
+// a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
+function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
     // ---------- circles (book/make-a-circle-2.html; notes/make-a-circle/design.md) ----------
     // A circle is a centre, a radius and its members (node ids). On an SBGN-ML map it is kept in the file, in the map's
     // drawing extension (the format's circles: sbgn_edit circlesOf, setCircles; book/make-a-circle-3.html, rule 2), on a
@@ -2382,7 +2384,7 @@ import { livePose, poseNodes, unshift } from './live.js';
         e.preventDefault(); e.stopImmediatePropagation();
         var el = V.view, k = sel, d0 = Math.hypot(P[0] - c.x, P[1] - c.y), ms = memberIdx(c), floor = floorOf(c), rs = null;
         drag = { k: k, C: circleOf(c), ghosts: null, hd: !!hd, Q: null, rd: {} };
-        try { el.setPointerCapture(e.pointerId); } catch (er) {}
+        try { el.setPointerCapture(e.pointerId); } catch (er) { failed("circles.js down", er); }
         var move = function (ev) {
           var Q = at(ev);
           drag.Q = Q;

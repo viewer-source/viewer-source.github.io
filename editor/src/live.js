@@ -2,6 +2,8 @@ import { shared, V } from './state.js';
 import { beadPose, boxOf, curved, drag, edges2, f1, full, gE, gN, grown, holds, inRim, line, livePath, mv, nodes2, num, outlineD, points, rimOf, ringsOf, tops, x0, y0 } from './core.js';
 import { svList, svParts } from './create.js';
 
+// a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
+function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
     // ---------- the live drawing of a move (editor/src/live.js) ----------
     // What a drag, a held arrow key, a dragged port or a resize shows before the release, on every format: the groups of
     // what moves shifted (shift, keyShift, unshift), the holders growing round it (liveFit, liveDraw, liveRec), a node
@@ -174,7 +176,7 @@ import { svList, svParts } from './create.js';
       // end piece run through the node)
       var tipAt = function (P, C, n, b, still, end) {
         var R = null, N = P.length;
-        try { R = rimOf(n, b, still); } catch (x) {}
+        try { R = rimOf(n, b, still); } catch (x) { failed("live.js tipAt", x); }
         var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, inn = function (q) { return !!R && inRim(R, [q[0] - cx, q[1] - cy]); };
         var I = function (j) { return end ? N - 1 - j : j; }, from = inn(P[I(0)]) ? 1 : N > 2 && inn(P[I(1)]) ? 2 : 0;
         if (!from) return end ? C[N - 1] : 0;
