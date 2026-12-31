@@ -616,6 +616,14 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-editwin .m2-ed-poff .m2-ed-phyb, #m2-editwin .m2-ed-poff .m2-ed-phyb input { opacity: .45; cursor: default; }   /* a tick box out of use (Reduced notation under Strict SBGN): pale, not clickable, its tick kept */
   #m2-editwin .m2-ed-pmap { margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-divider, var(--m2-frame)); font-size: 12px; line-height: 16px; color: var(--m2-ed-name); }   /* the map's choices for new nodes (palDrop, create.js), under the palette's own line, a line under them as under Properties (Switch where maps are saved below it) */
   #m2-editwin .m2-ed-pmap[hidden] { display: none; }
+  /* the Edit window as it was left, over a reload in edit mode (editShell): the copy in the editor's window's place, the
+     window's own parts laid out under it unseen (measured as usual), until editing starts */
+  #m2-editwin.m2-ed-shelled { position: relative; }
+  #m2-editwin.m2-ed-shelled > :not(.m2-ed-shell) { visibility: hidden; }
+  #m2-editwin > .m2-ed-shell { position: absolute; left: 0; top: 0; width: 100%; max-width: none; box-sizing: border-box; padding: inherit; }
+  #m2-editwin > .m2-ed-shell > * { max-width: 320px; }
+  #m2-view > img.m2-ed-gridshell { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; visibility: hidden; }
+  #m2-view > img.m2-ed-gridshell.m2-in { visibility: visible; }
   .m2.m2-ed-between:not(.m2-editing) #m2-editwin { pointer-events: none; }   /* held through a map switch (core.js between): shown as it was, no clicks until editing is on the next map */
   #m2-editwin .m2-ed-pmap .m2-ed-ptab { margin: 0; } #m2-editwin .m2-ed-pmap .m2-ed-ptab th { width: var(--m2-label-col); box-sizing: border-box; }   /* Style, Colours, Background: the label column of Grid size, so every control starts at one place */
   #m2-editwin .m2-ed-pmap .m2-ed-pdd { display: flex; align-items: center; gap: 4px; width: 100%; height: var(--m2-control-h); box-sizing: border-box; margin: 0; padding: 0 4px; border: var(--m2-hair) solid var(--m2-dd-edge, var(--m2-button)); border-radius: var(--m2-radius-button); background: var(--m2-dd-bg, var(--m2-bg)); color: var(--m2-ed-value); font: inherit; text-align: left; cursor: pointer; }   /* a Properties field with its arrow */
@@ -819,10 +827,11 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-editing #m2-view { cursor: default; }
   /* while editing, a node moved past the picture's edge stays in sight until the map is drawn again (else
      a compartment is cut off at the old right edge) */
-  .m2-editing svg#m2-img { overflow: visible; }
+  .m2-editing svg#m2-img, .m2-ed-pre svg#m2-img { overflow: visible; }
   /* a CellDesigner drawing's white canvas left out while editing (no visible canvas,
-     an endless space, as a GraphML map; white hides the grid): the file keeps its canvas size */
-  .m2-editing svg#m2-img > rect[width="100%"][height="100%"] { display: none; }
+     an endless space, as a GraphML map; white hides the grid): the file keeps its canvas size; also under the grid drawn
+     from a reload's record before editing starts (m2-ed-pre, editShell) */
+  .m2-editing svg#m2-img > rect[width="100%"][height="100%"], .m2-ed-pre svg#m2-img > rect[width="100%"][height="100%"] { display: none; }
   /* the download buttons of the page under the map, full width, as on the default page */
   #m2-dlwin a, #m2-extwin a { text-decoration: none; }   /* the action kind (recipe.css), 8 px apart */
   #m2-dlwin a svg, #m2-extwin a svg { display: none; }
@@ -1817,10 +1826,10 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // kept after editing or in this browser follow the theme as the site's do. dkBase: the picture's own address, read
   // again when the theme changes
   var dkUrls = [], putSeq = 0;
-  function dkPic(pic) {
+  function dkPic(pic) {   // also a reload in edit mode with the grid drawn from its record (editShell): the picture without its white page, as editing shows it
     if (!pic || pic.tagName !== 'IMG') return Promise.resolve(pic);
     var base = pic.dataset.dkBase || pic.src, m = current, ov = ovlOn();
-    if (!darkMap() && !ov) { if (pic.src === base) { pic.dataset.dkBase = base; return Promise.resolve(pic); } return decoded(base).then(function (i) { i.dataset.dkBase = base; return i; }); }
+    if (!darkMap() && !ov && !(editShell && editShell.gridEl)) { if (pic.src === base) { pic.dataset.dkBase = base; return Promise.resolve(pic); } return decoded(base).then(function (i) { i.dataset.dkBase = base; return i; }); }
     return fetch(base).then(function (r) { if (!r.ok) throw r.status; return r.blob(); }).then(function (b) {
       if (b.type && !/svg/.test(b.type) && !/\.svg\b/.test(base)) { pic.dataset.dkBase = base; return pic; }   // a PNG kept as it is
       return b.text().then(function (t) {   // with datasets ticked: drawn with them (overlay/panel.js), in a copy of the picture
@@ -3905,7 +3914,95 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         sessionStorage.setItem('atlas-reload', JSON.stringify({ path: location.pathname, map: recKey(chosen.id), at: addr(chosen.id), z: z, tx: tx, ty: ty, bz: bz, moved: moved }));
       else sessionStorage.removeItem('atlas-reload');
     } catch (e) { failed("atlas-app.html top", e); }
+    try {
+      var es = sessionStorage.getItem('atlas-reload') && editShell.snap();
+      if (es) sessionStorage.setItem('atlas-reload-edit', JSON.stringify(es)); else sessionStorage.removeItem('atlas-reload-edit');
+    } catch (e) { sessionStorage.removeItem('atlas-reload-edit'); }   // too large for the tab's storage: the next reload fills the Edit window as before
   });
+  // the Edit window over a reload in edit mode, as the application shell: drawn at once as it was left (its tools, palette
+  // and rows, and the map's grid once the map's picture is in), in its own look, from this tab's record atlas-reload-edit
+  // (written beside atlas-reload, used once); the editor's own window takes its place in the task editing starts in
+  // (core.js shownWhole: window.m2EditShell), so the two are one frame apart and the same. A press on it meanwhile is held
+  // and carried out on the editor's own control once editing is on, once each, in order (as editHeld for the pencil)
+  var editShell = (function () {
+    var S = { el: null, gridEl: null, rec: null, held: [], timer: 0 };
+    try {
+      var nav = performance.getEntriesByType('navigation')[0], r = nav && nav.type === 'reload' ? JSON.parse(sessionStorage.getItem('atlas-reload-edit') || 'null') : null, rv = reloaded();
+      sessionStorage.removeItem('atlas-reload-edit');
+      if (r && rv && r.path === location.pathname && r.map === rv.map && typeof r.html === 'string') S.rec = r;
+    } catch (e) { S.rec = null; }
+    function within(t) { return S.el && t && S.el.contains(t); }
+    function pathOf(t) { var p = []; for (var n = t; n !== S.el; n = n.parentNode) p.unshift(Array.prototype.indexOf.call(n.parentNode.children, n)); return p; }
+    function sig(t) { return [t.tagName, t.id, t.getAttribute('data-make') || '', t.getAttribute('title') || ''].join('|'); }
+    function hold(e) {   // the press noted, nothing done on the copy but the palette sign's pressed look
+      e.preventDefault(); e.stopPropagation();
+      var t = e.target.closest && e.target.closest('button, label, input, a, [role="tab"]');
+      if (!within(t) || t.disabled) return;
+      S.held.push({ path: pathOf(t), sig: sig(t), type: e.type });
+      var mk = t.getAttribute('data-make');
+      if (mk) Array.prototype.forEach.call(S.el.querySelectorAll('button[data-make]'), function (b) {
+        var on = b === t && (e.type === 'dblclick' || b.getAttribute('aria-pressed') !== 'true');
+        b.setAttribute('aria-pressed', String(on)); b.classList.toggle('m2-ed-sticky', on && e.type === 'dblclick');
+      });
+    }
+    S.put = function () {
+      if (!S.rec) return;
+      var ew = document.getElementById('m2-editwin'), sh = document.createElement('div');
+      sh.className = 'm2-ed-shell'; sh.innerHTML = S.rec.html;
+      ew.classList.add('m2-ed-shelled'); ew.appendChild(sh); S.el = sh;
+      if (window.ResizeObserver) (S.ro = new ResizeObserver(function () { if (S.el) ew.style.minHeight = S.el.offsetHeight + 'px'; })).observe(sh);   // the window as tall as the copy, before each paint (the copy lies over its own, shorter parts)
+      sh.addEventListener('mousedown', function (e) { if (e.target.closest && e.target.closest('select, input, textarea')) e.preventDefault(); }, true);   // a list not opened on the copy
+      sh.addEventListener('click', hold, true); sh.addEventListener('dblclick', hold, true);
+      var g = S.rec.grid;
+      if (g && g.url && g.dpr === (window.devicePixelRatio || 1)) {
+        var gi = document.createElement('img'); gi.className = 'm2-ed-gridshell'; gi.alt = ''; gi.setAttribute('aria-hidden', 'true'); gi.src = g.url;
+        view.insertBefore(gi, view.firstChild); S.gridEl = gi;
+      }
+      S.timer = setTimeout(function () { S.off(false); }, 10000);   // editing never started (the editor failed or the map cannot be edited): the copy goes
+    };
+    // with the map's picture, never on an empty map window: the grid, and the map window's editing look (m2-ed-pre: no white page, the website tag)
+    S.pictured = function () { if (S.gridEl) S.gridEl.classList.add('m2-in'); if (S.el || S.gridEl) grid.classList.add('m2-ed-pre'); };
+    S.off = function (replay) {
+      clearTimeout(S.timer);
+      var ew = document.getElementById('m2-editwin'), h = S.held;
+      if (S.el) { S.el.remove(); ew.classList.remove('m2-ed-shelled'); ew.style.minHeight = ''; }
+      if (S.ro) { S.ro.disconnect(); S.ro = null; }
+      if (S.gridEl) S.gridEl.remove();
+      grid.classList.remove('m2-ed-pre');
+      S.el = S.gridEl = null; S.held = [];
+      if (!replay) return;
+      h.forEach(function (q) {
+        var t = ew; q.path.forEach(function (i) { t = t && t.children[i]; });
+        if (!t || sig(t) !== q.sig) {   // the editor's window not as it was left: the same control by its id or sign, else the press dropped
+          var p = q.sig.split('|'); t = p[1] ? document.getElementById(p[1]) : p[2] ? ew.querySelector('button[data-make="' + p[2] + '"]') : null;
+          if (!t || !ew.contains(t)) return;
+        }
+        if (q.type === 'dblclick') t.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, view: window }));
+        else t.click();
+      });
+    };
+    S.snap = function () {   // the record written as the page goes, only while editing is on (or the copy still stands: the same record)
+      if (S.el) return S.rec;
+      if (!grid.classList.contains('m2-editing') || !chosen) return null;
+      var ew = document.getElementById('m2-editwin'), box = document.createElement('div');
+      Array.prototype.forEach.call(ew.children, function (k) {
+        var c = k.cloneNode(true), a = k.querySelectorAll('select, input'), b = c.querySelectorAll('select, input');
+        for (var i = 0; i < a.length; i++) {   // what the form holds that its markup does not (a password or text field's value never kept)
+          var x = a[i], y = b[i];
+          if (x.tagName === 'SELECT') Array.prototype.forEach.call(y.options, function (o, j) { if (j === x.selectedIndex) o.setAttribute('selected', ''); else o.removeAttribute('selected'); });
+          else if (x.type === 'checkbox' || x.type === 'radio') { if (x.checked) y.setAttribute('checked', ''); else y.removeAttribute('checked'); }
+          else if (x.type === 'number' || x.type === 'range') y.setAttribute('value', x.value);
+        }
+        box.appendChild(c);
+      });
+      var gc = document.getElementById('m2-ed-gridcv'), gr = null;
+      if (gc && gc.style.display !== 'none' && gc.width) gr = { url: gc.toDataURL(), dpr: window.devicePixelRatio || 1 };
+      return { path: location.pathname, map: recKey(chosen.id), html: box.innerHTML, grid: gr };
+    };
+    window.m2EditShell = function (on) { if (S.el || S.gridEl) S.off(!!on && !!chosen && !!S.rec && recKey(chosen.id) === S.rec.map); };
+    return S;
+  })();
+  editShell.put();
   // the icons' place: the row on top (--m2-icon-row), unless the reader chose the left column in Settings
   // (--m2-bar-choice); either way the row's tabs and behaviour (class m2-bar-tabs). Functions, not vars: railMark runs
   // before this point at load
@@ -6473,11 +6570,12 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var seq = ++putSeq;
     (kp ? Promise.resolve(kp.pic) : get(m.image + ver(m))).then(dkPic).then(function (pic) {
       if (current !== m || seq !== putSeq) return;   // another map, or the theme switched, since
-      if (!pic) { offNote(offline() && !m.mine); editorIn(); ed.pictured(true); return; }   // no picture: the Edit window waiting for it goes on (the editor draws its own); offline, the note
+      if (!pic) { offNote(offline() && !m.mine); editShell.pictured(); editorIn(); ed.pictured(true); return; }   // no picture: the Edit window waiting for it goes on (the editor draws its own); offline, the note
       if (pic !== img) { img.removeAttribute('id'); pic.id = 'm2-img'; pic.alt = m.title; img.replaceWith(pic); img = pic; }
       img.style.visibility = '';
       draw();
       if (!reloaded()) m2Shown();   // the first map in: the page shown whole (reloaded in edit mode: once editing has started, core.js begin, or at the limit)
+      editShell.pictured();
       editorIn();
       ed.pictured();   // the Edit window waiting for this picture (a reload in edit mode): editing starts on it
     });
@@ -7677,7 +7775,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function keepBar() {
       var bar = document.getElementById('m2-keepbar'), v = document.getElementById('m2-view'), m = keepMap();
       remindRows(); safariCheck();
-      var up = (grid.classList.contains('m2-editing') || grid.classList.contains('m2-ed-between')) && hasToken() && spacesFlow() && !!m && ((isHeld(m) && !m.liveRefused) || !inMine(m) || m.publishedAt === 'live');   // the owner editing a map visitors see: a website map (its row, a Tests map, its working version gone live)
+      var up = (grid.classList.contains('m2-editing') || grid.classList.contains('m2-ed-between') || grid.classList.contains('m2-ed-pre')) && hasToken() && spacesFlow() && !!m && ((isHeld(m) && !m.liveRefused) || !inMine(m) || m.publishedAt === 'live');   // the owner editing a map visitors see: a website map (its row, a Tests map, its working version gone live)
       v.classList.toggle('m2-site-edit', up);
       if (up && !siteWas && remindOn('site')) siteAsk();
       siteWas = up;
@@ -7770,8 +7868,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       veil.addEventListener('m2-beside', beside); addEventListener('hashchange', moved);
       window.addEventListener('keydown', key, true);
     }
-    if (window.MutationObserver) new MutationObserver(function () { var e = grid.classList.contains('m2-editing') + '/' + grid.classList.contains('m2-ed-between'); if (e !== keepEd) { keepEd = e; keepBar(); } }).observe(grid, { attributes: true, attributeFilter: ['class'] });   // editing on or off: the bar follows
-    var keepEd = 'false/false';
+    if (window.MutationObserver) new MutationObserver(function () { var e = grid.classList.contains('m2-editing') + '/' + grid.classList.contains('m2-ed-between') + '/' + grid.classList.contains('m2-ed-pre'); if (e !== keepEd) { keepEd = e; keepBar(); } }).observe(grid, { attributes: true, attributeFilter: ['class'] });   // editing on or off: the bar follows
+    var keepEd = 'false/false/false';
     ['pointerdown', 'mousedown', 'touchstart', 'wheel', 'dblclick', 'contextmenu'].forEach(function (t) {   // the bar's own: never a pan, a selection or the map's menu
       document.getElementById('m2-keepbar').addEventListener(t, function (e) { e.stopPropagation(); }, { passive: t === 'touchstart' || t === 'wheel' });
     });
@@ -7946,7 +8044,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (!now) s.fetchPriority = 'low';   // behind the next maps' pictures
       s.src = EDITOR + 'editor.js' + BUILD;
       s.onload = function () { offCode(); grid.classList.remove('m2-edit-wait'); editor = window.m2Editor(V); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
-      s.onerror = function () { grid.classList.remove('m2-edit-wait'); editHeld = false; editorAsked = false; ownIn = true; var pe = editorWait.indexOf(privEnd); if (pe >= 0) { editorWait.splice(pe, 1); privEnd(); } if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };   // privEnd waiting for the code: the wait for the owner's maps ends, no editor to read them
+      s.onerror = function () { editShell.off(false); grid.classList.remove('m2-edit-wait'); editHeld = false; editorAsked = false; ownIn = true; var pe = editorWait.indexOf(privEnd); if (pe >= 0) { editorWait.splice(pe, 1); privEnd(); } if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };   // privEnd waiting for the code: the wait for the owner's maps ends, no editor to read them
       document.head.appendChild(s);
     }, 0);
   }
