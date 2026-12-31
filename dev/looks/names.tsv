@@ -1,0 +1,26 @@
+# The named values a look may set (book viewer/interface-looks-3), one line each: the name, the scope it is set on
+# (:root, the page; else the window it is set on, as the page sets it), its kind (the panel groups by it), what it
+# changes, and what the page falls back to where it sets no value of its own (blank: the page sets one).
+# A new line here needs its value in the default look; tests/looks.js holds the two together.
+name	scope	kind	what	fallback
+--m2-sign	:root	signs	the grey signs and icons of the panels: the icon row, the Edit tools, the palette, the circled i	
+--m2-sign-hover	:root	signs	a sign under the pointer	
+--m2-sign-on	:root	signs	a pressed sign	
+--m2-ed-name	#m2-editwin, #m2-setwin	text greys	the names of items in Settings and the Edit window (Theme, Grid size, Label)	
+--m2-ed-value	#m2-editwin, #m2-setwin	text greys	values, drop-downs and choices in Settings and the Edit window	
+--m2-head	#m2-setwin	text greys	the section titles in Settings (Display, List, Notation, Editing)	var(--m2-faint)
+--m2-label-line	#m2-setwin	text greys	the line labels in Settings (Limits, New maps, Padding, Circles)	var(--m2-ed-name)
+--m2-ed-tick	#m2-editwin, #m2-setwin	marks	a ticked box in Settings and the Edit window	
+--m2-tick-size	:root	marks	tick boxes and round choices everywhere	
+--m2-tick-size	#m2-editwin, #m2-setwin	marks	tick boxes and round choices in Settings and the Edit window	inherited
+--m2-dd-edge	:root	controls	the edge of drop-downs, fields and text buttons	var(--m2-button)
+--m2-dd-edge	#m2-editwin	controls	the edge of drop-downs, fields and text buttons in the Edit window	inherited
+--m2-control-h	:root	controls	the height of drop-downs and text buttons	
+--m2-radius-button	:root	controls	the corners of drop-downs and buttons	
+--m2-radius-button	#m2-editwin	controls	the corners of drop-downs and buttons in the Edit window	inherited
+--m2-hair	:root	lines	every 1 px edge and frame (the default: 1px on narrow windows, a whole pixel under the zoom on wide ones)	by window width
+--m2-cross	:root	lines	the close cross and the group chevrons	
+--m2-type	:root	type	labels, values, fields, lists and notes of the panels	
+--m2-type-big	:root	type	the PD and AF tabs, the full-width actions, the list's rows	
+--m2-type-title	:root	type	a panel's own title	
+--m2-label-col	:root	layout	the label column of Settings' and the Edit window's rows	

@@ -1,0 +1,34 @@
+/* look: greyish
+   theme: fog
+   The values of 22 December 2026 (viewer-source 8c32838) over today's recipe (book viewer/interface-looks-2,
+   section 1): lighter signs and names, smaller tick boxes, section titles and line labels in the values' dark, the
+   Edit window's drop-downs in the fields' light edge with 4 px corners, edges of 1 px. */
+:root {
+  --m2-sign: #80868b;
+  --m2-sign-hover: #80868b;
+  --m2-sign-on: #70757a;
+  --m2-tick-size: 13px;
+  --m2-dd-edge: #777;
+  --m2-control-h: 22px;
+  --m2-radius-button: 5px;
+  --m2-hair: 1px;
+  --m2-cross: #b4b4b4;
+  --m2-type: 12px;
+  --m2-type-big: 14px;
+  --m2-type-title: 13px;
+  --m2-label-col: 96px;
+}
+#m2-editwin, #m2-setwin {
+  --m2-ed-name: #5f6368;
+  --m2-ed-value: #202124;
+  --m2-ed-tick: #70757a;
+  --m2-tick-size: 12px;
+}
+#m2-setwin {
+  --m2-head: #202124;
+  --m2-label-line: #202124;
+}
+#m2-editwin {
+  --m2-dd-edge: #ddd;
+  --m2-radius-button: 4px;
+}

@@ -104,6 +104,7 @@ delete-group.js	1	-
 delete-next.js	2	-	
 deleted-key.js	3	-	
 deleted.js	4	2	
+dev-looks.js	2	-	
 drag-new-folder.js	6	-	
 drag-preview.js	5	-	LIVE=1 --data={data}
 drop-group.js	6	-	

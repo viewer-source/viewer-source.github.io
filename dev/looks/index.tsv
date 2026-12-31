@@ -1,0 +1,5 @@
+# The looks of the developer panel (book viewer/interface-looks-3): the file dev/looks/<look>.css, its end
+# (default: the page's own values, written out; else the day it is adopted or removed, warned past it), about it.
+look	end	about
+crisp	default	the look since 30 December 2026, the page's own values
+greyish	2027-01-31	the look of 22 December 2026 (viewer-source 8c32838) over today's recipe, with Fog

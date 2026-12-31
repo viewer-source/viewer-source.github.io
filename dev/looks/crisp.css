@@ -1,0 +1,32 @@
+/* look: crisp
+   theme: white
+   The page's own values since 30 December 2026, written out: the default (index.tsv). */
+:root {
+  --m2-sign: #70757a;
+  --m2-sign-hover: #70757a;
+  --m2-sign-on: #5f6368;
+  --m2-tick-size: 14.44px;
+  --m2-dd-edge: #777;
+  --m2-control-h: 22px;
+  --m2-radius-button: 5px;
+  --m2-hair: calc(1px / 0.9);
+  --m2-cross: #b4b4b4;
+  --m2-type: 12px;
+  --m2-type-big: 14px;
+  --m2-type-title: 13px;
+  --m2-label-col: 96px;
+}
+#m2-editwin, #m2-setwin {
+  --m2-ed-name: #3c4043;
+  --m2-ed-value: #202124;
+  --m2-ed-tick: #5f6368;
+  --m2-tick-size: 14.44px;
+}
+#m2-setwin {
+  --m2-head: #888;
+  --m2-label-line: #3c4043;
+}
+#m2-editwin {
+  --m2-dd-edge: #777;
+  --m2-radius-button: 5px;
+}

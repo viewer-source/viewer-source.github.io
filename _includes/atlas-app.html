@@ -133,6 +133,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   setTimeout(window.m2Shown, 1000);
   // the theme (Settings, Display) set before anything is painted, so the page never shows another theme's colours first
   try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'fog-new') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Linen and grey, gone: Linen and blue */ if (m2Th === 'linen') { m2Th = 'linen-blue'; localStorage.setItem('atlas-theme', m2Th); }   /* the blue and the light top bar, gone: Fog, whose top bar is its panels' grey */ if (m2Th === 'fog-blue' || m2Th === 'fog-light') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* the second Fog is Fog */ if (m2Th === 'neutral' || m2Th === 'pathwaydesigner') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* themes no longer offered: Default */ if (m2Th === 'white' || m2Th === 'grey') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* White and blue, the default, keeps no key; White and grey, gone: White and blue */ if (m2Th === 'fog-grey' || m2Th === 'fog-dark') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Fog with a grey or dark top bar, gone: Fog */ if (m2Th === 'washi-plain') { m2Th = 'washi'; localStorage.setItem('atlas-theme', m2Th); }   /* Washi, plain map, gone: Washi */ if (m2Th === 'dark') { m2Th = 'dark-flat'; localStorage.setItem('atlas-theme', m2Th); }   /* Dark (experimental), gone: Dark flat */ if (m2Th === 'manga-light' || m2Th === 'manga-pale') { m2Th = 'manga'; localStorage.setItem('atlas-theme', m2Th); }   /* Manga light and Manga very light, gone: Manga */ if (m2Th === 'cast-iron-brushed') { m2Th = 'cast-iron'; localStorage.setItem('atlas-theme', m2Th); }   /* Cast iron, brushed, gone: Cast iron */   /* Cast iron, brushed: Cast iron with the brush on */ if (m2Th === 'auto') m2Th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark-flat' : null;   /* Automatic: Dark while the device is dark, else White and blue */ if (m2Th === 'cast-iron-2') { m2Th = 'cast-iron'; localStorage.setItem('atlas-theme', m2Th); }   /* Cast iron 2, now Cast iron */ if (m2Th === 'cast-iron' && matchMedia('(max-width: 940px)').matches) m2Th = 'dark-flat';   /* Cast iron's grain is too heavy for a phone: Dark there, the choice kept */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) { failed("atlas-app.html top", e); }
+  // a look of the developer panel (dev/looks.js), kept only in a browser that chose one: put in before anything is
+  // painted, as the theme; ?dev=0 drops it (devStart)
+  try { var m2Lk = localStorage.getItem('atlas-dev-look'), m2Lc = m2Lk && !/[?&]dev=0(&|$)/.test(location.search) && localStorage.getItem('atlas-dev-css'); if (m2Lc) { var m2Ls = document.createElement('style'); m2Ls.id = 'm2-dev-look'; m2Ls.textContent = m2Lc; document.head.appendChild(m2Ls); document.documentElement.setAttribute('data-look', m2Lk); var m2Lt = localStorage.getItem('atlas-dev-theme'); if (m2Lt === 'white') document.documentElement.removeAttribute('data-theme'); else if (m2Lt) document.documentElement.setAttribute('data-theme', m2Lt); } } catch (e) { failed("atlas-app.html top, the developer look", e); }
   // --zoom (style.scss) undoes the page's zoom for window-based sizes (calc(100vw / var(--zoom))). Engines differ: Chrome
   // draws 100vw zoomed like everything else, so the stylesheet's 0.9 is right; Safari draws it at the window's full
   // width, where 0.9 made the page a ninth wider than the window. Measured here against the page's own width, both in
@@ -638,7 +641,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-editwin .m2-ed-pmap[hidden] { display: none; }
   .m2.m2-ed-between:not(.m2-editing) #m2-editwin { pointer-events: none; }   /* held through a map switch (core.js between): shown as it was, no clicks until editing is on the next map */
   #m2-editwin .m2-ed-pmap .m2-ed-ptab { margin: 0; } #m2-editwin .m2-ed-pmap .m2-ed-ptab th { width: var(--m2-label-col); box-sizing: border-box; }   /* Style, Colours, Background: the label column of Grid size, so every control starts at one place */
-  #m2-editwin .m2-ed-pmap .m2-ed-pdd { display: flex; align-items: center; gap: 4px; width: 100%; height: 22px; box-sizing: border-box; margin: 0; padding: 0 4px; border: var(--m2-hair) solid var(--m2-dd-edge, var(--m2-button)); border-radius: var(--m2-radius-button); background: var(--m2-dd-bg, var(--m2-bg)); color: var(--m2-ed-value); font: inherit; text-align: left; cursor: pointer; }   /* a Properties field with its arrow */
+  #m2-editwin .m2-ed-pmap .m2-ed-pdd { display: flex; align-items: center; gap: 4px; width: 100%; height: var(--m2-control-h); box-sizing: border-box; margin: 0; padding: 0 4px; border: var(--m2-hair) solid var(--m2-dd-edge, var(--m2-button)); border-radius: var(--m2-radius-button); background: var(--m2-dd-bg, var(--m2-bg)); color: var(--m2-ed-value); font: inherit; text-align: left; cursor: pointer; }   /* a Properties field with its arrow */
   #m2-editwin .m2-ed-pmap .m2-ed-pdd:hover:not(:disabled), #m2-editwin .m2-ed-pmap .m2-ed-pdd[aria-expanded="true"] { border-color: var(--m2-sign-edge); background: var(--m2-bg); color: var(--m2-ed-value); }   /* a field, not a button: no accent */
   #m2-editwin .m2-ed-pmap .m2-ed-pdd span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #m2-editwin .m2-ed-pmap .m2-ed-pdd svg { flex: none; width: 10px; height: 6px; color: var(--m2-sign); }
@@ -885,7 +888,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-legend [data-leg]:not(button):not(.m2-on) { display: none; }
   #m2-setwin { padding: 0; font-size: 12px; line-height: 1.45; color: var(--m2-ed-name);
     max-height: calc(100vh / var(--zoom, 1) - 110px); overflow-y: auto; overscroll-behavior: contain; }   /* scrolls inside the panel, as the Edit window; the wheel over it never moves the page, at its end or when it fits */
-  #m2-setwin .m2-set-k { margin: 4px 0 6px; color: var(--m2-faint); }   /* a block's heading in the list's folder-name grey, as Fresh's */
+  #m2-setwin .m2-set-k { margin: 4px 0 6px; color: var(--m2-head, var(--m2-faint)); }   /* a block's heading in the list's folder-name grey, as Fresh's; --m2-head names it for a look (dev/looks/) */
   #m2-setwin .m2-set-note { font-size: 12px; color: var(--m2-muted); margin: 6px 0 14px; }
   #m2-setwin .m2-set-row { display: flex; flex-wrap: wrap; gap: 6px; }
   /* Settings' choices: the text kind (.m2-ui-text, recipe.css), chosen with .m2-on */
@@ -904,7 +907,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-setwin .m2-set-tick input { flex: none; margin: 0; font: inherit; line-height: inherit; accent-color: var(--m2-accent); --m2-tick: var(--m2-accent); cursor: pointer; }   /* the label's font and line, so 1lh below is its line, not the control font's each engine sets */
   /* the paddings (Editing): Padding, then each kind's name and its short list on the right, the rows the Settings
      column's 204 px, each list as wide as its value */
-  #m2-setwin .m2-set-padk { margin: 4px 0 6px; color: var(--m2-ed-name); }   /* Limits, New maps, Padding, Circles: a line in the labels' grey, the explanation after a colon (book viewer/interface-recipe-3) */
+  #m2-setwin .m2-set-padk { margin: 4px 0 6px; color: var(--m2-label-line, var(--m2-ed-name)); }   /* Limits, New maps, Padding, Circles: a line in the labels' grey, the explanation after a colon (book viewer/interface-recipe-3) */
   #m2-setwin .m2-set-pad { display: grid; grid-template-columns: var(--m2-label-col) minmax(0, 1fr); align-items: center; gap: 6px; max-width: 320px; margin: 0 0 6px; color: var(--m2-ed-name); white-space: nowrap; }   /* a row: its name in the label column, its drop-down filling the rest, one column for every drop-down of Settings */
   #m2-setwin .m2-set-pad select, #m2-setwin .m2-set-pad #m2-set-pad-comp, #m2-setwin .m2-set-pad #m2-set-pad-cx, #m2-setwin .m2-set-names select { width: 100%; min-width: 0; max-width: none; text-overflow: ellipsis; }
   #m2-setwin .m2-set-names > span { min-width: 0; }
@@ -933,7 +936,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
      so a place's own class (.m2-ov-scale) sets the width only and never brings back a look of its own.
      Width: a box under its label spans the content's width (Environment, Overlays' Scale); a box beside its label fills
      the row after the label column, up to 13em (Theme); in the Edit window the value cell's width, as the text fields. */
-  :is(#m2-sel, body) select { -webkit-appearance: none; appearance: none; box-sizing: border-box; height: 22px; padding: 0 20px 0 4px; border: var(--m2-hair) solid var(--m2-dd-edge, var(--m2-button)); border-radius: var(--m2-radius-button); background-color: var(--m2-dd-bg, var(--m2-bg)); color: var(--m2-ed-value, inherit); font: inherit; font-size: 12px; line-height: normal; outline: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2380868b' stroke-width='1.2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: 10px 6px; background-position: right 5px center; }
+  :is(#m2-sel, body) select { -webkit-appearance: none; appearance: none; box-sizing: border-box; height: var(--m2-control-h); padding: 0 20px 0 4px; border: var(--m2-hair) solid var(--m2-dd-edge, var(--m2-button)); border-radius: var(--m2-radius-button); background-color: var(--m2-dd-bg, var(--m2-bg)); color: var(--m2-ed-value, inherit); font: inherit; font-size: 12px; line-height: normal; outline: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2380868b' stroke-width='1.2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: 10px 6px; background-position: right 5px center; }
   :is(#m2-sel, body) select:focus, :is(#m2-sel, body) select:focus-visible { outline: none; border-color: var(--m2-sign-edge); }
   #m2-setwin .m2-set-nrow { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; max-width: 320px; margin: 3.33px 0; }   /* 3 px as seen above and below, as Fresh's */
   #m2-setwin .m2-set-nrow .m2-set-tick { margin: 0; flex: 1; align-items: flex-start; }
@@ -2212,11 +2215,38 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     if (v === was) return;
     setDid(setTheme, was, v);
     try { if (v === 'white') localStorage.removeItem('atlas-theme'); else localStorage.setItem('atlas-theme', v); } catch (e) { failed("atlas-app.html setTheme", e); }
+    try { localStorage.removeItem('atlas-dev-theme'); } catch (e) { failed("atlas-app.html setTheme, the developer look's theme", e); }   // a theme chosen here wins over a developer look's (dev/looks.js) until its next switch
     themeDraw(themeDrawn(v));
     showSettings();
   }
   function themeFollow() { themeDraw(themeDrawn(themeNow())); }   // the device turned dark or light, or the window narrow or wide
   if (darkMq.addEventListener) { darkMq.addEventListener('change', themeFollow); thinMq.addEventListener('change', themeFollow); }
+  // The developer panel (dev/looks.js, book viewer/interface-looks-3): looks of the interface switched and compared, out
+  // of Settings. ?dev in the address opens it, ?dev=0 ends it and drops its look; Ctrl+Shift+D opens and closes it (Ctrl
+  // on the Mac too: Chrome keeps Cmd+Shift+D). Its code is fetched on first use: a browser with no look or open panel
+  // kept loads nothing of it.
+  var DEVP = '{{ include.dev | default: "/dev/" }}', devWait = null;
+  function devTheme(t) {   // a look's theme drawn, never kept as Settings' choice; null: Settings' own again
+    if (t) { themeDraw(themeDrawn(t)); return; }
+    var k = themeKept(); themeDraw(themeDrawn(k && THEMES.some(function (x) { return x[0] === k; }) ? k : 'white'));
+  }
+  function devLoad(then) {
+    if (!devWait) devWait = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = DEVP + 'looks.js' + BUILD; s.onload = res; s.onerror = rej; document.head.appendChild(s); })
+      .then(function () { return window.M2Dev.init({ base: DEVP, build: BUILD, theme: devTheme }); })
+      .catch(function (e) { devWait = null; failed("atlas-app.html devLoad", e); });
+    devWait.then(function () { if (window.M2Dev) then(window.M2Dev); });
+  }
+  (function devStart() {
+    var q = location.search, kept = function (k) { try { return localStorage.getItem(k); } catch (e) { failed("atlas-app.html devStart", e); return null; } };
+    if (/[?&]dev=0(&|$)/.test(q)) {
+      try { ['atlas-dev-open', 'atlas-dev-look', 'atlas-dev-css', 'atlas-dev-theme', 'atlas-dev-flip', 'atlas-dev-draft'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { failed("atlas-app.html devStart, ?dev=0", e); }
+      document.documentElement.removeAttribute('data-look');
+    } else if (/[?&]dev(=[^0&][^&]*)?(&|$)/.test(q)) devLoad(function (d) { d.open(); });
+    else if (kept('atlas-dev-open') || kept('atlas-dev-look')) devLoad(function (d) { if (kept('atlas-dev-open')) d.open(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey && e.code === 'KeyD') { e.preventDefault(); e.stopPropagation(); devLoad(function (d) { d.toggle(); }); }
+    }, true);
+  })();
   (function () {
     var s = document.getElementById('m2-set-theme');
     THEMES.forEach(function (x) { var o = document.createElement('option'); o.value = x[0]; o.textContent = x[1]; s.appendChild(o); });
