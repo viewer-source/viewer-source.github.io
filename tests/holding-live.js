@@ -88,7 +88,10 @@ function compare(what, want, got) {
   await gesture('the free glyph dragged into the compartment (it joins)', 'plain', [F], function () { return drag([f[0] + f[2] / 2, f[1] + f[3] / 2], [cr[0] + cr[2] / 2, cr[1] + cr[3] / 2 + a[3] + 10]); });
   // the compartment resized from its left edge past the member (it is let go): selected first by a click on its border
   await gesture('the compartment resized past its member (it is let go)', 'box', [C], async function () {
-    await p.keyboard.press('Escape'); await p.mouse.click(cr[0] + 1, cr[1] + cr[3] / 2); await settle(p, 400);
+    // selected by a click on its top border, away from the map's own compartment: since the columns beside the map grew
+    // (1 January) its left border lies 3 map units from that one's right border, and a click there takes the smaller;
+    // the press on its left side then takes its handle, as the selected one's comes first (core.js handleAt)
+    await p.keyboard.press('Escape'); await p.mouse.click(cr[0] + cr[2] / 2, cr[1] + 1); await settle(p, 400);
     await p.mouse.move(cr[0] + 1, cr[1] + cr[3] / 2); await p.mouse.down(); await p.mouse.move(a[0] + a[2] + 30, cr[1] + cr[3] / 2, { steps: 16 }); await settle(p, 150); await p.mouse.up(); await settle(p, 1800);
   });
   ok('no page errors', !errs.length, errs.slice(0, 3).join(' | '));

@@ -87,7 +87,9 @@ var mid = function (x) { return (x.l + x.r) / 2; };
   await p.close();
   // Read: a map starts at its top, centred left to right in the same room
   p = await open(b, 1440, { 'atlas-view': 'read' }, 'glycolysis'); a = await rects(p);
-  ok('Read, no panel: the map left of the middle by the panel\'s half', near(mid(a.map), (a.view.l + a.view.r - 232) / 2, 3), 'map ' + mid(a.map).toFixed(0));
+  // the room as the panel takes it when it opens (the map window narrowed), not a number of its own: the usual width changes
+  ok('annotations open (Read)', await annotate(p)); c = await rects(p);
+  ok('Read, no panel: the map left of the middle by the panel\'s half', near(mid(a.map), (a.view.l + c.view.r) / 2, 3), 'map ' + mid(a.map).toFixed(0) + ', the map window with the panel open ' + c.view.l.toFixed(0) + ' to ' + c.view.r.toFixed(0));
   await p.close();
   // Left chosen: no room on the right
   p = await open(b, 1440, { 'atlas-view': 'fit', 'atlas-info-side': 'left' }, 'glycolysis'); a = await rects(p);

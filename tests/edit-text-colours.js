@@ -1,6 +1,6 @@
 // The Edit window's text in two colours on every format (atlas-app.html, --m2-ed-name and --m2-ed-value): names,
-// headings and tick boxes' labels in the palette, the map's choices, Properties and Grid size #5f6368 (a fold's summary, Notation's Default, the muted grey); a value in a
-// field or a dropdown #202124; every tick box there 14.44 px (13 px as seen, as Fresh's Settings since 05fde351) with the same light grey tick #888. SBGN-ML, CellDesigner and GraphML,
+// headings and tick boxes' labels in the palette, the map's choices, Properties and Grid size #3c4043 (Interface recipe, steps 4 and 5: --m2-ed-name) (a fold's summary, Notation's Default, the muted grey); a value in a
+// field or a dropdown #202124; every tick box there 14.44 px (13 px as seen, as Fresh's Settings since 05fde351) with the same tick #5f6368 (--m2-ed-tick). SBGN-ML, CellDesigner and GraphML,
 // a node selected so Properties shows (GraphML has no palette here). No script error.
 //   node tests/edit-text-colours.js [site address]
 var mapAddr = require('./lib/map-id.js');
@@ -38,11 +38,11 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
       return { names: names, values: values, ticks: ticks, fold: fold, tabs: tabs, muted: muted, props: props };
     });
     if (!/graphml/.test(m)) ok(m + ': Properties shown', r.props > 0);
-    ok(m + ': names one grey', Object.keys(r.names).join() === 'rgb(95, 99, 104)', JSON.stringify(r.names));
+    ok(m + ': names one grey', Object.keys(r.names).join() === 'rgb(60, 64, 67)', JSON.stringify(r.names));
     if (Object.keys(r.tabs).length) ok(m + ': the notation\'s tabs one colour', Object.keys(r.tabs).length === 1, JSON.stringify(r.tabs));
     ok(m + ': the Notation fold\'s summary in the panel\'s muted grey', !Object.keys(r.fold).length || Object.keys(r.fold).join() === r.muted, JSON.stringify(r.fold) + ' muted ' + r.muted);
     ok(m + ': values one colour', Object.keys(r.values).join() === 'rgb(32, 33, 36)', JSON.stringify(r.values));
-    ok(m + ': tick boxes one size and tick', Object.keys(r.ticks).length <= 1 && Object.keys(r.ticks).every(function (k) { return k === '14px rgb(136, 136, 136)'; }), JSON.stringify(r.ticks));
+    ok(m + ': tick boxes one size and tick', Object.keys(r.ticks).length <= 1 && Object.keys(r.ticks).every(function (k) { return k === '14px rgb(95, 99, 104)'; }), JSON.stringify(r.ticks));
   }
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close(); process.exit(bad ? 1 : 0);

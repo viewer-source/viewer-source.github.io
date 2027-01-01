@@ -91,7 +91,7 @@ function locate(page, label, role) {
   };
   var shut = async function () { await page.keyboard.press('Escape'); await settle(page, 200); };
 
-  await open('fncvwrqj');   // Glycolysis, an SBGN-ML map: 2 PG with no identifiers, ADP with
+  await open('fncvwrqj');   // Glycolysis, an SBGN-ML map: 2 PG and hexokinase with no identifiers
   var bx = await locate(page, '2 PG'), p;
   ok('2 PG found in the picture', !!bx);
   if (bx) {
@@ -107,12 +107,14 @@ function locate(page, label, role) {
     ok('a click on hexokinase opens "Protein: hexokinase" with "No identifiers"', p.head === 'Protein: hexokinase' && p.none, JSON.stringify(p));
     await shut();
   } else ok('hexokinase found in the picture', false);
-  bx = await locate(page, 'ADP');
+  // an annotated one on another SBGN-ML map: Glycolysis went back to before its identifiers on the owner's word (30 December)
+  await open('aqt734mp');   // Regulation of glycolysis, an SBGN-ML map: cAMP with its identifiers
+  bx = await locate(page, 'cAMP');
   if (bx) {
     p = await click(bx, 0.5, 0.5);
-    ok('an annotated one unchanged: "Simple molecule: ADP" with its Annotations, no "No identifiers"', p.head === 'Simple molecule: ADP' && p.ann && !p.none, JSON.stringify(p));
+    ok('an annotated one unchanged: "Simple molecule: cAMP" with its Annotations, no "No identifiers"', p.head === 'Simple molecule: cAMP' && p.ann && !p.none, JSON.stringify(p));
     await shut();
-  } else ok('ADP found in the picture', false);
+  } else ok('cAMP found in the picture', false);
 
   await open('w76d8zsk');   // Glycolysis, a CellDesigner map: a complex with no identifiers round two annotated members
   bx = await locate(page, 'PKA-R:cAMP');
