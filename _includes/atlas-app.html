@@ -660,7 +660,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-cdsv, .m2-cdsv:focus, .m2-cdsv input:focus, .m2-cdsv select:focus, .m2-cdsv button:focus { outline: none; box-shadow: none; }   /* quiet: no focus ring or highlight */
   .m2-cdsv input:focus { border-color: #888; }
   .m2-cdsv ::selection { background: #ddd; color: inherit; }
-  .m2-cx.m2-cdsv button:hover, .m2-cx.m2-cdsv button:focus-visible { background: var(--m2-soft); color: inherit; }   /* Remove: the silent action's grey with the window's own text, not the menus' accent and white */
+  .m2-cx.m2-cdsv:not(.m2-cx-still) button:hover, .m2-cx.m2-cdsv button:focus-visible { background: var(--m2-soft); color: inherit; }   /* Remove: the silent action's grey with the window's own text, not the menus' accent and white */
   .m2-cdsv button { font: inherit; padding: 2px 10px; margin-top: 2px; }
   .m2-cx.m2-ci button[aria-checked="true"], .m2-cx.m2-ci:not(.m2-cx-still) button[aria-checked="true"]:hover { color: #bdc1c6; background: none; }   /* the own kind: greyed, not a choice */
   /* the circled i beside Connecting arcs (an info glyph): a sign button
