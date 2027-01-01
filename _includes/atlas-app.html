@@ -134,8 +134,13 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // arrived, and the half-parsed page was shown without its layout (the search box and a half-high map window for
   // 0.25 s on Fast 3G, then the icon row in their place; book viewer/reload-blinks-11)
   setTimeout(function () { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.m2Shown); else window.m2Shown(); }, 400);
+  // the themes (Settings, Display, Theme): key, name, and 'off' for a theme not offered in Settings (the developer
+  // window's Themes tool shows it and tries it on in this browser; node tests/looks.js themes writes this list)
+  window.m2Themes = [['white', 'Light'], ['fog', 'Fog'], ['washi', 'Washi (paper fibers)'], ['manga', 'Manga', 'off'], ['manga-grey', 'Manga (grey)', 'off'], ['dark-flat', 'Dark']];
+  // offered in Settings: the list's mark, unless this browser tried it otherwise in the developer window (atlas-dev-themes)
+  window.m2ThemeOffered = function (k) { var t = null; try { t = JSON.parse(localStorage.getItem('atlas-dev-themes') || 'null'); } catch (e) { t = null; } if (t && typeof t[k] === 'boolean') return t[k]; return window.m2Themes.some(function (x) { return x[0] === k && x[2] !== 'off'; }); };
   // the theme (Settings, Display) set before anything is painted, so the page never shows another theme's colours first
-  try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'fog-new') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); } if (m2Th === 'linen' || m2Th === 'linen-blue') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Linen, gone: Fog, the nearest look */   /* the blue and the light top bar, gone: Fog, whose top bar is its panels' grey */ if (m2Th === 'fog-blue' || m2Th === 'fog-light') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* the second Fog is Fog */ if (m2Th === 'neutral' || m2Th === 'pathwaydesigner') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* themes no longer offered: Default */ if (m2Th === 'white' || m2Th === 'grey') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* Light, the default, keeps no key; White and grey, gone: Light */ if (m2Th === 'fog-grey' || m2Th === 'fog-dark') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Fog with a grey or dark top bar, gone: Fog */ if (m2Th === 'washi-plain') { m2Th = 'washi'; localStorage.setItem('atlas-theme', m2Th); }   /* Washi, plain map, gone: Washi */ if (m2Th === 'dark') { m2Th = 'dark-flat'; localStorage.setItem('atlas-theme', m2Th); }   /* Dark (experimental), gone: Dark flat */ if (m2Th === 'manga-light' || m2Th === 'manga-pale') { m2Th = 'manga'; localStorage.setItem('atlas-theme', m2Th); }   /* Manga light and Manga very light, gone: Manga */ if (m2Th === 'cast-iron' || m2Th === 'cast-iron-2' || m2Th === 'cast-iron-brushed') { m2Th = 'dark-flat'; localStorage.setItem('atlas-theme', m2Th); }   /* Cast iron (and its earlier versions), gone: Dark, the nearest look */ if (m2Th === 'auto') m2Th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark-flat' : null;   /* Automatic (the phone's menu): Dark while the device is dark, else Light */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) { failed("atlas-app.html top", e); }
+  try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'fog-new') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); } if (m2Th === 'linen' || m2Th === 'linen-blue') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Linen, gone: Fog, the nearest look */   /* the blue and the light top bar, gone: Fog, whose top bar is its panels' grey */ if (m2Th === 'fog-blue' || m2Th === 'fog-light') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* the second Fog is Fog */ if (m2Th === 'neutral' || m2Th === 'pathwaydesigner') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* themes no longer offered: Default */ if (m2Th === 'white' || m2Th === 'grey') { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* Light, the default, keeps no key; White and grey, gone: Light */ if (m2Th === 'fog-grey' || m2Th === 'fog-dark') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Fog with a grey or dark top bar, gone: Fog */ if (m2Th === 'washi-plain') { m2Th = 'washi'; localStorage.setItem('atlas-theme', m2Th); }   /* Washi, plain map, gone: Washi */ if (m2Th === 'dark') { m2Th = 'dark-flat'; localStorage.setItem('atlas-theme', m2Th); }   /* Dark (experimental), gone: Dark flat */ if (m2Th === 'manga-light' || m2Th === 'manga-pale') { m2Th = 'manga'; localStorage.setItem('atlas-theme', m2Th); }   /* Manga light and Manga very light, gone: Manga */ if (m2Th === 'cast-iron' || m2Th === 'cast-iron-2' || m2Th === 'cast-iron-brushed') { m2Th = 'dark-flat'; localStorage.setItem('atlas-theme', m2Th); }   /* Cast iron (and its earlier versions), gone: Dark, the nearest look */ if (m2Th === 'auto') m2Th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark-flat' : null;   /* Automatic (the phone's menu): Dark while the device is dark, else Light */ if (m2Th && window.m2Themes.some(function (x) { return x[0] === m2Th; }) && !window.m2ThemeOffered(m2Th) && (localStorage.getItem('atlas-dev-theme') !== m2Th || /[?&]dev=0(&|$)/.test(location.search))) { m2Th = null; localStorage.removeItem('atlas-theme'); }   /* a theme no longer offered to visitors: Light, unless shown from the developer window */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) { failed("atlas-app.html top", e); }
   // the developer panel's look and panel widths (dev/looks.js), kept only in a browser that chose them: put in before
   // anything is painted, as the theme; ?dev=0 drops them (devStart)
   try { if (!/[?&]dev=0(&|$)/.test(location.search)) { var m2Lk = localStorage.getItem('atlas-dev-look'), m2Lc = m2Lk && localStorage.getItem('atlas-dev-css'), m2Lw = localStorage.getItem('atlas-dev-wcss'); if (m2Lc) { var m2Ls = document.createElement('style'); m2Ls.id = 'm2-dev-look'; m2Ls.textContent = m2Lc; document.head.appendChild(m2Ls); document.documentElement.setAttribute('data-look', m2Lk); } if (m2Lw) { var m2Lv = document.createElement('style'); m2Lv.id = 'm2-dev-widths'; m2Lv.textContent = m2Lw; document.head.appendChild(m2Lv); } } } catch (e) { failed("atlas-app.html top, the developer look", e); }
@@ -2186,7 +2191,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   });
   // Theme (Settings, Display): the colours of the panels and buttons (the html[data-theme] blocks in the style above),
   // kept in the browser (atlas-theme, none for Default) and set in the page's head before it is painted
-  var THEMES = [['white', 'Light'], ['fog', 'Fog'], ['washi', 'Washi (paper fibers)'], ['manga', 'Manga'], ['manga-grey', 'Manga (grey)'], ['dark-flat', 'Dark']];
+  var THEMES = window.m2Themes;   // set in the page's head, with the themes not offered to visitors marked 'off'
   // Light (key white) is the default: the page with no theme attribute, no key kept; an old key 'white' is dropped.
   // The theme chosen and the theme drawn differ in one case: Automatic, offered by the phone's menu alone (not in Settings),
   // draws Dark while the device is set to dark, else Light; Settings shows the theme drawn
@@ -2224,7 +2229,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   (function devStart() {
     var q = location.search, kept = function (k) { try { return localStorage.getItem(k); } catch (e) { failed("atlas-app.html devStart", e); return null; } };
     if (/[?&]dev=0(&|$)/.test(q)) {
-      try { ['atlas-dev-open', 'atlas-dev-tool', 'atlas-dev-look', 'atlas-dev-css', 'atlas-dev-flip', 'atlas-dev-draft', 'atlas-dev-widths', 'atlas-dev-wcss'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { failed("atlas-app.html devStart, ?dev=0", e); }
+      try { ['atlas-dev-open', 'atlas-dev-tool', 'atlas-dev-themes', 'atlas-dev-theme', 'atlas-dev-look', 'atlas-dev-css', 'atlas-dev-flip', 'atlas-dev-draft', 'atlas-dev-widths', 'atlas-dev-wcss'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { failed("atlas-app.html devStart, ?dev=0", e); }
       document.documentElement.removeAttribute('data-look');
     } else if (/[?&]dev(=[^0&][^&]*)?(&|$)/.test(q)) devLoad(function (d) { d.open(); });
     else if (kept('atlas-dev-open') || kept('atlas-dev-look')) devLoad(function (d) { if (kept('atlas-dev-open')) d.open(); });
@@ -2232,9 +2237,22 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey && e.code === 'KeyD') { e.preventDefault(); e.stopPropagation(); devLoad(function (d) { d.toggle(); }); }
     }, true);
   })();
+  function themeOptions() {   // Settings' Theme: the themes offered, and the one drawn if it was shown from the developer window
+    var s = document.getElementById('m2-set-theme'), now = themeDrawn(themeNow());
+    while (s.firstChild) s.removeChild(s.firstChild);
+    THEMES.forEach(function (x) { if (!window.m2ThemeOffered(x[0]) && x[0] !== now) return; var o = document.createElement('option'); o.value = x[0]; o.textContent = x[1]; s.appendChild(o); });
+    s.value = now;
+  }
+  // for the developer window's Themes tool (dev/looks.js): show a theme, offered or not, and Settings' list drawn again
+  window.m2ThemeTool = {
+    list: function () { return THEMES.map(function (x) { return { key: x[0], name: x[1], off: x[2] === 'off', offered: window.m2ThemeOffered(x[0]) }; }); },
+    now: function () { return themeDrawn(themeNow()); },
+    show: function (k) { try { if (window.m2ThemeOffered(k)) localStorage.removeItem('atlas-dev-theme'); else localStorage.setItem('atlas-dev-theme', k); } catch (e) { failed("atlas-app.html m2ThemeTool", e); } setTheme(k); themeOptions(); },
+    refresh: themeOptions
+  };
   (function () {
     var s = document.getElementById('m2-set-theme');
-    THEMES.forEach(function (x) { var o = document.createElement('option'); o.value = x[0]; o.textContent = x[1]; s.appendChild(o); });
+    themeOptions();
     var v = document.documentElement.getAttribute('data-theme');
     if (v !== null && !THEMES.some(function (x) { return x[0] === v; }) && !THEMES.some(function (x) { return x[0] === themeKept(); })) {   // a theme no longer offered: Light, the default, no key
       document.documentElement.removeAttribute('data-theme');
@@ -2581,7 +2599,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     document.querySelectorAll('#m2-set-bar button').forEach(function (b) { var on = b.dataset.bar === (barLeft() ? 'left' : 'top'); b.classList.toggle('m2-on', on); b.setAttribute('aria-checked', on); });
     document.querySelectorAll('#m2-set-side button').forEach(function (b) { b.classList.toggle('m2-on', b.dataset.side === SIDE); b.setAttribute('aria-checked', b.dataset.side === SIDE); });
         var sz = document.getElementById('m2-set-size'); sz.value = SIZES.indexOf(SIZE); sizeFill(sz);
-    document.getElementById('m2-set-theme').value = themeDrawn(themeNow());
+    themeOptions();   // the themes offered, the one drawn chosen
     document.getElementById('m2-set-mtext').value = MTEXT === 'window' ? 'window' : 'below';
     noteShow();
     document.querySelectorAll('#m2-set-source button').forEach(function (b) { b.classList.toggle('m2-on', b.dataset.source === SOURCE); b.setAttribute('aria-checked', b.dataset.source === SOURCE); });

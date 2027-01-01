@@ -1,12 +1,14 @@
 // The developer window (book viewer/developer-window-1; looks: viewer/interface-looks-3 and -4): one tool at a time,
 // chosen by the drop-down at its top: Right-click menus (the page's menu editor, m2Menus.mount), Looks (the interface's
-// looks switched, changed and compared) and Panel widths (the panels' default widths tried). Framed as the About this
+// looks switched, changed and compared), Panel widths (the panels' default widths tried) and Themes (which themes
+// Settings offers, any theme shown). Framed as the About this
 // map window, at two thirds of its width, nothing greyed behind it. Fetched by the page's devLoad on Ctrl+Shift+D, ?dev
 // in the address, or a look, widths or an open window kept in this browser; never loaded otherwise.
 // A look is a small file of named values (dev/looks/<look>.css, its names and roles in dev/looks/names.tsv) laid over
 // the page's own, whatever the theme: its light block on the light themes, its dark block (the colours that must differ)
 // on Dark, its sizes on every theme. A look never changes the theme; Settings keeps it.
-// Kept in this browser: atlas-dev-open, atlas-dev-tool (the tool used last), atlas-dev-place (where the window stands, and folded), atlas-dev-look and
+// Kept in this browser: atlas-dev-open, atlas-dev-tool (the tool used last), atlas-dev-themes (themes tried offered or
+// not) and atlas-dev-theme (a theme not offered, shown from here, kept over a reload), atlas-dev-place (where the window stands, and folded), atlas-dev-look and
 // atlas-dev-css (the look and its style, put in by the page's first script before anything is painted), atlas-dev-flip
 // (the look before, for the flip key), atlas-dev-looks (looks saved here), atlas-dev-draft (values changed, not saved),
 // atlas-dev-widths and atlas-dev-wcss (the panels' default widths tried, and their style).
@@ -322,9 +324,39 @@
     });
   }
   function widthParts(box) { var b = el('div', 'm2-dev-sec'); b.dataset.sec = 'Panel widths'; box.appendChild(b); drawWidths(b); }
+  // Themes: which themes Settings offers to visitors (the page's m2Themes marks, written by node tests/looks.js themes),
+  // each tried on or off here (atlas-dev-themes), and any theme shown, offered or not
+  function themeTried() { return json('atlas-dev-themes') || {}; }
+  function drawThemes(box) {
+    var T = window.m2ThemeTool; if (!T) { box.appendChild(el('div', 'm2-ui-note', 'This page has no themes.')); return; }
+    var now = T.now(), tried = themeTried();
+    box.appendChild(el('div', 'm2-ui-note', 'A theme ticked is offered in Settings to everyone; one not ticked is shown only from here.'));
+    T.list().forEach(function (t) {
+      var r = el('div', 'm2-dev-row m2-dev-theme-row'), b = el('button', 'm2-ui-radio' + (now === t.key ? ' m2-on' : ''), t.name), lab = el('label', 'm2-dev-offer'), c = el('input');
+      r.dataset.theme = t.key; b.type = 'button'; b.title = 'Show ' + t.name;
+      b.addEventListener('click', function () { T.show(t.key); draw(true); });
+      c.type = 'checkbox'; c.checked = t.offered; c.dataset.theme = t.key;
+      c.addEventListener('change', function () {
+        var m = themeTried(); if (c.checked === !t.off) delete m[t.key]; else m[t.key] = c.checked;
+        put('atlas-dev-themes', Object.keys(m).length ? JSON.stringify(m) : null); T.refresh(); draw(true);
+      });
+      lab.appendChild(c); lab.appendChild(document.createTextNode(' offered in Settings'));
+      r.appendChild(b); r.appendChild(lab);
+      if (typeof tried[t.key] === 'boolean') r.appendChild(el('span', 'm2-ui-note', 'tried here; the release: ' + (t.off ? 'not offered' : 'offered')));
+      box.appendChild(r);
+    });
+    var ks = Object.keys(tried);
+    if (ks.length) {
+      var acts = el('div', 'm2-dev-acts'), back = el('button', 'm2-ui-text', 'Back to the release\'s'); back.type = 'button';
+      back.addEventListener('click', function () { put('atlas-dev-themes', null); T.refresh(); draw(true); });
+      acts.appendChild(back); box.appendChild(acts);
+      box.appendChild(el('div', 'm2-ui-note m2-dev-gap', 'Make it the release: from viewer/, node tests/looks.js themes ' + ks.map(function (k) { return k + '=' + (tried[k] ? 'on' : 'off'); }).join(' ') + ' --write, then commit.'));
+    } else box.appendChild(el('div', 'm2-ui-note m2-dev-gap', 'Not offered in the release: ' + (T.list().filter(function (t) { return t.off; }).map(function (t) { return t.name; }).join(', ') || 'none') + '.'));
+  }
   tools.push(['Right-click menus', function () { return (window.m2Menus && window.m2Menus.about) || ''; }, drawMenus],
     ['Looks', function () { return 'Looks of the interface laid over the page, whatever the theme'; }, lookParts],
-    ['Panel widths', function () { return 'The panels\' default widths tried, apart from looks'; }, widthParts]);
+    ['Panel widths', function () { return 'The panels\' default widths tried, apart from looks'; }, widthParts],
+    ['Themes', function () { return 'Which themes Settings offers; any theme shown from here'; }, drawThemes]);
   // the window's frame and text: the About this map window's (#m2-textwin), two thirds of its width
   var STYLE = '#m2-dev { position: fixed; top: 16px; left: 40%; z-index: 100000; width: 640px; height: 600px; box-sizing: border-box; display: flex; flex-direction: column;'
     + ' background: var(--m2-view-bg, var(--m2-bg)); border: var(--m2-hair, 1px) solid var(--m2-frame, var(--m2-line)); border-radius: 10px; box-shadow: 0 8px 32px #0000002e;'
@@ -354,6 +386,9 @@
     + ' #m2-dev .m2-dev-wrow input[type="range"] { flex: none; width: 160px; }'
     + ' #m2-dev .m2-dev-num { flex: none; width: 64px; height: 24px; box-sizing: border-box; font: inherit; font-size: var(--m2-type); }'
     + ' #m2-dev .m2-dev-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }'
+    + ' #m2-dev .m2-dev-theme-row { gap: 16px; margin: 6px 0; }'
+    + ' #m2-dev .m2-dev-theme-row .m2-ui-radio { min-width: 190px; font-size: var(--m2-type); }'
+    + ' #m2-dev .m2-dev-offer { display: inline-flex; align-items: center; gap: 4px; font-size: var(--m2-type); color: var(--m2-text-soft); cursor: pointer; }'
     + ' #m2-dev .m2-dev-rec { margin: 2px 0; color: var(--m2-text-soft); font-size: var(--m2-type); }'
     + ' #m2-dev .m2-ui-head { font-size: 16px; margin: 16px 0 6px; }'
     + ' #m2-dev .m2-dev-body > .m2-ui-head:first-child { margin-top: 4px; }'

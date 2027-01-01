@@ -4,6 +4,7 @@
 // cover no frame. Counted in the screen's pixels of the frame grey #8d8d8d across each seam, a pixel apart allowed.
 //   node tests/manga-seams.js [base address] [--local]   (--local routes the working tree's viewer in)
 var idle = require('./lib/settle.js');
+require('./lib/all-themes.js');   // Manga and any theme not offered to visitors, tried on in every page
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');

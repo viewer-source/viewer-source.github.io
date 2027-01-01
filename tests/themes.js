@@ -6,6 +6,7 @@
 //   node tests/themes.js [base address] [--local] --data=<clone of the data repository>   (default: the root page; --local routes the working tree's viewer in)
 var mapAddr = require('./lib/map-id.js');
 var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
+require('./lib/all-themes.js');   // Manga and any theme not offered to visitors, tried on in every page
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';

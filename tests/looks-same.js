@@ -6,6 +6,7 @@
 //   node tests/looks-same.js --since=<rev> [--out=<folder>] [--names=<file.json>] [base address]
 //   (--names: the named values of dev/looks/names.tsv as each theme draws them before, written as JSON)
 var mapAddr = require('./lib/map-id.js'), settle = require('./lib/settle.js');
+require('./lib/all-themes.js');   // Manga and any theme not offered to visitors, tried on in every page
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var arg = function (k) { var a = process.argv.filter(function (x) { return x.indexOf('--' + k + '=') === 0; })[0]; return a ? a.slice(k.length + 3) : null; };
 var base = process.argv.slice(2).filter(function (x) { return x[0] !== '-'; })[0] || 'https://viewer-source.github.io/';

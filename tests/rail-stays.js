@@ -5,6 +5,7 @@
 //   node tests/rail-stays.js [base address] [--local]
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');
+require('./lib/all-themes.js');   // Manga and any theme not offered to visitors, tried on in every page
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
 var NOISE = require('./lib/noise.js');
 var args = process.argv.slice(2).filter(function (a) { return a !== '--local'; });
