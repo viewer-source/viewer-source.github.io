@@ -1,7 +1,7 @@
 // The panels' icon rows wrap from the left (book viewer/panel-icon-rows-1): the left panel narrowed, the icons on top of
 // it go onto a second row, every one in sight inside the row's box, the second row starting where the first does; the
-// Edit window narrowed, its tools on one line keep the ? at the end, and once signs wrap every line starts at the left,
-// so the ? stays at the left with one sign wrapped or two.
+// Edit window narrowed, its tools (the ? the last of them, with no place of its own) wrap as the icons do, every line
+// from the left.
 //   node tests/icon-rows-wrap.js [base]
 var settle = require('./lib/settle.js');
 var { chromium } = require('playwright');
@@ -37,9 +37,9 @@ var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0
       var row = document.querySelector('#m2-editwin .m2-ed-tools'), rr = row.getBoundingClientRect();
       var s = [].slice.call(row.querySelectorAll('button')).filter(function (e) { return e.offsetParent; }).map(function (e) { var q = e.getBoundingClientRect(); return { x: Math.round(q.left), r: Math.round(q.right), y: Math.round(q.top) }; });
       var first = s[0], wrapped = s.filter(function (e) { return e.y !== first.y; });
-      return { right: Math.round(rr.right), first: first.x, wrapped: wrapped.length, wrappedX: wrapped.map(function (e) { return e.x; }), help: s[s.length - 1] };
+      return { right: Math.round(rr.right), first: first.x, wrapped: wrapped.length, wrappedX: wrapped.map(function (e) { return e.x; }), help: s[s.length - 1], prev: s[s.length - 2] };
     });
-    if (!t.wrapped) ok('Edit window ' + w + ' px: one line, the ? at its end', Math.abs(t.help.r - t.right) <= 1, JSON.stringify(t));
+    if (!t.wrapped) ok('Edit window ' + w + ' px: one line, the ? after the sign before it, as every tool', t.help.x - t.prev.r <= 3 && t.help.x > t.prev.r, JSON.stringify(t));
     else ok('Edit window ' + w + ' px: ' + t.wrapped + ' wrapped, from the left, the ? at the left', t.wrappedX[0] === t.first && t.wrappedX.every(function (x, i) { return i === 0 || x > t.wrappedX[i - 1]; }) && t.help.x < t.first + 40 * t.wrapped, JSON.stringify(t));
     await p.close();
   }

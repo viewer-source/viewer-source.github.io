@@ -100,10 +100,11 @@ var MAPS = [['fncvwrqj', 'SBGN-ML', 'Glycolysis'], ['pgrxmagx', 'CellDesigner', 
     var T = await page.evaluate(function () {
       var tools = Array.from(document.querySelectorAll('#m2-editwin .m2-ed-tools .m2-ui-sign')).filter(function (e) { return e.offsetParent; });
       var tops = tools.map(function (e) { return Math.round(e.getBoundingClientRect().top); }), x = function (e) { return e && e.offsetParent ? Math.round(e.getBoundingClientRect().left) : null; };
-      return { tops: tops, lastId: tools.length ? tools[tools.length - 1].id : '', grid: x(document.getElementById('m2-ed-gsize')),
+      var rail = Array.from(document.querySelectorAll('#m2-rail .m2-ri')).filter(function (e) { return e.offsetParent; }).map(function (e) { return Math.round(e.getBoundingClientRect().top); });
+      return { tops: tops, rail: rail, lastId: tools.length ? tools[tools.length - 1].id : '', grid: x(document.getElementById('m2-ed-gsize')),
         rows: Array.from(document.querySelectorAll('#m2-editwin .m2-ed-pmap tr[data-k]')).filter(function (r) { return r.offsetParent && r.querySelector('.m2-ed-pdd'); }).map(function (r) { return x(r.querySelector('.m2-ed-pdd')); }) };
     });
-    ok(at + ', Edit: the tools on one line', T.tops.length >= 6 && T.tops.every(function (v) { return v === T.tops[0]; }), T.tops.join());
+    ok(at + ', Edit: the tools wrap as the icons on top do (' + T.tops.length + ' tools, ' + T.rail.length + ' icons)', T.tops.length >= 6 && T.tops.every(function (v, i) { return i === 0 || v >= T.tops[i - 1]; }) && T.tops.filter(function (v) { return v === T.tops[0]; }).length === Math.min(T.tops.length, T.rail.filter(function (v) { return v === T.rail[0]; }).length), T.tops.join() + ' / ' + T.rail.join());
     ok(at + ', Edit: the ? at the line\u2019s end', T.lastId === 'm2-ed-help', T.lastId);
     var G = await page.evaluate(function () {
       var th = Array.from(document.querySelectorAll('#m2-editwin .m2-ed-pmap tr[data-k] th')).filter(function (e) { return e.offsetParent; })[0], cb = document.querySelector('#m2-editwin input[type="checkbox"]');

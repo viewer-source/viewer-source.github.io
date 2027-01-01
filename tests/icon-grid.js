@@ -42,7 +42,7 @@ function hunks() {
     var m = await page.evaluate(function () {
       var c = function (e) { var r = e.getBoundingClientRect(); return { c: r.x + r.width / 2, t: r.top, sw: e.querySelector('svg') ? e.querySelector('svg').getBoundingClientRect().width : 0 }; };
       var first = function (sel) { var a = [].slice.call(document.querySelectorAll(sel)).filter(function (e) { return e.offsetWidth; }).map(c); return a.filter(function (x) { return Math.abs(x.t - a[0].t) < 2; }); };
-      return { rail: first('#m2-rail .m2-ri'), tools: first('#m2-editwin .m2-ed-tools > button:not(#m2-ed-help)'), help: (function () { var h = document.getElementById('m2-ed-help'), r = h.getBoundingClientRect(), w = h.parentNode.getBoundingClientRect(), t = [].slice.call(h.parentNode.querySelectorAll(':scope > button')).filter(function (e) { return e.offsetWidth; }); return { end: Math.abs(r.right - w.right), one: t.every(function (e) { return Math.abs(e.getBoundingClientRect().top - r.top) < 2; }) }; })(), pal: first('#m2-editwin .m2-ed-palette button[data-make]'),
+      return { rail: first('#m2-rail .m2-ri'), tools: first('#m2-editwin .m2-ed-tools > button:not(#m2-ed-help)'), help: (function () { var h = document.getElementById('m2-ed-help'), r = h.getBoundingClientRect(), t = [].slice.call(h.parentNode.querySelectorAll(':scope > button')).filter(function (e) { return e.offsetWidth; }), p = t[t.length - 2].getBoundingClientRect(), q = t[t.length - 3].getBoundingClientRect(); return { last: t[t.length - 1] === h, one: Math.abs(p.top - r.top) < 2, step: +(r.left - p.right - (p.left - q.right)).toFixed(2) }; })(), pal: first('#m2-editwin .m2-ed-palette button[data-make]'),
         line: document.getElementById('m2-rail').getBoundingClientRect().x, zoom: parseFloat(getComputedStyle(document.documentElement).zoom) || 1 };
     });
     var at = w ? 'widened' : 'usual width', n = Math.min(m.rail.length, m.tools.length);
@@ -50,7 +50,8 @@ function hunks() {
     var ot = off(m.tools), op = off(m.pal);
     ok(at + ': ' + n + ' icons over the tools of their columns', n >= 6 && ot.every(function (d) { return Math.abs(d) <= 0.3; }), JSON.stringify(ot));
     ok(at + ': the icons over the palette glyphs of their columns', op.every(function (d) { return Math.abs(d) <= 0.3; }), JSON.stringify(op));
-    if (m.help.one) ok(at + ': the ? at the end of the tools\' line', m.help.end < 0.5, String(m.help.end));
+    ok(at + ': the ? the last tool', m.help.last);
+    if (m.help.one) ok(at + ': the ? one gap after the sign before it, as every tool', Math.abs(m.help.step) < 0.3, String(m.help.step));
     ok(at + ': the icons drawn 21 px', m.rail.every(function (r) { return Math.abs(r.sw / m.zoom - 21) < 0.2; }));
     ok(at + ': the line under the icons where it is in view mode', Math.abs(m.line - lineView) < 0.2, m.line + ' ' + lineView);
     await ctx.close();

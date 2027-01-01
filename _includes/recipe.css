@@ -21,9 +21,8 @@
   .m2-ui-sign:disabled { opacity: .4; cursor: default; }
   /* row of signs (the icons on top, the Edit window's tools, the palette's rows, Settings' tools): fixed gaps wrap (book
      viewer/panel-icon-rows-1): every sign keeps its size and its gap (2.3 px), one that does not fit goes to the next row, every row
-     from the left; no gap shrinking, no clipping (no fixed height), no spreading of a wrapped row. The one exception: the
-     Edit window's tools on one line spread, the ? at the end (book viewer/interface-recipe-3); wrapped, the rule holds
-     (m2-ed-wrap). A new row of signs: display flex, flex-wrap wrap, justify-content flex-start, its gap. */
+     from the left; no gap shrinking, no clipping (no fixed height), no spreading of a wrapped row. The Edit window's ? is
+     one of its tools, last, with no place of its own. A new row of signs: display flex, flex-wrap wrap, justify-content flex-start, its gap. */
   /* text button: the edge in the text's grey; the accent fill with white text under the pointer and when chosen (in the
      Edit window the light grey square, the accent being redefined there; chosen adds the darker grey edge) */
   .m2-ui-text { display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 46px; height: var(--m2-control-h); box-sizing: border-box; margin: 0; padding: 0 10px;
