@@ -61,7 +61,7 @@
 /* A window's action (a download, Connect, Save): the whole width, its name at the left, 14 px; the accent fill under
    the pointer, in the Edit window its light grey square with the text and edge unchanged. */
 .m2-ui-action { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 4px 10px; font: inherit; font-size: var(--m2-type-big); line-height: 20px; text-align: left; background: var(--m2-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius-button); color: var(--m2-button); cursor: pointer; }
-.m2-ui-action:hover:not(:disabled) { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }
+.m2-ui-action:not(.m2-ui-silent):hover:not(:disabled) { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }
 #m2-editwin .m2-ui-action:hover:not(:disabled) { background: var(--m2-soft); border-color: var(--m2-button); color: var(--m2-button); }
 .m2-ui-action:disabled { opacity: .4; cursor: default; }
 
@@ -70,5 +70,13 @@
 .m2-ui-ask { margin: 0; padding: 5px 14px; font: inherit; font-size: var(--m2-type-big); line-height: 20px; background: var(--m2-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius); color: var(--m2-button); cursor: pointer; }
 .m2-ui-ask:hover:not(:disabled), .m2-ui-ask:focus-visible { background: var(--m2-soft); }
 .m2-ui-ask:disabled { opacity: .5; cursor: default; }
+
+/* Silent action, an experiment (book viewer/button-highlights-1): a highlight shows state, never that a thing is a button.
+   A button that makes something happen (a text button, a window's action) carries no frame or fill at rest, the light
+   grey square under the pointer and while pressed, as the sign kind. Added beside its kind's class, which keeps its
+   size and type; weighted to outrank a place's own rule for its kind (the Edit window, Settings' rows). Not for
+   switches, choices, tabs, drop-downs, fields or the answers that end a question. */
+:is(.m2-ui-silent.m2-ui-silent, :is(#m2-editwin, #m2-setwin .m2-set-row, #m2-keepbar) .m2-ui-silent.m2-ui-silent) { border-color: transparent; background: none; }
+:is(.m2-ui-silent.m2-ui-silent, :is(#m2-editwin, #m2-setwin .m2-set-row, #m2-keepbar) .m2-ui-silent.m2-ui-silent):is(:hover, :active):not(:disabled) { border-color: transparent; background: var(--m2-soft); }
 
 :is(.m2-ui-sign, .m2-ui-text, .m2-ui-radio, .m2-ui-quiet, .m2-ui-close, .m2-ui-map, .m2-ui-action, .m2-ui-ask)[hidden] { display: none; }

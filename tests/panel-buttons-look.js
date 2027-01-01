@@ -1,7 +1,8 @@
 // The panels' text buttons in the drop-downs' look (book viewer/interface-recipe-3, fix 1; its built step 4): on an SBGN-ML
 // map (Glycolysis) and a CellDesigner map (iNOS pathway) of the demo, Settings and the Edit window are opened and every
 // text button in sight (.m2-ui-text: Upload, Switch where maps are saved, Edit right-click menus, the two-way switches) is read against the drop-down
-// of the same window: its text colour, its edge colour, its height and its corners must be the drop-down's. A chosen side
+// of the same window: its text colour, its edge colour, its height and its corners must be the drop-down's; a silent action
+// (.m2-ui-silent, the experiment of book viewer/button-highlights-1) has no edge and no fill at rest instead of the edge. A chosen side
 // of a Settings switch is blue, the written exception (tests/recipe-exceptions.tsv): its colours are not read, its height
 // and corners are. A joined switch's inner corners are square on purpose: only its outer corners are read.
 // Steps 4 and 5 too: Settings' order and Map size row, section names in the list's folder grey, names of items in one grey
@@ -34,7 +35,7 @@ var MAPS = [['fncvwrqj', 'SBGN-ML', 'Glycolysis'], ['pgrxmagx', 'CellDesigner', 
   var look = function (sel, ref) { return page.evaluate(function (a) {
     var L = function (e) { var s = getComputedStyle(e); return { text: s.color, edge: s.borderTopColor, h: Math.round(e.getBoundingClientRect().height * 10) / 10,
       c: [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius], left: Math.round(e.getBoundingClientRect().left),
-      name: e.textContent.trim(), on: e.classList.contains('m2-on'), first: !e.previousElementSibling, last: !e.nextElementSibling,
+      name: e.textContent.trim(), on: e.classList.contains('m2-on'), silent: e.classList.contains('m2-ui-silent'), bg: s.backgroundColor, first: !e.previousElementSibling, last: !e.nextElementSibling,
       joined: !!e.closest('#m2-setwin .m2-set-row:not(.m2-set-one)') }; };
     var r = document.querySelector(a[1]);
     return { ref: r && r.offsetParent ? L(r) : null, all: Array.from(document.querySelectorAll(a[0])).filter(function (e) { return e.offsetParent; }).map(L) };
@@ -46,7 +47,8 @@ var MAPS = [['fncvwrqj', 'SBGN-ML', 'Glycolysis'], ['pgrxmagx', 'CellDesigner', 
     R.all.forEach(function (x) {
       var miss = [];
       if (!x.on && x.text !== R.ref.text) miss.push('text ' + x.text + ' (drop-down ' + R.ref.text + ')');
-      if (!x.on && x.edge !== R.ref.edge) miss.push('edge ' + x.edge + ' (drop-down ' + R.ref.edge + ')');
+      if (x.silent) { if (x.edge !== 'rgba(0, 0, 0, 0)' || x.bg !== 'rgba(0, 0, 0, 0)') miss.push('a silent action framed or filled at rest: edge ' + x.edge + ', fill ' + x.bg); }
+      else if (!x.on && x.edge !== R.ref.edge) miss.push('edge ' + x.edge + ' (drop-down ' + R.ref.edge + ')');
       if (Math.abs(x.h - R.ref.h) > .6) miss.push('height ' + x.h + ' (drop-down ' + R.ref.h + ')');
       var outer = x.joined ? (x.first ? [0, 3] : x.last ? [1, 2] : []) : [0, 1, 2, 3];
       outer.forEach(function (i) { if (x.c[i] !== R.ref.c[0]) miss.push('corner ' + i + ' ' + x.c[i] + ' (drop-down ' + R.ref.c[0] + ')'); });

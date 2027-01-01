@@ -2156,7 +2156,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       };
       bs.forEach(function (g, j) {
         var ref = { name: g.name, box: g.box.slice() }, src = cdPicUrl(g.name), nm = g.name.replace(/^glyphs\//, '');
-        var r = row(j ? '' : 'Background', '<img alt=""' + (src ? '' : ' hidden') + '><span class="m2-ed-ppicname"></span><button type="button" class="m2-ed-ppicoff">Remove</button>');
+        var r = row(j ? '' : 'Background', '<img alt=""' + (src ? '' : ' hidden') + '><span class="m2-ed-ppicname"></span><button type="button" class="m2-ui-text m2-ui-silent m2-ed-ppicoff">Remove</button>');
         r.dataset.k = 'bg' + g.n; r.title = 'A background image under the whole map. Click to select it.';
         if (src) r.querySelector('img').setAttribute('src', src);
         var ns = r.querySelector('.m2-ed-ppicname'); ns.textContent = nm; ns.title = g.name;
@@ -2164,7 +2164,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         r.addEventListener('click', function (e) { if (!e.target.closest('button')) cdBgSelect(ref); });
         r.querySelector('button').addEventListener('click', function (e) { e.currentTarget.blur(); if (cdBgIs(ref)) cdBg = null; cdBgDo(ref, cdMk.backgroundRemove); });
       });
-      var a = row(bs.length ? '' : 'Background', '<button type="button" class="m2-ui-text m2-ed-pbgadd">Upload</button>');
+      var a = row(bs.length ? '' : 'Background', '<button type="button" class="m2-ui-text m2-ui-silent m2-ed-pbgadd">Upload</button>');
       a.dataset.k = 'bgadd'; a.title = 'A PNG or SVG under the whole map';
       a.querySelector('button').addEventListener('click', function (e) { e.currentTarget.blur(); picChoose(cdBgAdd); });
     }

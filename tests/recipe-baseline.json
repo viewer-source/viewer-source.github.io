@@ -7,7 +7,7 @@
   },
   "editor/src/cdcreate.js": {
    "text field": 4,
-   "button": 3,
+   "button": 2,
    "number box": 3
   },
   "editor/src/circles.js": {
@@ -17,7 +17,7 @@
    "button": 4
   },
   "editor/src/create.js": {
-   "button": 9,
+   "button": 7,
    "text field": 9,
    "number box": 2
   },
