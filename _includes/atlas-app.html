@@ -172,6 +172,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     --m2-src-omnipath: #2a8a4a;
     --m2-src-reactome-recon: #8e44ad;
     --m2-on-accent: #fff;        /* text and tag edges on the accent */
+    --m2-coop-bg: rgba(0, 0, 0, .45);   /* the note over the map on a phone, two fingers move it: the veil and its text */
+    --m2-coop-text: #fff;
+    --m2-coop-size: 17px;
     --m2-link: #1c47a9;          /* links in the text and the panel (MINERVA's link blue) */
     --m2-text: #000;             /* map list and group names */
     --m2-text-soft: #222;        /* panel text, zoom and member buttons */
@@ -1136,6 +1139,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-view { position: relative; width: 100%; height: 504px; min-height: 300px; max-height: calc(100vh / var(--zoom, 1) - var(--m2-below-view, 56px)); overflow: hidden; box-sizing: border-box; border: var(--m2-hair) solid var(--m2-frame); border-radius: var(--m2-radius); background: var(--m2-view-bg, var(--m2-bg)); cursor: default; touch-action: none; user-select: none; }
   #m2-view.m2-site-edit::before { content: 'Editing the website'; position: absolute; left: 8px; bottom: 8px; z-index: 20; box-sizing: border-box; padding: 2px 9px; font: 13px Arial, Helvetica, sans-serif; color: #fff; background: var(--m2-accent); border: var(--m2-hair) solid var(--m2-accent); border-radius: var(--m2-radius); pointer-events: none; white-space: nowrap; }   /* editing a map visitors see: a tag in the zoom controls' shape (.m2-ctrl button), as far from its corner as they are from theirs, no frame (book/website-look-4.html, K2) */
   #m2-view.m2-drag { cursor: grabbing; }
+  /* one column on a touch screen: one finger on the map scrolls the page, and this hint says how the map moves */
+  #m2-coop { position: absolute; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center; padding: 0 24px; background: var(--m2-coop-bg); color: var(--m2-coop-text); font-size: var(--m2-coop-size); text-align: center; opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #m2-coop.m2-on { opacity: 1; transition-duration: .15s; }
   #m2-area { position: absolute; left: 0; top: 0; display: none; box-sizing: border-box; border: 1.5px solid #9aa0a6; background: none; pointer-events: none; }   /* as the editor's area being selected */
   /* full screen: the map alone, the annotation over its right side */
   #m2-view:fullscreen { width: 100vw; height: 100vh !important; max-height: none; border: 0; border-radius: 0; resize: none; }
@@ -1432,6 +1438,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
 <svg id="m2-hl" aria-hidden="true"></svg>
 <svg id="m2-edit-layer" aria-hidden="true"></svg>
 <div id="m2-area" aria-hidden="true"></div>
+<div id="m2-coop" aria-hidden="true">Use two fingers to move the map</div>
 <svg id="m2-pin" viewBox="0 0 24 32" aria-hidden="true"><path d="M12 31C12 31 2 18.5 2 11.5a10 10 0 0 1 20 0C22 18.5 12 31 12 31z" style="fill: var(--m2-accent)"/><circle cx="12" cy="11.5" r="3.6" fill="#fff"/></svg>
 <div id="m2-keepbar" role="status" hidden><span class="m2-kb-say"></span><span class="m2-kb-do"><button type="button" class="m2-ui-text m2-ui-silent" data-k="folder">Choose a folder</button><button type="button" class="m2-ui-text m2-ui-silent" data-k="dl">Download</button><button type="button" class="m2-ui-text m2-ui-silent" data-k="back">Back to the website's version</button><button type="button" class="m2-ui-text m2-ui-silent" data-k="off">Don't show again</button></span><button type="button" class="m2-kb-x m2-ui-close" data-k="x" title="Close for this visit" aria-label="Close for this visit"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div>
 <div class="m2-ctrl">
@@ -3417,13 +3424,13 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     tipsBox.id = 'm2-tips'; tipsBox.setAttribute('role', 'dialog'); tipsBox.setAttribute('aria-label', 'Gestures and keys'); tipsBox.hidden = true;
     tipsBox.innerHTML = '<button type="button" class="m2-info-close m2-ui-close m2-tips-x" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button><h3>Gestures and keys</h3>' +
       '<h4>Main</h4>' + table(['Action', 'Trackpad', 'Mouse', 'Touch screen'], [
-        ['Move the map', (GRAB ? 'Drag, or two' : 'Two') + ' fingers in any direction', (GRAB ? 'Drag, or wheel' : 'Wheel') + '; Shift + wheel for sideways', 'One finger'],
+        ['Move the map', (GRAB ? 'Drag, or two' : 'Two') + ' fingers in any direction', (GRAB ? 'Drag, or wheel' : 'Wheel') + '; Shift + wheel for sideways', thinMq.matches ? 'Two fingers' : 'One finger'],
         ['Zoom', 'Pinch, or ' + MOD + ' + two fingers', MOD + ' + wheel', 'Pinch'],
         ['Select an item', 'Click', 'Click', 'Tap'],
         ['Select an area', GRAB ? 'Shift + drag' : 'Drag', GRAB ? 'Shift + drag' : 'Drag', '-'],
         ['Open the menu', 'Two-finger click', 'Right click', '-'],
       ].concat(ed ? [['Open your own file', 'Two-finger click in the list, Add map from file; or drop the file on the list', 'Right click in the list, Add map from file; or drop the file on the list', '-']] : [], [   // where the page has the Edit tab, as the list's menu offers it
-        ['Scroll the page', 'Space + two fingers', 'Space + wheel', 'One finger outside the map']])) +
+        ['Scroll the page', 'Space + two fingers', 'Space + wheel', thinMq.matches ? 'One finger, on the map too' : 'One finger outside the map']])) +
       '<h4>More</h4>' + table(null, (GRAB ? [['Prefer a drag to select an area, as in CellDesigner?', 'Settings, Gestures, Drag selects an area (recommended): a drag then selects, two fingers move the map']] : []).concat([   // pointed to while unticked, the default
         ['Click on a line', 'lights that line alone, to follow it; click it again, Esc or empty space to let go'],
         ['Click on a process', 'lights the process and all its lines'],
@@ -3561,7 +3568,25 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // a drag moves the map (one finger, a mouse or a trackpad), two fingers pinch; two fingers on a trackpad move it too
   // (the wheel handler above). Shift with a drag of a mouse or trackpad selects an area, outlined until Esc or a click,
   // its right-click menu Zoom to area and Copy image as PNG; a click picks
-  var pts = {}, last = null, press = null, vband = null, area = null;
+  var pts = {}, last = null, press = null, vband = null, area = null, mid = null;
+  // one column on a touch screen (a phone: the map fills the screen, the downloads and the list under it): one finger on
+  // the map scrolls the page, as anywhere else on it, and a hint says two fingers move the map; two fingers move and
+  // pinch it. Wide touch screens, the mouse, the trackpad and the pen as before, and the editor's own presses
+  var coop = false, two = false, coopEl = document.getElementById('m2-coop'), coopT = null, vel = [], flingF = null;
+  function coopHint() {
+    coopEl.classList.add('m2-on');
+    clearTimeout(coopT); coopT = setTimeout(function () { coopEl.classList.remove('m2-on'); }, 1500);
+  }
+  function fling(v) {   // the page goes on after the finger leaves, slowing as a swipe does, stopped by the next press
+    if (flingF) cancelAnimationFrame(flingF); flingF = null;
+    if (!v || Math.abs(v) < 0.1) return;
+    var t0 = performance.now();
+    (function step(t) {
+      var dt = Math.min(32, t - t0); t0 = t;
+      window.scrollBy(0, v * dt); v *= Math.pow(0.995, dt);
+      flingF = Math.abs(v) > 0.05 ? requestAnimationFrame(step) : null;
+    })(t0 + 16);
+  }
   var areaEl = document.getElementById('m2-area');
   function toPic(cx, cy) { var r = view.getBoundingClientRect(), k = scaleOf(current); return [((cx - r.left) / pz() - tx) / z * k, ((cy - r.top) / pz() - ty) / z * k]; }
   function drawArea() {
@@ -3603,14 +3628,15 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     view.setPointerCapture(e.pointerId);
     pts[e.pointerId] = [e.clientX, e.clientY];
     press = Object.keys(pts).length === 1 ? [e.clientX, e.clientY] : null;
-    last = null;
-    view.classList.add('m2-drag');
+    last = null; mid = null; fling(null);
+    coop = e.pointerType === 'touch' && oneColumn.matches && !grid.classList.contains('m2-editing');
+    if (!coop) view.classList.add('m2-drag');
   });
   function drop(e) {   // a pointer whose release never came: it no longer drags the map
     if (vband && vband.id === e.pointerId) { vband = null; return; }
     if (!pts[e.pointerId]) return;
-    delete pts[e.pointerId]; press = null; last = null;
-    if (!Object.keys(pts).length) view.classList.remove('m2-drag');
+    delete pts[e.pointerId]; press = null; last = null; mid = null;
+    if (!Object.keys(pts).length) { view.classList.remove('m2-drag'); vel = []; two = false; }
   }
   view.addEventListener('lostpointercapture', drop);
   view.addEventListener('pointermove', function (e) {
@@ -3629,6 +3655,13 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     pts[e.pointerId] = [e.clientX, e.clientY];
     var ids = Object.keys(pts);
     if (press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) >= 5) press = null;   // a drag, no click even if it comes back
+    if (coop && ids.length === 1) {   // the page follows the finger; the one left after two fingers does nothing
+      if (press || two) return;
+      window.scrollBy(0, prev[1] - e.clientY);
+      var now = performance.now(); vel.push([now, prev[1] - e.clientY]); while (vel.length && now - vel[0][0] > 100) vel.shift();
+      coopHint();
+      return;
+    }
     if (ids.length === 1) {
       tx += (e.clientX - prev[0]) / pz();
       ty += (e.clientY - prev[1]) / pz();
@@ -3636,9 +3669,12 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       draw();
     } else if (ids.length === 2) {
       var a = pts[ids[0]], b = pts[ids[1]], r = view.getBoundingClientRect();
-      var d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (last) zoomAt(z * d / last, ((a[0] + b[0]) / 2 - r.left) / pz(), ((a[1] + b[1]) / 2 - r.top) / pz());
-      last = d;
+      var d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      if (mid) { tx += (m[0] - mid[0]) / pz(); ty += (m[1] - mid[1]) / pz(); moved = true; }   // two fingers together move the map
+      if (last) zoomAt(z * d / last, (m[0] - r.left) / pz(), (m[1] - r.top) / pz()); else if (mid) draw();
+      last = d; mid = m;
+      two = true;
+      if (coop) { clearTimeout(coopT); coopEl.classList.remove('m2-on'); view.classList.add('m2-drag'); }
     }
   });
   function release(e) {
@@ -3655,8 +3691,14 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     }
     press = null;
     delete pts[e.pointerId];
-    last = null;
-    if (!Object.keys(pts).length) view.classList.remove('m2-drag');
+    last = null; mid = null;
+    var left = Object.keys(pts).length;
+    var tn = performance.now(); vel = vel.filter(function (x) { return tn - x[0] < 100; });   // a finger held still before it left: no fling
+    if (coop && !left && e.type === 'pointerup' && vel.length > 1 && !view.classList.contains('m2-drag')) {
+      var sum = 0; vel.forEach(function (x) { sum += x[1]; });
+      fling(sum / Math.max(16, vel[vel.length - 1][0] - vel[0][0]));
+    }
+    if (!left) { view.classList.remove('m2-drag'); vel = []; two = false; }
   }
   view.addEventListener('pointerup', release);
   view.addEventListener('pointercancel', release);

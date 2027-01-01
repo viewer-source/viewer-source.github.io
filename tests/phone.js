@@ -22,7 +22,7 @@ const out = []; const ok = (c, m) => out.push((c ? 'ok   ' : 'WRONG ') + m);
   ok(!c0.length, 'list: none cut with a group closed and opened again');
   const cdp0 = await p.context().newCDPSession(p);
   const pinY = () => p.evaluate(() => { const c = document.querySelector('#m2-view circle'); if (!c) return null; const r = c.getBoundingClientRect(); return r.width ? r.bottom : null; });
-  const tdrag = async (x, y, dy) => { const ev = (type, yy) => cdp0.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: yy }] });
+  const tdrag = async (x, y, dy) => { const ev = (type, yy) => cdp0.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x - 40, y: yy, id: 0 }, { x: x + 40, y: yy, id: 1 }] });   // two fingers move the map on a phone (one scrolls the page)
     await ev('touchStart', y); for (let k = 1; k <= 8; k++) await ev('touchMove', y + dy * k / 8); await ev('touchEnd', y + dy); await settle(p, 400); };
   await p.fill('#m2-search', 'cAMP'); await settle(p, 1200);
   await p.locator('#m2-list button:not(.m2-group)').first().tap(); await settle(p, 1500);
