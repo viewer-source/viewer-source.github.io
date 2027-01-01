@@ -554,6 +554,11 @@
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey && e.code === 'KeyL') { e.preventDefault(); e.stopPropagation(); flip(); }
   }, true);
+  window.addEventListener('keydown', function (e) {   // Esc closes the window, as every other, once nothing over it (a menu, a question, Gestures and keys) has taken the key
+    if (e.key !== 'Escape' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !panel || panel.hidden) return;
+    if ([].some.call(document.querySelectorAll('.m2-me-rowmenu, .m2-me-veil, .m2-cx'), function (m) { return m.getClientRects().length && (!panel.contains(m) || m.classList.contains('m2-me-rowmenu')); })) return;   // the menus tool's own card of a menu stays, not one over the page
+    e.preventDefault(); close();
+  });
   window.addEventListener('keydown', function (e) {   // a theme's handle focused: the arrow keys up and down move its row, not the map
     var g = document.activeElement;
     if (!g || !g.m2Move || e.ctrlKey || e.metaKey || e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;

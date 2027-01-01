@@ -2,7 +2,7 @@
 // Map size, Icons, Drag selects an area), Reset asks first in the editor's own window (Cancel keeps everything), and Reset
 // there clears every Settings key (the Edit grid's written again at start with its defaults, as in a fresh browser) and loads the page again with Settings open: each control reads as in a fresh
 // browser, the keys gone, and what is not a setting kept (the order of the list's spaces, the hidden maps, a test's own
-// key). No script error.
+// key). The list's and the right panel's widths cleared. No script error.
 //   node tests/settings-reset.js [base address] [viewer folder: its editor and page's changes served in place of the site's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var settle = require('./lib/settle.js'), OM = require('./lib/open-map.js'), hunks = require('./lib/page-hunks.js');
@@ -42,7 +42,7 @@ var KEEP = { 'atlas-space-order': '[]', 'atlas-hidden-maps': '[]', 'atlas-reset-
   // this browser: settings changed by hand
   var ctx = await b.newContext(), page = await open(ctx);
   await OM.byAddress(page, base, MAP);
-  await page.evaluate(function (K) { localStorage.setItem('atlas-say-test', '1'); localStorage.setItem('atlas-view', 'read'); localStorage.setItem('atlas-list-width:' + location.pathname, '300'); for (var k in K) localStorage.setItem(k, K[k]); }, KEEP);
+  await page.evaluate(function (K) { localStorage.setItem('atlas-say-test', '1'); localStorage.setItem('atlas-view', 'read'); localStorage.setItem('atlas-list-width:' + location.pathname, '300'); localStorage.setItem('atlas-info-width:' + location.pathname, '310'); for (var k in K) localStorage.setItem(k, K[k]); }, KEEP);
   await OM.byAddress(page, base, MAP); await page.waitForSelector('.m2-ri[data-win="set"]', { timeout: 30000 }); await settle(page, 1000);
   await setOpen(page);
   var other = await page.evaluate(function (t) { var o = Array.from(document.getElementById('m2-set-theme').options).map(function (x) { return x.value; }).filter(function (v) { return v !== t; }); return o[o.length - 1]; }, D.theme);
@@ -77,8 +77,8 @@ var KEEP = { 'atlas-space-order': '[]', 'atlas-hidden-maps': '[]', 'atlas-reset-
   ok('every control as in a fresh browser', JSON.stringify(N) === JSON.stringify(D), JSON.stringify([D, N]));
   var left = await page.evaluate(function (S) { return Object.keys(S).filter(function (k) { return localStorage.getItem(k) !== S[k]; }); }, S0);
   ok('the Settings keys cleared (or as a fresh browser writes them at start)', !left.length, left.join(', '));
-  var lw = await page.evaluate(function () { return Object.keys(localStorage).filter(function (k) { return k.indexOf('atlas-list-width:') === 0; }); });
-  ok('the list\u2019s width cleared', !lw.length, lw.join(', '));
+  var lw = await page.evaluate(function () { return Object.keys(localStorage).filter(function (k) { return k.indexOf('atlas-list-width:') === 0 || k.indexOf('atlas-info-width:') === 0; }); });
+  ok('the list\u2019s and the right panel\u2019s widths cleared', !lw.length, lw.join(', '));
   var kept = await page.evaluate(function (K) { return Object.keys(K).filter(function (k) { return localStorage.getItem(k) !== K[k]; }); }, KEEP);
   ok('what is not a setting kept (spaces order, hidden maps, a key of its own)', !kept.length, kept.join(', '));
   ok('no script error', !errs.length, errs.join(' | '));

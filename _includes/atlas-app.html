@@ -2904,6 +2904,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     if (!w.isConnected) { menuEditClose(); return; }
     if (!r && !w.contains(document.activeElement)) return;
     if (e.ctrlKey && e.shiftKey) return;   // the developer window's own keys (Ctrl+Shift+D, Ctrl+Shift+L)
+    if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) return;   // Gestures and keys, as anywhere on the page
     if (e.key === 'Escape') { if (r) { e.preventDefault(); e.stopImmediatePropagation(); menuRowClose(); } return; }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && /^Key[ZY]$/.test(e.code || '')) return;   // undo and redo, as for every setting
     e.stopImmediatePropagation();
@@ -3428,7 +3429,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   function tips(show) {
     if (!tipsBox) tipsBuild();
     tipsBox.hidden = !(show === undefined ? tipsBox.hidden : show);
-    if (!tipsBox.hidden) tipsPlace();
+    if (!tipsBox.hidden) { tipsPlace(); tipsBox.style.zIndex = window.M2Dev && window.M2Dev.isOpen() ? '100001' : ''; }   // over the developer window (dev/looks.js #m2-dev) where it stands
     helpSignEl.setAttribute('aria-pressed', String(!tipsBox.hidden));
   }
   // the place and width of the map's description window (bigPut)
@@ -3436,7 +3437,14 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // the ? in Settings: this window, in view and edit mode alike; a second click closes it
   var helpSignEl = document.getElementById('m2-set-help');
   helpSignEl.addEventListener('click', function () { tips(); });   // Reset (the circular arrow beside the ?): every Settings key, the panels' kept choices and the list's width back to none, after a question; maps, drafts, overlays, places and the GitHub connection untouched; the page loaded again with Settings open, so every part reads its default
-  var RESET_KEYS = ['atlas-map-size', 'atlas-theme', 'atlas-map-text', 'atlas-icon-bar', 'atlas-info-side', 'atlas-map-source', 'atlas-format-ext', 'atlas-drag-moves', 'atlas-work-within', 'atlas-notation', 'atlas-cd-compatible', 'atlas-edit-padding', 'atlas-menus', 'atlas-remind-off', 'atlas-edit-grid', 'atlas-edit-defaults', 'atlas-edit-cd-defaults', 'atlas-view', 'atlas-ed-notation-open']; document.getElementById('m2-set-reset').addEventListener('click', function (e) { e.currentTarget.blur(); var q = { title: 'Reset settings', text: 'Reset every setting to its default?', yes: 'Reset', no: 'Cancel' }; (typeof own !== 'undefined' && own && own.ask ? own.ask(q) : Promise.resolve(confirm(q.text))).then(function (yes) { if (!yes) return; try { RESET_KEYS.concat(Object.keys(localStorage).filter(function (k) { return k.indexOf('atlas-list-width:') === 0; })).forEach(function (k) { localStorage.removeItem(k); }); sessionStorage.setItem('atlas-reset-open', '1'); } catch (x) { failed("atlas-app.html top", x); } location.reload(); }); }); (function () { var n = 0; try { if (!sessionStorage.getItem('atlas-reset-open')) return; sessionStorage.removeItem('atlas-reset-open'); } catch (x) { return; } (function open() { var r = document.querySelector('.m2-ri[data-win="set"]'); if (r && r.offsetParent) { if (!document.querySelector('#m2-setwin:not([hidden])') || !document.getElementById('m2-setwin').offsetParent) r.click(); } else if (n++ < 40) setTimeout(open, 150); })(); })();
+  // a question in the editor's window (own.ask), its code loaded for it when not in yet; the browser's confirm only
+  // where no editor loads (a closed page) or its code fails
+  function askPage(q) {
+    if (own && own.ask) return own.ask(q);
+    if (CLOSED) return Promise.resolve(confirm(q.text));
+    return new Promise(function (done) { var w = function () { done(own && own.ask ? own.ask(q) : confirm(q.text)); }; w.m2ask = true; editorWait.push(w); editorFail.push(function () { done(confirm(q.text)); }); editorLoad(true); });
+  }
+  var RESET_KEYS = ['atlas-map-size', 'atlas-theme', 'atlas-map-text', 'atlas-icon-bar', 'atlas-info-side', 'atlas-map-source', 'atlas-format-ext', 'atlas-drag-moves', 'atlas-work-within', 'atlas-notation', 'atlas-cd-compatible', 'atlas-edit-padding', 'atlas-menus', 'atlas-remind-off', 'atlas-edit-grid', 'atlas-edit-defaults', 'atlas-edit-cd-defaults', 'atlas-view', 'atlas-ed-notation-open']; document.getElementById('m2-set-reset').addEventListener('click', function (e) { e.currentTarget.blur(); var q = { title: 'Reset settings', text: 'Reset every setting to its default?', yes: 'Reset', no: 'Cancel' }; askPage(q).then(function (yes) { if (!yes) return; try { RESET_KEYS.concat(Object.keys(localStorage).filter(function (k) { return k.indexOf('atlas-list-width:') === 0 || k.indexOf('atlas-info-width:') === 0; })).forEach(function (k) { localStorage.removeItem(k); }); sessionStorage.setItem('atlas-reset-open', '1'); } catch (x) { failed("atlas-app.html top", x); } location.reload(); }); }); (function () { var n = 0; try { if (!sessionStorage.getItem('atlas-reset-open')) return; sessionStorage.removeItem('atlas-reset-open'); } catch (x) { return; } (function open() { var r = document.querySelector('.m2-ri[data-win="set"]'); if (r && r.offsetParent) { if (!document.querySelector('#m2-setwin:not([hidden])') || !document.getElementById('m2-setwin').offsetParent) r.click(); } else if (n++ < 40) setTimeout(open, 150); })(); })();
   document.addEventListener('pointerdown', function (e) { if (tipsBox && !tipsBox.hidden && !tipsBox.contains(e.target) && !helpSignEl.contains(e.target)) tips(false); }, true);
   document.addEventListener('keydown', function (e) {
     if (tipsBox && !tipsBox.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); tips(false); return; }
@@ -8049,7 +8057,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     inSight: { get: function () { return inSight; } },   // a map of the list's tab in sight (a group heading's actions)
     maps: { get: function () { return maps; } }   // the list in its order
   });
-  var editor = null, editorAsked, editorAfter, ownIn, ownWait, editorWait = [], editHeld = false;   // the editor once loaded; no initial value: editorLoad can run before this line; ownIn: the reader's maps read (or the editor failed, or 3 s passed); ownWait: that timer
+  var editor = null, editorAsked, editorAfter, ownIn, ownWait, editorWait = [], editorFail = [], editHeld = false;   // the editor once loaded; no initial value: editorLoad can run before this line; ownIn: the reader's maps read (or the editor failed, or 3 s passed); ownWait: that timer
   // the editor's code asked for once the first map is in (put, its picture or its failure), so it never shares the
   // network with the first view of a first visit; at once when editing is already asked for (the Edit window open: a
   // reload in edit mode), when this browser keeps work of the reader's (drafts, own maps, a place chosen for saving:
@@ -8074,8 +8082,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       var s = document.createElement('script');
       if (!now) s.fetchPriority = 'low';   // behind the next maps' pictures
       s.src = EDITOR + 'editor.js' + BUILD;
-      s.onload = function () { offCode(); grid.classList.remove('m2-edit-wait'); editor = window.m2Editor(V); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
-      s.onerror = function () { editShell.off(false); grid.classList.remove('m2-edit-wait'); editHeld = false; editorAsked = false; ownIn = true; var pe = editorWait.indexOf(privEnd); if (pe >= 0) { editorWait.splice(pe, 1); privEnd(); } if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };   // privEnd waiting for the code: the wait for the owner's maps ends, no editor to read them
+      s.onload = function () { editorFail.length = 0; offCode(); grid.classList.remove('m2-edit-wait'); editor = window.m2Editor(V); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
+      s.onerror = function () { var ef = editorFail.splice(0); editorWait = editorWait.filter(function (f) { return !f.m2ask; }); ef.forEach(function (f) { f(); }); editShell.off(false); grid.classList.remove('m2-edit-wait'); editHeld = false; editorAsked = false; ownIn = true; var pe = editorWait.indexOf(privEnd); if (pe >= 0) { editorWait.splice(pe, 1); privEnd(); } if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };   // privEnd waiting for the code: the wait for the owner's maps ends, no editor to read them
       document.head.appendChild(s);
     }, 0);
   }

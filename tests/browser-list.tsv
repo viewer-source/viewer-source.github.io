@@ -105,6 +105,7 @@ delete-group.js	1	-
 delete-next.js	2	-	
 deleted-key.js	3	-	
 deleted.js	4	2	
+dev-keys.js	5	-	
 dev-looks.js	2	-	
 dev-themes.js	3	-	
 drag-new-folder.js	6	-	
@@ -189,6 +190,7 @@ line-grid.js	5	-
 line-live.js	6	-	
 line-width.js	7	-	
 lines-many.js	8	-	
+list-add-edges.js	8	-	
 list-clipboard.js	9	-	
 list-download.js	10	-	
 list-fold-rebuild.js	1	-	
@@ -347,6 +349,7 @@ select-kind.js	9	-
 select-lines.js	8	-	--data={data}
 sent-map-moves.js	7	-	
 settings-defaults.js	1	-	
+settings-reset-view.js	7	-	
 settings-reset.js	3	-	
 shift-select.js	10	-	
 side-scroll.js	1	-	{base}
