@@ -11,7 +11,8 @@
 // not) and atlas-dev-theme (a theme not offered, shown from here, kept over a reload), atlas-dev-place (where the window stands, and folded), atlas-dev-look and
 // atlas-dev-css (the look and its style, put in by the page's first script before anything is painted), atlas-dev-flip
 // (the look before, for the flip key), atlas-dev-looks (looks saved here), atlas-dev-draft (values changed, not saved),
-// atlas-dev-widths and atlas-dev-wcss (the panels' default widths tried, and their style).
+// atlas-dev-widths and atlas-dev-wcss (the panels' default widths tried, and their style), atlas-dev-theme-order (the
+// order of the themes in Settings tried here).
 (function () {
   function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
   var DARKS = ['dark-flat'];
@@ -327,11 +328,48 @@
   // Themes: which themes Settings offers to visitors (the page's m2Themes marks, written by node tests/looks.js themes),
   // each tried on or off here (atlas-dev-themes), and any theme shown, offered or not
   function themeTried() { return json('atlas-dev-themes') || {}; }
+  // the order tried here (atlas-dev-theme-order, the keys in order; none kept while it is the release's)
+  function themeOrder() { var o = json('atlas-dev-theme-order'); return Array.isArray(o) ? o : null; }
+  function releaseOrder() { return (window.m2Themes || []).map(function (x) { return x[0]; }); }
+  function setThemeOrder(keys, focus) {
+    put('atlas-dev-theme-order', keys.join() === releaseOrder().join() ? null : JSON.stringify(keys));
+    window.m2ThemeTool.refresh(); draw(true);
+    if (focus) { var g = panel && panel.querySelector('.m2-dev-theme-row[data-theme="' + focus + '"] .m2-dev-grip'); if (g) g.focus(); }
+  }
+  var GRIP = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+  function themeGrip(box, r, t, keys) {   // the row's handle: dragged, the row follows the pointer among the others; the arrow keys move it by one
+    var g = el('button', 'm2-ui-sign m2-ui-silent m2-dev-grip'); g.type = 'button'; g.innerHTML = GRIP;
+    g.title = 'Move: drag, or the arrow keys'; g.setAttribute('aria-label', 'Move ' + t.name);
+    g.m2Move = function (by) {   // the arrow keys (the window's listener below, before the page's own arrows)
+      var i = keys.indexOf(t.key), j = i + by;
+      if (j < 0 || j >= keys.length) return;
+      var k = keys.slice(); k.splice(i, 1); k.splice(j, 0, t.key); setThemeOrder(k, t.key);
+    };
+    g.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      e.preventDefault(); r.classList.add('m2-dev-drag');   // the document's listeners, as moving the row in the page would drop a pointer capture
+      var move = function (ev) {
+        var rows = Array.prototype.slice.call(box.querySelectorAll('.m2-dev-theme-row')).filter(function (x) { return x !== r; });
+        var before = rows.filter(function (x) { var b = x.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; })[0];
+        if (before) { if (r.nextSibling !== before) box.insertBefore(r, before); }
+        else { var last = rows[rows.length - 1]; if (last && last.nextSibling !== r) box.insertBefore(r, last.nextSibling); }
+      };
+      var up = function () {
+        document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+        r.classList.remove('m2-dev-drag');
+        var k = Array.prototype.map.call(box.querySelectorAll('.m2-dev-theme-row'), function (x) { return x.dataset.theme; });
+        if (k.join() !== keys.join()) setThemeOrder(k);
+      };
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+    });
+    return g;
+  }
   function drawThemes(box) {
     var T = window.m2ThemeTool; if (!T) { box.appendChild(el('div', 'm2-ui-note', 'This page has no themes.')); return; }
-    var now = T.now(), tried = themeTried();
-    box.appendChild(el('div', 'm2-ui-note', 'A theme ticked is offered in Settings to everyone; one not ticked is shown only from here.'));
-    T.list().forEach(function (t) {
+    var now = T.now(), tried = themeTried(), list = T.list(), keys = list.map(function (t) { return t.key; }), order = themeOrder();
+    box.appendChild(el('div', 'm2-ui-note', 'A theme ticked is offered in Settings to everyone; one not ticked is shown only from here. Settings lists them in this order: drag a row by its handle to move it.'));
+    var rowsBox = el('div', 'm2-dev-theme-rows'); box.appendChild(rowsBox);
+    list.forEach(function (t) {
       var r = el('div', 'm2-dev-row m2-dev-theme-row'), b = el('button', 'm2-ui-radio' + (now === t.key ? ' m2-on' : ''), t.name), lab = el('label', 'm2-dev-offer'), c = el('input');
       r.dataset.theme = t.key; b.type = 'button'; b.title = 'Show ' + t.name;
       b.addEventListener('click', function () { T.show(t.key); draw(true); });
@@ -341,17 +379,21 @@
         put('atlas-dev-themes', Object.keys(m).length ? JSON.stringify(m) : null); T.refresh(); draw(true);
       });
       lab.appendChild(c); lab.appendChild(document.createTextNode(' offered in Settings'));
-      r.appendChild(b); r.appendChild(lab);
+      r.appendChild(themeGrip(rowsBox, r, t, keys)); r.appendChild(b); r.appendChild(lab);
       if (typeof tried[t.key] === 'boolean') r.appendChild(el('span', 'm2-ui-note', 'tried here; the release: ' + (t.off ? 'not offered' : 'offered')));
-      box.appendChild(r);
+      rowsBox.appendChild(r);
     });
     var ks = Object.keys(tried);
-    if (ks.length) {
+    if (order) {
+      var names = {}; (window.m2Themes || []).forEach(function (x) { names[x[0]] = x[1]; });
+      box.appendChild(el('div', 'm2-ui-note m2-dev-gap m2-dev-order', 'Order tried here; the release: ' + releaseOrder().map(function (k) { return names[k]; }).join(', ') + '.'));
+    }
+    if (ks.length || order) {
       var acts = el('div', 'm2-dev-acts'), back = el('button', 'm2-ui-text', 'Back to the release\'s'); back.type = 'button';
-      back.addEventListener('click', function () { put('atlas-dev-themes', null); T.refresh(); draw(true); });
+      back.addEventListener('click', function () { put('atlas-dev-themes', null); put('atlas-dev-theme-order', null); T.refresh(); draw(true); });
       acts.appendChild(back); box.appendChild(acts);
-      box.appendChild(el('div', 'm2-ui-note m2-dev-gap', 'Make it the release: from viewer/, node tests/looks.js themes ' + ks.map(function (k) { return k + '=' + (tried[k] ? 'on' : 'off'); }).join(' ') + ' --write, then commit.'));
-    } else box.appendChild(el('div', 'm2-ui-note m2-dev-gap', 'Not offered in the release: ' + (T.list().filter(function (t) { return t.off; }).map(function (t) { return t.name; }).join(', ') || 'none') + '.'));
+      box.appendChild(el('div', 'm2-ui-note m2-dev-gap', 'Make it the release: from viewer/, node tests/looks.js themes ' + ks.map(function (k) { return k + '=' + (tried[k] ? 'on' : 'off'); }).concat(order ? ['order=' + keys.join(',')] : []).join(' ') + ' --write, then commit.'));
+    } else box.appendChild(el('div', 'm2-ui-note m2-dev-gap', 'Not offered in the release: ' + (list.filter(function (t) { return t.off; }).map(function (t) { return t.name; }).join(', ') || 'none') + '.'));
   }
   tools.push(['Right-click menus', function () { return (window.m2Menus && window.m2Menus.about) || ''; }, drawMenus],
     ['Looks', function () { return 'Looks of the interface laid over the page, whatever the theme'; }, lookParts],
@@ -387,6 +429,9 @@
     + ' #m2-dev .m2-dev-num { flex: none; width: 64px; height: 24px; box-sizing: border-box; font: inherit; font-size: var(--m2-type); }'
     + ' #m2-dev .m2-dev-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }'
     + ' #m2-dev .m2-dev-theme-row { gap: 16px; margin: 6px 0; }'
+    + ' #m2-dev .m2-dev-theme-row.m2-dev-drag { background: var(--m2-soft); border-radius: var(--m2-radius); }'
+    + ' #m2-dev .m2-dev-grip { cursor: grab; touch-action: none; color: var(--m2-sign); }'
+    + ' #m2-dev .m2-dev-drag .m2-dev-grip { cursor: grabbing; }'
     + ' #m2-dev .m2-dev-theme-row .m2-ui-radio { min-width: 190px; font-size: var(--m2-type); }'
     + ' #m2-dev .m2-dev-offer { display: inline-flex; align-items: center; gap: 4px; font-size: var(--m2-type); color: var(--m2-text-soft); cursor: pointer; }'
     + ' #m2-dev .m2-dev-rec { margin: 2px 0; color: var(--m2-text-soft); font-size: var(--m2-type); }'
@@ -508,6 +553,11 @@
   }
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey && e.code === 'KeyL') { e.preventDefault(); e.stopPropagation(); flip(); }
+  }, true);
+  window.addEventListener('keydown', function (e) {   // a theme's handle focused: the arrow keys up and down move its row, not the map
+    var g = document.activeElement;
+    if (!g || !g.m2Move || e.ctrlKey || e.metaKey || e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault(); e.stopImmediatePropagation(); g.m2Move(e.key === 'ArrowUp' ? -1 : 1);
   }, true);
   window.M2Dev = {
     init: function (c) { cfg = Object.assign(cfg, c || {}); return ready || (ready = load()); },

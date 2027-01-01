@@ -13,7 +13,7 @@
 //   node tests/looks.js adopt <look> [--write]   the change that makes <look> the default, printed; --write writes it
 //   node tests/looks.js add <file.css> [end]     a look exported from the panel, put in dev/looks/ with its line
 //   node tests/looks.js widths <left> <right> [--write]   the panels' default widths changed in the page, printed
-//   node tests/looks.js themes <key>=on|off ... [--write]   which themes Settings offers (the page's m2Themes), printed
+//   node tests/looks.js themes <key>=on|off ... [order=<key>,<key>,...] [--write]   which themes Settings offers and in what order (the page's m2Themes), printed
 //   node tests/looks.js raw --write              the raw-number counts written down (after they fell)
 var fs = require('fs'), path = require('path');
 var V = path.join(__dirname, '..'), L = path.join(V, 'dev', 'looks'), R = path.join(V, '..');
@@ -223,24 +223,41 @@ function widths(lw, rw, write) {   // the panels' default widths: the list's LIS
     console.log('  Panels\' default widths ' + lw + ' and ' + rw + ' px (Fresh catch-up ' + id + ')');
   }
 }
-function themes(args, write) {   // the page's window.m2Themes: a theme marked 'off' is not offered in Settings
-  var f = '_includes/atlas-app.html', t = fs.readFileSync(path.join(V, f), 'utf8'), m = t.match(/window\.m2Themes = (\[.*\]);/);
-  if (!m) { console.log(f + ': no window.m2Themes list'); process.exit(1); }
-  var list = JSON.parse(m[1].replace(/'/g, '"')), said = [];
+function themesApply(list, args) {   // the marks and the order asked for, on a copy of the page's list; what changed, said
+  list = list.map(function (x) { return x.slice(); });
+  var said = [];
   args.forEach(function (a) {
-    var kv = /^([\w-]+)=(on|off)$/.exec(a); if (!kv) { console.log('give <key>=on or <key>=off: ' + a); process.exit(1); }
-    var e = list.filter(function (x) { return x[0] === kv[1]; })[0]; if (!e) { console.log('no theme ' + kv[1] + ' (' + list.map(function (x) { return x[0]; }).join(', ') + ')'); process.exit(1); }
+    var ord = /^order=([\w,-]+)$/.exec(a);
+    if (ord) {
+      var ks = ord[1].split(',').filter(Boolean), by = {}, out = [];
+      list.forEach(function (x) { by[x[0]] = x; });
+      ks.forEach(function (k) { if (!by[k]) throw new Error('no theme ' + k + ' (' + list.map(function (x) { return x[0]; }).join(', ') + ')'); if (out.indexOf(by[k]) < 0) out.push(by[k]); });
+      list.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
+      var was = list.map(function (x) { return x[1]; }).join(', '), now = out.map(function (x) { return x[1]; }).join(', ');
+      if (was !== now) said.push('order ' + was + ' -> ' + now);
+      list = out; return;
+    }
+    var kv = /^([\w-]+)=(on|off)$/.exec(a); if (!kv) throw new Error('give <key>=on, <key>=off or order=<key>,<key>,...: ' + a);
+    var e = list.filter(function (x) { return x[0] === kv[1]; })[0]; if (!e) throw new Error('no theme ' + kv[1] + ' (' + list.map(function (x) { return x[0]; }).join(', ') + ')');
     var was = e[2] === 'off' ? 'off' : 'on';
     if (kv[2] === 'off') e[2] = 'off'; else e.length = 2;
     said.push(e[1] + ' ' + was + ' -> ' + kv[2]);
   });
-  var out = '[' + list.map(function (x) { return '[' + x.map(function (v) { return "'" + v.replace(/'/g, "\\'") + "'"; }).join(', ') + ']'; }).join(', ') + ']';
+  return { list: list, said: said };
+}
+function themesText(list) { return '[' + list.map(function (x) { return '[' + x.map(function (v) { return "'" + v.replace(/'/g, "\\'") + "'"; }).join(', ') + ']'; }).join(', ') + ']'; }
+function themes(args, write) {   // the page's window.m2Themes: a theme marked 'off' is not offered in Settings; its order is Settings' order
+  var f = '_includes/atlas-app.html', t = fs.readFileSync(path.join(V, f), 'utf8'), m = t.match(/window\.m2Themes = (\[.*\]);/);
+  if (!m) { console.log(f + ': no window.m2Themes list'); process.exit(1); }
+  var r;
+  try { r = themesApply(JSON.parse(m[1].replace(/'/g, '"')), args); } catch (e) { console.log(e.message); process.exit(1); }
+  var said = r.said.length ? r.said : ['nothing changed'];
   console.log(f + ': ' + said.join(', '));
-  if (write) {
-    fs.writeFileSync(path.join(V, f), t.replace(m[0], function () { return 'window.m2Themes = ' + out + ';'; }));
-    var id = freshRow('Themes offered in Settings: ' + said.join(', ') + '.');
+  if (write && r.said.length) {
+    fs.writeFileSync(path.join(V, f), t.replace(m[0], function () { return 'window.m2Themes = ' + themesText(r.list) + ';'; }));
+    var id = freshRow('Themes in Settings: ' + said.join(', ') + '.');
     console.log('written, with Fresh\'s catch-up row ' + id + '. Commit it as:');
-    console.log('  Themes offered in Settings: ' + said.join(', ') + ' (Fresh catch-up ' + id + ')');
+    console.log('  Themes in Settings: ' + said.join(', ') + ' (Fresh catch-up ' + id + ')');
   }
 }
 function add(file, end) {
@@ -262,4 +279,4 @@ else if (a[0] === 'widths') widths(a[1], a[2], a.indexOf('--write') > 0);
 else if (a[0] === 'themes') themes(a.slice(1).filter(function (x) { return x !== '--write'; }), a.indexOf('--write') > 0);
 else if (a[0] === 'raw') { var c = rawCounts(); console.log(JSON.stringify(c)); if (a.indexOf('--write') > 0) fs.writeFileSync(RAW, JSON.stringify(c, null, 1) + '\n'); }
 else check();
-module.exports = { parse: parse, scopeOf: scopeOf, names: names };
+module.exports = { parse: parse, scopeOf: scopeOf, names: names, themesApply: themesApply, themesText: themesText };
