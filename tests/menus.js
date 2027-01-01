@@ -4,6 +4,8 @@
 //      list's menus: each menu found is taken for one of MENUS, and its items stand in that menu's order (so a reader's
 //      first move changes nothing else). The line above Delete is there after a submenu item too; a compartment's items
 //      and the map's tools have a line between them. A run of more than 9 items without a line is reported (not wrong).
+//      An item listed under a name joining its forms (Make multimer or ...) has every word of its live label in that
+//      name, or a <...> in it that stands for them, so the list and the tool read as the menus do.
 //   2. Nothing arranged: the menus as built (same items, same lines as before the reader's order existed).
 //   3. The tool: opened by Ctrl+Shift+D, a menu chosen, Delete moved to the top by its row menu; the other menus holding
 //      Delete show it on top too (the stack of cards), Here only takes it back from them; a line added; the map's menu
@@ -117,6 +119,9 @@ function viewerHunks() {
     var run = 0, most = 0; keys.forEach(function (k) { run = k === '|' ? 0 : run + 1; most = Math.max(most, run); });
     if (most > 9) console.log('note  ' + f.id + ': ' + most + ' items without a line: ' + keys.join(' / '));
   }
+  var unnamed = {};
+  for (var f2 of found) for (var t2 of f2.rows) { if (t2 === '|') continue; var k2 = await key(t2); if (k2 === t2 || /<[^>]+>/.test(k2)) continue; var kw = k2.split(' '); if (t2.split(' ').some(function (w) { return kw.indexOf(w) < 0; })) unnamed[t2 + ' under ' + k2] = 1; }
+  ok('1. every joined item named by its live labels\' words', !Object.keys(unnamed).length, Object.keys(unnamed).join('; '));
   console.log('      menus found: ' + Object.keys(ids).sort().join(', ') + ' (' + Object.keys(ids).length + ' of ' + list.length + ')');
   // 3. the tool, in the developer window
   await page.click('.m2-ri[data-win="set"]'); await settle(page, 400);
