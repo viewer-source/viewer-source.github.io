@@ -544,7 +544,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-editwin #m2-ed-gsize { width: 100%; min-width: 0; max-width: none; margin: 0; }
   #m2-editwin .m2-ed-pdd svg path { stroke-width: 1.2; }   /* the small arrow at the signs' outline weight */
   /* the palette (the full editor, as yEd's and Newt's): signs under the tools, shown at the full level (every map but an SBML map and a page whose include says edit="layout"); a sign in hand on the
-     tools' grey square, one kept in hand for several (a double click) with a darker edge as well */
+     tools' grey square, one kept in hand for several (a double click) the same, as Grid and Snap on, no edge */
   #m2-editwin .m2-ed-palette { margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-divider, var(--m2-frame)); }
   #m2-editwin .m2-ed-palette p { margin: 2px 0 2px; font-size: 12px; line-height: 16px; color: var(--m2-ed-name); }
   #m2-editwin .m2-ed-prow { display: flex; flex-wrap: wrap; gap: 4px 2.3px;   /* six 32 px signs across the 204 px, half a pixel to spare: at a zoom Firefox rounds the row past 204 and wraps the sixth */ margin: 0 0 4px; }
@@ -553,7 +553,6 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-editwin .m2-ed-palette button { display: flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 32px; height: 32px; padding: 0; margin: 0; border: var(--m2-hair) solid transparent; }   /* the palette's size; the edge kept for a sign kept in hand */
   #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign)) { border-radius: 6px; background: none; color: var(--m2-sign); }   /* the palette's other buttons; its signs take the sign kind's look (.m2-ui-sign, recipe.css) */
   #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign))[aria-pressed="true"], #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign))[aria-pressed="true"]:hover { background: var(--m2-soft); color: var(--m2-sign-on); }
-  #m2-editwin .m2-ed-palette button.m2-ed-sticky, #m2-editwin .m2-ed-palette button.m2-ed-sticky:hover { border-color: var(--m2-sign-edge); }
   #m2-editwin .m2-ed-palette { --m2-sign: var(--m2-glyph); --m2-sign-hover: var(--m2-glyph-hover); --m2-sign-on: var(--m2-glyph-on); }   /* the palette's glyphs in greys of their own (--m2-glyph, at the root: the signs' greys of the theme in force unless a look sets them) */
   #m2-editwin .m2-ed-palette svg { width: 21px; height: 21px; stroke-width: 1.37; }   /* 1.2 px on screen; the tools above 1.4 */
   /* One size for the palette (a Normal size of 21 px drawings removed): one grid, the window's 204
