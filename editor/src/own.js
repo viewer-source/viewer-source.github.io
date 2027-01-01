@@ -1161,7 +1161,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         var xs = [], ys = [];
         [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].forEach(function (c) { xs.push(m.a * c[0] + m.c * c[1] + m.e); ys.push(m.b * c[0] + m.d * c[1] + m.f); });
         var x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys);
-        out.push({ label: label, 'class': KIND[role], box: [x0, y0, Math.max.apply(null, xs) - x0, Math.max.apply(null, ys) - y0], props: [] });
+        var rec = { label: label, 'class': KIND[role], box: [x0, y0, Math.max.apply(null, xs) - x0, Math.max.apply(null, ys) - y0], props: [] };
+        if (g.getAttribute('data-k')) rec.kind = g.getAttribute('data-k');   // CellDesigner's own kind (cdrender kindMark): the heading names it
+        out.push(rec);
       }
       return new Promise(function (res, rej) {
         (function step() {

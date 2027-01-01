@@ -5,7 +5,7 @@ import { cdHo, cdJs, cdMk, cdNow, cdPicKeep, cdPicUrl, cdRebuild, nodePlaces } f
 import { glyphMid, nodeCentre } from './geometry.js';
 import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table, as on the SBGN maps (create.js ruleSays)
 import { annotateItem } from './annotate.js';
-import { isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, packRound, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
+import { keyName, isScheme, schemeRole, foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, packRound, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
 
 // a failure handled here noted where tests read it (self.__failures; release/empty-handlers.js)
 function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
@@ -1125,6 +1125,12 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // drawn name, or anywhere on a complex or a compartment off what it holds; typeIn in create.js), written by cd_make.rename;
     // a degraded species has none
     function __run24() {   // run at start, in order (__start)
+    window.addEventListener('keydown', function (e) {   // Return or F2 on one species selected alone: its name typed in place (create.js keyName)
+      if (!cdPal()) return;
+      var i = keyName(e);
+      if (i < 0 || !cdNamed(nodes2[i], i) || cdMk.aliasInfo(shared.cd.now, nodes2[i].id).cls === 'DEGRADED') return;
+      e.preventDefault(); e.stopImmediatePropagation(); typeIn(nodes2[i].id, null);
+    }, true);
     V.view.addEventListener('dblclick', function (e) {
       if (!cdPal() || !editing(e)) return;
       if (tool || Date.now() - placedAt < 600) { e.stopImmediatePropagation(); return; }
@@ -1147,9 +1153,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     }
     // the node a double click at P names, or -1: a species, a member, else a group's drawn name or the group round P
     // (create.js nameAt); a line, a process, a gate or a degraded species nothing
+    function cdNamed(n, k) { return cdRole(k) === 'epn' || n.comp || (n.up != null && nodes2[n.up].shape.kind === 'Complex'); }
     function cdLabelAt(P) {
-      var named = function (n, k) { return cdRole(k) === 'epn' || n.comp || (n.up != null && nodes2[n.up].shape.kind === 'Complex'); };
-      var i = nameAt(P, named);
+      var i = nameAt(P, cdNamed);
       if (i < 0 || cdMk.aliasInfo(shared.cd.now, nodes2[i].id).cls === 'DEGRADED') return -1;
       return i;
     }

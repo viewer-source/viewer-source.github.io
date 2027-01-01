@@ -489,6 +489,35 @@
     }
     return '<g class="sbgn-clone">' + s + '</g>';
   }
+  // a node's label with a line of more than LONG_CHARS characters, wider than LONG times its glyph (at least LONG_MIN):
+  // wrapped to that width (a short name wider than its glyph, a large font, a thin node, drawn as the file has it),
+  // at a space, a hyphen, a comma or a slash where one falls (kept at the line's end), else between letters, so the map
+  // is not as wide as one name; { lab: a copy with the lines, w, h: the text's box }, or null when every line fits
+  var LONG = 3, LONG_MIN = 240, LONG_CHARS = 100;
+  function wrapLong(lab, w) {
+    var lead = leadText(lab);
+    if (!lead || get(lab, 'rotationAngle') && pyFloat(get(lab, 'rotationAngle')) % 360) return null;
+    var size = pyFloat(get(lab, 'fontSize')) || 12, lim = Math.max(LONG * w, LONG_MIN), tw = function (t) { return textWidth(t, size); };
+    var lines = lead.split('\n');
+    var long = function (l) { return l.length > LONG_CHARS && tw(l) > lim; };
+    if (!lines.some(long)) return null;
+    var out = [];
+    lines.forEach(function (l) {
+      var on = long(l);
+      while (on && tw(l) > lim) {
+        var cut = 0, brk = 0;
+        for (var i = 1; i <= l.length && tw(l.slice(0, i)) <= lim; i++) { cut = i; if (/[\s\-,\/]/.test(l[i - 1])) brk = i; }
+        var at = brk > 0 ? brk : Math.max(1, cut);
+        out.push(l.slice(0, at).replace(/\s+$/, '')); l = l.slice(at).replace(/^\s+/, '');
+      }
+      out.push(l);
+    });
+    var c = lab.cloneNode(true), F = fontOf(lab), t = out.join('\n');
+    for (var n = c.firstChild; n && (n.nodeType === 3 || n.nodeType === 4); ) { var nx = n.nextSibling; c.removeChild(n); n = nx; }
+    c.insertBefore(c.ownerDocument.createTextNode(t), c.firstChild);
+    var wide = out.reduce(function (m, l) { return Math.max(m, tw(l)); }, 0) + inset(lab, 'left') + inset(lab, 'right');
+    return { lab: c, w: wide, h: out.length * F[1] * size + inset(lab, 'top') + inset(lab, 'bottom') };
+  }
   function turnless(lab) { var c = lab.cloneNode(true); c.removeAttribute('rotationAngle'); return c; }
   function inset(lab, a) { var v = get(lab, a + 'Inset'); return pyFloat(v || 2); }
   function textLines(lab, x, y, w, h, where, rl, align, tcol) {   // tcol: a colour in place of the label's
@@ -1063,6 +1092,8 @@
       if (!box) { if (get(lab, 'iconData') || pyStrip(itertext(lab))) refuse(where, 'label without a position'); return; }
       if (under.length && !get(lab, 'iconData') && (get(lab, 'modelPosition') || '')[0] === 'b')
         under.forEach(function (b) { if (b[0] < box[0] + box[2] && b[0] + b[2] > box[0] && b[1] < box[1] + box[3]) box = [box[0], b[1] - box[3], box[2], box[3]]; });
+      var wl = rl === 'compartment' || get(lab, 'iconData') ? null : wrapLong(lab, w);
+      if (wl) { lab = wl.lab; box = [box[0] + box[2] / 2 - wl.w / 2, box[1] + box[3] / 2 - wl.h / 2, wl.w, wl.h]; }   // its box the wrapped text's, round the same centre
       var ax = box[0], ay = box[1], lw = box[2], lh = box[3];
       self.boxes.push([ax, ay, lw, lh]);
       var pn = k === 'Process' && !get(lab, 'iconData') && get(lab, 'hasText') !== 'false' && !PROCESS_SIGN.test(pyStrip(itertext(lab)) || '?');   // a process's name (not its sign): not drawn (rules.md, Process names)

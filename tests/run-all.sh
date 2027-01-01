@@ -112,6 +112,7 @@ t 5 node tests/cd-kinds.js
 t 5 node tests/cd-plain-save.js
 t 6 node tests/cd-stale-drawing.js .
 t 6 node tests/circle-arcs.js
+t 6 node tests/long-label.js
 t 6 node tests/circle-file.js
 t 6 node tests/compartment-names.js
 t 6 node tests/first-layout.js

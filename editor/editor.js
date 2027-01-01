@@ -5152,14 +5152,16 @@
     setText(sbPlaced = t2);
     return was;
   }
-  function sbEnds() {
+  var endsWas;
+  function sbEnds(back2) {
     if (!sbJs || !sbJs.endsRead) return false;
-    var t3;
+    var was = !back2 && endsWas && endsWas[0] === shared.sb ? endsWas.slice(1) : null, t3;
     try {
-      t3 = sbJs.endsRead(src(), shared.text);
+      t3 = sbJs.endsRead(src(), shared.text, void 0, was);
     } catch (e) {
-      return false;
+      t3 = shared.text;
     }
+    endsWas = [shared.sb, src(), t3];
     if (t3 === shared.text) return false;
     setText(t3);
     return true;
@@ -5205,7 +5207,7 @@
         sbRead();
         if (sbK.bad) return sbK.kind;
       }
-      if (!(folMemo && folMemo[0] === src() && folMemo[1] === shared.text) && sbEnds()) {
+      if (!(folMemo && folMemo[0] === src() && folMemo[1] === shared.text) && sbEnds(how === "back")) {
         sbRead();
         if (sbK.bad) return sbK.kind;
       }
@@ -10302,6 +10304,14 @@
     paint();
   }
   function __run242() {
+    window.addEventListener("keydown", function(e) {
+      if (!cdPal()) return;
+      var i = keyName(e);
+      if (i < 0 || !cdNamed(nodes2[i], i) || cdMk.aliasInfo(shared.cd.now, nodes2[i].id).cls === "DEGRADED") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      typeIn(nodes2[i].id, null);
+    }, true);
     V.view.addEventListener("dblclick", function(e) {
       if (!cdPal() || !editing(e)) return;
       if (tool || Date.now() - placedAt < 600) {
@@ -10335,11 +10345,11 @@
       };
     };
   }
+  function cdNamed(n, k) {
+    return cdRole(k) === "epn" || n.comp || n.up != null && nodes2[n.up].shape.kind === "Complex";
+  }
   function cdLabelAt(P) {
-    var named2 = function(n, k) {
-      return cdRole(k) === "epn" || n.comp || n.up != null && nodes2[n.up].shape.kind === "Complex";
-    };
-    var i = nameAt(P, named2);
+    var i = nameAt(P, cdNamed);
     if (i < 0 || cdMk.aliasInfo(shared.cd.now, nodes2[i].id).cls === "DEGRADED") return -1;
     return i;
   }
@@ -16492,7 +16502,9 @@
         ys.push(m.b * c[0] + m.d * c[1] + m.f);
       });
       var x02 = Math.min.apply(null, xs), y02 = Math.min.apply(null, ys);
-      out.push({ label, "class": KIND[role], box: [x02, y02, Math.max.apply(null, xs) - x02, Math.max.apply(null, ys) - y02], props: [] });
+      var rec = { label, "class": KIND[role], box: [x02, y02, Math.max.apply(null, xs) - x02, Math.max.apply(null, ys) - y02], props: [] };
+      if (g.getAttribute("data-k")) rec.kind = g.getAttribute("data-k");
+      out.push(rec);
     }
     return new Promise(function(res, rej) {
       (function step2() {
@@ -27043,19 +27055,29 @@
         typeIn(id, null);
       };
     };
+    window.addEventListener("keydown", function(e) {
+      if (cdPal()) return;
+      var i = keyName(e);
+      if (i < 0 || !labelOk(nodes2[i])) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      typeIn(nodes2[i].id, null);
+    }, true);
   }
   function labelAt(P) {
-    var full2 = palOn();
-    var ok = function(n) {
-      return shared.F.nameable(n.id);
-    };
-    var grp = function(n) {
-      return n.el.getAttribute("yfiles.foldertype") === "group";
-    };
-    var nameable = function(n) {
-      return (n.comp || n.shape.kind === "Complex" && !shared.afSbgn && !afKind() || full2 && !grp(n)) && ok(n);
-    };
-    return nameAt(P, nameable);
+    return nameAt(P, labelOk);
+  }
+  function labelOk(n) {
+    var grp = n.el.getAttribute("yfiles.foldertype") === "group";
+    return (n.comp || n.shape.kind === "Complex" && !shared.afSbgn && !afKind() || palOn() && !grp) && shared.F.nameable(n.id);
+  }
+  function keyName(e) {
+    if (e.key !== "Enter" && e.key !== "F2" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing || e.defaultPrevented) return -1;
+    if (!on || V.current !== map || tool || link || ddOpen || shared.typing || V.typing() || shared.svSel) return -1;
+    var a = document.activeElement;
+    if (a && a !== document.body && a !== V.view && !V.view.contains(a)) return -1;
+    if (shared.selN.length !== 1 || shared.selE.length || shared.selP.length) return -1;
+    return shared.selN[0];
   }
   function nameAt(P, test) {
     var h = hit(P) || {};
@@ -34144,6 +34166,18 @@
     });
     return best;
   }
+  function handleSpot(P) {
+    var hs = Math.max(HANDLE / 2, 4 / V.z);
+    return shared.selN.some(function(i) {
+      var b = bx(i), off2 = 3.3, L = b[0] - off2, Tp = b[1] - off2, R = b[0] + b[2] + off2, B = b[1] + b[3] + off2, u = beadDir(i), Q = u ? unturn(P, b, u) : P;
+      return [[L, Tp], [(L + R) / 2, Tp], [R, Tp], [L, (Tp + B) / 2], [R, (Tp + B) / 2], [L, B], [(L + R) / 2, B], [R, B]].some(function(q) {
+        return Math.abs(Q[0] - q[0]) <= hs && Math.abs(Q[1] - q[1]) <= hs;
+      });
+    });
+  }
+  function layoutOnly(t) {
+    return "Only the layout is edited here: " + t;
+  }
   function edgeAt(P, any) {
     var T = 5 / V.z, best = handleAt(P);
     if (best) return best;
@@ -37544,6 +37578,7 @@
         return;
       }
       if (!(!e.shiftKey && handleAt(P, true)) && svDown(e, P, h)) return;
+      if (!e.shiftKey && !full() && !handleAt(P) && handleSpot(P)) warn(layoutOnly("sizes stay as they are."));
       var rz = !e.shiftKey && edgeAt(P);
       if (rz && h && h.p != null) rz = null;
       if (!rz && !e.shiftKey) {
@@ -38948,6 +38983,11 @@
       if ((e.key === "Delete" || e.key === "Backspace") && shared.selP.length && !shared.selN.length) {
         e.preventDefault();
         unbend(shared.selP);
+        return;
+      }
+      if ((e.key === "Delete" || e.key === "Backspace") && !full() && (shared.selN.length || shared.selE.length)) {
+        e.preventDefault();
+        warn(layoutOnly("nothing is deleted."));
         return;
       }
       var step2 = e.shiftKey ? 10 : 1, d = { arrowleft: [-step2, 0], arrowright: [step2, 0], arrowup: [0, -step2], arrowdown: [0, step2] }[k];

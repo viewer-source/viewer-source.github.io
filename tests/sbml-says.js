@@ -1,8 +1,10 @@
 // What an SBML model opened from a file says: Reactome's glycolysis SBML, with no layout, added by Add map from file:
 // About this map says the editor drew its layout;
 // BioModels' Keating 2019, with its own layout: no such line. Edit on either: the edit panel says that only the layout
-// is edited here; on an SBGN-ML map added from a file the line is not there. No script error.
+// is edited here; on the first, a node selected: a press on its handle and Delete each said by the pointer as that line
+// starts, the file unchanged; on an SBGN-ML map added from a file the line is not there. No script error.
 //   node tests/sbml-says.js [base address] --data=<the site's data, cloned> [--local]
+//   SHOTS=<dir>: a picture of the page after Delete on the model with no layout, into <dir>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
 var settle = require('./lib/settle.js');
 var OM = require('./lib/open-map.js');
@@ -48,6 +50,33 @@ function pageHunks(dir) {
   ok('no layout: About says the editor drew it', /Layout drawn by the editor \(the file had none\)\./.test(await about()), await about());
   var n = await edit();
   ok('no layout: the edit panel says only the layout is edited', /^Only the layout is edited here/.test(n), n);
+  // a node selected (zoomed in on it): a press on its corner handle leaves its size and says so by the pointer; Delete
+  // leaves it and says so; both as the panel's line starts
+  var said = function () { return page.evaluate(function () { return window.m2Messages.list().map(function (m) { return m.text; }); }); };
+  var nb = await page.evaluate(function () { return Array.from(document.querySelectorAll('#m2-img [data-n]')).map(function (g) { var r = g.getBoundingClientRect(); return [g.getAttribute('data-n'), r.left, r.top, r.width, r.height]; }).filter(function (q) { return q[3] > 20 && q[3] < 200 && q[1] > 300 && q[2] > 100; })[0]; });
+  await page.mouse.move(nb[1] + nb[3] / 2, nb[2] + nb[4] / 2); await page.keyboard.down('Control');
+  for (var zi = 0; zi < 8; zi++) { await page.mouse.wheel(0, -100); await settle(page, 150); }
+  await page.keyboard.up('Control'); await settle(page, 1500);
+  nb = await page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [id, r.left, r.top, r.width, r.height]; }, nb[0]);
+  await page.mouse.click(nb[1] + nb[3] / 2, nb[2] + nb[4] / 2); await settle(page, 800);
+  var hd = await page.evaluate(function () { return Array.from(document.querySelectorAll('rect.m2-ed-handle')).map(function (r) { var b = r.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }); });
+  var t0 = await page.evaluate(function () { return window.m2EditNow().text; });
+  var rb = hd.sort(function (u, v) { return (v[0] + v[1]) - (u[0] + u[1]); })[0];
+  ok('no layout: a node selected shows its handles', hd.length === 8, hd.length);
+  if (rb) { await page.mouse.move(rb[0], rb[1]); await page.mouse.down(); await page.mouse.move(rb[0] + 30, rb[1] + 20, { steps: 5 }); await page.mouse.up(); await settle(page, 1200); }
+  var s1 = await said();
+  ok('no layout: a press on its handle says the size stays', s1.indexOf('Only the layout is edited here: sizes stay as they are.') >= 0, s1.join(' | '));
+  ok('no layout: the node keeps its size', (await page.evaluate(function () { return window.m2EditNow().text; })) === t0);
+  await page.keyboard.press('Escape'); await settle(page, 400);
+  nb = await page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [id, r.left, r.top, r.width, r.height]; }, nb[0]);   // the press off the node may have moved the view
+  await page.mouse.click(nb[1] + nb[3] / 2, nb[2] + nb[4] / 2); await settle(page, 600);
+  ok('no layout: the node selected again', (await page.$$('rect.m2-ed-handle')).length === 8);
+  var t1 = await page.evaluate(function () { return window.m2EditNow().text; });
+  await page.keyboard.press('Delete'); await settle(page, 1200);
+  var s2 = await said();
+  ok('no layout: Delete says nothing is deleted', s2.indexOf('Only the layout is edited here: nothing is deleted.') >= 0, s2.join(' | '));
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'sbml-delete.png') });
+  ok('no layout: Delete leaves the node', (await page.evaluate(function () { return window.m2EditNow().text; })) === t1);
   await stop();
   await OM.byFile(page, base, path.join(S, 'biomodels-MODEL1904090001-keating2019.xml'));
   await settle(page, 2000);

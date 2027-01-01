@@ -43,6 +43,7 @@ cd-curve-live.js	1	-
 cd-dup-ids-live.js	7	-	
 cd-fit-live.js	2	-	
 cd-hold-live.js	3	-	
+cd-kind-heading.js	9	-	{data}
 cd-kind-select.js	6	-	{data}
 cd-line-own.js	4	-	
 cd-member-props.js	5	-	--data={data}
@@ -180,6 +181,7 @@ insets-kept.js	10	-
 join-live.js	1	-	--data={data}
 keeping.js	2	-	
 kept-public-reload.js	3	-	
+key-rename.js	10	-	
 key-switch.js	4	-	
 keys-back.js	5	-	--data={data}
 keys-consistency.js	6	-	--data={data}

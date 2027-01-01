@@ -151,7 +151,7 @@ made.forEach(function (m, i) {
   else {
     var want = d3(draw(c2));
     var M = se.follow(m.s2, m.g2, opt), gf = Object.keys(M).length ? se.setPropsAll(m.g2, M, opt) : m.g2;   // as the editor follows the file written (sbgn.js sbKind)
-    gf = se.endsRead(m.s2, gf, opt);   // the line ends the file is read back with at a glyph's centre, as the editor sets them (sbKind)
+    gf = se.endsRead(m.s2, gf, opt, [m.s, m.g]);   // the line ends the file is read back with at a glyph's centre, as the editor sets them (sbKind: brought there by the change, from the file opened)
     if (se.afShape(m.s2) !== se.afShape(m.s)) gf = se.graphml(m.s2, gf, opt);   // a change turned the file's language (an Activity Flow map given a state variable): the editor makes its GraphML again from it (sbKind)
     gf = se.iconsBack(gf, m.s2, opt);   // the state variables and units at the size the file written gives them, as the editor takes them after a change to them (sbgn.js iconsSettle)
     if (!near(d3(draw(gf)), want)) why.push('the editor\'s drawing differs from the reader\'s of the file written');

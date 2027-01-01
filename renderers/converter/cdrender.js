@@ -493,11 +493,15 @@
     var put = function (i) { order.push(i); if (kids.has(i)) cxFirst(kids.get(i)).forEach(put); };
     cxFirst(top).forEach(put);
     order.forEach(function (i) {
-      if (self.GROUPS) self.out.push('<g data-n="' + attr(i) + '">');
+      if (self.GROUPS) self.out.push('<g data-n="' + attr(i) + '"' + self.kindMark(i) + '>');
       self.node(i);
       if (self.GROUPS) self.out.push('</g>');
     });
   };
+  // CellDesigner's own kind, one SBGN draws as another (a receptor, an ion, an RNA), on the editor's group of the
+  // species as its code (data-k), read by the list's click data (own.js clickOf) for the heading
+  var OWN_KIND = ['RECEPTOR', 'ION_CHANNEL', 'TRUNCATED', 'ION', 'DRUG', 'RNA', 'ANTISENSE_RNA'];
+  D.kindMark = function (i) { var A = this.alias.get(i); return A && OWN_KIND.indexOf(A[0]) >= 0 ? ' data-k="' + A[0] + '"' : ''; };
   D.node = function (i) {
     var A = this.alias.get(i), cls = A[0], x = A[1][0], y = A[1][1], w = A[1][2], h = A[1][3], a = A[2], name = A[3], si = A[4], self = this;
     this.role_ = ROLE[A[5]] ? A[5] : cls;   // a fill's role by the file's class (a drug drawn as unknown stays a metabolite)
@@ -1066,7 +1070,7 @@
     return { one: function (id) {
       d.out = []; d.halo = []; d.lines = []; d.hitReactions = new Map(); d.cur = null;
       var rid = String(id).split('|')[0];
-      if (d.alias.has(id)) { d.out.push('<g data-n="' + attr(id) + '">'); d.node(id); d.out.push('</g>'); }
+      if (d.alias.has(id)) { d.out.push('<g data-n="' + attr(id) + '"' + d.kindMark(id) + '>'); d.node(id); d.out.push('</g>'); }
       else if (Object.prototype.hasOwnProperty.call(cas, id)) { d.out.push('<g data-n="' + attr(id) + '">'); d.compartment(cas[id]); d.out.push('</g>'); }
       else if (Object.prototype.hasOwnProperty.call(rxs, rid)) { d.cur = rid; try { d.reaction(rxs[rid]); } catch (e) { d.log(rid + ': ' + e.message); } }
       else return null;

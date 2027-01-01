@@ -881,19 +881,37 @@
   // the ends of the GraphML's lines that the file written is read back with at the glyph's centre (sbgnml.at: an end
   // within 1.5 of the line from the centre toward the next point), set at the centre here too: a glyph moved or resized
   // turns the line's other end into that band, and the editor would draw it where the file holds it while the reader,
-  // and so the map viewed or opened again, draws it aimed at the centre, up to 1.5 off
-  function endsRead(t, gtext, opt) {
-    var S = sbgn(t, opt), G = gml(gtext, opt), T = null;
-    Object.keys(S.arc).forEach(function (id) {
-      var e = G.edge[id], a = S.arc[id];
-      if (!e) return;
+  // and so the map viewed or opened again, draws it aimed at the centre, up to 1.5 off. Only such an end: one whose own
+  // place and glyph's box are as in was ([file, GraphML] before the change), that was read off the centre there and that
+  // lies off the line through the centre (on it, both draw the same line); an
+  // end placed by the change itself (a drop on a side's middle, a key step, a line laid along a circle, a terminal
+  // resized) keeps its place. No was: nothing set
+  function endsRead(t, gtext, opt, was) {
+    if (!was || !was[0] || !was[1]) return gtext;
+    var S = sbgn(t, opt), G = gml(gtext, opt), S0 = sbgn(was[0], opt), G0 = gml(was[1], opt), T = null;
+    var readAt = function (S, a) {
       var E = ends(S, a);
-      if (!S.glyph[E[0]] || !S.glyph[E[1]] || E[0] !== e.s || E[1] !== e.t) return;
-      var rd = at(S, E[0], a.getAttribute('source'), E[2], (E[4].length ? E[4] : [E[3]])[0])
-        .concat(at(S, E[1], a.getAttribute('target'), E[3], (E[4].length ? E[4][E[4].length - 1] : E[2]), flux(a)));
+      if (!S.glyph[E[0]] || !S.glyph[E[1]]) return null;
+      return { E: E, rd: at(S, E[0], a.getAttribute('source'), E[2], (E[4].length ? E[4] : [E[3]])[0])
+        .concat(at(S, E[1], a.getAttribute('target'), E[3], (E[4].length ? E[4][E[4].length - 1] : E[2]), flux(a))) };
+    };
+    var same = function (u, v) { return !!u && !!v && u.every(function (x, i) { return Math.abs(x - v[i]) < 1e-6; }); };
+    Object.keys(S.arc).forEach(function (id) {
+      var e = G.edge[id], a = S.arc[id], e0 = G0.edge[id], a0 = S0.arc[id];
+      if (!e || !e0 || !a0) return;
+      var R = readAt(S, a), R0 = readAt(S0, a0);
+      if (!R || !R0) return;
+      var E = R.E, rd = R.rd;
+      if (E[0] !== e.s || E[1] !== e.t) return;
       [[0, 'sx', 'sy', 'source'], [2, 'tx', 'ty', 'target']].forEach(function (q) {
-        var j = q[0];
-        if (a.getAttribute(q[3]) !== E[j / 2] || rd[j] || rd[j + 1] || (!e.off[j] && !e.off[j + 1])) return;   // at a port, or read off the centre, or at it already
+        var j = q[0], g = E[j / 2];
+        if (a.getAttribute(q[3]) !== g || rd[j] || rd[j + 1] || (!e.off[j] && !e.off[j + 1])) return;   // at a port, or read off the centre, or at it already
+        if (e0[j ? 't' : 's'] !== g || e0.off[j] !== e.off[j] || e0.off[j + 1] !== e.off[j + 1] || !G0.node[g] || !G.node[g] || !same(G0.node[g].box, G.node[g].box)) return;   // the end itself placed by the change
+        if (!R0.rd[j] && !R0.rd[j + 1]) return;   // read at the centre before the change too: a place kept on purpose
+        var c = centre(S.glyph[g].box), p = E[j ? 3 : 2], nx = j ? (E[4].length ? E[4][E[4].length - 1] : E[2]) : (E[4].length ? E[4] : [E[3]])[0];
+        if (!p || !nx) return;
+        var ux = nx[0] - c[0], uy = nx[1] - c[1], n = Math.hypot(ux, uy);
+        if (n && Math.abs(ux * (p[1] - c[1]) - uy * (p[0] - c[0])) / n < 0.05) return;   // on the line through the centre: drawn the same either way, its place kept
         T = T || new Tags(gtext, G.doc);
         T.set(e.path, q[1], repr(0)); T.set(e.path, q[2], repr(0));
       });

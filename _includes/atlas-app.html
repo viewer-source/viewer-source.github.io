@@ -4285,6 +4285,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   var KIND = { Macromolecule: 'Protein', SimpleChemical: 'Simple molecule', NucleicAcidFeature: 'Gene', Complex: 'Complex',
     Process: 'Process', OmittedProcess: 'Omitted process', UncertainProcess: 'Uncertain process', Association: 'Association', Dissociation: 'Dissociation',
     Compartment: 'Compartment', Phenotype: 'Phenotype', UnspecifiedEntity: 'Unspecified entity', PerturbingAgent: 'Perturbing agent' };
+  // CellDesigner's own kinds, which SBGN draws as a protein, a simple molecule or a gene (the click data's kind: build.py, own.js clickOf)
+  var OWN_KIND = { RECEPTOR: 'Receptor', ION_CHANNEL: 'Ion channel', TRUNCATED: 'Truncated protein', ION: 'Ion', DRUG: 'Drug', RNA: 'RNA', ANTISENSE_RNA: 'Antisense RNA' };
   var LINK = {
     'HGNC': 'https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/',
     'HGNC symbol': 'https://www.genenames.org/data/gene-symbol-report/#!/symbol/',
@@ -4698,8 +4700,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var cy = sel['class'] === 'Compartment' ? b[1] : b[1] + b[3] / 2;   // a compartment's on its outline, at its top, never in its empty middle
     pin.style.transform = 'translate(' + (tx + (b[0] + b[2] / 2) / k * z) + 'px,' + (ty + cy / k * z) + 'px)';
   }
-  function kindHead(n) {   // 'Protein: AKT1'; a node of no known kind (a reader's map's plain glyph): its name alone
-    var k = n.members ? 'Protein family' : (KIND[n['class']] || n['class'] || '');
+  function kindHead(n) {   // 'Protein: AKT1', 'Receptor: EGFR'; a node of no known kind (a reader's map's plain glyph): its name alone
+    var k = n.members ? 'Protein family' : (OWN_KIND[n.kind] || KIND[n['class']] || n['class'] || '');
     return k && n.label ? k + ': ' + n.label : k || n.label || '';
   }
   function renderInfo() {

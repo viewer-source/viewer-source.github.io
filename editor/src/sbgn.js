@@ -245,9 +245,12 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // the line ends that the file written is read back with at a glyph's centre (sbgn_edit endsRead: a glyph moved or
     // resized brings a line's other end within 1.5 of the line toward the centre) set there in the GraphML too, so the
     // editor draws the line as the map viewed or opened again draws it; true when one was set
-    function sbEnds() {
+    var endsWas;   // [map, file, GraphML] at the last sbEnds: the state before the change now followed
+    function sbEnds(back) {   // back: after an undo or redo, the text as it was kept, nothing set
       if (!sbJs || !sbJs.endsRead) return false;
-      var t3; try { t3 = sbJs.endsRead(src(), shared.text); } catch (e) { return false; }
+      var was = !back && endsWas && endsWas[0] === shared.sb ? endsWas.slice(1) : null, t3;
+      try { t3 = sbJs.endsRead(src(), shared.text, undefined, was); } catch (e) { t3 = shared.text; }
+      endsWas = [shared.sb, src(), t3];
       if (t3 === shared.text) return false;
       setText(t3);
       return true;
@@ -278,7 +281,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         if (folMemo && folMemo[0] === f && folMemo[1] === shared.text) M = {};   // read once per change: the same file and GraphML follow already
         else { try { M = sbJs.follow(f, shared.text); } catch (e) { M = {}; } }
         if (Object.keys(M).length) { setText(sbJs.setPropsAll(shared.text, M)); sbRead(); if (sbK.bad) return sbK.kind; }
-        if (!(folMemo && folMemo[0] === src() && folMemo[1] === shared.text) && sbEnds()) { sbRead(); if (sbK.bad) return sbK.kind; }
+        if (!(folMemo && folMemo[0] === src() && folMemo[1] === shared.text) && sbEnds(how === 'back')) { sbRead(); if (sbK.bad) return sbK.kind; }
         folMemo = [src(), shared.text];
       }
       iconsSettle(how);   // a paint (no how): only a map opened noted

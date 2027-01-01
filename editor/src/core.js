@@ -1456,6 +1456,14 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       });
       return best;
     }
+    function handleSpot(P) {   // a handle of any node selected, sizable or not (handleAt: those a drag resizes)
+      var hs = Math.max(HANDLE / 2, 4 / V.z);
+      return shared.selN.some(function (i) {
+        var b = bx(i), off = 3.3, L = b[0] - off, Tp = b[1] - off, R = b[0] + b[2] + off, B = b[1] + b[3] + off, u = beadDir(i), Q = u ? unturn(P, b, u) : P;
+        return [[L, Tp], [(L + R) / 2, Tp], [R, Tp], [L, (Tp + B) / 2], [R, (Tp + B) / 2], [L, B], [(L + R) / 2, B], [R, B]].some(function (q) { return Math.abs(Q[0] - q[0]) <= hs && Math.abs(Q[1] - q[1]) <= hs; });
+      });
+    }
+    function layoutOnly(t) { return 'Only the layout is edited here: ' + t; }   // the start of the edit panel's line (create.js lvlNote)
     function edgeAt(P, any) {   // any: a compartment not selected too (a click on its border selects it)
       var T = 5 / V.z, best = handleAt(P);
       if (best) return best;
@@ -3852,6 +3860,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         shared.part = { k: pp.k, port: pp }; paint(); return;
       }
       if (!(!e.shiftKey && handleAt(P, true)) && svDown(e, P, h)) return;   // a state variable before its node (create.js); a node's handle over it first
+      if (!e.shiftKey && !full() && !handleAt(P) && handleSpot(P)) warn(layoutOnly('sizes stay as they are.'));   // a handle of a node that keeps its size when edited for its layout alone: said, the press goes on as a press on the node
       // an edge of a compartment, or a handle of one selected: a drag resizes it (compartments are
       // containers, resized by hand by dragging their edge); a bend point or a node there comes first
       var rz = !e.shiftKey && edgeAt(P);
@@ -4781,6 +4790,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (e.key === 'Escape' && dragCancel()) { e.preventDefault(); return; }   // a drag under way put back first, as yEd
       if (e.key === 'Escape') { if (e.defaultPrevented || ddOpen || tool || link || (helpBox && !helpBox.hidden)) return; shared.selN = []; shared.selP = []; shared.selE = []; shared.part = null; keyGuides = null; ownDo('clear'); paint(); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && shared.selP.length && !shared.selN.length) { e.preventDefault(); unbend(shared.selP); return; }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !full() && (shared.selN.length || shared.selE.length)) { e.preventDefault(); warn(layoutOnly('nothing is deleted.')); return; }   // edited for its layout alone (V.level): said by the pointer, as the edit panel says it
       var step = e.shiftKey ? 10 : 1, d = { arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, -step], arrowdown: [0, step] }[k];
       if (!d) return;
       var ownSel = !shared.selN.length && !shared.selP.length && !shared.selE.length && !shared.svSel && ownSels.some(function (f) { return f(); });   // a part's own element selected alone (a circle): the arrows are its

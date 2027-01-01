@@ -2047,15 +2047,29 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       var id = nodes2[i].id;
       return function () { typeIn(id, null); };
     };
+    window.addEventListener('keydown', function (e) {   // Return or F2 (keyName): the node selected alone named in place
+      if (cdPal()) return;   // cdcreate.js
+      var i = keyName(e);
+      if (i < 0 || !labelOk(nodes2[i])) return;
+      e.preventDefault(); e.stopImmediatePropagation(); typeIn(nodes2[i].id, null);
+    }, true);
     }
     // the node a double click at P names, or -1: a complex or a compartment anywhere off what it holds; with the
     // palette (Full editing) every other node a name can be typed on, never a GraphML group's own box
-    function labelAt(P) {
-      var full = palOn();
-      var ok = function (n) { return shared.F.nameable(n.id); };   // the file can take the name (setName)
-      var grp = function (n) { return n.el.getAttribute('yfiles.foldertype') === 'group'; };
-      var nameable = function (n) { return (n.comp || n.shape.kind === 'Complex' && !shared.afSbgn && !afKind() || full && !grp(n)) && ok(n); };
-      return nameAt(P, nameable);
+    function labelAt(P) { return nameAt(P, labelOk); }
+    function labelOk(n) {   // a node a name can be typed on here (labelAt, Return and F2)
+      var grp = n.el.getAttribute('yfiles.foldertype') === 'group';
+      return (n.comp || n.shape.kind === 'Complex' && !shared.afSbgn && !afKind() || palOn() && !grp) && shared.F.nameable(n.id);   // the file can take the name (setName)
+    }
+    // Return or F2 with one node selected alone, the map in hand: its name typed in place, as a double click on it (yEd's F2;
+    // cdcreate.js on a CellDesigner map in Full editing); a key typed in a field, the list or a menu is theirs
+    function keyName(e) {
+      if ((e.key !== 'Enter' && e.key !== 'F2') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing || e.defaultPrevented) return -1;
+      if (!on || V.current !== map || tool || link || ddOpen || shared.typing || V.typing() || shared.svSel) return -1;
+      var a = document.activeElement;
+      if (a && a !== document.body && a !== V.view && !V.view.contains(a)) return -1;
+      if (shared.selN.length !== 1 || shared.selE.length || shared.selP.length) return -1;
+      return shared.selN[0];
     }
     // what a double click at P names, by the selection's own hit (core.js): a node that is no holder names itself or, when it
     // cannot be named here (a member in Layout editing, a process, a gate), nothing; a line or a bend point nothing; else a
@@ -4194,4 +4208,4 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run65(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
-    export { isScheme, schemeRole, sbFill, SCHEME_MORE, afUnitAt, foldName, limitOn, countOff, multiOk, picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, packRound, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };
+    export { keyName, isScheme, schemeRole, sbFill, SCHEME_MORE, afUnitAt, foldName, limitOn, countOff, multiOk, picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, packRound, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };
