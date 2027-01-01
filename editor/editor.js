@@ -43594,7 +43594,9 @@
     return { fresh: function() {
       shared.redo = [];
       shared.listAhead = [];
-    }, paint, away, unkeep, chooseFolder, own, hasToken: function() {
+    }, paint, framed: function() {
+      return !!nowSvg();
+    }, away, unkeep, chooseFolder, own, hasToken: function() {
       return !!(repo() && token());
     }, leaving: function(m) {
       if (on && m !== map) {

@@ -1139,6 +1139,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-view { position: relative; width: 100%; height: 504px; min-height: 300px; max-height: calc(100vh / var(--zoom, 1) - var(--m2-below-view, 56px)); overflow: hidden; box-sizing: border-box; border: var(--m2-hair) solid var(--m2-frame); border-radius: var(--m2-radius); background: var(--m2-view-bg, var(--m2-bg)); cursor: default; touch-action: none; user-select: none; }
   #m2-view.m2-site-edit::before { content: 'Editing the website'; position: absolute; left: 8px; bottom: 8px; z-index: 20; box-sizing: border-box; padding: 2px 9px; font: 13px Arial, Helvetica, sans-serif; color: #fff; background: var(--m2-accent); border: var(--m2-hair) solid var(--m2-accent); border-radius: var(--m2-radius); pointer-events: none; white-space: nowrap; }   /* editing a map visitors see: a tag in the zoom controls' shape (.m2-ctrl button), as far from its corner as they are from theirs, no frame (book/website-look-4.html, K2) */
   #m2-view.m2-drag { cursor: grabbing; }
+  /* the map being moved: its drawing on a layer of its own, so a large map is not laid out and painted again at every
+     move (m2-pan-layer, put by the move only while the drawing holds nothing past its box, as paint containment clips there) */
+  #m2-view.m2-pan-layer #m2-img { will-change: transform; contain: strict; }
   /* one column on a touch screen: one finger on the map scrolls the page, and this hint says how the map moves */
   #m2-coop { position: absolute; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center; padding: 0 24px; background: var(--m2-coop-bg); color: var(--m2-coop-text); font-size: var(--m2-coop-size); text-align: center; opacity: 0; transition: opacity .4s; pointer-events: none; }
   #m2-coop.m2-on { opacity: 1; transition-duration: .15s; }
@@ -3619,11 +3622,17 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     coop = e.pointerType === 'touch' && oneColumn.matches && !grid.classList.contains('m2-editing');
     if (!coop) view.classList.add('m2-drag');
   });
+  // the drawing on a layer of its own while the map moves; not while editing with parts past the drawing's box (a node
+  // moved past its edge, until the map is drawn again): overflow shows them there, paint containment would cut them off
+  function panLayer() {
+    if (view.classList.contains('m2-pan-layer')) return;
+    if (!grid.classList.contains('m2-editing') || (ed && ed.framed && ed.framed())) view.classList.add('m2-pan-layer');
+  }
   function drop(e) {   // a pointer whose release never came: it no longer drags the map
     if (vband && vband.id === e.pointerId) { vband = null; return; }
     if (!pts[e.pointerId]) return;
     delete pts[e.pointerId]; press = null; last = null; mid = null;
-    if (!Object.keys(pts).length) { view.classList.remove('m2-drag'); vel = []; two = false; }
+    if (!Object.keys(pts).length) { view.classList.remove('m2-drag', 'm2-pan-layer'); vel = []; two = false; }
   }
   view.addEventListener('lostpointercapture', drop);
   view.addEventListener('pointermove', function (e) {
@@ -3653,11 +3662,12 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       tx += (e.clientX - prev[0]) / pz();
       ty += (e.clientY - prev[1]) / pz();
       moved = true;
+      panLayer();
       draw();
     } else if (ids.length === 2) {
       var a = pts[ids[0]], b = pts[ids[1]], r = view.getBoundingClientRect();
       var d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      if (mid) { tx += (m[0] - mid[0]) / pz(); ty += (m[1] - mid[1]) / pz(); moved = true; }   // two fingers together move the map
+      if (mid) { tx += (m[0] - mid[0]) / pz(); ty += (m[1] - mid[1]) / pz(); moved = true; panLayer(); }   // two fingers together move the map
       if (last) zoomAt(z * d / last, (m[0] - r.left) / pz(), (m[1] - r.top) / pz()); else if (mid) draw();
       last = d; mid = m;
       two = true;
@@ -3685,7 +3695,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       var sum = 0; vel.forEach(function (x) { sum += x[1]; });
       fling(sum / Math.max(16, vel[vel.length - 1][0] - vel[0][0]));
     }
-    if (!left) { view.classList.remove('m2-drag'); vel = []; two = false; }
+    if (!left) { view.classList.remove('m2-drag', 'm2-pan-layer'); vel = []; two = false; }
   }
   view.addEventListener('pointerup', release);
   view.addEventListener('pointercancel', release);
@@ -8201,7 +8211,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   var ed = { paint: function () { if (editor) editor.paint(); }, away: function () { if (editor) editor.away(); },
              leaving: function (m) { if (editor) editor.leaving(m); }, left: function (m) { if (editor) editor.left(m); },
              pictured: function (failed) { if (editor && editor.pictured) editor.pictured(failed); },
-             again: function () { if (editor && editor.again) editor.again(); },   // an Edit window waiting for a public version's working map (workFor) goes on
+             again: function () { if (editor && editor.again) editor.again(); },
+             framed: function () { return !!(editor && editor.framed && editor.framed()); },   // the editor's drawing is of the map as it stands (nothing past its box)   // an Edit window waiting for a public version's working map (workFor) goes on
              keep: keep, boxes: boxes };
 })();
 </script>
