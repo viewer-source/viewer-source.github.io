@@ -213,6 +213,8 @@ function widths(lw, rw, write) {   // the panels' default widths: the list's LIS
   rep(/var\(--m2-info-w, \d+px\)/g, function () { return 'var(--m2-info-w, ' + rw + 'px)'; });
   rep(new RegExp("(getPropertyValue\\('--m2-info-w'\\)\\)( \\|\\| parseFloat\\(getComputedStyle\\(info\\)\\.width\\))? \\|\\| )" + R0, 'g'), function (m, a) { return a + rw; });
   rep(/(infoW: )\d+/g, function (m, a) { return a + rw; });
+  rep(/(iv === null \? )\d+/g, function (m, a) { return a + rw; });   // a kept width moved to atlas-info-width
+  rep(/(grid\.clientWidth - LIST_W - )\d+/g, function (m, a) { return a + rw; });   // the About window's centring
   console.log(f + ': left ' + L0 + ' -> ' + lw + ', right ' + R0 + ' -> ' + rw + ', ' + n + ' places');
   if (write) {
     fs.writeFileSync(path.join(V, f), t);
