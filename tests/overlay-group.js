@@ -101,10 +101,10 @@ function viewerHunks() {
   ok('a dataset\'s ⋯ opens Rename dataset, Download source file, Download with normalised values, Move to group, Take out of group, Remove dataset', JSON.stringify(await menu()) === JSON.stringify(['Rename dataset', 'Download source file', 'Download with normalised values', 'Move to group\u25B6', 'Take out of group', 'Remove dataset']), JSON.stringify(await menu()));
   var dl = page.waitForEvent('download', { timeout: 5000 });
   await item('Download with normalised values');
-  var d = await dl, txt = fs.readFileSync(await d.path(), 'utf8'), lines = txt.split('\n').filter(function (l) { return l && l[0] !== '#'; });
+  var d = await dl, txt = fs.readFileSync(await d.path(), 'utf8'), lines = txt.split('\n').filter(function (l) { return l && !/^"?#/.test(l); });
   var cav = (lines.filter(function (l) { return /^CAV1,/.test(l); })[0] || '').split(','), nv = Number(cav[2]);
-  ok('Download with normalised values: a CSV of its names, its values and their normalised values, its method in a # line (' + d.suggestedFilename() + ')',
-    d.suggestedFilename() === '4 h normalised values.csv' && /^# Colour: /.test(txt) && lines[0] === 'name,4 h,4 h normalised' && cav[1] === '-1.2' && cav[2] !== '' && nv < 0 && nv >= -1, txt.slice(0, 300));
+  ok('Download with normalised values: a CSV of its names, its values and their normalised values, its method in a quoted # line (' + d.suggestedFilename() + ')',
+    d.suggestedFilename() === '4 h normalised values.csv' && /^"# Colour: /.test(txt) && lines[0] === 'name,4 h,4 h normalised' && cav[1] === '-1.2' && cav[2] !== '' && nv < 0 && nv >= -1, txt.slice(0, 300));
   await page.hover(row + ' .m2-ov-line'); await page.click(row + ' .m2-ov-dots'); await settle(page, 300);
   var dl2 = page.waitForEvent('download', { timeout: 5000 });
   await item('Download source file');

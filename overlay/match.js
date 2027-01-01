@@ -5,12 +5,12 @@
 //     annotated identifiers (its own refs and its group's): HGNC symbol, UniProt accession, ChEBI identifier
 //   FreshOverlayMatch.key(name) -> a row's name as it is looked up
 //   FreshOverlayMatch.names(table, d) -> the text column matching the most elements of d (the names column)
-//   FreshOverlayMatch.match(table, set, d, v, sig) -> { byGlyph: { glyph id: row }, matched, unmatched [rows],
+//   FreshOverlayMatch.match(table, set, d, v) -> { byGlyph: { glyph id: row }, matched, unmatched [rows],
 //     missing [rows], dates [rows], rows }
-//     set: the dataset's index in table.sets; v: its values after the value type (the table's by default), used to
-//     break ties; sig: [true or false] a row's significance (unused here, kept with the result's caller)
-//   A row matching several elements is drawn on each. Several rows on one element: the smallest q value (p with no q),
-//   ties broken by the largest |v|. Rows matching nothing are listed; a row with no value leaves its elements faded.
+//     set: the dataset's index in table.sets; v: its values (the table's by default), used to
+//     break ties
+//   A row matching several elements is drawn on each. Several rows on one element: the one of largest |v|.
+//   Rows matching nothing are listed; a row with no value leaves its elements faded.
 (function () {
   'use strict';
   var NS = { 'hgnc.symbol': 1, uniprot: 1, chebi: 1 };
@@ -38,7 +38,7 @@
     return out;
   }
   function match(table, set, d, v) {
-    var vals = v || table.sets[set].values, sig = table.q || table.p, k = keys(d), byGlyph = {}, matched = 0;
+    var vals = v || table.sets[set].values, k = keys(d), byGlyph = {}, matched = 0;
     var unmatched = [], missing = [], dates = [];
     table.rows.forEach(function (row, i) {
       if (row.date) { dates.push(i); return; }
@@ -49,9 +49,7 @@
       hs.forEach(function (h) {
         var j = byGlyph[h];
         if (j == null) { byGlyph[h] = i; return; }
-        var a = sig ? sig[i] : null, b = sig ? sig[j] : null;
-        a = a == null ? Infinity : a; b = b == null ? Infinity : b;
-        if (a < b || (a === b && Math.abs(vals[i]) > Math.abs(vals[j]))) byGlyph[h] = i;
+        if (Math.abs(vals[i]) > Math.abs(vals[j])) byGlyph[h] = i;
       });
     });
     return { byGlyph: byGlyph, matched: matched, unmatched: unmatched, missing: missing, dates: dates, rows: table.rows.length };

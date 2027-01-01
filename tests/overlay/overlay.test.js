@@ -3,13 +3,13 @@
 // the master, and its methods statement data-visualisation-4): lib/overlay/table.js, match.js and colour.js under Node.
 //   1. Files accepted as the design's section 3 says (with step 9's findings, 73962745), step 9's 27 files among them: comma, semicolon and tab text, a decimal comma where it can be told,
 //      a quoted "1,5", the typographic minus, scientific notation, UTF-8 and UTF-16, pasted cells, no header, missing
-//      values, names Excel turned into dates, p and q columns, an overlay file with # lines at its top, an .xlsx workbook
+//      values, names Excel turned into dates, p and q columns read as datasets as any other, an overlay file with # lines at its top, an .xlsx workbook
 //      (its first sheet, shared strings, a date-styled name, an error cell), and the ten datasets of step 5 (cached in
 //      notes/dataviz-trials/cache/), each read through the reader.
 //   2. Files refused, each with its line from the design's table of refusals.
 //   3. Matching (section 4): label with case and spaces ignored, identifiers, several elements, several rows (the
-//      smallest q, then the largest |v|), unmatched rows listed, rows with no value faded.
-//   4. Value type and significance (section 5).
+//      largest |v|), unmatched rows listed, rows with no value faded.
+//   4. No value type and no significance (the values drawn as given, normalised only).
 //   5. The thirteen colours (section 7): CIELAB lightness of the two ends, the steps between neighbours (CIE 1976), the
 //      contrast of a black label on each (Table 1 of the methods statement, read from the page), the faded label.
 //   6. The spreads and their automatic choice (section 8): the table of step 5 (data-visualisation-5.md) reproduced from
@@ -46,9 +46,8 @@ test('comma-separated, header, as R write.csv writes a DESeq2 table (quoted name
     assert.strictEqual(t.header, true);
     assert.deepStrictEqual(t.rows.map(function (x) { return x.name; }), ['TP53', 'AKT1']);
     assert.deepStrictEqual(set(t, 'log2FoldChange').values, [-1.25, 0.8]);
-    assert.deepStrictEqual(t.q, [0.002, 0.4]);        // padj is the q values
-    assert.deepStrictEqual(t.p, [0.0001, 0.2]);        // DESeq2's "pvalue" the p values (design, section 3, rule 3, step 9)
-    assert.deepStrictEqual(t.sets.map(function (x) { return x.title; }), ['baseMean', 'log2FoldChange']);
+    assert.deepStrictEqual(set(t, 'padj').values, [0.002, 0.4]);        // pvalue and padj are datasets as any column of numbers (no significance)
+    assert.deepStrictEqual(t.sets.map(function (x) { return x.title; }), ['baseMean', 'log2FoldChange', 'pvalue', 'padj']);
   });
 });
 test('semicolon-separated with a decimal comma, as Excel writes CSV in a French or German setting', function () {
@@ -106,22 +105,14 @@ test('names Excel turned into dates: counted, listed, never matched; the file st
     assert.deepStrictEqual(t.dates.map(function (i) { return t.rows[i].name; }), ['2-Sep', '1-Mar', '2016-09-02']);
   });
 });
-test('p and q columns: titled p, pval, q, padj or FDR, case ignored, every value in [0, 1]', function () {
+test('p and q columns are datasets as any other: no column read as significance by its title', function () {
   return read(enc('name,fc,PVal,FDR\nA,1,0.01,0.04\nB,-1,0.5,0.9\n'), 'pq.csv').then(function (r) {
     var t = ok(r);
-    assert.deepStrictEqual(t.p, [0.01, 0.5]); assert.deepStrictEqual(t.q, [0.04, 0.9]);
-    assert.deepStrictEqual(t.sets.map(function (x) { return x.title; }), ['fc']);
-  }).then(function () {
-    return read(enc('name,fc,p\nA,1,3\nB,-1,0.5\n'), 'p.csv');   // a p column with a value past 1 is a dataset
-  }).then(function (r) {
-    var t = ok(r); assert.strictEqual(t.p, null); assert.deepStrictEqual(t.sets.map(function (x) { return x.title; }), ['fc', 'p']);
+    assert.strictEqual(t.p, undefined); assert.strictEqual(t.q, undefined);
+    assert.deepStrictEqual(t.sets.map(function (x) { return x.title; }), ['fc', 'PVal', 'FDR']);
+    assert.deepStrictEqual(set(t, 'FDR').values, [0.04, 0.9]);
+    assert.strictEqual(T.role, undefined);
   });
-});
-test('p and q by their titles: edgeR, limma and GEO2R, Expression Atlas\'s contrast names; case, dots and hyphens ignored', function () {
-  var R = function (t) { return T.role(t); };
-  assert.deepStrictEqual(['p', 'pval', 'pvalue', 'PValue', 'P.Value', 'g2_g3.p-value', 'Day 3 p'].map(R), ['p', 'p', 'p', 'p', 'p', 'p', 'p']);
-  assert.deepStrictEqual(['q', 'padj', 'FDR', 'adj.P.Val', 'g2_g3.padj'].map(R), ['q', 'q', 'q', 'q', 'q']);
-  assert.deepStrictEqual(['log2FC', 'Day 3', 'pathway', 'qPCR', 'B'].map(R), [null, null, null, null, null]);
 });
 test('an untitled column of consecutive whole numbers is a row number, left out (pandas)', function () {
   return read(enc(',gene,logFC\n0,TP53,1.5\n1,AKT1,-2\n2,EGFR,0.5\n'), 'pd.csv').then(function (r) {
@@ -177,7 +168,7 @@ test('.xlsx: the first sheet (by the workbook, not the file name), shared string
       var t = ok(r);
       assert.deepStrictEqual(t.rows.map(function (x) { return x.name; }).slice(0, 2), ['TP53', 'A&B']);
       assert.deepStrictEqual(set(t, 'log2FC').values, [-1.5, 0.25, 2, null, 3]);
-      assert.deepStrictEqual(t.q, [0.001, 0.5, 0.01, 0.2, null]);
+      assert.deepStrictEqual(set(t, 'padj').values, [0.001, 0.5, 0.01, 0.2, null]);
       assert.deepStrictEqual(t.dates, [2]);   // SEPT2 stored as a date by Excel
     });
 });
@@ -235,11 +226,11 @@ test('step 9\'s files, as Excel, R, pandas, GEO2R, Expression Atlas, LibreOffice
         t = T.withNames(t, M.names(t, G));
         assert.strictEqual(t.rows.length, w.rows, f + ' rows');
         assert.strictEqual(t.titles[t.names], L['names column'] || w['names column'], f + ' names column');
-        assert.deepStrictEqual(t.sets.map(function (x) { return x.title; }), L['datasets'] || w['data sets'], f + ' datasets');   // w['data sets']: the key as reader-results.jsonl writes it
-        assert.strictEqual(t.p ? 'p' : null, (L.p || w['p column']) ? 'p' : null, f + ' p');
-        assert.strictEqual(t.q ? 'q' : null, (L.q || w['q column']) ? 'q' : null, f + ' q');
+        var pq = [L.p || w['p column'], L.q || w['q column']].filter(Boolean), rest = t.sets.filter(function (x) { return pq.indexOf(x.title) < 0; });
+        assert.deepStrictEqual(rest.map(function (x) { return x.title; }), L['datasets'] || w['data sets'], f + ' datasets');   // w['data sets']: the key as reader-results.jsonl writes it
+        pq.forEach(function (c) { assert.ok(t.sets.some(function (x) { return x.title === c; }), f + ' ' + c + ' a dataset'); });   // p and q columns datasets as any other
         assert.strictEqual(t.decimal === ',' ? 'comma' : 'point', w['decimal sign'], f + ' decimal');
-        assert.strictEqual(t.sets.reduce(function (a, x) { return a + x.missing; }, 0), w['missing values'], f + ' missing');
+        assert.strictEqual(rest.reduce(function (a, x) { return a + x.missing; }, 0), w['missing values'], f + ' missing');
         assert.strictEqual(t.dates.length, w['names that look like Excel dates'], f + ' dates');
         Object.keys(w['first values'] || {}).forEach(function (k) {
           var s = t.sets.filter(function (x) { return x.title === k; })[0];
@@ -323,30 +314,16 @@ test('names to elements: label with case and spaces ignored, identifiers, severa
     assert.strictEqual(m.rows, 9);
   });
 });
-test('several rows on one element: the smallest q, then the largest |v|; the p value with no q', function () {
+test('several rows on one element: the largest |v|, a q or p column no more than another dataset', function () {
   return read('name\tv\tq\nTP53\t1\t0.04\nTP53\t-0.5\t0.01\nAKT1\t1\t0.01\nAKT1\t-3\t0.01', null).then(function (r) {
     var t = ok(r), m = M.match(t, 0, drawing());
-    assert.strictEqual(t.sets[0].values[m.byGlyph.a], -0.5); assert.strictEqual(t.sets[0].values[m.byGlyph.b], -3);
-    return read('name\tv\tp\nTP53\t1\t0.5\nTP53\t2\t0.001', null);
-  }).then(function (r) {
-    var t = ok(r), m = M.match(t, 0, drawing()); assert.strictEqual(t.sets[0].values[m.byGlyph.a], 2);
+    assert.strictEqual(t.sets[0].values[m.byGlyph.a], 1); assert.strictEqual(t.sets[0].values[m.byGlyph.b], -3);
   });
 });
 
-// ---- 4. value type and significance -------------------------------------------------------------------------------
-test('value type: a negative value, a ratio (all positive, median 0.5 to 2, log2 taken), a level', function () {
-  assert.strictEqual(C.valueType([1, -0.2, 3]), 'log ratio');
-  assert.strictEqual(C.valueType([0.6, 1.4, 2.5]), 'ratio');
-  assert.strictEqual(C.valueType([5, 120, 30]), 'level');
-  assert.strictEqual(C.valueType([0, 1, 1.5]), 'level');    // zero is not positive
-  assert.deepStrictEqual(C.transform([2, 0.5, 1], 'ratio'), [1, -1, 0]);
-  assert.deepStrictEqual(C.transform([2, null], 'log ratio'), [2, null]);
-});
-test('significance: q under 0.05, else p, else all, unless a threshold t on |v|', function () {
-  assert.deepStrictEqual(C.significant([1, 2, 3], { q: [0.01, 0.05, null], p: [0.001, 0.001, 0.001] }), [true, false, false]);
-  assert.deepStrictEqual(C.significant([1, 2], { p: [0.049, 0.06] }), [true, false]);
-  assert.deepStrictEqual(C.significant([1, -0.2, null], {}), [true, true, false]);
-  assert.deepStrictEqual(C.significant([1, -0.2, 0.5], { t: 0.5 }), [true, false, true]);
+// ---- 4. no value type, no significance (the values drawn as given, normalised only) --------------
+test('no value type read into the numbers and no significance cut: the colour module offers neither', function () {
+  assert.strictEqual(C.valueType, undefined); assert.strictEqual(C.transform, undefined); assert.strictEqual(C.significant, undefined);
 });
 
 // ---- 5. the thirteen colours --------------------------------------------------------------------------------------
@@ -412,30 +389,33 @@ test('values beyond the limit take step 6 and are counted; c = 0 leaves the sign
 });
 
 // ---- 7. several datasets, the fills, the legend -----------------------------------------------------------------
-test('the four states as fills; one scale pooled by value type; eight at most; the legend', function () {
+test('the fills as given, one scale pooled over the datasets drawn; eight at most; the legend (no value type, no significance)', function () {
   return read('name\tDay 3\tDay 7\tlevel\tq\nTP53\t2\t-1\t50\t0.01\nAKT1\t-4\t0.5\t10\t0.01\nMAPK1\t1\t1\t5\t0.2\nEGFR\tNA\t1\t1\t0.01', null).then(function (r) {
     var t = ok(r), d = drawing();
-    var o = O.compute(t, [0, 1, 2], d);
-    assert.deepStrictEqual(o.sets.map(function (s) { return s.type; }), ['log ratio', 'log ratio', 'level']);
+    assert.deepStrictEqual(t.sets.map(function (x) { return x.title; }), ['Day 3', 'Day 7', 'level', 'q']);   // q a dataset as any column
+    var o = O.compute(t, [0, 1], d);
+    assert.deepStrictEqual(o.sets.map(function (s) { return s.type; }), ['value', 'value']);
     assert.strictEqual(o.sets[0].scale, o.sets[1].scale);       // pooled: Day 3 and Day 7 share one scale
-    assert.notStrictEqual(o.sets[0].scale, o.sets[2].scale);
-    assert.strictEqual(o.sets[0].scale.L, 4);                   // the pooled largest |v| over S: Day 3's -4
-    assert.deepStrictEqual(o.fills.a, ['#F3B0A2', '#C2D8EA', '#D6604D']);  // TP53: up 3 of 6, down 2, a level's full
-    assert.deepStrictEqual(o.fills.c, ['#FFFFFF', '#FFFFFF', '#FFFFFF']);  // MAPK1: q 0.2, measured, not significant
-    assert.deepStrictEqual(o.fills.j, [null, '#F9CAC0', '#FDE4DF']);        // EGFR: no value on Day 3, faded
-    assert.strictEqual(o.fills.e, undefined);                             // not in the data: faded in every band
+    assert.strictEqual(o.sets[0].scale.L, 4);                   // the pooled largest |v|: Day 3's -4
+    assert.deepStrictEqual(o.fills.a, ['#F3B0A2', '#C2D8EA']);  // TP53: up 3 of 6, down 2
+    assert.deepStrictEqual(o.fills.c, ['#F9CAC0', '#F9CAC0']);  // MAPK1 (its q 0.2): coloured by its value, as every row
+    assert.deepStrictEqual(o.fills.j, [null, '#F9CAC0']);       // EGFR: no value on Day 3, faded
+    assert.strictEqual(o.fills.e, undefined);                   // not in the data: faded in every band
     assert.strictEqual(o.faded.border, '#A6A6A6');
     var L = o.sets[0].legend;
-    assert.strictEqual(L.colours.length, 13); assert.strictEqual(o.sets[2].legend.colours.length, 7);
-    assert.ok(L.lines.indexOf('blue: down, red: up') >= 0);
+    assert.strictEqual(L.colours.length, 13);
+    assert.strictEqual(L.lines[0], 'values: as given');
+    assert.ok(L.lines.indexOf('blue: below 0, red: above 0') >= 0);
     assert.ok(L.lines.indexOf('faded: not in the data') >= 0);
-    assert.ok(L.lines.indexOf('significant: q under 0.05') >= 0);
+    assert.ok(!L.lines.some(function (l) { return /signific/.test(l); }), L.lines.join(' / '));
     assert.strictEqual(L.counts, '3 of 4 rows on the map');
     assert.ok(L.lines.indexOf('Full colour at 4') >= 0 && !L.lines.some(function (l) { return /^On this map/.test(l); }), L.lines.join(' / '));
+    var lv = O.compute(t, [2], d).sets[0];                       // all positive: drawn as given, no white-to-red scale of its own
+    assert.strictEqual(lv.legend.colours.length, 13); assert.deepStrictEqual(lv.legend.ends, ['-50', '50']);
     assert.throws(function () { O.compute(t, [0, 1, 2, 0, 1, 2, 0, 1, 2], d); }, /eight at most/);
   });
 });
-test('S: the significant rows of the whole dataset; Scaled to this map only on the reader\'s choice, said', function () {
+test('S: every row with a value, of the whole dataset; Scaled to this map only on the reader\'s choice, said', function () {
   return read('name\tv\nTP53\t1\nAKT1\t-0.5\nNOPE\t8', null).then(function (r) {
     var t = ok(r), whole = O.compute(t, [0], drawing()), here = O.compute(t, [0], drawing(), { onMap: true });
     assert.strictEqual(whole.sets[0].scale.L, 8);                                  // NOPE's 8, on no element, counts
@@ -445,11 +425,12 @@ test('S: the significant rows of the whole dataset; Scaled to this map only on t
     assert.ok(here.sets[0].legend.lines.indexOf('Scaled to this map') >= 0);
   });
 });
-test('a dataset with no significant value says so in its legend', function () {
+test('a q column drawn as a dataset: its values coloured as given, nothing read as significance', function () {
   return read('name\tv\tq\nTP53\t1\t0.5\nAKT1\t-1\t0.9', null).then(function (r) {
-    var o = O.compute(ok(r), [0], drawing());
-    assert.ok(o.sets[0].legend.lines.indexOf('no value is significant') >= 0);
-    assert.deepStrictEqual(o.fills.a, ['#FFFFFF']);
+    var o = O.compute(ok(r), [0], drawing()), q = O.compute(ok(r), [1], drawing());
+    assert.deepStrictEqual(o.fills.a, ['#D6604D']);             // 1 of 1: full up, its q of 0.5 no matter
+    assert.deepStrictEqual(q.fills.a, [C.COLOURS[6 + 4]]);       // q 0.5 of 0.9: up 4 of 6
+    assert.ok(!o.sets[0].legend.lines.some(function (l) { return /signific/.test(l); }));
   });
 });
 test('the legend gives the spread in the words of the ratio rule and the limit in the data\'s own units', function () {
@@ -459,13 +440,13 @@ test('the legend gives the spread in the words of the ratio rule and the limit i
   assert.strictEqual(L.spread, 'linear to p95');
   assert.ok(L.lines.indexOf('spread: linear to the 95th percentile, the largest value is 2.82 times the 95th percentile') >= 0, L.lines.join('\n'));
   assert.ok(vals.length === names.length);
-  assert.ok(/^values: log ratio, as given$/.test(L.lines[0]));
+  assert.strictEqual(L.lines[0], 'values: as given');
   assert.ok(L.beyond > 0 && L.lines.some(function (l) { return l === '\u25B2 ' + L.beyond + ' values beyond ' + L.ends[1]; }));
 });
 
 test('as given: the values drawn directly, limit 1, beyond held at full colour and counted (overlays-13)', function () {
   return read('name\tv\nTP53\t0.8\nAkt 1\t-1.4\nMAPK1\t0.1\nEGFR\t-0.5', null).then(function (r) {
-    var t = ok(r), o = O.compute(t, [0], drawing(), { spread: { 'log ratio': 'as given' } }), x = o.sets[0];
+    var t = ok(r), o = O.compute(t, [0], drawing(), { spread: { value: 'as given' } }), x = o.sets[0];
     assert.strictEqual(x.scale.L, 1);
     assert.deepStrictEqual(o.fills.a, [C.COLOURS[6 + 5]]);                         // 0.8: the fifth of six steps up
     assert.deepStrictEqual(o.fills.b, [C.COLOURS[0]]);                             // -1.4: full down, held at the end
@@ -502,17 +483,17 @@ test('Log scale: sign(x) log10(1 + |x|), fitted to the largest', function () {
 });
 test('compute with the band and a pooled scale: the end shared across files, the method line, the two lines reworded', function () {
   return read('name\tv\nTP53\t1.45\nAkt 1\t-0.8\nMAPK1\t0.01\nEGFR\t0.5', null).then(function (r) {
-    var t = ok(r), o = O.compute(t, [0], drawing(), { spread: { 'log ratio': 'linear to max' }, band: true, pooled: { 'log ratio': [5.8, 1.45, -0.8, 0.5] }, sets: 2 }), x = o.sets[0];
+    var t = ok(r), o = O.compute(t, [0], drawing(), { spread: { value: 'linear to max' }, band: true, pooled: { value: [5.8, 1.45, -0.8, 0.5] }, sets: 2 }), x = o.sets[0];
     assert.strictEqual(x.scale.L, 5.8);
     assert.deepStrictEqual(o.fills.a, [C.COLOURS[6 + 2]]);              // 1.45 of 5.8: 0.25, step 2
     assert.deepStrictEqual(o.fills.c, [C.COLOURS[6]]);                  // 0.01: white
     assert.deepStrictEqual(x.legend.ends, ['-5.8', '5.8']);
     assert.ok(x.legend.lines.indexOf('Darkest colour at 5.8') >= 0, x.legend.lines.join('\n'));
     assert.ok(x.legend.lines.indexOf('On this map the largest is 1.45') >= 0, x.legend.lines.join('\n'));
-    assert.strictEqual(x.legend.method, 'Colour: linear, normalised to [\u22121, 1] by dividing by the largest absolute value (5.8) across 2 datasets; shades 20 to 80% of full colour; values under 1/20 of 5.8 white; 0 white.');
-    var g = O.compute(t, [0], drawing(), { spread: { 'log ratio': 'log' }, band: true }).sets[0];
-    assert.strictEqual(g.legend.method, 'Colour: log-transformed, sign(x)\u00B7log10(1+|x|), then normalised to [\u22121, 1] by dividing by the largest absolute value (1.45); shades 20 to 80% of full colour; values under 1/20 of 1.45 white; 0 white.');
-    var a = O.compute(t, [0], drawing(), { spread: { 'log ratio': 'as given' } }).sets[0];
+    assert.strictEqual(x.legend.method, 'Colour: values as given, linear, normalised to [\u22121, 1] by dividing by the largest absolute value (5.8) across 2 datasets; shades 20 to 80% of full colour; values under 1/20 of 5.8 white; 0 white.');
+    var g = O.compute(t, [0], drawing(), { spread: { value: 'log' }, band: true }).sets[0];
+    assert.strictEqual(g.legend.method, 'Colour: values as given, log-transformed, sign(x)\u00B7log10(1+|x|), then normalised to [\u22121, 1] by dividing by the largest absolute value (1.45); shades 20 to 80% of full colour; values under 1/20 of 1.45 white; 0 white.');
+    var a = O.compute(t, [0], drawing(), { spread: { value: 'as given' } }).sets[0];
     assert.ok(a.legend.lines.indexOf('Full colour at 1') >= 0, a.legend.lines.join('\n'));
     assert.strictEqual(a.legend.method, 'Colour: untransformed values, full colour at \u22121 and 1; values beyond are held at full colour; 0 white.');
   });

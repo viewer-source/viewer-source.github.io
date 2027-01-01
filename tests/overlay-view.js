@@ -16,8 +16,8 @@ var { chromium } = require('playwright'), fs = require('fs'), path = require('pa
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var MAPS = ['test-enos-celldesigner', 'test-enos-graphml'];
-var DATA = 'name,day 3,day 7,q\nCAV1,-1.6,-1.2,0.001\neNOS,1.4,0.9,0.003\nNOSTRIN,-0.7,-0.5,0.01\nCaM,0.1,0.05,0.6\nHSP90,0.2,0.3,0.4\n' +
-  'AKT1,0.6,0.4,0.02\nDNM2,0.5,0.7,0.03\nN-WASP,,0.2,0.2\nCYGB,1.9,0.8,0.002\nDDAH1,-2.2,-1.0,0.0005\nDDAH2,-0.4,-0.3,0.04\nZZTP53,1.1,0.6,0.01\nZZMYC,-0.9,-0.4,0.02\n';
+var DATA = 'name,day 3,day 7\nCAV1,-1.6,-1.2\neNOS,1.4,0.9\nNOSTRIN,-0.7,-0.5\nCaM,0.1,0.05\nHSP90,0.2,0.3\n' +
+  'AKT1,0.6,0.4\nDNM2,0.5,0.7\nN-WASP,,0.2\nCYGB,1.9,0.8\nDDAH1,-2.2,-1.0\nDDAH2,-0.4,-0.3\nZZTP53,1.1,0.6\nZZMYC,-0.9,-0.4\n';
 function liquid(s) { return s.replace(/\{\{ include\.\w+ \| default: "([^"]*)" \}\}/g, '$1'); }
 function viewerHunks() {
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'origin/main', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
@@ -232,7 +232,7 @@ function viewerHunks() {
           tabs: !!document.querySelector('#m2-info [role="tablist"]') };
       });
       ok('a click on CYGB opens its record', /CYGB/.test(info.title || '') && !info.tabs, JSON.stringify(info));
-      ok('its values in Data: day 3 and day 7', info.data.join(' | ') === 'day 3: 1.9, q 0.002 | day 7: 0.8, q 0.002', info.data.join(' | '));
+      ok('its values in Data: day 3 and day 7', info.data.join(' | ') === 'day 3: 1.9 | day 7: 0.8', info.data.join(' | '));
       ok('Data above Annotations', info.hs.indexOf('Data') >= 0 && (info.hs.indexOf('Annotations') < 0 || info.hs.indexOf('Data') < info.hs.indexOf('Annotations')), info.hs.join(','));
       await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
       ok('the Overlays button brings Overlays back', !!(await page.$('#m2-info .m2-ov-head')));

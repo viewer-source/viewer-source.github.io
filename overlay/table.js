@@ -7,7 +7,7 @@
 //   table: { header, separator, decimal, titles [..], texts [the text columns], names (the names column: the first of
 //            texts here; lib/overlay/match.js names picks the one matching the most elements of the open map),
 //            rows [{ name, date }] (a cell Excel styled as a date: its name as shown, date true),
-//            sets [{ title, column, values [number or null], missing, notNumbers }], p, q ([number or null] or null),
+//            sets [{ title, column, values [number or null], missing, notNumbers }] (every column of numbers, a p or q column too),
 //            dates [row indices of names in date form] }
 //   FreshOverlayTable.MESSAGES: the one line of each refusal, as the design's table of refusals gives it
 //   FreshOverlayTable.withNames(table, col) -> the table with another text column as its names
@@ -88,7 +88,7 @@
   }
   function fromText(text, pasted) {
     var lines = text.split(/\r\n|\n|\r/), k = 0;
-    while (k < lines.length && (lines[k].charAt(0) === '#' || lines[k].trim() === '')) k++;   // an overlay file's # lines
+    while (k < lines.length && (/^"?#/.test(lines[k]) || lines[k].trim() === '')) k++;   // an overlay file's # lines, quoted ones too (the export's)
     text = lines.slice(k).join('\n');
     if (pasted) {
       var rows = split(text, '\t'), w = 0;
@@ -168,19 +168,16 @@
       });
       return { values: v, missing: missing, notNumbers: notNumbers };
     }
-    var unit = function (v) { return v.values.every(function (x) { return x == null || (x >= 0 && x <= 1); }); };
-    var p = null, q = null, sets = [];
+    var sets = [];   // every column of numbers a dataset, whatever its title (a p or padj column too)
     numCols.forEach(function (col) {
-      var v = values(col), t = header ? role(titles[col]) : null;
-      if (p == null && t === 'p' && unit(v)) { p = v.values; return; }
-      if (q == null && t === 'q' && unit(v)) { q = v.values; return; }
+      var v = values(col);
       sets.push({ title: String(titles[col]), column: col, values: v.values, missing: v.missing + v.notNumbers, notNumbers: v.notNumbers });
     });
     if (!sets.length) return no('columns');
     var text = {};
     texts.forEach(function (col) { text[col] = data.map(function (r, i) { return { name: r[col], shown: rows[first + i][col].date }; }); });
     return { ok: true, table: withNames({ header: header, separator: sep, decimal: commas ? ',' : '.', titles: titles.map(String),
-      texts: texts, text: text, sets: sets, p: p, q: q }, texts[0]) };
+      texts: texts, text: text, sets: sets }, texts[0]) };
   }
   // the table with col as its names column: rows [{ name, date }] and dates read again from that column
   function withNames(table, col) {
@@ -194,13 +191,6 @@
     });
     t.dates = dates;
     return t;
-  }
-  // a column's role by its title: p, pval, pvalue (DESeq2), PValue (edgeR), P.Value (limma, GEO2R); q, padj, FDR,
-  // adj.P.Val; case, dots and hyphens ignored, and the part after the last dot or space counts too ("g2_g3.p-value")
-  function role(title) {
-    var t = String(title).trim().toLowerCase(), last = t.split(/[. ]/).pop();
-    var of = function (s) { s = s.replace(/[.\-]/g, ''); return /^(p|pval|pvalue)$/.test(s) ? 'p' : /^(q|padj|fdr|adjpval)$/.test(s) ? 'q' : null; };
-    return of(t) || (last !== t ? of(last) : null);
   }
   var MON = 'jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|janv|f[eé]vr|mars|avr|mai|juin|juil|ao[uû]t|d[eé]c|m[aä]r|okt|dez';
   var DATES = [new RegExp('^\\d{1,2}[- .](' + MON + ')\\.?([- .]\\d{2,4})?$', 'i'), new RegExp('^(' + MON + ')\\.?[- ]\\d{1,4}$', 'i'),
@@ -275,7 +265,7 @@
     }, function () { return no('format'); });
   }
 
-  var api = { read: read, MESSAGES: MESSAGES, dateLike: dateLike, kind: kind, withNames: withNames, role: role };
+  var api = { read: read, MESSAGES: MESSAGES, dateLike: dateLike, kind: kind, withNames: withNames };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.FreshOverlayTable = api;
 })();

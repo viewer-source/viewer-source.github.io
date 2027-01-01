@@ -35,7 +35,7 @@
 // data) and Add group; groups hold datasets, a file of several value columns split into one dataset each in a group named
 // by the file, a dataset moved by dragging it onto a group or by its menu (book #/viewer/overlays-groups-4). The method
 // (book #/viewer/overlays-scale-3): the view's, kept with the view (method): Linear or Log, both normalised to the largest
-// value on one scale pooled over every ticked dataset of a value type, the full six steps (no band); Linear by default
+// value on one scale pooled over every ticked dataset, the full six steps (no band); Linear by default
 // (colour.js defaultMethod; no Untransformed entry, no 20 to 80% band).
 // The drawing: an element in no drawn dataset faded (no fill, border and labels grey; on a dark map window its body the
 // dark node grey #34363a, never white, as white is the value 0; a named kind of the role white
@@ -106,12 +106,12 @@
   var held = {}, last = null, batch = 0;   // batch: inside one change of several saves (Remove group), recorded once at its end
   function snap() {
     store.files.forEach(function (f) { held[f.id] = f; });
-    return JSON.parse(JSON.stringify({ files: store.files.map(function (f) { return { id: f.id, name: f.name, label: f.label || null, titles: f.titles || {}, gone: f.gone || [], names: f.names, methods: f.methods || {}, types: f.types || {}, scope: f.scope, home: f.home || null }; }),
+    return JSON.parse(JSON.stringify({ files: store.files.map(function (f) { return { id: f.id, name: f.name, label: f.label || null, titles: f.titles || {}, gone: f.gone || [], names: f.names, methods: f.methods || {}, scope: f.scope, home: f.home || null }; }),
       ticked: store.ticked, groups: store.groups.map(function (g) { return { id: g.id, name: g.name, scope: g.scope, home: g.home || null, sets: g.sets }; }), method: store.method || null }));
   }
   function put(v) {   // a step undone or redone: the store as it was, the map drawn again
     v = JSON.parse(JSON.stringify(v));
-    store.files = v.files.map(function (x) { var f = held[x.id]; ['name', 'label', 'titles', 'gone', 'names', 'methods', 'types', 'scope', 'home'].forEach(function (k) { f[k] = x[k]; }); return f; });
+    store.files = v.files.map(function (x) { var f = held[x.id]; ['name', 'label', 'titles', 'gone', 'names', 'methods', 'scope', 'home'].forEach(function (k) { f[k] = x[k]; }); return f; });
     store.ticked = v.ticked; store.groups = v.groups; store.method = v.method;
     var has = function (t) { return !!fileOf(store, t[0]); };
     store.opens = store.opens.filter(has);
@@ -128,7 +128,7 @@
     if (store.files.length) ks.push(DS);
     try { if (ks.length) localStorage.setItem(KEY, JSON.stringify(ks)); else localStorage.removeItem(KEY); } catch (e) {}
     var at = function (t) { return [store.files.indexOf(fileOf(store, t[0])), t[1]]; }, has = function (t) { return fileOf(store, t[0]); };
-    var rec = { files: store.files.map(function (f) { return { name: f.name, src: f.src, names: f.names, methods: f.methods || {}, types: f.types || {}, scope: f.scope, home: f.home, label: f.label || null, titles: f.titles || {}, gone: f.gone || [] }; }),
+    var rec = { files: store.files.map(function (f) { return { name: f.name, src: f.src, names: f.names, methods: f.methods || {}, scope: f.scope, home: f.home, label: f.label || null, titles: f.titles || {}, gone: f.gone || [] }; }),
       ticked: store.ticked.filter(has).map(at), opens: store.opens.filter(has).map(at), method: store.method || null,
       shut: [], groups: store.groups.map(function (g) { return { name: g.name, scope: g.scope, home: g.home, sets: g.sets.filter(has).map(at), shut: store.shut.indexOf(g.id) >= 0 }; }) };
     return idb('readwrite', function (o) { return store.files.length ? o.put(rec, id) : o['delete'](id); }).catch(function () {
@@ -159,7 +159,7 @@
     return Promise.all(rec.files.map(function (f) { return T.read(f.src, f.name).then(function (r) { return r.ok ? r : { message: r.message }; }, function (e) { return { message: e.message }; }); })).then(function (ts) {
       var ids = [];
       rec.files.forEach(function (f, i) {   // a file that is not read again is kept, named, and says why (never dropped)
-        var g = { id: store.next++, name: f.name, label: f.label || null, titles: f.titles || {}, gone: f.gone || [], src: f.src, table: ts[i].ok ? ts[i].table : null, names: f.names == null ? null : f.names, open: {}, methods: f.methods || {}, types: f.types || {},
+        var g = { id: store.next++, name: f.name, label: f.label || null, titles: f.titles || {}, gone: f.gone || [], src: f.src, table: ts[i].ok ? ts[i].table : null, names: f.names == null ? null : f.names, open: {}, methods: f.methods || {},
           scope: f.scope || scope, home: f.home || home };
         if (!ts[i].ok) g.err = ts[i].message || 'not read';
         ids.push(g.id); store.files.push(g);
@@ -231,27 +231,19 @@
     return C.defaultMethod(v);
   }
   function methodOf() { return picked() || viewDefault(); }
-  // the significant values of every ticked dataset by value type, all files together: the view's one scale (amounts
-  // keep their own end, as they are another type)
+  // every value of every ticked dataset, all files together, as given: the view's one scale
   function pooled(m) {
-    var s = S(), by = {};
+    var s = S(), v = [];
     s.ticked.forEach(function (t) {
       var f = fileOf(s, t[0]); if (!f || !f.table || !f.table.sets[t[1]]) return;
-      var o = optsOf(f, m, [t[1]]), vals = f.table.sets[t[1]].values, type = o.types[t[1]] || C.valueType(vals), v = C.transform(vals, type);
-      var sig = C.significant(v, { q: f.table.q, p: f.table.p, alpha: o.alpha == null ? 0.05 : o.alpha, t: o.t });
-      by[type] = (by[type] || []).concat(v.filter(function (x, j) { return sig[j]; }));
+      v = v.concat(f.table.sets[t[1]].values.filter(function (x) { return x != null; }));
     });
-    return by;
+    return { value: v };
   }
-  function typeOf(f, i) { var t = f.types && f.types[i]; return TYPES[t] ? t : null; }
-  // the core's options for datasets of one file drawn with one method: a spread named is used for every value type
+  // the core's options for datasets of one file drawn with one method
   function optsOf(f, m, idx) {
-    var o = { names: f.names == null ? undefined : f.names, types: {} };
-    idx.forEach(function (i) {
-      var t = typeOf(f, i);
-      if (t) o.types[i] = t;
-    });
-    if (m !== 'automatic') o.spread = { 'log ratio': m, ratio: m, level: m };
+    var o = { names: f.names == null ? undefined : f.names };
+    if (m !== 'automatic') o.spread = { value: m };
     return o;
   }
   var memo = { nodes: null, key: '', o: null };
@@ -259,14 +251,14 @@
   // joined in the order ticked
   function compute(nodes) {
     if (!on() || !nodes) return null;
-    var s = S(), mk = key + '|' + ver + '|' + s.method + '|' + JSON.stringify(s.ticked) + '|' + s.files.map(function (f) { return f.id + ':' + f.names + ':' + JSON.stringify(f.methods || {}) + JSON.stringify(f.types || {}); }).join(',');
+    var s = S(), mk = key + '|' + ver + '|' + s.method + '|' + JSON.stringify(s.ticked) + '|' + s.files.map(function (f) { return f.id + ':' + f.names + ':' + JSON.stringify(f.methods || {}); }).join(',');
     if (memo.nodes === nodes && memo.key === mk) return memo.o;
     var o = null;
     try {
       var d = drawing(nodes), per = {}, sets = [], fills = {}, first = null, n = s.ticked.length, m = methodOf(), pool = pooled(m);
-      s.ticked.forEach(function (t, b) { var f = fileOf(s, t[0]); var g = t[0] + '|' + (typeOf(f, t[1]) || ''); (per[g] = per[g] || []).push([t[1], b]); });
+      s.ticked.forEach(function (t, b) { var g = String(t[0]); (per[g] = per[g] || []).push([t[1], b]); });
       Object.keys(per).forEach(function (g) {
-        var f = fileOf(s, Number(g.split('|')[0])), list = per[g], idx = list.map(function (x) { return x[0]; });
+        var f = fileOf(s, Number(g)), list = per[g], idx = list.map(function (x) { return x[0]; });
         var op = optsOf(f, m, idx); op.pooled = pool; op.sets = n;
         var r = O.compute(f.table, idx, d, op);
         f.used = r.names; first = first || r;
@@ -503,8 +495,7 @@
     return o.sets.map(function (x, b) {
       var t = x.file.table;
       var row = x.match.byGlyph[i], v = row == null ? null : t.sets[x.index].values[row];
-      var sig = row == null ? '' : t.q ? ', q ' + t.q[row] : t.p ? ', p ' + t.p[row] : '';
-      return { title: x.title, text: row == null ? 'not in the data' : v == null ? 'no value' : short(v) + sig, colour: row == null ? null : (o.fills[i] || [])[b] };
+      return { title: x.title, text: row == null ? 'not in the data' : v == null ? 'no value' : short(v), colour: row == null ? null : (o.fills[i] || [])[b] };
     });
   }
   function short(v) { return String(Number(Number(v).toPrecision(3))); }
@@ -516,7 +507,7 @@
     return T.read(input, name).then(function (r) {
       var s = S(k);
       if (!r.ok) { s.say = r.message; again(); return; }
-      var f = { id: store.next++, name: from, src: input, table: r.table, names: null, open: {}, types: {}, methods: {}, scope: 'map', home: at };
+      var f = { id: store.next++, name: from, src: input, table: r.table, names: null, open: {}, methods: {}, scope: 'map', home: at };
       s.say = ''; store.files.push(f); s.adding = false; s.into = null;
       var sets = r.table.sets.map(function (d, i) { return [f.id, i]; }), g = groupById(into);
       if (g) { g.sets = g.sets.concat(sets); store.shut = store.shut.filter(function (id) { return id !== g.id; }); }
@@ -582,18 +573,18 @@
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   }
   // the names, each dataset's values and beside each its normalised value: the number the map's colour stands for, from -1
-  // to 1, on the view's scale (the Scale menu, shared over the ticked datasets of a value type; a dataset not ticked on
-  // its own); empty where a row has no value or is not significant. A # line above says how, as the method line; the
+  // to 1, on the view's scale (the Scale menu, shared over the ticked datasets; a dataset not ticked on its own); empty
+  // where a row has no value. A # line above says how, as the method line; the
   // reader skips # lines, so the file opens again, each column a dataset of its own
   function normalisedOf(f, i) {
     var o = env ? compute(withPic(env.nodes())) : null, x = o && o.sets.filter(function (y) { return y && y.file === f && y.index === i; })[0];
     if (!x && env) x = matchOf(withPic(env.nodes()), f, i);
     if (!x) return null;
     var sc = x.scale, st = sc.stats, L = C.limit(sc.spread, st), t = f.table;
-    var v = C.transform(t.sets[i].values, x.type), sig = C.significant(v, { q: t.q, p: t.p, alpha: 0.05 });
+    var v = t.sets[i].values;
     var r = function (n) { return Math.round(n * 1e6) / 1e6; };
-    return { method: x.legend && x.legend.method, values: v.map(function (a, k) {
-      if (a == null || !sig[k] || !(L > 0)) return '';
+    return { method: x.legend && x.legend.method, values: v.map(function (a) {
+      if (a == null || !(L > 0)) return '';
       var m = sc.spread === 'log' ? Math.log10(1 + Math.abs(a)) / L : Math.abs(a) / L;
       return r((a < 0 ? -1 : 1) * Math.min(1, m));
     }) };
@@ -603,8 +594,9 @@
     var cols = pairs.map(function (p) { return { f: p[0], i: p[1], d: normalisedOf(p[0], p[1]) }; }).filter(function (c) { return c.d; });
     if (!cols.length) return;
     var said = {}, out = [], names = [], at = {};
-    cols.forEach(function (c) { if (c.d.method && !said[c.d.method]) { said[c.d.method] = 1; out.push('# ' + c.d.method); } });
-    out.push('# normalised: the value as coloured on the map, from -1 to 1 empty where the row has no value or is not significant');
+    var line = function (w) { return '"# ' + w.replace(/"/g, '""') + '"'; };   // quoted, so a spreadsheet keeps the line in its first cell
+    cols.forEach(function (c) { if (c.d.method && !said[c.d.method]) { said[c.d.method] = 1; out.push(line(c.d.method)); } });
+    out.push(line('normalised: the value as coloured on the map, from -1 to 1; empty where the row has no value'));
     cols.forEach(function (c) { c.by = {}; c.f.table.rows.forEach(function (r, k) { if (!(r.name in c.by)) c.by[r.name] = k; if (!(r.name in at)) { at[r.name] = 1; names.push(r.name); } }); });
     var head = [q('name')]; cols.forEach(function (c) { head.push(q(shown(c.f, c.i)), q(shown(c.f, c.i) + ' normalised')); }); out.push(head.join(','));
     names.forEach(function (n) { var l = [q(n)]; cols.forEach(function (c) { var k = c.by[n]; l.push(k == null ? '' : q(c.f.table.sets[c.i].values[k]), k == null ? '' : q(c.d.values[k])); }); out.push(l.join(',')); });
@@ -713,10 +705,6 @@
   var MENU = { 'as given': 'As given (\u22121 to 1)', 'linear to max': 'Linear, normalised to max |value|',
     'linear to p95': 'Fit to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares', 'log': 'Log, normalised to max |value|' };
   var SCALE = C.METHODS, SHORT = { 'linear to max': 'Linear', 'log': 'Log' };
-  var TYPES = { 'log ratio': 'log ratios', 'ratio': 'ratios, log2 taken', 'level': 'levels' };
-  var TYPE_MENU = { 'log ratio': 'changes around 0', 'ratio': 'ratios around 1', 'level': 'amounts' };
-  var TYPE_SAYS = { 'log ratio': 'Numbers read as changes: blue down, red up.', 'ratio': 'Numbers read as ratios around 1, log2 taken: blue down, red up.',
-    'level': 'Numbers read as amounts: white low to red high.' };
   function panel(box, e) {
     env = e;
     var nodes = withPic(e.nodes()), s = S();
@@ -895,7 +883,6 @@
     });
     var ttl = el('span', 'm2-ov-title', shown(f, i)); nm.appendChild(ttl);
     nm.title = f.name + (shown(f, i) === f.name ? '' : ': ' + ds.title);
-    if (lg && !x.scale.stats.n) nm.appendChild(el('span', 'm2-ov-method', 'no value is significant'));   // the scale itself is said by the menu Scale
     lab.appendChild(tick); lab.appendChild(nm);
     top.appendChild(lab);
     if (x) { var n = el('span', 'm2-ov-n m2-ov-parked', x.match.matched + ' of ' + t.rows.length); n.title = 'Rows found on this map'; top.appendChild(n); }   // the rows found, kept in the page but not shown (parked): no use for it on the row yet
@@ -939,7 +926,7 @@
     return lab;
   }
   // a card's details: its distribution with the end numbers, the rows not on this map, Remove; the rest (the counts in
-  // words, the values on this map, the value type, significance, the file, its names column) behind the card's (i)
+  // words, the values on this map, the file, its names column) behind the card's (i)
   function details(nodes, s, f, i, m, x, mo) {
     var t = f.table, d = el('div', 'm2-ov-details'), lg = x ? x.legend : null, info = el('div', 'm2-ov-info');
     f.info = f.info || {};
@@ -947,27 +934,13 @@
       var fl = dist(d, lg, x, f, i, mo);
       swatches(d, lg); info.appendChild(fl);
       var ul = el('ul', 'm2-ov-lines');
-      lg.lines.slice(2).filter(function (l) { return l !== 'faded: not in the data' && l.indexOf('bands, left to right: ') !== 0 && l.indexOf('spread: ') !== 0 && !/^(blue: down|white to red)/.test(l); }).forEach(function (l) { ul.appendChild(el('li', null, l)); });
+      lg.lines.slice(1).filter(function (l) { return l !== 'faded: not in the data' && l.indexOf('bands, left to right: ') !== 0 && l.indexOf('spread: ') !== 0 && !/^blue: below 0/.test(l); }).forEach(function (l) { ul.appendChild(el('li', null, l)); });
       if (ul.children.length) info.appendChild(ul);
-      var ty = el('p', 'm2-ov-auto'), ch = el('button', 'm2-ui-quiet m2-ov-change', 'change');
-      ty.appendChild(document.createTextNode(TYPE_SAYS[x.type] + ' Not right? '));
-      ch.type = 'button'; ch.setAttribute('aria-expanded', String(!!f.typing));
-      ch.addEventListener('click', function () { f.typing = !f.typing; again(); });
-      ty.appendChild(ch); info.appendChild(ty);
-      if (f.typing) {
-        var tm = el('div', 'm2-ov-types');
-        Object.keys(TYPE_MENU).forEach(function (k) {
-          var b = el('button', 'm2-ui-text m2-ov-type' + (k === x.type ? ' m2-ov-on m2-on' : ''), TYPE_MENU[k]); b.type = 'button'; b.setAttribute('data-type', k);
-          b.addEventListener('click', function () { f.types = f.types || {}; f.types[i] = k; f.typing = false; ver++; save(); redraw(); });
-          tm.appendChild(b);
-        });
-        info.appendChild(tm);
-      }
-      if (t.q || t.p) info.appendChild(el('p', 'm2-ov-sig', 'Significance: ' + lg.lines[1].replace(/^significant: /, '') + ' (' + (t.q ? 'q' : 'p') + ' column)'));
+      info.appendChild(el('p', 'm2-ov-auto', 'Numbers drawn as given: blue below 0, red above 0.'));
     }
     var from = el('p', 'm2-ov-from'), fn = el('span', 'm2-ov-fname');
     fn.appendChild(document.createTextNode('From ')); fn.appendChild(el('b', null, f.name));
-    fn.appendChild(document.createTextNode(', ' + t.rows.length + ' rows' + (t.q ? ', q values' : t.p ? ', p values' : '')));
+    fn.appendChild(document.createTextNode(', ' + t.rows.length + ' rows'));
     from.appendChild(fn); info.appendChild(from);
     if (t.texts.length > 1) {
       var ns = el('select', 'm2-ov-names'), used = f.names != null ? f.names : f.used != null ? f.used : t.names;
@@ -1012,11 +985,9 @@
     var n = lg.colours.length, here = [], file = [], at = function (c) { return lg.colours.indexOf(c); };
     for (var k = 0; k < n; k++) { here.push(0); file.push(0); }
     if (mo && mo.fills) Object.keys(mo.fills).forEach(function (h) { var c = mo.fills[h][mo.b], j = c ? at(c) : -1; if (j >= 0) here[j]++; });
-    var t = f.table, v = C.transform(t.sets[i].values, x.type), sig = C.significant(v, { q: t.q, p: t.p });
-    v.forEach(function (y, r) {
+    f.table.sets[i].values.forEach(function (y) {
       if (y == null) return;
-      var c = C.COLOURS[6];
-      if (sig[r]) { var st = x.scale.stepOf(y); if (x.type === 'level') st = Math.abs(st); c = C.COLOURS[6 + st]; }
+      var c = C.COLOURS[6 + x.scale.stepOf(y)];
       var j = at(c); if (j >= 0) file[j]++;
     });
     var top = Math.max.apply(null, here.concat(1)), bars = el('div', 'm2-ov-dist');
@@ -1043,7 +1014,7 @@
     lg.colours.forEach(function (c) { var sp = el('span'); sp.style.background = c; sw.appendChild(sp); });
     box.appendChild(sw);
     var ends = el('div', 'm2-ov-ends'), minus = function (v) { return v == null ? '' : String(v).replace(/^-/, '\u2212'); };
-    [minus(lg.ends[0]), lg.colours.length === 13 ? (Number(lg.ends[0]) > 0 ? '1' : '0') : '', minus(lg.ends[1]) + (lg.beyond ? ' \u25B2' : '')].forEach(function (v) { ends.appendChild(el('span', null, v)); });   // the middle: 1 for ratios (both ends above 0), else 0
+    [minus(lg.ends[0]), '0', minus(lg.ends[1]) + (lg.beyond ? ' \u25B2' : '')].forEach(function (v) { ends.appendChild(el('span', null, v)); });   // the middle: 0, the values drawn as given
     box.appendChild(ends);
   }
   var FADED_SAYS = 'Faded: not in any ticked dataset.';
@@ -1060,7 +1031,7 @@
     else {
       w.appendChild(el('p', 'm2-ov-faded', FADED_SAYS));
       if (o.sets.length > 1) w.appendChild(el('p', 'm2-ov-bands', "Each element's bands, left to right: " + o.sets.map(function (y) { return shown(y.file, y.index); }).join(', ') + '.'));
-      var said = {};   // one method line per value type, as amounts keep their own end
+      var said = {};   // one method line per method
       o.sets.forEach(function (y) { var m = y.legend && y.legend.method; if (m && !said[m]) { said[m] = 1; w.appendChild(el('p', 'm2-ov-methodline', m)); } });
     }
     box.appendChild(w);
@@ -1101,8 +1072,6 @@
     '.m2-ov-lines { margin: 4px 0; padding: 0; list-style: none; font-size: 11px; opacity: .8; }' +
     '.m2-ov-dist { display: flex; align-items: flex-end; height: 17px; margin: 8px 0 1px; } .m2-ov-dist span { flex: 1; margin: 0 1px; }' +
     '.m2-ov-distline { margin: 2px 0 0; font-size: 11px; opacity: .6; cursor: help; }' +
-        '.m2-ov-types { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 6px; } .m2-ov-type { min-width: 0; padding: 1px 6px; line-height: 16px; }' +   // its look: the text kind, chosen the grey square (recipe.css)
-    '.m2-ov-sig { margin: 0 0 6px; font-size: 11px; }' +
     '.m2-ov-details .m2-ov-scoperow { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; white-space: nowrap; } .m2-ov-scoperow select { flex: 1; min-width: 0; }' +
     '.m2-ov-scalerow { display: flex; align-items: center; gap: 6px; margin: 2px 0 8px; font-size: 12px; white-space: nowrap; } .m2-ov-scalerow select { flex: 1; min-width: 0; width: auto; } .m2-ov-methodline { margin: 4px 0 0; font-size: 11px; opacity: .75; user-select: text; }' +
     '.m2-ov-box { position: relative; }' +

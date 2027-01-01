@@ -1,11 +1,10 @@
 // The master of the overlay code for the first edition; begun as the rebuilt editor's lib/overlay/colour.js at e7b0be5d, which takes it back later.
-// Data visualisation: value type, significance, the spread of colour and the thirteen colours (build plan row DV1;
+// Data visualisation: the spread of colour and the thirteen colours; the values are drawn as given, normalised only
+// (no value type read into them, no significance cut, no log2 taken) (build plan row DV1;
 // book #/viewer-from-scratch/data-visualisation-design, sections 5 to 8; methods statement data-visualisation-4, Value
 // type to Automatic choice of the spread). The numbers of step 5 (data-visualisation-5) come out of this module the
 // same as out of notes/dataviz-trials/trial.py, checked by tests/overlay/overlay.test.js.
 //   COLOURS: the thirteen fills, full down (index 0) to full up (12), white at 6; FADED, LABEL (#000000 while on)
-//   valueType(values) -> 'log ratio', 'ratio' or 'level';  transform(values, type) -> v (log2 of a ratio)
-//   significant(v, { q, p, alpha, t }) -> [true or false]
 //   SPREADS: 'linear to max', 'linear to p95', 'signed log' (the automatic three); 'equal shares' and 'as given' (the
 //     values drawn directly, limit 1, beyond held at full colour) by the reader only
 //   METHODS: the menu Scale of the view: 'linear to max', 'log' (sign(x) log10(1 + |x|), fitted), both normalised to the
@@ -14,7 +13,7 @@
 //     'as given' and bandStep stay for the core's trials only
 //   bandStep(v, spread, stats) -> the fitted choices' step: 1 to 5 of 6, 0 (white) under 1/20 of the end
 //   stats(S) -> { n, max, p95, med } of |v|;  percentile(sorted, q) type 7 of Hyndman and Fan
-//   step(v, spread, stats) -> -6 .. -1 or 1 .. 6, the step on the side of the sign (a significant value never white, but 0: 0 white)
+//   step(v, spread, stats) -> -6 .. -1 or 1 .. 6, the step on the side of the sign (a value never white, but 0: 0 white)
 //   counts(S, spread, stats) -> the twelve steps' counts, full down to full up;  entropy(counts) -> H
 //   choose(S) -> the spread the entropy rule picks (δ = 0.05 ln 12);  ratiosPick(stats) -> the ratio rule's (legend words)
 //   equalShares(S) -> each value's step by rank;  beyond(S, spread, stats) -> how many values pass the limit
@@ -30,23 +29,6 @@
   }
 
   function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
-  function valueType(values) {
-    var v = values.filter(function (x) { return x != null; });
-    if (v.some(function (x) { return x < 0; })) return 'log ratio';
-    if (v.length && v.every(function (x) { return x > 0; })) { var m = median(v); if (m >= 0.5 && m <= 2) return 'ratio'; }
-    return 'level';
-  }
-  function transform(values, type) {
-    return values.map(function (x) { return x == null ? null : type === 'ratio' ? Math.log2(x) : x; });
-  }
-  function significant(v, o) {
-    o = o || {}; var alpha = o.alpha == null ? 0.05 : o.alpha, by = o.q || o.p;
-    return v.map(function (x, i) {
-      if (x == null) return false;
-      if (by) return by[i] != null && by[i] < alpha;
-      return o.t == null || Math.abs(x) >= o.t;
-    });
-  }
   function percentile(a, q) {
     var h = q * (a.length - 1), i = Math.floor(h);
     return i + 1 >= a.length ? a[i] : a[i] + (h - i) * (a[i + 1] - a[i]);
@@ -138,7 +120,7 @@
 
   var api = { COLOURS: COLOURS, FADED: '#A6A6A6', LABEL: '#000000', T: T, DELTA: DELTA, SPREADS: SPREADS, METHODS: METHODS, defaultMethod: defaultMethod,
     bandStep: bandStep, FLOOR: FLOOR,
-    valueType: valueType, transform: transform, significant: significant, percentile: percentile, stats: stats,
+    percentile: percentile, stats: stats,
     limit: limit, step: step, index: index, counts: counts, entropy: entropy, choose: choose, ratiosPick: ratiosPick,
     beyond: beyond, equalShares: equalShares, equalSharesScale: equalSharesScale, median: median,
     lab: lab, deltaE: deltaE, contrast: contrast };

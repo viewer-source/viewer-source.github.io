@@ -1,18 +1,19 @@
 // The master of the overlay code for the first edition; begun as the rebuilt editor's lib/overlay/overlay.js at e7b0be5d, which takes it back later.
 // Data visualisation: the datasets drawn on a drawing, as fills and legends, with no screen (build plan row DV1; book
 // #/viewer-from-scratch/data-visualisation-design, sections 6 to 10). The trial page and the panel draw from this.
-//   FreshOverlay.compute(table, sets, d, opts) -> { sets: [{ index, title, type, scale, legend, match }],
+//   FreshOverlay.compute(table, sets, d, opts) -> { sets: [{ index, title, type ('value'), scale, legend, match }],
 //     fills: { glyph id: [a fill or null (faded) per dataset drawn, in the order given] }, faded: { border, label },
 //     label }
 //     sets: the indices in table.sets of the datasets drawn, eight at most (more throws 'eight at most: untick one'; was four)
-//     opts: { types: { index: type }, spread: { type: spread }, alpha (0.05), t (a threshold on |v| with no p or q),
-//             names (the names column; by default the text column matching the most elements, match.js names),
-//             onMap (S from the significant rows that found an element on the open map: the reader's Scaled to this map) }
+//     opts: { spread: { type: spread }, names (the names column; by default the text column matching the most
+//             elements, match.js names), onMap (S from the rows that found an element on the open map: the reader's
+//             Scaled to this map) }
 //     names: the names column used; units: the fill of state variables and units of information, white (the fill
 //     goes on an element's body only, step 9); several datasets drawn: the legend says the order of the bands
-//   A glyph no drawn dataset names is in no entry of fills: faded in every band. One scale for the datasets drawn
-//   together that share a value type: the limit and the spread on their pooled significant values (S). S is taken over
-//   the significant rows of the whole dataset, so a colour means the same value on every map (
+//   A glyph no drawn dataset names is in no entry of fills: faded in every band. The values are drawn as given: no value
+//   type read into them, no significance cut, nothing taken of them but the normalisation the spread names. One scale
+//   for the datasets drawn together: the limit and the spread on their pooled values (S). S is taken over every row
+//   with a value of the whole dataset, so a colour means the same value on every map (
 //   reversing the open map's rows the same night: design section 8, cbeed127); opts.onMap scales to this map, said.
 //   The legend then says 'Scaled to this map'; else 'Full colour at Y' ('Darkest colour at Y' in the band), and 'On this
 //   map the largest is X' when X is smaller. opts.band: the fitted choices in the band (colour.js bandStep); opts.pooled:
@@ -29,12 +30,12 @@
   function compute(table, sets, d, opts) {
     opts = opts || {};
     if (sets.length > 8) throw new Error('eight at most: untick one');
-    var alpha = opts.alpha == null ? 0.05 : opts.alpha, T = req ? require('./table.js') : globalThis.FreshOverlayTable;
+    var T = req ? require('./table.js') : globalThis.FreshOverlayTable;
     var col = opts.names != null ? opts.names : M.names(table, d);
     if (col !== table.names) table = T.withNames(table, col);
     var drawn = sets.map(function (i) {
-      var s = table.sets[i], type = (opts.types && opts.types[i]) || C.valueType(s.values), v = C.transform(s.values, type);
-      var sig = C.significant(v, { q: table.q, p: table.p, alpha: alpha, t: opts.t });
+      var s = table.sets[i], type = 'value', v = s.values.slice();
+      var sig = v.map(function (x) { return x != null; });   // every row with a value is coloured by it
       var m = M.match(table, i, d, v), on = {};
       Object.keys(m.byGlyph).forEach(function (h) { on[m.byGlyph[h]] = 1; });
       return { index: i, title: s.title, type: type, v: v, sig: sig, match: m,
@@ -60,41 +61,38 @@
         var row = x.match.byGlyph[h], v = x.v[row], fill = C.COLOURS[6];
         if (x.sig[row]) {
           var k = x.scale.stepOf(v);   // 0: under 1/20 of the band's end, white
-          if (x.type === 'level') k = Math.abs(k);
           fill = C.COLOURS[6 + k];
         }
         if (!fills[h]) fills[h] = sets.map(function () { return null; });
         fills[h][b] = fill;
       });
-      x.legend = legend(x, table, alpha, opts);
+      x.legend = legend(x, table, opts);
       if (drawn.length > 1) x.legend.lines.push('bands, left to right: ' + drawn.map(function (y) { return y.title; }).join(', '));
     });
     return { sets: drawn.map(function (x) { return { index: x.index, title: x.title, type: x.type, scale: x.scale, legend: x.legend, match: x.match }; }),
       names: col, fills: fills, faded: { border: C.FADED, label: C.FADED }, label: C.LABEL, units: C.COLOURS[6] };
   }
-  function legend(x, table, alpha, opts) {
-    var sc = x.scale, st = sc.stats, level = x.type === 'level', lines = [];
-    var units = function (L) { return x.type === 'ratio' ? Math.pow(2, L) : L; };
+  function legend(x, table, opts) {
+    var sc = x.scale, st = sc.stats, lines = [];
     var full = sc.spread === 'signed log' || sc.spread === 'equal shares' || sc.spread === 'log' ? st.max : sc.L;
-    var ends = [level ? null : short(x.type === 'ratio' ? units(-full) : -full), short(units(full))];
-    lines.push('values: ' + (x.type === 'log ratio' ? 'log ratio, as given' : x.type === 'ratio' ? 'ratio, log2 taken' : 'level'));
-    lines.push('significant: ' + (table.q ? 'q under ' + alpha : table.p ? 'p under ' + alpha : opts.t != null ? '|v| at least ' + opts.t : 'every matched value'));
+    var ends = [short(-full), short(full)];
+    lines.push('values: as given');
     var why = sc.spread === 'signed log' ? ', the 95th percentile is ' + (st.p95 / st.med).toFixed(2) + ' times the median'
       : sc.spread === 'equal shares' || sc.spread === 'as given' ? '' : ', the largest value is ' + (st.max / st.p95).toFixed(2) + ' times the 95th percentile';
     if (st.n) lines.push('spread: ' + WORDS[sc.spread] + why);
     if (opts.onMap) lines.push('Scaled to this map');
     else if (st.n) {
-      lines.push((sc.band ? 'Darkest colour at ' : 'Full colour at ') + short(units(full)));
+      lines.push((sc.band ? 'Darkest colour at ' : 'Full colour at ') + short(full));
       var top = x.here.length ? Math.max.apply(null, x.here.map(Math.abs)) : null;
-      if (top != null && top < full) lines.push('On this map the largest is ' + short(units(top)));
+      if (top != null && top < full) lines.push('On this map the largest is ' + short(top));
     }
-    lines.push(level ? 'white to red: low to high' : 'blue: down, red: up');
+    lines.push('blue: below 0, red: above 0');
     lines.push('faded: not in the data');
     var n = C.beyond(x.S, sc.spread, st);
     if (n) lines.push('\u25B2 ' + n + ' values beyond ' + ends[1]);
-    if (!x.S.length) lines.push('no value is significant');
+    if (!x.S.length) lines.push('no value');
     if (x.match.dates.length) lines.push(x.match.dates.length + ' rows look like Excel dates');
-    return { colours: level ? C.COLOURS.slice(6) : C.COLOURS.slice(), ends: ends, spread: sc.spread, beyond: n, lines: lines, method: method(sc, short(units(full)), opts.sets),
+    return { colours: C.COLOURS.slice(), ends: ends, spread: sc.spread, beyond: n, lines: lines, method: method(sc, short(full), opts.sets),
       counts: x.match.matched + ' of ' + table.rows.length + ' rows on the map' };
   }
   // the method line under the legend, to copy into a paper's methods (book #/viewer/overlays-scale-3)
@@ -103,7 +101,7 @@
     if (sc.spread === 'as given') return 'Colour: untransformed values, full colour at \u22121 and 1; values beyond are held at full colour; 0 white.';
     var how = sc.spread === 'log' ? 'log-transformed, sign(x)\u00B7log10(1+|x|), then normalised to [\u22121, 1] by dividing by the largest absolute value (' + end + ')' + across
       : sc.spread === 'linear to max' ? 'linear, normalised to [\u22121, 1] by dividing by the largest absolute value (' + end + ')' + across : WORDS[sc.spread] + ' (' + end + ')' + across;
-    return 'Colour: ' + how + (sc.band ? '; shades 20 to 80% of full colour; values under 1/20 of ' + end + ' white' : '') + '; 0 white.';
+    return 'Colour: values as given, ' + how + (sc.band ? '; shades 20 to 80% of full colour; values under 1/20 of ' + end + ' white' : '') + '; 0 white.';
   }
   var api = { compute: compute };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
