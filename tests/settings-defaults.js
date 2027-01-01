@@ -1,6 +1,6 @@
 // Settings' defaults said (book viewer/defaults-1, built in viewer/defaults-2): every Settings row's hover ends with its
 // default ("Default: 12."), so a person sees what Reset to defaults brings back before pressing it; Drag selects an area
-// carries no "(recommended)" and is unticked in a fresh browser. Read on the demo's SBGN-ML map (Glycolysis), the
+// carries "(recommended)" and is unticked in a fresh browser. Read on the demo's SBGN-ML map (Glycolysis), the
 // hidden rows (Map description, Source) and the edit-only rows read from their markup. No script error.
 //   node tests/settings-defaults.js [base address] [viewer folder: its page's changes served in place of the site's]
 var { chromium } = require('playwright');
@@ -50,7 +50,7 @@ var ROWS = [
     ok(r[0] + ': its hover ends "' + want + '"', t != null && t.slice(-want.length) === want, JSON.stringify(t));
   });
   var g = await page.evaluate(function () { var i = document.getElementById('m2-set-grab'); return { name: i.closest('label').textContent.trim(), on: i.checked }; });
-  ok('Drag selects an area: no "(recommended)", unticked in a fresh browser', g.name === 'Drag selects an area' && !g.on, JSON.stringify(g));
+  ok('Drag selects an area: "(recommended)" in its name, unticked in a fresh browser', g.name === 'Drag selects an area (recommended)' && !g.on, JSON.stringify(g));
   if (process.env.SHOT) {   // the hover of a row, as a person sees it
     await page.hover('#m2-setwin label:has(#m2-set-grab)'); await settle(page, 1200);
     await page.locator('#m2-setwin').screenshot({ path: process.env.SHOT }).catch(function () {});
