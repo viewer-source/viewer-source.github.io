@@ -21311,7 +21311,7 @@
     var k = unread.join("; ");
     if (plUnreadSaid === k) return;
     plUnreadSaid = k;
-    warn("places.tsv on GitHub could not be read whole (" + unread[0] + (unread.length > 1 ? ", and " + (unread.length - 1) + " more" : "") + "). Folders and places not changed until it is put right.");
+    warn("Folders not changed: the list\u2019s order on GitHub could not be read whole. Reload the page (places.tsv: " + unread[0] + (unread.length > 1 ? ", and " + (unread.length - 1) + " more" : "") + ").");
   }
   function placesHere(acts) {
     if (!placesOn() || !acts || !acts.length) return null;
@@ -21695,8 +21695,8 @@
   var ERASE_KEY;
   function __run252() {
     DEL_MAC = /mac|iphone|ipad|ipod/i.test(navigator.userAgentData && navigator.userAgentData.platform || navigator.platform || navigator.userAgent);
-    DEL_KEY = DEL_MAC ? "\u2318\u232B" : "Del";
-    ERASE_KEY = DEL_MAC ? DEL_KEY : "Ctrl+Del";
+    DEL_KEY = DEL_MAC ? "\u2318\u232B" : "Delete";
+    ERASE_KEY = DEL_MAC ? DEL_KEY : "Ctrl+Delete";
     document.addEventListener("keydown", function(e) {
       var bare2 = !DEL_MAC && e.key === "Delete" && !e.ctrlKey && !e.metaKey;
       if (e.key !== "Delete" && e.key !== "Backspace" || e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) && !(bare2 && listKeys())) return;

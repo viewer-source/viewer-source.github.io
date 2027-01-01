@@ -3889,7 +3889,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       var k = unread.join('; ');
       if (plUnreadSaid === k) return;
       plUnreadSaid = k;
-      warn('places.tsv on GitHub could not be read whole (' + unread[0] + (unread.length > 1 ? ', and ' + (unread.length - 1) + ' more' : '') + '). Folders and places not changed until it is put right.');
+      warn('Folders not changed: the list\u2019s order on GitHub could not be read whole. Reload the page (places.tsv: ' + unread[0] + (unread.length > 1 ? ', and ' + (unread.length - 1) + ' more' : '') + ').');
     }
     function placesHere(acts) {   // applied to the rows here alone
       if (!placesOn() || !acts || !acts.length) return null;
@@ -4121,7 +4121,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var DEL_KEY, DEL_MAC, ERASE_KEY;   // ERASE_KEY: Delete forever's, the modifier kept on every system
     function __run25() {   // run at start, in order (__start)
     DEL_MAC = /mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent);
-    DEL_KEY = DEL_MAC ? '\u2318\u232B' : 'Del'; ERASE_KEY = DEL_MAC ? DEL_KEY : 'Ctrl+Del';
+    DEL_KEY = DEL_MAC ? '\u2318\u232B' : 'Delete'; ERASE_KEY = DEL_MAC ? DEL_KEY : 'Ctrl+Delete';
     document.addEventListener('keydown', function (e) {
       var bare = !DEL_MAC && e.key === 'Delete' && !e.ctrlKey && !e.metaKey;   // Delete alone, off a Mac: only after a press in the list
       if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.defaultPrevented || e.altKey || e.shiftKey || (!(e.ctrlKey || e.metaKey) && !(bare && listKeys()))) return;

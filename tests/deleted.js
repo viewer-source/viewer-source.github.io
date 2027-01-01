@@ -263,7 +263,7 @@ function viewerHunks() {
   }
   await page.click('#m2-list .m2-map[data-key~="' + k1 + '"]', { button: 'right' }); await settle(page, 300);
   var dk = await page.$eval('.m2-cx button:text-is("Delete map")', function (x) { return x.dataset.key || ''; }).catch(function () { return ''; });
-  ok('5. the menu\'s Delete map shows its key', dk === (mod === 'Meta' ? '\u2318\u232B' : 'Del'), JSON.stringify(dk));
+  ok('5. the menu\'s Delete map shows its key', dk === (mod === 'Meta' ? '\u2318\u232B' : 'Delete'), JSON.stringify(dk));
   await page.keyboard.press('Escape'); await settle(page, 300);
   await page.keyboard.press(mod + '+Backspace'); await settle(page, 1500);
   ok('5. ' + mod + '+Backspace on the map shown: in Deleted, out of the list', (await ids()).indexOf(k1) < 0 && /Deleted \(\d+\)/.test(await head()), await head());
