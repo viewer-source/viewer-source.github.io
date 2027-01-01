@@ -1,5 +1,5 @@
-// The palette's one size (atlas-app.html; no Normal size): tools and palette 32 px tiles, five in a row,
-// the tools' drawings 21 px, the palette's 24; no lines between the tools; at the usual 200 px panel the palette's five
+// The palette's one size (atlas-app.html; no Normal size): tools and palette 32 px tiles, six in a row,
+// the tools' drawings 21 px, the palette's 24; no lines between the tools; on the left at the list's usual 260 px the palette's six
 // tiles start at the window's left edge, 2.3 px apart, and the window's blocks run its whole width up to the scrollbar
 // (the icon row, once the same width, holds fewer icons now and is no measure),
 // the palette's outlines 1.2 px on screen, the tools' 1.4 as the top icons, the small arrows 1.2; no Sign size left in Settings; a panel narrower than the usual one wraps the signs and
@@ -43,8 +43,8 @@ var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn',
   ok('tiles 32 px, tools and palette', px(L.box) === 32 && px(L.tool) === 32, JSON.stringify(L));
   ok('palette drawings 24 px, tools 21', px(L.draw) === 24 && px(L.tdraw) === 21, JSON.stringify(L));
   ok('no lines between the tools', L.seps === 0, JSON.stringify(L));
-  ok('the palette from the window\'s left edge, five tiles 2.3 px apart', Math.abs(L.pal[0] - L.inner[0]) <= 1 && Math.abs(px(L.pal[1] - L.pal[0]) - (5 * 32 + 4 * 2.3)) <= 1.5, JSON.stringify(L));
-  ok('five in a row', L.rows[0] === 5, JSON.stringify(L.rows));
+  ok('the palette from the window\'s left edge, six tiles 2.3 px apart', Math.abs(L.pal[0] - L.inner[0]) <= 1 && Math.abs(px(L.pal[1] - L.pal[0]) - (6 * 32 + 5 * 2.3)) <= 1.5, JSON.stringify(L));
+  ok('six in a row', L.rows[0] === 6, JSON.stringify(L.rows));
   ok('palette 1.2 px, tools 1.4, the arrow 1.2', L.weights.every(function (w, i) { return Math.abs(w / z - (i === 1 ? 1.4 : 1.2)) < .03; }), JSON.stringify(L.weights));
   ok('the lines run the window\'s width, up to the scrollbar', Math.abs(L.line[0] - L.inner[0]) <= 1 && Math.abs(L.line[1] - L.inner[1]) <= 1 && L.line[1] <= L.panelR, JSON.stringify(L));
   await page.click('.m2-ri[data-win="set"]'); await settle(page, 400);

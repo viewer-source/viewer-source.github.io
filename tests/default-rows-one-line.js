@@ -28,6 +28,14 @@ var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0
   var sameColumns = function (rows) {   // every later row starts at the first row's left and keeps its pitch
     var f = rows[0]; return rows.every(function (r) { return r.every(function (x, i) { return Math.abs(x - f[i]) <= 1; }); });
   };
+  var pal = await p.evaluate(function () {
+    return [].filter.call(document.querySelectorAll('#m2-editwin .m2-ed-palette'), function (e) { return e.offsetParent; }).map(function (g) {
+      var rows = {}; [].forEach.call(g.querySelectorAll('button[data-make]'), function (e) { if (!e.offsetParent) return; var k = Math.round(e.getBoundingClientRect().top); rows[k] = (rows[k] || 0) + 1; });
+      return Object.keys(rows).map(function (k) { return rows[k]; });
+    });
+  });
+  var full = [].concat.apply([], pal);
+  ok('the notation signs 5 to a row', full.length && full.every(function (n) { return n <= 5; }) && full.some(function (n) { return n === 5; }), JSON.stringify(pal));
   await p.click('#m2-rail .m2-ri[data-win="set"]');
   await p.waitForSelector('#m2-set-theme', { state: 'visible', timeout: 30000 });
   var themes = await p.evaluate(function () { return [].map.call(document.getElementById('m2-set-theme').options, function (o) { return o.value; }); });
@@ -39,15 +47,7 @@ var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0
     ok(th + ': the Edit window\'s tools 5 on the first line', t[0] && t[0].length === 5, JSON.stringify(t));
     ok(th + ': the tools\' later rows on the first row\'s columns', sameColumns(t), JSON.stringify(t));
   }
-  await p.click('#m2-rail .m2-ri[data-win="edit"]'); await settle(p, 800);
-  var pal = await p.evaluate(function () {
-    return [].filter.call(document.querySelectorAll('#m2-editwin .m2-ed-palette'), function (e) { return e.offsetParent; }).map(function (g) {
-      var rows = {}; [].forEach.call(g.querySelectorAll('button[data-make]'), function (e) { if (!e.offsetParent) return; var k = Math.round(e.getBoundingClientRect().top); rows[k] = (rows[k] || 0) + 1; });
-      return Object.keys(rows).map(function (k) { return rows[k]; });
-    });
-  });
-  var full = [].concat.apply([], pal);
-  ok('the notation signs 5 to a row', full.length && full.every(function (n) { return n <= 5; }) && full.some(function (n) { return n === 5; }), JSON.stringify(pal));
+  if (!(await p.locator('#m2-editwin .m2-ed-tools').isVisible())) { await p.click('#m2-rail .m2-ri[data-win="edit"]'); await settle(p, 800); }
   // more tools later: three dummies added beside the others still wrap onto the same columns
   await p.evaluate(function () { var row = document.querySelector('#m2-editwin .m2-ed-tools'), one = row.querySelector('button'); for (var i = 0; i < 3; i++) { var d = one.cloneNode(true); d.id = ''; d.className += ' m2-test-dummy'; row.appendChild(d); } });
   await settle(p, 300);

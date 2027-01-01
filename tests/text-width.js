@@ -1,5 +1,5 @@
 // The map's name, ID and description below the map at one width: the map column's with the list and the panel on the
-// right at their usual widths. With both there they line up with the map window (its left edge, and its right edge with the
+// right at their usual widths (260 and 200 px). With both there they line up with the map window (its left edge, and its right edge with the
 // panel open); the panel shut, opened or dragged wider (360 px) and the list dragged wider (420 px) leave their place and
 // width on the page as they are. On test-glycogen-muscle-graphml (the glycogen muscle map that left the website had it before); no script error.
 //   node tests/text-width.js [base address] [viewer folder: its page's hunks applied to the page served]
@@ -33,7 +33,10 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
       open: !!document.getElementById('m2-info').getBoundingClientRect().width }; }); };
   var near = function (a, b) { return Math.abs(a - b) <= 2; };
   var shut = await at();
-  await page.mouse.click(700, 175); await settle(page, 1000);
+  // an element of the map, found where it is drawn at any panel width: (700, 175) on the page when the map's picture
+  // was 1039 by 811 from (234, 66)
+  var ib = await page.locator('#m2-img').boundingBox();
+  await page.mouse.click(ib.x + ib.width * 466 / 1039, ib.y + ib.height * 109 / 811); await settle(page, 1000);
   var open = await at();
   ok('the panel opened by a click on the map', open.open);
   ok('usual widths, panel open: the description lines up with the map window', near(open.text[0], open.view[0]) && near(open.text[1], open.view[1]), JSON.stringify([open.text, open.view]));
@@ -45,7 +48,9 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   await page.evaluate(function () { var g = document.querySelector('.m2'); g.style.removeProperty('--m2-info-w'); g.style.setProperty('--m2-list-w', '420px'); }); await settle(page, 600);
   var list = await at();
   ok('list dragged to 420 px: the same place and width', near(list.text[0], open.text[0]) && near(list.text[1], open.text[1]), JSON.stringify(list.text));
-  ok('the text centred on the page', Math.abs((open.text[0] + open.text[1]) / 2 - open.page / 2) <= 12, JSON.stringify([open.text, open.page]));
+  // centred as the map column is between the two usual widths, the list's 260 and the panel's 200 px (0.9 as seen):
+  // right of the page's middle by half their difference
+  ok('the text centred on the map column', Math.abs((open.text[0] + open.text[1]) / 2 - (open.page / 2 + (260 - 200) * 0.9 / 2)) <= 12, JSON.stringify([open.text, open.page]));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close(); console.log(bad ? bad + ' WRONG' : 'all ok'); process.exit(bad ? 1 : 0);
 })();
