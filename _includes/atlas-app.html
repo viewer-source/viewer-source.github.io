@@ -4087,7 +4087,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (b.dataset.win === 'leg') { legBtn = b; legend(!document.getElementById('m2-legend').classList.contains('m2-open')); return; }
       if (b.dataset.win === 'edit' && !editor && !CLOSED) { if (!editHeld) { editHeld = true; editorWait.push(function () { editHeld = false; b.click(); }); editorLoad(true); } return; }   // the editor's code not in yet: the press held until it is (the tab shown from the first frame)
       if (b.dataset.win === 'edit' && !grid.classList.contains('m2-editing') && siteToMine(function () { b.click(); })) return;   // Website and GitHub: the working version
-      if (b.dataset.win === 'edit' && eRight()) { eRight.open = !eRight.open; railMark(); window.dispatchEvent(new Event('resize')); return; }   // the panel on the right opened or closed; the left panel stays
+      if (b.dataset.win === 'edit' && eRight()) { var left = eRight.open; eRight.open = !eRight.open; if (left) closeInfo(); railMark(); window.dispatchEvent(new Event('resize')); return; }   // the panel on the right opened or closed; the left panel stays. Leaving edit mode closes the right panel: the one open before Edit (Overlays, an item's record) is not brought back; Overlays pressed while editing leaves by plugWin, its panel shown
       setFromEdit = b.dataset.win === 'set' && win === 'edit' && !grid.classList.contains('m2-list-shut');   // Settings opened from the Edit window (the side chosen there, above)
       // annotations on the left cover the window: an icon closes them and shows its window
       if (grid.classList.contains('m2-info-left-open') || grid.classList.contains('m2-info-tab')) { closeInfo(); if (!grid.classList.contains('m2-list-shut')) { win = b.dataset.win; railMark(); window.dispatchEvent(new Event('resize')); return; } }
@@ -7389,7 +7389,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     }
     function tab(name) {   // a tab of the icons, unless its window shows already (a second click would close it)
       // the Edit panel on the right: closed, the left panel as it is (also when shut, the tabs then out of sight)
-      if (eRight() && eRight.open && name !== 'edit') { eRight.open = false; railMark(); window.dispatchEvent(new Event('resize')); return true; }
+      if (eRight() && eRight.open && name !== 'edit') { eRight.open = false; closeInfo(); railMark(); window.dispatchEvent(new Event('resize')); return true; }   // as the pencil: the panel from before Edit not brought back
       var b = document.querySelector('#m2-rail .m2-ri[data-win="' + name + '"]');
       if (!b || !b.offsetParent) return false;
       if (eRight() && name === 'edit') { if (!eRight.open) b.click(); return true; }

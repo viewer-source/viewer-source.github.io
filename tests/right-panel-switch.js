@@ -3,7 +3,8 @@
 // different widths kept from before, the wider one. A rail button shows its panel: Overlays pressed while the Edit window
 // shows switches to Overlays, Edit pressed while Overlays shows switches to the Edit window, Overlays pressed while its
 // own panel shows closes it, as its cross (61639c21); the pencil is the one mode switch, so pressed while editing it leaves
-// edit mode and the panel underneath (Overlays, here) shows. Only the button of the panel in view looks pressed.
+// edit mode and the right panel closes: the panel open before Edit (Overlays, here) is not brought back;
+// Overlays pressed while editing still leaves edit mode with its panel shown. Only the button of the panel in view looks pressed.
 //   node tests/right-panel-switch.js [base] [--local]
 //   --local: the working tree's atlas-app.html (its changes since origin/main, or REV) routed in
 var mapAddr = require('./lib/map-id.js');
@@ -54,12 +55,12 @@ function viewerHunks() {
   };
   await page.goto(await mapAddr.url(base + '#' + MAP), { waitUntil: 'load' });
   await page.waitForFunction(function () { return /\.svg|^blob:/.test(document.getElementById('m2-img').src || ''); }, null, { timeout: 30000 }); await settle(page, 1500);
-  var widths = [], steps = [['edit', 'edit'], ['plug', 'ovl'], ['edit', 'edit'], ['plug', 'ovl'], ['plug', 'none'], ['plug', 'ovl'], ['edit', 'edit'], ['edit', 'ovl'], ['edit', 'edit'], ['plug', 'ovl']];
+  var widths = [], steps = [['edit', 'edit'], ['plug', 'ovl'], ['edit', 'edit'], ['plug', 'ovl'], ['plug', 'none'], ['plug', 'ovl'], ['edit', 'edit'], ['edit', 'none'], ['edit', 'edit'], ['plug', 'ovl']];
   for (var i = 0; i < steps.length; i++) {
     var s = await click(steps[i][0]); if (steps[i][1] === 'ovl') { await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 20000 }).catch(function () {}); s = await state(); }
     var want = steps[i][1], shown = want === 'edit' ? s.edit : s.info;
     var label = (i + 1) + '. ' + (steps[i][0] === 'plug' ? 'Overlays' : 'Edit') + ' pressed: ';
-    if (want === 'none') { ok(label + 'its own panel showing, the press closes it', !s.info && !s.edit && !s.editing && !s.pp && !s.pe, JSON.stringify(s)); continue; }
+    if (want === 'none') { ok(label + (steps[i][0] === 'edit' ? 'edit mode left, no panel (the one from before Edit not brought back)' : 'its own panel showing, the press closes it'), !s.info && !s.edit && !s.editing && !s.pp && !s.pe, JSON.stringify(s)); continue; }
     ok(label + (want === 'edit' ? 'the Edit window shows, editing' : 'the Overlays panel shows, view mode'), want === 'edit' ? s.edit > 0 && s.editing && !s.info : s.ovl && !s.editing && !s.edit, JSON.stringify(s));
     ok(label + 'only its button pressed', want === 'edit' ? s.pe && !s.pp : s.pp && !s.pe, JSON.stringify(s));
     if (shown) widths.push(Math.round(shown));
@@ -80,6 +81,12 @@ function viewerHunks() {
   var r = await state();   // the Overlays panel shown before the reload opens again by itself (ovlKeep); a press now would close it
   if (!r.info) { r = await click('plug'); await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 20000 }).catch(function () {}); r = await state(); }
   ok('the width kept over a reload (' + Math.round(r.info) + ')', Math.abs(r.info - d2.info) <= 1, JSON.stringify(r));
+  // the key E the same way: Overlays open, E into edit mode, E out of it, no panel
+  await page.keyboard.press('e');
+  await page.waitForFunction(function () { return document.querySelector('.m2').classList.contains('m2-editing'); }, null, { timeout: 30000 }).catch(function () {}); await settle(page, 700);
+  await page.keyboard.press('e');
+  await page.waitForFunction(function () { return !document.querySelector('.m2').classList.contains('m2-editing'); }, null, { timeout: 30000 }).catch(function () {}); await settle(page, 700);
+  var k = await state(); ok('the key E out of edit mode: no panel (Overlays open before not brought back)', r.ovl && !k.info && !k.edit && !k.editing && !k.pp, JSON.stringify(k));
   ok('no page errors', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');
