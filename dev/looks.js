@@ -16,7 +16,7 @@
   function failed(where, e) { var l = self.__failures || (self.__failures = []); if (l.length < 500) l.push({ where: where, at: Date.now(), what: String(e && e.message ? (e.name || 'Error') + ': ' + e.message : e).slice(0, 300) }); }
   var DARKS = ['dark-flat'];
   var DARK_NOT = ':not([data-theme="dark-flat"])', DARK_IS = '[data-theme="dark-flat"]';
-  var cfg = { base: '/dev/', build: '', listW: 260, infoW: 266 }, names = [], roles = {}, files = {}, order = [], panel = null, ready = null;
+  var cfg = { base: '/dev/', build: '', listW: 260, infoW: 200 }, names = [], roles = {}, files = {}, order = [], panel = null, ready = null;
   var tools = [];   // the window's tools, in the drop-down's order: [name, hover text, draw(box)]; another kind of experiment is one more: M2Dev.section(title, draw)
   function get(k) { try { return localStorage.getItem(k); } catch (e) { failed('dev/looks.js get', e); return null; } }
   function put(k, v) { try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { failed('dev/looks.js put', e); } }

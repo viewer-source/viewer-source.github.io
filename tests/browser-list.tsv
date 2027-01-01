@@ -106,6 +106,7 @@ delete-next.js	2	-
 deleted-key.js	3	-	
 deleted.js	4	2	
 dev-looks.js	2	-	
+dev-themes.js	3	-	
 drag-new-folder.js	6	-	
 drag-preview.js	5	-	LIVE=1 --data={data}
 drop-group.js	6	-	
@@ -176,6 +177,7 @@ keys-consistency.js	6	-	--data={data}
 landing-marks.js	7	-	--data={data}
 late-public.js	8	-	
 layout-compartments.js	9	-	--data={data}
+left-width-floor.js	4	-	
 left-win-reload.js	10	-	
 limit-check-cost.js	6	-	
 limits-by-map.js	1	-	
@@ -263,6 +265,7 @@ original-github.js	4	-	{base} '' {data}
 original.js	5	-	
 outside-files.js	manual	-	run by the test sets (tools/test-set/run_set.sh)
 overlay-dark.js	3	-	
+overlay-edit-modes.js	manual	-	needs gh with read access to the data repository (the owner connected); about 3 minutes
 overlay-fill.js	2	-	{base}
 overlay-folder.js	5	-	{base}
 overlay-group.js	5	-	{base}

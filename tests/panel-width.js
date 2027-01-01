@@ -1,4 +1,4 @@
-// Panel widths: at the panel's usual 266 px (239 as seen) every visible control lies inside the panel's visible area, and Settings'
+// Panel widths: at the panel's usual 200 px (180 as seen) every visible control lies inside the panel's visible area, and Settings'
 // blocks span the same width as the Edit window's; the blocks use the width up to the scrollbar and stop at 320 px, so once the panel is wide enough for that cap (400 px), dragging it
 // wider still (520 px) stretches or moves nothing in the Edit and Settings windows. Opens each window at the panel's usual width and at a wide one, with a macromolecule selected so
 // Properties shows, and compares every visible control's place and size. Runs on a page with the editor, by default
@@ -10,7 +10,7 @@ require('./lib/side-left.js');   // written for the Edit window in the list's pl
 var { chromium } = require('playwright'), fs = require('fs');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', css = process.argv[3];
 var CAP = 400, WIDE = 520, NODE = 'ADCY';   // CAP: a panel wide enough for the blocks' 320 px
-async function shot(browser, wide, win) {   // wide: the panel's width, else its usual 266 px
+async function shot(browser, wide, win) {   // wide: the panel's width, else its usual 200 px
   var page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   if (wide) await page.addInitScript(function (w) { localStorage.setItem('atlas-list-width:' + location.pathname, String(w)); }, wide);
   await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('#m2-img', { state: 'attached', timeout: 30000 });
@@ -52,7 +52,7 @@ async function shot(browser, wide, win) {   // wide: the panel's width, else its
   for (var win of ['edit', 'set']) {
     var u = await shot(browser, 0, win), a = await shot(browser, CAP, win), b = await shot(browser, WIDE, win);
     span[win] = u._span;
-    u._out.forEach(function (m) { bad++; console.log(win + ' at 266 px: ' + m); }); delete a._out; delete b._out;
+    u._out.forEach(function (m) { bad++; console.log(win + ' at 200 px: ' + m); }); delete a._out; delete b._out;
     for (var k in a) { seen++; if (a[k] !== b[k]) { bad++; console.log(win + ' ' + k + ': ' + a[k] + ' at ' + CAP + ' px, ' + (b[k] || 'gone') + ' at ' + WIDE + ' px'); } }
   }
   if (span.set !== span.edit) { bad++; console.log('Settings spans ' + span.set + ', the Edit window ' + span.edit + ' (screen px from the window\'s edge)'); }

@@ -310,7 +310,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
      smaller and the map larger. The layout spans the window (16 px from each
      edge, at most 2000 px); on narrower windows the map shrinks to 600 px,
      then the empty right column gives way, then the list goes above the map. */
-  .m2 { display: grid; grid-template-columns: var(--m2-list-w, 260px) minmax(600px, 1fr) minmax(0, var(--m2-info-w, 266px)); column-gap: 32px; align-items: start;
+  .m2 { display: grid; grid-template-columns: var(--m2-list-w, 260px) minmax(600px, 1fr) minmax(0, var(--m2-info-w, 200px)); column-gap: 32px; align-items: start;
         width: min(100vw / var(--zoom, 1) - 32px, 2000px); position: relative; left: 50%; transform: translateX(-50%); }
   .m2-nav { grid-column: 1; min-width: 0; }
   .m2-main { grid-column: 2; min-width: 0; position: relative; }
@@ -365,8 +365,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   /* Edit panel on the right (Settings, the Annotations row, which places both): the Edit window in a column of its own after the map, so the list stays
      on the left while editing; the column takes the annotations' place (no annotations open while editing). Its
      separator on its left edge sets its width (--m2-info-w), kept in the browser */
-  #m2-epanel { display: none; grid-column: 3; grid-row: 1; position: relative; min-width: 0; box-sizing: border-box; width: var(--m2-info-w, 266px); }
-  .m2.m2-edit-right.m2-win-edit:not(.m2-edit-off) { grid-template-columns: var(--m2-list-w, 260px) minmax(600px, 1fr) var(--m2-info-w, 266px); }
+  #m2-epanel { display: none; grid-column: 3; grid-row: 1; position: relative; min-width: 0; box-sizing: border-box; width: var(--m2-info-w, 200px); }
+  .m2.m2-edit-right.m2-win-edit:not(.m2-edit-off) { grid-template-columns: var(--m2-list-w, 260px) minmax(600px, 1fr) var(--m2-info-w, 200px); }
   .m2-edit-right.m2-win-edit:not(.m2-edit-off) #m2-epanel { display: block; }
   .m2-edit-right.m2-win-edit:not(.m2-edit-off) > .m2-info:not(.m2-over), .m2-edit-right.m2-win-edit:not(.m2-edit-off) #m2-split-r { display: none !important; }
   #m2-epanel #m2-editwin { display: block; max-height: none; overflow: visible; }   /* on the right the panel scrolls, sized to the map window's foot (listHeight); the cap above is the left place's */
@@ -532,8 +532,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
      fill; it replaces Undo and Redo staying still under the pointer */
   /* nothing in the Edit window stretches or moves when the panel is dragged wider (the boxes end
      within the default panel size): every block keeps the width it has in the panel at its
-     usual 266 px, so the tools, the palette and the fields stay where they are; tests/panel-width.js */
-  #m2-editwin > *, #m2-setwin > .m2-set-tools { max-width: 320px; }   /* the window's whole width at the usual 266 px, up to the scrollbar; capped when the panel is dragged wider */
+     usual 200 px, so the tools, the palette and the fields stay where they are; tests/panel-width.js */
+  #m2-editwin > *, #m2-setwin > .m2-set-tools { max-width: 320px; }   /* the window's whole width at the usual 200 px, up to the scrollbar; capped when the panel is dragged wider */
   #m2-editwin .m2-ed-tools, #m2-setwin .m2-set-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2.3px; margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-divider, var(--m2-frame)); }
   #m2-editwin .m2-ed-tools button, #m2-setwin .m2-set-tools button { display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; margin: 0; }   /* the tools' size; their look, at rest, under the pointer and on, is the sign kind's (.m2-ui-sign, recipe.css) */
   #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign)):hover:not(:disabled) { background: var(--m2-soft); border-color: transparent; color: var(--m2-sign-hover); }   /* the one hover of the sign buttons, as .m2-ui-sign's */
@@ -947,7 +947,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-setwin .m2-set-row { display: grid; grid-template-columns: repeat(2, 1fr); max-width: 320px; }
   #m2-setwin .m2-set-row button { min-width: 0; text-align: center; white-space: nowrap; }
   /* everything in Settings keeps the button rows' width when the panel is dragged wider (a sufficient
-     width, kept): the slider, its value and the colour choices no longer stretch past 320 px. At the usual 266 px the
+     width, kept): the slider, its value and the colour choices no longer stretch past 320 px. At the usual 200 px the
      whole width up to the scrollbar is used, as the map list's rows */
   #m2-setwin > *, #m2-setwin > div > * { max-width: 320px; }
   /* Map size as a slider (buttons are visually noisy), 5% steps from 75 to 300%,
@@ -1198,7 +1198,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-info:empty { display: none; }
   /* --m2-info-float: 1: the panel as a card over the map, the list's width (its own --m2-info-w),
      sliding in from the right when it opens; switching molecules keeps it still */
-  .m2-info-float .m2-info.m2-over { top: 8px; right: 8px; bottom: auto; max-height: calc(100% - 16px); width: var(--m2-info-w, 266px); max-width: 70%;
+  .m2-info-float .m2-info.m2-over { top: 8px; right: 8px; bottom: auto; max-height: calc(100% - 16px); width: var(--m2-info-w, 200px); max-width: 70%;
     box-sizing: border-box; padding: 12px 16px; border-color: var(--m2-frame, var(--m2-line)); box-shadow: 0 4px 16px #0000001f; animation: m2-slide .16s ease-out; }
   @keyframes m2-slide { from { opacity: 0; transform: translateX(16px); } }
   @media (prefers-reduced-motion: reduce) { .m2-info-float .m2-info.m2-over { animation: none; } }
@@ -1949,7 +1949,12 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       requestAnimationFrame(function () { due = false; var q = document.getElementById('m2-img'); if (q && q.localName === 'svg') dkMark(q); });
     }).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['fill', 'stroke'] });
   })();
+  // a map's picture being put (put, putBusy its seq): a redraw asked meanwhile waits for it and runs after (putRedo), never
+  // dropping the put, which left the map window empty: leaving edit mode by Overlays with a dataset ticked, the panel's
+  // redraw came while the map's picture was read, the put gave up and the editor's hidden drawing stayed
+  var putBusy = 0, putRedo = false;
   function darkSwitched() {   // into or out of the dark map window, or a dataset ticked: the picture on screen drawn again (dkPic), nothing else
+    if (putBusy && putBusy === putSeq) { putRedo = true; if (window.m2Grid) window.m2Grid(); return; }
     var pic = document.getElementById('m2-img'), m = current, seq = ++putSeq;
     if (pic && pic.localName === 'svg') { if (darkMap()) dkMark(pic); }   // the editor's drawing: the page's rules follow the theme
     else if (pic && pic.dataset.dkBase) dkPic(pic).then(function (p) {
@@ -2159,7 +2164,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   function eSide() { try { return localStorage.getItem('atlas-info-side') === 'left' ? 'left' : 'right'; } catch (e) { return 'right'; } }
   function eRight() {   // and room for the list, the map's least 600 px and the panel, else Left (no page wider than the window)
     if (eSide() !== 'right' || !setting('icons') || !setting('edit') || !window.matchMedia('(min-width: 941px)').matches) return false;
-    var g = document.querySelector('.m2'), ew = parseFloat(g && g.style.getPropertyValue('--m2-info-w')) || 266, lw = typeof listW === 'number' ? listW : 260;
+    var g = document.querySelector('.m2'), ew = parseFloat(g && g.style.getPropertyValue('--m2-info-w')) || 200, lw = typeof listW === 'number' ? listW : 260;
     var k = typeof view !== 'undefined' && view ? pz() : 1;
     return document.documentElement.clientWidth >= (lw + 600 + ew + 32) * k;
   }
@@ -2222,7 +2227,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   var DEVP = '{{ include.dev | default: "/dev/" }}', devWait = null;
   function devLoad(then) {
     if (!devWait) devWait = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = DEVP + 'looks.js' + BUILD; s.onload = res; s.onerror = rej; document.head.appendChild(s); })
-      .then(function () { return window.M2Dev.init({ base: DEVP, build: BUILD, listW: LIST_W, infoW: 266, rect: function () { return typeof bigRect === 'function' ? bigRect() : null; } }); })   // rect: the About this map window's place, the developer window's frame   // infoW: the right panel's default width, the grid's fallback
+      .then(function () { return window.M2Dev.init({ base: DEVP, build: BUILD, listW: LIST_W, infoW: 200, rect: function () { return typeof bigRect === 'function' ? bigRect() : null; } }); })   // rect: the About this map window's place, the developer window's frame   // infoW: the right panel's default width, the grid's fallback
       .catch(function (e) { devWait = null; failed("atlas-app.html devLoad", e); });
     devWait.then(function () { if (window.M2Dev) then(window.M2Dev); });
   }
@@ -3836,14 +3841,14 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   function freeRight() {
     if (!sideBySide.matches || isFull() || eSide() === 'left' || !info) return 0;   // info: set further down the page's start
     var k = pz(), cap = view.clientWidth / 2, gs = getComputedStyle(grid);
-    var iw = grid.classList.contains('m2-info-shut') ? 0 : parseFloat(gs.getPropertyValue('--m2-info-w')) || 266;
+    var iw = grid.classList.contains('m2-info-shut') ? 0 : parseFloat(gs.getPropertyValue('--m2-info-w')) || 200;
     if (info.classList.contains('m2-over')) {
       var ow = info.childNodes.length ? info.getBoundingClientRect().width / k : setting('info-float') ? iw : 260;
       return Math.min(cap, Math.min(ow, view.clientWidth * 0.7) + 8);
     }
     if (info.parentNode !== grid) return 0;   // annotations in the list's panel
     if (eRight() && eRight.open) return 0;   // editing on the right: its column is open
-    var w = Math.max(iw, eRight() ? parseFloat(grid.style.getPropertyValue('--m2-info-w')) || 266 : 0);
+    var w = Math.max(iw, eRight() ? parseFloat(grid.style.getPropertyValue('--m2-info-w')) || 200 : 0);
     var col = parseFloat((gs.gridTemplateColumns || '').split(' ')[2]) || 0;
     return Math.max(0, Math.min(cap, w - col));
   }
@@ -4115,7 +4120,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   document.getElementById('m2-winclose').addEventListener('click', function () { setListWidth(0, true); window.dispatchEvent(new Event('resize')); });
   // the Edit panel's separator on the right: dragged sideways, the width of the one panel on the right (200 to 480 px),
   // the Edit window's and the annotations' and plugins' alike (--m2-info-w, set by the panel's own separator below,
-  // rightW), so a switch between them never changes the width; a double click gives the usual 266 px (239 as seen at
+  // rightW), so a switch between them never changes the width; a double click gives the usual 200 px (180 as seen at
   // the page zoom 0.9, as Fresh; the list 260, 234 as seen); kept in this browser under the panel's key. The Edit
   // window's own key of before (atlas-edit-width:) is read once: the wider of the two widths kept, then dropped
   (function () {
@@ -4123,7 +4128,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function setW(w, save) { if (rightW) rightW(w === null ? null : Math.max(200, Math.min(480, Math.round(w))), save); }
     try {
       var old = parseFloat(localStorage.getItem(key)), ik = 'atlas-info-width:' + location.pathname, iv = localStorage.getItem(ik);
-      if (old > 0) { iv = iv === null ? 266 : parseFloat(iv); if (!(iv >= 60) || old > iv) localStorage.setItem(ik, Math.round(old)); }
+      if (old > 0) { iv = iv === null ? 200 : parseFloat(iv); if (!(iv >= 60) || old > iv) localStorage.setItem(ik, Math.round(old)); }
       localStorage.removeItem(key);
     } catch (e) { failed("atlas-app.html top", e); }
     rs.addEventListener('pointerdown', function (e) {
@@ -4337,7 +4342,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // measures 0, which read as shut: dragged shut and pulled back, it snapped shut again)
     function width() {
       if (info.childNodes.length) return info.getBoundingClientRect().width / pz();
-      return parseFloat(getComputedStyle(grid).getPropertyValue('--m2-info-w')) || parseFloat(getComputedStyle(info).width) || 266;
+      return parseFloat(getComputedStyle(grid).getPropertyValue('--m2-info-w')) || parseFloat(getComputedStyle(info).width) || 200;
     }
     try { var saved = localStorage.getItem(key); if (saved !== null && parseFloat(saved) >= 0) setW(parseFloat(saved), false); } catch (e) { failed("atlas-app.html top", e); }
     reopenInfo = function () { if (shut && info.childNodes.length) setW(lastW, true); };
@@ -4367,7 +4372,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     if (window.MutationObserver) new MutationObserver(place).observe(info, { childList: true });
   })();
   // the text below the map at one width and one place on the page: the map column's with the list and the panel on the
-  // right at their usual widths (LIST_W, 266), centred as the page's columns are, so with both panels there it lines up
+  // right at their usual widths (LIST_W, 200), centred as the page's columns are, so with both panels there it lines up
   // with the map; a panel opened, shut or dragged leaves it where it is (shifted back from the map column's start by
   // --m2-text-x). A narrow window: the column as it is
   (function () {
@@ -4375,7 +4380,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function textWidth() {
       if (!sideBySide.matches) { main.style.removeProperty('--m2-text-w'); main.style.removeProperty('--m2-text-x'); return; }
       var z = pz(), gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
-      var w = Math.round(Math.max(300, grid.clientWidth - LIST_W - 266 - 2 * gap));
+      var w = Math.round(Math.max(300, grid.clientWidth - LIST_W - 200 - 2 * gap));
       var x = Math.round(grid.getBoundingClientRect().left / z + grid.clientLeft + LIST_W + gap - main.getBoundingClientRect().left / z);
       if (main.style.getPropertyValue('--m2-text-w') !== w + 'px') main.style.setProperty('--m2-text-w', w + 'px');
       if (main.style.getPropertyValue('--m2-text-x') !== x + 'px') main.style.setProperty('--m2-text-x', x + 'px');
@@ -4572,7 +4577,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       return [lf / k, top / k, wf / k, h / k];
     }
     if (eRight()) {   // the same width with the Edit panel open or shut: the map's right side as it is with the panel's column open
-      var gs = getComputedStyle(grid), ew = parseFloat(grid.style.getPropertyValue('--m2-info-w')) || 266;
+      var gs = getComputedStyle(grid), ew = parseFloat(grid.style.getPropertyValue('--m2-info-w')) || 200;
       right = Math.min(right, grid.getBoundingClientRect().right - (ew + (parseFloat(gs.columnGap) || 0)) * k);
     }
     var mw = right - r.left;
@@ -6581,7 +6586,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     document.title = m.title + ' – {{ include.name }}';
     if (!again) img.style.visibility = 'hidden';  // only if the new picture is not there yet
     offNote(false);
-    var seq = ++putSeq;
+    var seq = ++putSeq; putBusy = seq;
     (kp ? Promise.resolve(kp.pic) : get(m.image + ver(m))).then(dkPic).then(function (pic) {
       if (current !== m || seq !== putSeq) return;   // another map, or the theme switched, since
       if (!pic) { offNote(offline() && !m.mine); editShell.pictured(); editorIn(); ed.pictured(true); return; }   // no picture: the Edit window waiting for it goes on (the editor draws its own); offline, the note
@@ -6592,6 +6597,10 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       editShell.pictured();
       editorIn();
       ed.pictured();   // the Edit window waiting for this picture (a reload in edit mode): editing starts on it
+    }).catch(function (e) { failed("atlas-app.html put picture", e); }).then(function () {
+      if (putBusy !== seq) return;   // a newer put holds it
+      putBusy = 0;
+      if (putRedo) { putRedo = false; darkSwitched(); }
     });
     var rv = reloaded();
     if (rv && !rv.done && (m.id === rv.map || recKeyM(m) === rv.map)) { rv.done = true; z = rv.z * rv.bz / bz; tx = rv.tx; ty = rv.ty; moved = rv.moved !== false; panelPlaced(); draw(); }   // reloaded while editing: where it was
@@ -6609,7 +6618,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   function blank() {
     if (!current && !chosen) return;
     if (ed) ed.leaving(null);
-    chosen = null; current = null; ++ticket; ++putSeq;
+    chosen = null; current = null; ++ticket; ++putSeq; putBusy = 0; putRedo = false;
     if (ed) ed.left(null);
     keepBar(); sourceRow();
     document.getElementById('m2-title').textContent = '';
