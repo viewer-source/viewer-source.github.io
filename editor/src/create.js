@@ -914,8 +914,10 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     lvlNote = document.createElement('p'); lvlNote.className = 'm2-set-note m2-ed-lvl'; lvlNote.hidden = true;   // a map edited for its layout alone (V.level: an SBML model, a site's edit="layout"): said once, where the palette would be
     lvlNote.textContent = 'Only the layout is edited here: nodes, lines and compartments move; names and the model stay as they are.';
     pal.insertAdjacentElement('afterend', lvlNote);
+    makeNote = document.createElement('p'); makeNote.className = 'm2-set-note m2-ed-nomake'; makeNote.hidden = true;   // a format that takes no new node (F.noMake, GraphML): said where the palette would be
+    lvlNote.insertAdjacentElement('afterend', makeNote);
     }
-    var lvlNote;
+    var lvlNote, makeNote;
     function palShow() {
       if (!on && V.grid.classList.contains('m2-ed-between')) return;   // another map being opened for editing: the palette and the map's rows stay as they are until editing is on it (core.js between), so the same setup does not blink
       var cdp_ = cdPal(), show = palOn() || cdp_, only = !show && sitesOnly();   // a CellDesigner map: its own set (cdcreate.js)
@@ -925,6 +927,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       pal.classList.toggle('m2-ed-ponly', only);
       pal.hidden = !show && !only;
       if (lvlNote) lvlNote.hidden = !(on && V.current === map && V.level === 'layout');
+      var nm = on && V.current === map && V.level === 'full' && !show && shared.F && shared.F.noMake;
+      if (makeNote) { makeNote.hidden = !nm; if (nm && makeNote.textContent !== nm) makeNote.textContent = nm; }
       pmap.hidden = !show || !!(shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel) || ownSels.some(function (f) { return f(); });   // only while nothing is selected (a part's own element neither)
       if (pmap.hidden) ddClose();
       if (!show) tool = null;

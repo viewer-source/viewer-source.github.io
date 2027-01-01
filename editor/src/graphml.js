@@ -87,6 +87,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         kind: function (n) { return n.shape && n.shape.kind || null; },   // a node's shape
         lineKind: function (e) { return e.arr.slice().sort().join(' '); },   // a line's arrowheads, whichever end the file draws from
         sites: { ok: sitesOk, on: sitesOn, set: sitesSet, full: function () { return null; }, typed: function () {} },   // Show sites, the map's row (create.js sitesRow); no state variable typed here (create.js, its double click)
+        noMake: 'No new node can be made in a yEd file here; add nodes in yEd.',   // no palette: said in the Edit window (create.js makeNote)
         nameable: function () { return !!sbJs; } };   // any node's label, written by the engine
     }
     export { graphmlFormat, noLayout };

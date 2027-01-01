@@ -13419,6 +13419,8 @@
       }, typed: function() {
       } },
       // Show sites, the map's row (create.js sitesRow); no state variable typed here (create.js, its double click)
+      noMake: "No new node can be made in a yEd file here; add nodes in yEd.",
+      // no palette: said in the Edit window (create.js makeNote)
       nameable: function() {
         return !!sbJs;
       }
@@ -25435,8 +25437,13 @@
     lvlNote.hidden = true;
     lvlNote.textContent = "Only the layout is edited here: nodes, lines and compartments move; names and the model stay as they are.";
     pal.insertAdjacentElement("afterend", lvlNote);
+    makeNote = document.createElement("p");
+    makeNote.className = "m2-set-note m2-ed-nomake";
+    makeNote.hidden = true;
+    lvlNote.insertAdjacentElement("afterend", makeNote);
   }
   var lvlNote;
+  var makeNote;
   function palShow() {
     if (!on && V.grid.classList.contains("m2-ed-between")) return;
     var cdp_ = cdPal(), show = palOn() || cdp_, only = !show && sitesOnly();
@@ -25448,6 +25455,11 @@
     pal.classList.toggle("m2-ed-ponly", only);
     pal.hidden = !show && !only;
     if (lvlNote) lvlNote.hidden = !(on && V.current === map && V.level === "layout");
+    var nm = on && V.current === map && V.level === "full" && !show && shared.F && shared.F.noMake;
+    if (makeNote) {
+      makeNote.hidden = !nm;
+      if (nm && makeNote.textContent !== nm) makeNote.textContent = nm;
+    }
     pmap.hidden = !show || !!(shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel) || ownSels.some(function(f) {
       return f();
     });

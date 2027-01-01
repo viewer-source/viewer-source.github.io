@@ -2890,10 +2890,14 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     menuRowClose(); menuEd.w.remove(); menuEd = null;
     window.removeEventListener('keydown', menuEditKey, true);
   }
+  function menuFocusIn(w) {   // the focus in the tool, or on the developer window holding it (a press on a row gives the window the focus, dev/looks.js)
+    var a = document.activeElement;
+    return !!a && (w.contains(a) || (a.contains(w) && !!a.closest('#m2-dev')));
+  }
   function menuEditKey(e) {   // the tool's keys while the focus is in it or its row menu is open; Esc closes the row menu
     var r = document.querySelector('.m2-me-rowmenu'), w = menuEd.w;
     if (!w.isConnected) { menuEditClose(); return; }
-    if (!r && !w.contains(document.activeElement)) return;
+    if (!r && !menuFocusIn(w)) return;
     if (e.ctrlKey && e.shiftKey) return;   // the developer window's own keys (Ctrl+Shift+D, Ctrl+Shift+L)
     if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) return;   // Gestures and keys, as anywhere on the page
     if (e.key === 'Escape') { if (r) { e.preventDefault(); e.stopImmediatePropagation(); menuRowClose(); } return; }
@@ -2965,7 +2969,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     return c;
   }
   function menuEditDraw() {
-    var e = menuEd, w = e.w, s = menuStore(), m = menuById(e.id), had = w.contains(document.activeElement);
+    var e = menuEd, w = e.w, s = menuStore(), m = menuById(e.id), had = menuFocusIn(w);
     menuRowClose();
     w.innerHTML = '';
     var body = el('div', 'm2-me-body'), nav = el('div', 'm2-me-nav');
