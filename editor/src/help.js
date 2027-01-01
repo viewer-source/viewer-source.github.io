@@ -35,7 +35,7 @@ import { box, on } from './core.js';
           ['Drag between two entities with Consumption or Production', 'makes the process between them, with both arcs', 'SBGN-ML'],
           ['A sign kept in hand, dragged between two nodes', 'draws what the two ends call for: consumption, modulation, production', 'SBGN-ML, CellDesigner'],
           ['Drop an item on a complex', 'makes it a member, the complex packed round it', 'SBGN-ML, CellDesigner'],
-          ['Double click a name', 'types it in place', 'SBGN-ML, CellDesigner'],
+          ['Double click a name', 'types it in place', 'SBGN-ML, CellDesigner, GraphML compartments and complexes'],
           ['Click a state variable already selected', 'types its text in place (P, P@S505)', 'SBGN-ML'],
           ['Alt held while dragging or resizing', 'no snapping: any place, any size', 'all'],
           ['Esc during a drag', 'puts it back: nothing moved, resized, bent or made', 'all'],
