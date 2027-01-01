@@ -5,6 +5,9 @@
 // percent, Settings, the Edit window, the floating map description) and the icon row's signs, against the panels under
 // them, 3:1 or more; the map ID and the zoom percent must be among those read, as dark themes can leave a grey
 // written for a white panel on a dark one.
+// The text pass reads the themes Settings offers, those switched on for visitors in window.m2Themes; a theme marked
+// 'off' is not read. Manga is off: its faint grey (--m2-faint #979797 on #fefefe, 2.90:1) is checked again when it is
+// switched on for visitors. A visitor theme under 3:1 is caught (a too faint zoom percent in Light reads 1.37:1).
 //   node tests/theme-contrast.js [base address] [--themes=dark-flat,default] [--text-themes=dark-flat,white]
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
