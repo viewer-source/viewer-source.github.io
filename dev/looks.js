@@ -398,7 +398,20 @@
   tools.push(['Right-click menus', function () { return (window.m2Menus && window.m2Menus.about) || ''; }, drawMenus],
     ['Looks', function () { return 'Looks of the interface laid over the page, whatever the theme'; }, lookParts],
     ['Panel widths', function () { return 'The panels\' default widths tried, apart from looks'; }, widthParts],
-    ['Themes', function () { return 'Which themes Settings offers; any theme shown from here'; }, drawThemes]);
+    ['Themes', function () { return 'Which themes Settings offers; any theme shown from here'; }, drawThemes],
+    ['GitHub reads', function () { return 'This visit\'s requests to GitHub by kind, and what is left of the hour'; }, drawReads]);
+  function drawReads(box) {   // core.js m2GhReads: counted against the hourly allowance, free (a 304), held (not sent in a wait)
+    var d = window.m2GhReads ? window.m2GhReads() : null, tb = el('table', 'm2-dev-reads');
+    if (!d) return box.appendChild(el('div', 'm2-ui-note', 'Not known on this page (no editor).'));
+    box.appendChild(el('div', 'm2-ui-note', d.left ? d.left.remaining.toLocaleString('en-US') + ' of ' + d.left.limit.toLocaleString('en-US') + ' left this hour, back at ' + d.left.reset : 'Nothing asked of GitHub yet.'));
+    var ks = Object.keys(d.reads).sort(function (a, b) { return d.reads[b].counted - d.reads[a].counted; }), sum = { counted: 0, free: 0, held: 0 };
+    var row = function (c) { var tr = el('tr'); c.forEach(function (x) { tr.appendChild(el('td', '', String(x))); }); tb.appendChild(tr); };
+    row(['Kind', 'Counted', 'Free (304)', 'Held']);
+    ks.forEach(function (k) { var r = d.reads[k]; sum.counted += r.counted; sum.free += r.free; sum.held += r.held; row([k, r.counted, r.free, r.held]); });
+    row(['All', sum.counted, sum.free, sum.held]);
+    box.appendChild(tb);
+    var again = el('button', 'm2-ui-btn', 'Read again'); again.onclick = function () { box.innerHTML = ''; drawReads(box); }; box.appendChild(again);
+  }
   // the window's frame and text: the About this map window's (#m2-textwin), two thirds of its width
   var STYLE = '#m2-dev { position: fixed; top: 16px; left: 40%; z-index: 100000; width: 640px; height: 600px; box-sizing: border-box; display: flex; flex-direction: column;'
     + ' background: var(--m2-view-bg, var(--m2-bg)); border: var(--m2-hair, 1px) solid var(--m2-frame, var(--m2-line)); border-radius: 10px; box-shadow: 0 8px 32px #0000002e;'

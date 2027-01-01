@@ -1185,7 +1185,61 @@ def private(out):
     open(sp, 'w').write(stamp + '\n')
     db.stale.clear()   # its warnings name maps
     db.save()
-    print('private maps: %d files, click data made for %d, %d not drawn, %d removed' % (len(files), drew, failed, len(gone)))
+    n, parts = pack(out, ad)
+    print('private maps: %d files, click data made for %d, %d not drawn, %d removed; pack: %d files in %d parts' % (len(files), drew, failed, len(gone), n, parts))
+
+
+PACK_PART = 20e6   # bytes of a pack part, at most about (GitHub gives a blob raw up to 100 MB)
+
+
+def pack(out, ad):
+    # The owner's first opening of the GitHub tab in bulk (own.js privPack): every file the page reads for the owner's
+    # maps (maps/<id>.<map ending>, maps/<id>.md, maps/extra/<id>/<file>, the click data atlas-data/<id>.<sha>.json) in
+    # a few JSON files of about PACK_PART bytes, OUT/pack/part-NN.json, {"t": {blob sha: text}, "b": {blob sha: base64}}
+    # (text when the bytes are UTF-8 with no byte order mark, else base64), and OUT/pack/index.json {"parts": {name:
+    # [blob shas]}}. Keyed by the git blob sha of each file, so a pack some saves old is still right for every file it
+    # holds; the page reads a part only when it lacks many of its files (a first opening), and a file changed since is
+    # read by itself. The click data kept in its own parts, then the pages and maps, then the extras, each in the order
+    # of their paths, so a save changes one part; the pictures of maps/glyphs/ last, named in index.json's "glyphs" (a
+    # first opening draws the maps that show them). Written again whole each time; the same files give the same bytes
+    import base64
+    pd = os.path.join(out, 'pack')
+    shutil.rmtree(pd, ignore_errors=True)
+    os.makedirs(pd)
+    md = os.path.join(ROOT, 'maps')
+    groups = [sorted(os.path.join(ad, f) for f in os.listdir(ad) if f.endswith('.json')),
+              sorted(f for f in glob.glob(os.path.join(md, '*')) if os.path.isfile(f) and (a_map(f) or f.endswith('.md'))),
+              sorted(f for f in glob.glob(os.path.join(md, 'extra', '*', '*')) if os.path.isfile(f)),
+              sorted(f for f in glob.glob(os.path.join(md, 'glyphs', '*')) if os.path.isfile(f))]
+    index, n, seen, glyphs = {}, 0, set(), []
+    for gi, g in enumerate(groups):
+        cur, size = None, 0
+        for f in g:
+            data = open(f, 'rb').read()
+            sha = hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
+            if sha in seen:
+                continue
+            seen.add(sha)
+            if gi == 3:
+                glyphs.append(sha)
+            if cur is None or size + len(data) > PACK_PART:
+                cur, size = {'t': {}, 'b': {}}, 0
+                name = 'part-%02d.json' % (len(index) + 1)
+                index[name] = cur
+            try:
+                t = data.decode('utf-8')
+                if t.startswith('\ufeff'):
+                    raise ValueError
+                cur['t'][sha] = t
+            except ValueError:
+                cur['b'][sha] = base64.b64encode(data).decode()
+            size += len(data)
+            n += 1
+    for name, cur in index.items():
+        json.dump(cur, open(os.path.join(pd, name), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+    json.dump({'parts': {k: sorted(list(v['t']) + list(v['b'])) for k, v in index.items()}, 'glyphs': sorted(glyphs)}, open(os.path.join(pd, 'index.json'), 'w'),
+              separators=(',', ':'), sort_keys=True)
+    return n, len(index)
 
 
 def main():

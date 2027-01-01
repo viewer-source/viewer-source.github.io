@@ -210,18 +210,54 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       var at = new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       setTimeout(function () { windowSay('GitHub\'s hourly limit reached, your maps come back at ' + at + '.', null, null, true); }, 0);
     }
+    // What is left of the hour: GitHub's x-ratelimit headers of every answer, and its free /rate_limit asked once a visit
+    // (not counted against the allowance); said in the list's first line only under ALLOW_SAY left (allowText), and this
+    // visit's reads by kind (counted, free: a 304, held: not sent in a wait) in the developer window's GitHub reads
+    // (dev/looks.js), also window.m2GhReads() in the console
+    var ALLOW_SAY, ghLeft, ghReads, ghAsked;
+    function __run4b() {   // run at start, in order (__start)
+    ALLOW_SAY = 1500; ghLeft = null; ghReads = {}; ghAsked = false;
+    window.m2GhReads = function () { return { left: ghLeft && { remaining: ghLeft.remaining, limit: ghLeft.limit, reset: new Date(ghLeft.reset).toLocaleTimeString() }, reads: JSON.parse(JSON.stringify(ghReads)) }; };
+    }
+    function ghKind(full, opt) {
+      var p = full.replace(/^[^/]+\/[^/?]+/, '').split('?')[0], m = opt && opt.method && opt.method !== 'GET' ? opt.method + ' ' : '';
+      if (/^\/git\/(blobs|trees|commits|refs?)\b/.test(p)) return m + p.split('/').slice(0, 3).join('/');
+      if (/^\/contents\//.test(p)) { var q = p.split('/'); return m + 'contents/' + (q.length > 3 ? q[2] + '/<file>' : '<file>'); }
+      return m + (p.split('/').slice(0, 3).join('/') || 'repository');
+    }
+    function ghCount(k, how) { if (!ghReads) ghReads = {}; var c = ghReads[k] || (ghReads[k] = { counted: 0, free: 0, held: 0 }); c[how]++; }
+    function ghLeftSet(rem, lim, reset) {
+      if (!(rem >= 0) || !(lim > 0)) return;
+      var was = ghLeft && ghLeft.remaining < ALLOW_SAY;
+      ghLeft = { remaining: rem, limit: lim, reset: reset * 1000 };
+      if ((rem < ALLOW_SAY) !== !!was || rem < ALLOW_SAY) waitShow();
+    }
+    function ghAsk() {   // GitHub's /rate_limit, once a visit: free
+      if (ghAsked || !token()) return; ghAsked = true;
+      fetch('https://api.github.com/rate_limit', { headers: { Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github+json' }, cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { var c = d && d.resources && d.resources.core; if (c && !ghLeft) ghLeftSet(c.remaining, c.limit, c.reset); }, function (e) { failed("core.js ghAsk", e); });
+    }
+    function allowText() {   // "1,200 of 5,000 left, back at 14:01", under ALLOW_SAY left; silent above
+      var l = ghLeft;
+      if (!l || l.remaining >= ALLOW_SAY || !(l.reset > Date.now())) return '';
+      var f = function (n) { return n.toLocaleString('en-US'); };
+      return 'GitHub: ' + f(l.remaining) + ' of ' + f(l.limit) + ' left this hour, back at ' + new Date(l.reset).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.';
+    }
     function gh(full, opt) {
       opt = opt || {};
       opt.headers = Object.assign({ Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, opt.headers || {});
       opt.cache = 'no-store';
-      var w = ghWait(), read = !opt.method || opt.method === 'GET';
-      if (w) { if (read) ghLimitSay(w); return Promise.resolve(ghLimited(w)); }
+      var w = ghWait(), read = !opt.method || opt.method === 'GET', kd = ghKind(full, opt);
+      ghAsk();
+      if (w) { ghCount(kd, 'held'); if (read) ghLimitSay(w); return Promise.resolve(ghLimited(w)); }
       // a read asked again (a listing, a file by its path) asks "changed since?" with the ETag of its last answer: a 304
       // is not counted against the allowance and is answered here with the text kept from that answer (this page only;
       // a blob by its sha never changes, so it is not kept)
       var tags = gh.tags || (gh.tags = {}), key = !opt.method || opt.method === 'GET' ? full + ' ' + opt.headers.Accept : null, had = key && !/\/git\/blobs\//.test(full) ? tags[key] : null;
       if (had) opt.headers = Object.assign({}, opt.headers, { 'If-None-Match': had.etag });
       return fetch('https://api.github.com/repos/' + full, opt).then(function (r) {
+        ghCount(kd, r.status === 304 ? 'free' : 'counted');
+        ghLeftSet(parseInt(r.headers.get('x-ratelimit-remaining'), 10), parseInt(r.headers.get('x-ratelimit-limit'), 10), parseInt(r.headers.get('x-ratelimit-reset'), 10));
         if (r.status === 304 && had) return new Response(had.body, { status: 200, headers: { 'Content-Type': had.type, ETag: had.etag } });
         var tag = r.ok && key && !/\/git\/blobs\//.test(full) ? r.headers.get('etag') : null;
         if (tag && !(+r.headers.get('content-length') > 1e6)) r.clone().text().then(function (b) { if (b.length <= 1e6) tags[key] = { etag: tag, body: b, type: r.headers.get('content-type') || 'application/json' }; }, function (e) { failed("core.js gh", e); });
@@ -481,9 +517,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (f.kind === 'access') return 'This site\'s token cannot read ' + (repo() || 'the data repository') + kept + '. Sign in below with a token that can read it.';
       return 'GitHub not reached' + kept + '. Tried again in a minute.';
     }
-    function listLine() { return waitText() || listFailText(); }   // the list's first line: changes waiting first, else why GitHub's list is missing
+    function listLine() { return waitText() || listFailText() || allowText(); }   // the list's first line: changes waiting first, else why GitHub's list is missing
     function waitShow() {
-      var t = waitText(), lt = t || listFailText();
+      var t = waitText(), lt = t || listFailText() || allowText();
       sayWait(t);   // offline: the Edit window's line; a passing line: a note (msgs.js)
       var l = document.getElementById('m2-list');
       if (!l) return;
@@ -4833,6 +4869,6 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     }, true);
     }
 
-    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
+    export function __start() { __run1(); __run2(); __run3(); __run4(); __run4b(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
     function workWaiting() { return workWait; }
     export { listFailSet, listFailKind, listLine, workWaiting, dirWhole, between, mirrorLines, mirrorPick, mirrorShow, mirrorMarks, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, gridFix, tidyFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, answer, mapKeysAt, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

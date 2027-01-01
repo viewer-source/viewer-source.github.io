@@ -2236,9 +2236,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // a picture a map's notes name (glyphs/x.png), for its drawing (celldesigner.js cdPicsFor): an SVG of the same name
     // first, drawn in its place; from the first place that has it: a zip opened on this page (held), GitHub's maps/glyphs/
     // with a token, the folder's glyphs/, the projects this browser keeps. A Blob of its type, or null
-    var held, ghPics, storedAll;
+    var held, ghPics, storedAll, picShas;   // picShas: a picture read from GitHub by its blob sha, as base64, once a page
     function __run30() {   // run at start, in order (__start)
-    held = {}; ghPics = null; storedAll = null; recsNow = null; recIds = null; recErr = null; mgMemo = null; packing = false;
+    held = {}; ghPics = null; storedAll = null; picShas = {}; recsNow = null; recIds = null; recErr = null; mgMemo = null; packing = false;
     try { packedGroups = JSON.parse(localStorage.getItem('atlas-minerva-groups') || '[]'); } catch (e) { packedGroups = []; }
     if (!Array.isArray(packedGroups)) packedGroups = [];
     cdPicSource(picRead, function (t) { return glyphsNamed(t.replace(/&(lt|gt|quot|apos|amp);/g, function (m, e) { return { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' }[e]; })); }, picKeep);
@@ -2318,8 +2318,12 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (Object.prototype.hasOwnProperty.call(held, n)) return Promise.resolve(blob(held[n]));
       var tok = repo() && token();
       if (tok && !ghPics) { ghPics = siteGlyphs(); setTimeout(function () { ghPics = null; }, 60000); }   // the listing read once a minute at most
-      var fromGh = tok ? ghPics(n).then(function (sha) {
-        return sha && api('/git/blobs/' + sha).then(ghJson).then(function (d) { return blob(Uint8Array.from(atob((d.content || '').replace(/\s/g, '')), function (c) { return c.charCodeAt(0); })); });
+      var fromGh = tok ? ghPics(n).then(function (sha) {   // by its sha: from the pack of a first opening (privPack), or read once on this page
+        if (!sha) return null;
+        var k = privPk && privPk.take(sha, true), one = function () { return api('/git/blobs/' + sha).then(ghJson).then(function (d) { return (d.content || '').replace(/\s/g, ''); }); };
+        var b = picShas[sha] || (picShas[sha] = k ? k.then(function (v) { return v === null ? one() : v; }) : one());
+        b.catch(function () { if (picShas[sha] === b) delete picShas[sha]; });
+        return b.then(function (b64) { return blob(b64Bytes(b64)); });
       }) : Promise.resolve(null);
       return fromGh.catch(function () { return null; }).then(function (b) {
         if (b) return b;
@@ -4834,6 +4838,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function __run32() {   // run at start, in order (__start)
     PRIV_KEY = 'private-maps', PRIV_X = 'private-maps-x:', privKeepSig = {}, privKeepQ = Promise.resolve(), privLimitT = null, privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = '', privNow = null, privWrote = 0, privBuilding = false, BUILD_KEY = 'atlas-click-build';
     privWarmT = null; privWarmQ = [];
+    PACK_MIN = 20; privPk = null;
     privFirst = new Promise(function (r) { privFirstEnd = r; });
     mineIn.then(privRead).then(privFirstEnd, privFirstEnd);
     }
@@ -4978,7 +4983,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         return mapsNone(r).catch(function (e) { if (!why) why = { kind: (e && e.status) >= 500 ? 'net' : 'access' }; throw e; });   // the data repository not found with this token
       }, function (e) { why = { kind: 'net' }; privLater(null); throw e; }).then(function (d) { return dirWhole('maps', d).then(function (y) { return y || d; }); });   // past 1,000 entries the git tree
       list.then(function () { listFailSet(null); try { localStorage.setItem('atlas-gh-read', String(Date.now())); } catch (e) { failed("own.js privRead", e); } }, function () { kept.then(function () { if (why) listFailSet(Object.assign({ kept: privShown }, why)); }); });
-      var clicks = api('/contents/atlas-data?ref=click-data').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });   // none before the first build that wrote it
+      // the branch click-data in one read, its tree: the click data's files and the pack of every file (privPack); none
+      // before the first build that wrote it
+      var clicks = api('/git/trees/click-data?recursive=1').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
       // the maps kept in this browser shown at once, before GitHub's listing answers (it replaces them if anything changed),
       // so a reload has the owner's list in its place without waiting for GitHub; only drawings checked against their sha
       kept.then(function (k) {
@@ -4988,10 +4995,11 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         privShow(ok, false, 0);
         if (why) listFailSet(Object.assign({}, why, { kept: true }));   // GitHub answered first: the line says the kept maps are shown
       });
-      var p = privRun = Promise.all([list, kept, clicks]).then(function (x) {
+      var pk = null, p = privRun = Promise.all([list, kept, clicks]).then(function (x) {
         var files = Array.isArray(x[0]) ? x[0] : [], had = (x[1] && x[1].maps) || {}, now = {}, md = {}, news = false, rank = { '.sbml': -1, '.graphml': 0, '.xml': 1, '.sbgn': 2 };   // a model first, so a drawing of its id wins (build.py drawn_beside)
-        var cl = {};
-        (Array.isArray(x[2]) ? x[2] : []).forEach(function (f) { if (f.type === 'file') cl[f.name] = f.sha; });
+        var cl = {}, pf = {};
+        ((x[2] && x[2].tree) || []).forEach(function (f) { var m = /^(atlas-data|pack)\/([^/]+)$/.exec(f.path); if (m && f.type === 'blob') (m[1] === 'pack' ? pf : cl)[m[2]] = f.sha; });
+        pk = privPk = privPack(pf);
         files.forEach(function (f) { if (/\.md$/.test(f.name)) md[f.name.slice(0, -3)] = f.sha; });
         var gsNews = ghGsRead(files.filter(function (f) { return f.type === 'file' && f.name === 'groups.json'; })[0]);   // the groups kept when empty
         var plNews = placesRead();   // places.tsv, at the data repository's top (beside maps/)
@@ -5037,7 +5045,14 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
             });
           }));
         };
-        return check.then(redraw).then(function () { return Promise.all([lane(), lane(), lane(), lane()]); }).then(function () {
+        // the files missing in this browser: many (a first opening), they come in the pack's few parts; a few, one by one
+        var bulk = function () {
+          var want = [];
+          todo.forEach(function (f) { want.push(f.sha); if (f.mdSha) want.push(f.mdSha); });
+          maps.forEach(function (f) { var s = cl[f.id + '.' + f.sha + '.json'], o = had[f.id]; if (s && !(o && o.click && o.click.sha === s)) want.push(s); });
+          return pk.fill(want, true);
+        };
+        return check.then(redraw).then(bulk).then(function () { return Promise.all([lane(), lane(), lane(), lane()]); }).then(function () {
           maps.forEach(function (f) { if (got[f.path]) now[f.id] = got[f.path]; });
           return Promise.all(Object.keys(now).map(click).concat([privExtras(files, now, st)]));
         }).then(function () {
@@ -5050,14 +5065,58 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
           });
         });
       });
-      p.catch(function (e) { failed("own.js privRead", e); }).then(function () { if (privRun === p) privRun = null; });
+      p.catch(function (e) { failed("own.js privRead", e); }).then(function () { if (privRun === p) privRun = null; if (privPk === pk) privPk = null; });
       return p.catch(function (e) { failed("own.js privRead", e); });   // the listing refused or not reached: the list as it was
+    }
+    // The first opening in bulk, later changes one file at a time: the site's build writes every file the
+    // owner's maps need into the branch click-data's pack/ (build.py pack: part-NN.json {t: {sha: text}, b: {sha:
+    // base64}} and index.json {parts: {name: [shas]}}), keyed by git blob sha. fill(shas): when PACK_MIN or more of them
+    // are missing, the index is read and each part that holds PACK_MIN of them (or half its files) by its blob sha, in
+    // one read each; take(sha) gives a file from them (a text checked against its sha), or null, and the file is then
+    // read by itself, as is every file when fewer are missing (a reload, a save, a map changed upstream)
+    var PACK_MIN, privPk;   // set in __run32
+    function privPack(files) {
+      var got = {}, index = null, read = {};
+      var blob = function (sha) { return api('/git/blobs/' + sha, { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) { if (!r.ok) throw r.status; return r.text(); }).then(JSON.parse); };
+      function fill(shas, glyphs) {   // glyphs: with the pictures of maps/glyphs/ (index.json's glyphs), which the maps drawn show
+        var need = shas.filter(function (s) { return s && !(s in got); });
+        if (need.length < PACK_MIN || !files['index.json']) return Promise.resolve();
+        index = index || blob(files['index.json']).catch(function (e) { failed("own.js privPack", e); return { parts: {} }; });
+        return index.then(function (ix) {
+          if (glyphs) need = need.concat((ix.glyphs || []).filter(function (s) { return !(s in got); }));
+          var set = {}; need.forEach(function (s) { set[s] = 1; });
+          var parts = Object.keys(ix.parts || {}).filter(function (n) {
+            var l = ix.parts[n] || [], c = l.filter(function (s) { return set[s]; }).length;
+            return files[n] && !read[n] && c > 0 && (c >= PACK_MIN || c * 2 >= l.length);
+          });
+          return parts.reduce(function (q, n) {   // one part at a time, so a large one is held once
+            read[n] = 1;
+            return q.then(function () { return blob(files[n]); }).then(function (d) {
+              Object.keys(d.t || {}).forEach(function (s) { if (set[s]) got[s] = { t: d.t[s] }; });
+              Object.keys(d.b || {}).forEach(function (s) { if (set[s]) got[s] = { b: d.b[s] }; });
+            }, function (e) { failed("own.js privPack", e); });
+          }, Promise.resolve());
+        });
+      }
+      function take(sha, b64) {   // b64: the file's bytes as base64 (an extra), else its text
+        var g = got[sha];
+        if (!g) return null;   // kept for the run: files of the same bytes (the same sha) in several maps
+        if (b64) return Promise.resolve(g.b !== undefined ? g.b : bytes64(new TextEncoder().encode(g.t)));
+        if (g.b !== undefined) return Promise.resolve(new TextDecoder().decode(b64Bytes(g.b)));
+        return blobSha(g.t).then(function (s) { return s === sha ? g.t : null; });
+      }
+      return { fill: fill, take: take };
     }
     // a file of the data repository as of its blob sha in the listing just read: read by its path, the text checked
     // against the sha, and read by the sha itself when GitHub answered the path with another version (after a save, its
     // API may give the text before it for a while, which was then kept for good under the new sha: the PDH map's
     // drawing of before four saves shown in view mode)
     function privText(path, sha) {
+      var k = privPk && privPk.take(sha);
+      if (k) return k.then(function (t) { return t === null ? privTextRead(path, sha) : t; });
+      return privTextRead(path, sha);
+    }
+    function privTextRead(path, sha) {
       return privRaw(path).then(function (t) {
         return blobSha(t).then(function (s) {
           if (s === sha) return t;
@@ -5071,7 +5130,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (!s && c.ext === '.sbml') return null;   // the build draws no SBML map, so none ever comes: not waited for
       if (!s) { st.missing++; if (c.click) { delete c.click; st.news = true; } return null; }
       if (c.click && c.click.sha === s) return null;
-      return privRaw(filePath('atlas-data', name), 'click-data').then(function (t) { JSON.parse(t); c.click = { sha: s, text: t }; st.news = true; }).catch(function () { st.missing++; });
+      var k = privPk && privPk.take(s);
+      return (k ? k.then(function (t) { return t === null ? privRaw(filePath('atlas-data', name), 'click-data') : t; }) : privRaw(filePath('atlas-data', name), 'click-data')).then(function (t) { JSON.parse(t); c.click = { sha: s, text: t }; st.news = true; }).catch(function () { st.missing++; });
     }
     // the maps read (now) into the list, kept in this browser when changed; missing: maps whose click data the build
     // still writes, its branch read again every 30 s for 15 minutes after the last write (privClicks)
@@ -5105,17 +5165,20 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         var by = {}, once = {};   // once: a file several maps carry (the same sha) read once
         ids.forEach(function (id) { (now[id].extras || []).forEach(function (y) { if (y.b64 && !once[y.sha]) once[y.sha] = Promise.resolve(y.b64); }); });
         t.tree.forEach(function (x) { var p = x.path.split('/'); if (x.type === 'blob' && p.length === 2 && privExtraLabel(p[1])) (by[p[0]] = by[p[0]] || []).push({ name: p[1], sha: x.sha }); });
-        return Promise.all(ids.map(function (id) {
+        var pk = privPk, want = {};   // the extras not kept: many, from the pack's parts (privPack)
+        ids.forEach(function (id) { (by[id] || []).forEach(function (x) { if (!once[x.sha]) want[x.sha] = 1; }); });
+        return (pk ? pk.fill(Object.keys(want)) : Promise.resolve()).then(function () { return Promise.all(ids.map(function (id) {
           var want = (by[id] || []).sort(function (a, b) { return a.name < b.name ? -1 : 1; }), was = now[id].extras || [];
           if (want.map(function (x) { return x.name + x.sha; }).join() === was.map(function (x) { return x.name + x.sha; }).join()) return null;
           return Promise.all(want.map(function (x) {
             var k = was.filter(function (y) { return y.sha === x.sha; })[0];
             if (k) return k;
-            var b = once[x.sha] || (once[x.sha] = api('/git/blobs/' + x.sha).then(ghJson).then(function (d) { return (d.content || '').replace(/\s/g, ''); }));
+            var one = function () { return api('/git/blobs/' + x.sha).then(ghJson).then(function (d) { return (d.content || '').replace(/\s/g, ''); }); }, kb = pk && pk.take(x.sha, true);
+            var b = once[x.sha] || (once[x.sha] = kb ? kb.then(function (v) { return v === null ? one() : v; }) : one());
             b.catch(function () { if (once[x.sha] === b) delete once[x.sha]; });
             return b.then(function (b64) { return { name: x.name, sha: x.sha, b64: b64 }; });
           })).then(function (l) { now[id] = Object.assign({}, now[id], { extras: l }); if (!l.length) delete now[id].extras; st.news = true; }, function (e) { failed("own.js privExtras", e); });   // one not read: the map's downloads as before
-        }));
+        })); });
       }).catch(function (e) { failed("own.js privExtras", e); });
     }
     // base64 to bytes in a plain loop: Uint8Array.from with a callback per byte took 3.6 s on 79 MB of extras, every load
