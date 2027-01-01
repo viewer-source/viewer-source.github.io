@@ -111,4 +111,4 @@ async function url(page, u) {
 }
 // open a map by a site address or a test-set name; throws when the list shows another map
 async function open(page, base, ref) { return byAddress(page, base, await resolve(page, base, ref)); }
-module.exports = { url: url, shown: shown, byAddress: byAddress, byFile: byFile, resolve: resolve, open: open, dataDir: dataDir, TESTSET: TESTSET, FORMAT: FORMAT };
+module.exports = { url: url, shown: shown, byAddress: byAddress, byFile: byFile, heldName: heldName, resolve: resolve, open: open, dataDir: dataDir, TESTSET: TESTSET, FORMAT: FORMAT };

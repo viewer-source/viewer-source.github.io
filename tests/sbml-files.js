@@ -112,13 +112,15 @@ var fmtTag = function (p) { return p.evaluate(function () { var r = document.que
       var md = sent[0].replace(/\.sbml$/, '.md'), savedNow = S.files[sent[0]];
       S.listing = [sent[0], md];
       await B.p.reload({ waitUntil: 'networkidle' }); await settle(B.p, 4000);
-      var back = await B.p.$('#m2-list .m2-map:has-text("' + name.replace(/\.[^.]+$/, '') + '")');
+      // listed by the name its file holds (the model's name, since Add map from file and Download carry it), else its file's
+      var listed = require('./lib/open-map.js').heldName(orig) || name.replace(/\.[^.]+$/, '');
+      var back = await B.p.$('#m2-list .m2-map:has-text("' + listed + '")');
       if (back) { await back.click(); await settle(B.p, 1500); }
       var tr = back ? await edit(B.p) : null;
       ok('B. read back from GitHub after a reload: opens as saved, layout only', tr === savedNow && !(await palette(B.p)), back ? (tr ? tr.length + ' against ' + savedNow.length : 'not opened') : 'not in the list');
       await B.p.keyboard.press('Escape');
       await B.p.click('.m2-ri[data-win="list"]').catch(function () {}); await settle(B.p, 800);
-      var row = await B.p.$('#m2-list .m2-map:has-text("' + name.replace(/\.[^.]+$/, '') + '")');
+      var row = await B.p.$('#m2-list .m2-map:has-text("' + listed + '")');
       if (row) { await row.click({ button: 'right' }); await settle(B.p, 600); }
       var items = await require('./lib/menu-read.js').items(B.p, '.m2-cx button').catch(function () { return []; });
       ok('B. Move to website on its right-click, its file downloaded as SBML', row && items.length && items.indexOf('Move to website') >= 0 && items.indexOf('Download SBML') >= 0, items.join('|'));
