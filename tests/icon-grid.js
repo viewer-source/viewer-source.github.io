@@ -1,15 +1,16 @@
 // The row of icons stands on the Edit window's grid: each icon's centre over the centre of the tool and of the palette's
-// glyph in its column (Undo under Maps, Redo under Search, ...), at the panel's usual width and widened; the line under
+// glyph in its column (Undo under Maps, Redo under Search, ...), at the panel's usual width and widened, the ? apart: at
+// the end of the tools' line when they hold one line (book viewer/interface-recipe-3); the line under
 // the icons keeps its place (it meets the list's lit row); the icons keep their 21 px drawing.
 // Book: book/icon-alignment-1.md.
 //   node tests/icon-grid.js [base] [--local]
-//   --local: the working tree's look-view.css (its changes since origin/main, or REV) routed into the live style
-//   files that include it (picker/*.css) and the page
+//   --local: the working tree's look-view.css and atlas-app.html (their changes since origin/main, or REV) routed into
+//   the live style files that include them (picker/*.css) and the page
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/', MAP = 'pz65q4br';
 function hunks() {
-  var d = cp.execFileSync('git', ['diff', '-U0', process.env.REV || 'origin/main', '--', '_includes/look-view.css'], { cwd: here }).toString();
+  var d = cp.execFileSync('git', ['diff', '-U0', process.env.REV || 'origin/main', '--', '_includes/look-view.css', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
   return d.split(/\n(?=@@ )/).slice(1).map(function (h) {
     var o = [], n = [];
     h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
@@ -41,7 +42,7 @@ function hunks() {
     var m = await page.evaluate(function () {
       var c = function (e) { var r = e.getBoundingClientRect(); return { c: r.x + r.width / 2, t: r.top, sw: e.querySelector('svg') ? e.querySelector('svg').getBoundingClientRect().width : 0 }; };
       var first = function (sel) { var a = [].slice.call(document.querySelectorAll(sel)).filter(function (e) { return e.offsetWidth; }).map(c); return a.filter(function (x) { return Math.abs(x.t - a[0].t) < 2; }); };
-      return { rail: first('#m2-rail .m2-ri'), tools: first('#m2-editwin .m2-ed-tools > button'), pal: first('#m2-editwin .m2-ed-palette button[data-make]'),
+      return { rail: first('#m2-rail .m2-ri'), tools: first('#m2-editwin .m2-ed-tools > button:not(#m2-ed-help)'), help: (function () { var h = document.getElementById('m2-ed-help'), r = h.getBoundingClientRect(), w = h.parentNode.getBoundingClientRect(), t = [].slice.call(h.parentNode.querySelectorAll(':scope > button')).filter(function (e) { return e.offsetWidth; }); return { end: Math.abs(r.right - w.right), one: t.every(function (e) { return Math.abs(e.getBoundingClientRect().top - r.top) < 2; }) }; })(), pal: first('#m2-editwin .m2-ed-palette button[data-make]'),
         line: document.getElementById('m2-rail').getBoundingClientRect().x, zoom: parseFloat(getComputedStyle(document.documentElement).zoom) || 1 };
     });
     var at = w ? 'widened' : 'usual width', n = Math.min(m.rail.length, m.tools.length);
@@ -49,6 +50,7 @@ function hunks() {
     var ot = off(m.tools), op = off(m.pal);
     ok(at + ': ' + n + ' icons over the tools of their columns', n >= 6 && ot.every(function (d) { return Math.abs(d) <= 0.3; }), JSON.stringify(ot));
     ok(at + ': the icons over the palette glyphs of their columns', op.every(function (d) { return Math.abs(d) <= 0.3; }), JSON.stringify(op));
+    if (m.help.one) ok(at + ': the ? at the end of the tools\' line', m.help.end < 0.5, String(m.help.end));
     ok(at + ': the icons drawn 21 px', m.rail.every(function (r) { return Math.abs(r.sw / m.zoom - 21) < 0.2; }));
     ok(at + ': the line under the icons where it is in view mode', Math.abs(m.line - lineView) < 0.2, m.line + ' ' + lineView);
     await ctx.close();

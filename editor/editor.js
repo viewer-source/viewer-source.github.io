@@ -18112,7 +18112,7 @@
       V.refreshMine();
       if (proj && !gh2) proj.maps.forEach(function(m) {
         if (proj.ids[m.path]) {
-          V.placeMap(proj.ids[m.path], group);
+          V.placeMap(keyOf(proj.ids[m.path]), group);
           V.refreshMine();
         }
       });
@@ -18700,7 +18700,8 @@
     return x.id === m.id || x.also === m.id || !!m.mine && x.id === stemOf(m) || !!mine[m.id] && !!mine[m.id].site && mine[m.id].site === x.id;
   }
   function recOf(m) {
-    return recIds && (recIds[m.id] || mine[m.id] && mine[m.id].site && recIds[mine[m.id].site]) || null;
+    var r = mine[m.id];
+    return recIds && (recIds[m.id] || r && (recIds[r.id] || r.site && recIds[r.site])) || null;
   }
   function packedSaved() {
     try {

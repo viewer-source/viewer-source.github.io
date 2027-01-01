@@ -13,7 +13,7 @@
 //   names below are the maps and images.
 //   6. A group of the reader's packed once (no zip opened in it): its first map marked top level; renamed, the mark
 //      stays; undone.
-//   node tests/minerva-nested.js [base address] [--local]
+//   node tests/minerva-nested.js [base address] [--local]   (--local: the working tree's editor and page changes routed in)
 var mapAddr = require('./lib/map-id.js');
 var idle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
@@ -40,7 +40,16 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true }), page = await ctx.newPage(), errs = [], said = [];
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { said.push(d.message()); d.accept().catch(function () {}); });
-  if (local) { var ed = require('./editor-now.js')(here); await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); }); }
+  if (local) {
+    var ed = require('./editor-now.js')(here); await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
+    var hunks = require('./lib/page-hunks.js')(here, process.env.REV || 'HEAD');   // the page's changes too (the list's order is the page's)
+    if (hunks.length) await ctx.route(function (u) { return u.origin + u.pathname === base.replace(/\/$/, '') + '/'; }, async function (r) {
+      var res = await r.fetch(), t = await res.text(), miss = 0;
+      hunks.forEach(function (h) { if (t.indexOf(h[0]) < 0) miss++; else t = t.replace(h[0], function () { return h[1]; }); });
+      if (miss) ok('the working tree\'s page changes applied', false, miss + ' of ' + hunks.length);
+      r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
+    });
+  }
   var wait = function (t) { return idle(page, t || 800); };
   var ready = async function () {
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await wait(3000);

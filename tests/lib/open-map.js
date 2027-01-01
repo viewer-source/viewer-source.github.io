@@ -30,11 +30,26 @@ async function byFile(page, base, file) {
   if (page.url().split('#')[0] !== base.split('#')[0]) await page.goto(base, { waitUntil: 'load' });
   await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached', timeout: 30000 });
   await page.setInputFiles('input[type=file][accept*=".sbgn"]', copy);
+  var stem = path.basename(file).replace(/\.[^.]+$/, ''), held = heldName(fs.readFileSync(file, 'utf8'));
   await page.waitForFunction(function (n) {
-    var e = document.querySelector('#m2-list .m2-item.m2-on .m2-name');
-    return /^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.stem || '') && e && e.textContent === n;   // this browser's map: its record id is its stem
-  }, path.basename(file).replace(/\.[^.]+$/, ''), { timeout: 60000 });
+    var e = document.querySelector('#m2-list .m2-item.m2-on .m2-name'), t = e ? e.textContent : '';
+    if (!/^mine-/.test((document.querySelector('#m2-list .m2-map.m2-on') || { dataset: {} }).dataset.stem || '')) return false;   // this browser's map: its record id is its stem
+    return n.some(function (x) { return t === x || (t.indexOf(x + ' (') === 0 && /^ \(\d+\)$/.test(t.slice(x.length))); });   // freeTitle's (1), (2) where the name is taken
+  }, held ? [held, stem] : [stem], { timeout: 60000 });
   return shown(page);
+}
+// the name a map file holds, which Add map from file lists it by before its file's name (the editor's own.js nameIn, its
+// master: an SBGN-ML map's drawing extension name, else Newt's mapName unless Newt's default; a CellDesigner or SBML
+// model's name); '' for none
+function heldName(t) {
+  function un(v) { return String(v).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); }
+  var m = /<(\w+:)?map\b[^>]*?(\/?)>/.exec(t);
+  if (!m) { var md = /<model\b[^>]*?\sname="([^"]*)"/.exec(t); return md ? un(md[1]).trim() : ''; }
+  var a = m.index + m[0].length, rest = t.slice(a), e = rest.search(/<(\w+:)?(glyph|arc|arcgroup|bbox)\b|<\/(\w+:)?map>/), seg = rest.slice(0, e < 0 ? rest.length : e);
+  var d = /<(\w+:)?drawing\b[^>]*?\sname="([^"]*)"/.exec(seg), nw = /<(\w+:)?mapName>([^<]*)<\/(\w+:)?mapName>/.exec(seg);
+  if (d && un(d[2]).trim()) return un(d[2]).trim();
+  var n = nw ? un(nw[2]).trim() : '';
+  return /^Pathway #sbgn-network-container/.test(n) ? '' : n;
 }
 // maps the tests use that live in the test set, not on the site, so deleting a map from the site's list never touches a
 // test: a test asks for one by this name, and resolve() adds the file once per browser and gives the address it got

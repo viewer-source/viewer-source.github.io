@@ -13,15 +13,14 @@
 //      group: in that group; after a reload too (kept in this browser).
 //   With a token (GitHub played by this script: a repository in memory, blob shas as git makes them):
 //   6. On a site map with a page: Rename map, Cut, Copy, Make a copy first; Delete map last, under a line.
-//   7. A site map dragged into another group: its maps/<id>.md written with that group (the move on the site).
-//   8. Cut, then Paste on another group's heading: its page's group written too, the map first in that group in the list.
+//   (Moves of a site map between folders write places.tsv rows: tests/places-website.js, tests/list-places.js.)
 //   No script error, no dialog.
 //   node tests/list-map-menu.js [base address] [--local]   (--local: the working tree's editor routed in)
 var mapAddr = require('./lib/map-id.js');
 var shownId = require('./lib/shown-id.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), clip = require('./lib/clip.js');
+var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var base = args[0] || 'https://viewer-source.github.io/', ed = local ? require('./editor-now.js')(path.join(__dirname, '..')) : null;
@@ -177,24 +176,14 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await page.goto(base, { waitUntil: 'load' }); await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   await o.load('test-acly-graphml');
   S = await site(page);
-  // two site maps with a page (held by the script's repository), of different groups
-  var p1 = S.filter(function (x) { return /-graphml$/.test(x[0]) && x[1]; })[0], p2 = S.filter(function (x) { return x[1] && x[1] !== p1[1] && !/^(SBGN samples|SBML|CellDesigner samples)/.test(x[1]); })[0];   // not the example groups (published/), which take no page
-  [p1, p2].forEach(function (x) { files['maps/' + x[0] + '.md'] = '---\ntitle: "' + x[2] + '"\ntopic: "' + x[2] + '"\ngroup: "' + x[1] + '"\norder: 5\n---\nIts text.\n'; });
+  // a site map with a page (held by the script's repository); its moves between folders are places.tsv rows, tested in
+  // tests/places-website.js and tests/list-places.js
+  var p1 = S.filter(function (x) { return /-graphml$/.test(x[0]) && x[1]; })[0];
+  files['maps/' + p1[0] + '.md'] = '---\ntitle: "' + p1[2] + '"\ntopic: "' + p1[2] + '"\ngroup: "' + p1[1] + '"\norder: 5\n---\nIts text.\n';
   await page.reload({ waitUntil: 'load' }); await settle(page, 4000); await o.list();
   M = await o.menuOf('#m2-list .m2-map[data-key~="' + p1[0] + '"]');
   ok('6. site map with a token: Rename map, Cut, Copy, Make a copy first', M.slice(0, 4).join() === 'Rename map,Cut,Copy,Make a copy', M.join(' / '));
   ok('6. Delete map the last line, under a line of its own', M[M.length - 1] === 'Delete map' && M[M.length - 2] === '|', M.join(' / '));
-  puts = [];
-  await o.drag(p1[0], p2[0]); await settle(page, 2000);
-  var g7 = (files['maps/' + p1[0] + '.md'].match(/^group: "(.*)"$/m) || [])[1];
-  ok('7. dragged into ' + p2[1] + ': in that group in the list', ((await o.row(p1[0])) || [])[1] === p2[1], JSON.stringify(await o.row(p1[0])));
-  ok('7. and its page written with that group', puts.indexOf('maps/' + p1[0] + '.md') >= 0 && g7 === p2[1], puts.join() + ' group ' + g7);
-  puts = [];
-  await o.list(); await clip.cutPaste(page, '#m2-list .m2-map[data-key~="' + p1[0] + '"]', p1[1], 3000);
-  var g8 = (files['maps/' + p1[0] + '.md'].match(/^group: "(.*)"$/m) || [])[1];
-  var first8 = await page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (x) { return (x.dataset.group || '') === g; }).map(function (x) { return x.dataset.stem; })[0]; }, p1[1]);
-  ok('8. Cut and Paste back to ' + p1[1] + ': its page written with that group', puts.indexOf('maps/' + p1[0] + '.md') >= 0 && g8 === p1[1], puts.join() + ' group ' + g8);
-  ok('8. first in that group in the list', first8 === p1[0], first8);
   ok('no dialog', !dialogs.length, dialogs.join(' | '));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();

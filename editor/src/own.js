@@ -2150,7 +2150,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         if (proj && !last) mineGroupsSet(mineGroups().filter(function (x) { return x !== group; }));   // nothing of the project landed (GitHub refused the commit): no empty group left
         V.refreshMine();
         if (proj && !gh) proj.maps.forEach(function (m) {   // the top level first, its submaps after in the zip's order (the list would sort them by name); placeMap reads the list as last made
-          if (proj.ids[m.path]) { V.placeMap(proj.ids[m.path], group); V.refreshMine(); }
+          if (proj.ids[m.path]) { V.placeMap(keyIn(proj.ids[m.path]), group); V.refreshMine(); }   // the record's key in the list (its ID where it is its own)
         });
         if (last) V.go(top || last);   // a project's top level shown
         if (proj) { recsNow = null; projRecs(); }   // its record read for the top level mark and the pack
@@ -2456,7 +2456,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       return recsNow;
     }
     function sameMap(x, m) { return x.id === m.id || x.also === m.id || (!!m.mine && x.id === stemOf(m)) || (!!mine[m.id] && !!mine[m.id].site && mine[m.id].site === x.id); }   // a record's map, by its id in any way of keeping
-    function recOf(m) { return recIds && (recIds[m.id] || (mine[m.id] && mine[m.id].site && recIds[mine[m.id].site])) || null; }
+    function recOf(m) { var r = mine[m.id]; return recIds && (recIds[m.id] || (r && (recIds[r.id] || (r.site && recIds[r.site])))) || null; }   // the list's key (its ID), the record's id, or the site's file name
     function packedSaved() { try { localStorage.setItem('atlas-minerva-groups', JSON.stringify(packedGroups)); } catch (e) { failed("own.js packedSaved", e); } }
     // a MINERVA group: opened from a zip, a map in it naming a picture, or packed once in this browser
     function minervaGroup(g) {   // once per list made (the list's maps, the records)

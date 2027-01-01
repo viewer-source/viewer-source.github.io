@@ -523,7 +523,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-editwin .m2-ed-tools button, #m2-setwin .m2-set-tools button { display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; margin: 0; }   /* the tools' size; their look, at rest, under the pointer and on, is the sign kind's (.m2-ui-sign, recipe.css) */
   #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign)):hover:not(:disabled) { background: var(--m2-soft); border-color: transparent; color: var(--m2-sign-hover); }   /* the one hover of the sign buttons, as .m2-ui-sign's */
   #m2-editwin .m2-ed-tools svg, #m2-setwin .m2-set-tools svg { width: 21px; height: 21px; stroke-width: 1.6; }
-  #m2-editwin .m2-ed-tools { gap: 4px 0; justify-content: space-between; }   /* the signs on one line, the ? at its end (book viewer/interface-recipe-3) */
+  #m2-editwin .m2-ed-tools { gap: 4px 2.3px; justify-content: flex-start; }   /* the signs on one line on the panel's grid, each under the icon of its column (book viewer/icon-alignment-2) */
+  #m2-editwin .m2-ed-tools:not(.m2-ed-wrap) #m2-ed-help { margin-left: auto; }   /* the ? at the line's end (book viewer/interface-recipe-3) */
   #m2-editwin .m2-ed-tools.m2-ed-wrap { justify-content: flex-start; column-gap: 2.3px; }   /* signs too many for one line (m2-ed-wrap, set by edToolsWrap): every line from the left, 2.3 px apart, so the ? never jumps to the right edge */
   #m2-editwin .m2-ed-gsize { order: 99; flex: 0 0 100%; display: grid; grid-template-columns: var(--m2-label-col) minmax(0, 1fr); align-items: center; gap: 0; margin: 2px 0 0; font-size: 12px; color: var(--m2-ed-name); white-space: nowrap; }   /* Grid size under the tools as a row: its name in the label column, its drop-down in the column of Style and Colours */
   #m2-editwin .m2-ed-gsize label { margin: 0; }

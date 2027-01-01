@@ -85,9 +85,12 @@ async function textPass(b, errs) {
         l.forEach(function (e, i) { e.setAttribute('data-hv', i); }); return l.length;
       });
       var low = [], seen = function () {
-        return page.evaluate(function (i) { var e = document.querySelector('[data-hv="' + i + '"]'), c = getComputedStyle(e), bg = c.backgroundColor, x = e;
-          while (/rgba\(0, 0, 0, 0\)|transparent/.test(bg) && x.parentElement) { x = x.parentElement; bg = getComputedStyle(x).backgroundColor; }
-          return [c.color, bg, e.title || e.getAttribute('aria-label') || e.textContent.trim().slice(0, 20)]; }, i);
+        return page.evaluate(function (i) {   // the square as seen: every see-through layer put over the ones under it (a hover's light wash on a dark panel)
+          function rgba(s) { var m = s.match(/[\d.]+/g); if (!m) return [0, 0, 0, 0]; m = m.map(Number); return [m[0], m[1], m[2], m.length > 3 ? m[3] : 1]; }
+          var e = document.querySelector('[data-hv="' + i + '"]'), c = getComputedStyle(e), st = [], k = [255, 255, 255];
+          for (var x = e; x; x = x.parentElement) { var b = rgba(getComputedStyle(x).backgroundColor); if (b[3] > 0) st.push(b); if (b[3] >= 1) break; }
+          for (var j = st.length - 1; j >= 0; j--) { var a = st[j][3]; k = [0, 1, 2].map(function (n) { return st[j][n] * a + k[n] * (1 - a); }); }
+          return [c.color, 'rgb(' + k.map(Math.round).join(', ') + ')', e.title || e.getAttribute('aria-label') || e.textContent.trim().slice(0, 20)]; }, i);
       };
       for (var i = 0; i < n; i++) {
         var el = await page.$('[data-hv="' + i + '"]');

@@ -105,6 +105,9 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
 
   // 4. the wheel
   var top = function () { return page.evaluate(function () { return window.scrollY; }); };
+  // the page fits the window at every size (nothing for the wheel to move): made longer for the test's
+  // sake, so the wheel's guards are still tried where a page could move
+  await page.evaluate(function () { if (document.documentElement.scrollHeight <= innerHeight) { var s = document.createElement('div'); s.id = 'room-test'; s.style.height = '1200px'; document.body.appendChild(s); } });
   await page.evaluate(function () { window.scrollTo(0, 0); });
   // a list as long as the column leaves no room under its last row inside the window (a pointer below the window is no
   // place a person can put the wheel): held shorter for the test's sake

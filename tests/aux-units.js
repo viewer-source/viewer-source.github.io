@@ -17,6 +17,7 @@ require('./lib/side-left.js');
 require('./lib/notation-open.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), MSG = require('./lib/messages.js');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', local = process.argv[3];
+if (url.indexOf('#') < 0) url += '#test-glycolysis-sbgn';   // a site's address alone: its test map, not the first map the site shows
 var cdUrl = url.replace(/#.*$/, '#test-acly-celldesigner');
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
