@@ -72,7 +72,7 @@
   function themeName() {   // the theme drawn, as Settings names it
     var s = document.getElementById('m2-set-theme'), t = themeNow();
     if (s) for (var i = 0; i < s.options.length; i++) if (s.options[i].value === t) return s.options[i].textContent;
-    return { white: 'Light', fog: 'Fog', washi: 'Washi', manga: 'Manga', 'manga-grey': 'Manga (grey)', 'dark-flat': 'Dark' }[t] || t;
+    return { white: 'Light', fog: 'Fog', washi: 'Washi', manga: 'Manga', 'dark-flat': 'Dark' }[t] || t;
   }
   function draft() { var d = json('atlas-dev-draft'); return d && d.of === current() ? d : null; }
   function lookNow() { var d = draft(), l = find(current()); return d ? d : l ? { values: l.values, dark: l.dark || {} } : null; }
