@@ -1076,7 +1076,7 @@
         "use strict";
         var api2 = {
           noLayout: function(t) {
-            return /<graphml[\s>]/.test(t.slice(0, 3e3)) && !/yworks\.com/.test(t.slice(0, 5e3)) ? "a GraphML file with no layout" : null;
+            return /<graphml[\s>]/.test(t.slice(0, 3e3)) && !/yworks\.com/.test(t.slice(0, 5e3)) ? "a GraphML file with no layout: lay it out in yEd and save it again" : null;
           },
           erMap: function(t) {
             var h = t.slice(0, 5e3);

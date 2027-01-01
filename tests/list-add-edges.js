@@ -2,6 +2,7 @@
 //   rows:   a refused file's row shows its whole name, the reason on a line under it, in the error colour (D3, D4)
 //   gpml:   a GPML file (MINERVA's export menu offers it), dropped on the map or picked: a red row saying the
 //           format is not read, never nothing (A, finding 1)
+//           a plain GraphML (NetworkX, Cytoscape: no yEd layout) picked: its red row says the way on, laid out in yEd
 //   quota:  the site's storage at 2 MB (as a nearly full disk), a 5 MB CellDesigner map added: not listed as kept, its
 //           red row saying the browser has no room, in words, and nothing back after a reload (D2)
 //   lsfull: localStorage full (another page of the same address can fill it), a map added: still listed after a
@@ -114,6 +115,11 @@ var names = function (page) { return page.$$eval('#m2-list .m2-map .m2-name', fu
     var r2 = await rows();
     ok('gpml: picked, the same red row', r2.length === 1 && /^picked-camp\.gpml/.test(r2[0]) && /GPML .*not read/.test(r2[0]), JSON.stringify(r2));
     ok('gpml: nothing added to the list', (await names(page)).join() === before.join());
+    if (await page.$('#m2-list .m2-wait-bad')) { await page.click('#m2-list .m2-wait-bad'); await settle(page, 300); }
+    var plain = '<?xml version="1.0" encoding="UTF-8"?>\n<graphml xmlns="http://graphml.graphdrawing.org/xmlns"><graph edgedefault="directed"><node id="a"/><node id="b"/><edge source="a" target="b"/></graph></graphml>\n';
+    await pick(page, [{ name: 'networkx.graphml', buffer: Buffer.from(plain) }], 3000);
+    var r3 = await rows();
+    ok('gpml: a plain GraphML picked, its red row says to lay it out in yEd', r3.length === 1 && /^networkx/.test(r3[0]) && /no layout: lay it out in yEd and save it again/.test(r3[0]), JSON.stringify(r3));
     await pic(page, 'gpml');
     ok('gpml: no script errors, no message box', !page.errs.length && !page.said.length, page.errs.join(' | ') + JSON.stringify(page.said));
     await ctx.close();
