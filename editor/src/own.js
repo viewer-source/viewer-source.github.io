@@ -2152,9 +2152,11 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
             b.done++; if (b.shown) addPaint();
           });
           var again = !proj && mineMatch(f.name, t);   // the same file added before: the map it brings back, said, as a reader adding the original to start over would otherwise get their edits back unawares
-          if (again && again.hidden) again = null;   // out of Deleted: the list shows it coming back
+          var back = !!(again && again.hidden);   // out of Deleted: said so, as the map comes back with what it held
+          if (back) again = null;
           return drawn.then(function (d) { return mineAdd(f.name, t, d, proj ? newId() : null, group || undefined, topNamed(f, t)); }).then(function (r) {   // a project's map always a map of its own
-            if (again) noteSay(again.text !== t && again.src === textHash(t) ? 'Already in your maps, with your changes: ' + r.title + '.' : 'Already in your maps: ' + r.title + '.');
+            if (back) noteSay('Brought back from Deleted: ' + r.title + '.');
+            else if (again) noteSay(again.text !== t && again.src === textHash(t) ? 'Already in your maps, with your changes: ' + r.title + '.' : 'Already in your maps: ' + r.title + '.');
             else mapsLeftSay(r.title, t);
             if (proj) proj.ids[f.zipPath] = r.id;
             if (proj && f.zipPath === proj.maps[0].path) top = r.id;

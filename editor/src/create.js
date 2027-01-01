@@ -1488,7 +1488,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         var kinds = [''].concat(sbJs.UNITS.filter(function (u) { return u && ACT_NAME[u]; }));
         return [['Change identity', subItem(function (r, done) {
           return kindWindow(r, kinds.map(function (u) { var nm = u ? ACT_NAME[u] : 'activity'; return { name: nm[0].toUpperCase() + nm.slice(1), own: u === au, go: setU(u) }; }), done);
-        })]].concat(texts);
+        })], annotateItem(PF_SB, [aid], warn)].filter(Boolean).concat(texts);   // Annotate: the entity its label and unit name (sbcreate.js sbIdKind)
       }
       var gc = k >= 0 && nodes2[k].shape.kind === 'Operator' ? sbJs.classOf(srcEd(), nodes2[k].id) : '';
       if (/^(and|or|not)$/.test(gc) && selMany(k)) return null;   // a gate's kind rests on its own inputs: one gate at a time

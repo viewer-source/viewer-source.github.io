@@ -268,8 +268,8 @@ CLASS = {'PROTEIN': 'Macromolecule', 'RECEPTOR': 'Macromolecule', 'ION_CHANNEL':
          'DRUG': 'SimpleChemical', 'GENE': 'NucleicAcidFeature', 'RNA': 'NucleicAcidFeature',
          'ANTISENSE_RNA': 'NucleicAcidFeature', 'COMPLEX': 'Complex', 'PHENOTYPE': 'Phenotype',
          'UNKNOWN': 'UnspecifiedEntity', 'DEGRADED': 'SourceAndSink'}
-# the kinds CellDesigner has and SBGN draws as another (cdrender's data-k on the editor's drawing, the same codes)
-OWN_KIND = ('RECEPTOR', 'ION_CHANNEL', 'TRUNCATED', 'ION', 'DRUG', 'RNA', 'ANTISENSE_RNA')
+# a protein's types CellDesigner names apart from a protein (the heading names every species by its CellDesigner code)
+PROTEIN_TYPES = ('RECEPTOR', 'ION_CHANNEL', 'TRUNCATED')
 
 
 COMPOUND = re.compile(r'(?:urn:miriam:|identifiers\.org/)(?:obo\.chebi|chebi|pubchem\.compound|kegg\.compound|drugbank)[:/]', re.I)
@@ -321,7 +321,7 @@ def celldesigner(src, out_svg):
     ptype = {p.get('id'): p.get('type') for p in model.iter(C + 'protein')}   # a receptor is class PROTEIN with type RECEPTOR
     for s in list(model.iter(S + 'species')) + list(model.iter(C + 'species')):
         cls = s.findtext('.//' + C + 'class') or ''
-        if cls == 'PROTEIN' and ptype.get(s.findtext('.//' + C + 'proteinReference') or '') in OWN_KIND:
+        if cls == 'PROTEIN' and ptype.get(s.findtext('.//' + C + 'proteinReference') or '') in PROTEIN_TYPES:
             cls = ptype[s.findtext('.//' + C + 'proteinReference')]
         props = collections.defaultdict(list)
         for ns, i in miriam(s):
@@ -334,7 +334,7 @@ def celldesigner(src, out_svg):
             cls = 'UNKNOWN'   # a drug with no compound identifier, as cdrender draws it (drawnAs, the master)
         species[s.get('id')] = {'label': name(s.get('name')), 'class': CLASS.get(cls, cls),
                                 'props': record({f: ', '.join(props[f]) for f in FIELDS if f in props}) if props else []}
-        if cls in OWN_KIND:
+        if cls:
             species[s.get('id')]['kind'] = cls   # CellDesigner's own kind, named in the heading (atlas-app.html kindHead)
     # what the file itself holds for a species with no identifiers (own_cd): its compartment (a member's: its complex's),
     # its sites' states with the residues' names, its structural state, its notes; nothing looked up

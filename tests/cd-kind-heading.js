@@ -2,7 +2,8 @@
 // on a CellDesigner map from outside (Autophagy, MINERVA's quick set, added by Add map from file: the list's click data,
 // own.js clickOf, from the drawing's kind mark, cdrender kindMark), a click on ITPR1, the file's one receptor, opens
 // its panel headed by Receptor, Ca2+ by Ion, rapamycin by Drug, CDK5R1 (p25) by Truncated protein, and the right-click
-// menu's heading says the same; a generic protein (ATG5) keeps Protein. Nothing is saved (no token).
+// menu's heading says the same; a generic protein (ATG5) Protein, CellDesigner's word (an SBGN map says Macromolecule:
+// tests/click-no-annotation.js). Nothing is saved (no token).
 //   node tests/cd-kind-heading.js <the site's data folder> [base] [--local]
 //   --local: the working tree's editor and converter, and atlas-app.html's changes since origin/main (or REV), routed in
 //   SHOTS=<dir>: a picture of the page after the click on ITPR1, into <dir>

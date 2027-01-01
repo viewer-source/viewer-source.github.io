@@ -1,6 +1,7 @@
 // Annotate says why when it writes nothing: on the root
-// page, an Activity Flow map added from a file (two activities, ERK and MEK, one stimulation): Annotate on the map's
-// right-click leaves the file as it was and says by the pointer that an Activity Flow map's activities are left; an SBGN-ML
+// page, an Activity Flow map added from a file (two activities, ERK and MEK, one stimulation, neither an approved symbol):
+// Annotate on the map's right-click leaves the file as it was and says by the pointer that no name matched (an activity
+// is read as its entity, tests/annotate-af.js); an SBGN-ML
 // process description map whose one protein is named as no table holds (Zqxwv): Annotate says no name matched. The sample name tables of
 // tests/annotate/tables/ routed in place of the site's annotation/. No script error.
 //   node tests/annotate-says.js [base address] [--local]
@@ -65,9 +66,10 @@ fs.writeFileSync(path.join(dir, 'annotate-says-pd.sbgn'), PD);
   var t0 = await now(), said = await annotate('a1'), t1 = await now();
   ok('AF: Annotate on the map\'s right-click', said !== null);
   ok('AF: the file left as it was', t0 === t1);
-  ok('AF: it says an Activity Flow map\'s activities are left', /^Nothing annotated\. \(.*Activity Flow/.test(said || ''), said);
+  ok('AF: it says no name matched the site\'s tables', /^Nothing annotated\..*No name matched/.test(said || ''), said);
   await OM.byFile(page, base, path.join(dir, 'annotate-says-pd.sbgn'));
   await edit();
+  await page.waitForTimeout(3200);   // the same words within 3 s are not said again (msgs.js AGAIN): the AF map's were the same
   t0 = await now(); said = await annotate('g1'); t1 = await now();
   ok('PD: the file left as it was', t0 === t1);
   ok('PD: it says no name matched the site\'s tables', /^Nothing annotated\..*No name matched/.test(said || ''), said);

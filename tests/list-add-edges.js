@@ -10,7 +10,8 @@
 //   lsfull: localStorage full (another page of the same address can fill it), a map added: still listed after a
 //           reload (D1; the map was in the browser's database, the list read it only by a flag in localStorage)
 //   again:  the same file added again says so by the pointer (Already in your maps, and once the map was edited, with
-//           your changes, and its name) (A, finding 2; the edited map still comes back, as designed)
+//           your changes, and its name) (A, finding 2; the edited map still comes back, as designed); once deleted,
+//           added again: Brought back from Deleted and its name said, one map in the list
 //   zipname: a MINERVA zip whose top map is map.xml with no name inside: that map named after the zip, as its group;
 //           a submap keeps its file's name (A, finding 7)
 //   menulit: the list's right-click menu opened by the mouse, the pointer on its third item: that item alone lit, the
@@ -206,6 +207,16 @@ var names = function (page) { return page.$$eval('#m2-list .m2-map .m2-name', fu
     ok('again: edited, "Already in your maps, with your changes: <name>." said', s2.some(function (x) { return /^Already in your maps, with your changes: again-map/.test(x); }), JSON.stringify(s2));
     var kept = await page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { var g = q.result.transaction('mine').objectStore('mine').getAll(); g.onsuccess = function () { res(g.result.filter(function (r) { return r.file === 'again-map.xml'; }).map(function (r) { return /<!-- moved -->/.test(r.text); })); }; }; }); });
     ok('again: the edits kept, as designed', kept.join() === 'true', kept.join());
+    // deleted (Delete map: into Deleted), then the same file added again: brought back, said so, no second map
+    await page.click('#m2-list .m2-map:has(.m2-name:text-is("again-map"))', { button: 'right' }); await page.waitForTimeout(500);
+    await page.click('.m2-cx button:text-is("Delete map")'); await settle(page, 3000);
+    await watch();
+    await pick(page, [{ name: 'again-map.xml', buffer: buf }], 1500);
+    await page.waitForSelector('.m2-mnote:not([hidden])', { timeout: 8000 }).catch(function () {});
+    await settle(page, 3000);
+    var s3 = await notes(), n3 = (await names(page)).filter(function (x) { return /^again-map/.test(x); });
+    ok('again: out of Deleted, "Brought back from Deleted: <name>." said', s3.some(function (x) { return /^Brought back from Deleted: again-map/.test(x); }), JSON.stringify(s3));
+    ok('again: out of Deleted, one map in the list', n3.length === 1, n3.join());
     ok('again: no script errors', !page.errs.length, page.errs.join(' | '));
     await ctx.close();
   }

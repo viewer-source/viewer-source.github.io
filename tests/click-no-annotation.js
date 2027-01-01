@@ -96,15 +96,15 @@ function locate(page, label, role) {
   ok('2 PG found in the picture', !!bx);
   if (bx) {
     p = await click(bx, 0.5, 0.5);
-    ok('a click on 2 PG opens its panel: "Simple molecule: 2 PG"', p.head === 'Simple molecule: 2 PG', JSON.stringify(p));
+    ok('a click on 2 PG opens its panel: "Simple chemical: 2 PG" (SBGN\'s term on an SBGN-ML map)', p.head === 'Simple chemical: 2 PG', JSON.stringify(p));
     ok('its panel says "No identifiers", no Annotations', p.none && !p.ann, JSON.stringify(p));
-    ok('its name under the heading, as an annotated one\'s full name', /^Simple molecule: 2 PG 2 PG /.test(p.text), JSON.stringify(p));
+    ok('its name under the heading, as an annotated one\'s full name', /^Simple chemical: 2 PG 2 PG /.test(p.text), JSON.stringify(p));
     await shut();
   }
   bx = await locate(page, 'hexokinase');
   if (bx) {
     p = await click(bx, 0.5, 0.5);
-    ok('a click on hexokinase opens "Protein: hexokinase" with "No identifiers"', p.head === 'Protein: hexokinase' && p.none, JSON.stringify(p));
+    ok('a click on hexokinase opens "Macromolecule: hexokinase" with "No identifiers"', p.head === 'Macromolecule: hexokinase' && p.none, JSON.stringify(p));
     await shut();
   } else ok('hexokinase found in the picture', false);
   // an annotated one on another SBGN-ML map: Glycolysis went back to before its identifiers on the owner's word (30 December)
@@ -112,7 +112,7 @@ function locate(page, label, role) {
   bx = await locate(page, 'cAMP');
   if (bx) {
     p = await click(bx, 0.5, 0.5);
-    ok('an annotated one unchanged: "Simple molecule: cAMP" with its Annotations, no "No identifiers"', p.head === 'Simple molecule: cAMP' && p.ann && !p.none, JSON.stringify(p));
+    ok('an annotated one unchanged: "Simple chemical: cAMP" with its Annotations, no "No identifiers"', p.head === 'Simple chemical: cAMP' && p.ann && !p.none, JSON.stringify(p));
     await shut();
   } else ok('cAMP found in the picture', false);
 

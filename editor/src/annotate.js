@@ -76,18 +76,14 @@ function planProcs(fmt, ids, procs, list, I) {
 // fmt: the map's format object; ids: the nodes' ids (null: the whole map); warn: the editor's word by the pointer
 function annotate(fmt, ids, warn) {
   if (!fmt || !fmt.ids || !fmt.ids.items) return Promise.resolve(false);
-  // a run that writes nothing says why by the pointer: an Activity Flow map's activities (no entity to read), nothing here, no
-  // name matched, everything already held
-  var say = function (t) { if (warn) warn(t); return false; }, af = !!(fmt.ids.af && fmt.ids.af());
-  var AF = 'Nothing annotated. (Annotate reads entities and compartments; an Activity Flow map\'s activities are left as they are.)';
-  if (af && !(fmt.ids.items(ids || null) || []).length) return Promise.resolve(say(AF));
+  // a run that writes nothing says why by the pointer: nothing here, no name matched, everything already held
+  var say = function (t) { if (warn) warn(t); return false; };
   return tables().then(function (I) {
     var items = fmt.ids.items(ids || null) || [], procs = fmt.ids.procs ? fmt.ids.procs() : [], list = plan(items, procs, I);
     var all = list.concat(planProcs(fmt, ids, procs, list, I));
     if (all.length) return fmt.ids.writeAll(all);
     if (!items.length && !procs.length) return say('Nothing annotated. (No entity or compartment here.)');
-    return say(af ? AF
-      : items.some(function (it) { return it.kind !== 'complex' && !(it.keys || []).length; }) ? 'Nothing annotated. Find in an element\'s Properties searches further. (No name matched the site\'s tables.)'
+    return say(items.some(function (it) { return it.kind !== 'complex' && !(it.keys || []).length; }) ? 'Nothing annotated. Find in an element\'s Properties searches further. (No name matched the site\'s tables.)'
         : 'Nothing annotated. (Every element already holds identifiers.)');
   }, function () { return say('Nothing annotated. Check the connection and try again (the name tables did not load).'); });
 }

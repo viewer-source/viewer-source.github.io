@@ -26,7 +26,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       rx: { of: sbRxOf, set: function (pid, on) { return sbReversible(pid, on, true); }, withNode: true, all: sbRxAll, setAll: function (pids, on) { return sbReversibleAll(pids, on, true); } },
       refs: { of: sbRefsOf, set: sbRefsSet },   // a process's references (Properties, References)
       rxIds: { of: sbRxIdsOf, set: sbRxIdsSet },   // a process's identifiers (Properties, Identifiers of a process: its Rhea reaction)
-      ids: { of: sbIdsOf, set: sbIdsSet, items: sbAnnItems, procs: sbAnnProcs, writeAll: sbAnnWrite, twins: true, af: function () { var b = shared.sb && shared.sb.base; return !!b && /<([\w.-]+:)?map\s[^>]*language\s*=\s*["']activity flow/.test(b.slice(0, 3000)); } },   // af: an Activity Flow map, whose activities Annotate leaves (annotate.js says so)   // twins: Find offers the other glyphs of the same name (a CellDesigner species is one for all its boxes)   // an entity's or a compartment's identifiers (Properties, Identifiers)
+      ids: { of: sbIdsOf, set: sbIdsSet, items: sbAnnItems, procs: sbAnnProcs, writeAll: sbAnnWrite, twins: true },   // twins: Find offers the other glyphs of the same name (a CellDesigner species is one for all its boxes)   // an entity's or a compartment's identifiers (Properties, Identifiers)
       line: { colour: sbLineColour, set: sbLineSet, width: function (k) { return sbJs.widthOf(sbEdgeEl(k)); }, setWidth: sbLineWidth, ports: true,   // a line's colour, width and its ports' rows (edgeShow, edgeSet)
         count: sbCount, setCount: function (k, v) { return sbLineTo(k, sbJs.recount(shared.text, edges2[k].id, v)); },   // a consumption's or production's cardinality
         many: sbLinesSet },   // several lines' colour, width or cardinality (linesSet)
@@ -341,6 +341,14 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // kind by its class (create.js ID_DBS); sbgn_edit.idsOf reads them from the file, or from the GraphML's Identity once
     // changed here
     var sbIdsMemo, SB_ID_KIND;
+    // an Activity Flow activity read as the entity it is the activity of: its unit's kind (none: a protein's, as Change
+    // identity names it); a complex's or an unspecified entity's activity, a perturbation, none
+    var SB_ACT_KIND;
+    function sbIdKind(id, c) {
+      if (c !== 'biological activity') return SB_ID_KIND[c || ''];
+      var u = sbJs.activities ? sbJs.activities(shared.text)[id] : null;
+      return SB_ACT_KIND[u == null ? '' : u];
+    }
     var sbNm, sbXY, sbIconsMemo;
     // an SBGN-ML compartment's name dragged by itself (its drawn text pressed, the compartment selected first; also in
     // Layout only: the drawing alone), as a CellDesigner compartment's (cdcreate.js cdNameDown): it follows the pointer
@@ -405,12 +413,13 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     }
     function __run7() {   // run at start, in order (__start)
     sbIdsMemo = [null, null, null, null];
+    SB_ACT_KIND = { '': 'protein', 'macromolecule': 'protein', 'nucleic acid feature': 'gene', 'simple chemical': 'molecule' };
     SB_ID_KIND = { 'macromolecule': 'protein', 'macromolecule multimer': 'protein', 'nucleic acid feature': 'gene', 'nucleic acid feature multimer': 'gene', 'simple chemical': 'molecule', 'simple chemical multimer': 'molecule', 'phenotype': 'phenotype', 'compartment': 'compartment' };
     }
     function sbIdsOf() {
       var base = shared.sb && shared.sb.base;
       if (!sbJs || !sbJs.idsOf || !base || !/<([\w.-]+:)?sbgn[\s>]/.test(base.slice(0, 3000)) || shared.selP.length || shared.svSel || shared.selE.length || shared.selN.length !== 1 || !nodes2[shared.selN[0]]) return null;
-      var id = nodes2[shared.selN[0]].id, kind = SB_ID_KIND[sbClasses()[id] || ''];
+      var id = nodes2[shared.selN[0]].id, kind = sbIdKind(id, sbClasses()[id]);
       if (!kind) return null;
       if (sbIdsMemo[0] !== id || sbIdsMemo[1] !== shared.text || sbIdsMemo[2] !== base) { var L; try { L = sbJs.idsOf(shared.text, base, id); } catch (e) { L = null; } sbIdsMemo = [id, shared.text, base, L]; }
       if (!sbIdsMemo[3]) return null;
@@ -421,7 +430,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function sbAnnItems(ids) {
       var base = shared.sb && shared.sb.base;
       if (!sbJs || !sbJs.idsOf || !base || !/<([\w.-]+:)?sbgn[\s>]/.test(base.slice(0, 3000))) return [];
-      var cls = sbClasses(), kindOf = function (i) { var c = cls[nodes2[i].id] || ''; return /^complex( multimer)?$/.test(c) ? 'complex' : SB_ID_KIND[c]; };
+      var cls = sbClasses(), kindOf = function (i) { var c = cls[nodes2[i].id] || ''; return /^complex( multimer)?$/.test(c) ? 'complex' : sbIdKind(nodes2[i].id, c); };
       var inside = function (i, c) { for (var u = nodes2[i].up; u != null; u = nodes2[u].up) if (u === c) return true; return false; };
       var all = nodes2.map(function (n, i) { return i; }).filter(kindOf);
       var want = ids ? all.filter(function (i) { return ids.indexOf(nodes2[i].id) >= 0 || all.some(function (c) { return ids.indexOf(nodes2[c].id) >= 0 && kindOf(c) === 'complex' && inside(i, c); }); }) : all;

@@ -498,10 +498,9 @@
       if (self.GROUPS) self.out.push('</g>');
     });
   };
-  // CellDesigner's own kind, one SBGN draws as another (a receptor, an ion, an RNA), on the editor's group of the
-  // species as its code (data-k), read by the list's click data (own.js clickOf) for the heading
-  var OWN_KIND = ['RECEPTOR', 'ION_CHANNEL', 'TRUNCATED', 'ION', 'DRUG', 'RNA', 'ANTISENSE_RNA'];
-  D.kindMark = function (i) { var A = this.alias.get(i); return A && OWN_KIND.indexOf(A[0]) >= 0 ? ' data-k="' + A[0] + '"' : ''; };
+  // CellDesigner's own kind of the species as drawn (a protein, a receptor, an ion, an RNA), on the editor's group of
+  // the species as its code (data-k), read by the list's click data (own.js clickOf) for the heading
+  D.kindMark = function (i) { var A = this.alias.get(i); return A && /^[A-Z_]+$/.test(A[0] || '') ? ' data-k="' + A[0] + '"' : ''; };
   D.node = function (i) {
     var A = this.alias.get(i), cls = A[0], x = A[1][0], y = A[1][1], w = A[1][2], h = A[1][3], a = A[2], name = A[3], si = A[4], self = this;
     this.role_ = ROLE[A[5]] ? A[5] : cls;   // a fill's role by the file's class (a drug drawn as unknown stays a metabolite)

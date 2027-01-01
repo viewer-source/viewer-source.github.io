@@ -5816,11 +5816,8 @@
       // a process's references (Properties, References)
       rxIds: { of: sbRxIdsOf, set: sbRxIdsSet },
       // a process's identifiers (Properties, Identifiers of a process: its Rhea reaction)
-      ids: { of: sbIdsOf, set: sbIdsSet, items: sbAnnItems, procs: sbAnnProcs, writeAll: sbAnnWrite, twins: true, af: function() {
-        var b = shared.sb && shared.sb.base;
-        return !!b && /<([\w.-]+:)?map\s[^>]*language\s*=\s*["']activity flow/.test(b.slice(0, 3e3));
-      } },
-      // af: an Activity Flow map, whose activities Annotate leaves (annotate.js says so)   // twins: Find offers the other glyphs of the same name (a CellDesigner species is one for all its boxes)   // an entity's or a compartment's identifiers (Properties, Identifiers)
+      ids: { of: sbIdsOf, set: sbIdsSet, items: sbAnnItems, procs: sbAnnProcs, writeAll: sbAnnWrite, twins: true },
+      // twins: Find offers the other glyphs of the same name (a CellDesigner species is one for all its boxes)   // an entity's or a compartment's identifiers (Properties, Identifiers)
       line: {
         colour: sbLineColour,
         set: sbLineSet,
@@ -6328,6 +6325,12 @@
   }
   var sbIdsMemo;
   var SB_ID_KIND;
+  var SB_ACT_KIND;
+  function sbIdKind(id, c) {
+    if (c !== "biological activity") return SB_ID_KIND[c || ""];
+    var u = sbJs.activities ? sbJs.activities(shared.text)[id] : null;
+    return SB_ACT_KIND[u == null ? "" : u];
+  }
   var sbNm;
   var sbXY;
   var sbIconsMemo;
@@ -6424,12 +6427,13 @@
   }
   function __run72() {
     sbIdsMemo = [null, null, null, null];
+    SB_ACT_KIND = { "": "protein", "macromolecule": "protein", "nucleic acid feature": "gene", "simple chemical": "molecule" };
     SB_ID_KIND = { "macromolecule": "protein", "macromolecule multimer": "protein", "nucleic acid feature": "gene", "nucleic acid feature multimer": "gene", "simple chemical": "molecule", "simple chemical multimer": "molecule", "phenotype": "phenotype", "compartment": "compartment" };
   }
   function sbIdsOf() {
     var base2 = shared.sb && shared.sb.base;
     if (!sbJs || !sbJs.idsOf || !base2 || !/<([\w.-]+:)?sbgn[\s>]/.test(base2.slice(0, 3e3)) || shared.selP.length || shared.svSel || shared.selE.length || shared.selN.length !== 1 || !nodes2[shared.selN[0]]) return null;
-    var id = nodes2[shared.selN[0]].id, kind = SB_ID_KIND[sbClasses()[id] || ""];
+    var id = nodes2[shared.selN[0]].id, kind = sbIdKind(id, sbClasses()[id]);
     if (!kind) return null;
     if (sbIdsMemo[0] !== id || sbIdsMemo[1] !== shared.text || sbIdsMemo[2] !== base2) {
       var L;
@@ -6448,7 +6452,7 @@
     if (!sbJs || !sbJs.idsOf || !base2 || !/<([\w.-]+:)?sbgn[\s>]/.test(base2.slice(0, 3e3))) return [];
     var cls = sbClasses(), kindOf3 = function(i) {
       var c = cls[nodes2[i].id] || "";
-      return /^complex( multimer)?$/.test(c) ? "complex" : SB_ID_KIND[c];
+      return /^complex( multimer)?$/.test(c) ? "complex" : sbIdKind(nodes2[i].id, c);
     };
     var inside3 = function(i, c) {
       for (var u = nodes2[i].up; u != null; u = nodes2[u].up) if (u === c) return true;
@@ -8487,15 +8491,13 @@
     var say2 = function(t) {
       if (warn2) warn2(t);
       return false;
-    }, af = !!(fmt2.ids.af && fmt2.ids.af());
-    var AF = "Nothing annotated. (Annotate reads entities and compartments; an Activity Flow map's activities are left as they are.)";
-    if (af && !(fmt2.ids.items(ids || null) || []).length) return Promise.resolve(say2(AF));
+    };
     return tables().then(function(I) {
       var items2 = fmt2.ids.items(ids || null) || [], procs = fmt2.ids.procs ? fmt2.ids.procs() : [], list3 = plan(items2, procs, I);
       var all = list3.concat(planProcs(fmt2, ids, procs, list3, I));
       if (all.length) return fmt2.ids.writeAll(all);
       if (!items2.length && !procs.length) return say2("Nothing annotated. (No entity or compartment here.)");
-      return say2(af ? AF : items2.some(function(it) {
+      return say2(items2.some(function(it) {
         return it.kind !== "complex" && !(it.keys || []).length;
       }) ? "Nothing annotated. Find in an element's Properties searches further. (No name matched the site's tables.)" : "Nothing annotated. (Every element already holds identifiers.)");
     }, function() {
@@ -18148,11 +18150,13 @@
           if (b.shown) addPaint();
         });
         var again = !proj && mineMatch(f.name, t);
-        if (again && again.hidden) again = null;
+        var back2 = !!(again && again.hidden);
+        if (back2) again = null;
         return drawn.then(function(d) {
           return mineAdd(f.name, t, d, proj ? newId() : null, group || void 0, topNamed(f, t));
         }).then(function(r) {
-          if (again) noteSay(again.text !== t && again.src === textHash(t) ? "Already in your maps, with your changes: " + r.title + "." : "Already in your maps: " + r.title + ".");
+          if (back2) noteSay("Brought back from Deleted: " + r.title + ".");
+          else if (again) noteSay(again.text !== t && again.src === textHash(t) ? "Already in your maps, with your changes: " + r.title + "." : "Already in your maps: " + r.title + ".");
           else mapsLeftSay(r.title, t);
           if (proj) proj.ids[f.zipPath] = r.id;
           if (proj && f.zipPath === proj.maps[0].path) top = r.id;
@@ -26269,7 +26273,7 @@
           var nm = u ? ACT_NAME[u] : "activity";
           return { name: nm[0].toUpperCase() + nm.slice(1), own: u === au, go: setU(u) };
         }), done);
-      })]].concat(texts);
+      })], annotateItem(PF_SB, [aid], warn)].filter(Boolean).concat(texts);
     }
     var gc = k >= 0 && nodes2[k].shape.kind === "Operator" ? sbJs.classOf(srcEd(), nodes2[k].id) : "";
     if (/^(and|or|not)$/.test(gc) && selMany(k)) return null;
