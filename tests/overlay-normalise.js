@@ -60,7 +60,7 @@ var SEP = 'Normalise separately', SHARED = 'Normalise on a shared scale', NONE =
   };
   var G = '#m2-info .m2-ov-group[data-group="time-course.csv"]', L = '#m2-info .m2-ov-list > .m2-ov-set[data-file="fold-change.csv"]', P = '#m2-info .m2-ov-list > .m2-ov-set[data-file="prepared.csv"]';
   var lineOf = async function (sel) { await page.mouse.move(2, 2); await settle(page, 150); return page.evaluate(function (s) { var x = document.querySelector(s + ' > .m2-ov-normrow .m2-ov-norm'); return x ? { text: x.textContent.trim(), title: x.title } : null; }, sel); };
-  var menuNow = function () { return page.evaluate(function () { var m = document.querySelectorAll('.m2-cx'); m = m[m.length - 1]; return m ? Array.prototype.map.call(m.querySelectorAll('button'), function (b) { var n = b.querySelector('.m2-cx-note'); return { t: Array.prototype.filter.call(b.childNodes, function (c) { return c.nodeType === 3; }).map(function (c) { return c.textContent; }).join('').trim(), note: n ? n.textContent : '', noteGrey: n ? Number(getComputedStyle(n).opacity) < 1 : false, on: b.getAttribute('aria-checked'), title: b.title, dim: b.classList.contains('m2-cx-dim'), w: Math.round(m.getBoundingClientRect().width) }; }) : null; }); };
+  var menuNow = function () { return page.evaluate(function () { var m = document.querySelectorAll('.m2-cx'); m = m[m.length - 1]; return m ? Array.prototype.map.call(m.querySelectorAll('button'), function (b) { var n = b.querySelector('.m2-cx-aside'); return { t: Array.prototype.filter.call(b.childNodes, function (c) { return c.nodeType === 3; }).map(function (c) { return c.textContent; }).join('').trim(), note: n ? n.textContent : '', noteGrey: n ? Number(getComputedStyle(n).opacity) < 1 : false, noteIn: n ? (function () { var r = n.getBoundingClientRect(), q = b.getBoundingClientRect(); return r.top >= q.top - 1 && r.bottom <= q.bottom + 1 && r.left >= q.left && r.right <= q.right; })() : false, on: b.getAttribute('aria-checked'), title: b.title, dim: b.classList.contains('m2-cx-dim'), w: Math.round(m.getBoundingClientRect().width) }; }) : null; }); };
   var pick = async function (t) { await page.evaluate(function (t) { var m = document.querySelectorAll('.m2-cx'); m = m[m.length - 1]; Array.prototype.filter.call(m.querySelectorAll('button'), function (b) { return Array.prototype.filter.call(b.childNodes, function (c) { return c.nodeType === 3; }).map(function (c) { return c.textContent; }).join('').trim() === t; })[0].click(); }, t); await settle(page, 900); };
   var openLine = async function (sel) { await page.click(sel + ' > .m2-ov-normrow .m2-ov-norm'); await settle(page, 300); return menuNow(); };
   var esc = async function () { await page.keyboard.press('Escape'); await settle(page, 200); };
@@ -120,7 +120,7 @@ var SEP = 'Normalise separately', SHARED = 'Normalise on a shared scale', NONE =
   console.log('-- the group\'s menu: three choices; the lone dataset\'s: two');
   var gm = await openLine(G);
   ok('the group\'s menu: ' + [SEP, SHARED, NONE].join(' / '), gm && JSON.stringify(gm.map(function (x) { return x.t; })) === JSON.stringify([SEP, SHARED, NONE]), JSON.stringify(gm));
-  ok('"(default)" after the default only, in the menu\'s lighter grey', gm && gm[0].note === '(default)' && gm[0].noteGrey && !gm[1].note && !gm[2].note, JSON.stringify(gm));
+  ok('"(default)" after the default only, in the menu\'s lighter grey', gm && gm[0].note === '(default)' && gm[0].noteGrey && gm[0].noteIn && !gm[1].note && !gm[2].note, JSON.stringify(gm));
   ok('the one in force marked', gm && gm[0].on === 'true' && gm[1].on === 'false' && gm[2].on === 'false', JSON.stringify(gm));
   ok('the tooltips name the group\'s datasets', gm && gm[0].title === SEP_G && gm[1].title === SHARED_G && gm[2].title === NONE + ': the values of the 3 datasets of time-course.csv (A 2 h, B 8 h, C 24 h) are drawn as they are.', JSON.stringify(gm && gm.map(function (x) { return x.title; })));
   ok('the group\'s values lie within ±1: Already normalised offered', gm && !gm[2].dim, JSON.stringify(gm));
@@ -185,6 +185,7 @@ var SEP = 'Normalise separately', SHARED = 'Normalise on a shared scale', NONE =
   await settle(page, 600);
   ok('the long press chose nothing', (await lineOf(P)).text === NONE);
   await esc();
+  ok('the sentence goes with its menu', !(await page.$('.m2-cx-tip')));
 
   console.log('-- a file beyond ±1.01 joining a group set to Already normalised');
   gm = await openLine(G); await pick(NONE);

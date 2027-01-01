@@ -1274,7 +1274,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-cx button, .m2-cx a { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; box-sizing: border-box; padding: 4px 12px; border: 0; background: none; font: inherit; color: var(--m2-text); text-align: left; text-decoration: none; cursor: pointer; }
   .m2-cx:not(.m2-cx-still) button:hover, .m2-cx:not(.m2-cx-still) a:hover, .m2-cx button:focus-visible, .m2-cx a:focus-visible, .m2-cx .m2-cx-open > button { background: var(--m2-accent); color: var(--m2-on-accent); outline: none; }
   .m2-cx svg { width: 13px; height: 13px; flex: none; }
-  .m2-cx .m2-cx-note { opacity: .6; }   /* lighter than the name, on the menu's ground and on the lit item alike */
+  .m2-cx .m2-cx-aside { opacity: .6; }   /* lighter than the name, on the menu's ground and on the lit item alike */
   .m2-cx-tip { position: fixed; z-index: 51; max-width: 260px; padding: 4px 8px; background: var(--m2-pop); border: var(--m2-hair) solid var(--m2-line); border-radius: var(--m2-radius-button); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); font-size: var(--m2-type); color: var(--m2-text); }
   .m2-cx button.m2-cx-radio { justify-content: flex-start; gap: 6px; padding-left: 8px; } .m2-cx button.m2-cx-radio::before { content: "\2713"; flex: none; width: 1em; text-align: center; visibility: hidden; } .m2-cx button.m2-cx-radio[aria-checked="true"]::before { visibility: visible; }   /* a choice's mark, as the system menus' check */
   .m2-cx button:disabled, .m2-cx:not(.m2-cx-still) button:disabled:hover { color: var(--m2-muted, #5f6368); cursor: default; background: none; }
@@ -3201,7 +3201,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var box = el('div', 'm2-cx'), boxes = [box];   // boxes: the menu and the submenus open, the deepest last
     box.setAttribute('role', 'menu');
     var close = function () {
-      boxes.forEach(function (b) { b.remove(); }); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', key, true);
+      boxes.forEach(function (b) { b.remove(); }); document.querySelectorAll('.m2-cx-tip').forEach(function (x) { x.remove(); }); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', key, true);
       window.removeEventListener('blur', close); window.removeEventListener('resize', close); document.getElementById('m2-list').removeEventListener('wheel', close);
     };
     var out = function (ev) { if (!boxes.some(function (b) { return b.contains(ev.target); })) close(); };
@@ -3226,7 +3226,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         if (it[4] && it[4][0] && it[4][0].full) b.dataset.dl = it[4].map(function (d) { return d.full; }).join('\n');   // the Download item: its formats' whole names, one a line, read without opening it
         if (it[5]) b.title = it[5];
         if ('on' in it) { b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(!!it.on)); b.classList.add('m2-cx-radio'); }   // one of a few choices, the one in force marked (Overlays' Normalise)
-        if (it.note) b.appendChild(el('span', 'm2-cx-note', it.note));   // a word after the name in the menu's lighter grey: "(default)"
+        if (it.note) b.appendChild(el('span', 'm2-cx-aside', it.note));   // a word after the name in the menu's lighter grey: "(default)"
         if (it.tip) {   // on touch, where there is no hover: a tap on a greyed item, or a long press on any, shows its sentence
           var pressed = 0, said = false;
           b.addEventListener('pointerdown', function (ev) { if (ev.pointerType !== 'touch') return; said = false; clearTimeout(pressed); pressed = setTimeout(function () { said = true; menuTip(b, it.tip); }, 500); });
