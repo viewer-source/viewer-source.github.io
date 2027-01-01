@@ -56,7 +56,8 @@
   /* Over the map (the zoom row): a text button on the map's own ground; each map style may restyle it
    (html .m2-ctrl button), so its weight stays one class. */
 .m2-ui-map { min-width: 28px; padding: 2px 8px; font-size: var(--m2-type); color: var(--m2-button); background: var(--m2-control-bg); border: 1px solid var(--m2-button); border-radius: var(--m2-radius); cursor: pointer; }
-.m2-ui-map:hover { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }
+.m2-ui-map:hover:not(:disabled) { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }
+.m2-ui-map:disabled { opacity: .4; cursor: default; }
 
 /* A window's action (a download, Connect, Save): the whole width, its name at the left, 14 px; the accent fill under
    the pointer, in the Edit window its light grey square with the text and edge unchanged. */

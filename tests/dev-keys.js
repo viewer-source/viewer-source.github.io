@@ -45,6 +45,21 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
   var inField = await page.evaluate(function () { return !!(document.activeElement && document.activeElement.closest('#m2-dev')); });
   await page.keyboard.press('?'); await settle(page, 300);
   ok('? in the window\u2019s drop-down stays the drop-down\u2019s', !inField || !(await tipsOn()));
+  // a press in the window's body (no field): the map's keys stay out (E, the arrows, Delete, + and -) until a press outside
+  var editing = function () { return page.evaluate(function () { return !!document.querySelector('.m2-editing'); }); };
+  var zoomNow = function () { return page.evaluate(function () { var v = document.getElementById('m2-view'); return v ? getComputedStyle(v.querySelector('svg, img, canvas') || v).transform + '|' + (v.scrollLeft + ',' + v.scrollTop) : ''; }); };
+  await page.keyboard.press('Escape'); await settle(page, 300); if (!(await isOpen())) await openDev(); var inBody = async function () { var r = await page.$eval('#m2-dev .m2-dev-body', function (e) { var b = e.getBoundingClientRect(); return [b.left + 20, b.bottom - 20]; }); await page.mouse.click(r[0], r[1]); await settle(page, 300); };
+  await inBody(); var hash0 = await page.evaluate(function () { return location.hash; }), z0 = await zoomNow();
+  await page.keyboard.press('e'); await settle(page, 2500);
+  ok('E after a press in the window\u2019s body: no edit mode', !(await editing()));
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown'); await settle(page, 1500);
+  ok('the arrows after a press in the window: the same map', (await page.evaluate(function () { return location.hash; })) === hash0);
+  await page.keyboard.press('='); await page.keyboard.press('-'); await page.keyboard.press('='); await settle(page, 800);
+  ok('+ and - after a press in the window: the map\u2019s size kept', (await zoomNow()) === z0);
+  ok('the window still open', await isOpen());
+  var left = await page.$eval('#m2-dev', function (e) { return e.getBoundingClientRect().left; }), mapR = await page.$eval('#m2-view', function (e) { return e.getBoundingClientRect(); });
+  await page.mouse.click((mapR.left + left) / 2, 500); await settle(page, 300); await page.keyboard.press('ArrowDown'); await settle(page, 2500);   // the map left of the window
+  ok('a press on the map, then an arrow: the next map, the window open beside', (await page.evaluate(function () { return location.hash; })) !== hash0 && await isOpen());
   ok('no script error', !errs.length, errs.join(' | '));
   console.log(bad ? bad + ' wrong' : 'all ok');
   await b.close(); process.exit(bad ? 1 : 0);

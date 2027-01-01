@@ -416,6 +416,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2.m2-edit-on.m2-edit-wait .m2-ri[data-win="edit"] { display: flex; }
   /* the pencil pressed while that code loads: a small spinner at its corner from the press until editing starts (editHeld), so the press is seen at once */
   #m2-rail .m2-ri.m2-ri-wait { position: relative; cursor: progress; }
+  /* and the Edit window, opened by that press, unseen until editing is on, so it is shown whole, never filling in (web/loading.md) */
+  .m2.m2-ed-coming #m2-editwin { visibility: hidden; }
   #m2-rail .m2-ri.m2-ri-wait::after { content: ''; position: absolute; right: 4px; bottom: 4px; width: 7px; height: 7px; border: 1.5px solid #dadce0; border-top-color: var(--m2-sign); border-radius: 50%; animation: m2-spin .8s linear infinite; }
   @media (min-width: 941px), (min-width: 721px) and (pointer: fine) {
     .m2.m2-icons-on { box-sizing: border-box; padding-left: 52px; }
@@ -2019,6 +2021,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     drawArea();
     if (ed) ed.paint();
     document.getElementById('m2-zoom').textContent = Math.round(z / (STANDARD * SIZE) * 100) + '%';
+    modeLabel();
   }
   function zoomAt(nz, cx, cy) {
     nz = Math.max(MIN, Math.min(MAX, nz));
@@ -3292,18 +3295,23 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   }
   document.getElementById('m2-set-size').addEventListener('input', function () { if (sizeWas === null) sizeWas = SIZE; setSize(SIZES[+this.value]); sizeFill(this); });
   document.getElementById('m2-set-size').addEventListener('change', function () { if (sizeWas !== null) setDid(setSize, sizeWas, SIZE); sizeWas = null; });
-  function showMode() {
-    var b = document.getElementById('m2-mode');
-    b.textContent = mode === 'fit' ? 'Fit' : 'Read';
-    b.title = mode === 'fit'
-      ? 'Fit: the whole map in view (0). Click again for reading size, the same for every map'
-      : 'Reading size (0), the same for every map. Click for the whole map';
-    showSettings();
+  // the zoom row's button names where a click takes the map, in words read as a size: Fit (the whole map in view) or
+  // 100% (the reading size, what the % beside it shows there); moved, the view a click returns to, else the other one.
+  // A map whose whole fits at reading size has one view: Fit, greyed while the map is in it
+  function oneView() { return !!current && fitZoom(freeLeft(), freeRight()) >= STANDARD * SIZE * FIT_MAX / bz * 0.995; }
+  function modeLabel() {
+    var b = document.getElementById('m2-mode'), one = oneView(), to = one ? 'fit' : moved ? mode : (mode === 'fit' ? 'read' : 'fit');
+    var t = to === 'fit' ? 'Fit' : '100%', h = to === 'fit' ? 'Fit: the whole map in view (0)' : 'Reading size, the same for every map (0)';
+    if (b.textContent !== t) b.textContent = t;
+    if (b.title !== h) b.title = h;
+    if (b.disabled !== (one && !moved)) b.disabled = one && !moved;
   }
+  function showMode() { modeLabel(); showSettings(); }
   showMode();
   // after zooming or panning, a click returns to the mode's view;
   // from that view, a click switches mode
   function modeButton() {
+    if (oneView()) { if (moved) fit(); return; }   // one view: back to the whole map, or nothing to do
     if (moved) { if (mode === 'fit') fit(); else standard(); }
     else setMode(mode === 'fit' ? 'read' : 'fit');
   }
@@ -3424,7 +3432,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         ['Esc, or a click outside it', 'lets the area go'],
         ['Shift + right click', 'the browser’s own menu'],
         ['+ and − keys, or the buttons', 'zoom in and out'],
-        ['0, or Fit and Read', 'the whole map or reading size'],
+        ['0, or Fit and 100%', 'the whole map or reading size'],
       ].concat(ed ? [['E, or ' + MOD + ' + E', 'switch between viewing and editing']] : [], [   // the editing rows only where the page has the Edit tab
         ['?, or the ? at the top of Settings', 'this window (while editing, the ? key gives How to edit)'],
         [MOD + ' + Z, ' + MOD + ' + Shift + Z or ' + MOD + ' + Y', 'undo, redo the last change of a setting: Settings, the grid, the palette’s choices'],
@@ -4049,12 +4057,17 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   editShell.put();
   // a reload in edit mode: the converter scripts the editor loads, asked for at once and side by side; the editor
   // still runs them one after another when it reaches them (cdpy, sbpy, sbReader) and the browser hands it these copies
-  setTimeout(function () {   // after the viewer's script has run to its end (RENDERERS)
-    if (!editShell.rec || CLOSED) return;   // every map edited loads the first six, whatever its format
-    var f = editShell.rec.fmt || '';
+  // (enginesAhead); the same for a press on Edit held while the editor's own code loads (editHeld)
+  var enginesAsked = false;
+  function enginesAhead(f) {   // every map edited loads the first six, whatever its format
+    if (enginesAsked || CLOSED) return;
+    enginesAsked = true; f = f || '';
     var L = ['converter/sbgn_edit', 'converter/sbml_edit', 'yrender/yrender', 'converter/cdrender', 'converter/cd_edit', 'converter/cd_make']
       .concat(f === '.sbgn' || f === '.nwt' ? ['converter/sbgnml_read'] : []);
     L.forEach(function (n) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = RENDERERS + n + '.js' + BUILD; document.head.appendChild(l); });
+  }
+  setTimeout(function () {   // after the viewer's script has run to its end (RENDERERS)
+    if (editShell.rec) enginesAhead(editShell.rec.fmt);
   }, 0);
   // the icons' place: the row on top (--m2-icon-row), unless the reader chose the left column in Settings
   // (--m2-bar-choice); either way the row's tabs and behaviour (class m2-bar-tabs). Functions, not vars: railMark runs
@@ -4112,7 +4125,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (b.dataset.win === 'text') { textWin(!twBox.classList.contains('m2-open')); return; }
       if (b.dataset.win === 'plug') { plugWin(); return; }   // the plugins: the right panel on the last plugin heading shown
       if (b.dataset.win === 'leg') { legBtn = b; legend(!document.getElementById('m2-legend').classList.contains('m2-open')); return; }
-      if (b.dataset.win === 'edit' && !editor && !CLOSED) { if (!editHeld) { editHeld = true; editWaitSign(true); editorWait.push(function () { editHeld = false; b.click(); editWaitSign('until'); }); editorLoad(true); } return; }   // the editor's code not in yet: the press held until it is (the tab shown from the first frame)
+      if (b.dataset.win === 'edit' && !editor && !CLOSED) { if (!editHeld) { editHeld = true; editWaitSign(true); enginesAhead(chosen && (formatOf(chosen) || ((/\.\w+$/.exec((chosen.site || chosen).file || chosen.file || chosen.editPath || '') || [''])[0]).toLowerCase())); editorWait.push(function () { editHeld = false; b.click(); editWaitSign('until'); }); editorLoad(true); } return; }   // the editor's code not in yet: the press held until it is (the tab shown from the first frame)
       if (b.dataset.win === 'edit' && !grid.classList.contains('m2-editing') && siteToMine(function () { b.click(); })) return;   // Website and GitHub: the working version
       if (b.dataset.win === 'edit' && eRight()) { var left = eRight.open; eRight.open = !eRight.open; if (left) closeInfo(); railMark(); window.dispatchEvent(new Event('resize')); return; }   // the panel on the right opened or closed; the left panel stays. Leaving edit mode closes the right panel: the one open before Edit (Overlays, an item's record) is not brought back; Overlays pressed while editing leaves by plugWin, its panel shown
       setFromEdit = b.dataset.win === 'set' && win === 'edit' && !grid.classList.contains('m2-list-shut');   // Settings opened from the Edit window (the side chosen there, above)
@@ -8133,6 +8146,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   function editWaitSign(on) {   // the pencil's spinner while a press waits for the editor's code (editHeld); 'until': kept until editing is on (the map read for it), 15 s at most
     clearInterval(editWaitT);
     if (on === 'until') { var t0 = Date.now(); on = !grid.classList.contains('m2-editing'); if (on) editWaitT = setInterval(function () { if (grid.classList.contains('m2-editing') || Date.now() - t0 > 15000) editWaitSign(false); }, 100); }
+    grid.classList.toggle('m2-ed-coming', !!on);   // the Edit window kept out of sight meanwhile, shown whole once editing is on
     document.querySelectorAll('#m2-rail .m2-ri[data-win="edit"]').forEach(function (b) { b.classList.toggle('m2-ri-wait', on); if (on) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy'); });
   }
   function editorLoad(now) {

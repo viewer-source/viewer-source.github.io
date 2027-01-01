@@ -118,6 +118,7 @@ drop-group.js	6	-
 edge-shift.js	7	-	
 edit-entry.js	8	-	--data={data}
 edit-list-keys.js	9	-	--data={data}
+edit-open-whole.js	6	-	{base}
 edit-quiet.js	10	-	
 edit-rate-limit.js	1	-	
 edit-reload.js	1	-	{base} {data}
@@ -137,6 +138,7 @@ find-online.js	6	-	{base}
 find-pick.js	3	-	
 first-layout-look.js	manual	-	needs <files ...>
 first-visit.js	10	2	
+fit-button.js	5	-	{base}
 folder-allow.js	9	-	
 folder-click-tab.js	1	-	
 folder-groups.js	2	-	

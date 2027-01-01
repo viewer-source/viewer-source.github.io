@@ -403,7 +403,7 @@
   var STYLE = '#m2-dev { position: fixed; top: 16px; left: 40%; z-index: 100000; width: 640px; height: 600px; box-sizing: border-box; display: flex; flex-direction: column;'
     + ' background: var(--m2-view-bg, var(--m2-bg)); border: var(--m2-hair, 1px) solid var(--m2-frame, var(--m2-line)); border-radius: 10px; box-shadow: 0 8px 32px #0000002e;'
     + ' font-size: 16px; line-height: 1.4; color: var(--m2-text-soft); --m2-type: 14px; }'
-    + ' #m2-dev[hidden] { display: none; }'
+    + ' #m2-dev[hidden] { display: none; } #m2-dev:focus { outline: none; }'
     + ' #m2-dev.m2-dev-shut { height: auto !important; }'
     + ' #m2-dev .m2-dev-top { position: relative; display: flex; align-items: center; gap: 14px; cursor: move; padding: 20px 64px 12px 28px; flex: none; user-select: none; }'
     + ' #m2-dev.m2-dev-shut .m2-dev-top { padding-bottom: 16px; }'
@@ -520,6 +520,8 @@
         var up = function () { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); keepPlace({ x: parseFloat(panel.style.left), y: parseFloat(panel.style.top) }); };
         document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); e.preventDefault();
       });
+      panel.tabIndex = -1;   // a press in it takes the focus, so the keys typed next are the window's, not the map's
+      panel.addEventListener('pointerdown', function (e) { if (!e.target.closest('input, select, textarea, button, [tabindex]:not(#m2-dev)')) panel.focus({ preventScroll: true }); }, true);
       document.body.appendChild(panel);
       fold(!!place().shut);
     }
@@ -563,6 +565,13 @@
     var g = document.activeElement;
     if (!g || !g.m2Move || e.ctrlKey || e.metaKey || e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
     e.preventDefault(); e.stopImmediatePropagation(); g.m2Move(e.key === 'ArrowUp' ? -1 : 1);
+  }, true);
+  window.addEventListener('keydown', function (e) {   // a press in the window took the focus: the page's keys (E, S, the arrows, Delete, + and -) stay out until a press elsewhere; a field keeps its keys, and Esc, ?, undo and redo and the window's own keys pass
+    var a = document.activeElement;
+    if (!panel || panel.hidden || !a || !panel.contains(a) || /input|textarea|select/i.test(a.tagName) || a.isContentEditable) return;
+    if (e.key === 'Escape' || (e.ctrlKey && e.shiftKey) || (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey)) return;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && /^Key[ZY]$/.test(e.code || '')) return;
+    e.stopPropagation();   // not the window's other listeners of this phase (a theme's handle, the menus tool), which come first in their own way
   }, true);
   window.M2Dev = {
     init: function (c) { cfg = Object.assign(cfg, c || {}); return ready || (ready = load()); },
