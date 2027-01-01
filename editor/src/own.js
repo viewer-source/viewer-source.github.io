@@ -2153,6 +2153,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
           if (again && again.hidden) again = null;   // out of Deleted: the list shows it coming back
           return drawn.then(function (d) { return mineAdd(f.name, t, d, proj ? newId() : null, group || undefined, topNamed(f, t)); }).then(function (r) {   // a project's map always a map of its own
             if (again) noteSay(again.text !== t && again.src === textHash(t) ? 'Already in your maps, with your changes: ' + r.title + '.' : 'Already in your maps: ' + r.title + '.');
+            else mapsLeftSay(r.title, t);
             if (proj) proj.ids[f.zipPath] = r.id;
             if (proj && f.zipPath === proj.maps[0].path) top = r.id;
             last = r.id; gone(f); b.done++; if (b.shown) V.refreshMine();   // the map in the list, its row gone
@@ -2166,7 +2167,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
           return out.reduce(function (p, o, i) {   // a part GitHub refused said, the parts sent kept
             if (ss[i].err) { why(o.f, ss[i].err); return p; }
             var r = { id: newId(), title: o.title, file: o.f.name, text: o.t, svg: o.d.svg, width: o.d.width, height: o.d.height, at: Date.now(), hidden: false, group: group || '' };
-            return p.then(function () { return minePut(onSite(r, ss[i], o.title)); }).then(function () { last = r.id; if (proj && o.f.zipPath === proj.maps[0].path) top = r.id; gone(o.f); }, function (e) { why(o.f, e); });
+            return p.then(function () { return minePut(onSite(r, ss[i], o.title)); }).then(function () { last = r.id; if (proj && o.f.zipPath === proj.maps[0].path) top = r.id; gone(o.f); mapsLeftSay(o.title, o.t); }, function (e) { why(o.f, e); });
           }, Promise.resolve());
         }).catch(function (e) { out.forEach(function (o) { if (rowOf(o.f) && !rowOf(o.f).why) why(o.f, e); }); });
       }).then(function () { if (proj && !gh) return keepProject(proj); }).then(fin, function (e) { b.rows.forEach(function (r) { if (!r.why) r.why = e && e.message ? e.message : String(e); }); fin(); });
@@ -2677,6 +2678,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // model as maps/<id>.sbml (maps/*.xml are read as CellDesigner)
     function siteExt(t) { return isCd(t) || sbOwnKind(t) ? extOfText(t) : /yworks\.com/.test(t.slice(0, 5000)) ? '.graphml' : null; }
     function siteWhy(t) { return (t && noLayout(t)) || 'not a GraphML, CellDesigner, SBGN-ML or SBML file'; }
+    // an SBGN-ML file with several maps: the reader draws the first, so the rest are said once, when the file is added
+    function mapsLeftSay(title, t) { if (!/<([\w.-]+:)?sbgn[\s>]/.test(t.slice(0, 3000))) return; var n = (t.match(/<([\w.-]+:)?map[\s>]/g) || []).length; if (n > 1) noteSay(title + ': only the first of its ' + n + ' maps is read.'); }
     function onSite(r, s, title) { r.site = s.id; r.path = s.path; r.sha = s.sha; r.saved = s.text; r.siteTitle = title; if (s.mapId) r.mapId = s.mapId; return r; }
     // readers' maps put on the site (ext from siteExt: only what the build takes, any other file would stop it): each
     // file as maps/<id><ext> and its maps/<id>.md (title, group, order), all in one commit on main (the files' text in

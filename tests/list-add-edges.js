@@ -3,6 +3,8 @@
 //   gpml:   a GPML file (MINERVA's export menu offers it), dropped on the map or picked: a red row saying the
 //           format is not read, never nothing (A, finding 1)
 //           a plain GraphML (NetworkX, Cytoscape: no yEd layout) picked: its red row says the way on, laid out in yEd
+//   twomaps: an SBGN-ML file with two maps picked: added, its first map drawn, and "<name>: only the first of its 2
+//           maps is read." said by the pointer (the second was dropped silently)
 //   quota:  the site's storage at 2 MB (as a nearly full disk), a 5 MB CellDesigner map added: not listed as kept, its
 //           red row saying the browser has no room, in words, and nothing back after a reload (D2)
 //   lsfull: localStorage full (another page of the same address can fill it), a map added: still listed after a
@@ -122,6 +124,18 @@ var names = function (page) { return page.$$eval('#m2-list .m2-map .m2-name', fu
     ok('gpml: a plain GraphML picked, its red row says to lay it out in yEd', r3.length === 1 && /^networkx/.test(r3[0]) && /no layout: lay it out in yEd and save it again/.test(r3[0]), JSON.stringify(r3));
     await pic(page, 'gpml');
     ok('gpml: no script errors, no message box', !page.errs.length && !page.said.length, page.errs.join(' | ') + JSON.stringify(page.said));
+    await ctx.close();
+  }
+  if (want('twomaps')) {
+    var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await open(ctx);
+    var g = function (id, x) { return '<glyph class="macromolecule" id="' + id + '"><label text="' + id + '"/><bbox x="' + x + '" y="20" w="60" h="30"/></glyph>'; };
+    var two = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map id="m1" language="process description">' + g('AKT1', 20) + '</map><map id="m2" language="process description">' + g('MTOR', 20) + '</map></sbgn>\n';
+    await page.evaluate(function () { window.__notes = []; new MutationObserver(function () { var n = document.querySelector('.m2-mnote'); if (n && !n.hidden && window.__notes[window.__notes.length - 1] !== n.textContent) window.__notes.push(n.textContent); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true }); });
+    await pick(page, [{ name: 'two-maps.sbgn', buffer: Buffer.from(two) }], 3000);
+    var s = await page.evaluate(function () { return window.__notes.slice(); });
+    ok('twomaps: added', (await names(page)).some(function (x) { return /^two-maps/.test(x); }), (await names(page)).join());
+    ok('twomaps: "two-maps: only the first of its 2 maps is read." said', s.some(function (x) { return /^two-maps: only the first of its 2 maps is read\.$/.test(x); }), JSON.stringify(s));
+    ok('twomaps: no script errors, no message box', !page.errs.length && !page.said.length, page.errs.join(' | ') + JSON.stringify(page.said));
     await ctx.close();
   }
   if (want('quota') && !dataDir) ok('quota: the data clone given (--data= or VIEWER_DATA)', false);

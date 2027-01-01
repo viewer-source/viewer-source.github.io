@@ -18141,6 +18141,7 @@
           return mineAdd(f.name, t, d, proj ? newId() : null, group || void 0, topNamed(f, t));
         }).then(function(r) {
           if (again) noteSay(again.text !== t && again.src === textHash(t) ? "Already in your maps, with your changes: " + r.title + "." : "Already in your maps: " + r.title + ".");
+          else mapsLeftSay(r.title, t);
           if (proj) proj.ids[f.zipPath] = r.id;
           if (proj && f.zipPath === proj.maps[0].path) top = r.id;
           last = r.id;
@@ -18175,6 +18176,7 @@
             last = r.id;
             if (proj && o.f.zipPath === proj.maps[0].path) top = r.id;
             gone(o.f);
+            mapsLeftSay(o.title, o.t);
           }, function(e) {
             why(o.f, e);
           });
@@ -19159,6 +19161,11 @@
   }
   function siteWhy(t) {
     return t && noLayout(t) || "not a GraphML, CellDesigner, SBGN-ML or SBML file";
+  }
+  function mapsLeftSay(title, t) {
+    if (!/<([\w.-]+:)?sbgn[\s>]/.test(t.slice(0, 3e3))) return;
+    var n = (t.match(/<([\w.-]+:)?map[\s>]/g) || []).length;
+    if (n > 1) noteSay(title + ": only the first of its " + n + " maps is read.");
   }
   function onSite(r, s, title) {
     r.site = s.id;
