@@ -3424,7 +3424,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         ['Open the menu', 'Two-finger click', 'Right click', '-'],
       ].concat(ed ? [['Open your own file', 'Two-finger click in the list, Add map from file; or drop the file on the list', 'Right click in the list, Add map from file; or drop the file on the list', '-']] : [], [   // where the page has the Edit tab, as the list's menu offers it
         ['Scroll the page', 'Space + two fingers', 'Space + wheel', 'One finger outside the map']])) +
-      '<h4>More</h4>' + table(null, [
+      '<h4>More</h4>' + table(null, (GRAB ? [['Prefer a drag to select an area, as in CellDesigner?', 'Settings, Gestures, Drag selects an area (recommended): a drag then selects, two fingers move the map']] : []).concat([   // pointed to while unticked, the default
         ['Click on a line', 'lights that line alone, to follow it; click it again, Esc or empty space to let go'],
         ['Click on a process', 'lights the process and all its lines'],
         ['Click on the same item again', 'lets it go and closes its panel'],
@@ -3446,7 +3446,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         ['Click a folder’s name', 'opens or closes the folder'],
         [MOD + ' + Z, ' + MOD + ' + Shift + Z in the list', 'undo, redo the list’s last change: a move, Delete, Restore, a name, a folder, a new map (while editing: after a click in the list)'],
         MOD === 'Cmd' ? [MOD + ' + Delete', 'with the list in sight and nothing selected on the map: puts the map shown, or the maps selected in the list, in Deleted and shows the next one; Delete alone does not, as in Finder']
-          : ['Delete, or Ctrl + Delete', 'after a click in the list, with nothing selected on the map: puts the map shown, or the maps selected in the list, in Deleted and shows the next one, as in File Explorer; on a map in Deleted, Ctrl + Delete deletes it forever']] : []))));
+          : ['Delete, or Ctrl + Delete', 'after a click in the list, with nothing selected on the map: puts the map shown, or the maps selected in the list, in Deleted and shows the next one, as in File Explorer; on a map in Deleted, Ctrl + Delete deletes it forever']] : [])))));
     document.body.appendChild(tipsBox);
     tipsBox.querySelector('.m2-tips-x').addEventListener('click', function () { tips(false); });
   }

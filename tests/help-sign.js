@@ -3,7 +3,8 @@
 // window, from its top; a second click, Esc or a click elsewhere closes it); the ? key opens it outside editing; the Edit
 // window's ? opens the editor's own help, the one source of the editing rows, its mark drawn as the Settings one, in the
 // same place and width. Both draw keys as key caps and close by the description window's cross. Both say how to open
-// one's own file (Add map from file in the list's right click, or a drop on the list), the first thing a visitor asks.
+// one's own file (Add map from file in the list's right click, or a drop on the list), the first thing a visitor asks,
+// and, while Drag selects an area is unticked (the default), point to it in Settings, Gestures.
 //   node tests/help-sign.js [page address] [--local]
 // --local: the working tree's editor, and the page's Gestures and keys builder taken from the working tree's atlas-app.html.
 var path = require('path'), fs = require('fs'), editorNow = require('./editor-now.js');
@@ -44,6 +45,7 @@ var tipsSrc = function (t) { var a = t.indexOf('  function tipsBuild() {'), z = 
     var r = [].find.call(document.querySelectorAll('#m2-tips tr'), function (x) { return /^Open your own file/.test(x.textContent); });
     return !!r && /Add map from file/.test(r.textContent) && /drop the file on the list/.test(r.textContent) && r.closest('table') === document.querySelector('#m2-tips table');
   }));
+  ok('Gestures and keys points to Settings, Gestures, Drag selects an area (recommended) while it is unticked', await page.evaluate(function () { return /Prefer a drag to select an area, as in CellDesigner\?\s*Settings, Gestures, Drag selects an area \(recommended\)/.test(document.getElementById('m2-tips').textContent); }));
   ok('closed by the description window\'s cross', await page.evaluate(function () { return !!document.querySelector('#m2-tips .m2-info-close svg'); }));
   await page.click(sign); await settle(page, 300);
   ok('a second click closes it', !(await shown('m2-tips')));
@@ -64,6 +66,7 @@ var tipsSrc = function (t) { var a = t.indexOf('  function tipsBuild() {'), z = 
     return hs.join('|') === 'While editing|Less obvious' && t.length === 2 && t[1].querySelectorAll('tr').length > 1 && /Maps/.test(t[1].rows[0].textContent);
   }));
   ok('the editor\'s help says how to open one\'s own file', await page.evaluate(function () { return /Add map from file; or a file dropped on the list/.test(document.getElementById('m2-ed-help-box').textContent); }));
+  ok('the editor\'s help points to Settings, Gestures, Drag selects an area (recommended) while it is unticked', await page.evaluate(function () { return /Prefer a drag to select an area, as in CellDesigner\?\s*Settings, Gestures, Drag selects an area \(recommended\)/.test(document.getElementById('m2-ed-help-box').textContent); }));
   ok('the editor\'s help has select all', await page.evaluate(function () { return /select all/.test(document.getElementById('m2-ed-help-box').textContent); }));
   ok('in the place and width of Gestures and keys', await page.evaluate(function (at) { var r = document.getElementById('m2-ed-help-box').getBoundingClientRect(); return Math.abs(r.width - at.w) < 2 && Math.abs(r.left - at.left) < 2 && Math.abs(r.top - at.top) < 2; }, at));
   ok('the editor\'s help draws keys as key caps, not in the Less obvious text column', await page.evaluate(function () { var h = document.getElementById('m2-ed-help-box'), k = [].map.call(h.querySelectorAll('kbd'), function (x) { return x.textContent; }); return k.indexOf('Delete') >= 0 && k.indexOf('Arrow keys') >= 0 && !h.querySelector('td:nth-child(2) kbd'); }));

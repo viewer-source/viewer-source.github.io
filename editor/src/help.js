@@ -18,6 +18,7 @@ import { box, on } from './core.js';
         ['While editing', null, [
           ['Click, then drag', 'an item is selected first, then moved'],
           ['Drag on empty space or an item not selected', V.grab === false ? 'selects an area in place of the selection' : 'moves the map, as outside editing'],
+        ].concat(V.grab === false ? [] : [['Prefer a drag to select an area, as in CellDesigner?', 'Settings, Gestures, Drag selects an area (recommended): a drag then selects, two fingers move the map']], [   // pointed to while unticked, the default
           ['Shift + click, Shift + drag', 'adds an item or an area to the selection; Shift + click takes an item out'],
           ['Shift + drag on what is selected', 'moves it by itself, out of what holds it'],
           ['Arrow keys', 'move what is selected by 1, with Shift by 10; with nothing selected, the next or previous map in the list'],
@@ -28,7 +29,7 @@ import { box, on } from './core.js';
           ['Esc', 'clears the selection'],
           ['Delete', 'remove what is selected, where it can be removed'],
           ['E, or ' + MOD + ' + E', 'switch between editing and viewing'],
-          ['Right click in the list, Add map from file; or a file dropped on the list', 'opens your own map file in the list']]],
+          ['Right click in the list, Add map from file; or a file dropped on the list', 'opens your own map file in the list']])],
         ['Less obvious', ['Gesture', 'What it does', 'Maps'], [
           ['Double click a palette sign', 'keeps it in hand for several uses, Esc lets go', 'SBGN-ML, CellDesigner'],
           ['Drag between two entities with Consumption or Production', 'makes the process between them, with both arcs', 'SBGN-ML'],
