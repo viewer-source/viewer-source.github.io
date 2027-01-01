@@ -72,7 +72,7 @@ var MAPS = [['fncvwrqj', 'SBGN-ML', 'Glycolysis'], ['pgrxmagx', 'CellDesigner', 
         envName: (document.querySelector('#m2-setwin .m2-set-env > span') || {}).textContent };
     });
     ok(at + ', Settings: its title, Settings, beside the ?', S.title === 'Settings', S.title);
-    ok(at + ', Settings: Environment named so, in its drop-down\u2019s row', S.envName === 'Environment', S.envName);
+    ok(at + ', Settings: Environment named so, in its drop-down\u2019s row', S.envName === 'Preset', S.envName);
     var starts = [S.theme, S.env, S.side, S.bar, S.comp].filter(function (v) { return v !== null; });
     ok(at + ', Settings: every drop-down and switch starts at one place (' + starts.length + ' read)', starts.length >= 3 && starts.every(function (v) { return Math.abs(v - starts[0]) <= 1; }), starts.join());
     // steps 4 and 5 (book viewer/interface-recipe-4, -5): the order, Map size on one row, the greys, no Angle step, the search field's frame

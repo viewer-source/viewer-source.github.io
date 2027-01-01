@@ -74,7 +74,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       cdp = (window.cdrender ? Promise.resolve() : script('cdrender')).then(function () { return window.cd_edit ? null : script('cd_edit'); })
         .then(function () { return window.cd_make ? null : script('cd_make').catch(function (e) { failed("celldesigner.js cdpy", e); }); })
         .then(function () { cdJs = window.cd_edit; cdMk = window.cd_make || null; if (cdMk) cdCheck(); return cdJs; });
-      cdp.catch(function (e) { cdp = null; if (on || !warming) warn('Part of the editor did not load (CellDesigner renderer). Reload the page.'); console.warn(e); });
+      cdp.catch(function (e) { cdp = null; if (on || !warming) warn('Part of the editor did not load. Reload the page (CellDesigner renderer).'); console.warn(e); });
       return cdp;
     }
     // MINERVA's pictures ('Glyph: glyphs/x.png' in a compartment's, a species' or a layer text's notes), drawn by cdrender

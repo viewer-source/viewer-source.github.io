@@ -648,7 +648,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         }
         return null;   // a gate's one line out is made with it; CellDesigner checks no reversible reaction
       } });
-      if (no && st && !NT.allowed(cls, ks, kt, { sets: ['pd'].concat(cdStrict() ? [] : ['reduced']), held: !!held, check: function () { return null; } })) no = no.replace(/\.$/, '') + ' (Strict SBGN is set in Settings, Environment).';   // refused by the limit alone: say so
+      if (no && st && !NT.allowed(cls, ks, kt, { sets: ['pd'].concat(cdStrict() ? [] : ['reduced']), held: !!held, check: function () { return null; } })) no = no.replace(/\.$/, '') + ' (Strict SBGN is set in Settings, Preset).';   // refused by the limit alone: say so
       return no;
     }
     // what a CellDesigner map holds beyond Strict SBGN, for create.js mapBreaks through the format's object (line.breaks):
@@ -845,7 +845,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       cdFt = null; cdGrpMade(ok ? ns.map(function (n) { return cdFtAfter(at_, n); }).filter(Boolean) : []);   // the copy's texts selected with its nodes
       if (ok && r.differ.length) {
         var d = r.differ, names = d.length > 3 ? d.slice(0, 3).join(', ') + ' and ' + (d.length - 3) + ' more' : d.length > 1 ? d.slice(0, -1).join(', ') + ' and ' + d[d.length - 1] : d[0];
-        warn('Pasted as new views of species already here: ' + names + '.');
+        warn('Pasted as copies of species already on the map: ' + names + '.');
       }
       return !!ok;
     }
@@ -1617,7 +1617,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function cdSvOwnItems(q) {
       var i = q[0], it = cdSvList(i)[q[1]], id = nodes2[i].id;
       if (!it) return null;
-      var out = [['Edit', function () { cdSvOpen(id, q[1]); }]];
+      var out = [['Edit label', function () { cdSvOpen(id, q[1]); }]];
       if (it[3] === UI) return out.concat(cdUnitItems(id, q[1]));
       if (it[3] !== SV) return out;
       var now = cdFeat(id).residues[it[4]].state || 'empty';

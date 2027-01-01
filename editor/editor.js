@@ -4299,7 +4299,7 @@
     p.asked = !quiet2;
     p.catch(function(e) {
       if (sbp === p) sbp = null;
-      if (p.asked) warn("Part of the editor did not load (engine). Reload the page.");
+      if (p.asked) warn("Part of the editor did not load. Reload the page (engine).");
       console.warn(e);
     });
     return p;
@@ -4333,7 +4333,7 @@
     });
     yrp.catch(function(e) {
       yrp = null;
-      warn("Part of the editor did not load (renderer). Reload the page.");
+      warn("Part of the editor did not load. Reload the page (renderer).");
       console.warn(e);
     });
     return yrp;
@@ -7594,7 +7594,7 @@
     });
     cdp.catch(function(e) {
       cdp = null;
-      if (on || !warming) warn("Part of the editor did not load (CellDesigner renderer). Reload the page.");
+      if (on || !warming) warn("Part of the editor did not load. Reload the page (CellDesigner renderer).");
       console.warn(e);
     });
     return cdp;
@@ -8497,7 +8497,7 @@
         return it.kind !== "complex" && !(it.keys || []).length;
       }) ? "Nothing annotated. Find in an element's Properties searches further. (No name matched the site's tables.)" : "Nothing annotated. (Every element already holds identifiers.)");
     }, function() {
-      return say2("Annotate needs its name tables; not reached.");
+      return say2("Nothing annotated. Check the connection and try again (the name tables did not load).");
     });
   }
   function findFor(fmt2, id, text, warn2) {
@@ -8521,7 +8521,7 @@
       });
       return { res, item, same: same2 };
     }, function() {
-      if (warn2) warn2("Find needs its name tables; not reached.");
+      if (warn2) warn2("Find not run. Check the connection and try again (the name tables did not load).");
       return null;
     });
   }
@@ -8607,7 +8607,7 @@
       if (!p) return null;
       return import_process.default.find(import_process.default.keyed([p], fmt2.ids.items(null) || [])[0], I, have);
     }, function() {
-      if (warn2) warn2("Find needs its name tables; not reached.");
+      if (warn2) warn2("Find not run. Check the connection and try again (the name tables did not load).");
       return null;
     });
   }
@@ -9546,7 +9546,7 @@
     } });
     if (no2 && st && !import_notation.default.allowed(cls, ks, kt, { sets: ["pd"].concat(cdStrict() ? [] : ["reduced"]), held: !!held3, check: function() {
       return null;
-    } })) no2 = no2.replace(/\.$/, "") + " (Strict SBGN is set in Settings, Environment).";
+    } })) no2 = no2.replace(/\.$/, "") + " (Strict SBGN is set in Settings, Preset).";
     return no2;
   }
   var cdBrMemo;
@@ -9821,7 +9821,7 @@
     }).filter(Boolean) : []);
     if (ok && r.differ.length) {
       var d = r.differ, names = d.length > 3 ? d.slice(0, 3).join(", ") + " and " + (d.length - 3) + " more" : d.length > 1 ? d.slice(0, -1).join(", ") + " and " + d[d.length - 1] : d[0];
-      warn("Pasted as new views of species already here: " + names + ".");
+      warn("Pasted as copies of species already on the map: " + names + ".");
     }
     return !!ok;
   }
@@ -11010,7 +11010,7 @@
   function cdSvOwnItems(q) {
     var i = q[0], it = cdSvList(i)[q[1]], id = nodes2[i].id;
     if (!it) return null;
-    var out = [["Edit", function() {
+    var out = [["Edit label", function() {
       cdSvOpen(id, q[1]);
     }]];
     if (it[3] === UI) return out.concat(cdUnitItems(id, q[1]));
@@ -24261,7 +24261,7 @@
     return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false, sitesShown: false }, preset: "Default" });
   }
   function strictWhy() {
-    return within().sbgn && !mapStrict() ? "Strict SBGN is set in Settings, Environment" : "Strict SBGN is ticked in the palette";
+    return within().sbgn && !mapStrict() ? "Strict SBGN is set in Settings, Preset" : "Strict SBGN is ticked in the palette";
   }
   function redWhy() {
     return "Process Description only is ticked in the panel";
@@ -24504,7 +24504,7 @@
       if (now.pdKind && pre && pre.lang !== "af" && (now.delays || 0) > (pre.delays || 0)) return "A Process Description map takes no delay, so it was undone.";
       if ((w.sbgn || mapStrict()) && grew("sbgn")) return "Not under Strict SBGN: this change adds what SBGN " + (now.lang === "af" ? "Activity Flow" : "Process Description") + " does not allow, so it was undone.";
       if (mapPdo() && grew("pdo")) return "Not under Process Description only: this change adds a line between entities (reduced notation), so it was undone.";
-      if ((w.cdc || mapCdc()) && grew("cdc")) return "Not under CellDesigner compatible: this change adds what CellDesigner cannot hold, so it was undone.";
+      if ((w.cdc || mapCdc()) && grew("cdc")) return "Undone: CellDesigner cannot hold this change (CellDesigner compatible is ticked).";
       return null;
     }];
   }
@@ -24566,7 +24566,7 @@
   }
   var palSignsEl;
   function __run67() {
-    pal.innerHTML = '<div class="m2-ed-pnot" role="tablist" aria-label="Notation"><svg aria-hidden="true"><path/></svg>' + palTab("pd", "Process Description", "PD") + palTab("af", "Activity Flow", "AF") + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity saved as its entity, the file Process Description"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity saved as its SBGN activity, the file Activity Flow"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pfold"><button type="button" class="m2-ed-pfoldb" aria-expanded="false" title="The map\u2019s choices and the limits"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg><span>Notation</span><span class="m2-ed-pfoldv"></span></button></div><div class="m2-ed-pfoldin" hidden><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN alone. Unticked, also what goes beyond it."><input type="checkbox" data-pair="sbgn"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags, submap terminals, demerging arcs and Activity Flow delays."><input type="checkbox" data-pair="cdc"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked, a modulation or a logic gate\u2019s output ends on a process only. Unticked (the default), it may also end on an entity (reduced notation)."><input type="checkbox" data-pair="rn"><span>Process Description only</span></label>', "Process Description only", INFO.strict) + '</div><div class="m2-ed-plim" hidden></div><div class="m2-ed-pfsep"></div><div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox" data-pair="prot"><span>Protein auxiliary unit</span></label>', "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox" data-pair="bind"><span>Association and dissociation</span></label>', "Association and dissociation", INFO.bind) + '</div><div class="m2-ed-psec m2-ed-pclone" hidden><div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox" data-pair="clones"><span>Show clone markers</span></label>', "Clone markers", INFO.clone) + '</div><table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB; empty, grey"></span></td></tr><tr><th><label for="m2-ed-pccol-t">Transparency</label></th><td><span class="m2-ed-pc"><input type="number" id="m2-ed-pccol-t" min="0" max="100" step="1" placeholder="0" title="0 %, solid; 100 %, not seen"><span>%</span></span></td></tr></tbody></table></div><div class="m2-ed-pblk m2-ed-psites" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, sites drawn on their state variables."><input type="checkbox" data-pair="sites"><span>Show sites</span></label>', "Show sites", INFO.sites) + '</div></div><div class="m2-ed-psigns"></div>';
+    pal.innerHTML = '<div class="m2-ed-pnot" role="tablist" aria-label="Notation"><svg aria-hidden="true"><path/></svg>' + palTab("pd", "Process Description", "PD") + palTab("af", "Activity Flow", "AF") + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity saved as its entity, the file Process Description"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity saved as its SBGN activity, the file Activity Flow"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pfold"><button type="button" class="m2-ed-pfoldb" aria-expanded="false" title="The map\u2019s choices and the limits"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg><span>Notation</span><span class="m2-ed-pfoldv"></span></button></div><div class="m2-ed-pfoldin" hidden><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN: no reduced notation, no gate with several lines out, no equivalence operator on an Activity Flow map, and no Put on line, Make a circle or Add circle."><input type="checkbox" data-pair="sbgn"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold: no tags, submap terminals, gates with several lines out, or delays on an Activity Flow map."><input type="checkbox" data-pair="cdc"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked, a modulation or a logic gate\u2019s output ends on a process only. Unticked (the default), it may also end on an entity (reduced notation)."><input type="checkbox" data-pair="rn"><span>Process Description only</span></label>', "Process Description only", INFO.strict) + '</div><div class="m2-ed-plim" hidden></div><div class="m2-ed-pfsep"></div><div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox" data-pair="prot"><span>Protein auxiliary unit</span></label>', "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox" data-pair="bind"><span>Association and dissociation</span></label>', "Association and dissociation", INFO.bind) + '</div><div class="m2-ed-psec m2-ed-pclone" hidden><div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox" data-pair="clones"><span>Show clone markers</span></label>', "Clone markers", INFO.clone) + '</div><table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB; empty, grey"></span></td></tr><tr><th><label for="m2-ed-pccol-t">Transparency</label></th><td><span class="m2-ed-pc"><input type="number" id="m2-ed-pccol-t" min="0" max="100" step="1" placeholder="0" title="0 %, solid; 100 %, not seen"><span>%</span></span></td></tr></tbody></table></div><div class="m2-ed-pblk m2-ed-psites" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, sites drawn on their state variables."><input type="checkbox" data-pair="sites"><span>Show sites</span></label>', "Show sites", INFO.sites) + '</div></div><div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector(".m2-ed-psigns");
   }
   function palBlocks() {
@@ -25027,7 +25027,7 @@
         return !(k in v) || v[k] === !!p[2][k];
       });
     })[0];
-    pal.querySelector(".m2-ed-pfoldv").textContent = hit2 ? hit2[0] : "Custom";
+    pal.querySelector(".m2-ed-pfoldv").textContent = "Preset: " + (hit2 ? hit2[0] : "Custom");
   }
   function sitesRow() {
     var r = pal.querySelector(".m2-ed-psites"), F = shared.F && shared.F.sites, ok = !!F && F.ok(), c = r.querySelector("input");
@@ -25189,7 +25189,7 @@
     pal.querySelector('.m2-ed-pclone input[type="checkbox"]').addEventListener("change", function(e) {
       var v = e.target.checked;
       e.target.blur();
-      if (sbNotationSet("clones", v) && !v && sbgnSet()) warn("Strict SBGN asks for a clone marker on a glyph drawn more than once.");
+      if (sbNotationSet("clones", v) && !v && sbgnSet()) warn("Clone markers hidden. Strict SBGN asks for them on a glyph drawn more than once.");
       palShow();
       paint();
     });
@@ -30934,7 +30934,7 @@
         ["Double click a palette sign", "keeps it in hand for several uses, Esc lets go", "SBGN-ML, CellDesigner"],
         ["Drag between two entities with Consumption or Production", "makes the process between them, with both arcs", "SBGN-ML"],
         ["A sign kept in hand, dragged between two nodes", "draws what the two ends call for: consumption, modulation, production", "SBGN-ML, CellDesigner"],
-        ["Drop a node on a complex", "makes it a member, the complex packed round it", "SBGN-ML, CellDesigner"],
+        ["Drop an item on a complex", "makes it a member, the complex packed round it", "SBGN-ML, CellDesigner"],
         ["Double click a name", "types it in place", "SBGN-ML, CellDesigner"],
         ["Click a state variable already selected", "types its text in place (P, P@S505)", "SBGN-ML"],
         ["Alt held while dragging or resizing", "no snapping: any place, any size", "all"],
@@ -30949,7 +30949,7 @@
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
         ["Right click on a node of a selection: Make a circle (experimental)", "the loop among the selected nodes put on a circle (the one with the most of them; none when two tie; lit on the map while the pointer is on the item): every member at its own angle, each process turned with the circle, the lines between them along it, any number of processes", "SBGN-ML, GraphML"],
-        ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), with the grid shown, rings round it every Ring step (its own in Properties, else Settings' Ring step), and with Snap a node joined only to its members drops onto the nearest ring (where the radial line holds, at their crossing), Snap map to grid too; Grid off hides the rings, a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; the circle selected alone, Cmd+C (its right-click: Copy) copies the circle itself, no members, Cmd+X (Cut) copies it and removes it as Remove circle does, Cmd+V pastes an empty circle one grid step right and down; Distribute nodes evenly on its right-click spreads its members with equal room between them (members lined up with a node off the circle joined to them, and members shared with another circle, stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (Cmd+A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
+        ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), with the grid shown, rings round it every Ring step (its own in Properties, else Grid size), and with Snap a node joined only to its members drops onto the nearest ring (where the radial line holds, at their crossing), Snap map to grid too; Grid off hides the rings, a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; the circle selected alone, " + MOD + " + C (its right-click: Copy) copies the circle itself, no members, " + MOD + " + X (Cut) copies it and removes it as Remove circle does, " + MOD + " + V pastes an empty circle one grid step right and down; Distribute evenly on its right-click spreads its members with equal room between them (members lined up with a node off the circle joined to them, and members shared with another circle, stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (" + MOD + " + A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
         ["The circle grid (Grid shown)", "rings round each circle in the grid's grey, out to 120 from it on each side, the square grid left out there, at Grid size or the circle's own Ring step (its Properties), a light dot every 30 degrees on the outermost ring, and spokes across the rings every Angle step (5 degrees until changed, 0 at the top, every 15 degrees stronger); while a node that follows the square grid is dragged, the square grid over the rings; with Snap on, a circle made or resized has its centre on the grid and its diameter in whole ring steps, a node joined only to one circle's members ends where a ring crosses a spoke (a guide holding goes first: on the ring along it), a member sliding on its circle also stops at the spokes (its other stops first), and Snap map to grid puts those nodes on their nearest crossing, the members left as they are; Shift pressed once the drag has begun: the square grid", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
@@ -30962,7 +30962,7 @@
         ["A logic gate sign: click its inputs, then the reaction (NOT and ?: or drag from the input to it)", "places the gate by itself", "CellDesigner"],
         ["Image in Properties, or a PNG or SVG dropped on a compartment or species", "an image drawn in the box; Fit box to image on the right click", "CellDesigner"],
         ["Right click on empty map space, Add background image, or a PNG or SVG dropped there", "an image under the whole map: click to select, drag to move, handles to resize (Shift keeps proportions), Delete to remove", "CellDesigner"],
-        ["Add text in the right click on empty map space, then typing (Enter a new line, Esc to end)", "words anywhere, attached to nothing: drag to move, handles to resize, double click to type again, arrows to nudge, Delete to remove; Font size, Text colour and Fit box to text in the left panel. An area, Shift with a click and Cmd+A take texts with the rest, moved, deleted, cut and copied with it", "CellDesigner"],
+        ["Add text in the right click on empty map space, then typing (Enter a new line, Esc to end)", "words anywhere, attached to nothing: drag to move, handles to resize, double click to type again, arrows to nudge, Delete to remove; Font size, Text colour in Properties, and Fit box to text on its right click. An area, Shift + click and " + MOD + " + A take texts with the rest, moved, deleted, cut and copied with it", "CellDesigner"],
         ["Properties with several glyphs or several lines selected", "the rows they share; a value that differs left empty, a value typed set for all of them in one undo step", "SBGN-ML, CellDesigner"],
         ["Set as default, in Properties", "the next ones of that kind made this size and look", "SBGN-ML, CellDesigner"],
         ["Colours, Original", "puts back the map\u2019s own colours after another choice", "SBGN-ML, CellDesigner"]
@@ -31523,10 +31523,10 @@
     if (!n) return null;
     var names = [];
     found.stacks.forEach(function(g) {
-      names.push(name2(g[g.length - 1]) || "unnamed");
+      names.push(name2(g[g.length - 1]) || "an element with no name");
     });
     found.covered.forEach(function(p) {
-      names.push(name2(p[0]) || "unnamed");
+      names.push(name2(p[0]) || "an element with no name");
     });
     names = names.filter(function(x, i, a) {
       return a.indexOf(x) === i;
@@ -33597,7 +33597,7 @@
     p.asked = !quiet2;
     p.catch(function(e) {
       if (lay === p) lay = null;
-      if (p.asked) warn("Part of the editor did not load (layout tools). Reload the page.");
+      if (p.asked) warn("Part of the editor did not load. Reload the page (layout tools).");
     });
     return lay;
   }
@@ -34049,7 +34049,7 @@
         }
       });
       if (left.length) {
-        warn("Not regrouped: " + left.map(function(m) {
+        warn("Not moved into or out of the compartment: " + left.map(function(m) {
           return m[0];
         }).join(", ") + ".");
         return rest();
@@ -34093,7 +34093,7 @@
       });
       rest();
     }).catch(function(e) {
-      warn("Not regrouped (" + (e && e.message || e) + ").");
+      warn("Not moved into or out of the compartment (" + (e && e.message || e) + ").");
       rest();
     });
   }
@@ -34521,7 +34521,7 @@
       from.rb = [];
       from.ts = [];
       tookShift = null;
-      warn("Undo history lost.");
+      warn("Undo history lost: the map stays as it is, earlier changes can no longer be undone.");
       return;
     }
     clearTimeout(timer);
@@ -34571,7 +34571,7 @@
           try {
             tb = window.sbgn_edit.beadsFit(shared.text, lastFor && lastFor[2] === (site && site.id) ? lastFor[0] : null, beadOpt());
           } catch (e) {
-            warn("Processes on their line not fitted (" + (e && e.message || e) + ").");
+            warn("Processes kept on their line not moved with it (" + (e && e.message || e) + ").");
           }
           if (tb !== shared.text) {
             setText(tb);

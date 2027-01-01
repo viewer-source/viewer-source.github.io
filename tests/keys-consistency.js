@@ -80,7 +80,7 @@ var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== 
   await page.mouse.click(node[0], node[1], { button: 'right' }); await settle(page, 400);
   var key = await page.$eval('.m2-cx button:text-is("Delete") .m2-cx-key', function (k) { return k.textContent; }).catch(function () { return ''; });
   if (!key) key = await page.evaluate(function () { var b = Array.from(document.querySelectorAll('.m2-cx button')).filter(function (x) { return /^Delete/.test(x.textContent); })[0]; var k = b && b.querySelector('.m2-cx-key'); return k ? k.textContent : ''; });
-  ok('4. the menu\'s Delete shows its key', key === 'Del' || key === '⌫', JSON.stringify(key));
+  ok('4. the menu\'s Delete shows its key', key === 'Delete' || key === '⌫', JSON.stringify(key));
   await page.keyboard.press('Escape'); await settle(page, 300);
   await page.mouse.click(node[0], node[1]); await settle(page, 300);
   await page.keyboard.press('ArrowRight'); await settle(page, 2500);

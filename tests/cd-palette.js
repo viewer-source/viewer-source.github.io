@@ -39,7 +39,7 @@ var url = args[0] || 'https://viewer-source.github.io/#test-acly-celldesigner';
   };
   var menu = async function (P) { for (var n = 0; n < 2 && (await page.$('.m2-cx')); n++) await page.keyboard.press('Escape');   // a list open beside a menu: Escape closes the list, then the menu
     await page.mouse.click(P[0], P[1], { button: 'right' }); await settle(page, 300); return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); };
-  var del = function (l) { return l.findIndex(function (t) { return /^Delete(Del|\u232B|$)/.test(t); }); };   // Delete, its key shown after it (Del, or the Mac's delete sign)
+  var del = function (l) { return l.findIndex(function (t) { return /^Delete(Delete|\u232B|$)/.test(t); }); };   // Delete, its key shown after it (Del, or the Mac's delete sign)
   var start = async function (u) {
     await page.goto(await OM.url(page, u), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]');

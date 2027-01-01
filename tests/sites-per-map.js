@@ -115,7 +115,7 @@ function viewerHunks(dir) {   // the working tree's changes to the page, applied
   await page.evaluate(function () { localStorage.setItem('atlas-hide-sites', 'on'); });
   await page.goto(base, { waitUntil: 'load' }); await settle(page, 1500);
   ok('no Hide sites, the old key removed', !(await page.$('#m2-set-hsites')) && (await page.evaluate(function () { return localStorage.getItem('atlas-hide-sites'); })) === null);
-  ok('Notation, New maps: Sites shown, unticked by default', (await page.$eval('#m2-setwin input[data-n="sitesShown"]', function (c) { return c.checked === false && /Sites shown/.test(c.parentNode.textContent); }).catch(function () { return false; })));
+  ok('Notation, New maps: Sites shown, unticked by default', (await page.$eval('#m2-setwin input[data-n="sitesShown"]', function (c) { return c.checked === false && /Show sites/.test(c.parentNode.textContent); }).catch(function () { return false; })));
 
   console.log('-- SBGN-ML, a file showing its sites');
   var shownFile = path.join(CHECK, 'sites-shown-camk-v01.sbgn'), disk = fs.readFileSync(shownFile, 'utf8');

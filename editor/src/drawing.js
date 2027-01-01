@@ -26,7 +26,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         s.src = V.renderers + 'yrender/yrender.js' + V.build; s.onload = function () { res(window.yrender); }; s.onerror = function () { rej('renderer not found'); };
         document.head.appendChild(s);
       });
-      yrp.catch(function (e) { yrp = null; warn('Part of the editor did not load (renderer). Reload the page.'); console.warn(e); });
+      yrp.catch(function (e) { yrp = null; warn('Part of the editor did not load. Reload the page (renderer).'); console.warn(e); });
       return yrp;
     }
     // the circles of Make a circle as the file keeps them now (the format's circles), for the renderer's arcs (yrender rings):

@@ -15,7 +15,7 @@ var { chromium } = require('playwright'), fs = require('fs'), path = require('pa
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
-var TIP = 'Set in Settings, Environment';
+var TIP = 'Set in Settings, Preset';
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
@@ -68,7 +68,7 @@ var TIP = 'Set in Settings, Environment';
   ok('2. no Preset row, no eye, no Proposed extensions ticks', !S.presetRow && S.eyes === 0 && S.ext === 0, JSON.stringify(S));
   ok('2. Limits: Strict SBGN, CellDesigner compatible', S.limits.join() === 'sbgn,cdc', S.limits.join());
   ok('2. New maps start with: Process Description only, Association and dissociation, Clone markers, Sites shown', S.rows.join() === 'rn,bind,clone,sitesShown', S.rows.join());
-  ok('2. the heads say which way a tick goes; no On CellDesigner maps', S.env === 'Environment' && S.heads.join('|') === 'Limits: a tick stops what the limit does not allow|New maps: a tick means a new map starts this way', S.env + ' ' + S.heads.join('|'));
+  ok('2. the heads say which way a tick goes; no On CellDesigner maps', S.env === 'Preset' && S.heads.join('|') === 'Limits|New maps start with', S.env + ' ' + S.heads.join('|'));
   ok('2b. Limits and New maps each one grey line, no line under them (book viewer/interface-recipe-3)', S.subs.length === 0, S.subs.join('|'));
   ok('2. Environment: Default, All allowed, CellDesigner compatible, Strict SBGN (both limits: Custom); Default now', S.presets.join('|') === 'Default|All allowed|CellDesigner compatible|Strict SBGN' && S.preset === 'Default', JSON.stringify(S));
 
@@ -80,9 +80,9 @@ var TIP = 'Set in Settings, Environment';
   var held = function (k) { return page.evaluate(function (k) { var i = document.querySelector('#m2-setwin input[data-n="' + k + '"]'), l = i.closest('label');
     return { ticked: i.checked, disabled: i.disabled, pale: i.closest('.m2-set-nrow').classList.contains('m2-set-npale'), name: l.querySelector('span').textContent, tip: l.title }; }, k); };
   var hc = await held('clone'), hr = await held('rn');
-  ok('3. under Strict SBGN: Clone markers and Process Description only ticked, pale, clickable, the reason in the name', hc.ticked && hc.pale && !hc.disabled && hc.name === 'Clone markers (required by Strict SBGN)' && hr.ticked && hr.pale && !hr.disabled && hr.name === 'Process Description only (part of Strict SBGN)' && /takes Strict SBGN off/.test(hc.tip), JSON.stringify([hc, hr]));
+  ok('3. under Strict SBGN: Clone markers and Process Description only ticked, pale, clickable, the reason in the name', hc.ticked && hc.pale && !hc.disabled && hc.name === 'Show clone markers (required by Strict SBGN)' && hr.ticked && hr.pale && !hr.disabled && hr.name === 'Process Description only (part of Strict SBGN)' && /takes Strict SBGN off/.test(hc.tip), JSON.stringify([hc, hr]));
   await page.evaluate(function () { document.querySelector('#m2-setwin input[data-n="clone"]').click(); }); await settle(page, 600); st = await state(); hc = await held('clone');
-  ok('3. Clone markers unticked: Strict SBGN taken off with it, Custom, the row plain again', st.preset === 'Custom' && st.within == null && !st.ws && !st.val.clone && !hc.pale && hc.name === 'Clone markers', JSON.stringify([st, hc]));
+  ok('3. Clone markers unticked: Strict SBGN taken off with it, Custom, the row plain again', st.preset === 'Custom' && st.within == null && !st.ws && !st.val.clone && !hc.pale && hc.name === 'Show clone markers', JSON.stringify([st, hc]));
   await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await settle(page, 800); st = await state();
   ok('3. one undo: Strict SBGN again', st.within === 'sbgn' && st.val.clone && st.preset === 'Strict SBGN', JSON.stringify(st));
   await preset('Default'); await page.evaluate(function () { document.querySelector('#m2-setwin input[data-w="sbgn"]').click(); }); await settle(page, 600); st = await state();

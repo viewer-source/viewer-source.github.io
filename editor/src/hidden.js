@@ -70,8 +70,8 @@ export function hiddenWords(found, name, keep) {   // keep: a map edited for its
   var nS = found.stacks.length, nC = found.covered.length, n = nS + nC;
   if (!n) return null;
   var names = [];
-  found.stacks.forEach(function (g) { names.push(name(g[g.length - 1]) || 'unnamed'); });
-  found.covered.forEach(function (p) { names.push(name(p[0]) || 'unnamed'); });
+  found.stacks.forEach(function (g) { names.push(name(g[g.length - 1]) || 'an element with no name'); });
+  found.covered.forEach(function (p) { names.push(name(p[0]) || 'an element with no name'); });
   names = names.filter(function (x, i, a) { return a.indexOf(x) === i; });
   var list = names.length > 4 ? names.slice(0, 4).join(', ') + ' and more' : join(names), one = n === 1;
   var text = (one ? 'An element lies under another, so nobody sees it: ' : 'Some elements lie under others, so nobody sees them: ') + list + '.\n\n' +

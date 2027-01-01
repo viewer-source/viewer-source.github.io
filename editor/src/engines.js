@@ -24,7 +24,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (sbp) { if (!quiet) sbp.asked = true; return sbp; }
       var p = sbp = sbScript('sbgn_edit').then(function () { return sbScript('sbml_edit').catch(function (e) { failed("engines.js sbpy", e); }); }).then(yr).then(function () { sbJs = window.sbgn_edit; return sbJs; });   // a copy without sbml_edit keeps SBGN-ML
       p.asked = !quiet;
-      p.catch(function (e) { if (sbp === p) sbp = null; if (p.asked) warn('Part of the editor did not load (engine). Reload the page.'); console.warn(e); });
+      p.catch(function (e) { if (sbp === p) sbp = null; if (p.asked) warn('Part of the editor did not load. Reload the page (engine).'); console.warn(e); });
       return p;
     }
     export function __start() { __run1(); }   // the part's statements, in their order

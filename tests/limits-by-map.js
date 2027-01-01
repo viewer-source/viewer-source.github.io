@@ -117,11 +117,11 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   // 20: clone markers unticked under Strict SBGN
   await tick('.m2-ed-psbgn', true);
   await tick('.m2-ed-pclone', true); await tick('.m2-ed-pclone', false);
-  ok('20: clone markers off under Strict SBGN: said', /asks for a clone marker/.test(await said()), await said());
+  ok('20: clone markers off under Strict SBGN: said', /Clone markers hidden. Strict SBGN asks for them/.test(await said()), await said());
   await tick('.m2-ed-psbgn', false);
   // 23: CellDesigner compatible's hover
   var t23 = await page.$eval('#m2-editwin .m2-ed-pcdc label', function (l) { return l.dataset.tip || l.title; });
-  ok('23: CellDesigner compatible names tags, submap terminals, demerging arcs and delays', /tags/.test(t23) && /submap terminals/.test(t23) && /demerging arcs/.test(t23) && /delays/.test(t23), t23);
+  ok('23: CellDesigner compatible names tags, submap terminals, gates with several lines out and delays', /tags/.test(t23) && /submap terminals/.test(t23) && /several lines out/.test(t23) && /delays/.test(t23), t23);
   ok('no script error', !errs.length, errs.join(' | '));
   console.log(bad ? bad + ' wrong' : 'all ok');
   await b.close(); process.exit(bad ? 1 : 0);

@@ -218,7 +218,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // has no choice of its own. A page without it (an older page with this editor): none ticked
     var NT0;
     function nt() { return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false, sitesShown: false }, preset: 'Default' }); }
-    function strictWhy() { return within().sbgn && !mapStrict() ? 'Strict SBGN is set in Settings, Environment' : 'Strict SBGN is ticked in the palette'; }
+    function strictWhy() { return within().sbgn && !mapStrict() ? 'Strict SBGN is set in Settings, Preset' : 'Strict SBGN is ticked in the palette'; }
     function redWhy() { return 'Process Description only is ticked in the panel'; }
     // Strict SBGN, unticked by default (per map in this browser, `sbgn`): ticked, what is drawn from then on keeps to the
     // SBGN specification of the map's own notation alone (mapLang; notation.js, the set strict), whatever palette tab is
@@ -395,7 +395,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (now.pdKind && pre && pre.lang !== 'af' && (now.delays || 0) > (pre.delays || 0)) return 'A Process Description map takes no delay, so it was undone.';
       if ((w.sbgn || mapStrict()) && grew('sbgn')) return 'Not under Strict SBGN: this change adds what SBGN ' + (now.lang === 'af' ? 'Activity Flow' : 'Process Description') + ' does not allow, so it was undone.';
       if (mapPdo() && grew('pdo')) return 'Not under Process Description only: this change adds a line between entities (reduced notation), so it was undone.';
-      if ((w.cdc || mapCdc()) && grew('cdc')) return 'Not under CellDesigner compatible: this change adds what CellDesigner cannot hold, so it was undone.';
+      if ((w.cdc || mapCdc()) && grew('cdc')) return 'Undone: CellDesigner cannot hold this change (CellDesigner compatible is ticked).';
       return null;
     }];
     }
@@ -464,8 +464,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       '<div class="m2-ed-pfoldin" hidden>' +
       // the limits first, in Settings’ order (Strict SBGN, CellDesigner compatible, Process Description only), with the
       // line naming what breaks one; under a line the map’s drawing choices, in Settings’ New maps order
-      '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN alone. Unticked, also what goes beyond it."><input type="checkbox" data-pair="sbgn"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags, submap terminals, demerging arcs and Activity Flow delays."><input type="checkbox" data-pair="cdc"><span>CellDesigner compatible</span></label>', 'CellDesigner compatible', INFO.cdc) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN: no reduced notation, no gate with several lines out, no equivalence operator on an Activity Flow map, and no Put on line, Make a circle or Add circle."><input type="checkbox" data-pair="sbgn"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold: no tags, submap terminals, gates with several lines out, or delays on an Activity Flow map."><input type="checkbox" data-pair="cdc"><span>CellDesigner compatible</span></label>', 'CellDesigner compatible', INFO.cdc) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked, a modulation or a logic gate\u2019s output ends on a process only. Unticked (the default), it may also end on an entity (reduced notation)."><input type="checkbox" data-pair="rn"><span>Process Description only</span></label>', 'Process Description only', INFO.strict) + '</div>' +
       '<div class="m2-ed-plim" hidden></div>' +
       '<div class="m2-ed-pfsep"></div>' +
@@ -798,7 +798,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         if ('cdc' in v && v.cdc !== (p[1] === 'cdc')) return false;
         return Object.keys(p[2]).every(function (k) { return !(k in v) || v[k] === !!p[2][k]; });
       })[0];
-      pal.querySelector('.m2-ed-pfoldv').textContent = hit ? hit[0] : 'Custom';
+      pal.querySelector('.m2-ed-pfoldv').textContent = 'Preset: ' + (hit ? hit[0] : 'Custom');
     }
     // a limit Environment holds (the table's set): the map's own tick shown ticked and pale, its hover saying where it is set;
     // the file's own choice unchanged
@@ -873,7 +873,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     pal.querySelector('.m2-ed-psites input').addEventListener('change', function (e) { e.target.blur(); if (shared.F.sites) shared.F.sites.set(e.target.checked, sitesH()); shared.palShown = null; palShow(); paint(); });   // one undo step of the map
     pal.querySelector('.m2-ed-pclone input[type="checkbox"]').addEventListener('change', function (e) {
       var v = e.target.checked; e.target.blur();
-      if (sbNotationSet('clones', v) && !v && sbgnSet()) warn('Strict SBGN asks for a clone marker on a glyph drawn more than once.');
+      if (sbNotationSet('clones', v) && !v && sbgnSet()) warn('Clone markers hidden. Strict SBGN asks for them on a glyph drawn more than once.');
       palShow(); paint();
     });
     var ccText = pal.querySelector('.m2-ed-pccol input[type="text"]'), ccPick = pal.querySelector('.m2-ed-pccol input[type="color"]'), ccTr = pal.querySelector('.m2-ed-pccol input[type="number"]');

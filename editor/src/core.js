@@ -1132,7 +1132,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         document.head.appendChild(s);
       });
       p.asked = !quiet;
-      p.catch(function (e) { if (lay === p) lay = null; if (p.asked) warn('Part of the editor did not load (layout tools). Reload the page.'); });
+      p.catch(function (e) { if (lay === p) lay = null; if (p.asked) warn('Part of the editor did not load. Reload the page (layout tools).'); });
       return lay;
     }
     function layTool(what, ids, same) {   // not tool: create.js's palette sign in hand, of the same scope, replaced it (Snap map to grid and Pack would fail); a promise once it runs
@@ -1424,7 +1424,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         if (shared.text !== t0) return;   // changed meanwhile (an undo): nothing written on top of it
         var t2 = shared.text, left = moves.slice();
         for (var r = 0; left.length && r <= moves.length; r++) left = left.filter(function (m) { try { t2 = N.moveInto(t2, [m]); return false; } catch (e) { return true; } });   // one put into another that leaves it later: after it
-        if (left.length) { warn('Not regrouped: ' + left.map(function (m) { return m[0]; }).join(', ') + '.'); return rest(); }
+        if (left.length) { warn('Not moved into or out of the compartment: ' + left.map(function (m) { return m[0]; }).join(', ') + '.'); return rest(); }
         var ids = shared.selN.map(function (i) { return nodes2[i].id; }), es = shared.selE.map(function (k) { return edges2[k].id; });
         var ps = shared.selP.map(function (pi) { var k = edges2.findIndex(function (e) { return e.pts.indexOf(pi) >= 0; }); return k < 0 ? null : [edges2[k].id, edges2[k].pts.indexOf(pi)]; });
         setText(t2); parse(); shared.dirty = true; shared.part = null;
@@ -1433,7 +1433,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         shared.selE = es.filter(function (id) { return byE[id] != null; }).map(function (id) { return byE[id]; });
         shared.selP = ps.filter(function (x) { return x && byE[x[0]] != null && edges2[byE[x[0]]].pts[x[1]] != null; }).map(function (x) { return edges2[byE[x[0]]].pts[x[1]]; });
         rest();
-      }).catch(function (e) { warn('Not regrouped (' + (e && e.message || e) + ').'); rest(); });
+      }).catch(function (e) { warn('Not moved into or out of the compartment (' + (e && e.message || e) + ').'); rest(); });
     }
     // an edge of a compartment under the pointer (5 px on screen), or a handle of one selected, or of a node that can be
     // resized selected in the full editor (sizable, create.js: the format's part says which): which sides it moves
@@ -1726,7 +1726,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function back(from, to) {
       if (!from.length) return;
       var t;
-      try { t = take(from); } catch (e) { from.length = 0; from.rb = []; from.ts = []; tookShift = null; warn('Undo history lost.'); return; }
+      try { t = take(from); } catch (e) { from.length = 0; from.rb = []; from.ts = []; tookShift = null; warn('Undo history lost: the map stays as it is, earlier changes can no longer be undone.'); return; }
       clearTimeout(timer); keyDue = null; keyRun = null;   // the keys' run undone: nothing settled on top of it
       var g0 = shared.text, was = undoText(), selN = shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }), selE = shared.selE.map(function (k) { return edges2[k] && edges2[k].id; });
       step(to, was); setText(fromUndo(t)); scaledSteps.forEach(function (q) { if (q.b === g0 && q.a === shared.text) viewScale = { f: 1 / q.f }; else if (q.a === g0 && q.b === shared.text) viewScale = { f: q.f, after: true }; }); shared.lastChange = { name: from === undo ? 'undo' : 'redo', ids: [] }; nudgeAt = 0; shared.cdGate = null; parse(true); keptFrame = shared.text; shared.selP = []; shared.part = null; shared.svSel = null;   // an icon's place in its glyph's list may have changed (as Cmd+Z drops it, create.js)
@@ -1751,7 +1751,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
           // alone, the map would be back in negative places and shifted again by the next drawing
           // a process on its line (Process on its line, experimental): put back on it after every change, slid where it was dragged to, its
           // fraction kept when its line's ends moved (sbgn_edit.beadsFit, against the text drawn before); in the change's undo step
-          if (!drag && beadIds().length) { var tb = shared.text; try { tb = window.sbgn_edit.beadsFit(shared.text, lastFor && lastFor[2] === (site && site.id) ? lastFor[0] : null, beadOpt()); } catch (e) { warn('Processes on their line not fitted (' + (e && e.message || e) + ').'); } if (tb !== shared.text) { setText(tb); parse(); } }   // a fault there leaves the map drawn
+          if (!drag && beadIds().length) { var tb = shared.text; try { tb = window.sbgn_edit.beadsFit(shared.text, lastFor && lastFor[2] === (site && site.id) ? lastFor[0] : null, beadOpt()); } catch (e) { warn('Processes kept on their line not moved with it (' + (e && e.message || e) + ').'); } if (tb !== shared.text) { setText(tb); parse(); } }   // a fault there leaves the map drawn
           var sh = !drag && shared.text !== keptFrame && noNegative();
           if (sh) { parse(); rebase(sh[0], sh[1]); var lc = shared.lastChange; shared.lastChange = { name: 'shift', ids: lc ? lc.ids : [], shift: sh, after: lc ? lc.name : null }; }
           if (drawMemo && drawMemo.rk === undefined) drawMemo.rk = ringKey();   // the circles it was drawn with: those of the file opened

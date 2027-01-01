@@ -120,8 +120,8 @@ function LOOP(n, r, lbl) {
   if (!c) { console.log(errs); await b.close(); process.exit(1); }
   await slideM1(c);
   var F0 = await file(), t0 = await now(), items = await circleMenu();
-  ok("1. the circle's right-click: Distribute nodes evenly, Remove circle", items.indexOf('Distribute nodes evenly') >= 0 && items.some(function (x) { return /^Remove circle(Del|⌫)?$/.test(x); }) && !items.some(function (x) { return /keep nodes/.test(x); }), JSON.stringify(items));
-  if (items.indexOf('Distribute nodes evenly') >= 0) await choose('Distribute nodes evenly'); else await page.keyboard.press('Escape');
+  ok("1. the circle's right-click: Distribute nodes evenly, Remove circle", items.indexOf('Distribute evenly') >= 0 && items.some(function (x) { return /^Remove circle(Delete|⌫)?$/.test(x); }) && !items.some(function (x) { return /keep nodes/.test(x); }), JSON.stringify(items));
+  if (items.indexOf('Distribute evenly') >= 0) await choose('Distribute evenly'); else await page.keyboard.press('Escape');
   var c1 = (await circles())[0], F1 = await file(), G1 = await gaps(c1);
   var g1 = G1.map(function (g) { return g.g; });
   ok('1. the room between all six neighbours equal (' + g1.map(function (g) { return g.toFixed(2); }).join(', ') + ')', g1.length === 6 && Math.max.apply(null, g1) - Math.min.apply(null, g1) < 0.3);
@@ -132,7 +132,7 @@ function LOOP(n, r, lbl) {
   await redo();
   ok('1. redone', (await now()) === t1);
   items = await circleMenu();
-  if (items.indexOf('Distribute nodes evenly') >= 0) await choose('Distribute nodes evenly'); else await page.keyboard.press('Escape');
+  if (items.indexOf('Distribute evenly') >= 0) await choose('Distribute evenly'); else await page.keyboard.press('Escape');
   ok('1. chosen again once even: nothing changes', (await now()) === t1);
   await undo();
   ok('1. and it made no step: one undo goes back to before the first', (await now()) === t0);
@@ -143,7 +143,7 @@ function LOOP(n, r, lbl) {
   await slideM1(c2);
   var F2 = await file(), cA = (await circles())[0], topId = cA.m.slice().sort(function (p, q) { var d = function (id) { return Math.abs(wrap(angOf(cA, cen(F2[id])) + Math.PI / 2)); }; return d(p) - d(q); })[0];
   items = await circleMenu();
-  if (items.indexOf('Distribute nodes evenly') >= 0) await choose('Distribute nodes evenly'); else { await page.keyboard.press('Escape'); ok('2. offered', false, JSON.stringify(items)); }
+  if (items.indexOf('Distribute evenly') >= 0) await choose('Distribute evenly'); else { await page.keyboard.press('Escape'); ok('2. offered', false, JSON.stringify(items)); }
   var c3 = (await circles())[0], F3 = await file(), G3 = await gaps(c3), gs = G3.map(function (g) { return g.g; });
   ok('2. the room between all six neighbours equal (' + gs.map(function (g) { return g.toFixed(2); }).join(', ') + ')', gs.length === 6 && Math.max.apply(null, gs) - Math.min.apply(null, gs) < 0.3);
   ok('2. the member nearest the top (' + topId + ') unmoved', Math.abs(F3[topId].b[0] - F2[topId].b[0]) < 0.05 && Math.abs(F3[topId].b[1] - F2[topId].b[1]) < 0.05, JSON.stringify([F2[topId].b, F3[topId].b]));
@@ -154,8 +154,8 @@ function LOOP(n, r, lbl) {
   var F4 = await file();
   await pickN('m1'); await pickN('m2', true);
   items = await menuOn(await nodeAt('m1'));
-  ok("3. two members selected, a member's right-click: Distribute nodes evenly", items.indexOf('Distribute nodes evenly') >= 0, JSON.stringify(items));
-  if (items.indexOf('Distribute nodes evenly') >= 0) await choose('Distribute nodes evenly'); else await page.keyboard.press('Escape');
+  ok("3. two members selected, a member's right-click: Distribute nodes evenly", items.indexOf('Distribute evenly') >= 0, JSON.stringify(items));
+  if (items.indexOf('Distribute evenly') >= 0) await choose('Distribute evenly'); else await page.keyboard.press('Escape');
   var F5 = await file(), others = ['m0', 'p0', 'p1', 'p2'].every(function (id) { return Math.abs(F5[id].b[0] - F4[id].b[0]) < 0.05 && Math.abs(F5[id].b[1] - F4[id].b[1]) < 0.05; });
   ok('3. the members not selected stay', others);
   ok('3. a selected one moved', ['m1', 'm2'].some(function (id) { return Math.abs(F5[id].b[0] - F4[id].b[0]) + Math.abs(F5[id].b[1] - F4[id].b[1]) > 1; }));
