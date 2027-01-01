@@ -1953,7 +1953,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     if (window.m2Grid) window.m2Grid();
   }
   var z = STANDARD, tx = 0, ty = 0;
-  var moved = false; // zoomed or panned away from the mode's view
+  var moved = false, placed = false; // moved: zoomed or panned away from the mode's view; placed: z, tx and ty set for a map in this page (put), before that the starting values, never written to the reload record
 
   // the icon column's Downloads and Open in windows hold what the download row holds, built from it: files and images,
   // then the outside viewers; part 'ext' takes only them, else the files with the outside viewers under a line (class m2-x)
@@ -3915,9 +3915,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   addEventListener('pagehide', function () {
     try {
       var rv = reloaded.r, inEdit = grid.classList.contains('m2-win-edit') && (eRight() || !grid.classList.contains('m2-list-shut')) && !editHeld;   // editHeld: a press on the pencil still waiting for the editor's code, here a press to leave edit mode
-      if (chosen && inEdit)
+      if (chosen && inEdit && placed)
         sessionStorage.setItem('atlas-reload', JSON.stringify({ path: location.pathname, map: recKey(chosen.id), at: addr(chosen.id), hash: location.hash.slice(1), z: z, tx: tx, ty: ty, bz: bz, moved: moved }));
-      else if (!chosen && rv && !rv.done && inEdit)   // reloaded again before the map list came (no map chosen yet): the record read at this load goes on as it was
+      else if (rv && !rv.done && inEdit)   // reloaded again before the map was placed (no map chosen yet, or chosen and not yet put): the record read at this load goes on as it was, never the starting view
         sessionStorage.setItem('atlas-reload', JSON.stringify({ path: rv.path, map: rv.map, at: rv.at, hash: rv.hash, z: rv.z, tx: rv.tx, ty: rv.ty, bz: rv.bz, moved: rv.moved }));
       else sessionStorage.removeItem('atlas-reload');
     } catch (e) { failed("atlas-app.html top", e); }
@@ -6598,7 +6598,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var rv = reloaded();
     if (rv && !rv.done && (m.id === rv.map || recKeyM(m) === rv.map)) { rv.done = true; z = rv.z * rv.bz / bz; tx = rv.tx; ty = rv.ty; moved = rv.moved !== false; panelPlaced(); draw(); }   // reloaded while editing: where it was
     else if (keep) draw(); else if (mode === 'fit') fit(); else standard();
-    loadNodes(m); // after the view, so that a search result can centre its node
+    placed = true; loadNodes(m); // after the view, so that a search result can centre its node
     dlRow(m);
     var source = textOf(m), box = document.getElementById('m2-text');
     box.innerHTML = '';
