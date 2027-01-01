@@ -249,7 +249,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   html[data-theme="washi"] .m2-nav, html[data-theme="washi"] #m2-epanel, html[data-theme="washi"] .m2-info:not(.m2-over) { background: var(--m2-side) var(--m2-fibre-side); }
   html[data-theme="washi"] .m2-icons-on:not(.m2-icon-row) #m2-rail { background: var(--m2-side) var(--m2-fibre-side); }
   html[data-theme="washi"] #m2-view { background: var(--m2-view-bg, #fff); }   /* no fibres under the map: the map window keeps its colour only */
-  html[data-theme="washi"] :is(#m2-list, #m2-setwin, #m2-editwin, #m2-infowin, #m2-epanel-in) { background: var(--m2-side) var(--m2-fibre-side); background-attachment: local; }   /* every panel that scrolls, left and right: its paper moves with what it holds */
+  /* the panes that scroll inside a column (the list, Settings, Info, the Edit window) paint no paper of their own: the column alone paints it, top to foot, so two halves of one column can never differ (tests/right-panel-tone.js) */
   html[data-theme="washi"] .m2-info:not(.m2-over) { background-attachment: local; }
   html[data-theme="washi"] .m2-spaces.m2-space-sw { background: var(--m2-sw-bg) var(--m2-fibre-side); box-shadow: none; border-top: 12px solid transparent; border-bottom: 6px solid transparent; margin-top: -12px; margin-bottom: 2px; top: -12px; }   /* the tabs on the paper too */   /* the list's paper moves with its rows when it scrolls; the panel's own fibres stay under the search and the tabs */
   /* Manga (book Manga themes, step 5, version 5, a step lighter, in neutral greys: the grey version, once
@@ -272,7 +272,6 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   html[data-theme="manga"] :is(.m2-nav, .m2-icons-on:not(.m2-icon-row) #m2-rail, #m2-view)::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5; box-shadow: inset 0 0 0 var(--m2-fw) var(--m2-frame); }
   html[data-theme="manga"] .m2-icons-on:not(.m2-icon-row) #m2-rail { background: var(--m2-side) var(--m2-tone-side); }
   html[data-theme="manga"] #m2-view { background: var(--m2-view-bg); }   /* no tone under the map: the map window white, as in every light theme */
-  html[data-theme="manga"] :is(#m2-list, #m2-setwin, #m2-editwin, #m2-infowin, #m2-epanel-in) { background: var(--m2-side) var(--m2-tone-side); background-attachment: local; }
   html[data-theme="manga"] .m2-info:not(.m2-over) { background-attachment: local; }
   html[data-theme="manga"] .m2-spaces.m2-space-sw { background: var(--m2-sw-bg) var(--m2-tone-side); box-shadow: none; border-top: 12px solid transparent; border-bottom: 6px solid transparent; margin-top: -12px; margin-bottom: 2px; top: -12px; }
   /* the top bar in its own colour (--m2-top), for the themes that give one: on a dark one the name and the pages light; the
@@ -1203,10 +1202,10 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-info-head h3 { font-size: 16px; font-weight: 400; margin: 0; flex: 1; }
   /* a plugin's part of the panel (Overlays): the type of Settings and the Edit window, 12 px, names in their grey and
      headings in their darker grey; its title 13 px */
-  .m2-info.m2-plug { font-size: 12px; color: #5f6368; }
-  .m2-info.m2-plug .m2-info-head h3 { font-size: 13px; color: #202124; } .m2-info.m2-plug:not(.m2-sheet) > .m2-info-head > .m2-info-close { display: none; }   /* one cross: the drop zone's; the panel closed by its icon, as Settings and Edit (book viewer/interface-recipe-5) */
-  .m2-info.m2-plug h4 { font-size: 12px; color: #202124; margin: 12px 0 4px; }
-  .m2-info.m2-plug b { color: #202124; }
+  .m2-info.m2-plug { font-size: 12px; color: var(--m2-muted); }   /* the theme's colours: readable on a dark panel too */
+  .m2-info.m2-plug .m2-info-head h3 { font-size: 13px; color: var(--m2-text-soft); } .m2-info.m2-plug:not(.m2-sheet) > .m2-info-head > .m2-info-close { display: none; }   /* one cross: the drop zone's; the panel closed by its icon, as Settings and Edit (book viewer/interface-recipe-5) */
+  .m2-info.m2-plug h4 { font-size: 12px; color: var(--m2-text-soft); margin: 12px 0 4px; }
+  .m2-info.m2-plug b { color: var(--m2-text-soft); }
   /* close: a thin cross in the soft grey of the group chevrons */
   .m2-info-close { align-self: center; }   /* its look: the close kind, .m2-ui-close (recipe.css) */
   .m2-info p { margin: 0 0 8px; }
