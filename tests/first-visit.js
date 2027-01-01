@@ -3,7 +3,7 @@
 // the bar at the map's top comes after about ten minutes of editing.
 //   0. A change (Cmd+A, an arrow key) asks nothing and shows no bar.
 //   1. Save changes is the right-click's first item, a line under it.
-//   2. Cmd+S asks: Chrome (folder picker): Work from a folder, Work on GitHub, Work in this browser, in that order; a
+//   2. Cmd+S asks: Chrome (folder picker): Work from a folder, Work on GitHub, Work in this browser, in that order, each card's line whole; a
 //      browser without the folder picker: this browser, GitHub, the folder greyed. No token field.
 //   3. GitHub leads to the token step, which says the token's kind (a link to GitHub's page that makes one), the
 //      repositories and permissions, and warns of a classic token under the field; Back returns; Esc closes; Cmd+S asks again; this browser chosen, Cmd+S saves
@@ -51,6 +51,8 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
     ok(t + ': 2. Cmd+S asks where to save', h === 'Where should your maps be saved?', h);
     ok(t + ': 2. cards in order', noFolder ? /this browser.*GitHub.*folder.*\[off\]/.test(c.join('|')) : /^Work from a folder \(recommended\)\|Work on GitHub\|Work in this browser$/.test(c.join('|')), c.join(' | '));
     ok(t + ': 2. no token field', !(await page.isVisible('#m2-ed-gh')));
+    var cut = await page.$$eval('.m2-ask-pick .m2-ask-opt > button:first-child span', function (l) { return l.filter(function (s) { return s.scrollWidth > s.clientWidth + 1; }).map(function (s) { return s.textContent; }); });
+    ok(t + ': 2. every card\'s line shown whole', !cut.length, cut.join(' | '));
     await page.click('.m2-ask-gh'); await settle(page, 200);
     ok(t + ': 3. GitHub: the token step', await page.isVisible('.m2-ask-tok .m2-ask-tin') && !(await page.isVisible('.m2-ask-pick')));
     var o = new URL(base).hostname.split('.')[0], HOW = 'A fine-grained token for ' + o + '/' + o + '-data and ' + o + '/' + o + '.github.io, with Contents and Actions read and write. It stays in this browser.';

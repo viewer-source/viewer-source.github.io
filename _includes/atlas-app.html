@@ -1319,7 +1319,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-ask-opt > button:first-child:hover:not(:disabled), .m2-ask-opt > button:first-child:focus-visible { background: var(--m2-soft); }
   .m2-ask-opt > button:first-child:disabled { cursor: default; opacity: .55; }
   .m2-ask-opt b { display: block; font-weight: 600; }
-  .m2-ask-opt span { display: block; margin-top: 2px; font-size: 13px; color: var(--m2-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .m2-ask-opt span { display: block; margin-top: 2px; font-size: 13px; color: var(--m2-muted); }   /* the line whole, on two lines where the window is narrow */
   .m2-ask-i, .m2-ask-i:hover { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; padding: 0; border: 0; background: none; color: var(--m2-sign); cursor: pointer; }   /* the circled i, as in Settings: no shade */
   .m2-ask-i svg { width: 15px; height: 15px; }
   .m2-ask-switch .m2-ask-say { margin: 2px 0 8px; font-size: 13px; text-align: left; }
