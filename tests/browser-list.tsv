@@ -370,6 +370,7 @@ side-scroll.js	1	-	{base}
 sign-in-hand.js	2	3	
 silent-editor.js	3	-	--data={data}
 sites-per-map.js	4	-	--data={data}
+source-key.js	8	-	{base}
 spaces.js	5	-	
 stack-live.js	6	-	
 standard-sizes-live.js	7	-	{data}
