@@ -1018,8 +1018,12 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   /* offline: a map whose picture this browser has not kept (sw.js), its name grey; chosen, the note in the view */
   .m2-map.m2-off .m2-name { color: #9aa0a6; }
   #m2-offnote, #m2-opening { position: absolute; left: 0; right: 0; top: 45%; margin: 0; text-align: center; color: var(--m2-sign); pointer-events: none; }
-  .m2-wait-bad { color: var(--m2-error); cursor: pointer; }
+  .m2-wait-bad { color: var(--m2-error); cursor: pointer; flex-wrap: wrap; row-gap: 0; }
+  html .m2-item.m2-wait:not(.m2-on) { color: #9aa0a6; }   /* over the looks' colour of the list's names (look-view.css), so a row being added stays grey */
+  html .m2-item.m2-wait.m2-wait-bad:not(.m2-on) { color: var(--m2-error); }   /* and a refused one red, in every theme */
   .m2-wait-why { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .m2-wait-bad .m2-name, .m2-wait-bad .m2-wait-why { flex: 1 1 100%; }   /* a refused file: its name the row's whole width, the reason on a line under it */
+  .m2-wait-bad .m2-wait-why { white-space: normal; overflow-wrap: anywhere; }
   .m2-pend-n { float: right; font-size: 11px; color: #9aa0a6; }
   .m2-marq { position: fixed; z-index: 30; border: var(--m2-hair) solid #9aa0a6; background: rgba(154, 160, 166, 0.12); pointer-events: none; }
   /* a row that can be dragged: no text selection or page scroll by touch while it moves */
@@ -6421,7 +6425,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       });
     });
     if (!q && !shown.length && !hitLinks.length && !owner && signInHere()) box.appendChild(listSignIn());   // an empty site with a data repository: the owner's way in
-    else if (!shown.length && !mols.length && !hitLinks.length) box.appendChild(el('div', 'm2-none', index && index.length || !q ? 'No match' : 'Searching…'));
+    else if (!shown.length && !mols.length && !hitLinks.length && !(wl && !q)) box.appendChild(el('div', 'm2-none', index && index.length || !q ? 'No match' : 'Searching…'));   // wl: the list's first line says why it is empty (GitHub's list missing, own.js privRead)
     // keep the chosen map visible when the list scrolls, with about one and a half items in sight above and below it,
     // so moving up or down the list shows where it goes next
     if (q) listPad = 0;

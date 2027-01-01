@@ -23170,21 +23170,40 @@
   function privRead() {
     if (!privOn()) return privOff(false);
     if (privRun) return privRun;
-    var refused = false, kept = privKept();
+    var kept = privKept(), why = null;
     var list3 = api("/contents/maps?ref=main").then(function(r) {
       if (r.status === 401 || r.status === 403) {
-        refused = true;
-        privOff(true);
+        why = { kind: "token" };
         throw new Error("refused");
       }
       if (r.status === 429) {
+        why = { kind: "limit", at: parseInt(r.headers.get("x-ratelimit-reset"), 10) * 1e3 || 0 };
         privLater(r);
         throw new Error("limit");
       }
-      return mapsNone(r);
+      if (r.status >= 500) {
+        why = { kind: "net" };
+        privLater(null);
+        throw new Error("GitHub " + r.status);
+      }
+      return mapsNone(r).catch(function(e) {
+        if (!why) why = { kind: (e && e.status) >= 500 ? "net" : "access" };
+        throw e;
+      });
+    }, function(e) {
+      why = { kind: "net" };
+      privLater(null);
+      throw e;
     }).then(function(d) {
       return dirWhole("maps", d).then(function(y) {
         return y || d;
+      });
+    });
+    list3.then(function() {
+      listFailSet(null);
+    }, function() {
+      kept.then(function() {
+        if (why) listFailSet(Object.assign({ kept: privShown }, why));
       });
     });
     var clicks = api("/contents/atlas-data?ref=click-data").then(function(r) {
@@ -23194,10 +23213,11 @@
     });
     kept.then(function(k) {
       var ks = k && k.maps, ids = ks ? Object.keys(ks) : [];
-      if (refused || privShown || !ids.length || !privOn() || ids.some(function(id) {
+      if (privShown || !ids.length || !privOn() || ids.some(function(id) {
         return !ks[id].checked;
       })) return;
       privShow(ks, false, 0);
+      if (why) listFailSet(Object.assign({}, why, { kept: true }));
     });
     var p = privRun = Promise.all([list3, kept, clicks]).then(function(x) {
       var files = Array.isArray(x[0]) ? x[0] : [], had = x[1] && x[1].maps || {}, now = {}, md = {}, news = false, rank = { ".sbml": -1, ".graphml": 0, ".xml": 1, ".sbgn": 2 };
@@ -23698,7 +23718,7 @@
     return privKeepQ;
   }
   function privLater(r) {
-    var at2 = parseInt(r.headers.get("x-ratelimit-reset"), 10) * 1e3, wait = at2 > Date.now() ? at2 - Date.now() + 5e3 : 6e4;
+    var at2 = r ? parseInt(r.headers.get("x-ratelimit-reset"), 10) * 1e3 : 0, wait = at2 > Date.now() ? at2 - Date.now() + 5e3 : 6e4;
     clearTimeout(privLimitT);
     privLimitT = setTimeout(function() {
       privLimitT = null;
@@ -23841,7 +23861,7 @@
       },
       isTop,
       cloud: cloudOn,
-      waitLine: waitText,
+      waitLine: listLine,
       tool: { kind: function(id) {
         return fmtOf(V.byId[id] || {});
       }, name: function(id) {
@@ -32431,11 +32451,31 @@
       else b.appendChild(c);
     } else if (!w && c) c.remove();
   }
+  var listFail;
+  function listFailSet(f) {
+    var was = JSON.stringify(listFail);
+    listFail = f || null;
+    if (JSON.stringify(listFail) !== was) waitShow();
+  }
+  function listFailText() {
+    var f = listFail;
+    if (!f) return "";
+    var kept = f.kept ? ", so the list shows your maps as last kept in this browser" : ", so your maps cannot be listed now";
+    var pen = "paste a new token in the Edit window (the pencil, Save to GitHub)";
+    if (f.kind === "limit") return "GitHub's hourly allowance for your token is used up" + kept + ". Read again at " + new Date(f.at || Date.now() + 6e4).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".";
+    if (f.kind === "token") return "GitHub no longer accepts this site's token (expired or withdrawn)" + kept + ". To read them again, " + pen + ".";
+    if (f.kind === "access") return "This site's token cannot read " + (repo() || "the data repository") + kept + ". Give the token access to it, or " + pen + ".";
+    return "GitHub not reached" + kept + ". Tried again in a minute.";
+  }
+  function listLine() {
+    return waitText() || listFailText();
+  }
   function waitShow() {
-    var t = waitText();
+    var t = waitText(), lt = t || listFailText();
     sayWait(t);
     var l = document.getElementById("m2-list");
     if (!l) return;
+    t = lt;
     var w = l.querySelector(":scope > p.m2-wait");
     if (t && !w) {
       w = document.createElement("p");

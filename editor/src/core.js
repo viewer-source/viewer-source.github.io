@@ -457,11 +457,29 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (w && !c) { c = document.createElement('span'); c.className = 'm2-cloud'; c.title = 'Not on GitHub yet, kept in this browser'; c.innerHTML = CLOUD; var n = b.querySelector('.m2-fx') || b.querySelector('.m2-name'); if (n) n.after(c); else b.appendChild(c); }
       else if (!w && c) c.remove();
     }
+    // why the owner's maps were not read from GitHub at the last try (own.js privRead): null once a listing came, else
+    // { kind: 'limit' (the hourly allowance spent, at: its reset), 'token' (401, a token's own 403), 'access' (the data
+    // repository not found with this token), 'net' (GitHub not reached, 5xx), kept: the browser's copy shown }. Said as the
+    // list's first line, so the GitHub tab is never a bare No match (the owner's ask, tests/github-tab-why.js)
+    var listFail;
+    function listFailSet(f) { var was = JSON.stringify(listFail); listFail = f || null; if (JSON.stringify(listFail) !== was) waitShow(); }
+    function listFailText() {
+      var f = listFail;
+      if (!f) return '';
+      var kept = f.kept ? ', so the list shows your maps as last kept in this browser' : ', so your maps cannot be listed now';
+      var pen = 'paste a new token in the Edit window (the pencil, Save to GitHub)';
+      if (f.kind === 'limit') return 'GitHub\'s hourly allowance for your token is used up' + kept + '. Read again at ' + new Date(f.at || Date.now() + 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.';
+      if (f.kind === 'token') return 'GitHub no longer accepts this site\'s token (expired or withdrawn)' + kept + '. To read them again, ' + pen + '.';
+      if (f.kind === 'access') return 'This site\'s token cannot read ' + (repo() || 'the data repository') + kept + '. Give the token access to it, or ' + pen + '.';
+      return 'GitHub not reached' + kept + '. Tried again in a minute.';
+    }
+    function listLine() { return waitText() || listFailText(); }   // the list's first line: changes waiting first, else why GitHub's list is missing
     function waitShow() {
-      var t = waitText();
+      var t = waitText(), lt = t || listFailText();
       sayWait(t);   // offline: the Edit window's line; a passing line: a note (msgs.js)
       var l = document.getElementById('m2-list');
       if (!l) return;
+      t = lt;
       var w = l.querySelector(':scope > p.m2-wait');
       if (t && !w) { w = document.createElement('p'); w.className = 'm2-set-note m2-wait'; l.insertBefore(w, l.firstChild); }
       if (w) { if (t) w.textContent = t; else w.remove(); }
@@ -4796,4 +4814,4 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
     function workWaiting() { return workWait; }
-    export { workWaiting, dirWhole, between, mirrorLines, mirrorPick, mirrorShow, mirrorMarks, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, gridFix, tidyFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, answer, mapKeysAt, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { listFailSet, listLine, workWaiting, dirWhole, between, mirrorLines, mirrorPick, mirrorShow, mirrorMarks, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, gridFix, tidyFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, answer, mapKeysAt, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
