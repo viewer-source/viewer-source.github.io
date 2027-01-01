@@ -45,7 +45,7 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   });
   ok('the window a dialog over the page: 16 px under the browser window\'s top, over the top bar, and 12 px above its bottom', Math.abs(g.wt - 16) < 2 && Math.abs(g.wb - (900 - 12)) < 2 && g.wt < g.vt, JSON.stringify(g));
   ok('the window in the map window\'s colour', g.box === g.view, JSON.stringify(g));
-  ok('the window inside the browser window, reaching past the map window\'s left side', g.wl < g.vl && g.wl >= 7 && g.wr <= 1400 - 7, JSON.stringify(g));
+  ok('the window inside the browser window, starting at the left column\'s right edge (the map window\'s left side here)', Math.abs(g.wl - g.vl) < 1 && g.wr <= 1400 - 7, JSON.stringify(g));
   ok('the icons stay free of it', await page.evaluate(function () { var w = document.getElementById('m2-textwin').getBoundingClientRect().left; return [].every.call(document.querySelectorAll('#m2-rail .m2-ri'), function (b) { return !b.offsetParent || b.getBoundingClientRect().right <= w; }); }));
   ok('nothing greyed behind it', g.bg === 'rgba(0, 0, 0, 0)' || g.bg === 'transparent', g.bg);
   textW = g.tw;
