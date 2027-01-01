@@ -52,7 +52,7 @@ var TIP = 'Set in Settings, Preset';
   }, sel); };
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var kept = function (k) { return page.evaluate(function (k) { return localStorage.getItem(k); }, k); };
-  var within = async function (v) {   // Environment chosen in Settings (its window left closed, so the edit window stays)
+  var within = async function (v) {   // Preset chosen in Settings (its window left closed, so the edit window stays)
     var two = v === 'both';   // no preset for both limits: Strict SBGN, then the limit CellDesigner compatible ticked (Custom)
     v = { '': 'Default', sbgn: 'Strict SBGN', cdc: 'CellDesigner compatible', both: 'Strict SBGN' }[v];
     await page.evaluate(function (v) { var s = document.getElementById('m2-set-within'); s.value = v; s.dispatchEvent(new Event('change')); }, v);

@@ -5,7 +5,7 @@
 //      (BREAKS=<file>: written by the first run with WRITE=1), and read in under 150 ms;
 //   2. a node moved by the arrow key with no limit in force: the change written (the time said; the check itself is no
 //      longer run on its lines, the rest is the writing and drawing of a large map), in under 2 s;
-//   3. the same move under Settings' Strict SBGN (Environment): written, in under 3 s.
+//   3. the same move under Settings' Strict SBGN (Preset): written, in under 3 s.
 // Nothing is saved (no token). No script error.
 //   node tests/limit-check-cost.js [base address] [viewer folder: its editor served in place of the page's] [folder holding test-maps/]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -44,7 +44,7 @@ var FILE = require('./lib/forge.js')(data, 'test-maps/sbgn-ml/pd/sbgn-website/do
   var on = await page.evaluate(function () { var s = document.getElementById('m2-set-within'); if (!s || !Array.prototype.some.call(s.options, function (o) { return o.value === 'Strict SBGN'; })) return false; s.value = 'Strict SBGN'; s.dispatchEvent(new Event('change')); return true; });
   await settle(page, 600);
   if (on) { ms = await nudge(); ok('3. the same under Strict SBGN: written in under 3 s (' + Math.round(ms) + ' ms)', ms < 3000); }
-  else console.log('not run: 3 (no Strict SBGN in Settings, Environment)');
+  else console.log('not run: 3 (no Strict SBGN in Settings, Preset)');
   ok('no script errors', errs.length === 0, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');

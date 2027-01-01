@@ -243,7 +243,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     }
     function mapPdKind() { var k = mapKindNow(); return k === 'pd' || k === 'hybrid'; }   // the map read as Process Description, never by the tab
     function mapLang() { var k = mapKindNow(); return k === 'af' ? 'af' : k === 'pd' || k === 'hybrid' ? 'pd' : palLangNow(); }
-    // Settings, Environment (atlas-app.html, V.within): limits new drawing keeps to, the file's own choices unchanged. A
+    // Settings, Preset (atlas-app.html, V.within): limits new drawing keeps to, the file's own choices unchanged. A
     // page without it: none
     function within() { var w = V.within || {}; return { sbgn: !!w.sbgn, cdc: !!w.cdc }; }
     // one break lifts one row (notation matrix finding 18; the owner: a map that contradicts the setup "removes certain
@@ -800,7 +800,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       })[0];
       pal.querySelector('.m2-ed-pfoldv').textContent = 'Preset: ' + (hit ? hit[0] : 'Custom');
     }
-    // a limit Environment holds (the table's set): the map's own tick shown ticked and pale, its hover saying where it is set;
+    // a limit the Preset holds (the table's set): the map's own tick shown ticked and pale, its hover saying where it is set;
     // the file's own choice unchanged
     // on a map that already holds some of what it refuses, the hover says it is not in force for those (lifted)
     // Show sites, the map's own (the format's F.sites): on every map that keeps sites, never greyed

@@ -1,13 +1,13 @@
-// Settings, Notation, Environment, and the table of pairs (book/settings-logic.md, Environments; book/settings-dependencies.md):
+// Settings, Notation, Preset, and the table of pairs (book/settings-logic.md; book/settings-dependencies.md):
 //   1. All allowed: the edit panel's Strict SBGN and CellDesigner compatible are the map's own, in use; Put on line and
 //      Add circle offered;
-//   2. Environment Strict SBGN: the panel's Strict SBGN ticked and pale, its hover "Set in Settings,
-//      Environment", Process Description only pale; Settings' limit Strict SBGN ticked; Put on line and Add circle not
+//   2. Preset Strict SBGN: the panel's Strict SBGN ticked and pale, its hover "Set in Settings,
+//      Preset", Process Description only pale; Settings' limit Strict SBGN ticked; Put on line and Add circle not
 //      offered; the map's file keeps its own choice (no strict-sbgn written);
 //   3. undone by the keys: All allowed again, the panel's Strict SBGN the map's own, unticked, in use;
-//   4. Environment CellDesigner compatible: the panel's tick ticked and pale with the same hover, Settings' limit
+//   4. Preset CellDesigner compatible: the panel's tick ticked and pale with the same hover, Settings' limit
 //      CellDesigner compatible ticked, the map's own choice not written;
-//   5. Environment both: both ticks held;
+//   5. Preset both: both ticks held;
 //   6. one break lifts one row (notation matrix finding 18): a map that already holds circles, Strict SBGN in Settings:
 //      the tick held, its hover saying it is not in force for what the map holds, Add circle offered, new lines beyond
 //      SBGN and several lines out of a gate still refused; the test set's glycolysis (reduced notation, submap terminals) under both:
@@ -62,7 +62,7 @@ var TIP = 'Set in Settings, Preset';
   }, sel); };
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var kept = function (k) { return page.evaluate(function (k) { return localStorage.getItem(k); }, k); };
-  var within = async function (v) {   // Environment chosen in Settings (its window left closed, so the edit window stays)
+  var within = async function (v) {   // Preset chosen in Settings (its window left closed, so the edit window stays)
     var two = v === 'both';   // no preset for both limits: Strict SBGN, then the limit CellDesigner compatible ticked (Custom)
     v = { '': 'Default', sbgn: 'Strict SBGN', cdc: 'CellDesigner compatible', both: 'Strict SBGN' }[v];
     await page.evaluate(function (v) { var s = document.getElementById('m2-set-within'); s.value = v; s.dispatchEvent(new Event('change')); }, v);
@@ -99,9 +99,9 @@ var TIP = 'Set in Settings, Preset';
   if (spots.proc) { var m1 = await menuAt(spots.proc); ok('All allowed: Put on line offered on a process', has(m1, 'Put on line (experimental)'), JSON.stringify(m1)); }
   if (spots.empty) ok('All allowed: Add circle offered on empty space', has(await menuAt(spots.empty), 'Add circle (experimental)'));
 
-  // 2. Environment Strict SBGN
+  // 2. Preset Strict SBGN
   await within('sbgn');
-  ok('Settings: Environment kept in the browser', (await kept('atlas-work-within')) === 'sbgn');
+  ok('Settings: Preset kept in the browser', (await kept('atlas-work-within')) === 'sbgn');
   var ss = await setRow('#m2-setwin input[data-w="sbgn"]');
   ok('Settings’ limit Strict SBGN ticked, in use', ss.ticked && !ss.pale, JSON.stringify(ss));
   var srn = await setRow('#m2-setwin input[data-n="rn"]');
@@ -119,11 +119,11 @@ var TIP = 'Set in Settings, Preset';
   await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
   await page.keyboard.press('Control+z'); await settle(page, 1000);
   sg = await row('.m2-ed-psbgn');
-  ok('undone: Environment Default again', (await kept('atlas-work-within')) == null && (await page.$eval('#m2-set-within', function (s) { return s.value; })) === 'Default');
+  ok('undone: Preset Default again', (await kept('atlas-work-within')) == null && (await page.$eval('#m2-set-within', function (s) { return s.value; })) === 'Default');
   ok('undone: the panel’s Strict SBGN the map’s own again, unticked, in use', sg.shown && !sg.ticked && !sg.pale && sg.tip !== TIP, JSON.stringify(sg));
   if (spots.proc) ok('undone: Put on line offered again', has(await menuAt(spots.proc), 'Put on line (experimental)'));
 
-  // 4. Environment CellDesigner compatible
+  // 4. Preset CellDesigner compatible
   await within('cdc');
   var sc = await setRow('#m2-setwin input[data-w="cdc"]');
   ok('Settings’ limit CellDesigner compatible ticked, in use', sc.ticked && !sc.pale, JSON.stringify(sc));

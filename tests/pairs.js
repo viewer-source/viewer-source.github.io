@@ -6,7 +6,7 @@
 //      of those listed here as not notation; a row's effect is one the readers know;
 //   2. each when set alone (Settings' limits, the map's own Strict SBGN and CellDesigner compatible, the Activity Flow
 //      tab, which on this Process Description map changes nothing the table holds) and each target checked where it shows: the edit panel (hide: not shown; pale: not clickable; set: ticked,
-//      not clickable, its hover naming Settings, Environment), Settings (a held row ticked and pale), drawing (fan: the
+//      not clickable, its hover naming Settings, Preset), Settings (a held row ticked and pale), drawing (fan: the
 //      AND gate's hover names several lines out; bead: Put on line on a process; ring: Add circle on empty space); a
 //      target the table does not touch under that when is as it was with none;
 //   3. every when taken back: each target as it was.

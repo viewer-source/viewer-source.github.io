@@ -927,7 +927,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-setwin .m2-set-tick-rec { align-items: flex-start; }   /* a name on two lines: the box level with its first */
   #m2-setwin .m2-set-tick-rec input { margin-top: calc((1lh - 12px) / 2); }
   #m2-setwin .m2-set-pad select:focus { outline: none; }   /* no focus ring: a choice is made and the list closes, nothing stays marked */
-  #m2-setwin .m2-set-not .m2-set-env #m2-set-within { width: 100%; max-width: none; text-overflow: ellipsis; }   /* Environment: its name in the label column, the box the rest of the row, its longest choice cut with … (book viewer/interface-recipe-3) */
+  #m2-setwin .m2-set-not .m2-set-env #m2-set-within { width: 100%; max-width: none; text-overflow: ellipsis; }   /* Preset: its name in the label column, the box the rest of the row, its longest choice cut with … (book viewer/interface-recipe-3) */
   /* Every drop-down, one look: every <select> on the page
      (Settings, the Edit window, the right-click windows, the Overlays panel, the dialogs) and the Edit window's own lists
      (Style, Colours, .m2-ed-pdd) are one box, as Fresh's: 22 px high, the edge in the text's grey
@@ -935,7 +935,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
      and Grid size's arrow, 10 by 6, grey, centred in the 20 px each box keeps on its right. Native selects stay native
      (keys, screen readers), drawn with appearance: none. :is(#m2-sel, body) gives the rule an id's weight on every select,
      so a place's own class (.m2-ov-scale) sets the width only and never brings back a look of its own.
-     Width: a box under its label spans the content's width (Environment, Overlays' Scale); a box beside its label fills
+     Width: a box under its label spans the content's width (Preset, Overlays' Scale); a box beside its label fills
      the row after the label column, up to 13em (Theme); in the Edit window the value cell's width, as the text fields. */
   :is(#m2-sel, body) select { -webkit-appearance: none; appearance: none; box-sizing: border-box; height: var(--m2-control-h); padding: 0 20px 0 4px; border: var(--m2-hair) solid var(--m2-dd-edge, var(--m2-button)); border-radius: var(--m2-radius-button); background-color: var(--m2-dd-bg, var(--m2-bg)); color: var(--m2-ed-value, inherit); font: inherit; font-size: 12px; line-height: normal; outline: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2380868b' stroke-width='1.2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: 10px 6px; background-position: right 5px center; }
   :is(#m2-sel, body) select:focus, :is(#m2-sel, body) select:focus-visible { outline: none; border-color: var(--m2-sign-edge); }
@@ -2339,7 +2339,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   }
   // Paddings (Editing): the least room a member pushed or resized against its holder keeps; read by the editor (core.js
   // pads) from the same key, for every map and format. Compartments a number (12 the default) for members and nested
-  // compartments alike, complexes As Repack (what Repack leaves, the default) or a number; steps of 4, to sit on a
+  // compartments alike, complexes Standard (what Repack leaves, the default) or a number; steps of 4, to sit on a
   // 4 grid, 0 the closest
   var PAD_KEY = 'atlas-edit-padding', PAD_STEPS = [0, 4, 8, 12, 16, 24, 32, 48, 64], CX_STEPS = [0, 4, 8, 12, 16, 24, 32];
   function padsGet() { var p = {}; try { p = JSON.parse(localStorage.getItem(PAD_KEY) || '{}') || {}; } catch (e) { failed("atlas-app.html padsGet", e); } return p; }
@@ -2374,7 +2374,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   cxNote(); window.addEventListener('m2-layout', cxNote);
   // a key no longer read (Replace CellDesigner-only glyphs, now per map by the right-click's Replace with SBGN glyphs): forgotten
   try { localStorage.removeItem('atlas-cd-sbgn-open'); } catch (e) { failed("atlas-app.html top", e); }
-  // Notation (Settings, book/settings-logic.md): Environment, a list of presets and Custom (the ticks below match none);
+  // Notation (Settings, book/settings-logic.md): Preset, a list of presets and Custom (the ticks below match none);
   // a preset fills every tick. Limits (Strict SBGN, CellDesigner compatible): new drawing keeps to them on a new map and
   // on every map edited in this browser that does not already break them (create.js mapBreaks), whatever a map's file
   // says, and a new map starts with them; New maps start
@@ -2382,7 +2382,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // V.within). A map's own choices are its file's, changed in the edit panel; nothing here changes a map that exists.
   // Kept in this browser, undone as every setting: the limits one key, atlas-work-within; the values one, atlas-notation ({ val })
   var NOTE_KEY = 'atlas-notation', WITHIN_KEY = 'atlas-work-within';
-  (function () {   // the keys of the eyes and the extensions' ticks read once: a value an eye held on every map is Environment now
+  (function () {   // the keys of the eyes and the extensions' ticks read once: a value an eye held on every map is the Preset now
     var OLD = ['atlas-proposed-fanout', 'atlas-proposed-bead', 'atlas-proposed-circle', 'atlas-cd-compatible'];
     try {
       var o = JSON.parse(localStorage.getItem(NOTE_KEY) || 'null'), cdc = localStorage.getItem(OLD[3]) === 'on';
@@ -2417,7 +2417,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // per pair decided, [when, target, effect], read by Settings (noteShow), the edit panel (create.js palFill) and drawing
   // (create.js ntSets, core.js Put on line, circles.js Make a circle), each with its own state of the whens. Effects: hide
   // (the panel's row not shown; Settings, which lists every row, shows it pale), pale (shown, its own tick kept, not
-  // clickable), refuse (not offered on new drawing; what a map holds is kept), set (shown ticked and pale: Environment
+  // clickable), refuse (not offered on new drawing; what a map holds is kept), set (shown ticked and pale: the Preset
   // holds it), and two that change nothing and record the pair as decided: independent, or undecided (waits for a check).
   // Every tick box of Settings' Notation and of the edit panel's Notation fold is named here, as a when or a target, and
   // every limit (sbgn, cdc) has a row against every other one of them and against fan, bead and ring (tests/pairs.js)
@@ -2446,7 +2446,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // Protein auxiliary unit is not here: a new map starts without it, the map's own tick in the edit panel
   var N_VAL0 = { rn: 1, bind: 0, clone: 0, sitesShown: 0 };
   var SBGN_HOLDS = { rn: 0, clone: 1 };   // the values Strict SBGN holds (the table of pairs): set with it, and unticking one takes it off
-  var PRESETS = [   // the Environment's list: its limits, then each value
+  var PRESETS = [   // the Preset's list: its limits, then each value
     ['Default', '', { rn: 1, bind: 0, clone: 0, sitesShown: 0 }],   // what a browser starts with: nothing limited, new maps without association or clone markers
     ['All allowed', '', { rn: 1, bind: 1, clone: 1, sitesShown: 1 }],   // nothing limited, new maps with every choice on
     ['CellDesigner compatible', 'cdc', { rn: 1, bind: 1, clone: 0, sitesShown: 0 }],
