@@ -740,7 +740,7 @@
     });
   };
   var REDUCED_HEAD = { PHYSICAL_STIMULATION: 'stimulation-reduced', REDUCED_PHYSICAL_STIMULATION: 'stimulation-reduced', NEGATIVE_INFLUENCE: 'inhibition',
-    REDUCED_MODULATION: 'modulation', REDUCED_TRIGGER: 'trigger', POSITIVE_INFLUENCE: 'stimulation-reduced', CATALYSIS: 'catalysis', INHIBITION: 'inhibition' };
+    REDUCED_MODULATION: 'modulation', REDUCED_TRIGGER: 'trigger', TRIGGER: 'trigger', MODULATION: 'modulation', POSITIVE_INFLUENCE: 'stimulation-reduced', CATALYSIS: 'catalysis', INHIBITION: 'inhibition' };
   D.count = function (t, line) {   // a cardinality (the converter's layout.count_box): a box beside the middle of the participant's line, light grey (count in cdrender-rules.md)
     var lens = [], tot = 0, k = 0, i;
     for (i = 0; i + 1 < line.length; i++) { var ax = line[i + 1][0] - line[i][0], ay = line[i + 1][1] - line[i][1]; lens.push(Math.sqrt(ax * ax + ay * ay)); }
