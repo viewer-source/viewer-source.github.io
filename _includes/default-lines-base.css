@@ -72,6 +72,7 @@ html #m2-split { left: -4px; }   /* the list's separator on its line */
 html .m2-info:not(.m2-over) { margin-left: 0; width: var(--m2-info-w, 200px); box-sizing: border-box; padding: 12px 16px; }   /* as wide as the list by default, 260 px (200 for this panel, as the Edit window) */
 @supports selector(::-webkit-scrollbar) { html .m2-info:not(.m2-over) { padding-right: calc(16px - var(--m2-pane-sb, 0px)); } }   /* the scrollbar's 6 px room is always kept (atlas-app), taken from the 16 px, so the content ends where it did and stays there when the panel starts to scroll */
 html .m2:has(.m2-info:not(.m2-over):not(:empty)):not(.m2-info-shut) .m2-main { border-right: 1px solid var(--m2-frame); }
+html .m2-info:not(.m2-over) { align-self: stretch; }   /* the panel on the right (Overlays, a record, a plugin) the whole height of its column, as the list's column and the Edit panel: one tone down to the foot, never a short panel over the page's colour */
 @media (max-width: 940px) {
   html .m2 { width: auto; }
   html .m2-nav { border-right: 0; padding-bottom: 12px; }

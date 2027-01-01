@@ -41,6 +41,7 @@ html .m2-list-shut #m2-split { left: 0; }   /* with the list out of sight, its s
    the map column (the line belongs to the map column) */
 html .m2-info:not(.m2-over) { margin-left: 0; width: var(--m2-info-w, 200px); box-sizing: border-box; padding: 12px 16px; }
 html .m2:has(.m2-info:not(.m2-over):not(:empty)):not(.m2-info-shut) .m2-main { border-right: 1px solid var(--m2-frame); }
+html .m2-info:not(.m2-over) { align-self: stretch; }   /* the panel on the right (Overlays, a record, a plugin) the whole height of its column, as the list's column and the Edit panel: one tone down to the foot, never a short panel over the page's colour */
 /* the Edit panel on the right: the list's padding, its line on its left, down the map column; its separator on that line */
 html #m2-epanel { padding: 12px 12px 0; border-left: 1px solid var(--m2-frame); align-self: stretch; }
 html #m2-split-e { left: -4px; }
