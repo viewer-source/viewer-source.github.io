@@ -242,6 +242,16 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       setText(sbPlaced = t2);
       return was;
     }
+    // the line ends that the file written is read back with at a glyph's centre (sbgn_edit endsRead: a glyph moved or
+    // resized brings a line's other end within 1.5 of the line toward the centre) set there in the GraphML too, so the
+    // editor draws the line as the map viewed or opened again draws it; true when one was set
+    function sbEnds() {
+      if (!sbJs || !sbJs.endsRead) return false;
+      var t3; try { t3 = sbJs.endsRead(src(), shared.text); } catch (e) { return false; }
+      if (t3 === shared.text) return false;
+      setText(t3);
+      return true;
+    }
     var sbK, GEO;
     function __run6() {   // run at start, in order (__start)
     sbK = { sb: null };
@@ -268,6 +278,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         if (folMemo && folMemo[0] === f && folMemo[1] === shared.text) M = {};   // read once per change: the same file and GraphML follow already
         else { try { M = sbJs.follow(f, shared.text); } catch (e) { M = {}; } }
         if (Object.keys(M).length) { setText(sbJs.setPropsAll(shared.text, M)); sbRead(); if (sbK.bad) return sbK.kind; }
+        if (!(folMemo && folMemo[0] === src() && folMemo[1] === shared.text) && sbEnds()) { sbRead(); if (sbK.bad) return sbK.kind; }
         folMemo = [src(), shared.text];
       }
       iconsSettle(how);   // a paint (no how): only a map opened noted
@@ -314,6 +325,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function sbFollow() {   // after a move (changed()): a file the move turned, seen at a paint, followed now
       if (!shared.sb || !sbJs || drag || sbK.sb !== shared.sb) return;
       if (sbPlace()) { parse(); shared.dirty = true; render(); paint(); }   // a line moved: its cardinality with it
+      if (sbEnds()) { parse(); shared.dirty = true; render(); paint(); }   // a glyph moved: a line's far end now read at its glyph's centre
       sbKind();
       if (sbK.bad || sbK.g == null || sbK.g === sbK.af || sbK.failed === shared.text.replace(GEO, '')) return;   // a failed rebuild: not again after every move
       parse(); shared.selP = []; shared.selE = []; shared.dirty = true; render(); paint();   // the GraphML made again: its lines in another order

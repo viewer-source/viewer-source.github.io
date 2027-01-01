@@ -5152,6 +5152,18 @@
     setText(sbPlaced = t2);
     return was;
   }
+  function sbEnds() {
+    if (!sbJs || !sbJs.endsRead) return false;
+    var t3;
+    try {
+      t3 = sbJs.endsRead(src(), shared.text);
+    } catch (e) {
+      return false;
+    }
+    if (t3 === shared.text) return false;
+    setText(t3);
+    return true;
+  }
   var sbK;
   var GEO;
   function __run6() {
@@ -5190,6 +5202,10 @@
       }
       if (Object.keys(M).length) {
         setText(sbJs.setPropsAll(shared.text, M));
+        sbRead();
+        if (sbK.bad) return sbK.kind;
+      }
+      if (!(folMemo && folMemo[0] === src() && folMemo[1] === shared.text) && sbEnds()) {
         sbRead();
         if (sbK.bad) return sbK.kind;
       }
@@ -5262,6 +5278,12 @@
   function sbFollow() {
     if (!shared.sb || !sbJs || drag || sbK.sb !== shared.sb) return;
     if (sbPlace()) {
+      parse();
+      shared.dirty = true;
+      render();
+      paint();
+    }
+    if (sbEnds()) {
       parse();
       shared.dirty = true;
       render();
@@ -5776,7 +5798,7 @@
       node: sbNode,
       set: sbSet,
       def: sbDef,
-      ends: sbEnds,
+      ends: sbEnds2,
       hub: function(i) {
         return !!hubGroup(i);
       },
@@ -6119,7 +6141,7 @@
     if (commit(t2, { name: "properties", sel: ids, quiet: true }) && k === "multimer") packRound(ids);
     return true;
   }
-  function sbEnds(id, o, box3) {
+  function sbEnds2(id, o, box3) {
     var t2 = sbJs.scaleEnds(shared.text, id, o, box3);
     if (t2 !== shared.text) {
       setText(t2);
