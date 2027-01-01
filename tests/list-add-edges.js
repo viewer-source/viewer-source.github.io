@@ -209,6 +209,7 @@ var names = function (page) { return page.$$eval('#m2-list .m2-map .m2-name', fu
     var third = await page.$$eval('.m2-cx button', function (l) { var r = l[2].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, t: l[2].textContent }; });
     await page.mouse.move(third.x, third.y, { steps: 10 }); await page.waitForTimeout(400);
     var lit = await page.$$eval('.m2-cx button', function (l) { return l.filter(function (x) { var c = getComputedStyle(x).backgroundColor; return c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent'; }).map(function (x) { return x.textContent; }); });
+    if (picDir) await page.screenshot({ path: path.join(picDir, 'menulit.png'), clip: await page.$eval('.m2-cx', function (m) { var r = m.getBoundingClientRect(); return { x: Math.max(0, r.left - 60), y: Math.max(0, r.top - 30), width: r.width + 120, height: Math.min(r.height + 60, 760 - Math.max(0, r.top - 30)) }; }) });
     ok('menulit: only the item under the pointer lit', lit.length === 1 && lit[0] === third.t, JSON.stringify(lit));
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     await page.mouse.click(at.x, at.y, { button: 'right' }); await page.waitForTimeout(600);
@@ -231,6 +232,7 @@ var names = function (page) { return page.$$eval('#m2-list .m2-map .m2-name', fu
     ok('deleted: E does not edit it', !(await page.$('.m2-editing')));
     await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 5000); await listShown(page);
     var s2 = await st();
+    if (picDir) await page.screenshot({ path: path.join(picDir, 'deleted.png'), clip: { x: 0, y: 0, width: 700, height: 800 } });
     ok('deleted: after a reload the same, Deleted open, its row lit, no pencil', s2.on === 'deleted-map' && s2.binned && !s2.pencil, JSON.stringify(s2));
     ok('deleted: no script errors', !page.errs.length, page.errs.join(' | '));
     await ctx.close();
