@@ -45,7 +45,12 @@ var WORDS = { limit: /hourly allowance.*Read again at \d/, token: /no longer acc
     var tag = mode + (keptFirst ? ', kept copy' : ', empty browser');
     if (WORDS[mode]) ok(tag + ': the list says why GitHub\'s list is missing', WORDS[mode].test(st.line) && (!keptFirst || /last read from GitHub \(read /.test(st.line)), JSON.stringify(st.line));
     ok(tag + ': never a bare "No match"', !st.bare);
-    if (/^(token|own403|access|other)$/.test(mode)) ok(tag + ': the sign-in for a new token under the line', form);
+    if (/^(token|own403|access|other)$/.test(mode)) {
+      ok(tag + ': the sign-in for a new token under the line', form);
+      await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(1500);
+      var fld = await page.evaluate(function () { var f = document.getElementById('m2-ed-gh'), b = document.getElementById('m2-ed-gh-go'); return !!f && !f.hidden && f.offsetParent !== null && !!b && /Connect/.test(b.textContent); });
+      ok(tag + ': the pencil\'s Edit window shows the token field with Connect', fld);
+    }
     if (keptFirst) ok(tag + ': the owner\'s map still listed', st.own === 1, st.own + ' listed');
     await ctx.close();
   };

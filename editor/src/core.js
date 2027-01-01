@@ -466,7 +466,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       var was = JSON.stringify(listFail), k0 = listFail && listFail.kind; listFail = f || null;
       if (JSON.stringify(listFail) === was) return;
       waitShow();
-      if ((listFail && listFail.kind) !== k0 && V.refreshMine) V.refreshMine();   // the list drawn again: its sign-in under the line comes or goes (atlas-app.html buildList)
+      if ((listFail && listFail.kind) !== k0) { if (V.refreshMine) V.refreshMine(); if (box) buttons(); }   // the Edit window's token field comes or goes with it (buttons)   // the list drawn again: its sign-in under the line comes or goes (atlas-app.html buildList)
     }
     function listFailKind() { return listFail ? listFail.kind : ''; }
     function listFailText() {
@@ -475,7 +475,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       var at = 0; try { at = +localStorage.getItem('atlas-gh-read') || 0; } catch (e) { failed("core.js listFailText", e); }
       var when = at ? ' (read ' + new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ')' : '';
       var kept = f.kept ? ', so the list shows your maps as last read from GitHub' + when + ', kept in this browser' : ', so your maps cannot be listed now';
-      var pen = 'sign in below with the site\'s new token';
+      var pen = 'sign in below with the site\'s new token (or paste it in the Edit window, the pencil, and press Connect)';
       if (f.kind === 'limit') return 'GitHub\'s hourly allowance for your token is used up' + kept + '. Read again at ' + new Date(f.at || Date.now() + 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.';
       if (f.kind === 'token') return 'GitHub no longer accepts this site\'s token (expired or withdrawn)' + kept + '. To read them again, ' + pen + '.';
       if (f.kind === 'access') return 'This site\'s token cannot read ' + (repo() || 'the data repository') + kept + '. Sign in below with a token that can read it.';
@@ -2028,7 +2028,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       // a visitor editing a map of the site with no token: where maps are saved is asked at the first change, the first time
       // in this browser (localBox, askFirst); the token field only after a disconnect or a refused token, else Switch where maps are saved
       var visitor = !!(on && site && !site.mine && !token());
-      ghForm(visitor && (offSay != null || ghWant));
+      var refused = !!token() && (listFail && (listFail.kind === 'token' || listFail.kind === 'access') || waitFail === 'token');   // the stored token refused by GitHub: a new one pasted here, with or without a map open
+      ghForm(visitor && (offSay != null || ghWant) || refused);
       localBox();
       box.querySelector('#m2-ed-back').hidden = on || !shared.text;
       box.querySelector('#m2-ed-back').textContent = 'Back to ' + name;

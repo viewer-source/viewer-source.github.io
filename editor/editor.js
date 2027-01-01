@@ -32568,7 +32568,10 @@
     listFail = f || null;
     if (JSON.stringify(listFail) === was) return;
     waitShow();
-    if ((listFail && listFail.kind) !== k0 && V.refreshMine) V.refreshMine();
+    if ((listFail && listFail.kind) !== k0) {
+      if (V.refreshMine) V.refreshMine();
+      if (box2) buttons();
+    }
   }
   function listFailKind() {
     return listFail ? listFail.kind : "";
@@ -32584,7 +32587,7 @@
     }
     var when = at2 ? " (read " + new Date(at2).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + ")" : "";
     var kept = f.kept ? ", so the list shows your maps as last read from GitHub" + when + ", kept in this browser" : ", so your maps cannot be listed now";
-    var pen = "sign in below with the site's new token";
+    var pen = "sign in below with the site's new token (or paste it in the Edit window, the pencil, and press Connect)";
     if (f.kind === "limit") return "GitHub's hourly allowance for your token is used up" + kept + ". Read again at " + new Date(f.at || Date.now() + 6e4).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".";
     if (f.kind === "token") return "GitHub no longer accepts this site's token (expired or withdrawn)" + kept + ". To read them again, " + pen + ".";
     if (f.kind === "access") return "This site's token cannot read " + (repo() || "the data repository") + kept + ". Sign in below with a token that can read it.";
@@ -34996,7 +34999,8 @@
     });
     box2.querySelector("#m2-ed-save").hidden = !!site;
     var visitor = !!(on && site && !site.mine && !token());
-    ghForm(visitor && (offSay != null || ghWant));
+    var refused = !!token() && (listFail && (listFail.kind === "token" || listFail.kind === "access") || waitFail === "token");
+    ghForm(visitor && (offSay != null || ghWant) || refused);
     localBox();
     box2.querySelector("#m2-ed-back").hidden = on || !shared.text;
     box2.querySelector("#m2-ed-back").textContent = "Back to " + name;
