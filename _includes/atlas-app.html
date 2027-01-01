@@ -4597,7 +4597,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var edge = nb && nb.right <= r.left + 1 && nb.bottom > r.top ? nb.right : 8;   // the left column beside the map: its icons stay free, the window starts at its right edge
     if (tw) {   // side by side: the width and place the text has below the map (textWidth), so a panel opened, shut or dragged changes nothing
       var w0 = (tw[0] + 58 - less) * k, l0 = tw[1] * k + (tw[0] * k - w0) / 2;
-      var wf = Math.min(w0, winW() - 8 - edge), lf = Math.max(edge, Math.min(l0, winW() - 8 - wf));
+      var lf = Math.max(edge, Math.min(l0, winW() - 8 - w0)), wf = Math.min(w0, winW() - 8 - lf, l0 + w0 - lf);   // pushed off the left column: narrower, its right end where the text's is, clear of the Edit window's ? beside it
       return [lf / k, top / k, wf / k, h / k];
     }
     if (eRight()) {   // the same width with the Edit panel open or shut: the map's right side as it is with the panel's column open
