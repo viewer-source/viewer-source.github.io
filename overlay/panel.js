@@ -23,7 +23,9 @@
 //   ViewerOverlay.values(nodes, node) -> [{ title, text, colour }] a node's value in each ticked dataset
 //   ViewerOverlay.panel(box, env) fills box with the Overlays panel
 //     env: { nodes() -> the map's click data or null, editing() -> true in edit mode, redraw() redraws the map,
-//            again() fills the panel again }
+//            again() fills the panel again, did(apply, was, now) records a step of the settings' history (undone and
+//            redone by Cmd+Z and Cmd+Shift+Z in the order made) }
+//   ViewerOverlay.busy() -> true while the legend or the area to add data is open (Esc closes that first)
 // The panel (book #/viewer/overlays-13, notes/overlays-compact-panel.md): one line per dataset, its tick, name, count on
 // this map and ▸; ▸ opens its details (its colours with their distribution and ends, the rows not on the map, Shown on,
 // remove; the rest behind its (i)), several open at once; above the list the menu Scale (its label and menu on one row),
@@ -98,9 +100,30 @@
       t.oncomplete = function () { res(q && q.result); }; t.onerror = t.onabort = function () { rej(t.error); };
     }); });
   }
+  // undo (the settings' history, env.did): the store as the reader left it after each change, files by id, their bytes
+  // and tables kept in held so a removed file comes back; the open cards, the groups open or shut and the add area are
+  // the panel's arrangement, no step
+  var held = {}, last = null, batch = 0;   // batch: inside one change of several saves (Remove group), recorded once at its end
+  function snap() {
+    store.files.forEach(function (f) { held[f.id] = f; });
+    return JSON.parse(JSON.stringify({ files: store.files.map(function (f) { return { id: f.id, name: f.name, label: f.label || null, titles: f.titles || {}, gone: f.gone || [], names: f.names, methods: f.methods || {}, types: f.types || {}, scope: f.scope, home: f.home || null }; }),
+      ticked: store.ticked, groups: store.groups.map(function (g) { return { id: g.id, name: g.name, scope: g.scope, home: g.home || null, sets: g.sets }; }), method: store.method || null }));
+  }
+  function put(v) {   // a step undone or redone: the store as it was, the map drawn again
+    v = JSON.parse(JSON.stringify(v));
+    store.files = v.files.map(function (x) { var f = held[x.id]; ['name', 'label', 'titles', 'gone', 'names', 'methods', 'types', 'scope', 'home'].forEach(function (k) { f[k] = x[k]; }); return f; });
+    store.ticked = v.ticked; store.groups = v.groups; store.method = v.method;
+    var has = function (t) { return !!fileOf(store, t[0]); };
+    store.opens = store.opens.filter(has);
+    store.shut = store.shut.filter(function (id) { return !!groupById(id); });
+    if (!store.files.length) S().adding = null;   // no data: the area to add it open
+    last = v; ver++; save(); redraw();
+  }
   function listed() { try { return JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { return []; } }
   function save() {   // the store kept in this browser, or let go when it has no file (the reader removed them all)
     if (store.loading) return store.loading.then(function () { return save(); });   // never written over what is still being read
+    var now = snap();   // a change since the last one: a step of the settings' history
+    if (!batch) { if (last && env && env.did && JSON.stringify(now) !== JSON.stringify(last)) env.did(put, last, now); last = now; }
     var id = location.pathname + '|' + DS, ks = listed().filter(function (x) { return x !== DS; });
     if (store.files.length) ks.push(DS);
     try { if (ks.length) localStorage.setItem(KEY, JSON.stringify(ks)); else localStorage.removeItem(KEY); } catch (e) {}
@@ -128,8 +151,8 @@
     if (store.read && !listed().some(function (x) { return x !== DS; })) return Promise.resolve(false);   // read already: the map is drawn as it is put on screen
     if (store.loading) return store.loading.then(function () { return false; });
     store.loading = read();
-    return store.loading.then(function (v) { store.loading = null; store.read = true; if (v) save(); again(); return k === key && on(); },
-      function () { store.loading = null; store.read = true; return false; });
+    return store.loading.then(function (v) { store.loading = null; store.read = true; last = snap(); if (v) save(); again(); return k === key && on(); },
+      function () { store.loading = null; store.read = true; last = snap(); return false; });
   }
   function grab(rec, scope, home, from) {   // a record's files into the store, read again from the bytes kept; its ticks and open cards with them
     if (!rec || !rec.files) return Promise.resolve();
@@ -645,7 +668,7 @@
       ['Remove group', function () {
         var ps = g.sets.slice();
         store.groups = store.groups.filter(function (x) { return x !== g; }); store.shut = store.shut.filter(function (id) { return id !== g.id; });
-        ps.forEach(function (t) { var f = fileOf(store, t[0]); if (f && f.table) dropSet(f, t[1]); });
+        batch++; try { ps.forEach(function (t) { var f = fileOf(store, t[0]); if (f && f.table) dropSet(f, t[1]); }); } finally { batch--; }
         ver++; save(); redraw();
       }]
     ];
@@ -689,7 +712,7 @@
   var UP = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 16V4M6.5 9.5 12 4l5.5 5.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var MENU = { 'as given': 'As given (\u22121 to 1)', 'linear to max': 'Linear, normalised to max |value|',
     'linear to p95': 'Fit to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares', 'log': 'Log, normalised to max |value|' };
-  var SCALE = C.METHODS;
+  var SCALE = C.METHODS, SHORT = { 'linear to max': 'Linear', 'log': 'Log' };
   var TYPES = { 'log ratio': 'log ratios', 'ratio': 'ratios, log2 taken', 'level': 'levels' };
   var TYPE_MENU = { 'log ratio': 'changes around 0', 'ratio': 'ratios around 1', 'level': 'amounts' };
   var TYPE_SAYS = { 'log ratio': 'Numbers read as changes: blue down, red up.', 'ratio': 'Numbers read as ratios around 1, log2 taken: blue down, red up.',
@@ -895,9 +918,11 @@
   function scaleMenu(box, s) {
     var mine = picked(), auto = viewDefault();
     var sel = el('select', 'm2-ov-scale'), lab = el('label', 'm2-ov-row m2-ov-scalerow', 'Scale ');
-    sel.setAttribute('aria-label', 'Scale'); sel.title = 'One scale for every ticked dataset';
-    SCALE.forEach(function (k) { var op = el('option', null, MENU[k]); op.value = k; if (k === (mine || auto)) op.selected = true; sel.appendChild(op); });
-    sel.addEventListener('change', function () { s.method = sel.value; ver++; save(); redraw(); });
+    sel.setAttribute('aria-label', 'Scale');
+    SCALE.forEach(function (k) { var op = el('option', null, SHORT[k] || MENU[k]); op.value = k; op.title = MENU[k]; if (k === (mine || auto)) op.selected = true; sel.appendChild(op); });   // the menu's short word, its full method on hover: it reads whole at the panel's narrowest
+    var tip = function () { sel.title = 'One scale for every ticked dataset: ' + MENU[sel.value].replace(/^(\w+)/, function (w) { return w.toLowerCase(); }); };
+    tip();
+    sel.addEventListener('change', function () { tip(); s.method = sel.value; ver++; save(); redraw(); });
     lab.appendChild(sel); box.appendChild(lab);
   }
   // where a file is shown: this map, this folder (left out for a map in no folder) or every map of the list; set on this
@@ -1091,5 +1116,6 @@
     '.m2-ov-data { margin: 0; padding: 0; list-style: none; } .m2-ov-data span { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1px solid ' + FADED + '; }' +
     '.m2-ov-data li { margin: 2px 0; }';
   document.head.appendChild(css);
-  window.ViewerOverlay = { on: on, paint: paint, values: values, panel: panel, use: use, keyOf: keyOf, KEY: KEY };
+  function busy() { return !!(keyOpen || document.querySelector('#m2-info .m2-ov-drop')); }
+  window.ViewerOverlay = { on: on, paint: paint, values: values, panel: panel, use: use, keyOf: keyOf, busy: busy, KEY: KEY };
 })();

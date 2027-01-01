@@ -267,6 +267,7 @@ original.js	5	-
 outside-files.js	manual	-	run by the test sets (tools/test-set/run_set.sh)
 overlay-dark.js	3	-	
 overlay-edit-modes.js	manual	-	needs gh with read access to the data repository (the owner connected); about 3 minutes
+overlay-esc.js	8	-	{base}
 overlay-fill.js	2	-	{base}
 overlay-folder.js	5	-	{base}
 overlay-group.js	5	-	{base}
@@ -274,7 +275,9 @@ overlay-lines.js	3	-	{base}
 overlay-methods.js	5	-	{base}
 overlay-reload.js	6	-	
 overlay-restart.js	6	-	
+overlay-scale-fit.js	9	-	{base}
 overlay-unannotated.js	5	-	{base}
+overlay-undo.js	7	-	{base}
 overlay-view.js	5	-	{base}
 own-map-menu.js	6	-	--data={data}
 own-to-github.js	7	-	

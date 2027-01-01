@@ -4935,8 +4935,15 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var box = el('div', 'm2-ov');
     info.appendChild(box);
     window.ViewerOverlay.panel(box, { nodes: function () { return nodes; }, editing: function () { return grid.classList.contains('m2-editing'); },
-      redraw: darkSwitched, again: renderInfo });
+      redraw: darkSwitched, again: renderInfo, did: setDid });
   }
+  // Esc closes the Overlays panel, as its cross, once nothing over it takes the key first (a menu, a window, the
+  // legend or the area to add data, a selection's record, a text field)
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !ovlShown() || sel || lit || grid.classList.contains('m2-editing') || typingText()) return;
+    if (!window.ViewerOverlay || window.ViewerOverlay.busy() || document.querySelector('.m2-cx, .m2-me-veil:not(.m2-say-free)')) return;
+    closeInfo();
+  }, true);
   function ovlNodes(m) {   // the click data the overlay is joined to: the build's, or a reader's map's own (own.js clickOf)
     if (m.annotation) return get(m.annotation + ver(m)).then(function (d) { return d ? d.nodes : null; });
     return m.clickOwn ? m.clickOwn().catch(function () { return null; }) : Promise.resolve(null);
