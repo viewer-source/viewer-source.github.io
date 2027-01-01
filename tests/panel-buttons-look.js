@@ -7,8 +7,8 @@
 // and corners are. A joined switch's inner corners are square on purpose: only its outer corners are read.
 // Steps 4 and 5 too: Settings' order and Map size row, section names in the list's folder grey, names of items in one grey
 // in Settings and the Edit window, an Edit tick in #5f6368, no Angle step, the search field framed as a drop-down, Overlays
-// with no cross in its head. The layout of step 3 is read with it: Settings' controls start at one place (the label column), the Edit tools on one
-// line with the ? last, Grid size, Style and Colours start at one place. No script error.
+// with no cross in its head. The layout of step 3 is read with it: Settings' controls start at one place (the label column), the Edit tools 5 on the
+// first line with the ? last, Grid size, Style and Colours start at one place. No script error.
 //   node tests/panel-buttons-look.js [base address] [viewer folder: its editor and page's changes served in place of the site's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var settle = require('./lib/settle.js'), OM = require('./lib/open-map.js'), hunks = require('./lib/page-hunks.js');
@@ -108,7 +108,7 @@ var MAPS = [['fncvwrqj', 'SBGN-ML', 'Glycolysis'], ['pgrxmagx', 'CellDesigner', 
       return { tops: tops, rail: rail, lastId: tools.length ? tools[tools.length - 1].id : '', grid: x(document.getElementById('m2-ed-gsize')),
         rows: Array.from(document.querySelectorAll('#m2-editwin .m2-ed-pmap tr[data-k]')).filter(function (r) { return r.offsetParent && r.querySelector('.m2-ed-pdd'); }).map(function (r) { return x(r.querySelector('.m2-ed-pdd')); }) };
     });
-    ok(at + ', Edit: the tools wrap as the icons on top do (' + T.tops.length + ' tools, ' + T.rail.length + ' icons)', T.tops.length >= 6 && T.tops.every(function (v, i) { return i === 0 || v >= T.tops[i - 1]; }) && T.tops.filter(function (v) { return v === T.tops[0]; }).length === Math.min(T.tops.length, T.rail.filter(function (v) { return v === T.rail[0]; }).length), T.tops.join() + ' / ' + T.rail.join());
+    ok(at + ', Edit: 5 tools on the first line at the usual width, the rest below in order (' + T.tops.length + ' tools)', T.tops.length >= 6 && T.tops.every(function (v, i) { return i === 0 || v >= T.tops[i - 1]; }) && T.tops.filter(function (v) { return v === T.tops[0]; }).length === 5, T.tops.join());
     ok(at + ', Edit: the ? at the line\u2019s end', T.lastId === 'm2-ed-help', T.lastId);
     var G = await page.evaluate(function () {
       var th = Array.from(document.querySelectorAll('#m2-editwin .m2-ed-pmap tr[data-k] th')).filter(function (e) { return e.offsetParent; })[0], cb = document.querySelector('#m2-editwin input[type="checkbox"]');
