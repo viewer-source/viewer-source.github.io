@@ -31,7 +31,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await settle(page, 3000);
+    await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await settle(page, 3000);
   };
   // a point on screen inside node id's box and off every smaller node box inside it (its members), nearest its centre
   // (the drawing takes no pointer events, so the boxes are read, not elementFromPoint)

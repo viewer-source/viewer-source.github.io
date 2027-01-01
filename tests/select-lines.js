@@ -34,7 +34,7 @@ if (!data) { console.log('give --data=<clone of the site\'s data repository>'); 
   var open = async function (f) {
     await OM.byFile(page, base, path.join(data, f));
     if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await settle(page, 3000);
+    await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await settle(page, 3000);
   };
   var drawn = function () { return page.$$eval('#m2-img [data-e]', function (l) { return Array.from(new Set(l.map(function (x) { return x.getAttribute('data-e'); }))); }); };
   // right-clicks along line id until a menu with Select all lines opens: its items' names, else null

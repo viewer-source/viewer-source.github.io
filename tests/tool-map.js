@@ -131,7 +131,7 @@ async function folder(b) {
     window.showDirectoryPicker = function () { return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps', { create: true }); }); };
   });
   var P = await open(ctx);
-  await P.page.click('.m2-ri[data-win="edit"]'); await P.page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await settle(P.page, 1500);
+  await P.page.click('.m2-ri[data-win="edit"]'); await P.page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await settle(P.page, 1500);
   await M.chooseFolder(P.page); await settle(P.page, 2500);
   await P.page.click('.m2-ri[data-win="edit"]').catch(function () {}); await settle(P.page, 800);   // editing left: the list's maps are the work
   var kept = function () {

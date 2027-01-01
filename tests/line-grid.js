@@ -51,7 +51,7 @@ var STEPS = [[8, 4], [16, 8], [10, 5]];
 
     await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-e]').length > 0; }, null, { timeout: 30000 }); await settle(page, 3000);
+    await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()) && document.querySelectorAll('#m2-img [data-e]').length > 0; }, null, { timeout: 30000 }); await settle(page, 3000);
     // the longest drawn line between two nodes
     var arc = await page.evaluate(function () {
       var len = function (g) { var q = Array.prototype.slice.call(g.querySelectorAll('path, polyline')).filter(function (x) { return x.getTotalLength; }).map(function (x) { return x.getTotalLength(); }); return Math.max.apply(null, [0].concat(q)); };

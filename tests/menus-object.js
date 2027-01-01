@@ -62,7 +62,7 @@ var PAGE = /^(Switch to|New SBGN-ML map|New CellDesigner map|Full screen|Downloa
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 }); await settle(page, 2000);
     var vEmpty0 = await page.evaluate(function () { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.left + 10, r.top + 10]; });
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-n]').length > 0; }, null, { timeout: 30000 }); await settle(page, 3000);
+    await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()) && document.querySelectorAll('#m2-img [data-n]').length > 0; }, null, { timeout: 30000 }); await settle(page, 3000);
     var pl = await places();
     ok(h + ': places found (a node, a line, inside a complex, empty space)', pl.leaf && pl.line && pl.cpx && pl.empty, JSON.stringify(pl));
     if (!(pl.leaf && pl.empty)) continue;

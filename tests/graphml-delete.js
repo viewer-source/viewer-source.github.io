@@ -66,7 +66,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
   var edit = async function () {
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 60000 });
+    await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 60000 });
     await settle(page, 2500);
   };
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };

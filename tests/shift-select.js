@@ -71,7 +71,7 @@ var MAPS = [['test-glycolysis-sbgn', 'compartment', 'macromolecule'], ['test-gly
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-n]').length > 0; }, null, { timeout: 30000 }); await settle(page, 3000);
+    await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()) && document.querySelectorAll('#m2-img [data-n]').length > 0; }, null, { timeout: 30000 }); await settle(page, 3000);
     // the largest complex on screen holding a member that holds nothing, zoomed in (Ctrl with the wheel) to 400 px or more
     var view = await page.$eval('#m2-view', function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
     var inR = function (a, c) { return a[0] >= c[0] - 0.5 && a[1] >= c[1] - 0.5 && a[2] <= c[2] + 0.5 && a[3] <= c[3] + 0.5; }, area = function (a) { return (a[2] - a[0]) * (a[3] - a[1]); };

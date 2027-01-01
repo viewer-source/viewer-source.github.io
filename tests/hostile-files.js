@@ -107,7 +107,7 @@ function sbgnml() {
     await harmless('added and shown');
     if (!(await page.$('.m2-ri[data-win="edit"]:visible'))) { ok('the Edit tab offered', false); continue; }
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }).catch(function () {});
+    await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }).catch(function () {});
     await settle(page, 2500);
     var hasMap = await page.evaluate(function () { return !!window.m2EditNow(); });
     var st = hasMap ? '' : await M.status(page);

@@ -58,7 +58,7 @@ var ED = process.env.OLD ? require('child_process').execSync('git show HEAD:view
     await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + h), { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-n]').length > 0; }, null, { timeout: 30000 }); await settle(page, 3000);
+    await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()) && document.querySelectorAll('#m2-img [data-n]').length > 0; }, null, { timeout: 30000 }); await settle(page, 3000);
     var ms = await middles();
     ok(h + ': a line with its middle off every node on screen', ms.length > 0);
     if (!ms.length) continue;

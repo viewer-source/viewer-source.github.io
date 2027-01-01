@@ -48,7 +48,7 @@ var data = (process.argv.slice(2).find(function (a) { return a.slice(0, 7) === '
     await page.goto('about:blank'); await OM.byAddress(page, base, id);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow() && !!window.m2EditHiddenNow; }, null, { timeout: 60000 });
+    await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()) && !!window.m2EditHiddenNow; }, null, { timeout: 60000 });
     await settle(page, 2500);
   };
   // a point of the map on screen: the centre of the place's front element
@@ -153,7 +153,7 @@ var data = (process.argv.slice(2).find(function (a) { return a.slice(0, 7) === '
   await OM.byFile(page, base, path.join(here, 'tests', 'sbml-cases', 'covered.xml'));
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { return !!window.m2EditNow() && !!window.m2EditHiddenNow; }, null, { timeout: 60000 });
+  await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()) && !!window.m2EditHiddenNow; }, null, { timeout: 60000 });
   await settle(page, 2500);
   p = await places();
   ok('ATP marked as wholly under hexokinase', p.length === 1 && p[0].name === 'ATP' && p[0].under === 'hexokinase' && p[0].shown, p);
@@ -173,7 +173,7 @@ var data = (process.argv.slice(2).find(function (a) { return a.slice(0, 7) === '
   await OM.byFile(page, base, path.join(data, 'examples', 'sbml', 'reactome-R-HSA-70326-glucose-metabolism.sbml'));
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { return !!window.m2EditNow() && !!window.m2EditHiddenNow; }, null, { timeout: 60000 });
+  await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()) && !!window.m2EditHiddenNow; }, null, { timeout: 60000 });
   await settle(page, 2500);
   ok('no place marked', (await places()).length === 0, await places());
   var ph = await page.evaluate(function () { return document.querySelectorAll('#m2-img [data-n^="layout_hidden_compartment"]').length; });
@@ -185,7 +185,7 @@ var data = (process.argv.slice(2).find(function (a) { return a.slice(0, 7) === '
   await OM.byFile(page, base, path.join(data, 'maps', 'circle-vitamin-k-extended.sbgn'));
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { return !!window.m2EditNow() && !!window.m2EditHiddenNow; }, null, { timeout: 60000 });
+  await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()) && !!window.m2EditHiddenNow; }, null, { timeout: 60000 });
   await settle(page, 2500);
   ok('no place marked, no red squares', (await places()).length === 0 && (await marks()) === 0, await places());
 

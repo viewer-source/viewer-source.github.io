@@ -55,7 +55,7 @@ var MAPS = [
     await page.goto('about:blank'); await OM.byAddress(page, base, id);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 60000 });
+    await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 60000 });
     if (sel) await page.waitForSelector(sel, { state: 'visible', timeout: 30000 });
     await settle(page, 2000);
   };

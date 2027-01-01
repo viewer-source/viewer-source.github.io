@@ -68,8 +68,8 @@ var dataDir = (process.argv.filter(function (a) { return /^--data=/.test(a); })[
   };
   var enterEdit = async function () {
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
-    if (!(await page.evaluate(function () { return !!window.m2EditNow(); }))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow() && document.querySelectorAll('#m2-img [data-e]').length > 0; }, null, { timeout: 30000 }); await settle(page, 2500);
+    if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
+    await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()) && document.querySelectorAll('#m2-img [data-e]').length > 0; }, null, { timeout: 30000 }); await settle(page, 2500);
   };
 
   var yEnd = function (arc) { return page.evaluate(function (id) {   // a GraphML edge's target port as its file holds it

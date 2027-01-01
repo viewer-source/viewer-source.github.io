@@ -39,7 +39,7 @@ var MAPS = ['asthmamap-mast-cell-celldesigner', 'asthmamap-mast-cell-graphml', '
     await page.goto('about:blank'); await OM.byAddress(page, base, id);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 60000 });
+    await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 60000 });
     await settle(page, 2500);
     for (var z = 0; z < 3; z++) { await page.click('button:text-is("+")'); await settle(page, 300); }   // closer, so a complex's members leave room to click it
     // complexes in sight holding two or more nodes, with points in each on none of them, its edge first (a GraphML group

@@ -34,7 +34,7 @@ function helpers(page) {
   h.edit = async function () {
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await settle(page, 1500);
+    await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await settle(page, 1500);
   };
   h.move = async function (keys, nth) {   // nth: the nth node in view (0 the first)
     var c = await page.$$eval('#m2-img [data-n]', function (l, nth) { var k = 0; for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.left > 300 && r.top > 100 && r.right < 1380 && r.bottom < 880 && k++ === (nth || 0)) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; }, nth || 0);

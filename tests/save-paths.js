@@ -34,7 +34,7 @@ function helpers(page) {
   h.edit = async function () {
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await settle(page, 1500);
+    await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await settle(page, 1500);
   };
   h.leave = async function () { await page.click('.m2-ri[data-win="list"]'); await settle(page, 800); };
   h.move = async function () {
@@ -206,7 +206,7 @@ async function browser(b) {
   ok('a move kept as a draft in this browser', (await draft()) === t1 && t1 !== t0);
   await page.reload({ waitUntil: 'load' }); await settle(page, 2500);
   ok('after a reload the bar says the draft is kept here', await page.$eval('#m2-keepbar', function (e) { return !e.hidden && /kept in this browser only/.test(e.textContent); }).catch(function () { return false; }));
-  if (!(await page.$('#m2-editwin:visible'))) await h.edit(); else await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 });
+  if (!(await page.$('#m2-editwin:visible'))) await h.edit(); else await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 });
   ok('and editing goes on from it', (await h.now()) === t1);
   await page.evaluate(function () { window.__full = true; });
   await h.move(); await settle(page, 2500);

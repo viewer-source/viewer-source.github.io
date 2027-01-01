@@ -46,7 +46,7 @@ function hubs(s) {   // { id: { cls, w, h, ant, font } } of the processes and ga
   await OM.open(page, base, ref);
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await settle(page, 3000);
+  await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await settle(page, 3000);
   var spot = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); };
   var pick = async function (id) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); var P = await spot(id); await page.mouse.click(P[0], P[1]); await settle(page, 500); };
   var shown = function (sel) { return page.$eval(sel, function (x) { return !x.hidden && !x.closest('[hidden]'); }); };

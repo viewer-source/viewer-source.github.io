@@ -52,7 +52,7 @@ if (!data) { console.log('usage: node tests/save-failed.js <base address> <clone
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n ? n.text : null; }); };
   var edit = async function () {
     await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await settle(page, 1500);
+    await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await settle(page, 1500);
   };
   var leave = async function () { await page.click('.m2-ri[data-win="list"]'); await settle(page, 800); };
   var moveOne = async function () {
