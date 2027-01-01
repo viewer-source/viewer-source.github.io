@@ -10,7 +10,7 @@ var { chromium } = require('playwright'), path = require('path'), cp = require('
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/', MAP = 'pz65q4br';
 function hunks() {
-  var d = cp.execFileSync('git', ['diff', '-U0', process.env.REV || 'origin/main', '--', '_includes/look-view.css', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
+  var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'origin/main', '--', '_includes/look-view.css', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
   return d.split(/\n(?=@@ )/).slice(1).map(function (h) {
     var o = [], n = [];
     h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });

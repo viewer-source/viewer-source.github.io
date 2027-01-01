@@ -32,5 +32,5 @@
      YE for GraphML (yEd); from the map's first download. The list's
      box reaches 10 px into the panel's margin so it fits beside the group's indent and nothing in the list moves. A map
      in no group, or the list on narrow windows, has no room for it and shows none */
-  @media (min-width: 941px) { #m2-list { margin-left: -10px; padding-left: 10px; } }
+  @media (min-width: 941px), (min-width: 721px) and (pointer: fine) { #m2-list { margin-left: -10px; padding-left: 10px; } }
   .m2-item.m2-map { position: relative; }

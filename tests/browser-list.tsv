@@ -193,6 +193,7 @@ lines-many.js	8	-
 list-add-edges.js	8	-	
 list-clipboard.js	9	-	
 list-download.js	10	-	
+list-f2.js	2	-	
 list-fold-rebuild.js	1	-	
 list-fold-still.js	2	-	
 list-group-place.js	3	-	--data={data}
@@ -244,6 +245,7 @@ multi-menu.js	7	-
 multimer-count.js	9	-	
 name-long-typing.js	1	-	
 names.js	5	-	
+narrow-mouse.js	10	-	
 nested-groups.js	6	-	
 nested-pad.js	7	-	
 new-folder-anywhere.js	8	-	

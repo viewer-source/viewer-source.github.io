@@ -37,7 +37,7 @@ function hunks() {
   }
   var addr = await mapAddr.url(base + '#test-glycolysis-sbgn'), withQ = function (q) { return addr.replace(/(#|$)/, q + '$1'); };
   var go = async function (u) { await page.goto(u, { waitUntil: 'load' }); await page.waitForSelector('#m2-setwin', { state: 'attached', timeout: 30000 }); await settle(page, 1200); };
-  var offered = function () { return page.$$eval('#m2-set-theme option', function (l) { return l.map(function (o) { return o.value; }).join(','); }); };
+  var offered = function () { return page.$$eval('#m2-set-theme option', function (l) { return l.map(function (o) { return o.value; }).filter(function (v) { return v !== 'auto'; }).join(','); }); };   // the themes (Automatic, always last, aside)
   await go(addr);
   var list = await page.evaluate(function () { return window.m2Themes; });
   var offKeys = list.filter(function (x) { return x[2] === 'off'; }).map(function (x) { return x[0]; });

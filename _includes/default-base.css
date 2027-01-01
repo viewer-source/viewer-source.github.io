@@ -25,9 +25,9 @@ html .m2-info:not(.m2-over) { margin-left: 10px; width: var(--m2-info-w, 230px);
 html #m2-search { margin-bottom: 8px; }   /* above the list */
 /* the list's content 12 px from the window's edge, as in MINERVA */
 html .m2-nav { padding: 0 4px; box-sizing: border-box; }
-@media (max-width: 940px) { html .m2-nav { padding: 0; } }   /* narrow windows: the search and the list in line with the map */
+@media (max-width: 720px), (max-width: 940px) and (pointer: coarse), (max-width: 940px) and (pointer: none) { html .m2-nav { padding: 0; } }   /* narrow windows: the search and the list in line with the map */
 html #m2-downloads { margin-top: 4px; }
-@media (max-width: 940px) {
+@media (max-width: 720px), (max-width: 940px) and (pointer: coarse), (max-width: 940px) and (pointer: none) {
   html .m2 { width: auto; }
   html .m2-main { margin-left: 0; }
   html .m2-info:not(.m2-over) { margin-left: 0; width: auto; }
@@ -51,7 +51,7 @@ html #sp-chip:hover, html #sp.sp-open #sp-chip { background: var(--m2-accent); b
 /* the list's top edge under the search: items scrolled up fade out over 10 px, so the edge reads as the window's edge,
    not as an item cut off; 6 px of room above the first item, so nothing fades before scrolling;
    the bottom edge fades the same way, 6 px of room under the last item */
-@media (min-width: 941px) {
+@media (min-width: 941px), (min-width: 721px) and (pointer: fine) {
   html #m2-list { padding-top: 6px; padding-bottom: 6px; box-sizing: border-box;
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
     mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%); }

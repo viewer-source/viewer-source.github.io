@@ -1,7 +1,8 @@
-// The phone's menu: on a narrow window a ⋮ at the top bar's right opens Theme (Light, Dark, Automatic), Map size and
-// Gestures; a choice applies at once, the menu stays open, a tap outside closes it; none on a wide window. Automatic draws
-// Dark while the device is dark and Light while it is light, and follows a change of the device's setting;
-// Automatic is offered here alone (not in Settings, which shows the theme it draws); a kept Cast iron opens as Dark.
+// The phone's menu: on a narrow window a ⋮ at the top bar's right opens Theme (the themes Settings offers, in its order,
+// then Automatic), Map size and Gestures; a choice applies at once, the menu stays open, a tap outside closes it; none on
+// a wide window. Automatic draws Dark while the device is dark and Light while it is light, and follows a change of the
+// device's setting; Settings offers the same list, Automatic last, and shows Automatic when it is kept; a theme chosen
+// in Settings is the one ticked in the menu; a kept Cast iron opens as Dark.
 //   node tests/phone-menu.js [base address] [--local] [--shots=<folder>]
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');
@@ -48,10 +49,12 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   var st = function (page) { return page.evaluate(function () {
     var b = document.getElementById('m2-pm-btn'), m = document.getElementById('m2-pm');
     var picks = m ? Array.from(m.querySelectorAll('[data-theme-pick]')).map(function (x) { return x.textContent + (x.getAttribute('aria-checked') === 'true' ? '*' : ''); }) : [];
-    return { btn: !!b && getComputedStyle(b).display !== 'none', open: !!m && !m.hidden, theme: document.documentElement.getAttribute('data-theme'), kept: localStorage.getItem('atlas-theme'), picks: picks.join(','),
+    var offered = window.m2ThemeList().filter(function (x) { return window.m2ThemeOffered(x[0]); }).map(function (x) { return x[1]; }).concat(['Automatic']);
+    return { offered: offered.join(','), btn: !!b && getComputedStyle(b).display !== 'none', open: !!m && !m.hidden, theme: document.documentElement.getAttribute('data-theme'), kept: localStorage.getItem('atlas-theme'), picks: picks.join(','),
       text: m ? m.innerText.replace(/\s+/g, ' ').trim() : '', size: (document.getElementById('m2-pm-size') || {}).value, setSize: document.getElementById('m2-set-size').value };
   }); };
   var phone = Object.assign({}, devices['iPhone 13']);
+  var want = function (s, on) { return s.offered.split(',').map(function (n) { return n + (n === on ? '*' : ''); }).join(','); };   // the menu's themes, the one ticked marked *
   // 1. a phone, light device
   var P = await open(phone), page = P.page;
   var s = await st(page);
@@ -59,19 +62,19 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   await page.tap('#m2-pm-btn'); await settle(page, 300);
   s = await st(page);
   ok('a tap opens the menu', s.open);
-  ok('the menu holds Theme: Light, Dark, Automatic, Map size and Gestures, nothing else', s.text === 'THEME Light Dark Automatic MAP SIZE ' + (await page.$eval('#m2-set-size-v', function (e) { return e.textContent; })) + ' Gestures', s.text);
-  ok('Light ticked by default', s.picks === 'Light*,Dark,Automatic', s.picks);
+  ok('the menu holds Theme: Settings\u2019 themes and Automatic (' + s.offered + '), Map size and Gestures, nothing else', /^Light,.*Dark.*,Automatic$/.test(s.offered) && s.text === 'THEME ' + s.offered.split(',').join(' ') + ' MAP SIZE ' + (await page.$eval('#m2-set-size-v', function (e) { return e.textContent; })) + ' Gestures', s.text);
+  ok('Light ticked by default', s.picks === want(s, 'Light'), s.picks);
   if (shots) await page.screenshot({ path: shots + '/menu-light.png' });
   await page.tap('#m2-pm [data-theme-pick="dark-flat"]'); await settle(page, 400);
   s = await st(page);
-  ok('Dark: drawn at once, kept, menu still open, ticked', s.theme === 'dark-flat' && s.kept === 'dark-flat' && s.open && s.picks === 'Light,Dark*,Automatic', JSON.stringify(s));
+  ok('Dark: drawn at once, kept, menu still open, ticked', s.theme === 'dark-flat' && s.kept === 'dark-flat' && s.open && s.picks === want(s, 'Dark'), JSON.stringify(s));
   if (shots) await page.screenshot({ path: shots + '/menu-dark.png' });
   await page.tap('#m2-pm [data-theme-pick="auto"]'); await settle(page, 400);
   s = await st(page);
-  ok('Automatic on a light device: Light drawn, auto kept', s.theme === null && s.kept === 'auto' && s.picks === 'Light,Dark,Automatic*', JSON.stringify(s));
+  ok('Automatic on a light device: Light drawn, auto kept', s.theme === null && s.kept === 'auto' && s.picks === want(s, 'Automatic'), JSON.stringify(s));
   await page.emulateMedia({ colorScheme: 'dark' }); await settle(page, 400);
   s = await st(page);
-  ok('the device turns dark: Dark drawn, Automatic still chosen', s.theme === 'dark-flat' && s.kept === 'auto' && s.picks === 'Light,Dark,Automatic*', JSON.stringify(s));
+  ok('the device turns dark: Dark drawn, Automatic still chosen', s.theme === 'dark-flat' && s.kept === 'auto' && s.picks === want(s, 'Automatic'), JSON.stringify(s));
   if (shots) await page.screenshot({ path: shots + '/menu-auto-night.png' });
   await page.emulateMedia({ colorScheme: 'light' }); await settle(page, 400);
   ok('and light again: Light', (await st(page)).theme === null);
@@ -91,15 +94,30 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   P = await open(Object.assign({}, phone, { colorScheme: 'dark' }), { f: function () { localStorage.setItem('atlas-theme', 'auto'); }, a: null });
   ok('Automatic on a dark device: Dark from the start', (await st(P.page)).theme === 'dark-flat');
   await P.ctx.close();
-  // 3. Automatic in the phone's menu alone: Settings offers no Automatic and shows the theme drawn; a wide window keeps it
+  // 3. one list at every width: Settings offers Automatic last and shows it when kept; a wide window keeps it
   P = await open({ viewport: { width: 1300, height: 860 } }, { f: function () { localStorage.setItem('atlas-theme', 'auto'); }, a: null }); page = P.page;
   s = await st(page);
   ok('wide window, Automatic kept, light device: no ⋮, Light drawn', !s.btn && s.theme === null && s.kept === 'auto', JSON.stringify(s));
-  ok('Settings offers no Automatic and no Cast iron, and shows Light', await page.$eval('#m2-set-theme', function (e) { var v = [].map.call(e.options, function (o) { return o.value; }); return v.indexOf('auto') < 0 && v.indexOf('cast-iron') < 0 && e.value === 'white'; }));
+  var SL = await page.$eval('#m2-set-theme', function (e) { return { names: [].map.call(e.options, function (o) { return o.textContent; }).join(','), values: [].map.call(e.options, function (o) { return o.value; }), value: e.value }; });
+  ok('Settings offers the menu\u2019s list (' + s.offered + '), no Cast iron, and shows Automatic', SL.names === s.offered && SL.values.indexOf('cast-iron') < 0 && SL.value === 'auto', JSON.stringify(SL));
+  await page.emulateMedia({ colorScheme: 'dark' }); await settle(page, 400);
+  ok('the device turns dark: Dark drawn, Settings still shows Automatic', await page.evaluate(function () { return document.documentElement.getAttribute('data-theme') === 'dark-flat' && document.getElementById('m2-set-theme').value === 'auto'; }));
+  await page.emulateMedia({ colorScheme: 'light' }); await settle(page, 300);
   await page.setViewportSize({ width: 600, height: 860 }); await settle(page, 500);
   await page.click('#m2-pm-btn'); await settle(page, 300);
   s = await st(page);
-  ok('narrowed: the ⋮ menu has Automatic ticked', s.btn && s.open && s.picks === 'Light,Dark,Automatic*', JSON.stringify(s));
+  ok('narrowed: the ⋮ menu has Automatic ticked', s.btn && s.open && s.picks === want(s, 'Automatic'), JSON.stringify(s));
+  await P.ctx.close();
+  // 3b. a theme only the wide list had before (Fog): chosen in Settings on a wide window, ticked in the narrow menu
+  P = await open({ viewport: { width: 1300, height: 860 } }); page = P.page;
+  var fog = await page.$eval('#m2-set-theme', function (e) { var o = [].filter.call(e.options, function (o) { return !/^(white|dark-flat|auto)$/.test(o.value); })[0]; return o ? [o.value, o.textContent] : null; });
+  if (fog) {
+    await page.click('.m2-ri[data-win="set"]'); await page.waitForSelector('#m2-set-theme:visible'); await page.selectOption('#m2-set-theme', fog[0]); await settle(page, 400);
+    await page.setViewportSize({ width: 600, height: 860 }); await settle(page, 500);
+    await page.click('#m2-pm-btn'); await settle(page, 300);
+    s = await st(page);
+    ok(fog[1] + ' chosen in Settings: ticked in the narrow window\u2019s menu', s.picks === want(s, fog[1]), JSON.stringify(s));
+  } else ok('a theme beside Light and Dark offered in Settings', false);
   await P.ctx.close();
   // 4. Cast iron, gone: a kept cast-iron opens as Dark, the key renamed, on a phone too
   P = await open(phone, { f: function () { localStorage.setItem('atlas-theme', 'cast-iron'); }, a: null }); page = P.page;

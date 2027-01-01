@@ -64,7 +64,7 @@ html #m2-search::-webkit-search-cancel-button { filter: brightness(3); }
 html #m2-search { position: absolute; z-index: 3; top: -41.4px; left: max(calc(var(--m2-list-w, 260px) + 8px), 110px); width: 320px; margin: 0; }   /* never over the name */
 html .m2-list-shut .m2-nav { display: block; visibility: hidden; }
 html .m2-list-shut #m2-search { visibility: visible; }
-@media (max-width: 940px) { html #m2-search { position: static; width: 100%; margin-bottom: 8px; } }
+@media (max-width: 720px), (max-width: 940px) and (pointer: coarse), (max-width: 940px) and (pointer: none) { html #m2-search { position: static; width: 100%; margin-bottom: 8px; } }
 
 /* the chosen map: the stronger blue with bold white text; group names as in the viewer */
 html .m2-item.m2-on { font-weight: 700; }
@@ -90,7 +90,7 @@ html #m2-split-h > div::after { background: radial-gradient(circle, var(--m2-gri
 /* the list and the panel open to the window's edges, as in the Reactome pathway browser: the list
    window runs to the left edge with no line there and round corners only on the right, the panel runs to the right
    edge with round corners only on the left; the text inside stays where it was, the map window keeps its width */
-@media (min-width: 941px) {
+@media (min-width: 941px), (min-width: 721px) and (pointer: fine) {
   html .m2-nav { margin-left: -8px; padding-left: 16px; border-left: 0; border-radius: 0 4px 4px 0; }
   html .m2-info:not(.m2-over) { width: calc(var(--m2-info-w, 260px) + 8px); margin-right: -8px; padding-right: 18px; border-right: 0; border-radius: 4px 0 0 4px; }
 }
@@ -99,7 +99,7 @@ html #m2-split-h > div::after { background: radial-gradient(circle, var(--m2-gri
    the screen's bottom edge, open there too (no line, no round corners at the bottom), and scrolls inside. The map
    takes the screen down to the download buttons; the separator under it, dragged up, makes it smaller, and the map's
    name and text come into the room it leaves, scrolling inside only when they are longer than that room */
-@media (min-width: 941px) {
+@media (min-width: 941px), (min-width: 721px) and (pointer: fine) {
   html body { height: calc(100vh / var(--zoom, 1)); overflow: hidden; display: flex; flex-direction: column; }
   html .wrapper-masthead { flex: none; }
   html #main { flex: 1; min-height: 0; padding-bottom: 0; margin-bottom: 0; }
@@ -117,6 +117,6 @@ html #m2-split-h > div::after { background: radial-gradient(circle, var(--m2-gri
 
 /* the panel on the right open to the bottom edge too, as the list: white down to the screen's
    bottom, no line and no round corners there, scrolling inside */
-@media (min-width: 941px) {
+@media (min-width: 941px), (min-width: 721px) and (pointer: fine) {
   html .m2-info:not(.m2-over) { align-self: stretch; max-height: none; border-bottom: 0; border-radius: 4px 0 0 0; }
 }

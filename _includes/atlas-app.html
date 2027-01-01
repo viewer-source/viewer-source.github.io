@@ -374,7 +374,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   /* narrow windows (phones): the map first, as the page is about it, then its download buttons, its name, the search
      and the list (about three maps tall, scrolling inside), then the text and references; the map
      column's boxes take their places in one column beside the list (display: contents) */
-  @media (max-width: 940px) {
+  @media (max-width: 720px), (max-width: 940px) and (pointer: coarse), (max-width: 940px) and (pointer: none) {
     .m2 { display: flex; flex-direction: column; align-items: stretch; width: auto; left: 0; transform: none; }
     .m2-main { display: contents; }
     .m2 > *, .m2-main > * { order: 9; }
@@ -414,7 +414,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   /* while the editor's code loads (m2-edit-wait) the Edit tab stands with the other tabs, as it will be, never hidden
      and shown again; a press meanwhile is held until the code is in (editHeld) */
   .m2.m2-edit-on.m2-edit-wait .m2-ri[data-win="edit"] { display: flex; }
-  @media (min-width: 941px) {
+  @media (min-width: 941px), (min-width: 721px) and (pointer: fine) {
     .m2.m2-icons-on { box-sizing: border-box; padding-left: 52px; }
     .m2-icons-on #m2-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; position: absolute; left: 0; top: 0; bottom: 0; width: 52px;
       box-sizing: border-box; padding-top: 8px; border-right: var(--m2-hair) solid var(--m2-frame); }
@@ -953,7 +953,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   /* the phone's menu: a ⋮ at the top bar's right on narrow windows (no icon column, so no Settings there): Theme, Map size,
      Gestures; the same settings as Settings */
   #m2-pm-btn { display: none; }
-  @media (max-width: 940px) {
+  @media (max-width: 720px), (max-width: 940px) and (pointer: coarse), (max-width: 940px) and (pointer: none) {
     .wrapper-masthead .masthead { position: relative; }
     #m2-pm-btn { display: flex; align-items: center; justify-content: center; position: absolute; right: 0; top: 50%; transform: translateY(-50%);
       width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--m2-sign, #70757a); cursor: pointer; }
@@ -1122,7 +1122,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-on .m2-n { color: var(--m2-on-accent); }
 
   #m2-title { font-size: 22px; margin: 20px 0 0; }
-  @media (min-width: 941px) { .m2-main > :is(#m2-title, #m2-mapid, #m2-text) { box-sizing: border-box; width: var(--m2-text-w, auto); margin-left: var(--m2-text-x, 0px); } }   /* the map's name, ID and description: one width and place on the page, the map column's with both panels at their usual widths, centred (textWidth), whatever the panels do */
+  @media (min-width: 941px), (min-width: 721px) and (pointer: fine) { .m2-main > :is(#m2-title, #m2-mapid, #m2-text) { box-sizing: border-box; width: var(--m2-text-w, auto); margin-left: var(--m2-text-x, 0px); } }   /* the map's name, ID and description: one width and place on the page, the map column's with both panels at their usual widths, centred (textWidth), whatever the panels do */
   #m2-mapid { margin: 4px 0 0; font-size: 13px; color: var(--m2-muted); }   /* a map's short ID (map_ids: yes), under its title */
   #m2-mapid b { font-weight: 500; color: var(--m2-text-soft); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
   /* the view spans the middle column. Its height reaches down to the download row, which stays in sight
@@ -2163,7 +2163,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // on the right open, which is editing (the Edit tab its switch there). A function, as railMark runs before this point
   function eSide() { try { return localStorage.getItem('atlas-info-side') === 'left' ? 'left' : 'right'; } catch (e) { return 'right'; } }
   function eRight() {   // and room for the list, the map's least 600 px and the panel, else Left (no page wider than the window)
-    if (eSide() !== 'right' || !setting('icons') || !setting('edit') || !window.matchMedia('(min-width: 941px)').matches) return false;
+    if (eSide() !== 'right' || !setting('icons') || !setting('edit') || !window.matchMedia(columns(false)).matches) return false;
     var g = document.querySelector('.m2'), ew = parseFloat(g && g.style.getPropertyValue('--m2-info-w')) || 230, lw = typeof listW === 'number' ? listW : 260;
     var k = typeof view !== 'undefined' && view ? pz() : 1;
     return document.documentElement.clientWidth >= (lw + 600 + ew + 32) * k;
@@ -2198,9 +2198,14 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // kept in the browser (atlas-theme, none for Default) and set in the page's head before it is painted
   var THEMES = window.m2Themes;   // set in the page's head, with the themes not offered to visitors marked 'off'
   // Light (key white) is the default: the page with no theme attribute, no key kept; an old key 'white' is dropped.
-  // The theme chosen and the theme drawn differ in one case: Automatic, offered by the phone's menu alone (not in Settings),
-  // draws Dark while the device is set to dark, else Light; Settings shows the theme drawn
-  var darkMq = window.matchMedia('(prefers-color-scheme: dark)'), thinMq = window.matchMedia('(max-width: 940px)');
+  // The theme chosen and the theme drawn differ in one case: Automatic, offered last in Settings and in the phone's menu
+  // alike (themeChoices), draws Dark while the device is set to dark, else Light; both show Automatic as the one chosen
+  // one column (the phone layout: the list under the map, the ⋮ menu, no icon row) on a touch screen of 940 px and under
+  // and in any window of 720 px and under; a window with a mouse keeps the two columns and the editor down to 721 px (a
+  // laptop zoomed to read, a window at half a screen). The style's @media rules say the same, written out. A function,
+  // as code before this point asks it
+  function columns(one) { return one ? '(max-width: 720px), (max-width: 940px) and (pointer: coarse), (max-width: 940px) and (pointer: none)' : '(min-width: 941px), (min-width: 721px) and (pointer: fine)'; }
+  var darkMq = window.matchMedia('(prefers-color-scheme: dark)'), thinMq = window.matchMedia(columns(true));
   function themeKept() { try { return localStorage.getItem('atlas-theme'); } catch (e) { return null; } }
   function themeNow() { var k = themeKept(); if (k === 'auto') return k; var v = document.documentElement.getAttribute('data-theme'); if (v === null) return 'white'; return THEMES.some(function (x) { return x[0] === v; }) ? v : 'white'; }
   function themeDrawn(v) { return v === 'auto' ? (darkMq.matches ? 'dark-flat' : 'white') : v; }
@@ -2218,7 +2223,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     themeDraw(themeDrawn(v));
     showSettings();
   }
-  function themeFollow() { themeDraw(themeDrawn(themeNow())); var s = document.getElementById('m2-set-theme'); if (s) s.value = themeDrawn(themeNow()); }   // the device turned dark or light
+  function themeFollow() { themeDraw(themeDrawn(themeNow())); var s = document.getElementById('m2-set-theme'); if (s) s.value = themeNow(); }   // the device turned dark or light
   if (darkMq.addEventListener) darkMq.addEventListener('change', themeFollow);
   // The developer window (dev/looks.js, book viewer/developer-window-1): its tools, chosen at its top: Right-click menus,
   // Looks of the interface, Panel widths; none in Settings. ?dev in the address opens it, ?dev=0 ends it and drops its look; Ctrl+Shift+D opens and closes it (Ctrl
@@ -2242,11 +2247,15 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey && e.code === 'KeyD') { e.preventDefault(); e.stopPropagation(); devLoad(function (d) { d.toggle(); }); }
     }, true);
   })();
-  function themeOptions() {   // Settings' Theme: the themes offered, and the one drawn if it was shown from the developer window
-    var s = document.getElementById('m2-set-theme'), now = themeDrawn(themeNow());
+  function themeChoices() {   // the themes a person can choose, one list at every width: those offered, in their order, the one drawn if it was shown from the developer window, then Automatic
+    var now = themeDrawn(themeNow());
+    return window.m2ThemeList().filter(function (x) { return window.m2ThemeOffered(x[0]) || x[0] === now; }).map(function (x) { return [x[0], x[1]]; }).concat([['auto', 'Automatic']]);
+  }
+  function themeOptions() {   // Settings' Theme
+    var s = document.getElementById('m2-set-theme');
     while (s.firstChild) s.removeChild(s.firstChild);
-    window.m2ThemeList().forEach(function (x) { if (!window.m2ThemeOffered(x[0]) && x[0] !== now) return; var o = document.createElement('option'); o.value = x[0]; o.textContent = x[1]; s.appendChild(o); });
-    s.value = now;
+    themeChoices().forEach(function (x) { var o = document.createElement('option'); o.value = x[0]; o.textContent = x[1]; s.appendChild(o); });
+    s.value = themeNow();
   }
   // for the developer window's Themes tool (dev/looks.js): show a theme, offered or not, and Settings' list drawn again
   window.m2ThemeTool = {
@@ -2265,7 +2274,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     }
     s.addEventListener('change', function () { if (pressedOn === s) s.blur(); setTheme(s.value); });   // chosen by the pointer: the keys go back to the map (chosen by the keys, they stay to choose on)
   })();
-  // The phone's menu (narrow windows): a ⋮ at the top bar's right opens Theme (Light, Dark, Automatic), Map size and
+  // The phone's menu (narrow windows): a ⋮ at the top bar's right opens Theme (Settings' list, themeChoices), Map size and
   // Gestures, the same settings as Settings; a choice applies at once and the menu stays open, a tap outside it, the ⋮
   // again or Esc closes it
   (function () {
@@ -2277,15 +2286,18 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     head.appendChild(btn);
     var pm = document.createElement('div');
     pm.id = 'm2-pm'; pm.setAttribute('role', 'menu'); pm.hidden = true;
-    var CH = [['white', 'Light'], ['dark-flat', 'Dark'], ['auto', 'Automatic']];
-    pm.innerHTML = '<div class="m2-pm-h">THEME</div>' + CH.map(function (c) { return '<button type="button" role="menuitemradio" data-theme-pick="' + c[0] + '"><span class="m2-pm-r"></span>' + c[1] + '</button>'; }).join('') +
+    var pick = function (c) { return '<button type="button" role="menuitemradio" data-theme-pick="' + c[0] + '"><span class="m2-pm-r"></span>' + c[1] + '</button>'; };
+    pm.innerHTML = '<div class="m2-pm-h">THEME</div><div class="m2-pm-themes">' + themeChoices().map(pick).join('') + '</div>' +
       '<div class="m2-pm-sep"></div><div class="m2-pm-h">MAP SIZE</div><div class="m2-pm-size"><input type="range" id="m2-pm-size" aria-label="Map size"><span></span></div>' +
       '<div class="m2-pm-sep"></div><button type="button" class="m2-pm-tips">Gestures</button>';
     document.body.appendChild(pm);
     var sz = document.getElementById('m2-set-size'), mine = document.getElementById('m2-pm-size');
     ['min', 'max', 'step'].forEach(function (a) { mine.setAttribute(a, sz.getAttribute(a)); });
+    var themes = pm.querySelector('.m2-pm-themes');
+    themes.addEventListener('click', function (e) { var b = e.target.closest('[data-theme-pick]'); if (b) { setTheme(b.dataset.themePick); mark(); } });
     function mark() {
-      var t = themeNow();
+      var t = themeNow(), C = themeChoices(), K = C.map(function (c) { return c[0]; }).join();
+      if (themes.dataset.keys !== K) { themes.innerHTML = C.map(pick).join(''); themes.dataset.keys = K; }   // the list as Settings has it now (a theme tried from the developer window)
       pm.querySelectorAll('[data-theme-pick]').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.themePick === t)); });
       mine.value = sz.value; sizeFill(mine); mine.nextElementSibling.textContent = document.getElementById('m2-set-size-v').textContent;
     }
@@ -2295,7 +2307,6 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       mark(); pm.style.top = (document.querySelector('.wrapper-masthead').getBoundingClientRect().bottom - 4) / pz() + 'px';
     }
     btn.addEventListener('click', function () { open(pm.hidden); });
-    pm.querySelectorAll('[data-theme-pick]').forEach(function (b) { b.addEventListener('click', function () { setTheme(b.dataset.themePick); mark(); }); });
     mine.addEventListener('input', function () { sz.value = mine.value; sz.dispatchEvent(new Event('input')); mark(); });
     mine.addEventListener('change', function () { sz.dispatchEvent(new Event('change')); });
     pm.querySelector('.m2-pm-tips').addEventListener('click', function () { open(false); tips(true); });
@@ -3113,7 +3124,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // list's own empty space; only beside the map and while the list is in sight
   var mapDownloads = null;   // a map's download items, set by the map's right-click menu below (used by the list's too)
   var zipOne = null;   // the editor's Download as MINERVA zip, or with true as COMBINE archive, of one CellDesigner or SBGN-ML map (own.js zipOne), once it is loaded
-  var listNav = document.querySelector('.m2-nav'), listWide = window.matchMedia('(min-width: 941px)');
+  var listNav = document.querySelector('.m2-nav'), listWide = window.matchMedia(columns(false));
   function underList(e) {
     var list = document.getElementById('m2-list'), n = listNav.getBoundingClientRect();
     if (!listWide.matches || !list.offsetParent || e.clientX < n.left || e.clientX > n.right || e.clientY < list.getBoundingClientRect().bottom) return false;
@@ -3456,7 +3467,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // Space the wheel moves only a box that scrolls under the pointer (the list, a window in its place), never the page,
   // also where nothing scrolls (below the list's last row, the tabs, a list that fits). In one column (narrow windows)
   // the list is part of the page, which the wheel scrolls as any page
-  var oneColumn = window.matchMedia('(max-width: 940px)');
+  var oneColumn = window.matchMedia(columns(true));
   function scrollsUnder(t, stop, e) {   // a box between t and stop that can still scroll the way of the wheel
     var dy = e.deltaY, dx = e.deltaX;
     for (var n = t; n && n !== stop && n.nodeType === 1; n = n.parentElement) {
@@ -3728,7 +3739,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // the list ends where the download row ends, whatever the map window's height (set by the page)
   // and however many rows the buttons take (a fixed height stops short of the buttons once the map window
   // reaches the download row). Above the map on narrow screens the CSS decides.
-  var listBox = document.getElementById('m2-list'), sideBySide = window.matchMedia('(min-width: 941px)');
+  var listBox = document.getElementById('m2-list'), sideBySide = window.matchMedia(columns(false));
   // above the map on narrow screens: about four rows, ending at a row's bottom so no row is shown cut through (rows and
   // the gaps between groups differ in height, so a fixed height always cuts one)
   var PHONE_LIST = 110;
@@ -4271,7 +4282,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   };
   var IDS = ['ChEBI', 'LIPID MAPS', 'HGNC symbol', 'HGNC', 'Entrez', 'Ensembl', 'RefSeq', 'UniProt', 'KEGG', 'HMDB', 'InChI', 'InChIKey'];
   // wide windows: the right column; narrower: over the right side of the map
-  var wide = window.matchMedia('(min-width: 1030px)'), narrow = window.matchMedia('(max-width: 940px)');
+  var wide = window.matchMedia('(min-width: 1030px)'), narrow = window.matchMedia(columns(true));
   function placeInfo() {
     var float = setting('info-float'), tab = infoTab(), over = !tab && (!wide.matches || isFull() || float);
     document.querySelector('.m2').classList.toggle('m2-info-float', float);
@@ -5390,10 +5401,10 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var g = at.getAttribute('data-group') || '', mineToo = at.classList.contains('m2-mine');
     pickSet(pickRows().filter(function (b) { return !b.classList.contains('m2-binned') && (b.getAttribute('data-group') || '') === g && (g || b.classList.contains('m2-mine') === mineToo); }).map(function (b) { return b.dataset.id; }));
   }, true);
-  // Return after a press in the list: renames the map shown (its lit row, one map: not with several selected), as Rename
+  // Return or F2 after a press in the list: renames the map shown (its lit row, one map: not with several selected), as Rename
   // map does; a folder is renamed from its menu. Not in a field, a menu or a name being typed; where the name cannot be changed here, nothing
   window.addEventListener('keydown', function (e) {
-    if (e.key !== 'Enter' || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
+    if ((e.key !== 'Enter' && e.key !== 'F2') || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
     if (!own || !listLast || typingText() || document.querySelector('.m2-cx') || (own.naming && own.naming())) return;
     var list = document.getElementById('m2-list'); if (!list || !list.offsetParent) return;
     var lit = list.querySelectorAll('.m2-map.m2-on:not(.m2-binned)');

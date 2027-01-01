@@ -77,7 +77,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with Light first, then Fog, Washi (paper fibers), Manga, Dark', opts.join() === 'Light,Fog,Washi (paper fibers),Manga,Dark', opts.join());
+  ok('Settings, Display: Theme, a drop-down with Light first, then Fog, Washi (paper fibers), Manga, Dark, Automatic', opts.join() === 'Light,Fog,Washi (paper fibers),Manga,Dark,Automatic', opts.join());
   ok('Light by default: chosen with nothing kept, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white' && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
   var __fontsWhite = await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); });
@@ -121,14 +121,14 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Fog: the top bar in its panels\' grey, the site name not white', (await bg('.wrapper-masthead')) === PDGREY && (await page.$eval('.site-name a', function (e) { return getComputedStyle(e).color; })) !== WHITE, await bg('.wrapper-masthead'));
   var ironNodes = function () { return page.evaluate(async function () { var i = document.getElementById('m2-img'); if (!i) return null; if (i.localName === 'svg') { var g = i.querySelector('[data-dkf="g"]'); return !!g && /m2-iron/.test(getComputedStyle(g).fill); } var t = await (await fetch(i.src)).text(); return /<pattern[^>]*id="m2-iron"/.test(t) && /data-dkf="g"/.test(t); }); };
   var iron = function (sel) { return page.$eval(sel, function (e) { var c = getComputedStyle(e); return [c.backgroundColor, /^url\(/.test(c.backgroundImage), c.backgroundBlendMode]; }); };
-  console.log('-- Cast iron and Automatic, no longer in Settings');
+  console.log('-- Cast iron, no longer in Settings; Automatic, last in Settings');
   for (var ci of ['cast-iron', 'cast-iron-2', 'cast-iron-brushed']) {
     await page.evaluate(function (k) { localStorage.setItem('atlas-theme', k); }, ci); await page.reload({ waitUntil: 'load' }); await settle(); await openSet();
     ok('a kept ' + ci + ' opens as Dark, set before the viewer is in the page, the key renamed', (await page.evaluate(function () { return window.__th0 + '|' + document.getElementById('m2-set-theme').value + '|' + localStorage.getItem('atlas-theme'); })) === 'dark-flat|dark-flat|dark-flat');
   }
   ok('no grain picture left on the page', (await page.evaluate(function () { return getComputedStyle(document.documentElement).getPropertyValue('--m2-grain').trim(); })) === '');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'auto'); }); await page.reload({ waitUntil: 'load' }); await settle(); await openSet();
-  ok('a kept auto (the phone menu\'s Automatic) on a light device: Light drawn, Settings shows Light, the key kept for the phone menu', (await page.evaluate(function () { return window.__th0 + '|' + document.getElementById('m2-set-theme').value + '|' + localStorage.getItem('atlas-theme'); })) === 'null|white|auto');
+  ok('a kept auto (Automatic) on a light device: Light drawn, Settings shows Automatic, the key kept', (await page.evaluate(function () { return window.__th0 + '|' + document.getElementById('m2-set-theme').value + '|' + localStorage.getItem('atlas-theme'); })) === 'null|auto|auto');
   console.log('-- Dark flat');
   await page.selectOption('#m2-set-theme', 'dark-flat'); await idle(page, 400);
   var fl = { nav: await iron('.m2-nav'), body: await iron('body'), view: await iron('#m2-view'), top: await page.$eval('.wrapper-masthead', function (e) { return getComputedStyle(e).boxShadow; }) };

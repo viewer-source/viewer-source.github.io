@@ -22,7 +22,7 @@ html .m2-icons-on .m2-ri svg { width: 21px; height: 21px; }
    icon stands over the tool and the glyph of its column; the line under it keeps its place */
 html .m2-icon-row .m2-ri { width: 32px; }
 html .m2-icon-row #m2-rail { min-height: 31px; column-gap: 2.3px; }
-@media (min-width: 941px) { html .m2-icon-row #m2-rail { padding-left: 3px; } }   /* undoes for the icons the row's 3 px toward the edge (look-lines.css), the line under them kept there */
+@media (min-width: 941px), (min-width: 721px) and (pointer: fine) { html .m2-icon-row #m2-rail { padding-left: 3px; } }   /* undoes for the icons the row's 3 px toward the edge (look-lines.css), the line under them kept there */
 /* Icons Left (Settings): the same signs down a column 52 px wide, 14 px apart, the first 12 px down */
 html .m2-icons-on:not(.m2-icon-row) { padding-left: 52px; }
 html .m2-icons-on:not(.m2-icon-row) #m2-rail { width: 52px; gap: 14px; padding-top: 12px; }
