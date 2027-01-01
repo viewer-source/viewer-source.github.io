@@ -3,6 +3,7 @@
 //    CellDesigner: offered); on several maps selected the same (a mixed selection: none)
 // 3. a CellDesigner map: Download as MINERVA zip in the map's own menu (view mode, empty space), the list's one-map menu
 //    (once) and the Downloads window, which downloads a zip; an SBGN-ML map the same, with COMBINE archive (an .omex)
+//    and, a map added from a file, SVG in the download row whenever its menu has Download SVG, which downloads an .svg
 // 2. edit mode, SBGN-ML: a unit of information whose outer half lies over a compartment gives its own menu, not the
 //    compartment's Place name (which moves the compartment's name)
 //   node tests/menus-consistency.js [base address] [--local] --data=<clone of the data repository>
@@ -95,6 +96,12 @@ function pageHunks() {   // [old, new] pieces of the page's include changed sinc
   await page.evaluate(function () { document.querySelector('#m2-downloads a[data-zip="omex"]').click(); });
   for (var w2 = 0; w2 < 60 && !dls.length; w2++) await settle(page, 1000);
   ok('3. ... the row\'s COMBINE archive downloads an .omex', dls.length === 1 && /\.omex$/.test(dls[0]), JSON.stringify(dls));
+  var rowL = await page.$$eval('#m2-downloads > a', function (l) { return l.map(function (a) { return a.textContent.trim(); }); });
+  ok('3. a map added from a file: SVG in the download row, as Download SVG in its menu', ms2.some(function (x) { return /^Download SVG/.test(x); }) && rowL.indexOf('SVG') >= 0, JSON.stringify(rowL) + ' ' + JSON.stringify(ms2));
+  dls = [];
+  if (rowL.indexOf('SVG') >= 0) await page.evaluate(function () { [].filter.call(document.querySelectorAll('#m2-downloads > a'), function (a) { return a.textContent.trim() === 'SVG'; })[0].click(); });
+  for (var w3 = 0; w3 < 20 && !dls.length; w3++) await settle(page, 500);
+  ok('3. ... the row\'s SVG downloads an .svg', dls.length === 1 && /\.svg$/.test(dls[0]), JSON.stringify(dls));
   ok('3. no script error', !page.errs.length, page.errs.slice(0, 3).join(' | '));
   await page.context().close();
 

@@ -3129,6 +3129,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // the list, down to the page's end (a short list, its groups closed, leaves most of the column empty), as on the
   // list's own empty space; only beside the map and while the list is in sight
   var mapDownloads = null;   // a map's download items, set by the map's right-click menu below (used by the list's too)
+  var mapSvg = null;   // whether Download SVG is offered for a map (the map's menu's own test), set with mapDownloads; the download row offers SVG by it
   var zipOne = null;   // the editor's Download as MINERVA zip, or with true as COMBINE archive, of one CellDesigner or SBGN-ML map (own.js zipOne), once it is loaded
   var listNav = document.querySelector('.m2-nav'), listWide = window.matchMedia(columns(false));
   function underList(e) {
@@ -6596,7 +6597,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var own1 = ownFile(m);
     if (own1) dl.appendChild(file(own1.label, own1.url));
     // PNG and SVG: one the site has no file for is made from the picture here (data-make), as the menus make it
-    var images = ['PNG', 'SVG'].filter(function (l) { return url[l] || l === 'PNG' && (url.SVG || m.image) || l === 'SVG' && /\.svg(\?|$)/.test(m.image || ''); });
+    var images = ['PNG', 'SVG'].filter(function (l) { return url[l] || l === 'PNG' && (url.SVG || m.image) || l === 'SVG' && (/\.svg(\?|$)/.test(m.image || '') || !!(mapSvg && mapSvg(m))); });   // SVG wherever the map's menu has Download SVG (a map of one's own: its drawing)
     if (m.imageError) {  // the old images do not show the current GraphML: no download
       var why = 'Images not made from the current GraphML (' + m.imageError + ').';
       var bad = el('a', 'm2-dl m2-bad', 'Images');
@@ -7436,6 +7437,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // a map's downloads, the same in the map's menu and the list's, as the download row: its own file (as on screen where
     // it is not the site's: its file under the name the editor read it by), then its images, PNG and SVG, the site's own when it has them, else as
     // the copies make them. [label, action(rect)]
+    mapSvg = function (m) { var url = {}, sh = shown(m); (m.downloads || []).forEach(function (d) { url[d.label] = d.url; }); return !m.imageError && !!(svgOf(m, url) || sh && sh.svg); };
     mapDownloads = function (m) {
       var url = {}, out = [], sh = shown(m), own1 = ownFile(m);
       (m.downloads || []).forEach(function (d) { url[d.label] = d.url; });
