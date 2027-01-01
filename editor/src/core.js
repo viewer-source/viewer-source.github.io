@@ -2057,7 +2057,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (!shared.text) return;
       if (site) {   // kept in this browser (and the folder), never GitHub
         if (site.pending) { if (localTimer) local(); } else if (token()) push();
-        if (keptHereOnly() && !document.querySelector('.m2-ask-switch')) askSwitch(!askedBefore());   // saved where nothing is kept but this browser: where to keep it, asked now
+        if (keptHereOnly() && !askedBefore() && !document.querySelector('.m2-ask-switch')) askSwitch(true);   // saved where nothing is kept but this browser: where to keep it, asked until a place is chosen; once chosen, a save only saves
         return;
       }
       var blob = new Blob([src()], { type: 'application/xml' });

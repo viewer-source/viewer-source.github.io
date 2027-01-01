@@ -35023,7 +35023,7 @@
       if (site.pending) {
         if (localTimer) local();
       } else if (token()) push();
-      if (keptHereOnly() && !document.querySelector(".m2-ask-switch")) askSwitch(!askedBefore());
+      if (keptHereOnly() && !askedBefore() && !document.querySelector(".m2-ask-switch")) askSwitch(true);
       return;
     }
     var blob = new Blob([src()], { type: "application/xml" });

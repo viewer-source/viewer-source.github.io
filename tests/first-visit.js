@@ -6,8 +6,8 @@
 //   2. Cmd+S asks: Chrome (folder picker): Work from a folder, Work on GitHub, Work in this browser, in that order; a
 //      browser without the folder picker: this browser, GitHub, the folder greyed. No token field.
 //   3. GitHub leads to the token step, which says the token's kind (a link to GitHub's page that makes one), the
-//      repositories and permissions, and warns of a classic token under the field; Back returns; Esc closes; Cmd+S asks again; this browser chosen, Cmd+S offers
-//      Switch where maps are saved.
+//      repositories and permissions, and warns of a classic token under the field; Back returns; Esc closes; Cmd+S asks again; this browser chosen, Cmd+S saves
+//      and asks nothing (Switch where maps are saved stays at the Edit window's end).
 //   4. Ten minutes of editing (the count set just under it): the next change brings the bar.
 //   node tests/first-visit.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
 var mapAddr = require('./lib/map-id.js');
@@ -71,8 +71,9 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
     await page.click('.m2-ask-yes'); await settle(page, 300);
     ok(t + ': 3. this browser chosen: closed, still no bar', !(await page.$('.m2-ask')) && !(await bar()));
     await save();
-    ok(t + ': 3. Cmd+S then offers Switch where maps are saved', (await head()) === 'Switch where maps are saved');
-    await page.keyboard.press('Escape'); await settle(page, 300);
+    ok(t + ': 3. Cmd+S then saves, nothing asked', !(await page.$('.m2-ask')));
+    await save();
+    ok(t + ': 3. nor at the next Cmd+S', !(await page.$('.m2-ask')));
     await page.evaluate(function () { localStorage.setItem('atlas-keep-active', JSON.stringify({ ms: 599950, last: Date.now() })); });
     ok(t + ': 4. just under ten minutes: no bar', !(await bar()));
     await move();
