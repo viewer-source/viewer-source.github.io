@@ -38,7 +38,7 @@ html #main { padding-top: 8px; }
 
 /* the windows 8 px from the page's edges and 8 px apart; no empty column on the right: the panel's column is
    there only while it shows something, so the map window takes the rest */
-html .m2 { width: calc(100vw / var(--zoom, 1) - 16px); column-gap: 0; grid-template-columns: var(--m2-list-w, 244px) minmax(600px, 1fr) auto; }
+html .m2 { width: calc(100vw / var(--zoom, 1) - 16px); column-gap: 0; grid-template-columns: var(--m2-list-w, 260px) minmax(600px, 1fr) auto; }
 /* the 8 px between windows as margins, so no gap stays on the right while the panel's column is empty */
 html .m2-main { margin-left: 8px; }
 html .m2-info:not(.m2-over) { margin-left: 8px; width: var(--m2-info-w, 260px); box-sizing: border-box; padding: 8px 10px; border: 1px solid #58c3e5; border-radius: 4px; }
@@ -59,7 +59,7 @@ html #m2-search::-webkit-search-cancel-button { filter: brightness(3); }
 
 /* the search in the top bar, its left edge where the map window starts; it follows the list's
    separator, and stays when the list is out of sight. On narrow windows back above the list. */
-html #m2-search { position: absolute; z-index: 3; top: -41.4px; left: max(calc(var(--m2-list-w, 244px) + 8px), 110px); width: 320px; margin: 0; }   /* never over the name */
+html #m2-search { position: absolute; z-index: 3; top: -41.4px; left: max(calc(var(--m2-list-w, 260px) + 8px), 110px); width: 320px; margin: 0; }   /* never over the name */
 html .m2-list-shut .m2-nav { display: block; visibility: hidden; }
 html .m2-list-shut #m2-search { visibility: visible; }
 @media (max-width: 940px) { html #m2-search { position: static; width: 100%; margin-bottom: 8px; } }
@@ -104,7 +104,7 @@ html #m2-split-h > div::after { background: radial-gradient(circle, var(--m2-gri
      (fixed, it stayed behind): stuck 100 px down from the start, moved up into the bar by the
      transform, and out of the list's way by its negative margin (a block, as an inline element its margin did nothing) */
   html #m2-search { position: sticky; z-index: 6; top: 100px; left: auto; display: block; width: 320px; margin: 0 0 -26px;
-                    transform: translate(max(var(--m2-list-w, 244px), 102px), -92.4px); }
+                    transform: translate(max(var(--m2-list-w, 260px), 102px), -92.4px); }
   html .m2 { align-items: stretch; transform: none; left: calc(50% - 50vw / var(--zoom, 1) + 8px); }   /* centred without a transform, which would carry the search away with the page */
   html .m2-nav { border-bottom: 0; border-radius: 0 4px 0 0; }
   html #m2-list { box-sizing: border-box; position: sticky; top: 52px; max-height: calc(100vh / var(--zoom, 1) - 52px) !important; margin-bottom: 0; }

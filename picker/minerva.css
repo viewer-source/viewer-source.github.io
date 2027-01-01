@@ -35,7 +35,7 @@ html .site-name a, html .site-name a:hover { color: #6a6977; }   /* lighter on w
 html #main { padding-top: 0; }
 
 /* the whole width, no gaps: the list as a sidebar, the map, the panel, each joined by one line */
-html .m2 { width: calc(100vw / var(--zoom, 1)); column-gap: 0; grid-template-columns: var(--m2-list-w, 244px) minmax(600px, 1fr) auto; }
+html .m2 { width: calc(100vw / var(--zoom, 1)); column-gap: 0; grid-template-columns: var(--m2-list-w, 260px) minmax(600px, 1fr) auto; }
 html .m2-nav { background: #f7f7f8; border-right: 1px solid #e1e0e6; padding: 12px 12px 0; box-sizing: border-box; align-self: stretch; }   /* the grey sidebar the whole height of the page, whatever the list's length (not ending under the last item) */
 html #m2-view { border: 0; border-radius: 0; }
 html .m2-info:not(.m2-over) { width: var(--m2-info-w, 300px); box-sizing: border-box; padding: 12px 16px; border-left: 1px solid #e1e0e6; align-self: stretch; max-height: none; }   /* its line on the left the whole height of the page, as a separator (max-height: none, else it ends at the viewer's height cap) */
@@ -52,7 +52,7 @@ html #m2-search:focus { border-color: #106ad7; background: #fff; }
 
 /* the search in the top bar, its left edge where the map window starts; it follows the list's
    separator, and stays when the list is out of sight. On narrow windows back above the list. */
-html #m2-search { position: absolute; z-index: 3; top: -35.7px; left: calc(max(var(--m2-list-w, 244px), 100px) + 10px); width: 256px; margin: 0; }   /* never over the name; 10 px right of the list's line, not on it; 256 px wide */
+html #m2-search { position: absolute; z-index: 3; top: -35.7px; left: calc(max(var(--m2-list-w, 260px), 100px) + 10px); width: 256px; margin: 0; }   /* never over the name; 10 px right of the list's line, not on it; 256 px wide */
 html .m2-list-shut .m2-nav { display: block; visibility: hidden; }
 html .m2-list-shut #m2-search { visibility: visible; }
 @media (max-width: 940px) { html #m2-search { position: static; width: 100%; margin-bottom: 8px; } }

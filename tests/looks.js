@@ -201,7 +201,7 @@ function adopt(name, write) {
     console.log('  Look ' + name + ' made the default (Fresh catch-up ' + id + ': the default values changed)');
   }
 }
-function widths(lw, rw, write) {   // the panels' default widths: the list's LIST_W and its CSS fallbacks, the right panel's 258
+function widths(lw, rw, write) {   // the panels' default widths: the list's LIST_W and its CSS fallbacks, the right panel's 266
   lw = Math.round(+lw); rw = Math.round(+rw);
   if (!(lw >= 160 && lw <= 600) || !(rw >= 200 && rw <= 480)) { console.log('left 160 to 600, right 200 to 480'); process.exit(1); }
   var f = '_includes/atlas-app.html', t = fs.readFileSync(path.join(V, f), 'utf8'), n = 0;
