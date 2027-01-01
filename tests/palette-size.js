@@ -1,5 +1,5 @@
 // The palette's one size (atlas-app.html; no Normal size): tools and palette 32 px tiles, six in a row,
-// the tools' drawings 21 px, the palette's 24; no lines between the tools; at the usual 258 px panel the palette's six
+// the tools' drawings 21 px, the palette's 24; no lines between the tools; at the usual 266 px panel the palette's six
 // tiles start at the window's left edge, 2.3 px apart, and the window's blocks run its whole width up to the scrollbar
 // (the icon row, once the same width, holds fewer icons now and is no measure),
 // the palette's outlines 1.2 px on screen, the tools' 1.4 as the top icons, the small arrows 1.2; no Sign size left in Settings; a panel narrower than the usual one wraps the signs and

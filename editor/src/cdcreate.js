@@ -1451,11 +1451,11 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       box.className = 'm2-cx m2-cdsv'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', res ? 'Residue' : ui ? 'Unit of information' : 'Structural state');
       box.innerHTML = ui
         ? '<label><span>Prefix</span><select></select></label><label class="m2-cdsv-list"><span>Label</span><select></select></label>'
-          + '<label class="m2-cdsv-text"><span>Label</span><input type="text" spellcheck="false"></label><button type="button">Remove</button>'
+          + '<label class="m2-cdsv-text"><span>Label</span><input type="text" spellcheck="false"></label><button type="button" class="m2-ui-text m2-ui-silent">Remove</button>'
         : res
         ? '<label><span>Site</span><input type="text" spellcheck="false"></label><label><span>Modification</span><select></select></label>'
         : '<label><span>State</span><select><option value="open">Open</option><option value="closed">Closed</option><option value="">Text</option></select></label>'
-          + '<label class="m2-cdsv-text"><span>Text</span><input type="text" spellcheck="false"></label><button type="button">Remove</button>';
+          + '<label class="m2-cdsv-text"><span>Text</span><input type="text" spellcheck="false"></label><button type="button" class="m2-ui-text m2-ui-silent">Remove</button>';
       var inp = box.querySelector('input'), sel = box.querySelector('select'), row = box.querySelector('.m2-cdsv-text');
       var lrow = box.querySelector('.m2-cdsv-list'), lab = lrow && lrow.querySelector('select');
       var fixed = function () { return !!cdMk.INFO[sel.value]; };   // a unit's prefix with a list of labels (pc, mt, ct)

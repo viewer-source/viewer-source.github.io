@@ -361,7 +361,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (limShown === key && el.isConnected) return;
       limShown = key;
       el.hidden = !L.length;
-      el.innerHTML = L.map(function (q) { return '<p>' + q.text + ' <button type="button" data-lim="' + q.key + '">Select them</button></p>'; }).join('');
+      el.innerHTML = L.map(function (q) { return '<p>' + q.text + ' <button type="button" class="m2-ui-text m2-ui-silent" data-lim="' + q.key + '">Select them</button></p>'; }).join('');
     }
     function limSelect(key) {   // the items the line names, selected as a press would, nothing else
       var q = limLines().filter(function (x) { return x.key === key; })[0];

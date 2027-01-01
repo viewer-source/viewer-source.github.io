@@ -248,24 +248,31 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
      #fefefc on the top bar and the panels, a screentone of dots on a 6 px screen at 35% of the ink, radius 1.5 px on the top bar
      and 0.54 px on the panels; frames #a8a8a8 of 1.6 px (a seam of about 5 screen pixels at 2x; 1.67 px and up split the seams unevenly at a density of 1.6), the site name in a white box; the chosen map and the hover windows
      dark grey #4a4a4a with white text; the map window white and the map drawn as in every light theme (notes/themes.md). */
-  html[data-theme="manga"] { --m2-accent: #4a4a4a; --m2-top: #fefefc; --m2-on-accent: #fff; --m2-side: #fefefc; --m2-sw-bg: #fefefc; --m2-soft-solid: #f2f0ea; --m2-pop: #fefefc; --m2-tip: #4a4a4a; --m2-tip-edge: #4a4a4a; --m2-tip-text: #fefefc; --m2-tip-shadow: none;
+  html:is([data-theme="manga"], [data-theme="manga-grey"]) { --m2-accent: #4a4a4a; --m2-top: #fefefc; --m2-on-accent: #fff; --m2-side: #fefefc; --m2-sw-bg: #fefefc; --m2-soft-solid: #f2f0ea; --m2-pop: #fefefc; --m2-tip: #4a4a4a; --m2-tip-edge: #4a4a4a; --m2-tip-text: #fefefc; --m2-tip-shadow: none;
     --m2-text: #2b2b2b; --m2-text-soft: #333; --m2-muted: #6e6b63; --m2-faint: #9a978f; --m2-button: #6e6b63; --m2-line: #dad8d0;
     --m2-frame: #a8a8a8; --m2-fw: 1.6px; --m2-bg: #fff; --m2-view-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9;
     --m2-tone-top: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%226%22%20height%3D%226%22%3E%3Cg%20fill%3D%22rgba%2827%2C27%2C27%2C.35%29%22%3E%3Ccircle%20cx%3D%220%22%20cy%3D%220%22%20r%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%226%22%20cy%3D%220%22%20r%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%220%22%20cy%3D%226%22%20r%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%223%22%20cy%3D%223%22%20r%3D%221.5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"); --m2-tone-side: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%226%22%20height%3D%226%22%3E%3Cg%20fill%3D%22rgba%2827%2C27%2C27%2C.35%29%22%3E%3Ccircle%20cx%3D%220%22%20cy%3D%220%22%20r%3D%220.54%22%2F%3E%3Ccircle%20cx%3D%226%22%20cy%3D%220%22%20r%3D%220.54%22%2F%3E%3Ccircle%20cx%3D%220%22%20cy%3D%226%22%20r%3D%220.54%22%2F%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%220.54%22%2F%3E%3Ccircle%20cx%3D%223%22%20cy%3D%223%22%20r%3D%220.54%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"); }
-  html[data-theme="manga"] :is(#m2-set-size, #m2-pm-size) { --m2-track: #dad8d0; }   /* Map size's empty part in Manga's warm line grey, not the default cool #dadce0 */
-  html[data-theme="manga"] .wrapper-masthead { background: var(--m2-top) var(--m2-tone-top); border-bottom-color: var(--m2-frame); box-shadow: inset var(--m2-fw) 0 0 var(--m2-frame), inset calc(-1 * var(--m2-fw)) 0 0 var(--m2-frame), inset 0 var(--m2-fw) 0 var(--m2-frame), inset 0 calc(1px / 0.9 - var(--m2-fw)) 0 var(--m2-frame); }   /* the bottom: its 1 px line (1px / 0.9 at the page's zoom) and the frame's grey above it, the frame's width in all; the top bar's line under it is its frame's bottom, so the seam under the bar is two frames, as between the panels; the line kept for the page's height */
-  html[data-theme="manga"] .site-name a { background: #fff; border: 1.5px solid var(--m2-frame); padding: 0 8px; color: var(--m2-text); }
-  html[data-theme="manga"] :is(#m2-epanel, .m2-info:not(.m2-over)) { background: var(--m2-side) var(--m2-tone-side); box-shadow: inset 0 0 0 var(--m2-fw) var(--m2-frame); }
-  html[data-theme="manga"] .m2-nav { background: var(--m2-side) var(--m2-tone-side); position: relative; border-right-width: 0; }
-  html[data-theme="manga"] .m2-icons-on:not(.m2-icon-row) #m2-rail { border-right-width: 0; }   /* the 1 px separators left out: the frames make each seam, the frame's width from either side */
+  html:is([data-theme="manga"], [data-theme="manga-grey"]) :is(#m2-set-size, #m2-pm-size) { --m2-track: #dad8d0; }   /* Map size's empty part in Manga's warm line grey, not the default cool #dadce0 */
+  /* Manga (grey): Manga's rules and screentone, its warm greys taken to neutral greys of the same luminance, so every
+     contrast is Manga's (paper #fefefe, soft #f0f0f0, muted #6b6b6b, faint #979797, lines #d8d8d8); the accent, the
+     frames and the dots were neutral already; the link keeps its blue, as in every theme. Its faint follows Manga's
+     when that changes (notes/themes.md). */
+  html[data-theme="manga-grey"] { --m2-top: #fefefe; --m2-side: #fefefe; --m2-sw-bg: #fefefe; --m2-soft-solid: #f0f0f0; --m2-pop: #fefefe; --m2-tip-text: #fefefe;
+    --m2-muted: #6b6b6b; --m2-faint: #979797; --m2-button: #6b6b6b; --m2-line: #d8d8d8; }
+  html[data-theme="manga-grey"] :is(#m2-set-size, #m2-pm-size) { --m2-track: #d8d8d8; }
+  html:is([data-theme="manga"], [data-theme="manga-grey"]) .wrapper-masthead { background: var(--m2-top) var(--m2-tone-top); border-bottom-color: var(--m2-frame); box-shadow: inset var(--m2-fw) 0 0 var(--m2-frame), inset calc(-1 * var(--m2-fw)) 0 0 var(--m2-frame), inset 0 var(--m2-fw) 0 var(--m2-frame), inset 0 calc(1px / 0.9 - var(--m2-fw)) 0 var(--m2-frame); }   /* the bottom: its 1 px line (1px / 0.9 at the page's zoom) and the frame's grey above it, the frame's width in all; the top bar's line under it is its frame's bottom, so the seam under the bar is two frames, as between the panels; the line kept for the page's height */
+  html:is([data-theme="manga"], [data-theme="manga-grey"]) .site-name a { background: #fff; border: 1.5px solid var(--m2-frame); padding: 0 8px; color: var(--m2-text); }
+  html:is([data-theme="manga"], [data-theme="manga-grey"]) :is(#m2-epanel, .m2-info:not(.m2-over)) { background: var(--m2-side) var(--m2-tone-side); box-shadow: inset 0 0 0 var(--m2-fw) var(--m2-frame); }
+  html:is([data-theme="manga"], [data-theme="manga-grey"]) .m2-nav { background: var(--m2-side) var(--m2-tone-side); position: relative; border-right-width: 0; }
+  html:is([data-theme="manga"], [data-theme="manga-grey"]) .m2-icons-on:not(.m2-icon-row) #m2-rail { border-right-width: 0; }   /* the 1 px separators left out: the frames make each seam, the frame's width from either side */
   /* the frames of the icon column, the left panel and the map window drawn over what they hold, as the windows inside
      the panel and the map's drawing would cover an inset frame: every seam between them is then two frames, nothing else */
-  html[data-theme="manga"] :is(.m2-nav, .m2-icons-on:not(.m2-icon-row) #m2-rail, #m2-view)::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5; box-shadow: inset 0 0 0 var(--m2-fw) var(--m2-frame); }
-  html[data-theme="manga"] .m2-icons-on:not(.m2-icon-row) #m2-rail { background: var(--m2-side) var(--m2-tone-side); }
-  html[data-theme="manga"] #m2-view { background: var(--m2-view-bg); }   /* no tone under the map: the map window white, as in every light theme */
-  html[data-theme="manga"] :is(#m2-list, #m2-setwin, #m2-editwin, #m2-infowin, #m2-epanel-in) { background: var(--m2-side) var(--m2-tone-side); background-attachment: local; }
-  html[data-theme="manga"] .m2-info:not(.m2-over) { background-attachment: local; }
-  html[data-theme="manga"] .m2-spaces.m2-space-sw { background: var(--m2-sw-bg) var(--m2-tone-side); box-shadow: none; border-top: 12px solid transparent; border-bottom: 6px solid transparent; margin-top: -12px; margin-bottom: 2px; top: -12px; }
+  html:is([data-theme="manga"], [data-theme="manga-grey"]) :is(.m2-nav, .m2-icons-on:not(.m2-icon-row) #m2-rail, #m2-view)::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5; box-shadow: inset 0 0 0 var(--m2-fw) var(--m2-frame); }
+  html:is([data-theme="manga"], [data-theme="manga-grey"]) .m2-icons-on:not(.m2-icon-row) #m2-rail { background: var(--m2-side) var(--m2-tone-side); }
+  html:is([data-theme="manga"], [data-theme="manga-grey"]) #m2-view { background: var(--m2-view-bg); }   /* no tone under the map: the map window white, as in every light theme */
+  html:is([data-theme="manga"], [data-theme="manga-grey"]) :is(#m2-list, #m2-setwin, #m2-editwin, #m2-infowin, #m2-epanel-in) { background: var(--m2-side) var(--m2-tone-side); background-attachment: local; }
+  html:is([data-theme="manga"], [data-theme="manga-grey"]) .m2-info:not(.m2-over) { background-attachment: local; }
+  html:is([data-theme="manga"], [data-theme="manga-grey"]) .m2-spaces.m2-space-sw { background: var(--m2-sw-bg) var(--m2-tone-side); box-shadow: none; border-top: 12px solid transparent; border-bottom: 6px solid transparent; margin-top: -12px; margin-bottom: 2px; top: -12px; }
   /* the top bar in its own colour (--m2-top), for the themes that give one: on a dark one the name and the pages light; the
      drop-down menus of a site header keep their white */
   html[data-theme="fog"] .wrapper-masthead { background: var(--m2-top); }
@@ -298,7 +305,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
      smaller and the map larger. The layout spans the window (16 px from each
      edge, at most 2000 px); on narrower windows the map shrinks to 600 px,
      then the empty right column gives way, then the list goes above the map. */
-  .m2 { display: grid; grid-template-columns: var(--m2-list-w, 244px) minmax(600px, 1fr) minmax(0, var(--m2-info-w, 258px)); column-gap: 32px; align-items: start;
+  .m2 { display: grid; grid-template-columns: var(--m2-list-w, 260px) minmax(600px, 1fr) minmax(0, var(--m2-info-w, 266px)); column-gap: 32px; align-items: start;
         width: min(100vw / var(--zoom, 1) - 32px, 2000px); position: relative; left: 50%; transform: translateX(-50%); }
   .m2-nav { grid-column: 1; min-width: 0; }
   .m2-main { grid-column: 2; min-width: 0; position: relative; }
@@ -321,7 +328,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-text-win.m2-to-foot #m2-view { border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }   /* the map window to the browser window's bottom: no edge drawn there */
   /* the panels beside it (the left panel, the Edit panel and annotations on the right) reach the same bottom: the themes that frame them draw
      no line along it, as the map window's, so they run on under the browser window's edge */
-  html[data-theme="manga"] .m2-to-foot :is(#m2-epanel, .m2-info:not(.m2-over)), html[data-theme="manga"] .m2.m2-to-foot:not(.m2-icon-row) :is(.m2-nav, #m2-view)::after, html[data-theme="manga"] .m2.m2-to-foot.m2-icon-row :is(.m2-nav, #m2-view)::after, html[data-theme="manga"] .m2-icons-on.m2-to-foot:not(.m2-icon-row) #m2-rail::after { box-shadow: inset var(--m2-fw) 0 0 var(--m2-frame), inset calc(-1 * var(--m2-fw)) 0 0 var(--m2-frame), inset 0 var(--m2-fw) 0 var(--m2-frame); }
+  html:is([data-theme="manga"], [data-theme="manga-grey"]) .m2-to-foot :is(#m2-epanel, .m2-info:not(.m2-over)), html:is([data-theme="manga"], [data-theme="manga-grey"]) .m2.m2-to-foot:not(.m2-icon-row) :is(.m2-nav, #m2-view)::after, html:is([data-theme="manga"], [data-theme="manga-grey"]) .m2.m2-to-foot.m2-icon-row :is(.m2-nav, #m2-view)::after, html:is([data-theme="manga"], [data-theme="manga-grey"]) .m2-icons-on.m2-to-foot:not(.m2-icon-row) #m2-rail::after { box-shadow: inset var(--m2-fw) 0 0 var(--m2-frame), inset calc(-1 * var(--m2-fw)) 0 0 var(--m2-frame), inset 0 var(--m2-fw) 0 var(--m2-frame); }
   body.m2-splitting-h, body.m2-splitting-h * { cursor: row-resize !important; user-select: none; }
   .m2-list-shut .m2-nav { display: none; }
   .m2-below #m2-view { max-height: calc(200vh / var(--zoom, 1)); }   /* dragged taller than the window, up to twice its height; nothing under it is hidden */
@@ -332,7 +339,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
      gap (or on the line where there is none), dragged sideways for the panel's width */
   #m2-split-r { position: absolute; display: none; cursor: col-resize; touch-action: none; z-index: 1; }
   .m2-info-shut .m2-info:not(.m2-over) { display: none; }
-  .m2.m2-info-shut { grid-template-columns: var(--m2-list-w, 244px) minmax(600px, 1fr) 0; }
+  .m2.m2-info-shut { grid-template-columns: var(--m2-list-w, 260px) minmax(600px, 1fr) 0; }
   #m2-split-r::after { content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 20px; margin: -10px 0 0 -2px;
     background: radial-gradient(circle, var(--m2-grip) 1.5px, transparent 2px) center / 4px 8px repeat-y; }
   #m2-list { max-height: calc(100vh / var(--zoom, 1) - 180px); overflow-y: auto; overscroll-behavior: contain; }   /* the wheel at the list's end never moves the page (Space with the wheel does) */
@@ -353,8 +360,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   /* Edit panel on the right (Settings, the Annotations row, which places both): the Edit window in a column of its own after the map, so the list stays
      on the left while editing; the column takes the annotations' place (no annotations open while editing). Its
      separator on its left edge sets its width (--m2-info-w), kept in the browser */
-  #m2-epanel { display: none; grid-column: 3; grid-row: 1; position: relative; min-width: 0; box-sizing: border-box; width: var(--m2-info-w, 258px); }
-  .m2.m2-edit-right.m2-win-edit:not(.m2-edit-off) { grid-template-columns: var(--m2-list-w, 244px) minmax(600px, 1fr) var(--m2-info-w, 258px); }
+  #m2-epanel { display: none; grid-column: 3; grid-row: 1; position: relative; min-width: 0; box-sizing: border-box; width: var(--m2-info-w, 266px); }
+  .m2.m2-edit-right.m2-win-edit:not(.m2-edit-off) { grid-template-columns: var(--m2-list-w, 260px) minmax(600px, 1fr) var(--m2-info-w, 266px); }
   .m2-edit-right.m2-win-edit:not(.m2-edit-off) #m2-epanel { display: block; }
   .m2-edit-right.m2-win-edit:not(.m2-edit-off) > .m2-info:not(.m2-over), .m2-edit-right.m2-win-edit:not(.m2-edit-off) #m2-split-r { display: none !important; }
   #m2-epanel #m2-editwin { display: block; max-height: none; overflow: visible; }   /* on the right the panel scrolls, sized to the map window's foot (listHeight); the cap above is the left place's */
@@ -520,8 +527,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
      fill; it replaces Undo and Redo staying still under the pointer */
   /* nothing in the Edit window stretches or moves when the panel is dragged wider (the boxes end
      within the default panel size): every block keeps the width it has in the panel at its
-     usual 258 px, so the tools, the palette and the fields stay where they are; tests/panel-width.js */
-  #m2-editwin > *, #m2-setwin > .m2-set-tools { max-width: 320px; }   /* the window's whole width at the usual 258 px, up to the scrollbar; capped when the panel is dragged wider */
+     usual 266 px, so the tools, the palette and the fields stay where they are; tests/panel-width.js */
+  #m2-editwin > *, #m2-setwin > .m2-set-tools { max-width: 320px; }   /* the window's whole width at the usual 266 px, up to the scrollbar; capped when the panel is dragged wider */
   #m2-editwin .m2-ed-tools, #m2-setwin .m2-set-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2.3px; margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-divider, var(--m2-frame)); }
   #m2-editwin .m2-ed-tools button, #m2-setwin .m2-set-tools button { display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; margin: 0; }   /* the tools' size; their look, at rest, under the pointer and on, is the sign kind's (.m2-ui-sign, recipe.css) */
   #m2-editwin .m2-ed-palette button:where(:not(.m2-ui-sign)):hover:not(:disabled) { background: var(--m2-soft); border-color: transparent; color: var(--m2-sign-hover); }   /* the one hover of the sign buttons, as .m2-ui-sign's */
@@ -591,7 +598,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-editwin .m2-ed-palette .m2-ed-plim { font-size: 12px; color: var(--m2-muted); }   /* the line under the limits: what the map holds that a limit ticked does not allow (create.js limFill) */
   #m2-editwin .m2-ed-palette .m2-ed-plim[hidden] { display: none; }
   #m2-editwin .m2-ed-palette .m2-ed-plim p { margin: 0 0 5px; line-height: 1.35; }
-  #m2-editwin .m2-ed-palette .m2-ed-plim button { display: inline; width: auto; height: auto; padding: 0 3px; margin: 0 -3px; border: 0; border-radius: 3px; background: none; font: inherit; color: var(--m2-ed-name); text-decoration: underline; cursor: pointer; }
+  #m2-editwin .m2-ed-palette .m2-ed-plim button { display: inline; width: auto; min-width: 0; height: auto; padding: 0 3px; margin: 0 -3px; border: 0; border-radius: 3px; background: none; font: inherit; color: var(--m2-ed-name); text-decoration: underline; cursor: pointer; }
   #m2-editwin .m2-ed-palette .m2-ed-plim button:hover { background: var(--m2-soft); }
   /* Notation folded (create.js palFold): one row, its button a sign button with its words, the preset at its end */
   #m2-editwin .m2-ed-pfold { margin: 0 0 8px; }
@@ -653,7 +660,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-cdsv, .m2-cdsv:focus, .m2-cdsv input:focus, .m2-cdsv select:focus, .m2-cdsv button:focus { outline: none; box-shadow: none; }   /* quiet: no focus ring or highlight */
   .m2-cdsv input:focus { border-color: #888; }
   .m2-cdsv ::selection { background: #ddd; color: inherit; }
-  .m2-cx.m2-cdsv button:hover, .m2-cx.m2-cdsv button:focus-visible { background: #eee; color: inherit; }   /* Remove: grey, not the menus' accent */
+  .m2-cx.m2-cdsv button:focus-visible { background: var(--m2-soft); color: inherit; }   /* Remove in focus: the silent action's grey (its hover: .m2-ui-silent, recipe.css) */
   .m2-cdsv button { font: inherit; padding: 2px 10px; margin-top: 2px; }
   .m2-cx.m2-ci button[aria-checked="true"], .m2-cx.m2-ci:not(.m2-cx-still) button[aria-checked="true"]:hover { color: #bdc1c6; background: none; }   /* the own kind: greyed, not a choice */
   /* the circled i beside Connecting arcs (an info glyph): a sign button
@@ -935,7 +942,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-setwin .m2-set-row { display: grid; grid-template-columns: repeat(2, 1fr); max-width: 320px; }
   #m2-setwin .m2-set-row button { min-width: 0; text-align: center; white-space: nowrap; }
   /* everything in Settings keeps the button rows' width when the panel is dragged wider (a sufficient
-     width, kept): the slider, its value and the colour choices no longer stretch past 320 px. At the usual 258 px the
+     width, kept): the slider, its value and the colour choices no longer stretch past 320 px. At the usual 266 px the
      whole width up to the scrollbar is used, as the map list's rows */
   #m2-setwin > *, #m2-setwin > div > * { max-width: 320px; }
   /* Map size as a slider (buttons are visually noisy), 5% steps from 75 to 300%,
@@ -1186,7 +1193,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-info:empty { display: none; }
   /* --m2-info-float: 1: the panel as a card over the map, the list's width (its own --m2-info-w),
      sliding in from the right when it opens; switching molecules keeps it still */
-  .m2-info-float .m2-info.m2-over { top: 8px; right: 8px; bottom: auto; max-height: calc(100% - 16px); width: var(--m2-info-w, 258px); max-width: 70%;
+  .m2-info-float .m2-info.m2-over { top: 8px; right: 8px; bottom: auto; max-height: calc(100% - 16px); width: var(--m2-info-w, 266px); max-width: 70%;
     box-sizing: border-box; padding: 12px 16px; border-color: var(--m2-frame, var(--m2-line)); box-shadow: 0 4px 16px #0000001f; animation: m2-slide .16s ease-out; }
   @keyframes m2-slide { from { opacity: 0; transform: translateX(16px); } }
   @media (prefers-reduced-motion: reduce) { .m2-info-float .m2-info.m2-over { animation: none; } }
@@ -2147,7 +2154,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   function eSide() { try { return localStorage.getItem('atlas-info-side') === 'left' ? 'left' : 'right'; } catch (e) { return 'right'; } }
   function eRight() {   // and room for the list, the map's least 600 px and the panel, else Left (no page wider than the window)
     if (eSide() !== 'right' || !setting('icons') || !setting('edit') || !window.matchMedia('(min-width: 941px)').matches) return false;
-    var g = document.querySelector('.m2'), ew = parseFloat(g && g.style.getPropertyValue('--m2-info-w')) || 258, lw = typeof listW === 'number' ? listW : 244;
+    var g = document.querySelector('.m2'), ew = parseFloat(g && g.style.getPropertyValue('--m2-info-w')) || 266, lw = typeof listW === 'number' ? listW : 260;
     var k = typeof view !== 'undefined' && view ? pz() : 1;
     return document.documentElement.clientWidth >= (lw + 600 + ew + 32) * k;
   }
@@ -2179,7 +2186,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   });
   // Theme (Settings, Display): the colours of the panels and buttons (the html[data-theme] blocks in the style above),
   // kept in the browser (atlas-theme, none for Default) and set in the page's head before it is painted
-  var THEMES = [['white', 'Light'], ['fog', 'Fog'], ['washi', 'Washi (paper fibers)'], ['manga', 'Manga'], ['dark-flat', 'Dark']];
+  var THEMES = [['white', 'Light'], ['fog', 'Fog'], ['washi', 'Washi (paper fibers)'], ['manga', 'Manga'], ['manga-grey', 'Manga (grey)'], ['dark-flat', 'Dark']];
   // Light (key white) is the default: the page with no theme attribute, no key kept; an old key 'white' is dropped.
   // The theme chosen and the theme drawn differ in one case: Automatic, offered by the phone's menu alone (not in Settings),
   // draws Dark while the device is set to dark, else Light; Settings shows the theme drawn
@@ -2210,7 +2217,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   var DEVP = '{{ include.dev | default: "/dev/" }}', devWait = null;
   function devLoad(then) {
     if (!devWait) devWait = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = DEVP + 'looks.js' + BUILD; s.onload = res; s.onerror = rej; document.head.appendChild(s); })
-      .then(function () { return window.M2Dev.init({ base: DEVP, build: BUILD, listW: LIST_W, infoW: 258, rect: function () { return typeof bigRect === 'function' ? bigRect() : null; } }); })   // rect: the About this map window's place, the developer window's frame   // infoW: the right panel's default width, the grid's fallback
+      .then(function () { return window.M2Dev.init({ base: DEVP, build: BUILD, listW: LIST_W, infoW: 266, rect: function () { return typeof bigRect === 'function' ? bigRect() : null; } }); })   // rect: the About this map window's place, the developer window's frame   // infoW: the right panel's default width, the grid's fallback
       .catch(function (e) { devWait = null; failed("atlas-app.html devLoad", e); });
     devWait.then(function () { if (window.M2Dev) then(window.M2Dev); });
   }
@@ -3737,7 +3744,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   split.id = 'm2-split';
   split.title = 'Drag to change the width of the list; double-click for the usual width';
   document.querySelector('.m2-main').insertBefore(split, document.querySelector('.m2-main').firstChild);
-  var widthKey = 'atlas-list-width:' + location.pathname, LIST_W = 244, listW = LIST_W, lastW = LIST_W;
+  var widthKey = 'atlas-list-width:' + location.pathname, LIST_W = 260, listW = LIST_W, lastW = LIST_W;
   try { var savedW = parseFloat(localStorage.getItem(widthKey)); if (savedW >= 0) listW = savedW; } catch (e) { failed("atlas-app.html top", e); }
   // with the icon column: the column itself out of sight too, by the separator alone (the icons and the cross keep it)
   var railKey = 'atlas-rail-shut:' + location.pathname, railShut = false;
@@ -3812,14 +3819,14 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   function freeRight() {
     if (!sideBySide.matches || isFull() || eSide() === 'left' || !info) return 0;   // info: set further down the page's start
     var k = pz(), cap = view.clientWidth / 2, gs = getComputedStyle(grid);
-    var iw = grid.classList.contains('m2-info-shut') ? 0 : parseFloat(gs.getPropertyValue('--m2-info-w')) || 258;
+    var iw = grid.classList.contains('m2-info-shut') ? 0 : parseFloat(gs.getPropertyValue('--m2-info-w')) || 266;
     if (info.classList.contains('m2-over')) {
       var ow = info.childNodes.length ? info.getBoundingClientRect().width / k : setting('info-float') ? iw : 260;
       return Math.min(cap, Math.min(ow, view.clientWidth * 0.7) + 8);
     }
     if (info.parentNode !== grid) return 0;   // annotations in the list's panel
     if (eRight() && eRight.open) return 0;   // editing on the right: its column is open
-    var w = Math.max(iw, eRight() ? parseFloat(grid.style.getPropertyValue('--m2-info-w')) || 258 : 0);
+    var w = Math.max(iw, eRight() ? parseFloat(grid.style.getPropertyValue('--m2-info-w')) || 266 : 0);
     var col = parseFloat((gs.gridTemplateColumns || '').split(' ')[2]) || 0;
     return Math.max(0, Math.min(cap, w - col));
   }
@@ -4091,15 +4098,15 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   document.getElementById('m2-winclose').addEventListener('click', function () { setListWidth(0, true); window.dispatchEvent(new Event('resize')); });
   // the Edit panel's separator on the right: dragged sideways, the width of the one panel on the right (200 to 480 px),
   // the Edit window's and the annotations' and plugins' alike (--m2-info-w, set by the panel's own separator below,
-  // rightW), so a switch between them never changes the width; a double click gives the usual 258 px (232 as seen at
-  // the page zoom 0.9, as Fresh; the list 244, 220 as seen); kept in this browser under the panel's key. The Edit
+  // rightW), so a switch between them never changes the width; a double click gives the usual 266 px (239 as seen at
+  // the page zoom 0.9, as Fresh; the list 260, 234 as seen); kept in this browser under the panel's key. The Edit
   // window's own key of before (atlas-edit-width:) is read once: the wider of the two widths kept, then dropped
   (function () {
     var rs = document.getElementById('m2-split-e'), panel = document.getElementById('m2-epanel'), key = 'atlas-edit-width:' + location.pathname, drag = null;
     function setW(w, save) { if (rightW) rightW(w === null ? null : Math.max(200, Math.min(480, Math.round(w))), save); }
     try {
       var old = parseFloat(localStorage.getItem(key)), ik = 'atlas-info-width:' + location.pathname, iv = localStorage.getItem(ik);
-      if (old > 0) { iv = iv === null ? 258 : parseFloat(iv); if (!(iv >= 60) || old > iv) localStorage.setItem(ik, Math.round(old)); }
+      if (old > 0) { iv = iv === null ? 266 : parseFloat(iv); if (!(iv >= 60) || old > iv) localStorage.setItem(ik, Math.round(old)); }
       localStorage.removeItem(key);
     } catch (e) { failed("atlas-app.html top", e); }
     rs.addEventListener('pointerdown', function (e) {
@@ -4313,7 +4320,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // measures 0, which read as shut: dragged shut and pulled back, it snapped shut again)
     function width() {
       if (info.childNodes.length) return info.getBoundingClientRect().width / pz();
-      return parseFloat(getComputedStyle(grid).getPropertyValue('--m2-info-w')) || parseFloat(getComputedStyle(info).width) || 258;
+      return parseFloat(getComputedStyle(grid).getPropertyValue('--m2-info-w')) || parseFloat(getComputedStyle(info).width) || 266;
     }
     try { var saved = localStorage.getItem(key); if (saved !== null && parseFloat(saved) >= 0) setW(parseFloat(saved), false); } catch (e) { failed("atlas-app.html top", e); }
     reopenInfo = function () { if (shut && info.childNodes.length) setW(lastW, true); };
@@ -4343,7 +4350,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     if (window.MutationObserver) new MutationObserver(place).observe(info, { childList: true });
   })();
   // the text below the map at one width and one place on the page: the map column's with the list and the panel on the
-  // right at their usual widths (LIST_W, 258), centred as the page's columns are, so with both panels there it lines up
+  // right at their usual widths (LIST_W, 266), centred as the page's columns are, so with both panels there it lines up
   // with the map; a panel opened, shut or dragged leaves it where it is (shifted back from the map column's start by
   // --m2-text-x). A narrow window: the column as it is
   (function () {
@@ -4351,7 +4358,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function textWidth() {
       if (!sideBySide.matches) { main.style.removeProperty('--m2-text-w'); main.style.removeProperty('--m2-text-x'); return; }
       var z = pz(), gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
-      var w = Math.round(Math.max(300, grid.clientWidth - LIST_W - 258 - 2 * gap));
+      var w = Math.round(Math.max(300, grid.clientWidth - LIST_W - 266 - 2 * gap));
       var x = Math.round(grid.getBoundingClientRect().left / z + grid.clientLeft + LIST_W + gap - main.getBoundingClientRect().left / z);
       if (main.style.getPropertyValue('--m2-text-w') !== w + 'px') main.style.setProperty('--m2-text-w', w + 'px');
       if (main.style.getPropertyValue('--m2-text-x') !== x + 'px') main.style.setProperty('--m2-text-x', x + 'px');
@@ -4548,7 +4555,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       return [lf / k, top / k, wf / k, h / k];
     }
     if (eRight()) {   // the same width with the Edit panel open or shut: the map's right side as it is with the panel's column open
-      var gs = getComputedStyle(grid), ew = parseFloat(grid.style.getPropertyValue('--m2-info-w')) || 258;
+      var gs = getComputedStyle(grid), ew = parseFloat(grid.style.getPropertyValue('--m2-info-w')) || 266;
       right = Math.min(right, grid.getBoundingClientRect().right - (ew + (parseFloat(gs.columnGap) || 0)) * k);
     }
     var mw = right - r.left;

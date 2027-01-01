@@ -7,7 +7,6 @@
   },
   "editor/src/cdcreate.js": {
    "text field": 4,
-   "button": 2,
    "number box": 3
   },
   "editor/src/circles.js": {
@@ -17,7 +16,7 @@
    "button": 4
   },
   "editor/src/create.js": {
-   "button": 7,
+   "button": 6,
    "text field": 9,
    "number box": 2
   },
@@ -29,7 +28,7 @@
   }
  },
  "numbers": {
-  "_includes/atlas-app.html": 179,
+  "_includes/atlas-app.html": 178,
   "editor/src/create.js": 2
  }
 }

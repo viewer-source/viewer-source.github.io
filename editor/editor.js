@@ -10713,7 +10713,7 @@
     box3.className = "m2-cx m2-cdsv";
     box3.setAttribute("role", "dialog");
     box3.setAttribute("aria-label", res ? "Residue" : ui ? "Unit of information" : "Structural state");
-    box3.innerHTML = ui ? '<label><span>Prefix</span><select></select></label><label class="m2-cdsv-list"><span>Label</span><select></select></label><label class="m2-cdsv-text"><span>Label</span><input type="text" spellcheck="false"></label><button type="button">Remove</button>' : res ? '<label><span>Site</span><input type="text" spellcheck="false"></label><label><span>Modification</span><select></select></label>' : '<label><span>State</span><select><option value="open">Open</option><option value="closed">Closed</option><option value="">Text</option></select></label><label class="m2-cdsv-text"><span>Text</span><input type="text" spellcheck="false"></label><button type="button">Remove</button>';
+    box3.innerHTML = ui ? '<label><span>Prefix</span><select></select></label><label class="m2-cdsv-list"><span>Label</span><select></select></label><label class="m2-cdsv-text"><span>Label</span><input type="text" spellcheck="false"></label><button type="button" class="m2-ui-text m2-ui-silent">Remove</button>' : res ? '<label><span>Site</span><input type="text" spellcheck="false"></label><label><span>Modification</span><select></select></label>' : '<label><span>State</span><select><option value="open">Open</option><option value="closed">Closed</option><option value="">Text</option></select></label><label class="m2-cdsv-text"><span>Text</span><input type="text" spellcheck="false"></label><button type="button" class="m2-ui-text m2-ui-silent">Remove</button>';
     var inp = box3.querySelector("input"), sel2 = box3.querySelector("select"), row = box3.querySelector(".m2-cdsv-text");
     var lrow = box3.querySelector(".m2-cdsv-list"), lab = lrow && lrow.querySelector("select");
     var fixed = function() {
@@ -24349,7 +24349,7 @@
     limShown = key;
     el.hidden = !L.length;
     el.innerHTML = L.map(function(q) {
-      return "<p>" + q.text + ' <button type="button" data-lim="' + q.key + '">Select them</button></p>';
+      return "<p>" + q.text + ' <button type="button" class="m2-ui-text m2-ui-silent" data-lim="' + q.key + '">Select them</button></p>';
     }).join("");
   }
   function limSelect(key) {

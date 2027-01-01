@@ -76,7 +76,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with Light first, then Fog, Washi (paper fibers), Manga, Dark', opts.join() === 'Light,Fog,Washi (paper fibers),Manga,Dark', opts.join());
+  ok('Settings, Display: Theme, a drop-down with Light first, then Fog, Washi (paper fibers), Manga, Manga (grey), Dark', opts.join() === 'Light,Fog,Washi (paper fibers),Manga,Manga (grey),Dark', opts.join());
   ok('Light by default: chosen with nothing kept, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'white' && (await theme()) === null && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
   await page.selectOption('#m2-set-theme', 'white'); await idle(page, 300);
   var __fontsWhite = await page.evaluate(function () { var f = function (s) { var c = getComputedStyle(document.querySelector(s)); return [c.fontFamily, c.fontSize, c.fontWeight].join(); }; return f('.m2-item') + '|' + f('.site-name a'); });
@@ -152,6 +152,15 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Manga: the line under the top bar is its frame\'s bottom, no second line', await page.$eval('.wrapper-masthead', function (e) { var c = getComputedStyle(e); return c.borderBottomColor === 'rgb(168, 168, 168)' && !/0px 0px 0px [\d.]+px inset/.test(c.boxShadow) && /0px 1.6px 0px 0px inset/.test(c.boxShadow); }));
   var fw = await page.evaluate(function () { var w = function (s, p) { var n = (getComputedStyle(document.querySelector(s), p).boxShadow.replace(/rgba?\([^)]*\)/g, '').match(/-?[\d.]+px/g) || []).map(function (x) { return Math.abs(parseFloat(x)); }).filter(Boolean); return n.length ? Math.max.apply(null, n) : null; }; return [w('.wrapper-masthead'), w('.m2-nav', '::after'), w('#m2-view', '::after')]; });
   ok('Manga: the frames of the top bar, the left panel and the map window 1.6 px', fw.every(function (v) { return v === 1.6; }), JSON.stringify(fw));
+  console.log('-- Manga (grey)');
+  await page.selectOption('#m2-set-theme', 'manga-grey'); await idle(page, 400);
+  var mg = { top: await iron('.wrapper-masthead'), nav: await iron('.m2-nav'), view: await iron('#m2-view') };
+  ok('Manga (grey): the top bar and the panels #fefefe with the screentone, the map window white with none', (await theme()) === 'manga-grey' && mg.top[0] === 'rgb(254, 254, 254)' && mg.nav[0] === 'rgb(254, 254, 254)' && mg.view[0] === WHITE && mg.top[1] && mg.nav[1] && !mg.view[1], JSON.stringify(mg));
+  ok('Manga (grey): the chosen map and the hover window dark grey #4a4a4a', (await chosenBg()) === 'rgb(74, 74, 74)' && (await tipBg()) === 'rgb(74, 74, 74)', (await chosenBg()) + ' ' + (await tipBg()));
+  ok('Manga (grey): Manga\'s greys at the same luminance, no hue (muted #6b6b6b, faint #979797, lines #d8d8d8, soft #f0f0f0), frames #a8a8a8, dots at 35%', await page.evaluate(function () { var c = getComputedStyle(document.documentElement), v = function (n) { return c.getPropertyValue(n).trim(); }; return v('--m2-muted') === '#6b6b6b' && v('--m2-faint') === '#979797' && v('--m2-line') === '#d8d8d8' && v('--m2-soft-solid') === '#f0f0f0' && v('--m2-frame') === '#a8a8a8' && /27%2C\.35/.test(v('--m2-tone-side')); }));
+  ok('Manga (grey): Map size\'s empty part the line grey #d8d8d8', (await page.$eval('#m2-set-size', function (e) { return getComputedStyle(e).getPropertyValue('--m2-track').trim(); })) === '#d8d8d8');
+  var fwg = await page.evaluate(function () { var w = function (s, p) { var n = (getComputedStyle(document.querySelector(s), p).boxShadow.replace(/rgba?\([^)]*\)/g, '').match(/-?[\d.]+px/g) || []).map(function (x) { return Math.abs(parseFloat(x)); }).filter(Boolean); return n.length ? Math.max.apply(null, n) : null; }; return [w('.wrapper-masthead'), w('.m2-nav', '::after'), w('#m2-view', '::after')]; });
+  ok('Manga (grey): Manga\'s frames of 1.6 px', fwg.every(function (v) { return v === 1.6; }), JSON.stringify(fwg));
   await page.selectOption('#m2-set-theme', 'fog'); await idle(page, 300);
 
   console.log('-- reload, undo, redo');

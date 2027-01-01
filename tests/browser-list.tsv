@@ -97,6 +97,7 @@ confetti.js	5	-	--data={data}
 copy-place.js	6	-	
 curved-bends-live.js	7	-	--data={data}
 dark-map.js	8	-	--data={data}
+default-rows-one-line.js	9	-	
 delete-editing.js	9	-	
 delete-escape.js	10	-	--data={data}
 delete-folder-editing.js	2	-	
@@ -112,6 +113,7 @@ edge-shift.js	7	-
 edit-entry.js	8	-	--data={data}
 edit-list-keys.js	9	-	--data={data}
 edit-quiet.js	10	-	
+edit-rate-limit.js	1	-	
 edit-reload.js	1	-	{base} {data}
 edit-right-centre.js	2	-	--data={data}
 edit-right-switch.js	3	-	{base} {data}
@@ -306,10 +308,10 @@ quick-leave.js	10	-
 rail-same-set.js	10	-	{base}
 rail-stays.js	10	-	
 rate-limit.js	1	-	
-edit-rate-limit.js	1	-	
 records-by-id.js	8	-	
 references.js	1	-	
 release-browsers.js	manual	-	its own job in Other browsers (set release), at the serious stages
+reload-burst-view.js	2	-	
 repack-bottom.js	2	-	--data={data}
 repack-one.js	3	-	
 reversible-many.js	4	-	
@@ -351,7 +353,6 @@ strict-sbgn.js	9	-
 submap-terminals-live.js	7	-	{data}
 sv-shared.js	10	-	--data={data}
 switch-look.js	1	-	
-website-no-work.js	1	-	
 tab-drag.js	2	-	
 tab-line.js	9	-	
 tab-missing-address.js	10	-	--data={data}
@@ -379,6 +380,7 @@ view-after-edit.js	9	-	--data={data}
 website-delete-all.js	1	-	
 website-delete-next.js	10	-	
 website-folder-order.js	1	-	
+website-no-work.js	1	-	
 website-order.js	2	-	
 work-within.js	3	-	--data={data}
 zoom-probe.js	4	-	
