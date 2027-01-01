@@ -1,5 +1,5 @@
 // Overlays in view mode, on the eNOS maps of the test set (CellDesigner and GraphML): the rail's the Overlays button, the last
-// button of the row (after Full screen, so at the default panel width the Overlays button is the tab the row drops, Full screen shown),
+// button of the row before Settings and Full screen (at the default panel width both shown: the icons on top wrap onto a second row, never dropped),
 // opens the right panel on Overlays with nothing chosen, keeps it on a second click and closes it by its cross, in the light and the dark theme,
 // its sign the colour of its neighbours'; no tabs: a click on an element shows its record alone, the Overlays button brings Overlays back, Overlays in Settings' type (12 px, its title 13 px); a data file added there (13 rows, 11 names on the map), set to Shown on This folder, draws the map and the next one:
 // an element in the data filled on its main shape, every other filled shape of it white (state variables, units, a
@@ -83,7 +83,7 @@ function viewerHunks() {
       });
     }, [name, !!drawn]);
   };
-  var narrow = async function () {   // at the default panel width: Maps, Search, Edit, About, Overlays, Settings, evenly spaced (no gap before Settings); Full screen, last, the one the row drops
+  var narrow = async function () {   // at the default panel width: Maps, Search, Edit, About, Overlays, Settings, evenly spaced (no gap before Settings); Full screen, last, shown too (the row wraps, book viewer/panel-icon-rows-1)
     var r = await page.evaluate(function () {
       var rail = document.getElementById('m2-rail'), rr = rail.getBoundingClientRect();
       var seen = function (b) { var q = b && b.getBoundingClientRect(); return !!(b && b.offsetParent && q.width && q.right <= rr.right + 1 && q.bottom <= rr.bottom + 1); };
@@ -96,7 +96,7 @@ function viewerHunks() {
           return Math.round(q.getBoundingClientRect().left - a.getBoundingClientRect().right); })() };
     });
     ok('Overlays before Settings and Full screen (' + r.order + ')', /,text,info,plug,set,full$/.test(r.order));
-    ok('the row at the default width: Overlays shown, Full screen the one dropped', r.row && r.plug && !r.full, JSON.stringify(r));
+    ok('the row at the default width: Overlays and Full screen both shown (the row wraps, none dropped)', r.row && r.plug && r.full, JSON.stringify(r));
     ok('Settings as far from Overlays as the others are from each other, no extra gap (' + r.gap + ' px against ' + r.step + ')', Math.abs(r.gap - r.step) <= 1, JSON.stringify(r));
   };
   var wide = async function (url) {   // the panel widened (as by its separator), so the row holds every tab and the Overlays button can be clicked

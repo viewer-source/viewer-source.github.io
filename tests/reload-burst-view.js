@@ -5,6 +5,9 @@
 // once and settled, then BURSTS bursts of N reloads GAP ms apart, each not waited for: after each, the zoom shown and
 // the map's box on screen must be those before the bursts. Map size 150% (atlas-map-size), where the starting view
 // shows as 67%. Before the fix 3 of 3 bursts moved the map on the live site.
+// Limit: under the mock this test no longer tells the fix from its absence: with 97c46dbf's change
+// reverted (--local) it stays green at --delay 100 to 1500 and --gap 60 to 400; the fault's proof is GitHub played by
+// gh api (notes/reload-blinks/measure-13.js). It guards that editing starts and holds its view over bursts.
 //   node tests/reload-burst-view.js [base address] [--local] [--map=fncvwrqj] [--bursts=3]
 var { chromium } = require('playwright'), path = require('path');
 var idle = require('./lib/settle.js');
@@ -30,7 +33,17 @@ var MAP = opt.map || 'fncvwrqj', BURSTS = +(opt.bursts || 3), N = +(opt.n || 10)
     try { localStorage.setItem('atlas-remind-off', '{"site":1}'); localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-say-test', '1'); } catch (e) {}
     try { if (!sessionStorage.getItem('rbv-size')) { localStorage.setItem('atlas-map-size', '1.5'); sessionStorage.setItem('rbv-size', '1'); } } catch (e) {}
   });
-  await require('./lib/gh-mock.js')(ctx, ctx, base);
+  var S = await require('./lib/gh-mock.js')(ctx, ctx, base);
+  // the owner's working map of MAP, as the data repository keeps one for each public version (maps/<its file> and its
+  // page's public:): a public version is never edited itself, the Edit window switches to its working map (workFor),
+  // so without one editing never starts
+  var site = await (await ctx.request.get(new URL('index.json', base).href)).json(), sm = site.filter(function (m) { return m.mapId === MAP || m.id === MAP; })[0];
+  var file = sm && sm.downloads && sm.downloads[0] && sm.downloads[0].url.split('?')[0].split('/').pop();
+  if (!file) throw new Error(MAP + ' not on the site, or with no file');
+  var stem = file.replace(/\.[^.]+$/, ''), wk = 'maps/rbv-' + stem;
+  S.files[wk + file.slice(stem.length)] = await (await ctx.request.get(new URL('downloads/' + file, base).href)).text();
+  S.files[wk + '.md'] = '---\ntitle: "' + sm.title + '"\ntopic: "' + sm.topic + '"\npublic: "' + stem + '"\npublished: "live"\n---\nText.\n';
+  S.listing = Object.keys(S.files).filter(function (k) { return k.indexOf(wk) === 0; });
   await ctx.route('https://api.github.com/**', async function (route) { await new Promise(function (s) { setTimeout(s, DELAY); }); route.fallback(); });
   var page = await ctx.newPage();
   page.on('dialog', function (d) { d.accept().catch(function () {}); });
