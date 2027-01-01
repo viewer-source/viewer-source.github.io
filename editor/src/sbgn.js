@@ -563,7 +563,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // an SBML model for its layout alone
     function sbOwnEntry(e, text, path) {
       e.editBase = emptyBase(); e.ownText = text; e.editPath = path;
-      if (isSbml(text())) e.layoutOnly = true;
+      if (isSbml(text())) { e.layoutOnly = true; if (!/<([\w.-]+:)?listOfLayouts[\s>\/]/.test(text())) e.drawnHere = true; }   // drawnHere: no layout in the file, the first one drawn here (sbLaid; About says so); the test as sbml_first.has
       return e;
     }
     // what sbgn_edit is given on an SBGN-ML map: its new state variables and units made at the box the file will hold

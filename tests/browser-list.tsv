@@ -14,6 +14,7 @@ ahead-worker.js	9	-
 ann-name.js	10	-	
 annotate-find.js	6	-	{base}
 annotate-process.js	7	-	
+annotate-says.js	5	-	
 annotate.js	6	-	{base}
 annotation-save.js	manual	-	needs gh with read access to the data repository; about 3 minutes
 antenna-binding.js	1	-	--data={data}
@@ -123,6 +124,7 @@ edit-side-switch.js	4	-	{base} {data}
 edit-sides.js	4	-	
 edit-text-colours.js	5	-	
 edit-view-rounds.js	6	-	--data={data}
+edit-wait-sign.js	7	-	
 empty-site.js	10	-	
 error-catch.js	7	-	
 every-map-owner.js	manual	-	needs gh with read access to the data repository; about an hour for every map of both tabs
@@ -347,7 +349,9 @@ sbgn-reversible.js	6	-
 sbgn-unit-images-live.js	7	-	
 sbml-files.js	4	-	{data}/test-maps/sbml/R-HSA-70326.sbml {data}/test-maps/sbml/biomodels-BIOMD0000000786-lipniacki2004.xml {data}/test-maps/sbml/biomodels-MODEL2307180001-casq-ra-m1.xml {data}/test-maps/sbml/biomodels-MODEL2101150001-corral2021.xml {data}/test-maps/sbml/biomodels-BIOMD0000000899-ota2015.xml
 sbml-live.js	8	-	
+sbml-says.js	9	-	--data={data}
 sbml-turn-live.js	4	-	{base} '' {data}
+search-own-map.js	10	-	
 select-kind.js	9	-	
 select-lines.js	8	-	--data={data}
 sent-map-moves.js	7	-	

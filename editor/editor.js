@@ -5767,7 +5767,10 @@
     e.editBase = emptyBase();
     e.ownText = text;
     e.editPath = path;
-    if (isSbml(text())) e.layoutOnly = true;
+    if (isSbml(text())) {
+      e.layoutOnly = true;
+      if (!/<([\w.-]+:)?listOfLayouts[\s>\/]/.test(text())) e.drawnHere = true;
+    }
     return e;
   }
   function sbO() {
@@ -5811,8 +5814,11 @@
       // a process's references (Properties, References)
       rxIds: { of: sbRxIdsOf, set: sbRxIdsSet },
       // a process's identifiers (Properties, Identifiers of a process: its Rhea reaction)
-      ids: { of: sbIdsOf, set: sbIdsSet, items: sbAnnItems, procs: sbAnnProcs, writeAll: sbAnnWrite, twins: true },
-      // twins: Find offers the other glyphs of the same name (a CellDesigner species is one for all its boxes)   // an entity's or a compartment's identifiers (Properties, Identifiers)
+      ids: { of: sbIdsOf, set: sbIdsSet, items: sbAnnItems, procs: sbAnnProcs, writeAll: sbAnnWrite, twins: true, af: function() {
+        var b = shared.sb && shared.sb.base;
+        return !!b && /<([\w.-]+:)?map\s[^>]*language\s*=\s*["']activity flow/.test(b.slice(0, 3e3));
+      } },
+      // af: an Activity Flow map, whose activities Annotate leaves (annotate.js says so)   // twins: Find offers the other glyphs of the same name (a CellDesigner species is one for all its boxes)   // an entity's or a compartment's identifiers (Properties, Identifiers)
       line: {
         colour: sbLineColour,
         set: sbLineSet,
@@ -8476,13 +8482,22 @@
   }
   function annotate(fmt2, ids, warn2) {
     if (!fmt2 || !fmt2.ids || !fmt2.ids.items) return Promise.resolve(false);
-    return tables().then(function(I) {
-      var procs = fmt2.ids.procs ? fmt2.ids.procs() : [], list3 = plan(fmt2.ids.items(ids || null) || [], procs, I);
-      var all = list3.concat(planProcs(fmt2, ids, procs, list3, I));
-      return all.length ? fmt2.ids.writeAll(all) : false;
-    }, function() {
-      if (warn2) warn2("Annotate needs its name tables; not reached.");
+    var say2 = function(t) {
+      if (warn2) warn2(t);
       return false;
+    }, af = !!(fmt2.ids.af && fmt2.ids.af());
+    var AF = "Nothing annotated. (Annotate reads entities and compartments; an Activity Flow map's activities are left as they are.)";
+    if (af && !(fmt2.ids.items(ids || null) || []).length) return Promise.resolve(say2(AF));
+    return tables().then(function(I) {
+      var items2 = fmt2.ids.items(ids || null) || [], procs = fmt2.ids.procs ? fmt2.ids.procs() : [], list3 = plan(items2, procs, I);
+      var all = list3.concat(planProcs(fmt2, ids, procs, list3, I));
+      if (all.length) return fmt2.ids.writeAll(all);
+      if (!items2.length && !procs.length) return say2("Nothing annotated. (No entity or compartment here.)");
+      return say2(af ? AF : items2.some(function(it) {
+        return it.kind !== "complex" && !(it.keys || []).length;
+      }) ? "Nothing annotated. Find in an element's Properties searches further. (No name matched the site's tables.)" : "Nothing annotated. (Every element already holds identifiers.)");
+    }, function() {
+      return say2("Annotate needs its name tables; not reached.");
     });
   }
   function findFor(fmt2, id, text, warn2) {
@@ -25236,7 +25251,13 @@
   }
   function __run213() {
     box2.querySelector(".m2-ed-tools").insertAdjacentElement("afterend", pal);
+    lvlNote = document.createElement("p");
+    lvlNote.className = "m2-set-note m2-ed-lvl";
+    lvlNote.hidden = true;
+    lvlNote.textContent = "Only the layout is edited here: nodes, lines and compartments move; names and the model stay as they are.";
+    pal.insertAdjacentElement("afterend", lvlNote);
   }
+  var lvlNote;
   function palShow() {
     if (!on && V.grid.classList.contains("m2-ed-between")) return;
     var cdp_ = cdPal(), show = palOn() || cdp_, only = !show && sitesOnly();
@@ -25247,6 +25268,7 @@
     } else if (only) sitesFill();
     pal.classList.toggle("m2-ed-ponly", only);
     pal.hidden = !show && !only;
+    if (lvlNote) lvlNote.hidden = !(on && V.current === map && V.level === "layout");
     pmap.hidden = !show || !!(shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel) || ownSels.some(function(f) {
       return f();
     });

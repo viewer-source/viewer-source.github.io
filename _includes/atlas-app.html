@@ -414,6 +414,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   /* while the editor's code loads (m2-edit-wait) the Edit tab stands with the other tabs, as it will be, never hidden
      and shown again; a press meanwhile is held until the code is in (editHeld) */
   .m2.m2-edit-on.m2-edit-wait .m2-ri[data-win="edit"] { display: flex; }
+  /* the pencil pressed while that code loads: a small spinner at its corner from the press until editing starts (editHeld), so the press is seen at once */
+  #m2-rail .m2-ri.m2-ri-wait { position: relative; cursor: progress; }
+  #m2-rail .m2-ri.m2-ri-wait::after { content: ''; position: absolute; right: 4px; bottom: 4px; width: 7px; height: 7px; border: 1.5px solid #dadce0; border-top-color: var(--m2-sign); border-radius: 50%; animation: m2-spin .8s linear infinite; }
   @media (min-width: 941px), (min-width: 721px) and (pointer: fine) {
     .m2.m2-icons-on { box-sizing: border-box; padding-left: 52px; }
     .m2-icons-on #m2-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; position: absolute; left: 0; top: 0; bottom: 0; width: 52px;
@@ -4108,7 +4111,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (b.dataset.win === 'text') { textWin(!twBox.classList.contains('m2-open')); return; }
       if (b.dataset.win === 'plug') { plugWin(); return; }   // the plugins: the right panel on the last plugin heading shown
       if (b.dataset.win === 'leg') { legBtn = b; legend(!document.getElementById('m2-legend').classList.contains('m2-open')); return; }
-      if (b.dataset.win === 'edit' && !editor && !CLOSED) { if (!editHeld) { editHeld = true; editorWait.push(function () { editHeld = false; b.click(); }); editorLoad(true); } return; }   // the editor's code not in yet: the press held until it is (the tab shown from the first frame)
+      if (b.dataset.win === 'edit' && !editor && !CLOSED) { if (!editHeld) { editHeld = true; editWaitSign(true); editorWait.push(function () { editHeld = false; b.click(); editWaitSign('until'); }); editorLoad(true); } return; }   // the editor's code not in yet: the press held until it is (the tab shown from the first frame)
       if (b.dataset.win === 'edit' && !grid.classList.contains('m2-editing') && siteToMine(function () { b.click(); })) return;   // Website and GitHub: the working version
       if (b.dataset.win === 'edit' && eRight()) { var left = eRight.open; eRight.open = !eRight.open; if (left) closeInfo(); railMark(); window.dispatchEvent(new Event('resize')); return; }   // the panel on the right opened or closed; the left panel stays. Leaving edit mode closes the right panel: the one open before Edit (Overlays, an item's record) is not brought back; Overlays pressed while editing leaves by plugWin, its panel shown
       setFromEdit = b.dataset.win === 'set' && win === 'edit' && !grid.classList.contains('m2-list-shut');   // Settings opened from the Edit window (the side chosen there, above)
@@ -5778,10 +5781,38 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   function matchMap(q, m) {
     return [label(m), m.title, m.group || ''].some(function (t) { return matchName(q, t) >= 0; });
   }
+  // a reader's map (own.js mineEntry) is in no build's index: its molecules are read from its drawing (clickOwn, the click
+  // data its view mode uses), once per version, and joined as databases.py search_entries joins a map's: one entry per
+  // kind and name, n its places in that click data (focusNode). searchWait: a map still being read, the list says Searching…
+  var ownIdx = {}, searchWait = false;
+  function ownEntries() {
+    var out = [];
+    searchWait = false;
+    maps.forEach(function (m) {
+      if (m.annotation || !m.clickOwn || m.binned || !inSight(m)) return;
+      var c = ownIdx[m.id], v = ver(m);
+      if (c && c.v === v) { if (c.list) out = out.concat(c.list); else searchWait = true; return; }
+      c = ownIdx[m.id] = { v: v, list: null }; searchWait = true;
+      m.clickOwn().then(function (ns) {
+        if (ownIdx[m.id] !== c) return;
+        var by = {};
+        c.list = [];
+        (ns || []).forEach(function (n, i) {
+          var k = 'lab:' + n['class'] + ':' + String(n.label).toLowerCase(), e = by[k];
+          if (!e) { e = by[k] = { k: k, l: n.label, c: n['class'], m: m.id, n: [], a: [n.label], b: [], i: [] }; if (m.shownAs) e.s = 1; c.list.push(e); }
+          e.n.push(i);
+        });
+      }, function () { if (ownIdx[m.id] === c) c.list = []; }).then(function () {
+        var f = document.getElementById('m2-search');
+        if (f && f.value.trim()) buildList(f.value);
+      });
+    });
+    return out;
+  }
   // molecules matching q, joined across maps by their ID (or family members)
   function findMols(q) {
     var mols = {}, list = [];
-    (index || []).forEach(function (e) {
+    (index || []).concat(ownEntries()).forEach(function (e) {
       var r = matchMol(q, e);
       if (!r || !byId[e.m] || !!e.s !== !!byId[e.m].shownAs) return;   // the entries of the click data shown: the map's own, or its SBGN-ML's (s)
       if (!inSight(byId[e.m])) return;   // as the list's own rows: the tab in sight only, a hidden group's maps (Tests) left out
@@ -6451,7 +6482,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       });
     });
     if (!q && !shown.length && !hitLinks.length && !owner && signInHere()) box.appendChild(listSignIn());   // an empty site with a data repository: the owner's way in
-    else if (!shown.length && !mols.length && !hitLinks.length && !(wl && !q)) box.appendChild(el('div', 'm2-none', index && index.length || !q ? 'No match' : 'Searching…'));   // wl: the list's first line says why it is empty (GitHub's list missing, own.js privRead)
+    else if (!shown.length && !mols.length && !hitLinks.length && !(wl && !q)) box.appendChild(el('div', 'm2-none', (index && index.length || !q) && !(q && searchWait) ? 'No match' : 'Searching…'));   // wl: the list's first line says why it is empty (GitHub's list missing, own.js privRead)
     // keep the chosen map visible when the list scrolls, with about one and a half items in sight above and below it,
     // so moving up or down the list shows where it goes next
     if (q) listPad = 0;
@@ -6634,8 +6665,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     placed = true; loadNodes(m); // after the view, so that a search result can centre its node
     dlRow(m);
     var source = textOf(m), box = document.getElementById('m2-text');
-    box.innerHTML = '';
-    if (source) get(source.data + ver(source)).then(function (d) { if (current === m && d) { box.innerHTML = d.html; refLinks(box); } });
+    var drawn = function () { if ((m.site || m).drawnHere) box.appendChild(el('p', 'm2-drawn-here', 'Layout drawn by the editor (the file had none).')); };   // an SBML model read with no layout (sbgn.js sbOwnEntry)
+    box.innerHTML = ''; drawn();
+    if (source) get(source.data + ver(source)).then(function (d) { if (current === m && d) { box.innerHTML = d.html; refLinks(box); drawn(); } });
     prefetch();
     offSoon();
   }
@@ -8094,6 +8126,12 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var w8 = editorAfter === 'wait'; editorAfter = 'in';
     if (w8) (window.requestIdleCallback || setTimeout)(function () { editorLoad(); }, { timeout: 2000 });
   }
+  var editWaitT = 0;
+  function editWaitSign(on) {   // the pencil's spinner while a press waits for the editor's code (editHeld); 'until': kept until editing is on (the map read for it), 15 s at most
+    clearInterval(editWaitT);
+    if (on === 'until') { var t0 = Date.now(); on = !grid.classList.contains('m2-editing'); if (on) editWaitT = setInterval(function () { if (grid.classList.contains('m2-editing') || Date.now() - t0 > 15000) editWaitSign(false); }, 100); }
+    document.querySelectorAll('#m2-rail .m2-ri[data-win="edit"]').forEach(function (b) { b.classList.toggle('m2-ri-wait', on); if (on) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy'); });
+  }
   function editorLoad(now) {
     if (editorAsked || CLOSED) return;   // a closed page's maps are read only
     editorAsked = true;
@@ -8102,7 +8140,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (!now) s.fetchPriority = 'low';   // behind the next maps' pictures
       s.src = EDITOR + 'editor.js' + BUILD;
       s.onload = function () { editorFail.length = 0; offCode(); grid.classList.remove('m2-edit-wait'); editor = window.m2Editor(V); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
-      s.onerror = function () { var ef = editorFail.splice(0); editorWait = editorWait.filter(function (f) { return !f.m2ask; }); ef.forEach(function (f) { f(); }); editShell.off(false); grid.classList.remove('m2-edit-wait'); editHeld = false; editorAsked = false; ownIn = true; var pe = editorWait.indexOf(privEnd); if (pe >= 0) { editorWait.splice(pe, 1); privEnd(); } if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };   // privEnd waiting for the code: the wait for the owner's maps ends, no editor to read them
+      s.onerror = function () { var ef = editorFail.splice(0); editorWait = editorWait.filter(function (f) { return !f.m2ask; }); ef.forEach(function (f) { f(); }); editShell.off(false); grid.classList.remove('m2-edit-wait'); editHeld = false; editWaitSign(false); editorAsked = false; ownIn = true; var pe = editorWait.indexOf(privEnd); if (pe >= 0) { editorWait.splice(pe, 1); privEnd(); } if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };   // privEnd waiting for the code: the wait for the owner's maps ends, no editor to read them
       document.head.appendChild(s);
     }, 0);
   }
