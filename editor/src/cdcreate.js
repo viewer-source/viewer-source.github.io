@@ -2017,8 +2017,27 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       // Replace with SBGN glyphs, shown while the map has a CellDesigner-only kind (receptor, ion channel, truncated
       // protein, ion, drug): each written as SBGN's (cd_make sbgnKinds), one undo step
       if (cdMk.cdOnlyKinds(cdNow().t)) items.push(['Replace with SBGN glyphs', cdSbgnKinds]);
+      if (cdStdPairs().length) items.push(['Standard sizes', cdStd]);
       return items;
     }
+    // Standard sizes on a CellDesigner map (as on SBGN-ML maps, at CellDesigner's own new sizes, cd_make LOOK): every species
+    // not inside a complex at its class's new size, its centre kept (a protein of any type, a gene, an RNA and a phenotype
+    // 80 by 40, a simple molecule 40 by 40, an unknown 70 by 25, a degraded 30 by 30); complexes, their members,
+    // compartments, ions and drugs keep their boxes; the compartments round them grown to hold them (cdSetSize), one undo
+    // step. No scale of the map: CellDesigner's places are its canvas's
+    function cdStdPairs() {
+      var t = cdNow().t, out = [];
+      nodes2.forEach(function (n, i) {
+        if (!cdSpecies(i) || cdMember(i)) return;
+        var c = cdClsOf(n.id), L = c && cdMk.LOOK[c[0]];
+        if (!L || c[0] === 'COMPLEX') return;
+        var b = boxOf(i);
+        if (Math.abs(b[2] - L[0]) < 0.005 && Math.abs(b[3] - L[1]) < 0.005) return;
+        out.push([i, [b[0] + b[2] / 2 - L[0] / 2, b[1] + b[3] / 2 - L[1] / 2, L[0], L[1]]]);
+      });
+      return t ? out : [];
+    }
+    function cdStd() { cdSetSize(cdStdPairs()); }
     function cdSbgnKinds() {   // the item's action: no note after it, the map itself shows the change
       cdApply(function (t) { return cdMk.sbgnKinds(t).text; }, [], null, 'Replace with SBGN glyphs');
     }

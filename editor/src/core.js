@@ -3893,11 +3893,11 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         keepE = shared.selE.slice(); shared.selN = []; shared.selE = []; shared.selP = [h.p]; list = shared.selP; there = true;
       }
       // a first click on a bend point of a line not selected selects the whole line, as a click anywhere on it (consistent:
-      // a line selected first, its bend points then moved with the next press);
-      // a bend point alone is selected only by an area or Shift with a click
+      // a line selected first, its bend points then moved with the next press), with that point picked, so Delete takes
+      // the point as the right-click there (Remove bend point) does; a bend point alone is selected only by an area or Shift with a click
       if (!there && h.p != null && !keepE) {
         var ak = edges2.findIndex(function (q) { return q.pts.indexOf(h.p) >= 0; });
-        if (ak >= 0) { h = { e: ak }; return tapped(); }   // taken on release as a click on the line; a drag moves the map
+        if (ak >= 0) { h = { e: ak, bp: h.p }; return tapped(); }   // taken on release as a click on the line; a drag moves the map
       }
       // the first click selects, a drag moves only what is selected already (as yEd: the first click
       // selects an item, the second drags it)
@@ -4608,7 +4608,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (!hs) { if (!t.shift) { shared.selN = []; shared.selP = []; shared.selE = []; ownDo('clear'); } paint(); return; }
       var li = hs.p != null ? shared.selP : hs.e != null ? shared.selE : shared.selN, ki = hs.p != null ? hs.p : hs.e != null ? hs.e : hs.n;
       if (t.shift) { if (li.indexOf(ki) >= 0) li.splice(li.indexOf(ki), 1); else li.push(ki); ownDo('keep'); }   // a format's own objects stay selected with it
-      else { shared.selN = hs.n != null ? [ki] : []; shared.selP = hs.p != null ? [ki] : []; shared.selE = hs.e != null ? [ki] : []; ownDo('clear'); }
+      else { shared.selN = hs.n != null ? [ki] : []; shared.selP = hs.p != null ? [ki] : []; shared.selE = hs.e != null ? [ki] : []; ownDo('clear'); if (hs.bp != null) shared.part = { k: ki, p: hs.bp }; }   // a bend point clicked first: picked on its line (partSel)
       paint();
     }
     // a compartment or a complex given a new box (its handles dragged, or Width and Height typed): in Full what no longer

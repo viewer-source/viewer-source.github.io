@@ -3109,7 +3109,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     if (b0.bottom > winH() - 4) box.style.top = Math.max(4, winH() - 4 - b0.height) / k0 + 'px';
     menuRowOut = function (e) { if (!box.contains(e.target)) { e.stopPropagation(); menuRowClose(); } };   // a click elsewhere closes the row menu alone
     document.addEventListener('pointerdown', menuRowOut, true);
-    var f = box.querySelector('button:not(:disabled)'); if (f) f.focus();
+    var f = box.querySelector('button:not(:disabled)'); if (f) f.focus({ focusVisible: false });   // the keys start on it, lit only once a key moves; the pointer's item alone lit
   }
   var menuRowOut = null;
   function menuRowClose() {
@@ -3280,7 +3280,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     box.style.top = Math.max(4, Math.min(y, winH() - box.offsetHeight * k - 4)) / k + 'px';
     document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', key, true);
     window.addEventListener('blur', close); window.addEventListener('resize', close); document.getElementById('m2-list').addEventListener('wheel', close, { passive: true });
-    var f = box.querySelector('button:not(:disabled)'); if (f) f.focus();
+    var f = box.querySelector('button:not(:disabled)'); if (f) f.focus({ focusVisible: false });   // the keys start on it, lit only once a key moves; the pointer's item alone lit
   }
   // Map size: one step from where the slider was taken to where it was let go (input runs while it moves, change at the end)
   var sizeWas = null;
@@ -6761,6 +6761,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var nm0 = gm || named(h0), ia = idAddr(h0), byIdA = ia && !nm0 && !ia.ver ? byId[idTo(ia.id)] : null;   // an address with a short ID
     var m = nm0 || byIdA || firstMap();
     if (m && m.binned && !clicked && !firstMap()) m = null;   // a deleted map named by the address (a reload) while the tab has no map: the view stays empty; clicked in Deleted it opens
+    if (m && m.binned) binOpen = true;   // a deleted map shown (a reload on it, a click in Deleted): Deleted open, its row lit, as before the reload
     if (!m) { blank(); editorIn(); if (signInHere() && !connected()) buildList(''); return m2Shown(); }   // no map to wait for; an empty site: the owner's sign-in in the list
     // a reader's own map named in the address after a reload (own.js's ids start mine-): their maps are read first, never
     // the first map shown for a moment meanwhile; the editor may start only once the style is in, after

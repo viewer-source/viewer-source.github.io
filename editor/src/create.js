@@ -1479,11 +1479,16 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
           var j = svList(nodes2.findIndex(function (n) { return n.id === aid; })).map(function (q) { return q[3]; }).indexOf(UI);
           if (j >= 0) typeIn(aid, j, !ui);   // made for this: gone again when nothing is typed
         };
-        var texts = [[ut ? 'Edit unit of information text' : 'Add unit of information text', typeT]];
+        // its unit's text worded as PD's unit items (Add, Edit, Remove unit of information); its kind under Change identity,
+        // as a PD entity's and a CellDesigner species' (core.js kindWindow): Activity (no unit: a protein's) and the five
+        // with their unit, its own greyed
+        var texts = [[ut ? 'Edit unit of information' : 'Add unit of information', typeT]];
         if (au === 'nucleic acid feature') NAF_CT.forEach(function (c) { if (ut !== c[0]) texts.push(['Unit of information ' + c[0], setT(c[0])]); });
-        if (ut) texts.push(['Remove unit of information text', setT(null)]);
-        return sbJs.UNITS.filter(function (u) { return u !== au && ACT_NAME[u]; }).map(function (u) { return ['Make ' + ACT_NAME[u], setU(u)]; })
-          .concat(au ? [['Remove unit of information', setU('')]] : []).concat(texts);
+        if (ut) texts.push(['Remove unit of information', setT(null)]);
+        var kinds = [''].concat(sbJs.UNITS.filter(function (u) { return u && ACT_NAME[u]; }));
+        return [['Change identity', subItem(function (r, done) {
+          return kindWindow(r, kinds.map(function (u) { var nm = u ? ACT_NAME[u] : 'activity'; return { name: nm[0].toUpperCase() + nm.slice(1), own: u === au, go: setU(u) }; }), done);
+        })]].concat(texts);
       }
       var gc = k >= 0 && nodes2[k].shape.kind === 'Operator' ? sbJs.classOf(srcEd(), nodes2[k].id) : '';
       if (/^(and|or|not)$/.test(gc) && selMany(k)) return null;   // a gate's kind rests on its own inputs: one gate at a time
@@ -1986,8 +1991,19 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function setName(id, v) {
       if (shared.F.rename) { shared.F.rename(id, v); return; }   // a format's own writing (CellDesigner: into its file)
       if (!shared.F.nameable(id)) return;   // a GraphML map's label written as it stands; an SBGN-ML glyph's when its class takes a name
-      var t2 = sbJs.label(shared.text, id, v);
+      var t2 = roomForName(sbJs.label(shared.text, id, v), id, v);
       commit(t2, { name: 'name', ids: [id], then: function () { svJoin(id); }, quiet: true });
+    }
+    // a simple chemical still a circle of its made size (40, sbgn_edit SIZE), named for the first time: widened round its
+    // centre to the width Standard sizes gives its name (sbgn_edit nameFits: the name at NAME_FONT on one line), drawn as
+    // SBGN's stretched circle, its height kept, in the name's own undo step; a name that fits keeps the circle, one sized
+    // or named before keeps its box
+    function roomForName(t, id, v) {
+      var i = nodes2.findIndex(function (n) { return n.id === id; });
+      if (i < 0 || nodes2[i].shape.kind !== 'SimpleChemical' || nameOf(i).trim() || !v || !sbJs.nameFits) return t;
+      var b = boxOf(i), w = sbJs.nameFits(v);
+      if (Math.abs(b[2] - 40) > 0.01 || Math.abs(b[3] - 40) > 0.01 || w <= b[2]) return t;
+      return sbJs.resize(t, id, [b[0] + b[2] / 2 - w / 2, b[1], w, b[3]]);
     }
     // Name by members: a complex named by its members' names joined by colons (A:B, CellDesigner's usual name for
     // a complex), in reading order (rows from the top, each from the left); a member complex with no name gives its own

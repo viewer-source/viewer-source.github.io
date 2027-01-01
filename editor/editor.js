@@ -8363,7 +8363,7 @@
           return g ? "gate " + g.kind : null;
         }
         var c = cdClsOf(n.id);
-        return c ? c[0] : n.comp ? "compartment" : null;
+        return c ? c[2] : n.comp ? "compartment" : null;
       },
       lineKind: cdLineKind,
       ownName: cdNameOf,
@@ -11813,7 +11813,23 @@
       picChoose(cdBgAdd);
     }]];
     if (cdMk.cdOnlyKinds(cdNow().t)) items2.push(["Replace with SBGN glyphs", cdSbgnKinds]);
+    if (cdStdPairs().length) items2.push(["Standard sizes", cdStd]);
     return items2;
+  }
+  function cdStdPairs() {
+    var t = cdNow().t, out = [];
+    nodes2.forEach(function(n, i) {
+      if (!cdSpecies(i) || cdMember(i)) return;
+      var c = cdClsOf(n.id), L = c && cdMk.LOOK[c[0]];
+      if (!L || c[0] === "COMPLEX") return;
+      var b = boxOf(i);
+      if (Math.abs(b[2] - L[0]) < 5e-3 && Math.abs(b[3] - L[1]) < 5e-3) return;
+      out.push([i, [b[0] + b[2] / 2 - L[0] / 2, b[1] + b[3] / 2 - L[1] / 2, L[0], L[1]]]);
+    });
+    return t ? out : [];
+  }
+  function cdStd() {
+    cdSetSize(cdStdPairs());
   }
   function cdSbgnKinds() {
     cdApply(function(t) {
@@ -16981,7 +16997,8 @@
         (function edit() {
           var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
           var here2 = location.hash === "#" + r.id || !!r.mapId && location.hash === "#" + r.mapId;
-          if (eb && eb.offsetParent && V.current && (stemOf(V.current) === r.id || here2)) {
+          var itsOwn = V.current && (stemOf(V.current) === r.id || !!r.mapId && V.current.mapId === r.mapId);
+          if (eb && eb.offsetParent && itsOwn) {
             if (V.win !== "edit") eb.click();
             return;
           }
@@ -22556,9 +22573,15 @@
   function nextOrStay(rowIds, ks) {
     var next = nextRow(rowIds), stays = !next && shownGoes(rowIds), empty = stays && tabEmptied(rowIds);
     leaveIf(ks);
+    var was = V.chosen && V.chosen.id;
     if (next) V.go(next);
     else if (empty) V.blank();
-    else if (stays) V.binShow();
+    else if (stays) {
+      V.binShow();
+      if (was) setTimeout(function() {
+        if (V.byId[was] && V.byId[was].binned) V.go(was);
+      }, 0);
+    }
   }
   function binKeys(ks, show) {
     var ms = ks.map(function(k) {
@@ -26087,16 +26110,20 @@
         }).indexOf(UI);
         if (j >= 0) typeIn(aid, j, !ui);
       };
-      var texts = [[ut ? "Edit unit of information text" : "Add unit of information text", typeT]];
+      var texts = [[ut ? "Edit unit of information" : "Add unit of information", typeT]];
       if (au === "nucleic acid feature") NAF_CT.forEach(function(c) {
         if (ut !== c[0]) texts.push(["Unit of information " + c[0], setT(c[0])]);
       });
-      if (ut) texts.push(["Remove unit of information text", setT(null)]);
-      return sbJs.UNITS.filter(function(u) {
-        return u !== au && ACT_NAME[u];
-      }).map(function(u) {
-        return ["Make " + ACT_NAME[u], setU(u)];
-      }).concat(au ? [["Remove unit of information", setU("")]] : []).concat(texts);
+      if (ut) texts.push(["Remove unit of information", setT(null)]);
+      var kinds = [""].concat(sbJs.UNITS.filter(function(u) {
+        return u && ACT_NAME[u];
+      }));
+      return [["Change identity", subItem(function(r, done) {
+        return kindWindow(r, kinds.map(function(u) {
+          var nm = u ? ACT_NAME[u] : "activity";
+          return { name: nm[0].toUpperCase() + nm.slice(1), own: u === au, go: setU(u) };
+        }), done);
+      })]].concat(texts);
     }
     var gc = k >= 0 && nodes2[k].shape.kind === "Operator" ? sbJs.classOf(srcEd(), nodes2[k].id) : "";
     if (/^(and|or|not)$/.test(gc) && selMany(k)) return null;
@@ -26919,10 +26946,19 @@
       return;
     }
     if (!shared.F.nameable(id)) return;
-    var t2 = sbJs.label(shared.text, id, v);
+    var t2 = roomForName(sbJs.label(shared.text, id, v), id, v);
     commit(t2, { name: "name", ids: [id], then: function() {
       svJoin(id);
     }, quiet: true });
+  }
+  function roomForName(t, id, v) {
+    var i = nodes2.findIndex(function(n) {
+      return n.id === id;
+    });
+    if (i < 0 || nodes2[i].shape.kind !== "SimpleChemical" || nameOf(i).trim() || !v || !sbJs.nameFits) return t;
+    var b = boxOf(i), w = sbJs.nameFits(v);
+    if (Math.abs(b[2] - 40) > 0.01 || Math.abs(b[3] - 40) > 0.01 || w <= b[2]) return t;
+    return sbJs.resize(t, id, [b[0] + b[2] / 2 - w / 2, b[1], w, b[3]]);
   }
   function membersName(c) {
     var ms = [], rows = [], mid = function(k, d) {
@@ -30906,7 +30942,7 @@
         ["Click a line\u2019s end square, then arrow keys", "moves its port by 1, with Shift by 10, round the node\u2019s outline or inside it (a CellDesigner line\u2019s end steps among its fixed places)", "all"],
         ["Click a state variable, then arrow keys", "moves it round the node\u2019s outline", "SBGN-ML, CellDesigner"],
         ["Right click on a line", "adds a bend point there, or removes the one clicked", "all"],
-        ["Right click on empty space", "Remove all bend points, Snap map to grid, Repack all complexes, Standard sizes (SBGN-ML: proteins 40 high and every kind at its standard size and font, complexes repacked, the view kept); Save changes while the changes are in this browser only", "all"],
+        ["Right click on empty space", "Remove all bend points, Snap map to grid, Repack all complexes, Standard sizes (SBGN-ML: proteins 40 high and every kind at its standard size and font, complexes repacked, the view kept; CellDesigner: every species outside a complex at the new size CellDesigner gives its kind, its centre kept); Save changes while the changes are in this browser only", "all"],
         ["Right click on empty space, Replace with SBGN glyphs", "turns the CellDesigner-only shapes (receptor, ion channel, truncated protein, ion, drug) into SBGN glyphs, one undo step", "CellDesigner"],
         ["Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click", "a line\u2019s bends drawn sharp, rounded or curved, offered once it has bend points; the right click acts on the lines selected with it; Apply to all lines gives every line its bends and width (a straight line its width)", "SBGN-ML, GraphML"],
         ["Right click on a line: Select all of this kind, or Select all lines", "every line of its kind (a stimulation, a consumption), or every line of the map; then Properties, or a right click on one of them, changes them all in one step", "all"],
@@ -37541,7 +37577,7 @@
           return q.pts.indexOf(h.p) >= 0;
         });
         if (ak >= 0) {
-          h = { e: ak };
+          h = { e: ak, bp: h.p };
           return tapped();
         }
       }
@@ -38558,6 +38594,7 @@
       shared.selP = hs.p != null ? [ki] : [];
       shared.selE = hs.e != null ? [ki] : [];
       ownDo("clear");
+      if (hs.bp != null) shared.part = { k: ki, p: hs.bp };
     }
     paint();
   }

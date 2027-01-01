@@ -1469,7 +1469,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
           (function edit() {   // the Edit tab shows once the editor has taken the map shown
             var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
             var here = location.hash === '#' + r.id || (!!r.mapId && location.hash === '#' + r.mapId);   // with a token its address is its ID (map identity)
-            if (eb && eb.offsetParent && V.current && (stemOf(V.current) === r.id || here)) { if (V.win !== 'edit') eb.click(); return; }
+            var itsOwn = V.current && (stemOf(V.current) === r.id || (!!r.mapId && V.current.mapId === r.mapId));   // the new map shown, not the one before it (the address changes first: Edit pressed then started on the map before, drawn for a frame)
+            if (eb && eb.offsetParent && itsOwn) { if (V.win !== 'edit') eb.click(); return; }
             if (++tries < 100 && here) setTimeout(edit, 50);   // not once another map is chosen
           })();
         });
@@ -4578,7 +4579,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function nextOrStay(rowIds, ks) {
       var next = nextRow(rowIds), stays = !next && shownGoes(rowIds), empty = stays && tabEmptied(rowIds);
       leaveIf(ks);
-      if (next) V.go(next); else if (empty) V.blank(); else if (stays) V.binShow();
+      var was = V.chosen && V.chosen.id;
+      if (next) V.go(next); else if (empty) V.blank(); else if (stays) { V.binShow(); if (was) setTimeout(function () { if (V.byId[was] && V.byId[was].binned) V.go(was); }, 0); }   // opened again from Deleted, as a click there opens it: shown, not edited
     }
     function binKeys(ks, show) {   // show: a delete again (its redo), the map shown going as Delete map does
       var ms = ks.map(function (k) { return listCur(k.id, k.site); }).filter(function (m) { return m && !m.binned; }), ids = ms.map(function (m) { return m.id; });

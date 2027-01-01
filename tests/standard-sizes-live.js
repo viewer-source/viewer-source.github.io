@@ -4,7 +4,7 @@
 // the map in the same place on screen just after (a node's centre on screen kept within 2 px), after Cmd+Z (the file
 // back byte for byte) and after Cmd+Shift+Z (the step's file byte for byte); on IFN regulation (already at the protein
 // scale) its genes 40 high, names 14 and AND's letters 10 in the saved file, and the boxes that now overlap counted in
-// one note (Plant central metabolism, its chemicals grown to fit their names), else nothing said; not offered on a CellDesigner or GraphML map.
+// one note (Plant central metabolism, its chemicals grown to fit their names), else nothing said; not offered on a GraphML map (its nodes are not resized in the editor); a CellDesigner map has its own, at CellDesigner's sizes (tests/cd-standard-sizes.js).
 // ERK U0126 lands in negative places (f 0.762): the drawing shifts it out in the same step, and the map stays in place on
 // screen through the step, its undo and its redo (the zoom's centre taken before that shift).
 //   node tests/standard-sizes-live.js <the site's data folder> [base address] [--local]   (--local: this tree's editor and renderers)
@@ -33,7 +33,7 @@ var shiftedOnly = function (a, b) {
 var ok = function (w, v, m) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + w + (v ? '' : '  ' + (m || ''))); };
 var MOD = process.platform === 'darwin' ? 'Meta' : 'Control', ITEM = 'Standard sizes';
 var STD = require('./lib/standard-sizes.js'), DP = require('@xmldom/xmldom').DOMParser;
-var SB = ['maps/sample-erk-u0126-pd.sbgn', 'maps/sample-glycolysis.sbgn', 'maps/sample-camkii-af.sbgn', 'maps/sample-ifn-regulation-lines-2.sbgn', 'maps/sample-plant-central-metabolism.sbgn'], NOT = ['maps/acly-celldesigner.xml', 'maps/acly-graphml.graphml'];
+var SB = ['maps/sample-erk-u0126-pd.sbgn', 'maps/sample-glycolysis.sbgn', 'maps/sample-camkii-af.sbgn', 'maps/sample-ifn-regulation-lines-2.sbgn', 'maps/sample-plant-central-metabolism.sbgn'], NOT = ['maps/acly-graphml.graphml'];
 (async function () {
   var b = await chromium.launch(), page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage(), errs = [];
   page.setDefaultTimeout(60000);

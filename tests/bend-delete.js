@@ -1,7 +1,8 @@
 // Delete on a bend point picked on a selected line (core.js, the bend point's Delete before the formats' own): on
 // Testing Glycolysis SBGN-ML and iNOS pathway (CellDesigner), the first drawn line with a bend in view is
 // selected, its bend point clicked, Delete pressed: the line stays, with one bend fewer and still selected; Ctrl+Z
-// brings the bend back; Delete on the line selected with no bend point picked still removes the whole line.
+// brings the bend back; Delete on the line selected with no bend point picked still removes the whole line; a first
+// click on a bend point of a line not selected selects the line with that point picked, so Delete takes the point.
 // Nothing is saved (no token). No script error.
 //   node tests/bend-delete.js [base address] [map addresses, comma-separated] [--local]   (--local: the working tree's editor routed in)
 var mapAddr = require('./lib/map-id.js');
@@ -77,6 +78,18 @@ var MAPS = args[1] ? args[1].split(',') : ['test-glycolysis-sbgn', 'inos-pathway
     await page.keyboard.press('Delete'); await settle(page, 1800);
     ok('Delete on the line with no bend point picked removes the line', (await line(L.id)).gone);
     await page.keyboard.press('Control+z'); await settle(page, 1500);
+    // a first click on a bend point of a line not selected: the line selected and that point picked, so Delete (as the
+    // right-click there, Remove bend point) takes the point, not the line
+    await page.keyboard.press('Escape'); await settle(page, 300);
+    var L3 = await line(L.id), t3 = await now();
+    await page.mouse.click(L3.pts[1][0], L3.pts[1][1]); await settle(page, 700);
+    ok('a first click on a bend point selects its line', (await marks()) > 0);
+    await page.keyboard.press('Delete'); await settle(page, 1800);
+    var L4 = await line(L.id);
+    ok('Delete after a first click on a bend point keeps the line', !L4.gone);
+    ok('... and takes that bend point', !L4.gone && L4.pts.length === L3.pts.length - 1, L3.pts.length + ' points before, ' + L4.pts.length + ' after');
+    await page.keyboard.press('Control+z'); await settle(page, 1500);
+    ok('Ctrl+Z puts it back', (await now()) === t3);
   }
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();

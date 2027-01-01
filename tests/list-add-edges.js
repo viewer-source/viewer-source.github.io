@@ -10,6 +10,10 @@
 //           your changes, and its name) (A, finding 2; the edited map still comes back, as designed)
 //   zipname: a MINERVA zip whose top map is map.xml with no name inside: that map named after the zip, as its group;
 //           a submap keeps its file's name (A, finding 7)
+//   menulit: the list's right-click menu opened by the mouse, the pointer on its third item: that item alone lit, the
+//           first one (which takes the keys) not lit beside it (C, fault 2)
+//   deleted: the map shown deleted (Delete map, no next map in its tab): shown from Deleted, its row lit, no pencil; after
+//           a reload the same: Deleted open, its row lit, no pencil (C, fault 3)
 //   node tests/list-add-edges.js [base address] [--local] [--part=rows,...] [--pic=<dir>] [--data=<the data clone>]
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/add-files.js).
 var mapAddr = require('./lib/map-id.js');
@@ -196,6 +200,39 @@ var names = function (page) { return page.$$eval('#m2-list .m2-map .m2-name', fu
     ok('zipname: overview.xml at the top named after its zip', gu[0] === 'Gut_project' && gu[1] === 'sub-one', gu.join(' | '));
     await pic(page, 'zipname');
     ok('zipname: no script errors', !page.errs.length, page.errs.join(' | '));
+    await ctx.close();
+  }
+  if (want('menulit')) {
+    var ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }), page = await open(ctx);
+    var at = await page.evaluate(function () { var l = document.getElementById('m2-list').getBoundingClientRect(); var r = [].slice.call(document.querySelectorAll('#m2-list .m2-item')).filter(function (e) { return e.offsetParent; }).pop().getBoundingClientRect(); return { x: l.left + 80, y: Math.min(770, r.bottom + 60) }; });
+    await page.mouse.move(at.x, at.y, { steps: 8 }); await page.mouse.click(at.x, at.y, { button: 'right' }); await page.waitForTimeout(600);
+    var third = await page.$$eval('.m2-cx button', function (l) { var r = l[2].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, t: l[2].textContent }; });
+    await page.mouse.move(third.x, third.y, { steps: 10 }); await page.waitForTimeout(400);
+    var lit = await page.$$eval('.m2-cx button', function (l) { return l.filter(function (x) { var c = getComputedStyle(x).backgroundColor; return c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent'; }).map(function (x) { return x.textContent; }); });
+    ok('menulit: only the item under the pointer lit', lit.length === 1 && lit[0] === third.t, JSON.stringify(lit));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    await page.mouse.click(at.x, at.y, { button: 'right' }); await page.waitForTimeout(600);
+    await page.keyboard.press('ArrowDown'); await page.waitForTimeout(300);
+    var keyLit = await page.evaluate(function () { var a = document.activeElement; return a && a.closest('.m2-cx') ? [].indexOf.call(a.closest('.m2-cx').querySelectorAll('button:not(:disabled)'), a) : -1; });
+    ok('menulit: the keys still go from its first item (ArrowDown: the second)', keyLit === 1, String(keyLit));
+    ok('menulit: no script errors', !page.errs.length, page.errs.join(' | '));
+    await ctx.close();
+  }
+  if (want('deleted')) {
+    var checks = require('./lib/check-files.js')();
+    var ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }), page = await open(ctx);
+    await pick(page, [{ name: 'deleted-map.xml', buffer: require('fs').readFileSync(path.join(checks, 'not-gate-one-input-v01.xml')) }]);
+    var st = function () { return page.evaluate(function () { var e = document.querySelector('.m2-ri[data-win="edit"]'); return { on: [].map.call(document.querySelectorAll('#m2-list .m2-item.m2-on .m2-name'), function (x) { return x.textContent; }).join(), binned: !!document.querySelector('#m2-list .m2-map.m2-binned.m2-on'), pencil: !!e && !e.hidden && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' }; }); };
+    await page.click('#m2-list .m2-map:has(.m2-name:text-is("deleted-map"))', { button: 'right' }); await page.waitForTimeout(500);
+    await page.click('.m2-cx button:text-is("Delete map")'); await settle(page, 3000);
+    var s1 = await st();
+    ok('deleted: shown from Deleted, its row lit, no pencil', s1.on === 'deleted-map' && s1.binned && !s1.pencil, JSON.stringify(s1));
+    await page.keyboard.press('e'); await settle(page, 2000);
+    ok('deleted: E does not edit it', !(await page.$('.m2-editing')));
+    await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 5000); await listShown(page);
+    var s2 = await st();
+    ok('deleted: after a reload the same, Deleted open, its row lit, no pencil', s2.on === 'deleted-map' && s2.binned && !s2.pencil, JSON.stringify(s2));
+    ok('deleted: no script errors', !page.errs.length, page.errs.join(' | '));
     await ctx.close();
   }
   await b.close();
