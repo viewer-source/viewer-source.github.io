@@ -13238,6 +13238,7 @@
     return !!shared.text && !!sbJs && !!sbJs.graphmlSitesState;
   }
   function sitesSt() {
+    if (sitesMemo2 && sitesMemo2[2] === shared.text) return sitesMemo2[1];
     var t = shared.text, k = t.match(/attr\.name="PTM"[^>]*\sid="([^"]+)"|\sid="([^"]+)"[^>]*attr\.name="PTM"/), K = k ? k[1] || k[2] : null;
     var re = K ? new RegExp('<node\\s|iconData="[^"]*"|<data key="' + K.replace(/[^\w-]/g, "\\$&") + '">[^<]*', "g") : /<node\s|iconData="[^"]*"/g;
     var r0 = t.indexOf("<y:Resources"), sig = (t.match(re) || []).join("") + (r0 < 0 ? "" : t.slice(r0, t.indexOf("</y:Resources>", r0)));
@@ -13250,6 +13251,7 @@
       }
       sitesMemo2 = [sig, st];
     }
+    sitesMemo2[2] = t;
     return sitesMemo2[1];
   }
   function sitesOn2(H2) {
@@ -13316,9 +13318,13 @@
         read: function() {
           var t = shared.text;
           if (!t || !sbJs || !sbJs.graphmlCircles) return [];
+          if (circMemo2 && circMemo2[2] === t) return JSON.parse(circMemo2[1]);
           var key = t.indexOf('attr.name="Circles"') < 0 ? null : t.match(/<key\s(?=[^>]*attr\.name="Circles")(?=[^>]*for="graph")[^>]*\sid="([^"]+)"/);
           var at2 = key ? t.indexOf('key="' + key[1] + '"', t.indexOf("<graph")) : -1, k = at2 < 0 ? "" : t.slice(at2, t.indexOf("</data>", at2));
-          if (!k) return [];
+          if (!k) {
+            circMemo2 = ["", "[]", t];
+            return [];
+          }
           if (!circMemo2 || circMemo2[0] !== k) {
             try {
               circMemo2 = [k, JSON.stringify(sbJs.graphmlCircles(t))];
@@ -13326,6 +13332,7 @@
               circMemo2 = [k, "[]"];
             }
           }
+          circMemo2[2] = t;
           return JSON.parse(circMemo2[1]);
         },
         write: function(L, setText2) {
