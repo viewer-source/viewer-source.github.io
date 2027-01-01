@@ -82,7 +82,8 @@ function pageHunks() {   // the working tree's changes to atlas-app.html, put in
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await settle(page, 300); await page.click('.m2-cx button:text-is("' + item + '")'); await settle(page, 2000); };
   var lit = function () { return page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map.m2-on'); return r ? r.dataset.stem : ''; }); };
-  var open = async function (h) { await page.goto(base.split('#')[0] + '#' + h, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 4000); await list(); await settle(page, 500); };
+  var open = async function (h) { await page.goto('about:blank');   // a page of its own: a change of the # alone is the old page's to follow, with the records it holds in memory
+    await page.goto(base.split('#')[0] + '#' + h, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 4000); await list(); await settle(page, 500); };
 
   await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 2000);
   // 1. New map in this browser

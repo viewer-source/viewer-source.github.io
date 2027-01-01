@@ -28,6 +28,13 @@ function draw(g) { var r = yr.render(g, { DOMParser: DP }); return r.svg; }
 // a state variable moved on a glyph of the file is written to 4 decimals and read back as a ratio of its glyph's box, so
 // its drawing may differ from the editor's in the 4th decimal: numbers compared to 3 decimals
 function d3(svg) { return svg.replace(/-?\d+\.\d+/g, function (v) { return String(Math.round(parseFloat(v) * 1000) / 1000); }); }
+// two drawings alike but for numbers within 0.01 (a circle's arc drawn as points: the editor's and the reader's sums
+// part in the third decimal)
+function near(a, b) {
+  var N = /-?\d+(?:\.\d+)?/g, na = a.match(N) || [], nb = b.match(N) || [];
+  if (a.replace(N, '#') !== b.replace(N, '#') || na.length !== nb.length) return false;
+  return na.every(function (x, i) { return Math.abs(parseFloat(x) - parseFloat(nb[i])) <= 0.01; });
+}
 function glyphs(s) {   // [id, class, box, compartmentRef, has a state variable] of the top-level glyphs
   var doc = new DP().parseFromString(s.replace(/^\ufeff/, ''), 'application/xml'), out = [];
   Array.prototype.forEach.call(doc.getElementsByTagNameNS('*', 'glyph'), function (g) {
@@ -146,7 +153,7 @@ made.forEach(function (m, i) {
     var M = se.follow(m.s2, m.g2, opt), gf = Object.keys(M).length ? se.setPropsAll(m.g2, M, opt) : m.g2;   // as the editor follows the file written (sbgn.js sbKind)
     if (se.afShape(m.s2) !== se.afShape(m.s)) gf = se.graphml(m.s2, gf, opt);   // a change turned the file's language (an Activity Flow map given a state variable): the editor makes its GraphML again from it (sbKind)
     gf = se.iconsBack(gf, m.s2, opt);   // the state variables and units at the size the file written gives them, as the editor takes them after a change to them (sbgn.js iconsSettle)
-    if (d3(draw(gf)) !== want) why.push('the editor\'s drawing differs from the reader\'s of the file written');
+    if (!near(d3(draw(gf)), want)) why.push('the editor\'s drawing differs from the reader\'s of the file written');
     // over the old base, as the editor reopens s2 fresh: a map with circles is drawn with its circle record (true arcs),
     // which the reader alone does not draw (its lines' points, within 0.1), so it is held to the editor's reopening
     var re = se.graphml(m.s2, m.g, opt), circ = /<(\w+:)?circle\s/.test(m.s2);

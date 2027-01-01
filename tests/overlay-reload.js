@@ -36,6 +36,9 @@ var MAP = 'inos-pathway', DATA = path.join(here, 'overlay', 'test-data', 'inos',
         coloured: /data-ov="on"/.test(t), pressed: (document.querySelector('#m2-rail .m2-ri[data-win="plug"]') || {}).getAttribute('aria-pressed') };
     });
   }); };
+  // the state awaited up to 8 s: the picture changes once it is drawn again, which reads the map's picture anew (at once
+  // from the browser's cache; a route in the test turns the cache off, so it waits for the network)
+  var until = async function (want) { var t0 = Date.now(), s; for (s = await state(); !want(s) && Date.now() - t0 < 8000; s = await state()) await settle(page, 200); return s; };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { Object.keys(localStorage).filter(function (k) { return /^atlas-overlays/.test(k); }).forEach(function (k) { localStorage.removeItem(k); }); localStorage.setItem('atlas-list-width:' + location.pathname, '440'); });
   await load(true);
@@ -48,18 +51,17 @@ var MAP = 'inos-pathway', DATA = path.join(here, 'overlay', 'test-data', 'inos',
   await load(true); s = await state();
   ok('the panel open again, the same tick, the map coloured', s.panel && s.ticked === 1 && s.coloured && s.pressed === 'true', JSON.stringify(s));
   console.log('-- the panel closed');
-  await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 2500); s = await state();   // closed by its icon (no cross in its head: book viewer/interface-recipe-5)
+  await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 2500); s = await until(function (s) { return !s.coloured; });   // closed by its icon (no cross in its head: book viewer/interface-recipe-5)
   ok('closed: the map plain', !s.panel && !s.coloured, JSON.stringify(s));
-  await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 }); await settle(page, 2500); s = await state();
+  await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 }); await settle(page, 2500); s = await until(function (s) { return s.coloured; });
   ok('opened again: the same tick, the colours back', s.panel && s.ticked === 1 && s.coloured, JSON.stringify(s));
   await page.click('#m2-rail .m2-ri[data-win="plug"]');
-  var t0 = Date.now();
-  for (s = await state(); s.coloured && Date.now() - t0 < 8000; s = await state()) await settle(page, 200);
+  s = await until(function (s) { return !s.coloured; });
   ok('closed again: the map plain', !s.panel && !s.coloured, JSON.stringify(s));
   console.log('-- a reload with the panel closed');
   await load(true); s = await state();
   ok('the panel closed, the map plain', !s.panel && !s.coloured, JSON.stringify(s));
-  await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 }); await settle(page, 3000); s = await state();
+  await page.click('#m2-rail .m2-ri[data-win="plug"]'); await page.waitForSelector('#m2-info .m2-ov-head', { timeout: 30000 }); await settle(page, 3000); s = await until(function (s) { return s.coloured; });
   ok('opened: the tick kept, the map coloured', s.panel && s.ticked === 1 && s.coloured, JSON.stringify(s));
   console.log('-- a ratio dataset: its legend\'s middle');
   await ovAdd(page);
