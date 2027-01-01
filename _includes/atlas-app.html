@@ -4592,10 +4592,11 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   var twLess = 0;
   function bigRect() {   // [left, top, width, height] in the page's zoomed units
     var r = view.getBoundingClientRect(), k = pz(), right = r.right, less = twLessNow(), top = 16, h = Math.max(200, winH() - top - 12);   // a dialog over the page, the top bar included: 16 px from the browser window's top, 12 px from its bottom
-    var tw = twFixed();
+    var tw = twFixed(), nv = document.querySelector('.m2-nav'), nb = nv && nv.offsetParent ? nv.getBoundingClientRect() : null;
+    var edge = nb && nb.right <= r.left + 1 && nb.bottom > r.top ? nb.right : 8;   // the left column beside the map: its icons stay free, the window starts at its right edge
     if (tw) {   // side by side: the width and place the text has below the map (textWidth), so a panel opened, shut or dragged changes nothing
       var w0 = (tw[0] + 58 - less) * k, l0 = tw[1] * k + (tw[0] * k - w0) / 2;
-      var wf = Math.min(w0, winW() - 16), lf = Math.max(8, Math.min(l0, winW() - 8 - wf));
+      var wf = Math.min(w0, winW() - 8 - edge), lf = Math.max(edge, Math.min(l0, winW() - 8 - wf));
       return [lf / k, top / k, wf / k, h / k];
     }
     if (eRight()) {   // the same width with the Edit panel open or shut: the map's right side as it is with the panel's column open
@@ -4603,7 +4604,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       right = Math.min(right, grid.getBoundingClientRect().right - (ew + (parseFloat(gs.columnGap) || 0)) * k);
     }
     var mw = right - r.left;
-    var lo = Math.max(8, r.left - 16 * k), hi = Math.min(winW() - 8, right + 16 * k);   // never over the icons: at most 16 px past the map's sides
+    var lo = Math.max(edge, r.left - 16 * k), hi = Math.min(winW() - 8, right + 16 * k);   // never over the icons: at most 16 px past the map's sides, never over the left column
     var w = Math.min(hi - lo, mw + (58 - less) * k), left = Math.max(lo, Math.min(r.left + (mw - w) / 2, hi - w));
     return [left / k, top / k, w / k, h / k];
   }
