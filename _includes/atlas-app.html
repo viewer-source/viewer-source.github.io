@@ -7745,13 +7745,21 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     }
     draftsIn = (function () {   // the drafts read once; the map shown taken again if it has one (the writes are the editor's, editor/src/own.js)
       var ids; try { ids = JSON.parse(localStorage.getItem(DRAFT_KEY) || '[]'); } catch (e) { ids = []; }
-      if (!ids.length || !window.indexedDB) { draftsDone = true; return Promise.resolve(); }
-      return draftDo('readonly', function (st) { var ks = st.getAllKeys(), vs = st.getAll(); return { get result() { return [ks.result || [], vs.result || []]; } }; }).then(function (kv) {
-        kv[0].forEach(function (k, i) { var r = kv[1][i]; if (r && typeof k === 'string') draftIn(k, r); });
-        draftIds();   // ids whose records are gone let go
-        draftsShown();
-        draftsKeyed();
-      }).catch(function (e) { failed("atlas-app.html top", e); }).then(function () { draftsDone = true; });
+      var all = function () {
+        return draftDo('readonly', function (st) { var ks = st.getAllKeys(), vs = st.getAll(); return { get result() { return [ks.result || [], vs.result || []]; } }; }).then(function (kv) {
+          kv[0].forEach(function (k, i) { var r = kv[1][i]; if (r && typeof k === 'string') draftIn(k, r); });
+          draftIds();   // ids whose records are gone let go
+          draftsShown();
+          draftsKeyed();
+        });
+      };
+      if (!window.indexedDB) { draftsDone = true; return Promise.resolve(); }
+      if (!ids.length) {   // none said: the ids may not have been written (localStorage full), so the database is asked afterwards whether it exists, never opened when it does not; the first view does not wait on it
+        draftsDone = true;
+        if (indexedDB.databases) indexedDB.databases().then(function (l) { if ((l || []).some(function (d) { return d && d.name === 'atlas-edit-drafts'; })) return all(); }).catch(function (e) { failed("atlas-app.html top", e); });
+        return Promise.resolve();
+      }
+      return all().catch(function (e) { failed("atlas-app.html top", e); }).then(function () { draftsDone = true; });
     })();
     // each draft kept under its map's ID (recKey): draftAt, the key it has in the database; one read under a list id is
     // written under the ID and the old key deleted in the same transaction, so a draft is never under neither; where both

@@ -1,6 +1,16 @@
 // Adding maps at the edges (release review D and A, wave 2), no token: the maps kept in this browser.
 //   rows:   a refused file's row shows its whole name, the reason on a line under it, in the error colour (D3, D4)
-//   node tests/list-add-edges.js [base address] [--local] [--part=rows,...] [--pic=<dir>]
+//   gpml:   a GPML file (MINERVA's export menu offers it), dropped on the map or picked: a red row saying the
+//           format is not read, never nothing (A, finding 1)
+//   quota:  the site's storage at 2 MB (as a nearly full disk), a 5 MB CellDesigner map added: not listed as kept, its
+//           red row saying the browser has no room, in words, and nothing back after a reload (D2)
+//   lsfull: localStorage full (another page of the same address can fill it), a map added: still listed after a
+//           reload (D1; the map was in the browser's database, the list read it only by a flag in localStorage)
+//   again:  the same file added again says so by the pointer (Already in your maps, and once the map was edited, with
+//           your changes, and its name) (A, finding 2; the edited map still comes back, as designed)
+//   zipname: a MINERVA zip whose top map is map.xml with no name inside: that map named after the zip, as its group;
+//           a submap keeps its file's name (A, finding 7)
+//   node tests/list-add-edges.js [base address] [--local] [--part=rows,...] [--pic=<dir>] [--data=<the data clone>]
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/add-files.js).
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');
@@ -11,7 +21,12 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
 var partArg = process.argv.filter(function (x) { return /^--part=/.test(x); })[0], parts = partArg ? partArg.slice(7).split(',') : null;
 var want = function (p) { return !parts || parts.indexOf(p) >= 0; };
 var picArg = process.argv.filter(function (x) { return /^--pic=/.test(x); })[0], picDir = picArg ? picArg.slice(6) : null;   // --pic=<dir>: a picture of the list at each part's end, for the book
-async function pic(page, name) { if (picDir) { require('fs').mkdirSync(picDir, { recursive: true }); await page.screenshot({ path: path.join(picDir, name + '.png'), clip: { x: 0, y: 0, width: 340, height: 300 } }); } }
+async function pic(page, name, note) {   // the list's top; note: the whole window's top half, where the note by the pointer shows
+  if (!picDir) return;
+  var r = note ? await page.evaluate(function () { var n = document.querySelector('.m2-mnote:not([hidden])'); return n ? n.getBoundingClientRect().toJSON() : null; }) : null;
+  require('fs').mkdirSync(picDir, { recursive: true });
+  await page.screenshot({ path: path.join(picDir, name + '.png'), clip: { x: 0, y: 0, width: r ? Math.max(340, Math.ceil(r.right) + 12) : 340, height: r ? Math.max(300, Math.ceil(r.bottom) + 12) : 300 } });
+}
 function viewerHunks() {
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
   return d.split(/\n(?=@@ )/).slice(1).map(function (h) {
@@ -52,6 +67,7 @@ async function pick(page, files, wait) {   // Add map from file, the files given
   await (await ch).setFiles(files.map(function (f) { return { name: f.name, mimeType: f.type || 'text/xml', buffer: f.buffer }; }));
   await settle(page, wait || 6000);
 }
+var dataArg = process.argv.filter(function (x) { return /^--data=/.test(x); })[0], dataDir = dataArg ? dataArg.slice(7) : process.env.VIEWER_DATA;   // the data clone (part quota's large map)
 var names = function (page) { return page.$$eval('#m2-list .m2-map .m2-name', function (l) { return l.map(function (x) { return x.textContent; }); }); };
 (async function () {
   var b = await chromium.launch();
@@ -74,6 +90,112 @@ var names = function (page) { return page.$$eval('#m2-list .m2-map .m2-name', fu
     }
     await pic(page, 'rows');
     ok('rows: no script errors', !page.errs.length, page.errs.join(' | '));
+    await ctx.close();
+  }
+  if (want('gpml')) {
+    var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await open(ctx);
+    var gpml = '<?xml version="1.0" encoding="UTF-8"?>\n<Pathway Name="cAMP"><Graphics BoardWidth="100" BoardHeight="100"/></Pathway>\n';
+    var before = await names(page);
+    await page.evaluate(function (t) {   // dropped on the map, as from the computer
+      var dt = new DataTransfer(); dt.items.add(new File([t], 'dropped-camp.gpml', { type: '' }));
+      var at = document.getElementById('m2-view') || document.body;
+      at.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    }, gpml);
+    await settle(page, 3000);
+    var rows = function () { return page.$$eval('#m2-list .m2-wait-bad', function (l) { return l.map(function (x) { return x.textContent; }); }); };
+    var r1 = await rows();
+    ok('gpml: dropped, a red row saying GPML is not read', r1.length === 1 && /^dropped-camp\.gpml/.test(r1[0]) && /GPML .*not read/.test(r1[0]), JSON.stringify(r1));
+    if (await page.$('#m2-list .m2-wait-bad')) { await page.click('#m2-list .m2-wait-bad'); await settle(page, 300); }
+    await pick(page, [{ name: 'picked-camp.gpml', buffer: Buffer.from(gpml) }], 3000);
+    var r2 = await rows();
+    ok('gpml: picked, the same red row', r2.length === 1 && /^picked-camp\.gpml/.test(r2[0]) && /GPML .*not read/.test(r2[0]), JSON.stringify(r2));
+    ok('gpml: nothing added to the list', (await names(page)).join() === before.join());
+    await pic(page, 'gpml');
+    ok('gpml: no script errors, no message box', !page.errs.length && !page.said.length, page.errs.join(' | ') + JSON.stringify(page.said));
+    await ctx.close();
+  }
+  if (want('quota') && !dataDir) ok('quota: the data clone given (--data= or VIEWER_DATA)', false);
+  if (want('quota') && dataDir) {
+    var big = path.join(dataDir, 'test-maps', 'sets', 'quick', 'rcd_DEATH_RECEPTOR_PATHWAYS.xml');
+    var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await open(ctx);
+    var cdp = await ctx.newCDPSession(page);
+    await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(base).origin, quotaSize: 2 * 1024 * 1024 });
+    await pick(page, [{ name: 'quota-big.xml', buffer: require('fs').readFileSync(big) }], 15000);
+    var listed = (await names(page)).filter(function (n) { return /quota-big|DEATH|death/i.test(n); });
+    var red = await page.$$eval('#m2-list .m2-wait-bad', function (l) { return l.map(function (x) { return x.textContent; }); });
+    ok('quota: the map not listed as kept', !listed.length, JSON.stringify(listed));
+    ok('quota: its red row says the browser has no room, in words', red.length === 1 && /^quota-big/.test(red[0]) && /no room left/.test(red[0]) && !/QuotaExceeded/.test(red[0]), JSON.stringify(red));
+    await pic(page, 'quota');
+    ok('quota: no script errors', !page.errs.length, page.errs.join(' | '));
+    await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000); await listShown(page);
+    var after = (await names(page)).filter(function (n) { return /quota-big|DEATH|death/i.test(n); });
+    ok('quota: after a reload, as said: not there', !after.length, JSON.stringify(after));
+    await ctx.close();
+  }
+  if (want('lsfull')) {
+    var checks = require('./lib/check-files.js')();
+    var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await open(ctx);
+    var filled = await page.evaluate(function () {   // every byte localStorage takes, in pieces halving down to one letter
+      var n = 0;
+      for (var size = 1 << 20; size >= 1; size >>= 1) { var t = 'x'.repeat(size); for (;;) { try { localStorage.setItem('test-fill-' + n, t); n++; } catch (e) { break; } } }
+      try { localStorage.setItem('test-fill-probe', 'x'); return false; } catch (e) { return n; }
+    });
+    ok('lsfull: localStorage filled', !!filled, String(filled));
+    await pick(page, [{ name: 'lsfull-map.xml', buffer: require('fs').readFileSync(path.join(checks, 'not-gate-one-input-v01.xml')) }]);
+    ok('lsfull: the map added', (await names(page)).indexOf('lsfull-map') >= 0);
+    await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000); await listShown(page);
+    await page.waitForFunction(function () { return Array.prototype.some.call(document.querySelectorAll('#m2-list .m2-map .m2-name'), function (x) { return x.textContent === 'lsfull-map'; }); }, null, { timeout: 20000 }).catch(function () {});
+    ok('lsfull: after a reload, still listed', (await names(page)).indexOf('lsfull-map') >= 0, (await names(page)).slice(0, 4).join());
+    await pic(page, 'lsfull');
+    ok('lsfull: no script errors', !page.errs.length, page.errs.join(' | '));
+    await ctx.close();
+  }
+  if (want('again')) {
+    var checks = require('./lib/check-files.js')(), buf = require('fs').readFileSync(path.join(checks, 'not-gate-one-input-v01.xml'));
+    var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await open(ctx);
+    var watch = function () { return page.evaluate(function () {   // every note said by the pointer, kept as it shows
+      window.__notes = [];
+      new MutationObserver(function () { var n = document.querySelector('.m2-mnote'); if (n && !n.hidden && window.__notes[window.__notes.length - 1] !== n.textContent) window.__notes.push(n.textContent); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+    }); };
+    var notes = function () { return page.evaluate(function () { return window.__notes.slice(); }); };
+    await pick(page, [{ name: 'again-map.xml', buffer: buf }]);
+    var n0 = (await names(page)).filter(function (x) { return /^again-map/.test(x); });
+    await watch();
+    await pick(page, [{ name: 'again-map.xml', buffer: buf }]);
+    var s1 = await notes(), n1 = (await names(page)).filter(function (x) { return /^again-map/.test(x); });
+    ok('again: added again, still one map', n0.length === 1 && n1.join() === n0.join(), n1.join());
+    ok('again: "Already in your maps: <name>." said', s1.some(function (x) { return /^Already in your maps: again-map/.test(x); }), JSON.stringify(s1));
+    await page.evaluate(function () { return new Promise(function (res) {   // the map edited since (its kept text changed, as an edit writes it)
+      var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () {
+        var st = q.result.transaction('mine', 'readwrite').objectStore('mine'), g = st.getAll();
+        g.onsuccess = function () { g.result.forEach(function (r) { if (r.file === 'again-map.xml') { r.text = r.text.replace('</sbml>', '<!-- moved --></sbml>'); st.put(r, r.id); } }); };
+        st.transaction.oncomplete = function () { res(); };
+      };
+    }); });
+    await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await settle(page, 3000); await listShown(page);
+    await watch();
+    await pick(page, [{ name: 'again-map.xml', buffer: buf }], 1500);
+    await page.waitForSelector('.m2-mnote:not([hidden])', { timeout: 8000 }).catch(function () {});
+    await pic(page, 'again', true);
+    await settle(page, 4000);
+    var s2 = await notes();
+    ok('again: edited, "Already in your maps, with your changes: <name>." said', s2.some(function (x) { return /^Already in your maps, with your changes: again-map/.test(x); }), JSON.stringify(s2));
+    var kept = await page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { var g = q.result.transaction('mine').objectStore('mine').getAll(); g.onsuccess = function () { res(g.result.filter(function (r) { return r.file === 'again-map.xml'; }).map(function (r) { return /<!-- moved -->/.test(r.text); })); }; }; }); });
+    ok('again: the edits kept, as designed', kept.join() === 'true', kept.join());
+    ok('again: no script errors', !page.errs.length, page.errs.join(' | '));
+    await ctx.close();
+  }
+  if (want('zipname')) {
+    var checks = require('./lib/check-files.js')(), one = path.join(checks, 'not-gate-one-input-v01.xml'), two = path.join(checks, 'or-gate-one-input-v01.xml');
+    var zipOf = function (top) { return cp.execFileSync('python3', ['-c', 'import sys, io, zipfile\nb = io.BytesIO(); z = zipfile.ZipFile(b, "w")\nz.write(sys.argv[1], sys.argv[3]); z.write(sys.argv[2], "submaps/sub-one.xml"); z.close(); sys.stdout.buffer.write(b.getvalue())', one, two, top]); };
+    var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await open(ctx);
+    await pick(page, [{ name: 'Skin_project.zip', type: 'application/zip', buffer: zipOf('map.xml') }, { name: 'Gut_project.zip', type: 'application/zip', buffer: zipOf('overview.xml') }], 12000);
+    var inGroup = function (g) { return page.$$eval('#m2-list .m2-map[data-group="' + g + '"] .m2-name', function (l) { return l.map(function (x) { return x.textContent; }); }); };
+    var sk = await inGroup('Skin_project'), gu = await inGroup('Gut_project');
+    ok('zipname: map.xml at the top named after its zip', sk[0] === 'Skin_project' && sk[1] === 'sub-one', sk.join(' | '));
+    ok('zipname: overview.xml at the top named after its zip', gu[0] === 'Gut_project' && gu[1] === 'sub-one', gu.join(' | '));
+    await pic(page, 'zipname');
+    ok('zipname: no script errors', !page.errs.length, page.errs.join(' | '));
     await ctx.close();
   }
   await b.close();

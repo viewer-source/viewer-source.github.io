@@ -14637,42 +14637,56 @@
       } catch (e) {
         failed10("own.js __run3", e);
       }
-      if (!has || !window.indexedDB) return Promise.resolve();
-      return V.draftDo("readonly", function(st) {
-        return st.getAll();
-      }, "mine").then(function(all) {
-        (all || []).forEach(function(r) {
-          if (r && r.id && !mine[r.id]) mine[r.id] = r;
-        });
-        var legacy = null;
-        try {
-          legacy = localStorage.getItem("atlas-mine-group");
-          localStorage.removeItem("atlas-mine-group");
-        } catch (e) {
-          failed10("own.js __run3", e);
-        }
-        if (legacy && mineGroups().indexOf(legacy) < 0) mineGroupsSet(mineGroups().concat([legacy]));
-        Object.keys(mine).forEach(function(k) {
-          var r = mine[k], had = r.mapId;
-          if (r.group === void 0) {
-            r.group = legacy || "";
-            minePut(r).catch(function(e) {
+      if (!window.indexedDB) return Promise.resolve();
+      return (has ? Promise.resolve(true) : draftsDbThere()).then(function(there) {
+        if (!there) return;
+        return V.draftDo("readonly", function(st) {
+          return st.getAll();
+        }, "mine").then(function(all) {
+          (all || []).forEach(function(r) {
+            if (r && r.id && !mine[r.id]) mine[r.id] = r;
+          });
+          var legacy = null;
+          try {
+            legacy = localStorage.getItem("atlas-mine-group");
+            localStorage.removeItem("atlas-mine-group");
+          } catch (e) {
+            failed10("own.js __run3", e);
+          }
+          if (legacy && mineGroups().indexOf(legacy) < 0) mineGroupsSet(mineGroups().concat([legacy]));
+          Object.keys(mine).forEach(function(k) {
+            var r = mine[k], had = r.mapId;
+            if (r.group === void 0) {
+              r.group = legacy || "";
+              minePut(r).catch(function(e) {
+                failed10("own.js __run3", e);
+              });
+              return;
+            }
+            mineId(r);
+            if (r.mapId !== had) V.draftDo("readwrite", function(st) {
+              return st.put(r, r.id);
+            }, "mine").catch(function(e) {
               failed10("own.js __run3", e);
             });
-            return;
-          }
-          mineId(r);
-          if (r.mapId !== had) V.draftDo("readwrite", function(st) {
-            return st.put(r, r.id);
-          }, "mine").catch(function(e) {
-            failed10("own.js __run3", e);
           });
+          if (!has && Object.keys(mine).length) mineFlag();
+          return movedMine();
         });
-        return movedMine();
       }).catch(function(e) {
         failed10("own.js __run3", e);
       });
     }();
+  }
+  function draftsDbThere() {
+    if (!window.indexedDB.databases) return Promise.resolve(false);
+    return window.indexedDB.databases().then(function(l) {
+      return (l || []).some(function(d) {
+        return d && d.name === "atlas-edit-drafts";
+      });
+    }, function() {
+      return false;
+    });
   }
   function mineId(r) {
     if (!V.mapIds || r.site) return;
@@ -14734,13 +14748,22 @@
   function minePut(r) {
     mineId(r);
     keepAsked();
-    var had = mine[r.id] && mine[r.id].from;
+    var prev = mine[r.id], had = prev && prev.from;
     mine[r.id] = r;
     mineFlag();
     if (r.from || had || !r.site) fromSoon();
     return V.draftDo("readwrite", function(st) {
       return st.put(r, r.id);
-    }, "mine");
+    }, "mine").catch(function(e) {
+      if (!prev && mine[r.id] === r) {
+        delete mine[r.id];
+        mineFlag();
+      }
+      throw roomSaid(e);
+    });
+  }
+  function roomSaid(e) {
+    return e && (e.name === "QuotaExceededError" || /quota/i.test(e.message || "")) ? new Error("this browser has no room left for it") : e;
   }
   function mineShown() {
     return Object.keys(mine).map(function(k) {
@@ -17922,12 +17945,12 @@
       return !r.site && r.file === name2 && (r.text === text || (r.src ? r.src === h : true));
     })[0] || null;
   }
-  function mineAdd(name2, text, d, id, group) {
+  function mineAdd(name2, text, d, id, group, named2) {
     var h = textHash(text), old = id ? mine[id] : mineMatch(name2, text, h);
     var back2 = !id && old && old.text !== text && old.src === h;
     var r = {
       id: old ? old.id : newId(),
-      title: old ? old.title : freeTitle(nameIn(text) || name2.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ""), group || "", fmtOfText(text)),
+      title: old ? old.title : freeTitle(named2 || nameIn(text) || name2.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ""), group || "", fmtOfText(text)),
       file: old ? old.file : name2,
       text: back2 ? old.text : text,
       svg: back2 ? old.svg : d.svg,
@@ -18006,16 +18029,25 @@
       });
     });
   }
+  function unreadWhy(name2) {
+    var x = (/\.([a-z0-9]+)$/i.exec(name2) || [])[1], k = x && { gpml: "GPML (WikiPathways, PathVisio)", json: "JSON", pdf: "PDF", png: "PNG", svg: "SVG", jpg: "JPEG", jpeg: "JPEG", txt: "text", csv: "CSV", tsv: "TSV", cys: "Cytoscape", owl: "BioPAX" }[x.toLowerCase()];
+    return k ? k + " is not read by this editor" : "not a map file this editor reads (GraphML, CellDesigner, SBGN-ML, SBML, a MINERVA zip or a COMBINE archive)";
+  }
   function addFiles(list3, group, proj) {
     list3 = Array.prototype.slice.call(list3);
     var picked = list3.filter(function(f) {
       return /\.(graphml|xml|sbgn|nwt|sbml)$/i.test(f.name) || !proj && /\.(zip|omex)$/i.test(f.name);
     });
-    if (!picked.length) return Promise.resolve();
+    var unread = proj ? [] : list3.filter(function(f) {
+      return picked.indexOf(f) < 0;
+    });
+    if (!picked.length && !unread.length) return Promise.resolve();
     var gh2 = repo() && token(), last = null, top = null, out = [];
     var b = { group: group || "", rows: picked.map(function(f) {
       return { name: f.name, f };
-    }), n: picked.length, done: 0, shown: false };
+    }).concat(unread.map(function(f) {
+      return { name: f.name, f, why: unreadWhy(f.name) };
+    })), n: picked.length, done: 0, shown: false };
     adding.push(b);
     if (group && V.closed[group]) {
       delete V.closed[group];
@@ -18025,6 +18057,10 @@
       b.shown = true;
       V.refreshMine();
     }, ADD_AFTER);
+    var topNamed = function(f, t) {
+      if (!proj || !group || f.zipPath !== proj.maps[0].path) return "";
+      return /^(map|overview|basemap)$/i.test((nameIn(t) || f.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, "")).trim()) ? group : "";
+    };
     var rowOf = function(f) {
       return b.rows.filter(function(r) {
         return r.f === f;
@@ -18057,7 +18093,7 @@
           throw x ? new Error(x) : e;
         });
         if (gh2) return drawn.then(function(d) {
-          var ext2 = siteExt(t), title = freeTitle(nameIn(t) || f.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ""), group || "", fmtOfText(t), out.filter(function(o) {
+          var ext2 = siteExt(t), title = freeTitle(topNamed(f, t) || nameIn(t) || f.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ""), group || "", fmtOfText(t), out.filter(function(o) {
             return fmtOfText(o.t) === fmtOfText(t);
           }).map(function(o) {
             return o.title;
@@ -18067,9 +18103,12 @@
           b.done++;
           if (b.shown) addPaint();
         });
+        var again = !proj && mineMatch(f.name, t);
+        if (again && again.hidden) again = null;
         return drawn.then(function(d) {
-          return mineAdd(f.name, t, d, proj ? newId() : null, group || void 0);
+          return mineAdd(f.name, t, d, proj ? newId() : null, group || void 0, topNamed(f, t));
         }).then(function(r) {
+          if (again) noteSay(again.text !== t && again.src === textHash(t) ? "Already in your maps, with your changes: " + r.title + "." : "Already in your maps: " + r.title + ".");
           if (proj) proj.ids[f.zipPath] = r.id;
           if (proj && f.zipPath === proj.maps[0].path) top = r.id;
           last = r.id;

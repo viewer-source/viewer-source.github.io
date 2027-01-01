@@ -1,5 +1,5 @@
 import { formatOfMap, shared, V, stemOf, keyOf as keyIn, byKey, filePath, recInPlace, RK } from './state.js';
-import { dirWhole, answer, dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, listFailSet, listLine, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapKeysAt, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
+import { dirWhole, answer, dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, listFailSet, listLine, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapKeysAt, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed, noteSay } from './core.js';
 import { cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, sbOwnEntry, sbOwnKind, sbUpAuto } from './sbgn.js';
@@ -99,20 +99,30 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function __run3() {   // run at start, in order (__start)
     mineIn = (function () {
       var has; try { has = localStorage.getItem(MINE_KEY); } catch (e) { failed("own.js __run3", e); }
-      if (!has || !window.indexedDB) return Promise.resolve();
-      return V.draftDo('readonly', function (st) { return st.getAll(); }, 'mine').then(function (all) {
-        (all || []).forEach(function (r) { if (r && r.id && !mine[r.id]) mine[r.id] = r; });
-        var legacy = null; try { legacy = localStorage.getItem('atlas-mine-group'); localStorage.removeItem('atlas-mine-group'); } catch (e) { failed("own.js __run3", e); }
-        if (legacy && mineGroups().indexOf(legacy) < 0) mineGroupsSet(mineGroups().concat([legacy]));   // the single group of an older version, named by the reader
-        Object.keys(mine).forEach(function (k) {
-          var r = mine[k], had = r.mapId;
-          if (r.group === undefined) { r.group = legacy || ''; minePut(r).catch(function (e) { failed("own.js __run3", e); }); return; }
-          mineId(r);
-          if (r.mapId !== had) V.draftDo('readwrite', function (st) { return st.put(r, r.id); }, 'mine').catch(function (e) { failed("own.js __run3", e); });   // a map kept here before IDs in the browser: its ID now
+      if (!window.indexedDB) return Promise.resolve();
+      return (has ? Promise.resolve(true) : draftsDbThere()).then(function (there) {   // no flag: it may not have been written (localStorage full), so the database is asked whether it exists, never opened when it does not
+        if (!there) return;
+        return V.draftDo('readonly', function (st) { return st.getAll(); }, 'mine').then(function (all) {
+          (all || []).forEach(function (r) { if (r && r.id && !mine[r.id]) mine[r.id] = r; });
+          var legacy = null; try { legacy = localStorage.getItem('atlas-mine-group'); localStorage.removeItem('atlas-mine-group'); } catch (e) { failed("own.js __run3", e); }
+          if (legacy && mineGroups().indexOf(legacy) < 0) mineGroupsSet(mineGroups().concat([legacy]));   // the single group of an older version, named by the reader
+          Object.keys(mine).forEach(function (k) {
+            var r = mine[k], had = r.mapId;
+            if (r.group === undefined) { r.group = legacy || ''; minePut(r).catch(function (e) { failed("own.js __run3", e); }); return; }
+            mineId(r);
+            if (r.mapId !== had) V.draftDo('readwrite', function (st) { return st.put(r, r.id); }, 'mine').catch(function (e) { failed("own.js __run3", e); });   // a map kept here before IDs in the browser: its ID now
         });
+        if (!has && Object.keys(mine).length) mineFlag();   // written again where it can be
         return movedMine();
+        });
       }).catch(function (e) { failed("own.js __run3", e); });
     })();
+    }
+    // whether this browser holds the database of kept work (atlas-edit-drafts) at all, without opening it (which would
+    // make it); a browser that cannot say is taken as holding none, as before
+    function draftsDbThere() {
+      if (!window.indexedDB.databases) return Promise.resolve(false);
+      return window.indexedDB.databases().then(function (l) { return (l || []).some(function (d) { return d && d.name === 'atlas-edit-drafts'; }); }, function () { return false; });
     }
     // a map in this browser's record has its ID from the moment it comes in (New map, Add map from file, a drop, a copy, a
     // copy out of GitHub: book/map-identity-2.md, With it), kept in the record beside the map, never in its file; a copy
@@ -148,11 +158,16 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function minePut(r) {
       mineId(r);
       keepAsked();   // a reader who keeps only maps of their own is asked too, after the same ten minutes
-      var had = mine[r.id] && mine[r.id].from;
+      var prev = mine[r.id], had = prev && prev.from;
       mine[r.id] = r; mineFlag();
       if (r.from || had || !r.site) fromSoon();   // a copy from GitHub renamed, moved or deleted, an own map's ID or text: the folder's record of it too (fromSave)
-      return V.draftDo('readwrite', function (st) { return st.put(r, r.id); }, 'mine');
+      return V.draftDo('readwrite', function (st) { return st.put(r, r.id); }, 'mine').catch(function (e) {
+        if (!prev && mine[r.id] === r) { delete mine[r.id]; mineFlag(); }   // a map new here that the browser did not keep is not listed as kept
+        throw roomSaid(e);
+      });
     }
+    // the browser's storage full (its quota, a nearly full disk): said in a person's words, never QuotaExceededError
+    function roomSaid(e) { return e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message || '')) ? new Error('this browser has no room left for it') : e; }
     function mineShown() { return Object.keys(mine).map(function (k) { return mine[k]; }).filter(function (r) { return !r.hidden; }); }
     // the reader's groups (each named at once when added, no predefined name): as many as they
     // like, each named when made, kept in their browser in the order made (atlas-mine-groups); a map in no group stands
@@ -2047,10 +2062,10 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       return Object.keys(mine).map(function (k) { return mine[k]; })
         .filter(function (r) { return !r.site && r.file === name && (r.text === text || (r.src ? r.src === h : true)); })[0] || null;
     }
-    function mineAdd(name, text, d, id, group) {   // group: the reader's group it was added into (undefined: where it was, else at the top)
+    function mineAdd(name, text, d, id, group, named) {   // group: the reader's group it was added into (undefined: where it was, else at the top); named: the name a new map takes in place of its file's
       var h = textHash(text), old = id ? mine[id] : mineMatch(name, text, h);
       var back = !id && old && old.text !== text && old.src === h;   // the file as first added, the map since edited: the edits kept (an older map, matched by name alone, takes the new file)
-      var r = { id: old ? old.id : newId(), title: old ? old.title : freeTitle(nameIn(text) || name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ''), group || '', fmtOfText(text)),
+      var r = { id: old ? old.id : newId(), title: old ? old.title : freeTitle(named || nameIn(text) || name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ''), group || '', fmtOfText(text)),
         file: old ? old.file : name, text: back ? old.text : text, svg: back ? old.svg : d.svg, width: back ? old.width : d.width, height: back ? old.height : d.height,
         at: back ? old.at : Date.now(), src: old ? old.src || (id ? undefined : h) : h, hidden: false, group: group !== undefined ? group : old && old.group || '' };
       if (old && old.site) ['site', 'path', 'sha', 'saved', 'siteTitle'].forEach(function (k) { r[k] = old[k]; });   // on GitHub already: its file there, its new text sent once connected
@@ -2102,15 +2117,24 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         });
       });
     }
+    function unreadWhy(name) {   // why a file of a kind the editor does not read is not added, by its ending
+      var x = (/\.([a-z0-9]+)$/i.exec(name) || [])[1], k = x && { gpml: 'GPML (WikiPathways, PathVisio)', json: 'JSON', pdf: 'PDF', png: 'PNG', svg: 'SVG', jpg: 'JPEG', jpeg: 'JPEG', txt: 'text', csv: 'CSV', tsv: 'TSV', cys: 'Cytoscape', owl: 'BioPAX' }[x.toLowerCase()];
+      return k ? k + ' is not read by this editor' : 'not a map file this editor reads (GraphML, CellDesigner, SBGN-ML, SBML, a MINERVA zip or a COMBINE archive)';
+    }
     function addFiles(list, group, proj) {   // a reader's files, drawn and kept; group: Add map or a drop on a group of theirs; proj: a MINERVA project's or COMBINE archive's maps (openZip)
       list = Array.prototype.slice.call(list);   // the picker's list empties when it is reset
       var picked = list.filter(function (f) { return /\.(graphml|xml|sbgn|nwt|sbml)$/i.test(f.name) || (!proj && /\.(zip|omex)$/i.test(f.name)); });
-      if (!picked.length) return Promise.resolve();
+      var unread = proj ? [] : list.filter(function (f) { return picked.indexOf(f) < 0; });   // a kind the editor does not read (a drop takes any file): its red row, never nothing
+      if (!picked.length && !unread.length) return Promise.resolve();
       var gh = repo() && token(), last = null, top = null, out = [];   // with a token: all drawn first, then sent in one commit; top: a project's top level
-      var b = { group: group || '', rows: picked.map(function (f) { return { name: f.name, f: f }; }), n: picked.length, done: 0, shown: false };
+      var b = { group: group || '', rows: picked.map(function (f) { return { name: f.name, f: f }; }).concat(unread.map(function (f) { return { name: f.name, f: f, why: unreadWhy(f.name) }; })), n: picked.length, done: 0, shown: false };
       adding.push(b);
       if (group && V.closed[group]) { delete V.closed[group]; V.saveClosed(); }
       var timer = setTimeout(function () { b.shown = true; V.refreshMine(); }, ADD_AFTER);
+      var topNamed = function (f, t) {   // a project's top level whose file says only what it is (map.xml, overview.xml, basemap.xml, no name inside): named after the zip, as its group is
+        if (!proj || !group || f.zipPath !== proj.maps[0].path) return '';
+        return /^(map|overview|basemap)$/i.test((nameIn(t) || f.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, '')).trim()) ? group : '';
+      };
       var rowOf = function (f) { return b.rows.filter(function (r) { return r.f === f; })[0]; };
       var gone = function (f) { var r = rowOf(f); if (r) b.rows.splice(b.rows.indexOf(r), 1); };
       var why = function (f, e) { var r = rowOf(f), w = e && e.message ? e.message : String(e); if (r) r.why = w; else b.rows.push({ name: f.name, f: f, why: w }); };
@@ -2119,12 +2143,15 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         return p.then(function () { return f.text(); }).then(sbUpAuto).then(function (t) {
           var drawn = (f.drawn ? Promise.resolve(f.drawn) : drawText(t, null, 'adding')).catch(function (e) { var x = xmlBroken(t); throw x ? new Error(x) : e; });   // a project's maps drawn already (openZip); a file that is not XML said so, not by the reader that stopped on it
           if (gh) return drawn.then(function (d) {   // with a token: to the site, shown from here until built
-            var ext = siteExt(t), title = freeTitle(nameIn(t) || f.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ''), group || '', fmtOfText(t), out.filter(function (o) { return fmtOfText(o.t) === fmtOfText(t); }).map(function (o) { return o.title; }));
+            var ext = siteExt(t), title = freeTitle(topNamed(f, t) || nameIn(t) || f.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ''), group || '', fmtOfText(t), out.filter(function (o) { return fmtOfText(o.t) === fmtOfText(t); }).map(function (o) { return o.title; }));
             if (!ext) throw new Error(siteWhy(t));
             out.push({ f: f, d: d, t: t, ext: ext, title: title });
             b.done++; if (b.shown) addPaint();
           });
-          return drawn.then(function (d) { return mineAdd(f.name, t, d, proj ? newId() : null, group || undefined); }).then(function (r) {   // a project's map always a map of its own
+          var again = !proj && mineMatch(f.name, t);   // the same file added before: the map it brings back, said, as a reader adding the original to start over would otherwise get their edits back unawares
+          if (again && again.hidden) again = null;   // out of Deleted: the list shows it coming back
+          return drawn.then(function (d) { return mineAdd(f.name, t, d, proj ? newId() : null, group || undefined, topNamed(f, t)); }).then(function (r) {   // a project's map always a map of its own
+            if (again) noteSay(again.text !== t && again.src === textHash(t) ? 'Already in your maps, with your changes: ' + r.title + '.' : 'Already in your maps: ' + r.title + '.');
             if (proj) proj.ids[f.zipPath] = r.id;
             if (proj && f.zipPath === proj.maps[0].path) top = r.id;
             last = r.id; gone(f); b.done++; if (b.shown) V.refreshMine();   // the map in the list, its row gone

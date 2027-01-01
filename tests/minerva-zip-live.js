@@ -1,7 +1,7 @@
 // A MINERVA project zip opened in the editor (own.js openZip), as a person outside would: Add map from file, a drop,
 // and a zip put in their folder; kept the three ways maps are kept.
 //   1. No token: three open zips picked together with a refused one: each zip a group of its own named after it, the top
-//      level first and the submaps after in the zip's order, the top level shown; the refused zip a red row with its
+//      level first (named after the zip where its file is only map, overview or basemap) and the submaps after in the zip's order, the top level shown; the refused zip a red row with its
 //      reason in the person's words, nothing of it added; pictures, other files and the record in this browser.
 //   2. The same zip again: a second group, numbered, its maps maps of their own.
 //   3. A drop of a zip on the page: the same as picking it.
@@ -83,15 +83,15 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
   await pick([{ name: 'AD_UC_comparison.zip', mimeType: 'application/zip', buffer: AD }, { name: 'asthma_map_bg.zip', mimeType: 'application/zip', buffer: AS }, { name: 'HIDmap_v14.zip', mimeType: 'application/zip', buffer: HD }, { name: 'not-cd.zip', mimeType: 'application/zip', buffer: BADZIP }, { name: 'not-drawn.zip', mimeType: 'application/zip', buffer: UNDRAWN }]);
   await settle(async function () { return (await groupMaps('HIDmap_v14')).length === 27 && !(await page.$('#m2-list .m2-wait:not(.m2-wait-bad)')); }, 600000);
   var hd = await groupMaps('HIDmap_v14');
-  ok('1. the third zip too (27 maps, 16 MB)', hd.length === 27 && hd[0] === 'overview' && hd[1] === 'agm_region', hd.slice(0, 3).join(' | '));
+  ok('1. the third zip too (27 maps, 16 MB)', hd.length === 27 && hd[0] === 'HIDmap_v14' && hd[1] === 'agm_region', hd.slice(0, 3).join(' | '));
   var as = await groupMaps('asthma_map_bg'), ad = await groupMaps('AD_UC_comparison');
   ok('1. each zip a group named after it', (await groups()).indexOf('asthma_map_bg') >= 0 && (await groups()).indexOf('AD_UC_comparison') >= 0, JSON.stringify(await groups()));
-  ok('1. the top level first, the submaps after in the zip’s order', as.length === 19 && as[0] === 'map' && as[1] === 'AF01 Airway Epithelial Cell' && as[18] === 'PD02 Eicosanoids' && ad.join() === 'AD_UC_comparison', as.slice(0, 3).join(' | ') + ' ... ' + as[18]);
+  ok('1. the top level first, the submaps after in the zip’s order', as.length === 19 && as[0] === 'asthma_map_bg' && as[1] === 'AF01 Airway Epithelial Cell' && as[18] === 'PD02 Eicosanoids' && ad.join() === 'AD_UC_comparison', as.slice(0, 3).join(' | ') + ' ... ' + as[18]);
   var redRows = await page.$$eval('#m2-list .m2-wait-bad', function (l) { return l.map(function (x) { return x.textContent; }); });
   ok('1. a refused zip a red row with its reason, no message box', redRows.length === 2 && /not-cd.*glyphs\/d7\.png is named in top but not in the zip/.test(redRows.join('|')) && /not-drawn.*the map broken cannot be drawn/.test(redRows.join('|')) && !said.length, JSON.stringify(redRows) + JSON.stringify(said));
   ok('1. nothing of a refused zip added, its good top level neither', (await groups()).indexOf('not-cd') < 0 && (await groups()).indexOf('not-drawn') < 0);
   var hash = await page.evaluate(function () { return location.hash.slice(1); }), on = await page.$eval('#m2-list .m2-map.m2-on .m2-name', function (x) { return x.textContent; }).catch(function () { return ''; });
-  ok('1. a project’s top level shown', ['map', 'AD_UC_comparison', 'overview'].indexOf(on) >= 0, on + ' ' + hash);
+  ok('1. a project’s top level shown', ['asthma_map_bg', 'AD_UC_comparison', 'HIDmap_v14'].indexOf(on) >= 0, on + ' ' + hash);
   var st = await stored(), sa = Array.isArray(st) && st.filter(function (r) { return r.zip === 'asthma_map_bg.zip'; })[0], sd = Array.isArray(st) && st.filter(function (r) { return r.zip === 'AD_UC_comparison.zip'; })[0];
   ok('1. pictures and other files kept in this browser', sa && sa.glyphs === 35 && sa.kept.join() === 'submaps/mapping.xml' && sd && sd.glyphs === 18 && sd.kept.join() === 'submaps/mapping.xml' && st.some(function (r) { return r.zip === 'HIDmap_v14.zip' && r.glyphs === 20; }), JSON.stringify(st).slice(0, 300));
   ok('1. the record: each map with its path in the zip', sa && sa.maps.length === 19 && sa.maps[0].path === 'map.xml' && sa.maps[1].path === 'submaps/AF01 Airway Epithelial Cell.xml' && sa.maps[1].file === 'AF01 Airway Epithelial Cell.xml');
