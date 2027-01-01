@@ -781,7 +781,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-editwin .m2-set-row button { display: inline-block; width: auto; min-width: 46px; margin: 0; font-size: 12px; line-height: 18px; padding: 4px 8px; text-align: center; }
   #m2-editwin .m2-set-row button.m2-on, #m2-editwin .m2-set-row button.m2-on:hover { background: var(--m2-soft); border-color: var(--m2-sign-edge); color: var(--m2-ed-value); }   /* chosen: the grey square, a darker grey edge and text */
   #m2-editwin .m2-set-note { font-size: 12px; color: var(--m2-muted); margin: 6px 0 14px; }
-  /* Switch where maps are saved (#m2-ed-gh-off): a text button the window's width at the end, always right under a line, as Edit right-click menus in Settings (book viewer/interface-recipe-3-built) */
+  /* Switch where maps are saved (#m2-ed-gh-off): a text button the window's width at the end, always right under a line, as Edit right-click menus was in Settings (book viewer/interface-recipe-3-built) */
   #m2-editwin #m2-ed-gh-off { display: flex; width: 100%; margin: 0 0 8px; }   /* its look: the text kind, .m2-ui-text (recipe.css) */
   #m2-editwin #m2-ed-gh-off[hidden] { display: none; }
   #m2-edit-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
@@ -1258,8 +1258,6 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-cx:not(.m2-cx-still) button:hover .m2-cx-key, .m2-cx button:focus-visible .m2-cx-key, .m2-cx:not(.m2-cx-still) button:hover::after, .m2-cx button:focus-visible::after { color: inherit; }
   .m2-cx .m2-sep { border-top: var(--m2-hair) solid var(--m2-line); margin: 4px 0; }
   .m2-cx .m2-cx-head { padding: 4px 12px; color: var(--m2-muted, #5f6368); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* Settings, Menus: the window arranging the right-click menus (menuEdit) */
-  #m2-setwin .m2-set-menus { margin: 14px 0 0; }
   #m2-setwin > div:not(.m2-set-tools):not(.m2-set-sizerow) { margin: 0 0 14px !important; }   /* one gap after every section, whatever order they come in (the sections' own and inline margins were set for their earlier places) */
   #m2-setwin > div:not(.m2-set-tools):not(.m2-set-sizerow) { padding-top: 5.56px; border-top: var(--m2-hair) solid var(--m2-divider, var(--m2-frame)); }   /* 5 px as seen, as Fresh's; a line above every section's title, so the sections are told apart; Map size has the tools' line above it */
   #m2-setwin .m2-set-row.m2-set-one { grid-template-columns: 1fr; }
@@ -1320,10 +1318,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-ask-busy .m2-ask-say { text-align: center; margin: 0 0 4px; }
   .m2-ask-done p { margin: 10px 0 0; }
   .m2-ask-ok { display: block; margin: 14px auto 4px; padding: 5px 22px; }   /* the question kind (recipe.css), centred */
-  .m2-me { width: min(1040px, calc(100vw - 32px)); height: min(680px, calc(100vh - 32px)); display: flex; flex-direction: column; background: var(--m2-pop); color: var(--m2-text); border: var(--m2-hair) solid var(--m2-line); border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, .18); font-size: 14px; overflow: hidden; }
-  .m2-me-top { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: var(--m2-hair) solid var(--m2-line); }
-  .m2-me-title { font-weight: 500; }
-  .m2-me-x { padding: 2px 6px; }   /* the close kind (recipe.css) */
+  /* the right-click menus tool of the developer window (dev/looks.js, menuEdit): the menus' list beside the menu chosen, the other menus holding its item under it */
+  .m2-me { flex: 1; min-height: 0; display: flex; flex-direction: column; color: var(--m2-text); }
   .m2-me-body { flex: 1; display: flex; min-height: 0; }
   .m2-me-nav { width: 240px; flex: none; overflow-y: auto; border-right: var(--m2-hair) solid var(--m2-line); padding: 6px 0; }
   .m2-me-h { margin: 10px 16px 4px; font-size: 12px; color: var(--m2-muted); }
@@ -1335,7 +1331,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-me-mhead, .m2-me-n { font-size: 11px; color: var(--m2-muted); }
   .m2-me-n { flex: none; margin-left: 8px; display: flex; align-items: center; }
   .m2-me-pickmenu.m2-on .m2-me-mhead, .m2-me-pickmenu.m2-on .m2-me-n { color: inherit; opacity: .85; }
-  .m2-me-stage { flex: 1; display: flex; gap: 32px; padding: 16px 20px; overflow: auto; min-width: 0; }
+  .m2-me-stage { flex: 1; display: flex; flex-direction: column; gap: 24px; padding: 16px 0 16px 20px; overflow: auto; min-width: 0; }
   .m2-me-main { flex: none; width: 240px; }
   .m2-me-stack { flex: 1; min-width: 0; }
   .m2-me-name { margin: 0 0 10px; font-size: 12px; color: var(--m2-muted); }
@@ -1349,12 +1345,12 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-cx.m2-me-mini { position: absolute; width: 200px; box-sizing: border-box; cursor: pointer; transition: transform .12s; font-size: 13px; }
   .m2-cx.m2-me-mini .m2-me-row { cursor: pointer; padding: 3px 10px; }
   .m2-cx.m2-me-mini:hover { transform: translateY(-6px); z-index: 500 !important; }
-  .m2-me-foot { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: var(--m2-hair) solid var(--m2-line); }
-  .m2-me-say { flex: 1; display: flex; align-items: center; gap: 10px; color: var(--m2-muted); font-size: 13px; }
+  .m2-me-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: var(--m2-hair) solid var(--m2-line); }
+  .m2-me-say { flex: 1 1 100%; display: flex; align-items: center; gap: 10px; color: var(--m2-muted); font-size: 13px; }
   .m2-me-btn { font: inherit; font-size: 13px; padding: 4px 10px; border: var(--m2-hair) solid var(--m2-button); border-radius: var(--m2-radius-button); background: var(--m2-bg); color: var(--m2-button); cursor: pointer; }
   .m2-me-btn:hover:not(:disabled) { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }
   .m2-me-btn:disabled { opacity: .4; cursor: default; }
-  @media (max-width: 700px) { .m2-me-body, .m2-me-stage { flex-direction: column; } .m2-me-nav { width: auto; max-height: 30%; border-right: 0; border-bottom: var(--m2-hair) solid var(--m2-line); } }
+  @media (max-width: 700px) { .m2-me-body { flex-direction: column; } .m2-me-nav { width: auto; max-height: 30%; border-right: 0; border-bottom: var(--m2-hair) solid var(--m2-line); } }
   .m2-cx-note { position: fixed; z-index: 51; padding: 4px 10px; font-size: 13px; background: var(--m2-text); color: var(--m2-bg); border-radius: var(--m2-radius-button); pointer-events: none; }
 </style>
 {% unless include.look == "version1" %}<style>
@@ -2207,21 +2203,21 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   }
   function themeFollow() { themeDraw(themeDrawn(themeNow())); var s = document.getElementById('m2-set-theme'); if (s) s.value = themeDrawn(themeNow()); }   // the device turned dark or light
   if (darkMq.addEventListener) darkMq.addEventListener('change', themeFollow);
-  // The developer panel (dev/looks.js, book viewer/interface-looks-3): looks of the interface and the panels' default
-  // widths tried, out of Settings. ?dev in the address opens it, ?dev=0 ends it and drops its look; Ctrl+Shift+D opens and closes it (Ctrl
+  // The developer window (dev/looks.js, book viewer/developer-window-1): its tools, chosen at its top: Right-click menus,
+  // Looks of the interface, Panel widths; none in Settings. ?dev in the address opens it, ?dev=0 ends it and drops its look; Ctrl+Shift+D opens and closes it (Ctrl
   // on the Mac too: Chrome keeps Cmd+Shift+D). Its code is fetched on first use: a browser with no look or open panel
   // kept loads nothing of it.
   var DEVP = '{{ include.dev | default: "/dev/" }}', devWait = null;
   function devLoad(then) {
     if (!devWait) devWait = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = DEVP + 'looks.js' + BUILD; s.onload = res; s.onerror = rej; document.head.appendChild(s); })
-      .then(function () { return window.M2Dev.init({ base: DEVP, build: BUILD, listW: LIST_W, infoW: 258 }); })   // infoW: the right panel's default width, the grid's fallback
+      .then(function () { return window.M2Dev.init({ base: DEVP, build: BUILD, listW: LIST_W, infoW: 258, rect: function () { return typeof bigRect === 'function' ? bigRect() : null; } }); })   // rect: the About this map window's place, the developer window's frame   // infoW: the right panel's default width, the grid's fallback
       .catch(function (e) { devWait = null; failed("atlas-app.html devLoad", e); });
     devWait.then(function () { if (window.M2Dev) then(window.M2Dev); });
   }
   (function devStart() {
     var q = location.search, kept = function (k) { try { return localStorage.getItem(k); } catch (e) { failed("atlas-app.html devStart", e); return null; } };
     if (/[?&]dev=0(&|$)/.test(q)) {
-      try { ['atlas-dev-open', 'atlas-dev-look', 'atlas-dev-css', 'atlas-dev-flip', 'atlas-dev-draft', 'atlas-dev-widths', 'atlas-dev-wcss'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { failed("atlas-app.html devStart, ?dev=0", e); }
+      try { ['atlas-dev-open', 'atlas-dev-tool', 'atlas-dev-look', 'atlas-dev-css', 'atlas-dev-flip', 'atlas-dev-draft', 'atlas-dev-widths', 'atlas-dev-wcss'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { failed("atlas-app.html devStart, ?dev=0", e); }
       document.documentElement.removeAttribute('data-look');
     } else if (/[?&]dev(=[^0&][^&]*)?(&|$)/.test(q)) devLoad(function (d) { d.open(); });
     else if (kept('atlas-dev-open') || kept('atlas-dev-look')) devLoad(function (d) { if (kept('atlas-dev-open')) d.open(); });
@@ -2858,26 +2854,27 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   function menuLongest() {   // the window's list of menus: the longest first, as they need a look most; the code's order among equals
     return MENUS.map(function (q, i) { return [q, i]; }).sort(function (a, b) { return menuCount(b[0].id) - menuCount(a[0].id) || a[1] - b[1]; }).map(function (x) { return x[0]; });
   }
-  function menuEdit() {
-    if (menuEd) return;
-    var veil = el('div', 'm2-me-veil'), w = el('div', 'm2-me');
-    w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', 'Right-click menus');
-    veil.appendChild(w); document.body.appendChild(veil);
-    menuEd = { veil: veil, w: w, id: menuLongest()[0].id, key: null, last: null, back: document.activeElement };
-    veil.addEventListener('pointerdown', function (e) { if (e.target === veil && !document.querySelector('.m2-me-rowmenu')) menuEditClose(); });
-    window.addEventListener('keydown', menuEditKey, true);   // the window's capture: before the page's own keys (E, S, arrows, Delete)
+  var menuWas = null;   // the menu and item chosen, kept while the tool is shut
+  function menuEdit(host) {   // drawn into host, a tool of the developer window (dev/looks.js); the page around stays in use
+    menuEditClose();
+    var w = el('div', 'm2-me'); w.setAttribute('aria-label', 'Right-click menus');
+    host.appendChild(w);
+    menuEd = { w: w, id: (menuWas && menuById(menuWas.id) ? menuWas.id : menuLongest()[0].id), key: menuWas ? menuWas.key : null, last: null, first: true };
+    window.addEventListener('keydown', menuEditKey, true);   // the capture: before the page's own keys (E, S, arrows, Delete), while the keys are in the tool
     menuEditDraw();
   }
   function menuEditClose() {
     if (!menuEd) return;
-    var back = menuEd.back;
-    menuRowClose(); menuEd.veil.remove(); menuEd = null;
+    menuWas = { id: menuEd.id, key: menuEd.key };
+    menuRowClose(); menuEd.w.remove(); menuEd = null;
     window.removeEventListener('keydown', menuEditKey, true);
-    if (back && back.isConnected && back.focus) back.focus();
   }
-  function menuEditKey(e) {   // while the window is open the page behind takes no keys; Esc closes the row menu, else the window
+  function menuEditKey(e) {   // the tool's keys while the focus is in it or its row menu is open; Esc closes the row menu
     var r = document.querySelector('.m2-me-rowmenu'), w = menuEd.w;
-    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (r) menuRowClose(); else menuEditClose(); return; }
+    if (!w.isConnected) { menuEditClose(); return; }
+    if (!r && !w.contains(document.activeElement)) return;
+    if (e.ctrlKey && e.shiftKey) return;   // the developer window's own keys (Ctrl+Shift+D, Ctrl+Shift+L)
+    if (e.key === 'Escape') { if (r) { e.preventDefault(); e.stopImmediatePropagation(); menuRowClose(); } return; }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && /^Key[ZY]$/.test(e.code || '')) return;   // undo and redo, as for every setting
     e.stopImmediatePropagation();
     if (e.altKey && !r && menuEd.key && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {   // the chosen item one place up or down, by the keys
@@ -2949,10 +2946,6 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var e = menuEd, w = e.w, s = menuStore(), m = menuById(e.id), had = w.contains(document.activeElement);
     menuRowClose();
     w.innerHTML = '';
-    var top = el('div', 'm2-me-top');
-    top.appendChild(el('span', 'm2-me-title', 'Right-click menus'));
-    var x = el('button', 'm2-me-x m2-ui-close'); x.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg>'; x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.title = 'Close (Esc)';
-    x.addEventListener('click', menuEditClose); top.appendChild(x); w.appendChild(top);
     var body = el('div', 'm2-me-body'), nav = el('div', 'm2-me-nav');
     nav.appendChild(el('p', 'm2-me-h', 'Longest first'));
     menuLongest().forEach(function (q) {
@@ -2968,7 +2961,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var card = menuCard(e.id, e.key, false, s);
     main.appendChild(card); menuDrag(card);
     var stack = el('div', 'm2-me-stack'), others = e.key ? MENUS.filter(function (q) { return q.id !== e.id && menuNow(q.id, s).indexOf(e.key) >= 0; }) : [];
-    stack.appendChild(el('p', 'm2-me-name', e.key ? (others.length ? others.length + (others.length > 1 ? ' other menus hold ' : ' other menu holds ') + e.key : 'No other menu holds ' + e.key) : 'Click an item to see the other menus holding it'));
+    if (e.key) stack.appendChild(el('p', 'm2-me-name', others.length ? others.length + (others.length > 1 ? ' other menus hold ' : ' other menu holds ') + e.key : 'No other menu holds ' + e.key));   // under the menu once an item is chosen
     var deck = el('div', 'm2-me-deck');
     others.forEach(function (q, i) {
       var c = menuCard(q.id, e.key, true, s);
@@ -2977,14 +2970,14 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       deck.appendChild(c);
     });
     stack.appendChild(deck);
-    stage.appendChild(main); stage.appendChild(stack);
+    stage.appendChild(main); if (e.key) stage.appendChild(stack);
     body.appendChild(nav); body.appendChild(stage); w.appendChild(body);
     var foot = el('div', 'm2-me-foot'), say = el('span', 'm2-me-say');
     if (e.last) {
       say.textContent = 'Moved in ' + e.last.n + (e.last.n > 1 ? ' other menus' : ' other menu') + ' too.';
       var h = el('button', 'm2-me-btn', 'Here only'); h.type = 'button'; h.title = 'Take the move back from the other menus';
       h.addEventListener('click', menuHereOnly); say.appendChild(h);
-    } else say.textContent = 'Arrow keys go through the list. Drag an item or a line, or Alt with an arrow key, to move it. Right-click for lines.';
+    } else say.textContent = (e.key ? '' : 'Click an item to see the other menus holding it. ') + 'Arrow keys go through the list. Drag an item or a line, or Alt with an arrow key, to move it. Right-click for lines.';
     foot.appendChild(say);
     [['Reset this menu', function () { menuChange(function (st) { delete st[e.id]; }); }, !s[e.id]],
      ['Reset all menus', function () { menuChange(function (st) { Object.keys(st).forEach(function (k) { delete st[k]; }); }); }, !Object.keys(s).length],
@@ -2993,7 +2986,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       b.addEventListener('click', function () { q[1](b); }); foot.appendChild(b);
     });
     w.appendChild(foot);
-    if (had || !w.contains(document.activeElement)) { var f = nav.querySelector('.m2-on'); if (f) f.focus({ preventScroll: true }); }   // the keys stay in the window after it is drawn again
+    if (had || e.first) { var f = nav.querySelector('.m2-on'); if (f) f.focus({ preventScroll: true }); }   // the keys in the tool when it opens, and kept there after it is drawn again
+    e.first = false;
     // the cards behind one another to the right, each a step further, the step shrinking to fit
     var n = deck.children.length, cw = n ? deck.children[0].offsetWidth : 0, room = deck.clientWidth - cw, step = n > 1 ? Math.max(14, Math.min(56, room / (n - 1))) : 0;
     var tall = Math.max.apply(null, [0].concat(Array.prototype.map.call(deck.children, function (c) { return c.offsetHeight; })));   // one height, so a card in front covers all but the edge of those behind
@@ -3063,7 +3057,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       box.appendChild(b);
     });
     var k0 = pz();
-    box.style.left = x / k0 + 'px'; box.style.top = y / k0 + 'px'; box.style.zIndex = '1002';
+    box.style.left = x / k0 + 'px'; box.style.top = y / k0 + 'px'; box.style.zIndex = '100001';   // over the developer window (dev/looks.js #m2-dev)
     document.body.appendChild(box);
     var b0 = box.getBoundingClientRect();
     if (b0.right > winW() - 4) box.style.left = Math.max(4, x - b0.width) / k0 + 'px';
@@ -3077,17 +3071,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var r = document.querySelector('.m2-me-rowmenu'); if (r) r.remove();
     if (menuRowOut) { document.removeEventListener('pointerdown', menuRowOut, true); menuRowOut = null; }
   }
-  window.m2Menus = { list: MENUS, key: menuKey, which: menuWhich, arrange: menuArrange };   // for the checks (tests/menus.js)
-  (function () {   // Settings' row, after Editing, before Warnings
-    var win = document.getElementById('m2-setwin');
-    if (!win) return;
-    var row = el('div', 'm2-set-menus'), r1 = el('div', 'm2-set-row m2-set-one'), b = el('button', 'm2-ui-text', 'Edit right-click menus');
-    b.type = 'button'; b.id = 'm2-set-menus'; b.title = 'Arrange the items and lines of every right-click menu. Default: the menus as the editor comes.';
-    row.appendChild(el('p', 'm2-set-k', 'Menus')); r1.appendChild(b); row.appendChild(r1);
-    var out = document.getElementById('m2-signout');
-    win.insertBefore(row, win.querySelector('.m2-set-notices'));   // with the editing rows, above Warnings and Messages
-    b.addEventListener('click', menuEdit);
-  })();
+  // the tool Right-click menus of the developer window (dev/looks.js) mounts the editor; the checks read the list (tests/menus.js)
+  window.m2Menus = { list: MENUS, key: menuKey, which: menuWhich, arrange: menuArrange, mount: menuEdit, unmount: menuEditClose,
+    about: 'Arrange the items and lines of every right-click menu. Default: the menus as the editor comes.' };
   // Open all groups and Close all groups in the list's right-click menu (the file extensions in Settings only) (in Settings they would change a
   // list not in sight), on every page whose list has groups, after the
   // editor's own entries where the Edit tab is; the one matching the list's state greyed. Shift with the right click,

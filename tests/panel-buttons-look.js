@@ -62,7 +62,9 @@ var MAPS = [['fncvwrqj', 'SBGN-ML', 'Glycolysis'], ['pgrxmagx', 'CellDesigner', 
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await settle(page, 1500);
     // Settings
     await page.click('.m2-ri[data-win="set"], .m2-ri[title="Settings"]'); await settle(page, 800);
-    compare(at + ', Settings', await look('#m2-setwin .m2-ui-text', '#m2-set-theme'));
+    var SL = await look('#m2-setwin .m2-ui-text', '#m2-set-theme');
+    if (SL.all.length) compare(at + ', Settings', SL);   // none in sight since Edit right-click menus moved to the developer window; any that comes back is compared
+    else ok(at + ', Settings: no text button in sight (Edit right-click menus in the developer window)', !(await page.$('#m2-set-menus')));
     var S = await page.evaluate(function () {
       var x = function (s) { var e = document.querySelector(s); return e && e.offsetParent ? Math.round(e.getBoundingClientRect().left) : null; };
       var t = document.querySelector('#m2-setwin .m2-set-tools .m2-set-title');
@@ -84,7 +86,7 @@ var MAPS = [['fncvwrqj', 'SBGN-ML', 'Glycolysis'], ['pgrxmagx', 'CellDesigner', 
         section: c(w.querySelector('.m2-set-disp > .m2-set-k')), folder: c(grp), name: c(w.querySelector('.m2-set-env > span')), angle: !!document.getElementById('m2-set-cang') || !!document.getElementById('m2-set-circles'),
         search: s ? [getComputedStyle(s).borderTopColor, getComputedStyle(s).borderTopLeftRadius] : null, dd: [getComputedStyle(sel).borderTopColor, getComputedStyle(sel).borderTopLeftRadius] };
     });
-    ok(at + ', Settings: Map size, Display, List, Gestures, Notation, Editing, Menus, Warnings', /^sizerow,disp,list,gest,not,edit,menus(,notices)?$/.test(F.order), F.order);
+    ok(at + ', Settings: Map size, Display, List, Gestures, Notation, Editing, Warnings (Menus in the developer window)', /^sizerow,disp,list,gest,not,edit(,notices)?$/.test(F.order), F.order);
     ok(at + ', Settings: Display holds Theme, then Icons, then Annotations', /^k,names,bar,side$/.test(F.disp), F.disp);
     ok(at + ', Settings: Map size on one row, no marks under it', F.oneRow && !F.ticks, JSON.stringify(F));
     ok(at + ', Settings: section names in the list\u2019s folder grey', !!F.folder && F.section === F.folder, F.section + ' / ' + F.folder);

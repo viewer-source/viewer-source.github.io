@@ -1,10 +1,12 @@
-// The developer panel (book viewer/interface-looks-3 and -4): looks of the interface switched, changed and compared,
-// and the panels' default widths tried. Fetched by the page's devLoad on Ctrl+Shift+D, ?dev in the address, or a look,
-// widths or an open panel kept in this browser; never loaded otherwise.
+// The developer window (book viewer/developer-window-1; looks: viewer/interface-looks-3 and -4): one tool at a time,
+// chosen by the drop-down at its top: Right-click menus (the page's menu editor, m2Menus.mount), Looks (the interface's
+// looks switched, changed and compared) and Panel widths (the panels' default widths tried). Framed as the About this
+// map window, at two thirds of its width, nothing greyed behind it. Fetched by the page's devLoad on Ctrl+Shift+D, ?dev
+// in the address, or a look, widths or an open window kept in this browser; never loaded otherwise.
 // A look is a small file of named values (dev/looks/<look>.css, its names and roles in dev/looks/names.tsv) laid over
 // the page's own, whatever the theme: its light block on the light themes, its dark block (the colours that must differ)
 // on Dark, its sizes on every theme. A look never changes the theme; Settings keeps it.
-// Kept in this browser: atlas-dev-open, atlas-dev-place (where the panel stands, and folded), atlas-dev-look and
+// Kept in this browser: atlas-dev-open, atlas-dev-tool (the tool used last), atlas-dev-place (where the window stands, and folded), atlas-dev-look and
 // atlas-dev-css (the look and its style, put in by the page's first script before anything is painted), atlas-dev-flip
 // (the look before, for the flip key), atlas-dev-looks (looks saved here), atlas-dev-draft (values changed, not saved),
 // atlas-dev-widths and atlas-dev-wcss (the panels' default widths tried, and their style).
@@ -13,7 +15,7 @@
   var DARKS = ['dark-flat'];
   var DARK_NOT = ':not([data-theme="dark-flat"])', DARK_IS = '[data-theme="dark-flat"]';
   var cfg = { base: '/dev/', build: '', listW: 244, infoW: 258 }, names = [], roles = {}, files = {}, order = [], panel = null, ready = null;
-  var sections = [];   // the panel's parts, in order; another kind of experiment is one more: M2Dev.section(title, draw)
+  var tools = [];   // the window's tools, in the drop-down's order: [name, hover text, draw(box)]; another kind of experiment is one more: M2Dev.section(title, draw)
   function get(k) { try { return localStorage.getItem(k); } catch (e) { failed('dev/looks.js get', e); return null; } }
   function put(k, v) { try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { failed('dev/looks.js put', e); } }
   function json(k) { try { return JSON.parse(get(k) || 'null'); } catch (e) { failed('dev/looks.js json', e); return null; } }
@@ -308,46 +310,90 @@
     if (w.kept) { var acts = el('div', 'm2-dev-acts'), b = el('button', 'm2-ui-text', 'Back to the page\'s'); b.type = 'button'; b.addEventListener('click', function () { setWidths(null); }); acts.appendChild(b); box.appendChild(acts); }
     box.appendChild(el('div', 'm2-ui-note m2-dev-gap', w.kept ? 'Make them the default: from viewer/, node tests/looks.js widths ' + w.l + ' ' + w.r + ' --write, then commit.' : 'The page\'s defaults: ' + cfg.listW + ' and ' + cfg.infoW + ' px, in px before the page\'s zoom.'));
   }
-  sections.push(['Looks', drawLooks], ['Panel widths', drawWidths], ['Values', drawValues], ['What this look changes', drawRecipe]);
-  var STYLE = '#m2-dev { position: fixed; top: 64px; left: 40%; z-index: 100000; width: 320px; max-height: 70vh; box-sizing: border-box; display: flex; flex-direction: column;'
-    + ' background: var(--m2-pop, #fff); border: var(--m2-hair, 1px) solid var(--m2-line); border-radius: var(--m2-radius); box-shadow: 0 2px 10px rgba(0,0,0,.18); font-size: var(--m2-type); color: var(--m2-text-soft); }'
+  function drawMenus(box) {   // the page's own editor of the right-click menus, drawn into the window
+    if (window.m2Menus && window.m2Menus.mount) window.m2Menus.mount(box);
+    else box.appendChild(el('div', 'm2-ui-note', 'This page has no right-click menus to arrange.'));
+  }
+  function lookParts(box) {   // Looks: the looks, the values of the one in force, what it changes
+    [['Looks', drawLooks], ['Values', drawValues], ['What this look changes', drawRecipe]].forEach(function (s) {
+      box.appendChild(el('div', 'm2-ui-head', s[0] === 'Values' ? 'Values of ' + (current() || 'the page') + (dark() ? ', dark block' : '') : s[0]));
+      var b = el('div', 'm2-dev-sec'); b.dataset.sec = s[0]; box.appendChild(b);
+      try { s[1](b); } catch (e) { failed('dev/looks.js section ' + s[0], e); b.textContent = 'This part failed: ' + e.message; }
+    });
+  }
+  function widthParts(box) { var b = el('div', 'm2-dev-sec'); b.dataset.sec = 'Panel widths'; box.appendChild(b); drawWidths(b); }
+  tools.push(['Right-click menus', function () { return (window.m2Menus && window.m2Menus.about) || ''; }, drawMenus],
+    ['Looks', function () { return 'Looks of the interface laid over the page, whatever the theme'; }, lookParts],
+    ['Panel widths', function () { return 'The panels\' default widths tried, apart from looks'; }, widthParts]);
+  // the window's frame and text: the About this map window's (#m2-textwin), two thirds of its width
+  var STYLE = '#m2-dev { position: fixed; top: 16px; left: 40%; z-index: 100000; width: 640px; height: 600px; box-sizing: border-box; display: flex; flex-direction: column;'
+    + ' background: var(--m2-view-bg, var(--m2-bg)); border: var(--m2-hair, 1px) solid var(--m2-frame, var(--m2-line)); border-radius: 10px; box-shadow: 0 8px 32px #0000002e;'
+    + ' font-size: 16px; line-height: 1.4; color: var(--m2-text-soft); --m2-type: 14px; }'
     + ' #m2-dev[hidden] { display: none; }'
-    + ' #m2-dev .m2-dev-top { display: flex; align-items: center; gap: 4px; cursor: move; padding: 6px 8px 6px 12px; flex: none; user-select: none; }'
-    + ' #m2-dev .m2-dev-top .m2-ui-title { flex: 1; }'
-    + ' #m2-dev .m2-dev-fold { width: 20px; height: 20px; padding: 0; border: 0; background: none; color: var(--m2-sign); cursor: pointer; font-size: 13px; line-height: 20px; }'
-    + ' #m2-dev .m2-dev-body { overflow: auto; padding: 0 12px 12px; min-height: 0; }'
+    + ' #m2-dev.m2-dev-shut { height: auto !important; }'
+    + ' #m2-dev .m2-dev-top { position: relative; display: flex; align-items: center; gap: 14px; cursor: move; padding: 20px 64px 12px 28px; flex: none; user-select: none; }'
+    + ' #m2-dev.m2-dev-shut .m2-dev-top { padding-bottom: 16px; }'
+    + ' #m2-dev .m2-dev-top .m2-dev-title { font-size: 22px; font-weight: 400; line-height: 1.25; color: var(--m2-text); margin: 0; }'
+    + ' #m2-dev .m2-dev-top select { cursor: pointer; font-size: 14px; height: 26px; }'
+    + ' #m2-dev .m2-dev-top .m2-ui-close { position: absolute; top: 23px; right: 14px; padding: 4px; }'
+    + ' #m2-dev .m2-dev-fold { position: absolute; top: 23px; right: 40px; width: 20px; height: 20px; padding: 0; border: 0; background: none; color: var(--m2-sign); cursor: pointer; font-size: 13px; line-height: 20px; }'
+    + ' #m2-dev .m2-dev-body { flex: 1 1 auto; display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain; padding: 0 28px 24px; min-height: 0; }'
+    + ' #m2-dev .m2-dev-body[data-tool="Right-click menus"] { overflow: hidden; padding-bottom: 12px; }'
     + ' #m2-dev.m2-dev-shut .m2-dev-body { display: none; }'
     + ' #m2-dev .m2-dev-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }'
-    + ' #m2-dev .m2-dev-kind { margin: 8px 0 0; }'
+    + ' #m2-dev .m2-dev-kind { margin: 10px 0 0; }'
     + ' #m2-dev .m2-dev-where { margin: 0 0 2px; }'
-    + ' #m2-dev .m2-dev-gap { margin-top: 6px; }'
-    + ' #m2-dev .m2-dev-val, #m2-dev .m2-dev-wrow { display: flex; align-items: center; gap: 6px; margin: 2px 0; padding: 0 4px; border-radius: var(--m2-radius); }'
+    + ' #m2-dev .m2-dev-gap { margin-top: 8px; }'
+    + ' #m2-dev .m2-dev-val, #m2-dev .m2-dev-wrow { display: flex; align-items: center; gap: 8px; margin: 3px 0; padding: 0 4px; border-radius: var(--m2-radius); }'
     + ' #m2-dev .m2-dev-val.m2-dev-diff { background: var(--m2-soft); }'
-    + ' #m2-dev .m2-dev-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--m2-ed-name, #5f6368); }'
-    + ' #m2-dev .m2-dev-cr { flex: none; width: 38px; text-align: right; font-variant-numeric: tabular-nums; color: var(--m2-ed-name, #5f6368); }'
+    + ' #m2-dev .m2-dev-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--m2-ed-name, #5f6368); font-size: var(--m2-type); }'
+    + ' #m2-dev .m2-dev-cr { flex: none; width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--m2-ed-name, #5f6368); font-size: var(--m2-type); }'
     + ' #m2-dev .m2-dev-cr.m2-dev-low { font-weight: 600; }'
-    + ' #m2-dev input[type="color"] { flex: none; width: 22px; height: 20px; padding: 0; border: var(--m2-hair, 1px) solid var(--m2-frame); border-radius: 3px; background: none; }'
-    + ' #m2-dev .m2-dev-field { flex: none; width: 84px; height: 20px; box-sizing: border-box; padding: 0 4px; font: inherit; font-size: var(--m2-type); border: var(--m2-hair, 1px) solid var(--m2-dd-edge, var(--m2-button)); border-radius: var(--m2-radius-button); }'
-    + ' #m2-dev .m2-dev-wrow input[type="range"] { flex: none; width: 84px; }'
-    + ' #m2-dev .m2-dev-num { flex: none; width: 52px; height: 20px; box-sizing: border-box; font: inherit; font-size: var(--m2-type); }'
-    + ' #m2-dev .m2-dev-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }'
-    + ' #m2-dev .m2-dev-rec { margin: 1px 0; color: var(--m2-text-soft); }'
-    // the panel's own text in the theme's greys (root level, so readable on Dark too), never a look's
+    + ' #m2-dev input[type="color"] { flex: none; width: 26px; height: 22px; padding: 0; border: var(--m2-hair, 1px) solid var(--m2-frame); border-radius: 3px; background: none; }'
+    + ' #m2-dev .m2-dev-field { flex: none; width: 110px; height: 24px; box-sizing: border-box; padding: 0 6px; font: inherit; font-size: var(--m2-type); border: var(--m2-hair, 1px) solid var(--m2-dd-edge, var(--m2-button)); border-radius: var(--m2-radius-button); }'
+    + ' #m2-dev .m2-dev-wrow input[type="range"] { flex: none; width: 160px; }'
+    + ' #m2-dev .m2-dev-num { flex: none; width: 64px; height: 24px; box-sizing: border-box; font: inherit; font-size: var(--m2-type); }'
+    + ' #m2-dev .m2-dev-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }'
+    + ' #m2-dev .m2-dev-rec { margin: 2px 0; color: var(--m2-text-soft); font-size: var(--m2-type); }'
+    + ' #m2-dev .m2-ui-head { font-size: 16px; margin: 16px 0 6px; }'
+    + ' #m2-dev .m2-dev-body > .m2-ui-head:first-child { margin-top: 4px; }'
+    // the menus tool: its list and the menu side by side, the other menus under the menu; the editor's words at the window's sizes
+    + ' #m2-dev .m2-me-nav { width: 230px; padding: 0; }'
+    + ' #m2-dev .m2-me-h { margin: 0 12px 6px 0; font-size: 14px; }'
+    + ' #m2-dev .m2-me-pickmenu { padding: 4px 12px 4px 8px; font-size: 14px; }'
+    + ' #m2-dev .m2-me-mhead, #m2-dev .m2-me-n { font-size: 12px; }'
+    + ' #m2-dev .m2-me-stage { padding-top: 0; }'
+    + ' #m2-dev .m2-me-name, #m2-dev .m2-me-say, #m2-dev .m2-me-btn { font-size: 14px; }'
+    + ' #m2-dev .m2-me-name { margin: 0 0 8px; }'
+    + ' @media (max-width: 700px) { #m2-dev .m2-me-nav { width: auto; } #m2-dev .m2-me-stage { padding-left: 0; } }'
+    // the window's own text in the theme's greys (root level, so readable on Dark too), never a look's
     + ' #m2-dev :is(.m2-ui-title, .m2-ui-head) { color: var(--m2-text); }'
     + ' #m2-dev .m2-ui-label { color: var(--m2-text-soft); font-weight: 600; }'
     + ' #m2-dev :is(.m2-ui-note, .m2-dev-name, .m2-dev-cr) { color: var(--m2-muted); }'
     + ' #m2-dev .m2-dev-cr.m2-dev-low { color: var(--m2-error, #c62828); }';
   function body() { return panel && panel.querySelector('.m2-dev-body'); }
-  function draw() {
+  function toolNow() { var t = get('atlas-dev-tool'); return tools.filter(function (x) { return x[0] === t; })[0] || tools[0]; }
+  function setTool(name) {   // the tool shown, kept as the one used last
+    if (!tools.some(function (x) { return x[0] === name; })) return;
+    put('atlas-dev-tool', name === tools[0][0] ? null : name);
+    draw(true);
+  }
+  function drawPick() {   // the drop-down at the top: one line per tool, the one shown chosen
+    var sel = panel.querySelector('.m2-dev-tool'), t = toolNow();
+    while (sel.firstChild) sel.removeChild(sel.firstChild);
+    tools.forEach(function (x) { var o = el('option', null, x[0]); o.value = x[0]; o.title = x[1]() || ''; sel.appendChild(o); });
+    sel.value = t[0]; sel.title = t[1]() || '';
+  }
+  function draw(fresh) {
     if (!panel) return;
-    var b = body(), keep = b.scrollTop;
+    var b = body(), t = toolNow();
+    drawPick();
+    if (t[0] === 'Right-click menus' && !fresh && b.dataset.tool === t[0] && b.querySelector('.m2-me')) return;   // the menus tool draws itself
+    var keep = b.dataset.tool === t[0] ? b.scrollTop : 0;
+    if (window.m2Menus && window.m2Menus.unmount) window.m2Menus.unmount();
     while (b.firstChild) b.removeChild(b.firstChild);
-    sections.forEach(function (s) {
-      var title = s[0] === 'Values' ? 'Values of ' + (current() || 'the page') + (dark() ? ', dark block' : '') : s[0];
-      b.appendChild(el('div', 'm2-ui-head', title));
-      var box = el('div', 'm2-dev-sec'); box.dataset.sec = s[0]; b.appendChild(box);
-      try { s[1](box); } catch (e) { failed('dev/looks.js section ' + s[0], e); box.textContent = 'This part failed: ' + e.message; }
-    });
+    b.dataset.tool = t[0];
+    try { t[2](b); } catch (e) { failed('dev/looks.js tool ' + t[0], e); b.textContent = 'This tool failed: ' + e.message; }
     b.scrollTop = keep;
   }
   function place() { return json('atlas-dev-place') || {}; }
@@ -357,28 +403,38 @@
     if (v === undefined) v = !panel.classList.contains('m2-dev-shut');
     panel.classList.toggle('m2-dev-shut', v); keepPlace({ shut: v });
     var f = panel.querySelector('.m2-dev-fold'); f.textContent = v ? '▸' : '▾'; f.title = v ? 'Unfold' : 'Fold to the title bar';
+    settle();
   }
   function zoom() { return parseFloat(getComputedStyle(document.documentElement).zoom) || 1; }
-  function settle() {   // top centre over the map, between the two panels, unless it was moved; kept inside the window
-    var p = place(), z = zoom(), w = 320;
-    if (p.x !== undefined) { panel.style.left = Math.max(0, Math.min(innerWidth / z - 60, p.x)) + 'px'; panel.style.top = Math.max(0, Math.min(innerHeight / z - 30, p.y)) + 'px'; return; }
-    var mv = document.getElementById('m2-view'), r = mv && mv.getBoundingClientRect();
-    if (r && r.width) { panel.style.left = Math.round((r.left + r.width / 2) / z - w / 2) + 'px'; panel.style.top = Math.round(r.top / z + 8) + 'px'; }
-    else panel.style.left = Math.round(innerWidth / z / 2 - w / 2) + 'px';
+  function frame() {   // [left, top, width, height]: the About this map window's place, two thirds of its width, centred on it
+    var z = zoom(), r = cfg.rect && cfg.rect(), W = innerWidth / z, H = innerHeight / z;
+    if (!r) r = [8, 16, Math.min(W - 16, 980), H - 28];
+    var w = Math.max(Math.min(360, W - 16), Math.min(W - 16, Math.round(r[2] * 2 / 3)));
+    return [Math.round(r[0] + (r[2] - w) / 2), r[1], w, r[3]];
+  }
+  function settle() {   // where About this map stands, unless it was moved; kept inside the window
+    if (!panel) return;
+    var p = place(), z = zoom(), f = frame();
+    panel.style.width = f[2] + 'px'; panel.style.height = f[3] + 'px';
+    if (p.x !== undefined) { panel.style.left = Math.max(0, Math.min(innerWidth / z - 60, p.x)) + 'px'; panel.style.top = Math.max(0, Math.min(innerHeight / z - 30, p.y)) + 'px'; }
+    else { panel.style.left = f[0] + 'px'; panel.style.top = f[1] + 'px'; }
+    if (p.x !== undefined) panel.style.height = Math.max(120, Math.min(f[3], innerHeight / z - 12 - parseFloat(panel.style.top))) + 'px';   // moved down: it still ends above the window's bottom
   }
   function open() {
     if (!panel) {
       var st = el('style'); st.id = 'm2-dev-style'; st.textContent = STYLE; document.head.appendChild(st);
       panel = el('div'); panel.id = 'm2-dev';
-      var top = el('div', 'm2-dev-top'), t = el('div', 'm2-ui-title', 'Developer: looks'), fd = el('button', 'm2-dev-fold', '▾'), x = el('button', 'm2-ui-close');
+      var top = el('div', 'm2-dev-top'), t = el('div', 'm2-ui-title m2-dev-title', 'Developer'), pick = el('select', 'm2-dev-tool'), fd = el('button', 'm2-dev-fold', '▾'), x = el('button', 'm2-ui-close');
+      pick.setAttribute('aria-label', 'Tool'); pick.addEventListener('change', function () { setTool(pick.value); });
       fd.type = 'button'; fd.title = 'Fold to the title bar'; fd.addEventListener('click', function () { fold(); });
       x.type = 'button'; x.title = 'Close (Ctrl+Shift+D)';
       x.innerHTML = '<svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></svg>';
       x.addEventListener('click', close);
-      top.appendChild(t); top.appendChild(fd); top.appendChild(x); panel.appendChild(top); panel.appendChild(el('div', 'm2-dev-body'));
-      top.addEventListener('dblclick', function (e) { if (!e.target.closest('button')) fold(); });
+      top.appendChild(t); top.appendChild(pick); top.appendChild(fd); top.appendChild(x); panel.appendChild(top); panel.appendChild(el('div', 'm2-dev-body'));
+      top.addEventListener('dblclick', function (e) { if (!e.target.closest('button, select')) fold(); });
+      window.addEventListener('resize', function () { if (panel && !panel.hidden) settle(); });
       top.addEventListener('mousedown', function (e) {   // moved by its title bar, the place kept
-        if (e.target.closest('button')) return;
+        if (e.target.closest('button, select')) return;
         var z = zoom(), r = panel.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
         var mv = function (m) { panel.style.left = Math.max(0, (m.clientX - dx) / z) + 'px'; panel.style.top = Math.max(0, (m.clientY - dy) / z) + 'px'; };
         var up = function () { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); keepPlace({ x: parseFloat(panel.style.left), y: parseFloat(panel.style.top) }); };
@@ -387,9 +443,14 @@
       document.body.appendChild(panel);
       fold(!!place().shut);
     }
-    panel.hidden = false; settle(); put('atlas-dev-open', '1'); draw();
+    panel.hidden = false; settle(); put('atlas-dev-open', '1'); draw(true);
   }
-  function close() { if (panel) panel.hidden = true; put('atlas-dev-open', null); }
+  function close() {
+    if (!panel) return;
+    panel.hidden = true; put('atlas-dev-open', null);
+    if (window.m2Menus && window.m2Menus.unmount) window.m2Menus.unmount();
+    var b = body(); while (b.firstChild) b.removeChild(b.firstChild); delete b.dataset.tool;
+  }
   function toggle() { if (panel && !panel.hidden) close(); else open(); }
   function tsv(t) { return t.split('\n').filter(function (l) { return l.trim() && l[0] !== '#'; }).map(function (l) { return l.split('\t'); }).slice(1); }
   function fetchText(p) { return fetch(cfg.base + p + cfg.build, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(p + ': ' + r.status); return r.text(); }); }
@@ -422,6 +483,8 @@
     names: function () { return names.slice(); },
     current: current, read: read, base: base, parse: parse, fileOf: fileOf, cssOf: cssOf, contrast: contrast, themeName: themeName,
     widths: widthsNow, setWidths: setWidths,
-    section: function (title, drawIt) { sections.push([title, drawIt]); draw(); }
+    tool: function (n) { if (n === undefined) return toolNow()[0]; setTool(n); },
+    tools: function () { return tools.map(function (x) { return x[0]; }); },
+    section: function (title, drawIt) { tools.push([title, function () { return ''; }, drawIt]); draw(); }
   };
 })();

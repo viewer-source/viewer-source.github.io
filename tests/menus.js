@@ -1,10 +1,11 @@
-// The right-click menus against their list (MENUS in atlas-app.html) and the window arranging them (Settings, Menus).
+// The right-click menus against their list (MENUS in atlas-app.html) and the tool arranging them (the developer
+// window's Right-click menus, dev/looks.js; Settings has none).
 //   1. Every node and line of a CellDesigner, an SBGN-ML and an Activity Flow map right-clicked in edit mode, and the
 //      list's menus: each menu found is taken for one of MENUS, and its items stand in that menu's order (so a reader's
 //      first move changes nothing else). The line above Delete is there after a submenu item too; a compartment's items
 //      and the map's tools have a line between them. A run of more than 9 items without a line is reported (not wrong).
 //   2. Nothing arranged: the menus as built (same items, same lines as before the reader's order existed).
-//   3. The window: opened from Settings, a menu chosen, Delete moved to the top by its row menu; the other menus holding
+//   3. The tool: opened by Ctrl+Shift+D, a menu chosen, Delete moved to the top by its row menu; the other menus holding
 //      Delete show it on top too (the stack of cards), Here only takes it back from them; a line added; the map's menu
 //      then in that order; Cmd or Ctrl with Z undoes the line; Reset all menus leaves every menu as built.
 //   node tests/menus.js [base address] [--local] --data=<clone of the data repository>
@@ -46,6 +47,11 @@ function viewerHunks() {
     });
     if (local) {
       await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
+      await page.route(/\/dev\/[\w./-]+(\?.*)?$/, function (r) {   // the developer window of the working tree
+        var p = new URL(r.request().url()).pathname.replace(/^.*\/dev\//, 'dev/'), f = path.join(here, p);
+        if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });
+        r.fulfill({ status: 200, contentType: /\.js$/.test(p) ? 'application/javascript' : 'text/plain', body: fs.readFileSync(f, 'utf8') });
+      });
       await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
         var res = await r.fetch(), t = await res.text(), miss = 0;
         hunks.forEach(function (h) { if (t.indexOf(h[0]) < 0) miss++; else t = t.replace(h[0], function () { return h[1]; }); });
@@ -112,12 +118,11 @@ function viewerHunks() {
     if (most > 9) console.log('note  ' + f.id + ': ' + most + ' items without a line: ' + keys.join(' / '));
   }
   console.log('      menus found: ' + Object.keys(ids).sort().join(', ') + ' (' + Object.keys(ids).length + ' of ' + list.length + ')');
-  // 3. the window
+  // 3. the tool, in the developer window
   await page.click('.m2-ri[data-win="set"]'); await settle(page, 400);
-  ok('3. Settings has Edit right-click menus', await page.isVisible('#m2-set-menus'));
-  await page.click('#m2-set-menus'); await settle(page, 400);
-  ok('3. the window opens with every menu listed', (await page.$$('.m2-me-pickmenu')).length === list.length, (await page.$$('.m2-me-pickmenu')).length + ' ' + errs.join(' | '));
-  ok('3. Menus the last of Settings\' editing rows, right above Warnings', await page.evaluate(function () { var m = document.querySelector('#m2-setwin .m2-set-menus'), n = m && m.nextElementSibling; return !!n && n.classList.contains('m2-set-notices'); }));
+  ok('3. Settings has no Edit right-click menus', !(await page.$('#m2-set-menus')));
+  await page.keyboard.press('Control+Shift+D'); await page.waitForSelector('#m2-dev .m2-me-pickmenu', { timeout: 15000 }).catch(function () {}); await settle(page, 400);
+  ok('3. Ctrl+Shift+D: the tool Right-click menus with every menu listed', (await page.$$('#m2-dev .m2-me-pickmenu')).length === list.length, (await page.$$('.m2-me-pickmenu')).length + ' ' + errs.join(' | '));
   var counts = await page.$$eval('.m2-me-pickmenu .m2-me-n', function (l) { return l.map(function (n) { return +n.textContent.replace(/\D/g, ''); }); });
   ok('3. the menus longest first', counts.every(function (c, i) { return !i || counts[i - 1] >= c; }) && await page.evaluate(function () { return document.querySelector('.m2-me-pickmenu').classList.contains('m2-on'); }), counts.join(' '));
   var ids0 = await page.$$eval('.m2-me-pickmenu', function (l) { return l.map(function (x) { return x.dataset.id; }); });
@@ -204,15 +209,14 @@ function viewerHunks() {
   ok('3. view mode\'s empty map space: first', view[0] === 'Download', view.join(' / '));
   ok('3. the list\'s menus left alone', !lst, String(lst));
   await page.click('.m2-me-foot button:text-is("Reset all menus")'); await settle(page, 300);
-  // keys do not reach the page behind the window
+  // keys in the tool do not reach the page
   var mode0 = await page.evaluate(function () { return !!document.querySelector('.m2-editing'); });
   await page.keyboard.press('e'); await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+e'); await settle(page, 500);
-  ok('3. E behind the window does nothing', mode0 === await page.evaluate(function () { return !!document.querySelector('.m2-editing'); }) && !!(await page.$('.m2-me')));
+  ok('3. E in the tool does nothing to the page', mode0 === await page.evaluate(function () { return !!document.querySelector('.m2-editing'); }) && !!(await page.$('.m2-me')));
   for (var tb = 0; tb < 40; tb++) await page.keyboard.press('Tab');
   ok('3. Tab stays in the window', await page.evaluate(function () { return !!document.activeElement.closest('.m2-me'); }));
-  await page.keyboard.press('Escape'); await settle(page, 200);
-  ok('3. Esc closes the window', !(await page.$('.m2-me')));
-  ok('3. the focus back on Settings\' button', await page.evaluate(function () { return document.activeElement && document.activeElement.id === 'm2-set-menus'; }));
+  await page.keyboard.press('Control+Shift+D'); await settle(page, 300);
+  ok('3. Ctrl+Shift+D closes the window, the tool with it', !(await page.isVisible('#m2-dev')) && !(await page.$('.m2-me')));
   ok('no script error', !errs.length, errs.slice(0, 3).join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');

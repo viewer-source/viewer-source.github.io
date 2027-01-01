@@ -1,10 +1,11 @@
-// The developer panel (dev/looks.js, book viewer/interface-looks-3 and -4): a visitor loads nothing of it; Ctrl+Shift+D
-// opens it at the top of the map, between the panels; a look switched sets every named value of dev/looks/names.tsv to
+// The developer window (dev/looks.js, book viewer/developer-window-1, looks viewer/interface-looks-3 and -4): a visitor
+// loads nothing of it; Settings has no Menus section; Ctrl+Shift+D opens it where About this map stands, its full height,
+// two thirds of its width, on the tool Right-click menus the first time, the tool chosen at its top; a look switched sets every named value of dev/looks/names.tsv to
 // the look file's value (the default look the page's own values, written out) and never the theme; every role's
 // value reaches its probe (names.tsv) on the screen; on a dark theme the look's dark block is drawn and edited, the
 // light values untouched; contrast shown with its floor; the panels' default widths tried apart from looks; folded
 // and moved, kept; Ctrl+Shift+L flips the last two; the look is put in before anything is painted at a reload, the
-// panel open again if it was; ?dev=0 drops it and loads nothing; ?dev opens it; a value changed and saved as a new look.
+// window open again, on the tool used last, if it was; ?dev=0 drops it and loads nothing; ?dev opens it; a value changed and saved as a new look.
 //   node tests/dev-looks.js [base address] [--local]   (--local: the working tree's page changes and dev/ files)
 var mapAddr = require('./lib/map-id.js'), settle = require('./lib/settle.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -67,15 +68,30 @@ function norm(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCas
   ok('a visitor: no panel, no look', !(await page.$('#m2-dev')) && !(await page.getAttribute('html', 'data-look')));
   var w1 = same(own, look('crisp').values);
   ok('the default look, crisp, is the page\'s own values written out (' + names.length + ' names)', !w1.length, w1.join('; '));
+  ok('Settings has no Menus section and no Edit right-click menus', !(await page.$('#m2-set-menus')) && !/Edit right-click menus/.test(await page.textContent('#m2-setwin')));
+  await page.click('.m2-ri[data-win="text"]'); await settle(page, 400);
+  var about = await page.evaluate(function () { var r = document.getElementById('m2-textwin').getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height }; });
+  await page.click('#m2-tw-close'); await settle(page, 300);
   // 2. the chord, the place
   await page.keyboard.press('Control+Shift+D');
   await page.waitForSelector('#m2-dev', { state: 'visible', timeout: 10000 }).catch(function () {});
   ok('Ctrl+Shift+D opens the panel, its code fetched then', await page.isVisible('#m2-dev') && asked.some(function (u) { return /looks\.js/.test(u); }));
-  var where = await page.evaluate(function () {
-    var d = document.getElementById('m2-dev').getBoundingClientRect(), v = document.getElementById('m2-view').getBoundingClientRect();
-    return { dl: d.left, dr: d.right, dt: d.top, vl: v.left, vr: v.right, vt: v.top, w: d.width };
-  });
-  ok('the panel stands at the top of the map, between the two panels (' + Math.round(where.dl) + ' to ' + Math.round(where.dr) + ', the map ' + Math.round(where.vl) + ' to ' + Math.round(where.vr) + ')', where.dl >= where.vl && where.dr <= where.vr && where.dt < where.vt + 40 && Math.abs((where.dl + where.dr) / 2 - (where.vl + where.vr) / 2) < 30, JSON.stringify(where));
+  var where = await page.evaluate(function () { var d = document.getElementById('m2-dev').getBoundingClientRect(); return { l: d.left, t: d.top, w: d.width, h: d.height }; });
+  ok('the window stands where About this map stands, its full height, two thirds of its width (' + [where.l, where.t, where.w, where.h].map(Math.round).join(', ') + ' against ' + [about.l, about.t, about.w, about.h].map(Math.round).join(', ') + ')',
+    Math.abs(where.t - about.t) < 2 && Math.abs(where.h - about.h) < 2 && Math.abs(where.w - about.w * 2 / 3) < 3 && Math.abs(where.l + where.w / 2 - (about.l + about.w / 2)) < 3);
+  ok('no greyed page behind it', !(await page.$('.m2-me-veil')));
+  ok('the first time on the tool Right-click menus, its editor in the window', await page.$eval('#m2-dev .m2-dev-tool', function (s) { return s.value; }) === 'Right-click menus' && !!(await page.$('#m2-dev .m2-me .m2-me-pickmenu')));
+  ok('the tools in the drop-down: Right-click menus, Looks, Panel widths', (await page.$$eval('#m2-dev .m2-dev-tool option', function (l) { return l.map(function (o) { return o.value; }).join(', '); })) === 'Right-click menus, Looks, Panel widths');
+  ok('the menus tool keeps its hover text', /Arrange the items and lines of every right-click menu/.test(await page.getAttribute('#m2-dev .m2-dev-tool', 'title')));
+  ok('no item chosen: no column of other menus, the hint says how', !(await page.$('#m2-dev .m2-me-stack')) && /Click an item to see the other menus holding it/.test(await page.textContent('#m2-dev .m2-me-say')));
+  await page.click('#m2-dev .m2-me-pickmenu[data-id="edit-macromolecule"]'); await settle(page, 200);
+  await page.click('#m2-dev .m2-me-main .m2-me-row:text-is("Delete")'); await settle(page, 300);
+  var under = await page.evaluate(function () { var m = document.querySelector('#m2-dev .m2-me-main').getBoundingClientRect(), s = document.querySelector('#m2-dev .m2-me-stack'), n = document.querySelector('#m2-dev .m2-me-nav').getBoundingClientRect(); if (!s) return null; s = s.getBoundingClientRect(); return { under: s.top >= m.bottom - 1 && Math.abs(s.left - m.left) < 2, beside: m.left >= n.right - 1, cards: document.querySelectorAll('#m2-dev .m2-me-mini').length }; });
+  ok('an item clicked: the other menus holding it under the menu, the list beside it', under && under.under && under.beside && under.cards >= 8, JSON.stringify(under));
+  await page.mouse.click(300, 880); await page.keyboard.press('ArrowDown'); await settle(page, 200);
+  ok('the keys outside the window are the page\'s again', (await page.textContent('#m2-dev .m2-me-main .m2-me-pick')) === 'Delete');
+  await page.selectOption('#m2-dev .m2-dev-tool', 'Looks'); await settle(page, 400);
+  ok('Looks chosen: the editor of the menus gone, the looks shown', !(await page.$('#m2-dev .m2-me')) && !!(await page.$('#m2-dev [data-look="crisp"]')));
   ok('the panel lists the looks greyish and crisp', await page.$$eval('#m2-dev [data-look]', function (l) { return l.map(function (x) { return x.dataset.look; }).join(','); }).then(function (s) { return /greyish/.test(s) && /crisp/.test(s); }));
   ok('the panel names the theme in force', /Theme: Light/.test(await page.textContent('#m2-dev .m2-dev-theme')));
   // 3. switched
@@ -150,12 +166,13 @@ function norm(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCas
   await page.keyboard.press('Control+Shift+L'); await settle(page, 300);
   ok('and back to crisp', (await page.getAttribute('html', 'data-look')) === 'crisp');
   await page.keyboard.press('Control+Shift+L'); await settle(page, 300);
-  // 7. widths, apart from looks
+  // 7. widths, apart from looks: their own tool
+  await page.selectOption('#m2-dev .m2-dev-tool', 'Panel widths'); await settle(page, 300);
   var lw = function () { return page.evaluate(function () { return [getComputedStyle(document.querySelector('.m2')).getPropertyValue('--m2-list-w').trim(), getComputedStyle(document.querySelector('.m2')).getPropertyValue('--m2-info-w').trim()]; }); };
   await page.fill('#m2-dev .m2-dev-num[data-side="l"]', '300'); await page.press('#m2-dev .m2-dev-num[data-side="l"]', 'Enter');
   await page.fill('#m2-dev .m2-dev-num[data-side="r"]', '320'); await page.press('#m2-dev .m2-dev-num[data-side="r"]', 'Enter'); await settle(page, 400);
   ok('Panel widths: 300 and 320 px in force', (await lw()).join(' ') === '300px 320px', (await lw()).join(' '));
-  await page.click('#m2-dev [data-look="crisp"]'); await page.keyboard.press('Control+Shift+L'); await settle(page, 300);
+  await page.evaluate(function () { window.M2Dev.use('crisp'); }); await page.keyboard.press('Control+Shift+L'); await settle(page, 300);
   ok('a look switched: the widths stay', (await lw()).join(' ') === '300px 320px', (await lw()).join(' '));
   await page.evaluate(function () { window.M2Dev.setWidths(310, 330); });
   ok('widths set from elsewhere: the fields follow', (await page.$eval('#m2-dev .m2-dev-num[data-side="l"]', function (e) { return e.value; })) === '310');
@@ -164,7 +181,7 @@ function norm(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCas
   // 8. folded and moved, kept with the look and the widths at a reload
   await page.click('#m2-dev .m2-dev-fold'); await settle(page, 200);
   var hShut = await page.$eval('#m2-dev', function (e) { return e.getBoundingClientRect().height; });
-  ok('folded to its title bar (' + Math.round(hShut) + ' px high)', hShut < 45);
+  ok('folded to its title bar (' + Math.round(hShut) + ' px high)', hShut < 90 && !(await page.isVisible('#m2-dev .m2-dev-body')));
   var tb = await page.$('#m2-dev .m2-dev-top'), bb = await tb.boundingBox();
   await page.mouse.move(bb.x + 60, bb.y + 10); await page.mouse.down(); await page.mouse.move(bb.x + 160, bb.y + 110, { steps: 5 }); await page.mouse.up();
   var moved = await page.$eval('#m2-dev', function (e) { return e.getBoundingClientRect().top; });
@@ -173,6 +190,7 @@ function norm(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCas
   await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#m2-setwin', { state: 'attached', timeout: 30000 }); await settle(page, 1500);
   ok('a reload: the look put in before the page is drawn', early === 'greyish', String(early));
   ok('a reload: the panel open again, folded, where it was moved', await page.isVisible('#m2-dev') && await page.$eval('#m2-dev', function (e) { return e.classList.contains('m2-dev-shut'); }) && Math.abs((await page.$eval('#m2-dev', function (e) { return e.getBoundingClientRect().top; })) - moved) < 3);
+  ok('a reload: on the tool used last, Panel widths', (await page.$eval('#m2-dev .m2-dev-tool', function (s) { return s.value; })) === 'Panel widths');
   ok('a reload: the widths kept', (await lw()).join(' ') === '300px 320px', (await lw()).join(' '));
   var w4 = same(await values(), look('greyish').values);
   ok('a reload: every value still greyish\'s', !w4.length, w4.join('; '));
@@ -180,6 +198,7 @@ function norm(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCas
   await page.evaluate(function () { window.M2Dev.setWidths(null); });
   ok('widths back to the page\'s', (await lw()).join('') === '', (await lw()).join(' '));
   // 9. a value changed, saved as a look of this browser
+  await page.selectOption('#m2-dev .m2-dev-tool', 'Looks'); await settle(page, 300);
   await page.evaluate(function () { window.M2Dev.change('#m2-setwin', '--m2-head', '#aa0000'); });
   ok('a value changed: in force at once', (await page.evaluate(function () { return getComputedStyle(document.querySelector('#m2-setwin .m2-set-k')).color; })) === 'rgb(170, 0, 0)');
   said = [];
@@ -197,7 +216,8 @@ function norm(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCas
   var w5 = same(await values(), look('crisp').values);
   ok('?dev=0: the page\'s own values', !w5.length, w5.join('; '));
   await go(withQ('?dev'));
-  ok('?dev opens the panel', await page.isVisible('#m2-dev'));
+  ok('?dev opens the panel, on Right-click menus again (?dev=0 forgot the tool)', await page.isVisible('#m2-dev') && (await page.$eval('#m2-dev .m2-dev-tool', function (s) { return s.value; })) === 'Right-click menus');
+  await page.selectOption('#m2-dev .m2-dev-tool', 'Looks'); await settle(page, 300);
   ok('the look saved here is still listed', await page.isVisible('#m2-dev [data-look="tried-here"]'));
   ok('no page errors', !errs.length, errs.slice(0, 3).join(' | '));
   await b.close();

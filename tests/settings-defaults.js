@@ -25,7 +25,6 @@ var ROWS = [
   ['Sites shown', 'label:has([data-n="sitesShown"])', 'unticked'],
   ['Padding, Compartments', 'label:has(#m2-set-pad-comp)', '12'],
   ['Padding, Complexes', 'label:has(#m2-set-pad-cx)', 'Repack'],
-  ['Menus', '#m2-set-menus', 'the menus as the editor comes'],
   ['Changes kept in this browser only', '.m2-set-rm[data-rm="bar"]', 'ticked'],
   ['Editing a website map', '.m2-set-rm[data-rm="site"]', 'ticked'],
   ['Safari, changes not downloaded', '.m2-set-rm[data-rm="safari"]', 'ticked']
