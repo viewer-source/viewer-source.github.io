@@ -1,5 +1,5 @@
 // The map's name, ID and description below the map at one width: the map column's with the list and the panel on the
-// right at their usual widths (260 and 200 px). With both there they line up with the map window (its left edge, and its right edge with the
+// right at their usual widths (260 and 230 px). With both there they line up with the map window (its left edge, and its right edge with the
 // panel open); the panel shut, opened or dragged wider (360 px) and the list dragged wider (420 px) leave their place and
 // width on the page as they are. On test-glycogen-muscle-graphml (the glycogen muscle map that left the website had it before); no script error.
 //   node tests/text-width.js [base address] [viewer folder: its page's hunks applied to the page served]
@@ -48,9 +48,9 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   await page.evaluate(function () { var g = document.querySelector('.m2'); g.style.removeProperty('--m2-info-w'); g.style.setProperty('--m2-list-w', '420px'); }); await settle(page, 600);
   var list = await at();
   ok('list dragged to 420 px: the same place and width', near(list.text[0], open.text[0]) && near(list.text[1], open.text[1]), JSON.stringify(list.text));
-  // centred as the map column is between the two usual widths, the list's 260 and the panel's 200 px (0.9 as seen):
+  // centred as the map column is between the two usual widths, the list's 260 and the panel's 230 px (0.9 as seen):
   // right of the page's middle by half their difference
-  ok('the text centred on the map column', Math.abs((open.text[0] + open.text[1]) / 2 - (open.page / 2 + (260 - 200) * 0.9 / 2)) <= 12, JSON.stringify([open.text, open.page]));
+  ok('the text centred on the map column', Math.abs((open.text[0] + open.text[1]) / 2 - (open.page / 2 + (260 - 230) * 0.9 / 2)) <= 12, JSON.stringify([open.text, open.page]));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close(); console.log(bad ? bad + ' WRONG' : 'all ok'); process.exit(bad ? 1 : 0);
 })();
