@@ -1,8 +1,8 @@
 // Overlays, the compact panel (notes/overlays-compact-panel.md, book #/viewer/overlays-13): with no data the area to add
 // a file open at once (the upload arrow, one line, the formats; pasting quiet: no link, a paste event on the area adds the cells), Esc and its × close it, + opens it;
 // one line per dataset with its name (the file's when the column is value) and its count, the scale said by the menu alone; a file between
-// -1 and 1 drawn Linear too; two ticked on one scale, fitted to the larger; the one menu Scale of the view (Linear and
-// Log, normalised to the largest; no Untransformed, no band) redraws the map and its method line, kept over a
+// -1 and 1 drawn Linear too; two ticked, each normalised separately by its own largest (book overlays-normalisation-9);
+// the one menu Scale of the view (Linear and Log; no Untransformed, no band) redraws the map and its method lines, kept over a
 // reload with the open details. Played on the demo's eNOS CellDesigner map with two stand-in files.
 //   node tests/overlay-methods.js [base] [--local] [--data=<the data clone>]
 //   --local: the working tree's atlas-app.html (its changes since origin/main, or REV) and overlay/ routed in
@@ -99,7 +99,7 @@ function viewerHunks() {
   await page.setInputFiles('#m2-info .m2-ov-file', wide);
   await page.waitForFunction(function () { return document.querySelectorAll('#m2-info .m2-ov-set').length === 2; }, null, { timeout: 30000 }); await settle(page, 1500);
   L = await lines();
-  ok('both ticked, on one scale: no line repeats it (' + L.map(function (x) { return x.method; }).join(', ') + ')', L[1].title === 'day 3' && L[0].method === null && L[1].method === null);
+  ok('both ticked, each normalised separately: no line under the name (' + L.map(function (x) { return x.method; }).join(', ') + ')', L[1].title === 'day 3' && L[0].method === null && L[1].method === null);
   ok('details closed by default', !L[0].open && !L[1].open);
   console.log('-- the menu Scale, one for the view (book overlays-scale-3)');
   var opts = await page.$$eval('#m2-info .m2-ov-scale', function (l) { return l.map(function (x) { return { inside: !!x.closest('.m2-ov-set'), o: Array.prototype.map.call(x.options, function (o) { return o.textContent; }).join(' | '), v: x.value }; }); });
@@ -115,7 +115,7 @@ function viewerHunks() {
     return r;
   };
   var M = await ml();
-  ok('the method line under the legend (' + M.join(' / ') + ')', M.length === 1 && /^Colour: values as given, linear, normalised to \[\u22121, 1\] by dividing by the largest absolute value \(2\.2\) across 2 datasets; 0 white\.$/.test(M[0]));
+  ok('the method lines under the legend, one per dataset normalised separately (' + M.join(' / ') + ')', M.length === 2 && M[0] === 'narrow-set.csv: Normalise separately, linear (largest absolute value 1)' && M[1] === 'day 3: Normalise separately, linear (largest absolute value 2.2)');
   await page.click('#m2-info .m2-ov-set[data-file="wide-set.csv"] .m2-ov-more'); await settle(page, 400);
   L = await lines();
   ok('▸ opens the details', L[1].open && !L[0].open);
@@ -131,7 +131,7 @@ function viewerHunks() {
   ok('no Significance row', !dt.sig);
   ok('the distribution: 13 bars, every element drawn of the rows found counted (' + dt.bars.join(',') + ')', dt.bars.length === 13 && dt.bars.reduce(function (a, b) { return a + b; }, 0) >= +L[1].n.split(' ')[0]);
   ok('the whole file\'s numbers kept for the hover (' + dt.file + ')', dt.file && dt.file.split(',').map(Number).reduce(function (a, b) { return a + b; }, 0) === 5);
-  ok('the legend\'s ends are the shared end (' + dt.ends.join(' ') + ')', dt.ends[0] === '\u22122.2' && dt.ends[1] === '0');
+  ok('the legend\'s ends are its own largest (' + dt.ends.join(' ') + ')', dt.ends[0] === '\u22122.2' && dt.ends[1] === '0');
   var p2 = await pic();
   await page.selectOption('#m2-info .m2-ov-scale', 'log'); await settle(page, 1500);
   var p3 = await pic();
@@ -139,7 +139,7 @@ function viewerHunks() {
   L = await lines();
   ok('Log scale chosen: in the menu, no line repeats it (' + L.map(function (x) { return x.method; }).join(', ') + ')', L[0].method === null && L[1].method === null && (await page.$eval('#m2-info .m2-ov-scale', function (x) { return x.value; })) === 'log');
   M = await ml();
-  ok('its method line (' + M[0] + ')', M.length === 1 && /^Colour: values as given, log-transformed, sign\(x\)\u00B7log10\(1\+\|x\|\), then normalised to \[\u22121, 1\] by dividing by the largest absolute value \(2\.2\) across 2 datasets; 0 white\.$/.test(M[0]));
+  ok('its method lines (' + M.join(' / ') + ')', M.length === 2 && M[0] === 'narrow-set.csv: Normalise separately, log (largest absolute value 1)' && M[1] === 'day 3: Normalise separately, log (largest absolute value 2.2)');
   console.log('-- after a reload');
   await load();
   L = await lines();

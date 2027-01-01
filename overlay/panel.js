@@ -34,9 +34,12 @@
 // in the panel's title (no heading: Overlays says it) offers Add dataset (the area to add a file, open at once with no
 // data) and Add group; groups hold datasets, a file of several value columns split into one dataset each in a group named
 // by the file, a dataset moved by dragging it onto a group or by its menu (book #/viewer/overlays-groups-4). The method
-// (book #/viewer/overlays-scale-3): the view's, kept with the view (method): Linear or Log, both normalised to the largest
-// value on one scale pooled over every ticked dataset, the full six steps (no band); Linear by default
-// (colour.js defaultMethod; no Untransformed entry, no 20 to 80% band).
+// (book #/viewer/overlays-scale-3): the view's, kept with the view (method): Linear or Log, the full six steps (no band);
+// Linear by default (colour.js defaultMethod; no Untransformed entry, no 20 to 80% band). Before it the normalisation
+// (book #/viewer/overlays-normalisation-9), one choice per group (g.norm) and per dataset in no group (f.norms[set]),
+// in sight as a grey line under the name and in the ⋯ menu's Normalise: separate, the default, each dataset by its own
+// largest absolute value; shared, a group's datasets by the largest over all of them, ticked or not; none, the values as
+// given (beyond ±1 held at full colour). The largest is taken over every value of the dataset, not only this map's.
 // The drawing: an element in no drawn dataset faded (no fill, border and labels grey; on a dark map window its body the
 // dark node grey #34363a, never white, as white is the value 0; a named kind of the role white
 // as well, a fill-only one, as an Unknown, filled light grey #F2F2F2: quiet); a measured one filled on its main shape
@@ -106,12 +109,12 @@
   var held = {}, last = null, batch = 0;   // batch: inside one change of several saves (Remove group), recorded once at its end
   function snap() {
     store.files.forEach(function (f) { held[f.id] = f; });
-    return JSON.parse(JSON.stringify({ files: store.files.map(function (f) { return { id: f.id, name: f.name, label: f.label || null, titles: f.titles || {}, gone: f.gone || [], names: f.names, methods: f.methods || {}, scope: f.scope, home: f.home || null }; }),
-      ticked: store.ticked, groups: store.groups.map(function (g) { return { id: g.id, name: g.name, scope: g.scope, home: g.home || null, sets: g.sets }; }), method: store.method || null }));
+    return JSON.parse(JSON.stringify({ files: store.files.map(function (f) { return { id: f.id, name: f.name, label: f.label || null, titles: f.titles || {}, gone: f.gone || [], names: f.names, methods: f.methods || {}, norms: f.norms || {}, scope: f.scope, home: f.home || null }; }),
+      ticked: store.ticked, groups: store.groups.map(function (g) { return { id: g.id, name: g.name, scope: g.scope, home: g.home || null, sets: g.sets, norm: g.norm || null }; }), method: store.method || null }));
   }
   function put(v) {   // a step undone or redone: the store as it was, the map drawn again
     v = JSON.parse(JSON.stringify(v));
-    store.files = v.files.map(function (x) { var f = held[x.id]; ['name', 'label', 'titles', 'gone', 'names', 'methods', 'scope', 'home'].forEach(function (k) { f[k] = x[k]; }); return f; });
+    store.files = v.files.map(function (x) { var f = held[x.id]; ['name', 'label', 'titles', 'gone', 'names', 'methods', 'norms', 'scope', 'home'].forEach(function (k) { f[k] = x[k]; }); return f; });
     store.ticked = v.ticked; store.groups = v.groups; store.method = v.method;
     var has = function (t) { return !!fileOf(store, t[0]); };
     store.opens = store.opens.filter(has);
@@ -128,9 +131,9 @@
     if (store.files.length) ks.push(DS);
     try { if (ks.length) localStorage.setItem(KEY, JSON.stringify(ks)); else localStorage.removeItem(KEY); } catch (e) {}
     var at = function (t) { return [store.files.indexOf(fileOf(store, t[0])), t[1]]; }, has = function (t) { return fileOf(store, t[0]); };
-    var rec = { files: store.files.map(function (f) { return { name: f.name, src: f.src, names: f.names, methods: f.methods || {}, scope: f.scope, home: f.home, label: f.label || null, titles: f.titles || {}, gone: f.gone || [] }; }),
+    var rec = { files: store.files.map(function (f) { return { name: f.name, src: f.src, names: f.names, methods: f.methods || {}, norms: f.norms || {}, scope: f.scope, home: f.home, label: f.label || null, titles: f.titles || {}, gone: f.gone || [] }; }),
       ticked: store.ticked.filter(has).map(at), opens: store.opens.filter(has).map(at), method: store.method || null,
-      shut: [], groups: store.groups.map(function (g) { return { name: g.name, scope: g.scope, home: g.home, sets: g.sets.filter(has).map(at), shut: store.shut.indexOf(g.id) >= 0 }; }) };
+      shut: [], groups: store.groups.map(function (g) { return { name: g.name, scope: g.scope, home: g.home, sets: g.sets.filter(has).map(at), shut: store.shut.indexOf(g.id) >= 0, norm: g.norm || null }; }) };
     return idb('readwrite', function (o) { return store.files.length ? o.put(rec, id) : o['delete'](id); }).catch(function () {
       S().say = 'The data could not be kept in this browser: it stays until the page closes'; again();
     });
@@ -159,7 +162,7 @@
     return Promise.all(rec.files.map(function (f) { return T.read(f.src, f.name).then(function (r) { return r.ok ? r : { message: r.message }; }, function (e) { return { message: e.message }; }); })).then(function (ts) {
       var ids = [];
       rec.files.forEach(function (f, i) {   // a file that is not read again is kept, named, and says why (never dropped)
-        var g = { id: store.next++, name: f.name, label: f.label || null, titles: f.titles || {}, gone: f.gone || [], src: f.src, table: ts[i].ok ? ts[i].table : null, names: f.names == null ? null : f.names, open: {}, methods: f.methods || {},
+        var g = { id: store.next++, name: f.name, label: f.label || null, titles: f.titles || {}, gone: f.gone || [], src: f.src, table: ts[i].ok ? ts[i].table : null, names: f.names == null ? null : f.names, open: {}, methods: f.methods || {}, norms: f.norms || {},
           scope: f.scope || scope, home: f.home || home };
         if (!ts[i].ok) g.err = ts[i].message || 'not read';
         ids.push(g.id); store.files.push(g);
@@ -170,6 +173,7 @@
       if (from === DS || store.method == null) store.method = rec.method || store.method || null;
       if (rec.groups) rec.groups.forEach(function (g) {
         var n = { id: store.next++, name: g.name || 'Group', scope: g.scope || scope, home: g.home || home, sets: (g.sets || []).map(map).filter(Boolean) };
+        if (NORM[g.norm]) n.norm = g.norm;
         store.groups.push(n); if (g.shut) store.shut.push(n.id);
       });
       else rec.files.forEach(function (f, i) {   // a record of before: each file of several datasets (its section) becomes its group, closed as it was
@@ -231,41 +235,52 @@
     return C.defaultMethod(v);
   }
   function methodOf() { return picked() || viewDefault(); }
-  // every value of every ticked dataset, all files together, as given: the view's one scale
-  function pooled(m) {
-    var s = S(), v = [];
-    s.ticked.forEach(function (t) {
-      var f = fileOf(s, t[0]); if (!f || !f.table || !f.table.sets[t[1]]) return;
-      v = v.concat(f.table.sets[t[1]].values.filter(function (x) { return x != null; }));
-    });
-    return { value: v };
+  // the normalisation of a dataset, by its group or its own (book #/viewer/overlays-normalisation-9): the words used
+  // wherever it appears (the grey line, its menu, the ⋯ menu's Normalise, the method line), each tooltip opening with them
+  var NORM = { separate: 'Normalise separately', shared: 'Normalise on a shared scale', none: 'No normalisation: as given' };
+  var NORM_TIP = { separate: NORM.separate + ': each dataset is scaled by its own largest absolute value, so its strongest value gets the full colour.',
+    shared: NORM.shared + ': the datasets of the group are scaled by the largest absolute value over all of them, so the same colour means the same value in each.',
+    none: NORM.none + ': the values are drawn as they are in the file; use this when they were prepared beforehand, as MINERVA\'s \u22121 to 1.' };
+  function normOf(f, i) {
+    var g = groupOf(f.id, i);
+    if (g) return NORM[g.norm] ? g.norm : 'separate';
+    return (f.norms || {})[i] === 'none' ? 'none' : 'separate';   // shared is a group's only
   }
-  // the core's options for datasets of one file drawn with one method
-  function optsOf(f, m, idx) {
-    var o = { names: f.names == null ? undefined : f.names };
-    if (m !== 'automatic') o.spread = { value: m };
+  function valuesOf(f, i) { return f && f.table && f.table.sets[i] ? f.table.sets[i].values.filter(function (x) { return x != null; }) : []; }
+  // the core's options for one dataset: its names column, the spread (the Scale, or as given) and the values its largest
+  // absolute value is taken over: its own, or every dataset of its group's (ticked or not)
+  function scaleOpts(f, i, m) {
+    var o = { names: f.names == null ? undefined : f.names, sets: 1 }, n = normOf(f, i), v = valuesOf(f, i);
+    if (n === 'none') o.spread = { value: m === 'log' ? 'log as given' : 'as given' };
+    else {
+      o.spread = { value: m };
+      if (n === 'shared') { v = []; groupOf(f.id, i).sets.forEach(function (t) { var h = fileOf(store, t[0]); if (h && h.table && live(h).indexOf(t[1]) >= 0) v = v.concat(valuesOf(h, t[1])); }); }
+    }
+    o.pooled = { value: v };
     return o;
   }
+  // the method line, one per setting: the dataset (or its group, when the group's datasets share it), the label, the
+  // Scale, the largest absolute value
+  function methodLine(f, i, x, m) {
+    var n = normOf(f, i), g = groupOf(f.id, i), who = n === 'separate' || !g ? shown(f, i) : g.name, max = x.scale.stats.max;
+    return who + ': ' + NORM[n] + ', ' + (m === 'log' ? 'log' : 'linear') + (n === 'none' ? '' : ' (largest absolute value ' + String(Number(max.toPrecision(3))) + ')');
+  }
   var memo = { nodes: null, key: '', o: null };
-  // the ticked datasets drawn: each file's computed apart, those of one method together (a scale shared within them),
-  // joined in the order ticked
+  // the ticked datasets drawn: each on its own scale (its normalisation), joined in the order ticked
   function compute(nodes) {
     if (!on() || !nodes) return null;
-    var s = S(), mk = key + '|' + ver + '|' + s.method + '|' + JSON.stringify(s.ticked) + '|' + s.files.map(function (f) { return f.id + ':' + f.names + ':' + JSON.stringify(f.methods || {}); }).join(',');
+    var s = S(), mk = key + '|' + ver + '|' + s.method + '|' + JSON.stringify(s.ticked) + '|' + s.files.map(function (f) { return f.id + ':' + f.names + ':' + JSON.stringify(f.norms || {}); }).join(',') + '|' + JSON.stringify(store.groups.map(function (g) { return [g.norm || '', g.sets]; }));
     if (memo.nodes === nodes && memo.key === mk) return memo.o;
     var o = null;
     try {
-      var d = drawing(nodes), per = {}, sets = [], fills = {}, first = null, n = s.ticked.length, m = methodOf(), pool = pooled(m);
-      s.ticked.forEach(function (t, b) { var g = String(t[0]); (per[g] = per[g] || []).push([t[1], b]); });
-      Object.keys(per).forEach(function (g) {
-        var f = fileOf(s, Number(g)), list = per[g], idx = list.map(function (x) { return x[0]; });
-        var op = optsOf(f, m, idx); op.pooled = pool; op.sets = n;
-        var r = O.compute(f.table, idx, d, op);
+      var d = drawing(nodes), sets = [], fills = {}, first = null, n = s.ticked.length, m = methodOf();
+      s.ticked.forEach(function (t, b) {
+        var f = fileOf(s, t[0]), r = O.compute(f.table, [t[1]], d, scaleOpts(f, t[1], m)), x = r.sets[0];
         f.used = r.names; first = first || r;
-        r.sets.forEach(function (x, j) { x.file = f; sets[list[j][1]] = x; });
+        x.file = f; x.legend.method = methodLine(f, t[1], x, m); sets[b] = x;
         Object.keys(r.fills).forEach(function (h) {
           if (!fills[h]) fills[h] = s.ticked.map(function () { return null; });
-          r.fills[h].forEach(function (c, j) { fills[h][list[j][1]] = c; });
+          fills[h][b] = r.fills[h][0];
         });
       });
       sets.forEach(function (x) {
@@ -278,7 +293,11 @@
     return o;
   }
   function matchOf(nodes, f, i, all) {   // one dataset alone on this map: its matching and legend (all: with its fills)
-    try { var r = O.compute(f.table, [i], drawing(nodes), optsOf(f, methodOf(), [i])); return all ? { x: r.sets[0], fills: r.fills, b: 0 } : r.sets[0]; } catch (e) { return null; }
+    try {
+      var m = methodOf(), r = O.compute(f.table, [i], drawing(nodes), scaleOpts(f, i, m));
+      r.sets[0].legend.method = methodLine(f, i, r.sets[0], m);
+      return all ? { x: r.sets[0], fills: r.fills, b: 0 } : r.sets[0];
+    } catch (e) { return null; }
   }
 
   // ---------- the drawing ----------
@@ -550,6 +569,9 @@
     });
   }
   function moveTo(f, i, g) {   // a dataset into group g (a new one when g is a name), or out of its group (g null)
+    var was = groupOf(f.id, i), n = normOf(f, i);
+    f.norms = f.norms || {}; delete f.norms[i];   // moved in, it follows the group; moved out, it keeps its setting translated
+    if (!g && was && n === 'none') f.norms[i] = 'none';   // (a shared scale becomes separately: it is a group's)
     leave(f.id, i);
     if (typeof g === 'string') { g = { id: store.next++, name: g, scope: f.scope, home: f.home, sets: [] }; store.groups.push(g); }
     if (g) { g.sets.push([f.id, i]); store.shut = store.shut.filter(function (id) { return id !== g.id; }); lit(S(), g.id); }
@@ -573,7 +595,7 @@
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   }
   // the names, each dataset's values and beside each its normalised value: the number the map's colour stands for, from -1
-  // to 1, on the view's scale (the Scale menu, shared over the ticked datasets; a dataset not ticked on its own); empty
+  // to 1, by its normalisation and the Scale (with No normalisation: as given, the values as given, held at ±1); empty
   // where a row has no value. A # line above says how, as the method line; the
   // reader skips # lines, so the file opens again, each column a dataset of its own
   function normalisedOf(f, i) {
@@ -585,7 +607,7 @@
     var r = function (n) { return Math.round(n * 1e6) / 1e6; };
     return { method: x.legend && x.legend.method, values: v.map(function (a) {
       if (a == null || !(L > 0)) return '';
-      var m = sc.spread === 'log' ? Math.log10(1 + Math.abs(a)) / L : Math.abs(a) / L;
+      var m = sc.spread === 'log' || sc.spread === 'log as given' ? Math.log10(1 + Math.abs(a)) / L : Math.abs(a) / L;
       return r((a < 0 ? -1 : 1) * Math.min(1, m));
     }) };
   }
@@ -639,9 +661,10 @@
         ver++; save(); redraw();
       }); }],
       ['Download source file', function () { download(f, live(f).length > 1 ? i : null); }],   // the file as it came (MINERVA's word); a split file's column as its own file
-      ['Download with normalised values', function () { downloadDrawn([[f, i]]); }],
-      ['Move to group', null, false, null, into]
+      ['Download with normalised values', function () { downloadDrawn([[f, i]]); }]
     ];
+    if (!g) out.push(['Normalise', null, false, null, normItems(['separate', 'none'], normOf(f, i), function (k) { setSetNorm(f, i, k); })]);
+    out.push(['Move to group', null, false, null, into]);
     if (g) out.push(['Take out of group', function () { moveTo(f, i, null); }]);
     out.push(null, ['Remove dataset', function () { dropSet(f, i); }]);
     return out;
@@ -655,8 +678,9 @@
       ['Add dataset', function () { var s = S(); s.adding = true; s.into = g.id; again(); }],
       ['Download source file', one ? function () { download(ms[0][0], null); } : null, !one, null, null, one ? '' : 'Its datasets come from several files: download each from its own menu'],
       ['Download with normalised values', ms.length ? function () { downloadDrawn(ms); } : null, !ms.length],
+      ['Normalise', null, false, null, normItems(['separate', 'shared', 'none'], NORM[g.norm] ? g.norm : 'separate', function (k) { setGroupNorm(g, k); })],
       null,
-      ['Ungroup', function () { store.groups = store.groups.filter(function (x) { return x !== g; }); store.shut = store.shut.filter(function (id) { return id !== g.id; }); ver++; save(); redraw(); }],
+      ['Ungroup', function () { if (g.norm === 'none') g.sets.forEach(function (t) { var f = fileOf(store, t[0]); if (f) { f.norms = f.norms || {}; f.norms[t[1]] = 'none'; } }); store.groups = store.groups.filter(function (x) { return x !== g; }); store.shut = store.shut.filter(function (id) { return id !== g.id; }); ver++; save(); redraw(); }],
       ['Remove group', function () {
         var ps = g.sets.slice();
         store.groups = store.groups.filter(function (x) { return x !== g; }); store.shut = store.shut.filter(function (id) { return id !== g.id; });
@@ -674,6 +698,21 @@
     top.classList.add('m2-ov-menuopen');
     var watch = new MutationObserver(function () { if (!box.isConnected) { watch.disconnect(); top.classList.remove('m2-ov-menuopen'); } });
     watch.observe(box.parentNode, { childList: true });
+  }
+  // the normalisation's choices as a menu's items, the one in force marked, each with its tooltip; and its setters
+  function normItems(keys, now, set) { return keys.map(function (k) { var it = [NORM[k], function () { set(k); }, false, null, null, NORM_TIP[k]]; it.on = k === now; return it; }); }
+  function setGroupNorm(g, k) { if ((NORM[g.norm] ? g.norm : 'separate') === k) return; if (k === 'separate') delete g.norm; else g.norm = k; ver++; save(); redraw(); }
+  function setSetNorm(f, i, k) { if (normOf(f, i) === k) return; f.norms = f.norms || {}; if (k === 'none') f.norms[i] = k; else delete f.norms[i]; ver++; save(); redraw(); }
+  // the grey line under a group's or a lone dataset's name: the choice in force, a frameless menu (quiet text and a small
+  // arrow) that opens the choices under it
+  var CHEV_NORM = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function normRow(keys, now, set, label) {
+    var row = el('div', 'm2-ov-normrow'), b = el('button', 'm2-ui-quiet m2-ov-norm');
+    b.type = 'button'; b.appendChild(document.createTextNode(NORM[now])); b.insertAdjacentHTML('beforeend', CHEV_NORM);
+    b.title = NORM_TIP[now]; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-label', NORM[now] + ': ' + label);
+    b.addEventListener('click', function (ev) { ev.stopPropagation(); var r = b.getBoundingClientRect(); openMenu(Math.round(r.left), Math.round(r.bottom + 2), function () { return normItems(keys, now, set); }, 'overlay-normalise', null); });
+    row.appendChild(b);
+    return row;
   }
   var DOTS = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="6" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18" cy="12" r="1.6" fill="currentColor"/></svg>';
   function dotsFor(top, items, lid, nameSpan, label) {   // the row's ⋯ at its right end, and a right-click anywhere on the row: the same menu
@@ -702,8 +741,8 @@
   var CHEV_OPEN = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="var(--m2-cross)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var CHEV_SHUT = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="var(--m2-cross)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var UP = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 16V4M6.5 9.5 12 4l5.5 5.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var MENU = { 'as given': 'As given (\u22121 to 1)', 'linear to max': 'Linear, normalised to max |value|',
-    'linear to p95': 'Fit to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares', 'log': 'Log, normalised to max |value|' };
+  var MENU = { 'as given': 'As given (\u22121 to 1)', 'linear to max': 'Linear, the normalised values as they are',
+    'linear to p95': 'Fit to the 95th percentile', 'signed log': 'Signed log', 'equal shares': 'Equal shares', 'log': 'Log, sign(x) log10(1 + |x|) of the normalised values' };
   var SCALE = C.METHODS, SHORT = { 'linear to max': 'Linear', 'log': 'Log' };
   function panel(box, e) {
     env = e;
@@ -839,6 +878,7 @@
     var c = el('span', 'm2-ov-n', n === 1 ? '1 dataset' : n + ' datasets'); c.title = on + ' of its ' + n + ' datasets ticked'; top.appendChild(c);
     dotsFor(top, function () { return groupMenu(g, ttl); }, 'overlay-group', ttl, g.name);
     box.appendChild(top);
+    box.appendChild(normRow(['separate', 'shared', 'none'], NORM[g.norm] ? g.norm : 'separate', function (k) { setGroupNorm(g, k); }, g.name));
     if (!shut) {
       var body = el('div', 'm2-ov-gbody');
       ms.forEach(function (m) { body.appendChild(line(nodes, s, m[0], m[1], o0, full, true)); });
@@ -898,16 +938,17 @@
     top.appendChild(more);
     dotsFor(top, function () { return menuOf(f, i, ttl); }, 'overlay-dataset', ttl, shown(f, i));
     row.appendChild(top);
+    if (!inGroup) row.appendChild(normRow(['separate', 'none'], normOf(f, i), function (k) { setSetNorm(f, i, k); }, shown(f, i)));
     if (isOpen) row.appendChild(details(nodes, s, f, i, m, x, mo));
     return row;
   }
-  // the menu Scale, one for the whole view: every ticked dataset is coloured by it, on one scale (book overlays-scale-3)
+  // the menu Scale, one for the whole view: every ticked dataset is coloured by it, after its normalisation (book overlays-scale-3)
   function scaleMenu(box, s) {
     var mine = picked(), auto = viewDefault();
     var sel = el('select', 'm2-ov-scale'), lab = el('label', 'm2-ov-row m2-ov-scalerow', 'Scale ');
     sel.setAttribute('aria-label', 'Scale');
     SCALE.forEach(function (k) { var op = el('option', null, SHORT[k] || MENU[k]); op.value = k; op.title = MENU[k]; if (k === (mine || auto)) op.selected = true; sel.appendChild(op); });   // the menu's short word, its full method on hover: it reads whole at the panel's narrowest
-    var tip = function () { sel.title = 'One scale for every ticked dataset: ' + MENU[sel.value].replace(/^(\w+)/, function (w) { return w.toLowerCase(); }); };
+    var tip = function () { sel.title = 'For every ticked dataset, after its normalisation: ' + MENU[sel.value].replace(/^(\w+)/, function (w) { return w.toLowerCase(); }); };
     tip();
     sel.addEventListener('change', function () { tip(); s.method = sel.value; ver++; save(); redraw(); });
     lab.appendChild(sel); box.appendChild(lab);
@@ -1033,6 +1074,11 @@
       if (o.sets.length > 1) w.appendChild(el('p', 'm2-ov-bands', "Each element's bands, left to right: " + o.sets.map(function (y) { return shown(y.file, y.index); }).join(', ') + '.'));
       var said = {};   // one method line per method
       o.sets.forEach(function (y) { var m = y.legend && y.legend.method; if (m && !said[m]) { said[m] = 1; w.appendChild(el('p', 'm2-ov-methodline', m)); } });
+      o.sets.forEach(function (y) {   // what the cards do not say: values beyond ±1 drawn as given, a dataset of zeros
+        var nm = shown(y.file, y.index), v = valuesOf(y.file, y.index), k = y.legend && y.legend.beyond;
+        if (k && /as given/.test(y.scale.spread)) w.appendChild(el('p', 'm2-ov-keyline', k + (k === 1 ? ' value' : ' values') + ' beyond \u00B11 in ' + nm + ', held at full colour.'));
+        if (v.length && v.every(function (a) { return a === 0; })) w.appendChild(el('p', 'm2-ov-keyline', 'All values are 0 in ' + nm + ': drawn white.'));
+      });
     }
     box.appendChild(w);
   }
@@ -1054,6 +1100,7 @@
     '.m2-ov-off .m2-ov-line label { opacity: .5; cursor: default; }' +
     '.m2-ov-group { margin: 4px -4px 2px; padding: 2px 4px; border-radius: var(--m2-radius); transition: background .6s; } .m2-ov-ghead input { margin: 2px 0 0; }' +   // a section: the file's name in the list's text; its chevron the sign kind (recipe.css)
     '.m2-ov-gbody { margin: 1px 0 4px 22px; }' +
+    '.m2-ov-normrow { margin: 1px 0 0; padding-left: calc(var(--m2-tick-size, 14px) + 6px); line-height: 0; } .m2-ov-normrow .m2-ov-norm, .m2-ov-normrow .m2-ov-norm:hover:not(:disabled) { display: inline-flex; align-items: center; gap: 3px; line-height: 16px; white-space: nowrap; }' +   // the choice in force: quiet text (recipe.css) with its arrow, under the name
     '.m2-ov-name { min-width: 0; } .m2-ov-title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .m2-ov-method { display: block; font-size: 11px; opacity: .6; }' +
     '.m2-ov-n { flex: none; margin-left: auto; font-size: 11px; opacity: .72; margin-top: 1px; white-space: nowrap; }' +   // the count holds the row\'s right end
     '.m2-ov-line > .m2-ov-more { margin-left: -4px; }' +   // the chevron right after the name, as a folder\'s in the list of maps (book overlays-row-dots-1, B)

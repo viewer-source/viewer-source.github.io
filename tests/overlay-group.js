@@ -104,7 +104,7 @@ function viewerHunks() {
   var d = await dl, txt = fs.readFileSync(await d.path(), 'utf8'), lines = txt.split('\n').filter(function (l) { return l && !/^"?#/.test(l); });
   var cav = (lines.filter(function (l) { return /^CAV1,/.test(l); })[0] || '').split(','), nv = Number(cav[2]);
   ok('Download with normalised values: a CSV of its names, its values and their normalised values, its method in a quoted # line (' + d.suggestedFilename() + ')',
-    d.suggestedFilename() === '4 h normalised values.csv' && /^"# Colour: /.test(txt) && lines[0] === 'name,4 h,4 h normalised' && cav[1] === '-1.2' && cav[2] !== '' && nv < 0 && nv >= -1, txt.slice(0, 300));
+    d.suggestedFilename() === '4 h normalised values.csv' && /^"# 4 h: Normalise separately, linear \(largest absolute value 1\.2\)"/.test(txt) && lines[0] === 'name,4 h,4 h normalised' && cav[1] === '-1.2' && cav[2] !== '' && nv < 0 && nv >= -1, txt.slice(0, 300));
   await page.hover(row + ' .m2-ov-line'); await page.click(row + ' .m2-ov-dots'); await settle(page, 300);
   var dl2 = page.waitForEvent('download', { timeout: 5000 });
   await item('Download source file');
@@ -118,7 +118,7 @@ function viewerHunks() {
   var nm = function () { return page.$eval(row + ' .m2-ov-title', function (x) { return x.textContent; }); };
   ok('Rename dataset in place, Enter keeps it', await nm() === 'four hours', await nm());
   await page.click('#m2-info .m2-ov-group[data-file="time-course.csv"] .m2-ov-ghead', { button: 'right' }); await settle(page, 300);
-  ok('a group\'s menu: Rename group, Add dataset, Download source file, Download with normalised values, Ungroup, Remove group', JSON.stringify(await menu()) === JSON.stringify(['Rename group', 'Add dataset', 'Download source file', 'Download with normalised values', 'Ungroup', 'Remove group']), JSON.stringify(await menu()));
+  ok('a group\'s menu: Rename group, Add dataset, Download source file, Download with normalised values, Normalise, Ungroup, Remove group', JSON.stringify(await menu()) === JSON.stringify(['Rename group', 'Add dataset', 'Download source file', 'Download with normalised values', 'Normalise\u25B6', 'Ungroup', 'Remove group']), JSON.stringify(await menu()));
   await item('Rename group'); await page.keyboard.type('Time course'); await page.keyboard.press('Enter'); await settle(page, 800);
   await load();
   ok('both names kept over a reload', await nm() === 'four hours' && await page.$eval('#m2-info .m2-ov-group[data-file="time-course.csv"] .m2-ov-ghead .m2-ov-title', function (x) { return x.textContent; }) === 'Time course');
