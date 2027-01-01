@@ -291,6 +291,7 @@ overlay-folder.js	5	-	{base}
 overlay-group.js	5	-	{base}
 overlay-lines.js	3	-	{base}
 overlay-methods.js	5	-	{base}
+overlay-normalise.js	3	-	
 overlay-reload.js	6	-	
 overlay-restart.js	6	-	
 overlay-scale-fit.js	9	-	{base}
@@ -315,6 +316,7 @@ panel-room.js	7	-	{base}
 panel-width.js	8	-	
 panels-foot.js	3	-	
 phenotype-lines.js	9	-	
+phone-gestures.js	4	-	
 phone-menu.js	9	-	
 phone.js	10	-	
 picture-stamp.js	1	-	--data={data}

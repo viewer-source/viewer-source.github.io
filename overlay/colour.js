@@ -84,7 +84,7 @@
   function ratiosPick(s) { return s.p95 / s.med > 10 ? SPREADS[2] : s.max / s.p95 > 1.5 ? SPREADS[1] : SPREADS[0]; }
   function beyond(S, spread, s) {
     if (spread !== 'linear to p95' && spread !== 'as given' && spread !== 'log as given') return 0;
-    var L = spread === 'linear to p95' ? s.p95 : 1;
+    var L = spread === 'linear to p95' ? s.p95 : 1.01;   // as given: up to 1.01 counts as within (the margin of values prepared to ±1)
     return S.filter(function (v) { return Math.abs(v) > L; }).length;
   }
   function ranks(side) {   // each |v| to its rank, ties taking the highest rank of their group

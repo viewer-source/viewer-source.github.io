@@ -115,7 +115,7 @@ function viewerHunks() {
     return r;
   };
   var M = await ml();
-  ok('the method lines under the legend, one per dataset normalised separately (' + M.join(' / ') + ')', M.length === 2 && M[0] === 'narrow-set.csv: Normalise separately, linear (largest absolute value 1)' && M[1] === 'day 3: Normalise separately, linear (largest absolute value 2.2)');
+  ok('the method lines under the legend, one per dataset normalised separately (' + M.join(' / ') + ')', M.length === 2 && M[0] === 'Normalise separately: narrow-set.csv is scaled by its own largest value. Linear, largest absolute value 1.' && M[1] === 'Normalise separately: day 3 is scaled by its own largest value. Linear, largest absolute value 2.2.');
   await page.click('#m2-info .m2-ov-set[data-file="wide-set.csv"] .m2-ov-more'); await settle(page, 400);
   L = await lines();
   ok('▸ opens the details', L[1].open && !L[0].open);
@@ -139,7 +139,7 @@ function viewerHunks() {
   L = await lines();
   ok('Log scale chosen: in the menu, no line repeats it (' + L.map(function (x) { return x.method; }).join(', ') + ')', L[0].method === null && L[1].method === null && (await page.$eval('#m2-info .m2-ov-scale', function (x) { return x.value; })) === 'log');
   M = await ml();
-  ok('its method lines (' + M.join(' / ') + ')', M.length === 2 && M[0] === 'narrow-set.csv: Normalise separately, log (largest absolute value 1)' && M[1] === 'day 3: Normalise separately, log (largest absolute value 2.2)');
+  ok('its method lines (' + M.join(' / ') + ')', M.length === 2 && M[0] === 'Normalise separately: narrow-set.csv is scaled by its own largest value. Log, largest absolute value 1.' && M[1] === 'Normalise separately: day 3 is scaled by its own largest value. Log, largest absolute value 2.2.');
   console.log('-- after a reload');
   await load();
   L = await lines();
