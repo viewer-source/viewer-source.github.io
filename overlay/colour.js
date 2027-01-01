@@ -6,7 +6,8 @@
 // same as out of notes/dataviz-trials/trial.py, checked by tests/overlay/overlay.test.js.
 //   COLOURS: the thirteen fills, full down (index 0) to full up (12), white at 6; FADED, LABEL (#000000 while on)
 //   SPREADS: 'linear to max', 'linear to p95', 'signed log' (the automatic three); 'equal shares' and 'as given' (the
-//     values drawn directly, limit 1, beyond held at full colour) by the reader only
+//     values drawn directly, limit 1, beyond held at full colour) by the reader only; 'log as given' the same under the
+//     Log scale: log10(1 + |x|) over log10(2), so 1 stays at full colour (No normalisation: as given with Log)
 //   METHODS: the menu Scale of the view: 'linear to max', 'log' (sign(x) log10(1 + |x|), fitted), both normalised to the
 //     largest, the full six steps; defaultMethod(values) -> 'linear to max' always (one approach for every dataset,
 //     no untransformed entry, no 20 to 80% band: the full colour keeps black labels readable); the other spreads,
@@ -39,19 +40,19 @@
     return { n: a.length, max: a[a.length - 1], p95: percentile(a, 0.95), med: median(a), sorted: a };
   }
   function limit(spread, s) {
-    return spread === 'as given' ? 1 : spread === 'linear to p95' ? s.p95 : spread === 'signed log' ? Math.log1p(s.max / s.med)
+    return spread === 'as given' ? 1 : spread === 'log as given' ? Math.log10(2) : spread === 'linear to p95' ? s.p95 : spread === 'signed log' ? Math.log1p(s.max / s.med)
       : spread === 'log' ? Math.log10(1 + s.max) : s.max;
   }
   function x(v, spread, s) {
     var L = limit(spread, s);
     if (!(L > 0)) return 0;
-    return (spread === 'signed log' ? Math.log1p(Math.abs(v) / s.med) : spread === 'log' ? Math.log10(1 + Math.abs(v)) : Math.abs(v)) / L;
+    return (spread === 'signed log' ? Math.log1p(Math.abs(v) / s.med) : spread === 'log' || spread === 'log as given' ? Math.log10(1 + Math.abs(v)) : Math.abs(v)) / L;
   }
   // the band of the fitted choices: the share of the end in steps 1 to 5 of 6 (about 20 to 80% of full colour, so a
   // label stays readable on the darkest), a share under 1/20 white (0); as given keeps step()
   var FLOOR = 0.05, BAND = 5;
   function bandStep(v, spread, s) {
-    if (spread === 'as given') return step(v, spread, s);
+    if (spread === 'as given' || spread === 'log as given') return step(v, spread, s);
     var r = Math.min(1, x(v, spread, s));
     if (r < FLOOR || v === 0) return 0;
     var k = Math.max(1, Math.min(BAND, Math.ceil(BAND * r - 1e-12)));
@@ -82,8 +83,8 @@
   }
   function ratiosPick(s) { return s.p95 / s.med > 10 ? SPREADS[2] : s.max / s.p95 > 1.5 ? SPREADS[1] : SPREADS[0]; }
   function beyond(S, spread, s) {
-    if (spread !== 'linear to p95' && spread !== 'as given') return 0;
-    var L = spread === 'as given' ? 1 : s.p95;
+    if (spread !== 'linear to p95' && spread !== 'as given' && spread !== 'log as given') return 0;
+    var L = spread === 'linear to p95' ? s.p95 : 1;
     return S.filter(function (v) { return Math.abs(v) > L; }).length;
   }
   function ranks(side) {   // each |v| to its rank, ties taking the highest rank of their group

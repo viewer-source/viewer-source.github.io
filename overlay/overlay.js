@@ -26,7 +26,7 @@
   var short = function (n) { return String(Number(n.toPrecision(3))); };
   var WORDS = { 'linear to max': 'linear to the largest value', 'linear to p95': 'linear to the 95th percentile',
     'signed log': 'signed log', 'equal shares': 'equal shares, a colour says a rank',
-    'as given': 'as given, -1 to 1, beyond held at full colour', 'log': 'log scale, sign(x) log10(1 + |x|)' };
+    'as given': 'as given, -1 to 1, beyond held at full colour', 'log as given': 'log scale of the values as given, -1 to 1, beyond held at full colour', 'log': 'log scale, sign(x) log10(1 + |x|)' };
   function compute(table, sets, d, opts) {
     opts = opts || {};
     if (sets.length > 8) throw new Error('eight at most: untick one');
@@ -50,7 +50,7 @@
       var st = C.stats(sc.S);
       sc.spread = (opts.spread && opts.spread[t]) || (sc.S.length ? C.choose(sc.S) : 'linear to max');
       sc.stats = st; sc.L = C.limit(sc.spread, st);
-      sc.band = !!opts.band && sc.spread !== 'as given';
+      sc.band = !!opts.band && sc.spread !== 'as given' && sc.spread !== 'log as given';
       sc.stepOf = sc.spread === 'equal shares' ? C.equalSharesScale(sc.S) : sc.band ? function (v) { return C.bandStep(v, sc.spread, st); } : function (v) { return C.step(v, sc.spread, st); };
       delete sc.S;
     });
@@ -74,11 +74,11 @@
   }
   function legend(x, table, opts) {
     var sc = x.scale, st = sc.stats, lines = [];
-    var full = sc.spread === 'signed log' || sc.spread === 'equal shares' || sc.spread === 'log' ? st.max : sc.L;
+    var full = sc.spread === 'log as given' ? 1 : sc.spread === 'signed log' || sc.spread === 'equal shares' || sc.spread === 'log' ? st.max : sc.L;
     var ends = [short(-full), short(full)];
     lines.push('values: as given');
     var why = sc.spread === 'signed log' ? ', the 95th percentile is ' + (st.p95 / st.med).toFixed(2) + ' times the median'
-      : sc.spread === 'equal shares' || sc.spread === 'as given' ? '' : ', the largest value is ' + (st.max / st.p95).toFixed(2) + ' times the 95th percentile';
+      : sc.spread === 'equal shares' || sc.spread === 'as given' || sc.spread === 'log as given' ? '' : ', the largest value is ' + (st.max / st.p95).toFixed(2) + ' times the 95th percentile';
     if (st.n) lines.push('spread: ' + WORDS[sc.spread] + why);
     if (opts.onMap) lines.push('Scaled to this map');
     else if (st.n) {
@@ -99,6 +99,7 @@
   function method(sc, end, sets) {
     var across = sets > 1 ? ' across ' + sets + ' datasets' : '';
     if (sc.spread === 'as given') return 'Colour: untransformed values, full colour at \u22121 and 1; values beyond are held at full colour; 0 white.';
+    if (sc.spread === 'log as given') return 'Colour: values as given, log-transformed, sign(x)\u00B7log10(1+|x|), full colour at \u22121 and 1; values beyond are held at full colour; 0 white.';
     var how = sc.spread === 'log' ? 'log-transformed, sign(x)\u00B7log10(1+|x|), then normalised to [\u22121, 1] by dividing by the largest absolute value (' + end + ')' + across
       : sc.spread === 'linear to max' ? 'linear, normalised to [\u22121, 1] by dividing by the largest absolute value (' + end + ')' + across : WORDS[sc.spread] + ' (' + end + ')' + across;
     return 'Colour: values as given, ' + how + (sc.band ? '; shades 20 to 80% of full colour; values under 1/20 of ' + end + ' white' : '') + '; 0 white.';

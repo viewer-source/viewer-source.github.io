@@ -1271,6 +1271,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-cx button, .m2-cx a { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; box-sizing: border-box; padding: 4px 12px; border: 0; background: none; font: inherit; color: var(--m2-text); text-align: left; text-decoration: none; cursor: pointer; }
   .m2-cx:not(.m2-cx-still) button:hover, .m2-cx:not(.m2-cx-still) a:hover, .m2-cx button:focus-visible, .m2-cx a:focus-visible, .m2-cx .m2-cx-open > button { background: var(--m2-accent); color: var(--m2-on-accent); outline: none; }
   .m2-cx svg { width: 13px; height: 13px; flex: none; }
+  .m2-cx button.m2-cx-radio { justify-content: flex-start; gap: 6px; padding-left: 8px; } .m2-cx button.m2-cx-radio::before { content: "\2713"; flex: none; width: 1em; text-align: center; visibility: hidden; } .m2-cx button.m2-cx-radio[aria-checked="true"]::before { visibility: visible; }   /* a choice's mark, as the system menus' check */
   .m2-cx button:disabled, .m2-cx:not(.m2-cx-still) button:disabled:hover { color: var(--m2-muted, #5f6368); cursor: default; background: none; }
   .m2-cx .m2-cx-arrow { font-size: 8px; flex: none; color: var(--m2-muted, #5f6368); }
   .m2-cx button.m2-cx-dim { color: var(--m2-muted, #5f6368); }   /* a group a move cannot go into, its groups inside still offered */
@@ -3208,6 +3209,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         if (it.full) b.dataset.full = it.full;   // a download in the Download submenu: its whole name (dlFold)
         if (it[4] && it[4][0] && it[4][0].full) b.dataset.dl = it[4].map(function (d) { return d.full; }).join('\n');   // the Download item: its formats' whole names, one a line, read without opening it
         if (it[5]) b.title = it[5];
+        if ('on' in it) { b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(!!it.on)); b.classList.add('m2-cx-radio'); }   // one of a few choices, the one in force marked (Overlays' Normalise)
         if (it[3]) b.dataset.key = it[3];   // shown by the menu's style beside the name, as the map menu's Delete key
         var host = b;
         if (it[4]) {
