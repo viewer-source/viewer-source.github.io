@@ -43,12 +43,11 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function isSbml(t) { t = t || ''; return /<sbml[\s>]/.test(t.slice(0, 3000)) && !cdDrawing(t); }   // CellDesigner only with its drawing whole or the only one (state.js cdDrawing)
     function viaGraphml(t) { return isSb(t) || isSbml(t); }
     function edOf(t) { return isSbml(t) && window.sbml_edit ? window.sbml_edit : sbJs; }
-    function sbMap(m) { return !!(m && !m.shownAs && (m.site || m).editBase); }   // shown from another file (Settings' Source): not this one
+    function sbMap(m) { return !!(m && m.editBase); }
     // the converter's GraphML of a map, as the build kept it (fetched once per version); a reader's own map's made here
     function sbBase(m, low) {
-      var e = m.site || m;
-      if (e.ownText) return sbpy().then(function () { return sbReader(e.ownText()); }).then(function () { return sbOwn(sbLaid(e.ownText())); });
-      return fetch(e.editBase + V.ver(e), { priority: low ? 'low' : 'auto' }).then(function (r) { if (!r.ok) throw r.status; return r.text(); });
+      if (m.ownText) return sbpy().then(function () { return sbReader(m.ownText()); }).then(function () { return sbOwn(sbLaid(m.ownText())); });
+      return fetch(m.editBase + V.ver(m), { priority: low ? 'low' : 'auto' }).then(function (r) { if (!r.ok) throw r.status; return r.text(); });
     }
     // the GraphML a reader's own SBGN-ML text is edited as: the empty base for a map made here, else the converter's
     // GraphML of the text (sbgnml_read, its JavaScript copy; sbgn_edit.graphml(t, it) is it), the last one kept

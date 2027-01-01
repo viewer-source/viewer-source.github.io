@@ -4868,16 +4868,15 @@
     return isSbml(t) && window.sbml_edit ? window.sbml_edit : sbJs;
   }
   function sbMap(m) {
-    return !!(m && !m.shownAs && (m.site || m).editBase);
+    return !!(m && m.editBase);
   }
   function sbBase(m, low) {
-    var e = m.site || m;
-    if (e.ownText) return sbpy().then(function() {
-      return sbReader(e.ownText());
+    if (m.ownText) return sbpy().then(function() {
+      return sbReader(m.ownText());
     }).then(function() {
-      return sbOwn(sbLaid(e.ownText()));
+      return sbOwn(sbLaid(m.ownText()));
     });
-    return fetch(e.editBase + V.ver(e), { priority: low ? "low" : "auto" }).then(function(r) {
+    return fetch(m.editBase + V.ver(m), { priority: low ? "low" : "auto" }).then(function(r) {
       if (!r.ok) throw r.status;
       return r.text();
     });
@@ -15632,7 +15631,7 @@
     return items2;
   }
   function movable(m) {
-    if (!m || m.shownAs) return false;
+    if (!m) return false;
     if (isPub(m)) return !m.binned;
     var r = m.mine && mine[m.id];
     return m.mine ? !!r && !r.site : true;
@@ -16019,10 +16018,10 @@
     return w || m ? (w || m).group || "" : "";
   }
   function canCopy(m) {
-    return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m));
+    return !!m && (m.mine ? !!mine[m.id] : !!graphmlOf(m));
   }
   function fmtOf(m) {
-    return (((m.site || m).downloads || [])[0] || {}).label || "";
+    return ((m.downloads || [])[0] || {}).label || "";
   }
   function xmlBroken(t) {
     if (typeof DOMParser === "undefined" || !/^\s*(\ufeff)?</.test(t || "")) return null;
@@ -16186,7 +16185,7 @@
   function backable() {
     if (repo() && token()) return [];
     return V.maps.filter(function(m) {
-      return !m.mine && !m.binned && !m.shownAs && V.drafts[m.id];
+      return !m.mine && !m.binned && V.drafts[m.id];
     });
   }
   function backToSite(ms) {
@@ -17690,7 +17689,7 @@
     });
   }
   function canDelete(m, gh2) {
-    return !!m && !m.shownAs && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2);
+    return !!m && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2);
   }
   function siteWork(m) {
     return m && V.workOf ? V.workOf(m) : null;
@@ -17699,7 +17698,7 @@
     var w = siteWork(m);
     if (w) return !!gh2 && !w.binned && canRename(w, gh2);
     if (isPub(m)) return !m.publicAt && !!gh2 && !!siteRepo() && !m.binned;
-    return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2 && !/^maps\/sbgn-ml\//.test(m.editPath || ""));
+    return !!m && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2 && !/^maps\/sbgn-ml\//.test(m.editPath || ""));
   }
   function workMaps(ms) {
     var seen2 = {};
@@ -19588,7 +19587,7 @@
       return r.site && !r.hidden && !r.from && !r.pub;
     });
     return (V.maps || []).filter(function(m) {
-      return !m.mine && !m.binned && !m.shownAs && !m.published && graphmlOf(m) && formatOfMap(m);
+      return !m.mine && !m.binned && !m.published && graphmlOf(m) && formatOfMap(m);
     }).concat(wait);
   }
   function ghRaw(path) {
@@ -33239,7 +33238,7 @@
   function allToFolder() {
     var d = V.drafts;
     Object.keys(d).forEach(function(id) {
-      var m = V.byId[id], f = d[id].file || (graphmlOf(m && m.site || m) || "").split("?")[0].split("/").pop();
+      var m = V.byId[id], f = d[id].file || (graphmlOf(m) || "").split("?")[0].split("/").pop();
       toFolder(id, f, d[id].text);
     });
     Object.keys(mine).forEach(function(id) {
@@ -33343,10 +33342,10 @@
           if (!(ours[n] && id.indexOf("skip:") === 0)) ours[n] = id;
         });
         V.maps.forEach(function(m) {
-          var n = (graphmlOf(m.site || m) || "").split("?")[0].split("/").pop();
+          var n = (graphmlOf(m) || "").split("?")[0].split("/").pop();
           if (!m.mine && n) {
-            if (siteFiles[n] && siteFiles[n] !== (m.site || m)) twice[n] = 1;
-            else siteFiles[n] = m.site || m;
+            if (siteFiles[n] && siteFiles[n] !== m) twice[n] = 1;
+            else siteFiles[n] = m;
           }
         });
         return deep(f.dir, "").then(function(hs) {

@@ -620,7 +620,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // A site map too: kept in this browser (V.setMoved), and with a token written to its maps/<id>.md (group, and order
     // after the group's last on the site), as Rename map; the build's own maps (no page of their own) stay in this browser
     function movable(m) {
-      if (!m || m.shownAs) return false;
+      if (!m) return false;
       if (isPub(m)) return !m.binned;   // a map of published/ as any map: its page in the site repository with a token (pubFront), else this browser
       var r = m.mine && mine[m.id]; return m.mine ? !!r && !r.site : true;
     }
@@ -849,11 +849,11 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // the original, opened at once (no name field: one command at a time, as Finder's Duplicate). Of a reader's own map, or of the site's
     // GraphML or CellDesigner map as it is now (the edits this page holds, else GitHub's version, else the site's);
     // with a token every copy goes to the site, as Add map does
-    function canCopy(m) { return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m)); }   // a reader's own map, or any site map drawn from its own file (its text read from the site, as textNow does)
+    function canCopy(m) { return !!m && (m.mine ? !!mine[m.id] : !!graphmlOf(m)); }   // a reader's own map, or any site map drawn from its own file (its text read from the site, as textNow does)
     // Names as in Finder, the format being the extension the list shows: two maps may share a name unless they are in
     // the same group and of the same format. A name taken there is refused when typed (Rename map); a name the viewer
     // makes (Make a copy, New map, Add map from file), or a clash a move or a Restore brings, takes (1), (2), ... after it
-    function fmtOf(m) { return (((m.site || m).downloads || [])[0] || {}).label || ''; }   // its own file's, also while Source shows its SBGN-ML
+    function fmtOf(m) { return ((m.downloads || [])[0] || {}).label || ''; }   // its own file's
     // a text that is not well-formed XML, in a reader's words with the line, else null (asked only of a file that failed)
     function xmlBroken(t) {
       if (typeof DOMParser === 'undefined' || !/^\s*(\ufeff)?</.test(t || '')) return null;
@@ -978,7 +978,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // website's versions) one after another. Not with a token: GitHub keeps the owner's changes, drafts are not used
     function backable() {
       if (repo() && token()) return [];
-      return V.maps.filter(function (m) { return !m.mine && !m.binned && !m.shownAs && V.drafts[m.id]; });   // every website map with changes, as the bar offers it: the copy is made from the kept text itself
+      return V.maps.filter(function (m) { return !m.mine && !m.binned && V.drafts[m.id]; });   // every website map with changes, as the bar offers it: the copy is made from the kept text itself
     }
     // One step of the list's undo (as Restore example maps): undone, each map's kept changes and its folder file are back
     // and the copy made in Deleted goes; redo lets them go again (a new copy)
@@ -1860,11 +1860,11 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       listDid(e.undo, e.redo, e);
       return fwd.catch(function (e) { failed("own.js unpublishU", e); });
     }
-    function canDelete(m, gh) { return !!m && !m.shownAs && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh); }   // every map in sight, with a token the site's too (one with no page of its own: maps/deleted.json)
+    function canDelete(m, gh) { return !!m && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh); }   // every map in sight, with a token the site's too (one with no page of its own: maps/deleted.json)
     // a Website row (a published map's public version, Website and GitHub): renamed by its working map, as an edit made
     // in Website (book/website-editing.md)
     function siteWork(m) { return m && V.workOf ? V.workOf(m) : null; }
-    function canRename(m, gh) { var w = siteWork(m); if (w) return !!gh && !w.binned && canRename(w, gh); if (isPub(m)) return !m.publicAt && !!gh && !!siteRepo() && !m.binned; return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh && !/^maps\/sbgn-ml\//.test(m.editPath || '')); }   // one on its way to the site: in its page there too
+    function canRename(m, gh) { var w = siteWork(m); if (w) return !!gh && !w.binned && canRename(w, gh); if (isPub(m)) return !m.publicAt && !!gh && !!siteRepo() && !m.binned; return !!m && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh && !/^maps\/sbgn-ml\//.test(m.editPath || '')); }   // one on its way to the site: in its page there too
     // A Website row's own items (book/website-editing.md, the folder's actions): each done on its working map as an edit
     // made in Website, its public version following the map from then on (goLive), so visitors see it after the build,
     // the row at once (the viewer's siteVers). Not for visitors
@@ -2914,7 +2914,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function toMove() {
       // maps of published/ stay where they are, on the site: a folder copy would come back as a map of the data repository
       var wait = Object.keys(mine).map(function (k) { return mine[k]; }).filter(function (r) { return r.site && !r.hidden && !r.from && !r.pub; });
-      return (V.maps || []).filter(function (m) { return !m.mine && !m.binned && !m.shownAs && !m.published && graphmlOf(m) && formatOfMap(m); }).concat(wait);
+      return (V.maps || []).filter(function (m) { return !m.mine && !m.binned && !m.published && graphmlOf(m) && formatOfMap(m); }).concat(wait);
     }
     function ghRaw(path) {   // GitHub's text of a file and its sha, or null when it is not there
       return api('/contents/' + path + '?ref=main', { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) {

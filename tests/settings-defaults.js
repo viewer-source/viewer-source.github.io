@@ -1,7 +1,7 @@
 // Settings' defaults said (book viewer/defaults-1, built in viewer/defaults-2): every Settings row's hover ends with its
 // default ("Default: 12."), so a person sees what Reset to defaults brings back before pressing it; Drag selects an area
 // carries "(recommended)" and is unticked in a fresh browser. Read on the demo's SBGN-ML map (Glycolysis), the
-// hidden rows (Map description, Source) and the edit-only rows read from their markup. No script error.
+// hidden row (Map description) and the edit-only rows read from their markup. No script error.
 //   node tests/settings-defaults.js [base address] [viewer folder: its page's changes served in place of the site's]
 var { chromium } = require('playwright');
 var settle = require('./lib/settle.js'), OM = require('./lib/open-map.js'), hunks = require('./lib/page-hunks.js');
@@ -13,7 +13,6 @@ var ROWS = [
   ['Map description', 'label:has(#m2-set-mtext)', 'Floating panel'],
   ['Icons', '.m2-set-bar', 'Top'],
   ['Tools', '.m2-set-side', 'Right (Left in a window under 941 px wide)'],
-  ['Source', '.m2-set-source', "Map's file"],
   ['File extensions', 'label:has(#m2-set-formats)', 'ticked'],
   ['Drag selects an area', 'label:has(#m2-set-grab)', 'unticked'],
   ['Preset', 'label.m2-set-env', 'Default'],

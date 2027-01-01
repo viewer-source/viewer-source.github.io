@@ -8,7 +8,7 @@ var { chromium } = require('playwright'), fs = require('fs'), path = require('pa
 var settle = require('./lib/settle.js'), OM = require('./lib/open-map.js'), hunks = require('./lib/page-hunks.js');
 var argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1], MAP = 'fncvwrqj';
-var KEYS = ['atlas-map-size', 'atlas-theme', 'atlas-map-text', 'atlas-icon-bar', 'atlas-info-side', 'atlas-map-source', 'atlas-format-ext', 'atlas-drag-moves', 'atlas-work-within', 'atlas-notation', 'atlas-cd-compatible', 'atlas-edit-padding', 'atlas-menus', 'atlas-remind-off', 'atlas-edit-grid', 'atlas-edit-defaults', 'atlas-edit-cd-defaults', 'atlas-view', 'atlas-ed-notation-open'];
+var KEYS = ['atlas-map-size', 'atlas-theme', 'atlas-map-text', 'atlas-icon-bar', 'atlas-info-side', 'atlas-format-ext', 'atlas-drag-moves', 'atlas-work-within', 'atlas-notation', 'atlas-cd-compatible', 'atlas-edit-padding', 'atlas-menus', 'atlas-remind-off', 'atlas-edit-grid', 'atlas-edit-defaults', 'atlas-edit-cd-defaults', 'atlas-view', 'atlas-ed-notation-open'];
 var KEEP = { 'atlas-space-order': '[]', 'atlas-hidden-maps': '[]', 'atlas-reset-test': 'kept' };
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];

@@ -789,7 +789,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function allToFolder() {   // every map kept in this browser, once a folder is chosen or allowed again
       var d = V.drafts;
       Object.keys(d).forEach(function (id) {
-        var m = V.byId[id], f = d[id].file || (graphmlOf(m && m.site || m) || '').split('?')[0].split('/').pop();   // site: the map's own entry, when it is shown from its SBGN-ML
+        var m = V.byId[id], f = d[id].file || (graphmlOf(m) || '').split('?')[0].split('/').pop();
         toFolder(id, f, d[id].text);
       });
       Object.keys(mine).forEach(function (id) { var r = mine[id]; if (!r.hidden && !r.site) toFolder(id, r.file, r.text); });   // one added to the site is not the folder's
@@ -859,7 +859,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
           if (p !== 'granted') return;
           var ours = {}, siteFiles = {}, twice = {};
           Object.keys(f.files).forEach(function (id) { var n = f.files[id].name; if (!(ours[n] && id.indexOf('skip:') === 0)) ours[n] = id; });   // a file read as a map since: its map's entry, not the skip
-          V.maps.forEach(function (m) { var n = (graphmlOf(m.site || m) || '').split('?')[0].split('/').pop(); if (!m.mine && n) { if (siteFiles[n] && siteFiles[n] !== (m.site || m)) twice[n] = 1; else siteFiles[n] = m.site || m; } });   // the site's maps' files (a draft kept here); a name two maps share, never read as either
+          V.maps.forEach(function (m) { var n = (graphmlOf(m) || '').split('?')[0].split('/').pop(); if (!m.mine && n) { if (siteFiles[n] && siteFiles[n] !== m) twice[n] = 1; else siteFiles[n] = m; } });   // the site's maps' files (a draft kept here); a name two maps share, never read as either
           return deep(f.dir, '').then(function (hs) {
             var zips = hs.filter(function (h) { return h.kind === 'file' && h.path === h.name && /\.(zip|omex)$/i.test(h.name) && !f.files['zip:' + h.name]; });
             return zips.reduce(function (q, h) {

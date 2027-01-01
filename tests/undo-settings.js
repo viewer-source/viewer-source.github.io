@@ -146,24 +146,13 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   } else ok('the list menu offers New folder', false);
   await page.click('.m2-ri[data-win="set"]'); await idle(page, 800);
   ok('Settings has no Layout only', !(await page.$('#m2-set-edit')));
-  // Map size (a slider: one step from its start to where it is let go), Source (its buttons and the S key), shapes
+  // Map size (a slider: one step from its start to where it is let go)
   var lsIs = async function (k, v, what) { ok(what, (await ls(k)) === v, String(await ls(k))); };
   var sz0 = await ls('atlas-map-size');
   await page.focus('#m2-set-size'); await page.keyboard.press('ArrowRight'); await idle(page, 400);   // one key, one step
   await page.mouse.click(700, 880); await idle(page, 200);
   ok('Map size changed', (await ls('atlas-map-size')) !== sz0);
   await key(); await lsIs('atlas-map-size', sz0, 'Cmd+Z: Map size back');
-  var sbId = await OM.resolve(page, base, process.env.SBMAP || 'test-glycolysis-celldesigner');
-  await OM.byAddress(page, base, sbId); await settle();
-  await page.click('.m2-ri[data-win="set"]'); await idle(page, 800);
-  if (await page.$eval('.m2-set-source', function (x) { return x.style.display !== 'none'; }).catch(function () { return false; })) {
-    var src0 = await ls('atlas-map-source');
-    await page.keyboard.press('KeyS'); await idle(page, 1500);
-    ok('S: the other source', (await ls('atlas-map-source')) !== src0);
-    await key(); await idle(page, 1500); await lsIs('atlas-map-source', src0, 'Cmd+Z: Source back');
-    await key(true); await idle(page, 1500); ok('Cmd+Shift+Z: the other source again', (await ls('atlas-map-source')) !== src0);
-    await key(); await idle(page, 1500); await lsIs('atlas-map-source', src0, 'Cmd+Z: Source back once more');
-  } else ok('Source offered on ' + sbId, false);
 
 
   console.log('-- the palette on an SBGN-ML map (PD or AF, Style, Set as default), Complexes');
@@ -200,7 +189,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
     await page.mouse.click(700, 880); await idle(page, 200);
     await key(); ok('Cmd+Z: the look and the choices as they were', (await ls('atlas-edit-defaults')) === def0 && (await entry('atlas-edit-map-choices')) === ch0, String(await ls('atlas-edit-defaults')));
   } else ok('Set as default shown for a selected node', false);
-  await page.click('.m2-ri[data-win="set"]'); await idle(page, 800);
+  if (!(await page.isVisible('#m2-set-pad-cx'))) { await page.click('.m2-ri[data-win="set"]'); await idle(page, 800); }   // Settings opened, where it is not yet
   await page.selectOption('#m2-set-pad-cx', '16'); await idle(page, 300);
   ok('Paddings: Complexes 16', JSON.parse((await ls('atlas-edit-padding')) || '{}').cx === 16);
   await key(); ok('Cmd+Z: Complexes back', JSON.parse((await ls('atlas-edit-padding')) || '{}').cx == null && (await page.$eval('#m2-set-pad-cx', function (x) { return x.value; })) === 'repack');
