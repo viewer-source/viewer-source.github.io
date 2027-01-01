@@ -462,15 +462,23 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // repository not found with this token), 'net' (GitHub not reached, 5xx), kept: the browser's copy shown }. Said as the
     // list's first line, so the GitHub tab is never a bare No match (the owner's ask, tests/github-tab-why.js)
     var listFail;
-    function listFailSet(f) { var was = JSON.stringify(listFail); listFail = f || null; if (JSON.stringify(listFail) !== was) waitShow(); }
+    function listFailSet(f) {
+      var was = JSON.stringify(listFail), k0 = listFail && listFail.kind; listFail = f || null;
+      if (JSON.stringify(listFail) === was) return;
+      waitShow();
+      if ((listFail && listFail.kind) !== k0 && V.refreshMine) V.refreshMine();   // the list drawn again: its sign-in under the line comes or goes (atlas-app.html buildList)
+    }
+    function listFailKind() { return listFail ? listFail.kind : ''; }
     function listFailText() {
       var f = listFail;
       if (!f) return '';
-      var kept = f.kept ? ', so the list shows your maps as last kept in this browser' : ', so your maps cannot be listed now';
-      var pen = 'paste a new token in the Edit window (the pencil, Save to GitHub)';
+      var at = 0; try { at = +localStorage.getItem('atlas-gh-read') || 0; } catch (e) { failed("core.js listFailText", e); }
+      var when = at ? ' (read ' + new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ')' : '';
+      var kept = f.kept ? ', so the list shows your maps as last read from GitHub' + when + ', kept in this browser' : ', so your maps cannot be listed now';
+      var pen = 'sign in below with the site\'s new token';
       if (f.kind === 'limit') return 'GitHub\'s hourly allowance for your token is used up' + kept + '. Read again at ' + new Date(f.at || Date.now() + 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.';
       if (f.kind === 'token') return 'GitHub no longer accepts this site\'s token (expired or withdrawn)' + kept + '. To read them again, ' + pen + '.';
-      if (f.kind === 'access') return 'This site\'s token cannot read ' + (repo() || 'the data repository') + kept + '. Give the token access to it, or ' + pen + '.';
+      if (f.kind === 'access') return 'This site\'s token cannot read ' + (repo() || 'the data repository') + kept + '. Sign in below with a token that can read it.';
       return 'GitHub not reached' + kept + '. Tried again in a minute.';
     }
     function listLine() { return waitText() || listFailText(); }   // the list's first line: changes waiting first, else why GitHub's list is missing
@@ -2462,6 +2470,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       return w ? 'GitHub\'s hourly allowance is spent; connect again after ' + new Date(w).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.' : 'The token was not accepted (' + e + ').';
     }
     function connect(v) {
+      var was = token();   // a token pasted that GitHub refuses gives this one back: the kept maps stay listed, never let go for it
       try { localStorage.setItem(TOKEN_KEY, v); } catch (e) { return Promise.reject('keep'); }
       quiet();
       return api('').then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); }).then(function (d) {
@@ -2494,8 +2503,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
             }); });
         } else { buttons(); quiet(); }
       }).catch(function (e) {
-        try { localStorage.removeItem(TOKEN_KEY); } catch (x) { failed("core.js connect", x); }
-        privOff(true);
+        try { if (was && was !== v) localStorage.setItem(TOKEN_KEY, was); else localStorage.removeItem(TOKEN_KEY); } catch (x) { failed("core.js connect", x); }
+        privOff(false);   // out of the list while no token is in; kept in this browser (only Disconnect lets them go)
+        if (was && was !== v) privRead();
         throw e;
       });
     }
@@ -4814,4 +4824,4 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
     function workWaiting() { return workWait; }
-    export { listFailSet, listLine, workWaiting, dirWhole, between, mirrorLines, mirrorPick, mirrorShow, mirrorMarks, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, gridFix, tidyFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, answer, mapKeysAt, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { listFailSet, listFailKind, listLine, workWaiting, dirWhole, between, mirrorLines, mirrorPick, mirrorShow, mirrorMarks, layout, ownGroup, ownClips, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, gridFix, tidyFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, answer, mapKeysAt, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, scaleView, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

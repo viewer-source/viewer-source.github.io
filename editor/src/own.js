@@ -1,5 +1,5 @@
 import { formatOfMap, shared, V, stemOf, keyOf as keyIn, byKey, filePath, recInPlace, RK } from './state.js';
-import { dirWhole, answer, dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, listFailSet, listLine, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapKeysAt, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed, noteSay } from './core.js';
+import { dirWhole, answer, dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, listFailSet, listFailKind, listLine, b64, blobSha, ghTooBig, ghTooLarge, tooLargeErr, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapKeysAt, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed, noteSay } from './core.js';
 import { cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, sbOwnEntry, sbOwnKind, sbUpAuto } from './sbgn.js';
@@ -4972,14 +4972,15 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         if (r.status >= 500) { why = { kind: 'net' }; privLater(null); throw new Error('GitHub ' + r.status); }
         return mapsNone(r).catch(function (e) { if (!why) why = { kind: (e && e.status) >= 500 ? 'net' : 'access' }; throw e; });   // the data repository not found with this token
       }, function (e) { why = { kind: 'net' }; privLater(null); throw e; }).then(function (d) { return dirWhole('maps', d).then(function (y) { return y || d; }); });   // past 1,000 entries the git tree
-      list.then(function () { listFailSet(null); }, function () { kept.then(function () { if (why) listFailSet(Object.assign({ kept: privShown }, why)); }); });
+      list.then(function () { listFailSet(null); try { localStorage.setItem('atlas-gh-read', String(Date.now())); } catch (e) { failed("own.js privRead", e); } }, function () { kept.then(function () { if (why) listFailSet(Object.assign({ kept: privShown }, why)); }); });
       var clicks = api('/contents/atlas-data?ref=click-data').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });   // none before the first build that wrote it
       // the maps kept in this browser shown at once, before GitHub's listing answers (it replaces them if anything changed),
       // so a reload has the owner's list in its place without waiting for GitHub; only drawings checked against their sha
       kept.then(function (k) {
         var ks = k && k.maps, ids = ks ? Object.keys(ks) : [];
-        if (privShown || !ids.length || !privOn() || ids.some(function (id) { return !ks[id].checked; })) return;
-        privShow(ks, false, 0);
+        var ok = {}; ids.forEach(function (id) { if (ks[id].checked) ok[id] = ks[id]; });   // one not yet checked against its sha waits for GitHub; the others are listed at once
+        if (privShown || !Object.keys(ok).length || !privOn()) return;
+        privShow(ok, false, 0);
         if (why) listFailSet(Object.assign({}, why, { kept: true }));   // GitHub answered first: the line says the kept maps are shown
       });
       var p = privRun = Promise.all([list, kept, clicks]).then(function (x) {
@@ -5005,7 +5006,11 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
               news = true; got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), body: privBody(t[1]), checked: true };
               var o = had[f.id]; if (o && o.sha === f.sha && o.click) got[f.path].click = o.click;   // only its page changed: its click data still of this file
             });
-          }).catch(function (e) { failed("own.js one", e); });   // not a map this viewer can draw, or not read: left out, as the build leaves out what it cannot draw
+          }).catch(function (e) {   // not read now (GitHub refused or not reached midway): the copy kept in this browser stays, never dropped for it
+            var o = had[f.id];
+            if (o && o.ext === f.ext && o.text) { got[f.path] = o; st.stale = true; return; }
+            failed("own.js one", e);   // not a map this viewer can draw, and none kept: left out, as the build leaves out what it cannot draw
+          });
         };
         var lane = function () { var f = todo.shift(); return f ? one(f).then(lane) : null; };   // four reads at a time
         var st = { missing: 0, news: false }, click = function (id) { return privClick(now[id], id, cl, st); };
@@ -5290,7 +5295,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       privFirst: function () { return privFirst; },
       here: groupsNow, groups: function () { return groupsHere; }, order: mineGroups, kept: ghKept, placed: placed, placesOn: placesOn, folderId: function (path) { return placesOn() && path ? placesFid(path) : null; }, folderPath: function (id) { if (!placesOn()) return null; var t = Places.tree(plc.rows, 'github'); return t.path[id] != null ? t.path[id] : null; }, webKept: webKept, webOn: webOn, webAt: webAt, webPlaced: webPlaced, webFolderId: function (path) { return webOn() && path ? placesFid(path, 'website') : null; }, webFolderPath: function (id) { if (!webOn()) return null; var t = webTree(); return t.path[id] != null ? t.path[id] : null; },   // kept: the GitHub tab's groups that stay when empty; order: every group the reader made, on the site or not, in their order
       withMine: withMine, addPaint: addPaint, newFolderItem: newFolderItem, ask: ask, isGroup: ownGroup, movable: movable, webOrder: webOrder, webOrderCan: webOrderCan, webGroupOrder: webGroupOrder, webGroupCan: webGroupCan, webMove: webMove, webMoveCan: webMoveCan, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, groupMove: groupMove, groupCan: groupCan, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, webItems: webItems, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
-      rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, named: named, nameIn: nameIn, goLive: goLive, isLive: isLive, tabHeld: tabHeld, tabDrop: tabDrop, tabOffs: tabOffs, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: listLine,
+      rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, named: named, nameIn: nameIn, goLive: goLive, isLive: isLive, tabHeld: tabHeld, tabDrop: tabDrop, tabOffs: tabOffs, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: listLine, listFailKind: listFailKind,
       tool: { kind: function (id) { return fmtOf(V.byId[id] || {}); }, name: function (id) { var m = V.byId[id]; return m ? mapName(m) : ''; }, text: function (id) { var m = V.byId[id]; return m ? textNow(m) : Promise.reject(new Error('the map is no longer in the list')); }, add: fromTool }   // what a tool's run is handed (tools.js)
     };
     mineIn.then(upAll).then(binMigrate);

@@ -6266,6 +6266,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var wl = own && own.waitLine && own.waitLine();   // changes waiting in this browser for GitHub (the editor's outbox)
     if (wl) box.appendChild(el('p', 'm2-set-note m2-wait', wl));
     var q = (filter || '').trim();
+    var lfk = own && own.listFailKind ? own.listFailKind() : '';
+    if (!q && (lfk === 'token' || lfk === 'access') && signInHere()) { var lsi = listSignIn(); lsi.querySelector('p').hidden = true; box.appendChild(lsi); }   // the token refused or unable to read the maps: the sign-in under the line that says so (github/recipes/site-token.md, step 4)
     if (q) loadIndex();
     // a search matches the list name, the full title or the group name
     var two = twoSpaces(), cm = chosen || current;
@@ -6496,7 +6498,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         box.appendChild(b);
       });
     });
-    if (!q && !shown.length && !hitLinks.length && !owner && signInHere()) box.appendChild(listSignIn());   // an empty site with a data repository: the owner's way in
+    if (!q && !shown.length && !hitLinks.length && !owner && signInHere()) { var lsi0 = listSignIn(); lsi0.querySelector('p').hidden = false; box.appendChild(lsi0); }   // an empty site with a data repository: the owner's way in
+    else if (!q && !shown.length && !mols.length && !hitLinks.length && (!two || space === 'site')) box.appendChild(el('div', 'm2-none m2-none-site', 'No maps published on the website yet.' + (two ? ' Your maps are in the GitHub tab.' : '')));   // a site that publishes none: said, never a blank tab
     else if (!shown.length && !mols.length && !hitLinks.length && !(wl && !q)) box.appendChild(el('div', 'm2-none', (index && index.length || !q) && !(q && searchWait) ? 'No match' : 'Searching…'));   // wl: the list's first line says why it is empty (GitHub's list missing, own.js privRead)
     // keep the chosen map visible when the list scrolls, with about one and a half items in sight above and below it,
     // so moving up or down the list shows where it goes next

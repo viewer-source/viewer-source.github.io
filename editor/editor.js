@@ -23278,6 +23278,11 @@
     });
     list3.then(function() {
       listFailSet(null);
+      try {
+        localStorage.setItem("atlas-gh-read", String(Date.now()));
+      } catch (e) {
+        failed10("own.js privRead", e);
+      }
     }, function() {
       kept.then(function() {
         if (why) listFailSet(Object.assign({ kept: privShown }, why));
@@ -23290,10 +23295,12 @@
     });
     kept.then(function(k) {
       var ks = k && k.maps, ids = ks ? Object.keys(ks) : [];
-      if (privShown || !ids.length || !privOn() || ids.some(function(id) {
-        return !ks[id].checked;
-      })) return;
-      privShow(ks, false, 0);
+      var ok = {};
+      ids.forEach(function(id) {
+        if (ks[id].checked) ok[id] = ks[id];
+      });
+      if (privShown || !Object.keys(ok).length || !privOn()) return;
+      privShow(ok, false, 0);
       if (why) listFailSet(Object.assign({}, why, { kept: true }));
     });
     var p = privRun = Promise.all([list3, kept, clicks]).then(function(x) {
@@ -23335,6 +23342,12 @@
             if (o && o.sha === f.sha && o.click) got[f.path].click = o.click;
           });
         }).catch(function(e) {
+          var o = had[f.id];
+          if (o && o.ext === f.ext && o.text) {
+            got[f.path] = o;
+            st.stale = true;
+            return;
+          }
           failed10("own.js one", e);
         });
       };
@@ -23939,6 +23952,7 @@
       isTop,
       cloud: cloudOn,
       waitLine: listLine,
+      listFailKind,
       tool: { kind: function(id) {
         return fmtOf(V.byId[id] || {});
       }, name: function(id) {
@@ -32550,18 +32564,30 @@
   }
   var listFail;
   function listFailSet(f) {
-    var was = JSON.stringify(listFail);
+    var was = JSON.stringify(listFail), k0 = listFail && listFail.kind;
     listFail = f || null;
-    if (JSON.stringify(listFail) !== was) waitShow();
+    if (JSON.stringify(listFail) === was) return;
+    waitShow();
+    if ((listFail && listFail.kind) !== k0 && V.refreshMine) V.refreshMine();
+  }
+  function listFailKind() {
+    return listFail ? listFail.kind : "";
   }
   function listFailText() {
     var f = listFail;
     if (!f) return "";
-    var kept = f.kept ? ", so the list shows your maps as last kept in this browser" : ", so your maps cannot be listed now";
-    var pen = "paste a new token in the Edit window (the pencil, Save to GitHub)";
+    var at2 = 0;
+    try {
+      at2 = +localStorage.getItem("atlas-gh-read") || 0;
+    } catch (e) {
+      failed13("core.js listFailText", e);
+    }
+    var when = at2 ? " (read " + new Date(at2).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + ")" : "";
+    var kept = f.kept ? ", so the list shows your maps as last read from GitHub" + when + ", kept in this browser" : ", so your maps cannot be listed now";
+    var pen = "sign in below with the site's new token";
     if (f.kind === "limit") return "GitHub's hourly allowance for your token is used up" + kept + ". Read again at " + new Date(f.at || Date.now() + 6e4).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".";
     if (f.kind === "token") return "GitHub no longer accepts this site's token (expired or withdrawn)" + kept + ". To read them again, " + pen + ".";
-    if (f.kind === "access") return "This site's token cannot read " + (repo() || "the data repository") + kept + ". Give the token access to it, or " + pen + ".";
+    if (f.kind === "access") return "This site's token cannot read " + (repo() || "the data repository") + kept + ". Sign in below with a token that can read it.";
     return "GitHub not reached" + kept + ". Tried again in a minute.";
   }
   function listLine() {
@@ -35567,6 +35593,7 @@
     return w ? "GitHub's hourly allowance is spent; connect again after " + new Date(w).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "." : "The token was not accepted (" + e + ").";
   }
   function connect(v) {
+    var was = token();
     try {
       localStorage.setItem(TOKEN_KEY, v);
     } catch (e) {
@@ -35636,11 +35663,13 @@
       }
     }).catch(function(e) {
       try {
-        localStorage.removeItem(TOKEN_KEY);
+        if (was && was !== v) localStorage.setItem(TOKEN_KEY, was);
+        else localStorage.removeItem(TOKEN_KEY);
       } catch (x) {
         failed13("core.js connect", x);
       }
-      privOff(true);
+      privOff(false);
+      if (was && was !== v) privRead();
       throw e;
     });
   }
