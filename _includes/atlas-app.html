@@ -3762,7 +3762,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   split.id = 'm2-split';
   split.title = 'Drag to change the width of the list; double-click for the usual width';
   document.querySelector('.m2-main').insertBefore(split, document.querySelector('.m2-main').firstChild);
-  var widthKey = 'atlas-list-width:' + location.pathname, LIST_W = 260, listW = LIST_W, lastW = LIST_W;
+  var widthKey = 'atlas-list-width:' + location.pathname, LIST_W = 260, LIST_MIN = 200, LIST_SHUT = 60, listW = LIST_W, lastW = LIST_W;
   try { var savedW = parseFloat(localStorage.getItem(widthKey)); if (savedW >= 0) listW = savedW; } catch (e) { failed("atlas-app.html top", e); }
   // with the icon column: the column itself out of sight too, by the separator alone (the icons and the cross keep it)
   var railKey = 'atlas-rail-shut:' + location.pathname, railShut = false;
@@ -3784,12 +3784,11 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   }
   function setListWidth(w, save) {
     w = Math.max(0, Math.min(600, Math.round(w)));
-    // with the icon column the list is never a narrow strip: under 160 px it closes (two narrow
-    // strips look poor), as the panel's 160 px
-    // With the icon row the panel narrows on down to one tab, the tabs wrapping onto more rows, and closes under 90 px, where the first tab would be cut
-    var minW = setting('icons') ? (rowOn() ? 90 : 160) : 60;
-    if (w >= minW && railShut) setRailShut(false);
-    var shut = w < minW;
+    // as the panel on the right: dragged narrower the column stays at LIST_MIN, under LIST_SHUT it closes; with the
+    // icons on top, in the column on the left or with none
+    var shut = w < LIST_SHUT;
+    if (!shut) w = Math.max(LIST_MIN, w);
+    if (!shut && railShut) setRailShut(false);
     listW = shut ? 0 : w; if (!shut) lastW = w;
     grid.classList.toggle('m2-below', setting('separator-below'));
     grid.classList.toggle('m2-list-shut', shut);
