@@ -2201,8 +2201,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // kept in the browser (atlas-theme, none for Default) and set in the page's head before it is painted
   var THEMES = window.m2Themes;   // set in the page's head, with the themes not offered to visitors marked 'off'
   // Light (key white) is the default: the page with no theme attribute, no key kept; an old key 'white' is dropped.
-  // The theme chosen and the theme drawn differ in one case: Automatic, offered last in Settings and in the phone's menu
-  // alike (themeChoices), draws Dark while the device is set to dark, else Light; both show Automatic as the one chosen
+  // The theme chosen and the theme drawn differ in one case: Automatic, offered last in Settings (themeChoices) and in
+  // the phone's menu, draws Dark while the device is set to dark, else Light; both show Automatic as the one chosen
   // one column (the phone layout: the list under the map, the ⋮ menu, no icon row) on a touch screen of 940 px and under
   // and in any window of 720 px and under; a window with a mouse keeps the two columns and the editor down to 721 px (a
   // laptop zoomed to read, a window at half a screen). The style's @media rules say the same, written out. A function,
@@ -2250,7 +2250,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey && e.code === 'KeyD') { e.preventDefault(); e.stopPropagation(); devLoad(function (d) { d.toggle(); }); }
     }, true);
   })();
-  function themeChoices() {   // the themes a person can choose, one list at every width: those offered, in their order, the one drawn if it was shown from the developer window, then Automatic
+  function themeChoices() {   // Settings' themes: those offered, in their order, the one drawn if it was shown from the developer window, then Automatic
     var now = themeDrawn(themeNow());
     return window.m2ThemeList().filter(function (x) { return window.m2ThemeOffered(x[0]) || x[0] === now; }).map(function (x) { return [x[0], x[1]]; }).concat([['auto', 'Automatic']]);
   }
@@ -2277,7 +2277,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     }
     s.addEventListener('change', function () { if (pressedOn === s) s.blur(); setTheme(s.value); });   // chosen by the pointer: the keys go back to the map (chosen by the keys, they stay to choose on)
   })();
-  // The phone's menu (narrow windows): a ⋮ at the top bar's right opens Theme (Settings' list, themeChoices), Map size and
+  // The phone's menu (narrow windows): a ⋮ at the top bar's right opens Theme (Light, Dark, Automatic), Map size and
   // Gestures, the same settings as Settings; a choice applies at once and the menu stays open, a tap outside it, the ⋮
   // again or Esc closes it
   (function () {
@@ -2290,7 +2290,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var pm = document.createElement('div');
     pm.id = 'm2-pm'; pm.setAttribute('role', 'menu'); pm.hidden = true;
     var pick = function (c) { return '<button type="button" role="menuitemradio" data-theme-pick="' + c[0] + '"><span class="m2-pm-r"></span>' + c[1] + '</button>'; };
-    pm.innerHTML = '<div class="m2-pm-h">THEME</div><div class="m2-pm-themes">' + themeChoices().map(pick).join('') + '</div>' +
+    var CH = [['white', 'Light'], ['dark-flat', 'Dark'], ['auto', 'Automatic']];
+    pm.innerHTML = '<div class="m2-pm-h">THEME</div><div class="m2-pm-themes">' + CH.map(pick).join('') + '</div>' +
       '<div class="m2-pm-sep"></div><div class="m2-pm-h">MAP SIZE</div><div class="m2-pm-size"><input type="range" id="m2-pm-size" aria-label="Map size"><span></span></div>' +
       '<div class="m2-pm-sep"></div><button type="button" class="m2-pm-tips">Gestures</button>';
     document.body.appendChild(pm);
@@ -2299,8 +2300,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var themes = pm.querySelector('.m2-pm-themes');
     themes.addEventListener('click', function (e) { var b = e.target.closest('[data-theme-pick]'); if (b) { setTheme(b.dataset.themePick); mark(); } });
     function mark() {
-      var t = themeNow(), C = themeChoices(), K = C.map(function (c) { return c[0]; }).join();
-      if (themes.dataset.keys !== K) { themes.innerHTML = C.map(pick).join(''); themes.dataset.keys = K; }   // the list as Settings has it now (a theme tried from the developer window)
+      var t = themeNow();
       pm.querySelectorAll('[data-theme-pick]').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.themePick === t)); });
       mine.value = sz.value; sizeFill(mine); mine.nextElementSibling.textContent = document.getElementById('m2-set-size-v').textContent;
     }
