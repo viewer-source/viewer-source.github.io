@@ -2,7 +2,7 @@
 // of what the page fetches from this site, so the same address opens the page, its code and the maps already seen
 // when there is no connection. Changes a reader makes wait in the page's own outbox; nothing here sends anything.
 //   The page itself (a navigation to this worker's scope): the network first, the copy kept when there is no answer in
-//   WAIT ms or no connection. So a new release is taken at the next load with a connection, never under an open page.
+//   WAIT ms or no connection (FIRST 'network'; 'kept', on trial: the copy at once, the newer page staged behind it). So a new release is taken at the next load with a connection, never under an open page.
 //   A versioned address (a query, the browser's usual cache mode): the copy kept when it is that same address, else the
 //   network (and kept), else the copy of any version. An address without a version, or asked with no-cache: the
 //   network first, the copy when it fails. Other sites (GitHub's API) are never touched.
@@ -17,6 +17,11 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
 var LAYOUT = 1;   // the kept copies' layout: a new number drops the copies of the earlier one
 var KILL = false;
 var WAIT = 4000;
+// FIRST: 'network' (the default), the page as above; 'kept' (on trial, a browser's switch: the page registers sw.js?first=kept),
+// the page kept answers at once and a newer one is fetched behind it, kept only once the code it names is kept at the
+// versions it names (staged: under their full address, so the page served now keeps its own code), so the next load
+// shows the new release whole, offline too. A page kept with none: the network's, as above.
+var FIRST = new URL(self.location.href).searchParams.get('first') === 'kept' ? 'kept' : 'network';
 var SCOPE = new URL(self.registration.scope).pathname;
 var NAME = 'offline-' + LAYOUT + ':' + SCOPE;
 var FROM = 'x-kept-from';
@@ -78,6 +83,14 @@ self.addEventListener('fetch', function (e) {
   if (KILL || req.method !== 'GET' || u.origin !== location.origin || req.headers.has('range')) return;
   if (req.mode === 'navigate') {
     if (u.pathname !== SCOPE && u.pathname !== SCOPE + 'index.html') return;   // another page of the site: as without the worker
+    if (FIRST === 'kept') {
+      e.respondWith(kept(req.url).then(function (k) {
+        if (!k) return network(req, e).then(function (g) { return g || Response.error(); });   // nothing kept yet: the network's, kept
+        e.waitUntil(stage(req.url, k.clone()));
+        return k;
+      }));
+      return;
+    }
     var served, said = new Promise(function (res) { served = res; });
     var got = network(req, e, said);
     var answer = late(got, WAIT).then(function (r) {
@@ -89,7 +102,7 @@ self.addEventListener('fetch', function (e) {
     return;
   }
   if (u.search && (req.cache === 'default' || req.cache === 'force-cache')) {
-    e.respondWith(kept(req.url).then(function (k) {
+    e.respondWith((FIRST === 'kept' ? fromStage(req.url, e) : Promise.resolve(null)).then(function (s) { return s || kept(req.url); }).then(function (k) {
       if (k && k.headers.get(FROM) === req.url) return k;
       return fallback(network(req, e), req.url);
     }));
@@ -97,6 +110,50 @@ self.addEventListener('fetch', function (e) {
   }
   e.respondWith(fallback(network(req, e), req.url));
 });
+
+// The newer page, behind the kept one (FIRST 'kept'): fetched past the browser's own copy; when it differs, the code files
+// it names (CODE_V, its versioned src and href) that this scope kept at another version are fetched at the new one and
+// put under their full address (the staged copies; a path's copy stays the page's served now), then the page is kept.
+// One failed: the page is not kept, so the next load stays on the release it has, whole. A staged copy goes to its path's
+// place when the page asks for it (fromStage); a new staging drops the staged copies of an earlier one.
+function stage(url, k) {
+  return fetch(url, { cache: 'no-cache', credentials: 'same-origin' }).then(function (r) {
+    net(false);
+    if (!r || r.status !== 200 || r.type !== 'basic') return;
+    return Promise.all([r.clone().text(), k.text()]).then(function (t) {
+      if (t[0] === t[1]) return;
+      return caches.open(NAME).then(function (c) {
+        return c.keys().then(function (ks) { return Promise.all(ks.filter(function (q) { return !!new URL(q.url).search; }).map(function (q) { return c.delete(q); })); })
+          .then(function () { return code(c, t[0]); })
+          .then(function (ok) { if (ok) return keep(new Request(url), r); });
+      });
+    });
+  }, function (x) { if (!x || x.name !== 'AbortError') net(true); }).catch(function (e) { failed("sw.js stage", e); });
+}
+function code(c, t) {   // true once every code file the page names, kept here at another version, is staged at its own
+  var m = /var CODE_V = (\{[^\n]*?\});/.exec(t), cv = null, urls = {};
+  try { cv = m ? JSON.parse(m[1]) : null; } catch (x) { cv = null; }
+  if (cv) Object.keys(cv).forEach(function (f) { urls[new URL(SCOPE + f + '?v=' + cv[f], self.location.origin).href] = 1; });
+  (t.match(/(?:src|href)="\/[^"?]+\?v=[^"]+"/g) || []).forEach(function (a) { urls[new URL(a.replace(/^(?:src|href)="|"$/g, ''), self.location.origin).href] = 1; });
+  return Promise.all(Object.keys(urls).map(function (full) {
+    return c.match(keyOf(full)).then(function (h) {
+      if (!h || h.headers.get(FROM) === full) return true;   // never used here (the page fetches it when it needs it), or kept at this version
+      return fetch(full).then(function (r) {
+        if (!r || r.status !== 200 || r.type !== 'basic') return false;
+        return r.blob().then(function (b) { var hd = new Headers(r.headers); hd.set(FROM, full); return c.put(full, new Response(b, { status: 200, headers: hd })); }).then(function () { return true; });
+      }, function () { return false; });
+    });
+  })).then(function (a) { return a.every(Boolean); });
+}
+function fromStage(url, e) {   // a staged copy of this very address: answered, and put in its path's place
+  return caches.open(NAME).then(function (c) {
+    return c.match(url).then(function (s) {
+      if (!s || !new URL(url).search) return null;
+      e.waitUntil(c.put(keyOf(url), s.clone()).then(function () { return c.delete(url); }).catch(function (x) { failed("sw.js fromStage", x); }));
+      return s;
+    });
+  });
+}
 
 // index.json kept: the files of maps it no longer lists are let go (at most once an hour)
 function prune(r) {   // r: the index's answer (its own body, not read elsewhere)
