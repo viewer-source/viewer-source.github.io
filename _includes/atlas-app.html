@@ -7169,7 +7169,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var scope0 = new URL(EDITOR.replace(/editor\/$/, ''), location.href).href;
     if (at === 'off') return void w.getRegistration(scope0).then(function (g) { if (g && g.scope === scope0) g.unregister(); }, function (e) { failed("atlas-app.html offStart", e); });   // a copy that keeps nothing for offline (sw="off" on the include): its own worker let go, never an enclosing one
     try { if (navigator.webdriver && !localStorage.getItem('atlas-sw-test')) return; } catch (e) { return; }   // a browser driven by a test: none, so its routes see every request (tests/offline-page.js asks for it)
-    try { if (localStorage.getItem('atlas-sw-first') === 'kept') at += (at.indexOf('?') < 0 ? '?' : '&') + 'first=kept'; } catch (e) { failed("atlas-app.html offStart", e); }   // the page from the kept copy at once, this browser's switch while on trial (sw.js FIRST)
+    try { if (localStorage.getItem('atlas-sw-first') === 'network') at += (at.indexOf('?') < 0 ? '?' : '&') + 'first=network'; } catch (e) { failed("atlas-app.html offStart", e); }   // the network first, this browser's way back from the page kept first (sw.js FIRST)
     w.addEventListener('message', function (e) {
       if (e.data && e.data.net && (e.data.net === 'down') !== offDown) {   // the connection as the worker meets it
         offDown = e.data.net === 'down'; offCheck(); if (!offDown) offSoon(); else offProbe();

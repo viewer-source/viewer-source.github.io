@@ -1,4 +1,4 @@
-// The page kept first (sw.js FIRST 'kept', this browser's switch atlas-sw-first while on trial): a reload is answered by
+// The page kept first (sw.js FIRST 'kept', the default since 2 January 2027; atlas-sw-first 'network' the way back): a reload is answered by
 // the page the worker kept, never waiting on the network; a release found behind it is kept only with its code, so the
 // next reload shows it whole; the page served keeps its own code meanwhile; KILL still drops every copy and the worker.
 // The browser fetches a worker's script past the routes, so the site is served here from localhost: every address
@@ -56,7 +56,7 @@ function live(u) { if (!seen[u]) seen[u] = fetch(LIVE + u, { redirect: 'manual',
   await new Promise(function (r) { server.listen(0, '127.0.0.1', r); });
   var base = 'http://localhost:' + server.address().port + '/', prof = fs.mkdtempSync(path.join(os.tmpdir(), 'page-kept-'));
   var ctx = await chromium.launchPersistentContext(prof, { headless: true, serviceWorkers: 'allow', viewport: { width: 1300, height: 800 } });
-  await ctx.addInitScript(function () { try { localStorage.setItem('atlas-sw-test', '1'); localStorage.setItem('atlas-sw-first', 'kept'); localStorage.setItem('atlas-remind-off', '{"site":1}'); } catch (e) {} });
+  await ctx.addInitScript(function () { try { localStorage.setItem('atlas-sw-test', '1'); localStorage.removeItem('atlas-sw-first'); localStorage.setItem('atlas-remind-off', '{"site":1}'); } catch (e) {} });
   var page = ctx.pages()[0] || await ctx.newPage(), errs = [];
   page.on('pageerror', function (e) { errs.push(e.message); });
   var state = function () { return page.evaluate(function () { var c = navigator.serviceWorker.controller; var t = document.querySelector('meta[name="m2-release-test"]'); return { ctl: c ? c.scriptURL : '', mark: t ? +t.content : 0 }; }); };
@@ -64,7 +64,7 @@ function live(u) { if (!seen[u]) seen[u] = fetch(LIVE + u, { redirect: 'manual',
   await page.reload({ waitUntil: 'load' }); await wait(6000);
   await page.reload({ waitUntil: 'load' }); await wait(4000);
   var s = await state();
-  ok('the worker with the switch in control', /sw\.js\?first=kept$/.test(s.ctl), s.ctl);
+  ok('the worker in control, the page kept first by default', /sw\.js$/.test(s.ctl), s.ctl);
   S.hold = 20000; var t0 = Date.now();
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }); var tp = Date.now() - t0;
   ok('a reload answered by the kept page, the network held 20 s', tp < 5000, tp + ' ms');
@@ -114,7 +114,7 @@ function live(u) { if (!seen[u]) seen[u] = fetch(LIVE + u, { redirect: 'manual',
   S.kill = true; await page.close(); page = await ctx.newPage(); await page.goto(base, { waitUntil: 'load' }); await wait(5000); await page.close(); await wait(3000);
   page = await ctx.newPage(); await page.goto(base, { waitUntil: 'load' }); await wait(4000);
   var k = await page.evaluate(function () { return Promise.all([navigator.serviceWorker.getRegistrations(), caches.keys()]).then(function (x) { return { regs: x[0].length, caches: x[1].filter(function (n) { return n.indexOf('offline-') === 0; }).length }; }); });
-  ok('KILL drops the worker and every copy, the switch on', k.regs === 0 && k.caches === 0, JSON.stringify(k));
+  ok('KILL drops the worker and every copy', k.regs === 0 && k.caches === 0, JSON.stringify(k));
   ok('no page errors', !errs.length, errs.slice(0, 3).join(' | '));
   await ctx.close(); server.close(); fs.rmSync(prof, { recursive: true, force: true });
   console.log(bad ? bad + ' wrong' : 'all ok'); process.exit(bad ? 1 : 0);

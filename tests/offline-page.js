@@ -1,7 +1,7 @@
 // The page opening offline (sw.js, the site's service worker; atlas-app.html, kept for offline): the first visit keeps
 // the page, its code and the maps seen; offline the same address opens with the list and the map; a map whose picture
 // is not kept is grey and says so; the editor opens offline on a kept map; a new page is taken at the next load with a
-// connection. The kill switch is tried by a release (part G's note).
+// connection (the kept page first, the new one taken at a quiet moment). The kill switch is tried by a release (part G's note).
 //   node tests/offline-page.js [base address]
 // Parts: A first visit kept; B a reload offline; C a map not kept; D the editor offline; E online again; F a new page
 // taken at the next load.
@@ -113,13 +113,17 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   var greyE = (await rows()).filter(function (x) { return x.off; });
   ok('E online, nothing grey', !greyE.length, JSON.stringify(greyE).slice(0, 300));
 
-  // F: a new page taken at the next load with a connection (the page marked by this script), kept for offline
+  // F: a new page (marked by this script, a newer release: its BUILD one higher) taken with a connection, kept for
+  // offline: the kept page answers the reload and the new one is staged behind it, then taken by the page itself at a
+  // quiet moment (sw.js FIRST 'kept', the default), or at the next reload
   var mark = 'm2-test-' + Date.now();
   await ctx.route(function (u) { return u.pathname === scope; }, async function (route) {
     var res = await route.fetch(); var t = await res.text();
+    t = t.replace(/var BUILD = '\?v=(\d+)'/, function (m, n) { return "var BUILD = '?v=" + (+n + 1) + "'"; });
     route.fulfill({ response: res, body: t.replace('</body>', '<i id="' + mark + '"></i></body>') });
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(function (m) { return !!document.getElementById(m); }, mark, { timeout: 30000, polling: 250 }).catch(function () {});
   ok('F the new page taken online', !!(await page.$('#' + mark)));
   await ctx.unroute(function (u) { return u.pathname === scope; });
   await ctx.setOffline(true);

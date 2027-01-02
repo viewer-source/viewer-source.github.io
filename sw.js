@@ -2,7 +2,7 @@
 // of what the page fetches from this site, so the same address opens the page, its code and the maps already seen
 // when there is no connection. Changes a reader makes wait in the page's own outbox; nothing here sends anything.
 //   The page itself (a navigation to this worker's scope): the network first, the copy kept when there is no answer in
-//   WAIT ms or no connection (FIRST 'network'; 'kept', on trial: the copy at once, the newer page staged behind it). So a new release is taken at the next load with a connection, never under an open page.
+//   WAIT ms or no connection (FIRST 'network'); with FIRST 'kept' (the default) the copy at once, the newer page staged behind it and taken at a quiet moment or the next load. Never under an edit or a question.
 //   A versioned address (a query, the browser's usual cache mode): the copy kept when it is that same address, else the
 //   network (and kept), else the copy of any version. An address without a version, or asked with no-cache: the
 //   network first, the copy when it fails. Other sites (GitHub's API) are never touched.
@@ -17,11 +17,11 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
 var LAYOUT = 1;   // the kept copies' layout: a new number drops the copies of the earlier one
 var KILL = false;
 var WAIT = 4000;
-// FIRST: 'network' (the default), the page as above; 'kept' (on trial, a browser's switch: the page registers sw.js?first=kept),
-// the page kept answers at once and a newer one is fetched behind it, kept only once the code it names is kept at the
-// versions it names (staged: under their full address, so the page served now keeps its own code), so the next load
-// shows the new release whole, offline too. A page kept with none: the network's, as above.
-var FIRST = new URL(self.location.href).searchParams.get('first') === 'kept' ? 'kept' : 'network';
+// FIRST: 'kept' (the default): the page kept answers at once and a newer one is fetched behind it, kept only once the
+// code it names is kept at the versions it names (staged: under their full address, so the page served now keeps its
+// own code), so the next load shows the new release whole, offline too. A page kept with none: the network's.
+// 'network' (the way back, a browser's switch: the page registers sw.js?first=network): the network first, as above.
+var FIRST = new URL(self.location.href).searchParams.get('first') === 'network' ? 'network' : 'kept';
 var SCOPE = new URL(self.registration.scope).pathname;
 var NAME = 'offline-' + LAYOUT + ':' + SCOPE;
 var FROM = 'x-kept-from';
