@@ -29,6 +29,7 @@ function textSeen() {   // in the page: [ratio, what, colour, background] of eac
     if (!own && !e.matches('.m2-ri')) return;
     var r = e.getBoundingClientRect(), c = getComputedStyle(e); if (r.width < 1 || r.height < 1 || c.visibility !== 'visible' || !(e.offsetParent || c.position === 'fixed')) return;
     var o = 1; for (var x = e; x; x = x.parentElement) o *= +getComputedStyle(x).opacity;
+    if (o === 0) return;   // not seen at rest (a note faded in only when it is needed, as the two-finger note over the map)
     var k = bgOf(e), f = rgba(c.color); f = over([f[0], f[1], f[2], f[3] * o], k);
     var a = lum(f), b = lum(k);
     out.push([(Math.max(a, b) + .05) / (Math.min(a, b) + .05), (e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : '')) + ' "' + (e.textContent.trim() || e.title || '').slice(0, 30) + '"', c.color, 'rgb(' + k.slice(0, 3).map(Math.round).join(', ') + ')']);

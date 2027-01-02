@@ -5227,12 +5227,14 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         if (!privPollT && Date.now() - privSince < 900000) privClicks();
       });
     }
-    function privClicks() {   // the click data alone read again: the branch's listing, then only the files come since
+    // the branch's tree, the same read as privRead's, so the ETag of the load's answer asks "changed since?" and an unchanged
+    // branch answers 304, not counted against the allowance
+    function privClicks() {   // the click data alone read again: the branch's tree, then only the files come since
       if (!privOn()) return privOff(false);
       if (privRun || !privNow) return privRead();
       var now = privNow, st = { missing: 0, news: false };
-      return api('/contents/atlas-data?ref=click-data').then(function (r) { return r.ok ? r.json() : []; }).then(function (fs) {
-        var cl = {}; (Array.isArray(fs) ? fs : []).forEach(function (f) { if (f.type === 'file') cl[f.name] = f.sha; });
+      return api('/git/trees/click-data?recursive=1').then(function (r) { return r.ok ? r.json() : {}; }).then(function (d) {
+        var cl = {}; ((d && d.tree) || []).forEach(function (f) { var m = /^atlas-data\/([^/]+)$/.exec(f.path); if (m && f.type === 'blob') cl[m[1]] = f.sha; });
         return Promise.all(Object.keys(now).map(function (id) { return privClick(now[id], id, cl, st); }));
       }).then(function () { if (privNow === now && privOn()) privShow(now, st.news, st.missing); }, function () {
         if (privNow === now && Date.now() - privSince < 900000) privPollT = setTimeout(privPoll, 30000);   // not reached: tried again

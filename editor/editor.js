@@ -23822,12 +23822,13 @@
     if (!privOn()) return privOff(false);
     if (privRun || !privNow) return privRead();
     var now = privNow, st = { missing: 0, news: false };
-    return api("/contents/atlas-data?ref=click-data").then(function(r) {
-      return r.ok ? r.json() : [];
-    }).then(function(fs) {
+    return api("/git/trees/click-data?recursive=1").then(function(r) {
+      return r.ok ? r.json() : {};
+    }).then(function(d) {
       var cl = {};
-      (Array.isArray(fs) ? fs : []).forEach(function(f) {
-        if (f.type === "file") cl[f.name] = f.sha;
+      (d && d.tree || []).forEach(function(f) {
+        var m = /^atlas-data\/([^/]+)$/.exec(f.path);
+        if (m && f.type === "blob") cl[m[1]] = f.sha;
       });
       return Promise.all(Object.keys(now).map(function(id) {
         return privClick(now[id], id, cl, st);
@@ -32431,12 +32432,12 @@
     opt.headers = Object.assign({ Authorization: "Bearer " + token(), Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }, opt.headers || {});
     opt.cache = "no-store";
     var w = ghWait(), read2 = !opt.method || opt.method === "GET", kd = ghKind(full2, opt);
-    ghAsk();
     if (w) {
       ghCount(kd, "held");
       if (read2) ghLimitSay(w);
       return Promise.resolve(ghLimited(w));
     }
+    ghAsk();
     var tags = gh.tags || (gh.tags = {}), key = !opt.method || opt.method === "GET" ? full2 + " " + opt.headers.Accept : null, had = key && !/\/git\/blobs\//.test(full2) ? tags[key] : null;
     if (had) opt.headers = Object.assign({}, opt.headers, { "If-None-Match": had.etag });
     return fetch("https://api.github.com/repos/" + full2, opt).then(function(r) {

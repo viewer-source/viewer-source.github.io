@@ -248,8 +248,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       opt.headers = Object.assign({ Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, opt.headers || {});
       opt.cache = 'no-store';
       var w = ghWait(), read = !opt.method || opt.method === 'GET', kd = ghKind(full, opt);
-      ghAsk();
       if (w) { ghCount(kd, 'held'); if (read) ghLimitSay(w); return Promise.resolve(ghLimited(w)); }
+      ghAsk();   // after the wait: while the allowance is spent nothing at all is sent, /rate_limit included
       // a read asked again (a listing, a file by its path) asks "changed since?" with the ETag of its last answer: a 304
       // is not counted against the allowance and is answered here with the text kept from that answer (this page only;
       // a blob by its sha never changes, so it is not kept)

@@ -12,7 +12,8 @@
 //      the save itself (own.js privSaved): the maps/ listing not read again, the drawing kept the editor's of the saved text.
 //   6. Move to website: public: and published: in the map's own page, nothing in the site repository, one row (tests/publish.js in full).
 //   7. Reload: the drawings kept in this browser, no file read again; a page changed on GitHub read again (new name).
-//   8. Disconnect: the private maps out of the list, their drawings out of this browser.
+//   8. Disconnect: the private maps out of the list, their drawings out of this browser. A token refused at load lets
+//      nothing go: the maps stay kept and listed.
 //   9. A site with publish: all (the page as it is): the data repository's maps not added by the page.
 //  10. Click data (piece 4, the build's branch click-data, atlas-data/<id>.<sha>.json): none before the branch has it
 //      (a click on a molecule opens nothing); the branch written while the page is open, taken within the next read
@@ -56,6 +57,10 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       if (refuse && key === 'site') return json(403, { message: 'Resource not accessible by personal access token' });
       if (/dispatches$/.test(rest)) { if (key === 'site') dispatched++; return route.fulfill({ status: 204, body: '' }); }
       if (key === 'site' && /^\/actions\/workflows\/build\.yml\/runs$/.test(rest)) return json(200, { workflow_runs: [{ status: running ? 'in_progress' : 'completed' }] });
+      if (rest === '/git/trees/click-data') {   // the build's branch in one read, its tree (own.js privRead; ?recursive=1)
+        if (!G.click) return json(404, { message: 'Not Found' });
+        return json(200, { tree: Object.keys(G.click).map(function (n) { return { path: 'atlas-data/' + n, type: 'blob', sha: gitSha(G.click[n]) }; }), truncated: false });
+      }
       if (u.searchParams.get('ref') === 'click-data') {   // the build's branch of the data repository
         var C = G.click || {}, cn = rest.match(/^\/contents\/atlas-data(?:\/(.+))?$/);
         if (!G.click || !cn) return json(404, { message: 'No commit found for the ref click-data' });
@@ -185,7 +190,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   };
   var c0 = await clickNode(page, 'priv-one');
   ok('10. no click data before the build wrote it: the panel shows nothing', c0.text.indexOf(c0.label) < 0, c0.label + ' | ' + c0.text.slice(0, 120));
-  ok('10. the branch asked for', gets.some(function (g) { return g === 'data:/contents/atlas-data'; }), gets.filter(function (g) { return /atlas/.test(g); }).join());
+  ok('10. the branch asked for', gets.some(function (g) { return g === 'data:/git/trees/click-data'; }), gets.filter(function (g) { return /atlas/.test(g); }).join());
   R('data').click = {};
   ids.forEach(function (id) { var ext = id === 'priv-one' ? '.graphml' : id === 'priv-two' ? '.xml' : '.sbgn'; R('data').click[id + '.' + gitSha(D()['maps/' + id + ext]) + '.json'] = clickOf[id]; });
   R('data').click['priv-gone.0000000000000000000000000000000000000000.json'] = '{"nodes":[],"lines":[]}';   // a map no longer there: taken by none
@@ -274,8 +279,10 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('8. connected again: the drawings kept', JSON.stringify(await stored(page2)) === JSON.stringify(ids.slice().sort()));
   refuseData = true;
   await page2.reload({ waitUntil: 'load' }); await settle(page2, 6000);
-  ok('8. a token refused at load: the private maps out of this browser', (await stored(page2)) === null, JSON.stringify(await stored(page2)));
-  ok('8. and out of the list', !(await rows(page2)).some(function (x) { return /^priv-/.test(x.id) && x.tag !== 'public'; }), JSON.stringify((await rows(page2)).filter(function (x) { return /^priv-/.test(x.id); })));
+  // a refused token lets nothing go: the kept maps stay in this browser and in the list, the list's first line says why
+  // (own.js privRead, core.js listFailSet); Disconnect alone lets them go (above)
+  ok('8. a token refused at load: the private maps still kept in this browser', JSON.stringify(await stored(page2)) === JSON.stringify(ids.slice().sort()), JSON.stringify(await stored(page2)));
+  ok('8. and still in the list', (await rows(page2)).some(function (x) { return /^priv-/.test(x.id) && x.tag !== 'public'; }), JSON.stringify((await rows(page2)).filter(function (x) { return /^priv-/.test(x.id); })));
   refuseData = false;
   await page2.context().close();
   await page.context().close();

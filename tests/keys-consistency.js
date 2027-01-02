@@ -5,8 +5,8 @@
 //    key wrongly took is copied again, so the checks after it read what they name.
 // 3. Edit mode: an area over the whole map (nodes and bend points), then the Delete key: the glyphs go, as by the menu.
 // 4. Edit mode: the right-click menu's Delete shows its key; the status line says nothing after a move.
-// 5. Gestures and keys: + and - zoom in and out; S, Esc and Delete listed (Delete as in Finder on a Mac, as in File
-//    Explorer elsewhere).
+// 5. Gestures and keys: + and - zoom in and out; Esc and Delete listed (Delete as in Finder on a Mac, as in File
+//    Explorer elsewhere); no S row, as Settings has no Source switch.
 //   node tests/keys-consistency.js [base address] --data=<clone of the data repository>
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), OM = require('./lib/open-map.js');
@@ -102,7 +102,7 @@ var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== 
   var tips = await page.$eval('#m2-tips', function (t) { return t.hidden ? '' : t.textContent; }).catch(function () { return ''; });
   ok('5. Gestures and keys: + and - zoom in and out', /zoom in and out/.test(tips) && !/zoom out and in/.test(tips));
   var del = process.platform === 'darwin' ? /Delete alone does not, as in Finder/ : /as in File Explorer; on a map in Deleted, Ctrl \+ Delete deletes it forever/;   // off a Mac Delete alone works after a click in the list
-  ok('5. Gestures and keys: S, Esc, Delete as this system has it; no editing rows (select all, save: the editor\'s help)', /the map’s own file or its SBGN-ML/.test(tips) && /clears the selection/.test(tips) && del.test(tips) && !/While editing/.test(tips) && !/save at once/.test(tips));
+  ok('5. Gestures and keys: Esc, Delete as this system has it; no S row, no editing rows (select all, save: the editor\'s help)', !/the map’s own file or its SBGN-ML/.test(tips) && /clears the selection/.test(tips) && del.test(tips) && !/While editing/.test(tips) && !/save at once/.test(tips));
   await page.keyboard.press('Escape');
 
   ok('no script error', !errs.length, errs.join(' | '));

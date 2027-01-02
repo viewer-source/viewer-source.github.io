@@ -37,6 +37,7 @@ var OPENED = ['text', 'F', 'cd', 'sb', 'sbLast', 'procs', 'cdBase'];   // F: the
       out.fmtName = s.map.F && s.map.F.name;   // the format object the opening chose
       out.strictFresh = s.cache.cdStrictMemo[0] !== '__planted';   // the tick box's memo, read again for this map or empty
       out.hpOwn = !s.cache.hpMemo || s.cache.hpMemo[0] === s.map.text;   // the ports cache, when filled, of this map's own text (its drawing fills it)
+      out.bdOwn = !s.cache.bdMemo || s.cache.bdMemo[0] === s.map.text;   // the processes-on-their-line memo, likewise filled by this map's own drawing
       return out;
     });
   };
@@ -81,7 +82,7 @@ var OPENED = ['text', 'F', 'cd', 'sb', 'sbLast', 'procs', 'cdBase'];   // F: the
     var left = [];
     ['map', 'gesture', 'drawing', 'cache'].forEach(function (kind) {
       Object.keys(s[kind]).forEach(function (k) {
-        if (OPENED.indexOf(k) >= 0 || (k === 'hpMemo' && s.hpOwn)) return;
+        if (OPENED.indexOf(k) >= 0 || (k === 'hpMemo' && s.hpOwn) || (k === 'bdMemo' && s.bdOwn)) return;
         var v = s[kind][k], start = v === null || v === false || (v && v.list === 0) || (k === 'cdStrictMemo' && s.strictFresh);
         if (!start) left.push(kind + '.' + k + '=' + JSON.stringify(v));
       });

@@ -23,8 +23,8 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   await page.route('https://api.github.com/**', function (route) {   // after gh-mock's, so asked first
     asked++;
     var rq = route.request(), u = new URL(rq.url());
-    if (!limited && tags && /\/contents\/atlas-data$/.test(u.pathname) && rq.method() === 'GET') {   // the click data's listing, empty (no build yet), with an ETag: 304 when asked with it
-      var body = '[]', etag = '"empty-click-data"';
+    if (!limited && tags && /\/git\/trees\/click-data$/.test(u.pathname) && rq.method() === 'GET') {   // the click data's branch, its tree empty (no build yet), with an ETag: 304 when asked with it
+      var body = '{"tree":[]}', etag = '"empty-click-data"';
       var H = { etag: etag, 'access-control-expose-headers': 'etag' };
       if (rq.headers()['if-none-match'] === etag) { n304++; return route.fulfill({ status: 304, headers: H }); }
       return route.fulfill({ status: 200, contentType: 'application/json', headers: H, body: body });

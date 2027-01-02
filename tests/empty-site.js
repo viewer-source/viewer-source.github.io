@@ -71,7 +71,8 @@ function pageHunks(dir) {   // the page's lines changed in the working tree (tes
     if (/\/runs(\?|$)/.test(u)) return r.fulfill({ status: 200, contentType: 'application/json', body: '{"workflow_runs":[]}' });
     r.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"Not Found"}' });
   });
-  await si.fill('#m2-lsi-token', 'read-only-token'); await si.click('.m2-list-signin button[type=submit]'); await si.waitForTimeout(800);
+  await si.fill('#m2-lsi-token', 'read-only-token'); await si.click('.m2-list-signin button[type=submit]');
+  await si.waitForFunction(function () { var m = document.getElementById('m2-lsi-msg'); return !!(m && m.textContent.trim()); }, null, { timeout: 10000 }).catch(function () {});   // the repository's answer, however long the page takes
   var s6a = await si.evaluate(function () { return { msg: document.getElementById('m2-lsi-msg').textContent, kept: localStorage.getItem('atlas-edit-token') }; });
   ok('6. a token that cannot write: said, nothing kept', /cannot write to/.test(s6a.msg) && !s6a.kept && asked.some(function (u) { return /\/repos\/[^/]+\/[^/]+-data$/.test(u); }), JSON.stringify(s6a) + ' ' + asked.join());
   push = true;

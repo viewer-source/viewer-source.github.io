@@ -78,7 +78,7 @@ var site = url.replace(/#.*$/, '');
   await key('Meta+a'); await key('Meta+c'); await clear();
   var a0 = await arcs(); await page.mouse.move(900, 400); await key('Meta+v');
   ok('3: pasted into a map that keeps CellDesigner compatible: undone', (await arcs()) === a0, (await arcs()) + ' arcs');
-  ok('3: the reason said', /Not under CellDesigner compatible/.test(await said()), await said());
+  ok('3: the reason said', /Undone: CellDesigner cannot hold this change/.test(await said()), await said());
   var g3 = await make('and', 900, 300), g4 = await make('and', 1040, 300);
   var h = await how(g3, g4, null);
   ok('3: CellDesigner compatible ticked, a gate into a gate refused with its reason', h && /CellDesigner\u2019s logic gates take species only/.test(h.no || ''), JSON.stringify(h));
