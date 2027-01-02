@@ -4839,7 +4839,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // that may name one of them (atlas-app.html route)
     function __run32() {   // run at start, in order (__start)
     PRIV_KEY = 'private-maps', PRIV_X = 'private-maps-x:', privKeepSig = {}, privKeepQ = Promise.resolve(), privLimitT = null, privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = '', privNow = null, privWrote = 0, privBuilding = false, BUILD_KEY = 'atlas-click-build';
-    privWarmT = null; privWarmQ = [];
+    privWarmT = null; privWarmQ = []; privRedrawN = 0; privInputAt = 0; PRIV_HOLD = 3000;
+    ['pointerdown', 'keydown', 'wheel'].forEach(function (k) { window.addEventListener(k, function () { privInputAt = Date.now(); }, { capture: true, passive: true }); });
     PACK_MIN = 20; privPk = null;
     privFirst = new Promise(function (r) { privFirstEnd = r; });
     mineIn.then(privRead).then(privFirstEnd, privFirstEnd);
@@ -4949,17 +4950,11 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function privWarmStep(first) {
       var now = privNow;
       if (!now || !privShown) return;
-      if (first) {
-        var l = (V.maps || []).filter(function (m) { return m.priv && now[m.id]; }).map(function (m) { return m.id; }), cur = V.current ? l.indexOf(V.current.id) : -1;
-        Object.keys(now).forEach(function (id) { if (l.indexOf(id) < 0) l.push(id); });   // hidden or not listed: last
-        privWarmQ = l.map(function (id, i) { return [cur < 0 ? i : Math.abs(i - cur), id]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
-      }
-      var t0 = Date.now();
-      while (privWarmQ.length && Date.now() - t0 < 40) {
-        var id = privWarmQ.shift(), c = now[id];
-        if (!c) continue;
-        try { privExtraRow(privMake(id, c.ext, c), c.extras || []); } catch (x) { failed("own.js privWarmStep", x); }
-      }
+      if (first) privWarmQ = privOrder(now);   // the map shown's neighbours first, hidden or not listed last
+      // one map per step: a second one after a slow first held the page 100 to 160 ms (load-timeline.md)
+      var c = null, id;
+      while (privWarmQ.length && !c) { id = privWarmQ.shift(); c = now[id]; }
+      if (c) { try { privExtraRow(privMake(id, c.ext, c), c.extras || []); } catch (x) { failed("own.js privWarmStep", x); } }
       if (privWarmQ.length) privIdle(privWarmStep, false);
     }
     // the listing of maps/ as ghJson gives it, [] where the data repository has no maps/ yet (a new one: GitHub answers
@@ -5017,9 +5012,10 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         });
         var one = function (f) {
           return Promise.all([privText(f.path, f.sha), f.mdSha ? privText(filePath('maps', f.stem, '.md'), f.mdSha) : '']).then(function (t) {
-            return drawText(t[0]).then(function (d) {
+            return privGive().then(function () { return drawText(t[0]); }).then(function (d) {   // the page given back before each drawing: a press waits one map at most
               news = true; got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), body: privBody(t[1]), checked: true };
               var o = had[f.id]; if (o && o.sha === f.sha && o.click) got[f.path].click = o.click;   // only its page changed: its click data still of this file
+              if (privOn()) privKeepAdd(f.id, got[f.path]);   // kept at once, so a reload before the last map goes on from here
             });
           }).catch(function (e) {   // not read now (GitHub refused or not reached midway): the copy kept in this browser stays, never dropped for it
             var o = had[f.id];
@@ -5035,18 +5031,6 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
           var c = got[f.path];
           return blobSha(c.text).then(function (s) { if (s === c.sha) { got[f.path] = Object.assign({}, c, { checked: true }); news = true; } else { delete got[f.path]; todo.push(f); } });
         }));
-        // a kept drawing made by other renderer code (an earlier release of the viewer) drawn again from its kept text, so
-        // the list and edit mode show the renderer as it is now (no reading from GitHub)
-        var redraw = function () {
-          return Promise.all(maps.map(function (f) {
-            var c = got[f.path];
-            if (!c || !c.text || !c.svg) return null;
-            return drawnStale(c.text, c.svg).then(function (old) {
-              if (!old) return;
-              return drawText(c.text).then(function (d) { got[f.path] = Object.assign({}, got[f.path], { svg: d.svg, width: d.width, height: d.height }); news = true; }, function (e) { failed("own.js redraw", e); });
-            });
-          }));
-        };
         // the files missing in this browser: many (a first opening), they come in the pack's few parts; a few, one by one
         var bulk = function () {
           var want = [];
@@ -5054,7 +5038,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
           maps.forEach(function (f) { var s = cl[f.id + '.' + f.sha + '.json'], o = had[f.id]; if (s && !(o && o.click && o.click.sha === s)) want.push(s); });
           return pk.fill(want, true);
         };
-        return check.then(redraw).then(bulk).then(function () { return Promise.all([lane(), lane(), lane(), lane()]); }).then(function () {
+        return check.then(bulk).then(function () { return Promise.all([lane(), lane(), lane(), lane()]); }).then(function () {
           maps.forEach(function (f) { if (got[f.path]) now[f.id] = got[f.path]; });
           return Promise.all(Object.keys(now).map(click).concat([privExtras(files, now, st)]));
         }).then(function () {
@@ -5064,11 +5048,63 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
             var was = privSig;
             privShow(now, news || st.news || Object.keys(had).length !== Object.keys(now).length, st.missing);
             if (gsChanged && privSig === was) V.refreshMine();   // only the groups changed: the list drawn again for them
+            privRedraw();   // the drawings of other renderer code drawn again behind the list, map by map
           });
         });
       });
       p.catch(function (e) { failed("own.js privRead", e); }).then(function () { if (privRun === p) privRun = null; if (privPk === pk) privPk = null; });
       return p.catch(function (e) { failed("own.js privRead", e); });   // the listing refused or not reached: the list as it was
+    }
+    // a kept drawing made by other renderer code (an earlier release of the viewer) drawn again from its kept text, so the
+    // list and edit mode show the renderer as it is now: one map per idle step, the map shown first, then by distance
+    // from it in the list, the old picture shown meanwhile, each kept as soon as it is drawn. All 286 in one chain of
+    // promise steps were one task of 17 to 45 s that held every press (notes/offline-first/investigate-presses.md)
+    var privRedrawN, privInputAt;   // set in __run32: the run under way (a later run or privOff ends it); the last press, key or wheel
+    var PRIV_HOLD;   // set in __run32 (3 s): the redraw held this long after the person's last press, key or wheel: what they started comes first (opening edit mode passes behind many steps)
+    // the page given back before a drawing of the lanes: a plain new task (scheduler.yield's go ahead of other tasks, so
+    // the steps of opening edit mode still waited for the last map); never held after a press, as edit mode in a browser
+    // still on its first reading waits for the reading's end (privShow, then editMap)
+    function privHeld() { var w = privInputAt + PRIV_HOLD - Date.now(); return w > 0 ? new Promise(function (r) { setTimeout(r, w); }).then(privHeld) : null; }
+    function privGive() { return new Promise(function (r) { setTimeout(r, 0); }); }
+    // a step in an idle period, or at the latest after twice the last map's drawing (50 ms at least), so the redraw takes
+    // at most about a third of the processor: edit mode gives no idle period though the processor is idle (measured), and
+    // with a fixed 1 s wait the steps ran between the many small steps of opening edit mode (at CPU 4x edit came at 66 s)
+    function privIdleP(gap) {
+      return new Promise(function (r) {
+        var t = Math.max(50, gap || 0);
+        if (window.requestIdleCallback) requestIdleCallback(function () { r(); }, { timeout: t }); else setTimeout(r, t);
+      });
+    }
+    function privOrder(now) {   // the ids of now, the map shown first, then by distance from it in the list, the rest last
+      var l = (V.maps || []).filter(function (m) { return m.priv && now[m.id]; }).map(function (m) { return m.id; }), cur = V.current ? l.indexOf(V.current.id) : -1;
+      Object.keys(now).forEach(function (id) { if (l.indexOf(id) < 0) l.push(id); });
+      return l.map(function (id, i) { return [cur < 0 ? i : Math.abs(i - cur), i, id]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
+    }
+    function privRedraw() {
+      var n = ++privRedrawN, now = privNow;
+      if (!now) return;
+      var q = privOrder(now), last = 0;
+      var step = function () {
+        if (n !== privRedrawN || privNow !== now || !privOn()) return null;
+        var id = q.shift(); if (!id) return null;
+        var c = now[id];
+        if (!c || !c.text || !c.svg || c.savedHere) return step();
+        return drawnStale(c.text, c.svg).then(function (old) {
+          if (!old) return step();
+          return Promise.resolve(privHeld()).then(function () { return privIdleP(last * 2); }).then(function () {
+            if (Date.now() - privInputAt < PRIV_HOLD) { q.unshift(id); return privHeld(); }   // a press came while it waited: this map again after the hold
+            if (n !== privRedrawN || now[id] !== c) return null;
+            var t0 = Date.now();
+            return drawText(c.text).then(function (d) {
+              last = Date.now() - t0;
+              if (now[id] !== c) return;
+              c.svg = d.svg; c.width = d.width; c.height = d.height;   // in place: the list's entry makes its picture from it when first shown
+              privKeepAdd(id, c);
+            }, function (e) { failed("own.js privRedraw", e); });
+          }).then(step);
+        });
+      };
+      return Promise.resolve(step()).catch(function (e) { failed("own.js privRedraw", e); });
     }
     // The first opening in bulk, later changes one file at a time: the site's build writes every file the
     // owner's maps need into the branch click-data's pack/ (build.py pack: part-NN.json {t: {sha: text}, b: {sha:
@@ -5256,7 +5292,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     }
     function privLetGo(u) { setTimeout(function () { u.raw.forEach(function (x) { URL.revokeObjectURL(x); }); }, 60000); }   // an old version's blobs, once the list and the map shown have the new ones
     function privOff(drop) {   // the private maps out of the list; drop: their drawings kept in this browser too (the token gone)
-      clearTimeout(privPollT); privPollT = null; privSig = ''; privNow = null;
+      clearTimeout(privPollT); privPollT = null; privSig = ''; privNow = null; privRedrawN++;
       clearTimeout(privWarmT); privWarmT = null; privWarmQ = [];
       if (privShown) { privShown = false; V.setPrivate([]); }
       Object.keys(privURLs).forEach(function (id) { privLetGo(privURLs[id]); delete privURLs[id]; });
@@ -5295,7 +5331,30 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     }
     function keysFrom(a) { return window.IDBKeyRange.bound(a, a + '\uffff'); }   // the keys of the folder store that start with a
     function privKeepOne(c) {   // what a map's record holds, to write it only when that changed
-      return [c.ext, c.sha, c.mdSha, c.checked ? 1 : 0, 'body' in c ? c.body.length : -1, c.click ? c.click.sha : '', (c.extras || []).map(function (x) { return x.name + x.sha; }).join(), c.svg ? c.svg.length : 0, c.width, c.height].join('|');
+      // the drawing's stamp too (data-drawn, the renderer code that drew it): a redraw after a renderer release most often
+      // changes the stamp alone, and was then never kept, so every reload drew the same maps again
+      var dr = c.svg ? / data-drawn="([^"]*)"/.exec(c.svg.slice(0, 400)) : null;
+      return [c.ext, c.sha, c.mdSha, c.checked ? 1 : 0, 'body' in c ? c.body.length : -1, c.click ? c.click.sha : '', (c.extras || []).map(function (x) { return x.name + x.sha; }).join(), c.svg ? c.svg.length : 0, dr ? dr[1] : '', c.width, c.height].join('|');
+    }
+    function privKeepPut(st, c, id) {   // a map's record and its extras' bytes, in a write of the folder store
+      var rec = Object.assign({}, c);
+      if (c.extras) rec.extras = c.extras.map(function (x) { return { name: x.name, sha: x.sha }; });
+      (c.extras || []).forEach(function (x) { if (x.b64) st.put(x.b64, PRIV_X + x.sha); });
+      return st.put(rec, PRIV_KEY + ':' + id);
+    }
+    function privKeepAdd(id, c) {   // one map kept as soon as it is drawn (privRedraw, privRead's lanes), with the ids kept so far
+      if (c.savedHere) return privKeepQ;
+      var sig = privKeepOne(c);
+      if (privKeepSig[id] === sig) return privKeepQ;
+      privKeepQ = privKeepQ.then(function () {
+        if (!privOn()) return null;
+        return V.draftDo('readwrite', function (st) {
+          privKeepSig[id] = sig;
+          st.put({ id: PRIV_KEY, ids: Object.keys(privKeepSig) }, PRIV_KEY);
+          return privKeepPut(st, c, id);
+        }, 'folder').catch(function () { delete privKeepSig[id]; });
+      }).catch(function (e) { failed("own.js privKeepAdd", e); });
+      return privKeepQ;
     }
     function privKeep(now) {   // the maps read into this browser: the changed records one by one (each its own value), then the ids, then the rest deleted
       var ids = Object.keys(now), snap = {};
@@ -5308,12 +5367,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         ids.forEach(function (id) { (snap[id].extras || []).forEach(function (x) { xsNow[x.sha] = 1; }); });
         var one = function () {
           var id = todo.shift(); if (!id) return null;
-          var c = snap[id], sig = privKeepOne(c), rec = Object.assign({}, c);
-          if (c.extras) rec.extras = c.extras.map(function (x) { return { name: x.name, sha: x.sha }; });
-          return V.draftDo('readwrite', function (st) {
-            (c.extras || []).forEach(function (x) { if (x.b64) st.put(x.b64, PRIV_X + x.sha); });
-            return st.put(rec, PRIV_KEY + ':' + id);
-          }, 'folder').then(function () { privKeepSig[id] = sig; }, function () { delete privKeepSig[id]; }).then(one);
+          var c = snap[id], sig = privKeepOne(c);
+          return V.draftDo('readwrite', function (st) { return privKeepPut(st, c, id); }, 'folder').then(function () { privKeepSig[id] = sig; }, function () { delete privKeepSig[id]; }).then(one);
         };
         return Promise.resolve(one()).then(function () {
           return V.draftDo('readwrite', function (st) {

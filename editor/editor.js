@@ -23100,6 +23100,14 @@
     PRIV_KEY = "private-maps", PRIV_X = "private-maps-x:", privKeepSig = {}, privKeepQ = Promise.resolve(), privLimitT = null, privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = "", privNow = null, privWrote = 0, privBuilding = false, BUILD_KEY = "atlas-click-build";
     privWarmT = null;
     privWarmQ = [];
+    privRedrawN = 0;
+    privInputAt = 0;
+    PRIV_HOLD = 3e3;
+    ["pointerdown", "keydown", "wheel"].forEach(function(k) {
+      window.addEventListener(k, function() {
+        privInputAt = Date.now();
+      }, { capture: true, passive: true });
+    });
     PACK_MIN = 20;
     privPk = null;
     privFirst = new Promise(function(r) {
@@ -23300,27 +23308,13 @@
   function privWarmStep(first) {
     var now = privNow;
     if (!now || !privShown) return;
-    if (first) {
-      var l = (V.maps || []).filter(function(m) {
-        return m.priv && now[m.id];
-      }).map(function(m) {
-        return m.id;
-      }), cur = V.current ? l.indexOf(V.current.id) : -1;
-      Object.keys(now).forEach(function(id2) {
-        if (l.indexOf(id2) < 0) l.push(id2);
-      });
-      privWarmQ = l.map(function(id2, i) {
-        return [cur < 0 ? i : Math.abs(i - cur), id2];
-      }).sort(function(a, b) {
-        return a[0] - b[0];
-      }).map(function(x) {
-        return x[1];
-      });
+    if (first) privWarmQ = privOrder(now);
+    var c = null, id;
+    while (privWarmQ.length && !c) {
+      id = privWarmQ.shift();
+      c = now[id];
     }
-    var t0 = Date.now();
-    while (privWarmQ.length && Date.now() - t0 < 40) {
-      var id = privWarmQ.shift(), c = now[id];
-      if (!c) continue;
+    if (c) {
       try {
         privExtraRow(privMake(id, c.ext, c), c.extras || []);
       } catch (x) {
@@ -23433,11 +23427,14 @@
       });
       var one = function(f) {
         return Promise.all([privText(f.path, f.sha), f.mdSha ? privText(filePath("maps", f.stem, ".md"), f.mdSha) : ""]).then(function(t) {
-          return drawText(t[0]).then(function(d) {
+          return privGive().then(function() {
+            return drawText(t[0]);
+          }).then(function(d) {
             news = true;
             got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), body: privBody(t[1]), checked: true };
             var o = had[f.id];
             if (o && o.sha === f.sha && o.click) got[f.path].click = o.click;
+            if (privOn()) privKeepAdd(f.id, got[f.path]);
           });
         }).catch(function(e) {
           var o = had[f.id];
@@ -23468,21 +23465,6 @@
           }
         });
       }));
-      var redraw = function() {
-        return Promise.all(maps.map(function(f) {
-          var c = got[f.path];
-          if (!c || !c.text || !c.svg) return null;
-          return drawnStale(c.text, c.svg).then(function(old) {
-            if (!old) return;
-            return drawText(c.text).then(function(d) {
-              got[f.path] = Object.assign({}, got[f.path], { svg: d.svg, width: d.width, height: d.height });
-              news = true;
-            }, function(e) {
-              failed10("own.js redraw", e);
-            });
-          });
-        }));
-      };
       var bulk = function() {
         var want = [];
         todo.forEach(function(f) {
@@ -23495,7 +23477,7 @@
         });
         return pk.fill(want, true);
       };
-      return check.then(redraw).then(bulk).then(function() {
+      return check.then(bulk).then(function() {
         return Promise.all([lane(), lane(), lane(), lane()]);
       }).then(function() {
         maps.forEach(function(f) {
@@ -23510,6 +23492,7 @@
           var was = privSig;
           privShow(now, news || st.news || Object.keys(had).length !== Object.keys(now).length, st.missing);
           if (gsChanged && privSig === was) V.refreshMine();
+          privRedraw();
         });
       });
     });
@@ -23521,6 +23504,84 @@
     });
     return p.catch(function(e) {
       failed10("own.js privRead", e);
+    });
+  }
+  var privRedrawN;
+  var privInputAt;
+  var PRIV_HOLD;
+  function privHeld() {
+    var w = privInputAt + PRIV_HOLD - Date.now();
+    return w > 0 ? new Promise(function(r) {
+      setTimeout(r, w);
+    }).then(privHeld) : null;
+  }
+  function privGive() {
+    return new Promise(function(r) {
+      setTimeout(r, 0);
+    });
+  }
+  function privIdleP(gap) {
+    return new Promise(function(r) {
+      var t = Math.max(50, gap || 0);
+      if (window.requestIdleCallback) requestIdleCallback(function() {
+        r();
+      }, { timeout: t });
+      else setTimeout(r, t);
+    });
+  }
+  function privOrder(now) {
+    var l = (V.maps || []).filter(function(m) {
+      return m.priv && now[m.id];
+    }).map(function(m) {
+      return m.id;
+    }), cur = V.current ? l.indexOf(V.current.id) : -1;
+    Object.keys(now).forEach(function(id) {
+      if (l.indexOf(id) < 0) l.push(id);
+    });
+    return l.map(function(id, i) {
+      return [cur < 0 ? i : Math.abs(i - cur), i, id];
+    }).sort(function(a, b) {
+      return a[0] - b[0] || a[1] - b[1];
+    }).map(function(x) {
+      return x[2];
+    });
+  }
+  function privRedraw() {
+    var n = ++privRedrawN, now = privNow;
+    if (!now) return;
+    var q = privOrder(now), last = 0;
+    var step2 = function() {
+      if (n !== privRedrawN || privNow !== now || !privOn()) return null;
+      var id = q.shift();
+      if (!id) return null;
+      var c = now[id];
+      if (!c || !c.text || !c.svg || c.savedHere) return step2();
+      return drawnStale(c.text, c.svg).then(function(old) {
+        if (!old) return step2();
+        return Promise.resolve(privHeld()).then(function() {
+          return privIdleP(last * 2);
+        }).then(function() {
+          if (Date.now() - privInputAt < PRIV_HOLD) {
+            q.unshift(id);
+            return privHeld();
+          }
+          if (n !== privRedrawN || now[id] !== c) return null;
+          var t0 = Date.now();
+          return drawText(c.text).then(function(d) {
+            last = Date.now() - t0;
+            if (now[id] !== c) return;
+            c.svg = d.svg;
+            c.width = d.width;
+            c.height = d.height;
+            privKeepAdd(id, c);
+          }, function(e) {
+            failed10("own.js privRedraw", e);
+          });
+        }).then(step2);
+      });
+    };
+    return Promise.resolve(step2()).catch(function(e) {
+      failed10("own.js privRedraw", e);
     });
   }
   var PACK_MIN;
@@ -23861,6 +23922,7 @@
     privPollT = null;
     privSig = "";
     privNow = null;
+    privRedrawN++;
     clearTimeout(privWarmT);
     privWarmT = null;
     privWarmQ = [];
@@ -23939,9 +24001,38 @@
     return window.IDBKeyRange.bound(a, a + "\uFFFF");
   }
   function privKeepOne(c) {
+    var dr = c.svg ? / data-drawn="([^"]*)"/.exec(c.svg.slice(0, 400)) : null;
     return [c.ext, c.sha, c.mdSha, c.checked ? 1 : 0, "body" in c ? c.body.length : -1, c.click ? c.click.sha : "", (c.extras || []).map(function(x) {
       return x.name + x.sha;
-    }).join(), c.svg ? c.svg.length : 0, c.width, c.height].join("|");
+    }).join(), c.svg ? c.svg.length : 0, dr ? dr[1] : "", c.width, c.height].join("|");
+  }
+  function privKeepPut(st, c, id) {
+    var rec = Object.assign({}, c);
+    if (c.extras) rec.extras = c.extras.map(function(x) {
+      return { name: x.name, sha: x.sha };
+    });
+    (c.extras || []).forEach(function(x) {
+      if (x.b64) st.put(x.b64, PRIV_X + x.sha);
+    });
+    return st.put(rec, PRIV_KEY + ":" + id);
+  }
+  function privKeepAdd(id, c) {
+    if (c.savedHere) return privKeepQ;
+    var sig = privKeepOne(c);
+    if (privKeepSig[id] === sig) return privKeepQ;
+    privKeepQ = privKeepQ.then(function() {
+      if (!privOn()) return null;
+      return V.draftDo("readwrite", function(st) {
+        privKeepSig[id] = sig;
+        st.put({ id: PRIV_KEY, ids: Object.keys(privKeepSig) }, PRIV_KEY);
+        return privKeepPut(st, c, id);
+      }, "folder").catch(function() {
+        delete privKeepSig[id];
+      });
+    }).catch(function(e) {
+      failed10("own.js privKeepAdd", e);
+    });
+    return privKeepQ;
   }
   function privKeep(now) {
     var ids = Object.keys(now), snap3 = {};
@@ -23960,15 +24051,9 @@
       var one = function() {
         var id = todo.shift();
         if (!id) return null;
-        var c = snap3[id], sig = privKeepOne(c), rec = Object.assign({}, c);
-        if (c.extras) rec.extras = c.extras.map(function(x) {
-          return { name: x.name, sha: x.sha };
-        });
+        var c = snap3[id], sig = privKeepOne(c);
         return V.draftDo("readwrite", function(st) {
-          (c.extras || []).forEach(function(x) {
-            if (x.b64) st.put(x.b64, PRIV_X + x.sha);
-          });
-          return st.put(rec, PRIV_KEY + ":" + id);
+          return privKeepPut(st, c, id);
         }, "folder").then(function() {
           privKeepSig[id] = sig;
         }, function() {
