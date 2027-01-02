@@ -3,8 +3,8 @@
 // sbgnml_read here), drawn by yrender from the shape's top left corner to its bottom right; a radial one is its middle
 // colour. Checks: the reader's GraphML; the editor reopens it the same and an unedited save changes nothing; every
 // gradient shape drawn with its own definition (none with roles); a fill changed in Properties moves that glyph to a
-// plain colour and leaves the gradient to the others; a gradient look given to another glyph joins the file's gradient
-// style; a GraphML color2 holding markup stays text.
+// plain colour and leaves the gradient to the others; a gradient look given to another glyph takes the file's gradient
+// (its style too, where that style states a font size); a GraphML color2 holding markup stays text.
 //   node tests/gradients.js
 var path = require('path'), here = path.join(__dirname, '..');
 var rd = require(path.join(here, 'renderers/converter/sbgnml_read.js')), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
@@ -55,8 +55,15 @@ var s2 = se.write(S, se.restyle(g, 'a', { fill: '#FF0000' }, opt), opt), f2 = fi
 check(f2.a && f2.a[0] === '#FF0000' && !f2.a[1] && JSON.stringify(f2.b) === JSON.stringify(['#E8F8FB', '#10B4D6']) && /idList="b"/.test(s2) && /<linearGradient id="lg"/.test(s2),
   'a fill changed: that glyph plain, the gradient kept for the other', JSON.stringify(f2));
 var s3 = se.write(S, se.restyle(g, 'c', { fill: '#E8F8FB>#10B4D6' }, opt), opt), f3 = fills(rd.graphml(s3, opt).text);
-check(JSON.stringify(f3.c) === JSON.stringify(['#E8F8FB', '#10B4D6']) && /idList="a b c"/.test(s3) && !/colorDefinition id="color_e/.test(s3),
-  'a gradient look given to another glyph: it joins the file\'s gradient style', JSON.stringify(f3.c));
+// the file's gradient style states no font size, so the glyph gets a style of its own that names the same gradient (a
+// glyph joins only a style stating its size, tests/sbgn-style-font.js); with the size stated it joins that style
+var grads = function (s) { return (s.match(/<(linear|radial)Gradient /g) || []).length; };
+check(JSON.stringify(f3.c) === JSON.stringify(['#E8F8FB', '#10B4D6']) && /idList="a b"/.test(s3) && /<style id="[^"]+" idList="c">\s*<g [^>]*fill="lg"/.test(s3) && grads(s3) === grads(S) && !/colorDefinition id="color_e/.test(s3),
+  'a gradient look given to another glyph: it takes the file\'s gradient, in a style of its own where the file\'s states no font size', JSON.stringify(f3.c));
+var S4 = S.replace('fill="lg" stroke-width="1.5"/>', 'fill="lg" stroke-width="1.5" font-size="11"/>'), g4 = rd.graphml(S4, opt).text;
+var s4 = se.write(S4, se.restyle(g4, 'c', { fill: '#E8F8FB>#10B4D6' }, opt), opt), f4 = fills(rd.graphml(s4, opt).text);
+check(JSON.stringify(f4.c) === JSON.stringify(['#E8F8FB', '#10B4D6']) && /idList="a b c"/.test(s4) && grads(s4) === grads(S4) && !/colorDefinition id="color_e/.test(s4),
+  'a gradient look given to another glyph: it joins the file\'s gradient style when that style states its font size', JSON.stringify(f4.c));
 var m = g.replace('color2="#10B4D6"', 'color2="&quot;&gt;&lt;b x"'), ms = yr.render(m, opt).svg || '';
 check(ms && !wellFormed(ms) && !/"><b x/.test(ms), 'markup in a GraphML color2 stays text');
 // a gradient named as a stroke: the middle colour, as the converter reads it; an unedited save changes nothing

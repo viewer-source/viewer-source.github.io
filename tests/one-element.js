@@ -17,8 +17,9 @@ var args = process.argv.slice(2), files = [];
 });
 var bad = 0, nodes = 0, lines = 0, maps = 0, said = 0;
 function no(tag, m) { bad++; if (said++ < 12) console.log('DIFF ' + tag + ': ' + m); }
-function groupOf(list, mark) {   // the entries from mark to its closing </g>, groups inside counted
-  var i = list.indexOf(mark);
+function groupOf(list, mark) {   // the entries from mark (the group's opening up to its id's closing quote; a kind in data-k may follow) to its closing </g>, groups inside counted
+  var i = -1;
+  for (var j = 0; j < list.length && i < 0; j++) if (list[j] === mark + '>' || list[j].indexOf(mark + ' ') === 0 && /^<g [^<]*>$/.test(list[j])) i = j;
   if (i < 0) return null;
   for (var k = i, depth = 0; k < list.length; k++) {
     if (/^<g data-/.test(list[k]) && !/<\/g>$/.test(list[k])) depth++;
@@ -47,7 +48,7 @@ files.forEach(function (f) {
     D.alias.forEach(function (a, id) {
       nodes++;
       var o = CE.one(id);
-      if (!o || JSON.stringify(o.out) !== JSON.stringify(groupOf(D.out, '<g data-n="' + id.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '">'))) no(name + ' ' + id, 'not as in the whole drawing');
+      if (!o || JSON.stringify(o.out) !== JSON.stringify(groupOf(D.out, '<g data-n="' + id.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"'))) no(name + ' ' + id, 'not as in the whole drawing');
     });
     Object.keys(parts).forEach(function (id) {
       lines++;

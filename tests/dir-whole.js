@@ -29,9 +29,24 @@ var list = function (n) { var d = []; for (var k = 0; k < n; k++) d.push({ name:
   ok(r === null, 'a refused tree: null');
   ok(await dirWhole('maps', null) === null, 'no listing: nothing asked');
   var calls = 0, through = 0;
+  // the call with the chain that handles its answer (.then after .then, over any number of lines): from the call to the
+  // first ; or , outside brackets, strings and line comments, or the bracket that closes round it
+  var chain = function (t, from) {
+    var d = 0, q = null;
+    for (var i = from; i < t.length && i < from + 4000; i++) {
+      var c = t[i];
+      if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; }
+      if (c === "'" || c === '"' || c === '`') q = c;
+      else if (c === '/' && t[i + 1] === '/') { var e = t.indexOf('\n', i); i = e < 0 ? t.length : e; }
+      else if ('([{'.indexOf(c) >= 0) d++;
+      else if (')]}'.indexOf(c) >= 0) { if (--d < 0) break; }
+      else if (!d && (c === ';' || c === ',')) break;
+    }
+    return t.slice(from, i);
+  };
   ['core.js', 'own.js'].forEach(function (f) {
-    var t = fs.readFileSync(path.join(SRC, f), 'utf8'), re = /api\('\/contents\/maps(\/[a-z-]+)?\?ref=main'\)/g, m;   // the call's next 400 characters: a listing's handling may run onto the next lines
-    while ((m = re.exec(t))) { calls++; if (/dirWhole\(|whole\(/.test(t.slice(m.index, m.index + 400))) through++; else console.log('WRONG ' + f + ':' + t.slice(0, m.index).split('\n').length + ': a listing of maps' + (m[1] || '') + ' not through dirWhole'), bad++; }
+    var t = fs.readFileSync(path.join(SRC, f), 'utf8'), re = /api\('\/contents\/maps(\/[a-z-]+)?\?ref=main'\)/g, m;
+    while ((m = re.exec(t))) { calls++; if (/dirWhole\(|whole\(/.test(chain(t, m.index))) through++; else console.log('WRONG ' + f + ':' + t.slice(0, m.index).split('\n').length + ': a listing of maps' + (m[1] || '') + ' not through dirWhole'), bad++; }
   });
   ok(calls >= 9 && through === calls, calls + ' listings of maps/ and its folders, ' + through + ' through dirWhole');
   console.log(bad ? bad + ' WRONG' : 'ok    all');
