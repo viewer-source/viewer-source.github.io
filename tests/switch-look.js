@@ -3,13 +3,15 @@
 //   1. every animation frame from the switch on: the website tag (m2-site-edit) and the grid shown.
 //   2. at the end: editing on the next map, tagged.
 //   3. editing ended by E: no tag, no grid.
-//   4. the Edit window's panel through a switch (book/panel-steady.md): between two SBGN-ML maps of the same setup, every
-//      frame shows the palette, the map's rows and undo and redo as they were; to a CellDesigner map, its own set at the
-//      end; editing ended by E, the palette hidden.
+//   4. the Edit window's panel through a switch: empty until editing is on the next map, never the window of the map
+//      before, which takes no presses (book viewer/reload-blinks-15; it replaces the panel held as it was,
+//      book/panel-steady.md): every frame either editing with the palette, the map's rows and undo and redo, or the Edit
+//      window hidden in its place; to a CellDesigner map, its own set at the end; editing ended by E, the palette hidden.
+//      The empty time is printed.
 //   No script error.
 // GitHub played by tests/lib/gh-mock.js (the site's maps are the owner's website maps, each with its working map); the
 // website window off.
-//   node tests/switch-look.js [base address] [viewer folder: its editor served in place of the site's]
+//   node tests/switch-look.js [base address] [viewer folder: its editor and its page's changes since REV (default HEAD) served in place of the site's]
 var mapAddr = require('./lib/map-id.js');
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');
@@ -24,6 +26,14 @@ var A = 'sbgn-glycolysis-lines-2', B = 'mapk-cascade-lines-2';   // two website 
   page.on('dialog', function (d) { d.accept().catch(function () {}); });
   if (local) { var ed = require('./editor-now.js')(local); await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); }); }
   var S = await require('./lib/gh-mock.js')(page, ctx, base);
+  if (local) {   // after gh-mock's routes, which would take the page's request first
+    var hunks = require('./lib/page-hunks.js')(local, process.env.REV || 'HEAD');   // the page's own changes too (its CSS and script)
+    var B0 = new URL(base); if (hunks.length) await page.route(function (u) { return u.origin === B0.origin && u.pathname === B0.pathname; }, async function (r) {
+      var res = await r.fetch(), t = await res.text(), miss = 0;
+      hunks.forEach(function (h) { if (t.indexOf(h[0]) < 0) miss++; else t = t.replace(h[0], function () { return h[1]; }); });
+      if (miss) console.log('WRONG the viewer\'s changes did not apply to the page (' + miss + ' of ' + hunks.length + ')');
+      r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
+    }); }
   // signed in, E on a website map edits its working map (atlas-app.html workFor, since 709b4e8a): the owner's two maps
   // as the data repository keeps them, a working file each that names its website map as its public version
   var W = { 'sample-glycolysis-lines-2': [A, 'Glycolysis'], 'sample-mapk-cascade-lines-2': [B, 'MAPK cascade'] };
@@ -63,7 +73,7 @@ var A = 'sbgn-glycolysis-lines-2', B = 'mapk-cascade-lines-2';   // two website 
     ok('2. editing on ' + to + ' at the end, tagged', last.editing && last.frame && last.grid, JSON.stringify(last));
     await settle(page, 800);
   }
-  // 4. the panel held through a switch: two SBGN-ML maps, the same setup (PD)
+  // 4. the panel through a switch: two SBGN-ML maps, the same setup (PD)
   var P1 = 'test-glycolysis-sbgn', P2 = 'test-aspirin-sbgn', CD = 'test-aspirin-celldesigner';
   var panel = async function (id, ms) {
     return page.evaluate(function (a) {
@@ -71,7 +81,9 @@ var A = 'sbgn-glycolysis-lines-2', B = 'mapk-cascade-lines-2';   // two website 
         var out = [], t0 = performance.now();
         (function f() {
           var w = document.getElementById('m2-editwin'), pal = w.querySelector('.m2-ed-palette'), pm = w.querySelector('.m2-ed-pmap'), u = document.getElementById('m2-ed-undo'), r = document.getElementById('m2-ed-redo');
-          out.push({ t: Math.round(performance.now() - t0), pal: !!pal && !pal.hidden && pal.offsetHeight > 0, pmap: !!pm && !pm.hidden, undo: !u.disabled && !r.disabled, editing: !!document.querySelector('.m2-editing'), signs: pal ? pal.querySelectorAll('button[data-make]').length : 0 });
+          var ep = document.getElementById('m2-epanel'), pr = ep && ep.getBoundingClientRect();
+          out.push({ t: Math.round(performance.now() - t0), pal: !!pal && !pal.hidden && pal.offsetHeight > 0, pmap: !!pm && !pm.hidden, undo: !u.disabled && !r.disabled, editing: !!document.querySelector('.m2-editing'), signs: pal ? pal.querySelectorAll('button[data-make]').length : 0,
+            shown: getComputedStyle(w).visibility !== 'hidden' && w.getBoundingClientRect().width > 0, pw: pr ? Math.round(pr.width) : -1 });
           if (performance.now() - t0 < a[1]) requestAnimationFrame(f); else res(out);
         })();
         location.hash = a[0];
@@ -82,8 +94,13 @@ var A = 'sbgn-glycolysis-lines-2', B = 'mapk-cascade-lines-2';   // two website 
   var p0 = await panel(P1, 300), at0 = p0[p0.length - 1];
   ok('4. editing ' + P1 + ': the palette, the map rows, undo and redo shown', at0.editing && at0.pal && at0.pmap && at0.undo, JSON.stringify(at0));
   for (var j = 0; j < 2; j++) {
-    var tp = j ? P1 : P2, q = await panel(tp, 4000), qgap = q.filter(function (x) { return !x.pal || !x.pmap || !x.undo; }), ql = q[q.length - 1];
-    ok('4. to ' + tp + ': no frame of ' + q.length + ' without the palette, the map rows, undo and redo', !qgap.length, qgap.length + ' frames: ' + JSON.stringify(qgap.slice(0, 4)));
+    var tp = j ? P1 : P2, q = await panel(tp, 4000), ql = q[q.length - 1];
+    var dead = q.filter(function (x) { return !x.editing && x.shown; }), half = q.filter(function (x) { return x.editing && x.shown && (!x.pal || !x.pmap); });
+    var off = q.filter(function (x) { return !x.editing; }), pws = q.map(function (x) { return x.pw; }).filter(function (v, k, l) { return l.indexOf(v) === k; });
+    ok('4. to ' + tp + ': no frame of ' + q.length + ' with the Edit window shown before editing is on', !dead.length, dead.length + ' frames: ' + JSON.stringify(dead.slice(0, 4)));
+    ok('4. to ' + tp + ': no frame editing without the palette and the map rows', !half.length, half.length + ' frames: ' + JSON.stringify(half.slice(0, 4)));
+    ok('4. to ' + tp + ': the panel keeps its width', pws.length === 1, JSON.stringify(pws));
+    console.log('      empty panel ' + (off.length ? off[off.length - 1].t - off[0].t : 0) + ' ms (' + off.length + ' frames)');
     ok('4. editing on ' + tp + ' at the end, the panel shown', ql.editing && ql.pal && ql.pmap, JSON.stringify(ql));
     await settle(page, 800);
   }
