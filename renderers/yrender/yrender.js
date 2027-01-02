@@ -835,10 +835,12 @@
     for (var j = 1; j <= m2; j++) out.push(at(lo * j / m2));
     return out;
   }
-  YMap.prototype.hubPorts = function () {
+  // only (JavaScript only, live's draw): the processes and gates worked out again, with items, every arc at them as
+  // this.order holds it; the others keep their ports and drawing as they are
+  YMap.prototype.hubPorts = function (only, items) {
     var self = this, ins = Object.create(null), outs = Object.create(null), given = Object.create(null), near = Object.create(null), lead = Object.create(null);
     var add = function (m, k, p) { (m[k] = m[k] || []).push(p); };
-    this.order.forEach(function (item) {
+    (only ? items : this.order).forEach(function (item) {
       if (item[0] !== 'e') return;
       var e = item[1][0], pl = polyline(e), s = get(e, 'source'), t = get(e, 'target');
       if (!pl || !has(self.nodes, s) || !has(self.nodes, t)) return;
@@ -855,7 +857,7 @@
       return [sx / q.length, sy / q.length];
     };
     var spread = function (q, i) { return Math.max.apply(null, q.map(function (p) { return p[i]; })) - Math.min.apply(null, q.map(function (p) { return p[i]; })); };
-    Object.keys(this.nodes).forEach(function (nid) {
+    (only ? Array.from(only) : Object.keys(this.nodes)).forEach(function (nid) {
       var n = self.nodes[nid];
       if (!HUBS.has(n.kind)) return;
       if (n.bare == null) n.bare = n.svg; else n.svg = n.bare;   // its drawing before the antennas, so live() can work them out again (JavaScript only)
@@ -1426,8 +1428,8 @@
     var rings0 = m.ringsOf, ringsK = null;   // the circles as read; a drag may draw them where it shows them (circles)
     function draw(boxes, paths, ask, ways, circles) {
       setG();
-      var rk = circles ? JSON.stringify(circles) : null;
-      if (rk !== ringsK) { if (circles) m.rings(circles); else m.ringsOf = rings0; ringsK = rk; }
+      var rk = circles ? JSON.stringify(circles) : null, ringsNew = rk !== ringsK;
+      if (ringsNew) { if (circles) m.rings(circles); else m.ringsOf = rings0; ringsK = rk; }
       var reread = new Set(), OR = SBGN + 'style.orientation';
       ways = ways || {};
       Object.keys(keptW).forEach(function (n) {   // a way set before and not now: put back as read
@@ -1455,12 +1457,13 @@
         if (!keptN[n]) keptN[n] = GA.map(function (a) { return get(g, a); });
         setAll(g, GA, boxes[n]); reread.add(n);
       });
-      Object.keys(keptE).forEach(function (id) { if (!paths[id]) { setPath(pathOf(id), keptE[id][0], keptE[id][1]); delete keptE[id]; } });
+      var touched = new Set();   // the arcs whose path changes now, put back or set
+      Object.keys(keptE).forEach(function (id) { if (!paths[id]) { setPath(pathOf(id), keptE[id][0], keptE[id][1]); delete keptE[id]; touched.add(id); } });
       Object.keys(paths).forEach(function (id) {
         var p = byE[id] && pathOf(id);
         if (!p) return;
         if (!keptE[id]) keptE[id] = [PA.map(function (a) { return get(p, a) || '0'; }), kids(p, Y, 'Point').map(function (q) { return [get(q, 'x'), get(q, 'y')]; })];
-        setPath(p, paths[id].port, paths[id].pts);
+        setPath(p, paths[id].port, paths[id].pts); touched.add(id);
       });
       var shiftBy = function (P, dx, dy) { return P.map(function (poly) { return poly.map(function (q) { return [q[0] + dx, q[1] + dy]; }); }); };
       reread.forEach(function (n) {
@@ -1475,7 +1478,23 @@
         m.readNode(el[0], el[1], true);   // alone: what a group holds is given its own box
       });
       m.order.length = no;
-      m.ports = {}; m.hubPorts(); m.boxes.length = nb;
+      // the processes and gates whose ports or drawing can change: at a node read again or at an arc whose path
+      // changed, and those with an arc to such a node (its middle, outline and the arc's points are what they are
+      // worked out from); all of them when the circles changed. The rest are as the last draw left them, which is as read
+      var H = null;
+      if (!ringsNew && !opt.allHubs) {   // allHubs: every one worked out again, as before (tests/live-hubs.js compares the two)
+        var N = new Set(reread), hub = function (n) { return m.nodes[n] && HUBS.has(m.nodes[n].kind); };
+        touched.forEach(function (id) { var e = byE[id][0]; N.add(get(e, 'source')); N.add(get(e, 'target')); });
+        H = new Set();
+        N.forEach(function (n) {
+          if (hub(n)) H.add(n);
+          (at[n] || []).forEach(function (id) { var e = byE[id][0]; [get(e, 'source'), get(e, 'target')].forEach(function (o) { if (hub(o)) H.add(o); }); });
+        });
+        var items = new Set();
+        H.forEach(function (n) { (at[n] || []).forEach(function (id) { items.add(byE[id]); }); });
+        m.hubPorts(H, Array.from(items, function (x) { return ['e', x]; }));
+      } else { m.ports = {}; m.hubPorts(); }
+      m.boxes.length = nb;
       if (errors.length) return null;
       var step = function (n) { var g = m.nodes[n].geo, g0 = geo0[n]; return g[2] === g0[2] && g[3] === g0[3] ? [g[0] - g0[0], g[1] - g0[1]] : null; };
       var same = function (a, b) { return a && b && Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9; };
@@ -1488,7 +1507,7 @@
         });
       };
       var out = { e: {}, n: {} }, E = new Set(ask);
-      hubs.forEach(function (n) {
+      (H ? Array.from(H) : hubs).forEach(function (n) {
         if (m.nodes[n].svg === svg0[n] && JSON.stringify(m.ports[n] || null) === ports0[n] || rigid(n)) return;
         out.n[n] = m.nodes[n].svg;
         (at[n] || []).forEach(function (id) { E.add(id); });

@@ -4275,7 +4275,7 @@
     return new Promise(function(res, rej) {
       if (window[name2]) return res();
       var s = document.createElement("script");
-      s.src = V.renderers + (dir || "converter/") + name2 + ".js" + V.build;
+      s.src = V.renderers + (dir || "converter/") + name2 + ".js" + (V.codeVer ? V.codeVer((dir || "converter/") + name2 + ".js") : V.build);
       s.onload = res;
       s.onerror = function() {
         rej(name2 + " not found");
@@ -4322,7 +4322,7 @@
     yrp = new Promise(function(res, rej) {
       if (window.yrender) return res(window.yrender);
       var s = document.createElement("script");
-      s.src = V.renderers + "yrender/yrender.js" + V.build;
+      s.src = V.renderers + "yrender/yrender.js" + (V.codeVer ? V.codeVer("yrender/yrender.js") : V.build);
       s.onload = function() {
         res(window.yrender);
       };
@@ -5038,7 +5038,7 @@
       offCalls = {};
       offSeq = 0;
       try {
-        offW = new Worker(V.renderers + "converter/sbgn_worker.js" + V.build);
+        offW = new Worker(V.renderers + "converter/sbgn_worker.js" + (V.codeVer ? V.codeVer("converter/sbgn_worker.js") : V.build));
       } catch (e) {
         offNo = true;
         offW = null;
@@ -5059,7 +5059,7 @@
         if (e && e.preventDefault) e.preventDefault();
         offDown();
       };
-      offW.postMessage({ load: new URL(V.renderers + "converter/sbgn_edit.js" + V.build, location.href).href, read: new URL(V.renderers + "converter/sbgnml_read.js" + V.build, location.href).href });
+      offW.postMessage({ load: new URL(V.renderers + "converter/sbgn_edit.js" + (V.codeVer ? V.codeVer("converter/sbgn_edit.js") : V.build), location.href).href, read: new URL(V.renderers + "converter/sbgnml_read.js" + (V.codeVer ? V.codeVer("converter/sbgnml_read.js") : V.build), location.href).href });
     }
     return offCall;
   }
@@ -7577,7 +7577,7 @@
     var script = function(f) {
       return new Promise(function(res, rej) {
         var s = document.createElement("script");
-        s.src = V.renderers + "converter/" + f + ".js" + V.build;
+        s.src = V.renderers + "converter/" + f + ".js" + (V.codeVer ? V.codeVer("converter/" + f + ".js") : V.build);
         s.onload = res;
         s.onerror = function() {
           rej(f + " not found");
@@ -33836,7 +33836,7 @@
     var p = lay = new Promise(function(res, rej) {
       if (window.layout) return res(window.layout);
       var s = document.createElement("script");
-      s.src = V.renderers + "layout/layout.js" + V.build;
+      s.src = V.renderers + "layout/layout.js" + (V.codeVer ? V.codeVer("layout/layout.js") : V.build);
       s.onload = function() {
         res(window.layout);
         window.dispatchEvent(new Event("m2-layout"));

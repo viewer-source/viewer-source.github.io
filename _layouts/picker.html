@@ -3,8 +3,16 @@
   <head>
     <title>{{ site.name }}{% if site.description != "" and site.description %} – {{ site.description }}{% endif %}</title>
     {% include meta.html %}
+    <script>
+    // a press while the page is still arriving, before any stylesheet (they hold every later script): kept for the
+    // viewer's page to carry out once it is shown (atlas-app.html m2Shown; book viewer/reload-blinks-14)
+    window.m2Early = null; window.m2EarlyOn = 1;
+    document.addEventListener('click', function (e) { if (document.readyState === 'loading' || document.documentElement.classList.contains('m2-hold')) window.m2Early = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
+    </script>
+    {% capture m2bt %}{{ site.time | date: '%s' }}{% endcapture %}
     <link rel="stylesheet" href="/fonts/comfortaa.css" />
-    <link rel="stylesheet" href="/style.css?v={{ site.time | date: '%s' }}" />
+    <!-- each sheet by its own version where the build wrote one (build.py code_versions): an unchanged sheet keeps its address across releases -->
+    <link rel="stylesheet" href="/style.css?v={{ site.data.code_v['style.css'] | default: m2bt }}" />
     <!-- the chosen style, written here before the first paint so the page never shows the base look first (else the
          page jumps on a reload); the picker (style-picker.html) changes it later. The list is built in
          (_data/styles.json), the same rule as the picker's: ?style= on this page, else the page's own style -->
@@ -59,7 +67,8 @@
       window.spAt = Math.max(0, i);
       var f = list[window.spAt].file;
       if (list[window.spAt].flow) document.documentElement.setAttribute('data-flow', list[window.spAt].flow);   // a way of working (flow in styles.json): read by the list
-      document.write(f ? '<link rel="stylesheet" id="style-file" href="/picker/' + f + '?v={{ site.time | date: '%s' }}" />'
+      var cv = {{ site.data.code_v | jsonify | default: 'null' }};
+      document.write(f ? '<link rel="stylesheet" id="style-file" href="/picker/' + f + '?v=' + ((cv && cv['picker/' + f]) || '{{ m2bt }}') + '" />'
                        : '<link rel="stylesheet" id="style-file" disabled />');
     })();
     </script>

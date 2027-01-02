@@ -158,7 +158,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (offNo || typeof Worker === 'undefined' || !V.renderers) return null;
       if (!offW) {
         offCalls = {}; offSeq = 0;
-        try { offW = new Worker(V.renderers + 'converter/sbgn_worker.js' + V.build); } catch (e) { offNo = true; offW = null; return null; }
+        try { offW = new Worker(V.renderers + 'converter/sbgn_worker.js' + (V.codeVer ? V.codeVer('converter/sbgn_worker.js') : V.build)); } catch (e) { offNo = true; offW = null; return null; }
         offW.onmessage = function (e) {
           var m = e.data, c = offCalls[m.id];
           if (m.id === 0) { if (!m.ok) offDown(); return; }
@@ -167,7 +167,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
           if ('err' in m) c[1](m.err); else c[0](m.out);
         };
         offW.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); offDown(); };
-        offW.postMessage({ load: new URL(V.renderers + 'converter/sbgn_edit.js' + V.build, location.href).href, read: new URL(V.renderers + 'converter/sbgnml_read.js' + V.build, location.href).href });
+        offW.postMessage({ load: new URL(V.renderers + 'converter/sbgn_edit.js' + (V.codeVer ? V.codeVer('converter/sbgn_edit.js') : V.build), location.href).href, read: new URL(V.renderers + 'converter/sbgnml_read.js' + (V.codeVer ? V.codeVer('converter/sbgnml_read.js') : V.build), location.href).href });
       }
       return offCall;
     }

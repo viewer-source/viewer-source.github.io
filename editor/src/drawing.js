@@ -23,7 +23,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       yrp = new Promise(function (res, rej) {
         if (window.yrender) return res(window.yrender);
         var s = document.createElement('script');
-        s.src = V.renderers + 'yrender/yrender.js' + V.build; s.onload = function () { res(window.yrender); }; s.onerror = function () { rej('renderer not found'); };
+        s.src = V.renderers + 'yrender/yrender.js' + (V.codeVer ? V.codeVer('yrender/yrender.js') : V.build); s.onload = function () { res(window.yrender); }; s.onerror = function () { rej('renderer not found'); };
         document.head.appendChild(s);
       });
       yrp.catch(function (e) { yrp = null; warn('Part of the editor did not load. Reload the page (renderer).'); console.warn(e); });

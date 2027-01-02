@@ -83,6 +83,7 @@ t 6 node tests/sbgn-names.js
 t 2 node tests/sbgn-stack.js
 t 1 node tests/membership.js
 t 4 node tests/one-element.js
+t 4 node tests/live-hubs.js
 t 5 node --max-old-space-size=8000 tests/clip-graphml.js --data=.
 t 6 node tests/clip.js
 t 6 node tests/clip-cd.js --data=.

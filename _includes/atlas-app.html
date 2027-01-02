@@ -129,7 +129,22 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // Chrome keeps the page before on screen until then (paint holding), so a reload swaps in one step. visibility, not
   // display: the layout is still measured (fit, the list's width)
   document.documentElement.classList.add('m2-hold');
-  window.m2Shown = function () { document.documentElement.classList.remove('m2-hold'); };
+  // a press while the page is still arriving (its controls not there yet, or held unpainted): never lost. The last one is
+  // carried out once the page is shown, on the icon column's button now at that place, if it came in the last 5 s (a full
+  // screen still has the browser's leave from the press then); nothing else on the page is pressed for it (book viewer/reload-blinks-14:
+  // at a reload on a slow line the owner's presses on Edit, Search and Full screen did nothing for 14 s)
+  if (!window.m2EarlyOn) { window.m2Early = null; window.m2EarlyOn = 1; document.addEventListener('click', function (e) { if (document.readyState === 'loading' || document.documentElement.classList.contains('m2-hold')) window.m2Early = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true); }   // a layout without its own (the picker layout has it first in its head)
+  window.m2Shown = function () {
+    var d = document.documentElement, was = d.classList.contains('m2-hold');
+    d.classList.remove('m2-hold');
+    if (!was || !window.m2Early) return;
+    var p = window.m2Early; window.m2Early = null;
+    setTimeout(function () {
+      if (Date.now() - p.at > 5000) return;
+      var t = document.elementFromPoint(p.x, p.y), b = t && t.closest && t.closest('#m2-rail .m2-ri');
+      if (b) b.click();
+    }, 0);
+  };
   // the limit counts once the page is parsed: on a slow connection the 0.4 s can pass before the page's own script has
   // arrived, and the half-parsed page was shown without its layout (the search box and a half-high map window for
   // 0.25 s on Fast 3G, then the icon row in their place; book viewer/reload-blinks-11)
@@ -1613,6 +1628,10 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   var DL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 15v5h16v-5"/></svg>';
   var EXT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
   var BUILD = '?v={{ site.time | date: "%s" }}';
+  // a script's own version where the build wrote one (build.py code_versions): an unchanged file keeps its address across
+  // releases, so a reload takes this browser's copy (book viewer/reload-blinks-14); only for this site's own code folders
+  var CODE_V = {{ site.data.code_v | jsonify | default: 'null' }};
+  function verOf(base, f) { var k = base === '/renderers/' ? 'renderers/' + f : base === '/editor/' ? 'editor/' + f : null, h = k && CODE_V && CODE_V[k]; return h ? '?v=' + h : BUILD; }
   var STANDARD = 0.675, MIN = 0.08, MAX = 4, KEEP = 80; // KEEP: pixels of map kept in view
   // how a map opens: 'fit' (the default) or 'read' at the standard zoom. Set by the mode
   // button and remembered by the browser where it can
@@ -4062,12 +4081,26 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         var gi = document.createElement('img'); gi.className = 'm2-ed-gridshell'; gi.alt = ''; gi.setAttribute('aria-hidden', 'true'); gi.src = g.url;
         view.insertBefore(gi, view.firstChild); S.gridEl = gi;
       }
-      S.timer = setTimeout(function () { S.off(false); }, 10000);   // editing never started (the editor failed or the map cannot be edited): the copy goes
+      // editing never started (the editor failed or the map cannot be edited): the copy goes 10 s after the editor's code is
+      // in; while that code is still on its way (a slow line, a release's new code) the copy stays and the pencil turns, as
+      // the map picture without its Edit window read as a page that took no presses (book viewer/reload-blinks-14); a code
+      // that fails takes the copy away at once (editorLoad, onerror), 2 minutes at most
+      var t0 = Date.now(), inAt = 0, done = function (e) { var t = e.target; if (t && t.tagName === 'SCRIPT') t.m2Done = 1; };
+      document.addEventListener('load', done, true); document.addEventListener('error', done, true);   // a script's load does not bubble: caught on its way down
+      S.timer = setTimeout(function wait() {
+        // the editor's code and the formats' code it asks for (sbgn_edit, cd_make, yrender ...) all count: editing starts once they are in
+        var coming = (typeof editorAsked !== 'undefined' && editorAsked && !editor) || Array.prototype.some.call(document.querySelectorAll('script[src]'), function (x) { return !x.m2Done; });
+        if (coming && Date.now() - t0 < 120000) { S.wait(true); S.timer = setTimeout(wait, 250); return; }
+        if (!inAt) inAt = Date.now();
+        if (Date.now() - inAt < 10000 && Date.now() - t0 < 120000) { S.timer = setTimeout(wait, 250); return; }
+        S.off(false);
+      }, 1000);
     };
     // with the map's picture, never on an empty map window: the grid, and the map window's editing look (m2-ed-pre: no white page, the website tag)
     S.pictured = function () { if (S.gridEl) S.gridEl.classList.add('m2-in'); if (S.el || S.gridEl) grid.classList.add('m2-ed-pre'); };
+    S.wait = function (on) { document.querySelectorAll('#m2-rail .m2-ri[data-win="edit"]').forEach(function (b) { if (on) { b.classList.add('m2-ri-wait'); b.setAttribute('aria-busy', 'true'); } else if (!editHeld) { b.classList.remove('m2-ri-wait'); b.removeAttribute('aria-busy'); } }); };   // the pencil's spinner while the copy waits for the editor's code
     S.off = function (replay) {
-      clearTimeout(S.timer);
+      clearTimeout(S.timer); S.wait(false);
       var ew = document.getElementById('m2-editwin'), h = S.held;
       if (S.el) { S.el.remove(); ew.classList.remove('m2-ed-shelled'); ew.style.minHeight = ''; }
       if (S.ro) { S.ro.disconnect(); S.ro = null; }
@@ -4116,7 +4149,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     enginesAsked = true; f = f || '';
     var L = ['converter/sbgn_edit', 'converter/sbml_edit', 'yrender/yrender', 'converter/cdrender', 'converter/cd_edit', 'converter/cd_make']
       .concat(f === '.sbgn' || f === '.nwt' ? ['converter/sbgnml_read'] : []);
-    L.forEach(function (n) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = RENDERERS + n + '.js' + BUILD; document.head.appendChild(l); });
+    L.forEach(function (n) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = RENDERERS + n + '.js' + verOf(RENDERERS, n + '.js'); document.head.appendChild(l); });
   }
   setTimeout(function () {   // after the viewer's script has run to its end (RENDERERS)
     if (editShell.rec) enginesAhead(editShell.rec.fmt);
@@ -7275,10 +7308,10 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var w = offWorker();
     if (!w || !w.controller) return;
     var get1 = function (u) { if (!offAsked[u]) { offAsked[u] = 1; netFetch(u, { priority: 'low' }).then(function (r) { return r.ok && r.blob(); }).catch(function () { delete offAsked[u]; }); } };   // small: not behind the pictures
-    get1(EDITOR + 'editor.js' + BUILD);
+    get1(EDITOR + 'editor.js' + verOf(EDITOR, 'editor.js'));
     // the scripts the editor loads as it goes (engines.js, drawing.js, celldesigner.js, core.js, sbgn.js's worker); the rest is in editor.js
     ['yrender/yrender.js', 'converter/cdrender.js', 'converter/cd_edit.js', 'converter/cd_make.js', 'converter/sbgn_edit.js', 'converter/sbgn_worker.js',
-     'converter/sbml_edit.js', 'converter/sbgnml_read.js', 'converter/sbml_read.js', 'converter/sbml_first.js', 'layout/layout.js', 'layout/first_layout.js'].forEach(function (f) { get1(RENDERERS + f + BUILD); });
+     'converter/sbml_edit.js', 'converter/sbgnml_read.js', 'converter/sbml_read.js', 'converter/sbml_first.js', 'layout/layout.js', 'layout/first_layout.js'].forEach(function (f) { get1(RENDERERS + f + verOf(RENDERERS, f)); });
   }
   if (document.readyState === 'complete') setTimeout(offStart, 0); else window.addEventListener('load', function () { setTimeout(offStart, 0); });
   // ---------- the right-click menu over the map (--m2-context: 1) ----------
@@ -8087,7 +8120,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (m && drafts[m.id] && editorAsked && !hasToken() && !grid.classList.contains('m2-editing')) put(m, true);
     }
   // the viewer's names the editor reads and writes
-  var V = Object.defineProperties({ build: BUILD, renderers: RENDERERS }, {
+  var V = Object.defineProperties({ build: BUILD, renderers: RENDERERS, codeVer: function (f) { return verOf(RENDERERS, f); } }, {
     level: { get: function () { return editLevel(); } },   // 'full' or 'layout': the include's ceiling, then the map's layoutOnly (SBML)
     pairs: { get: function () { return pairs; } }, within: { get: function () { return withinNow(); } }, withinTip: { get: function () { return WITHIN_TIP; } },   // Settings, Notation: Environment and the table of pairs
     grab: { get: function () { return GRAB; } },   // Settings, Gestures: a mouse or trackpad drag moves the map (else it selects an area)
@@ -8214,7 +8247,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     setTimeout(function () {   // after the viewer's script has run to its end
       var s = document.createElement('script');
       if (!now) s.fetchPriority = 'low';   // behind the next maps' pictures
-      s.src = EDITOR + 'editor.js' + BUILD;
+      s.src = EDITOR + 'editor.js' + verOf(EDITOR, 'editor.js');
       s.onload = function () { editorFail.length = 0; offCode(); grid.classList.remove('m2-edit-wait'); editor = window.m2Editor(V); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
       s.onerror = function () { var ef = editorFail.splice(0); editorWait = editorWait.filter(function (f) { return !f.m2ask; }); ef.forEach(function (f) { f(); }); editShell.off(false); grid.classList.remove('m2-edit-wait'); editHeld = false; editWaitSign(false); editorAsked = false; ownIn = true; var pe = editorWait.indexOf(privEnd); if (pe >= 0) { editorWait.splice(pe, 1); privEnd(); } if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };   // privEnd waiting for the code: the wait for the owner's maps ends, no editor to read them
       document.head.appendChild(s);

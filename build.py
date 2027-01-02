@@ -1242,6 +1242,23 @@ def pack(out, ad):
     return n, len(index)
 
 
+def code_versions():   # each script's own version (a hash of its bytes), so a release leaves the address of unchanged code as it was and the
+    # browser and the service worker hand back their copy at a reload (book viewer/reload-blinks-14: every release changed every script's ?v=, a reload
+    # after one fetched about 1 MB of code again, 30 s on a slow line); read by atlas-app.html as site.data.code_v (verOf), the build time where absent
+    out = {}
+    for f in sorted(glob.glob(os.path.join(ROOT, 'editor', '*.js')) + glob.glob(os.path.join(ROOT, 'renderers', '**', '*.js'), recursive=True)):
+        out[os.path.relpath(f, ROOT).replace(os.sep, '/')] = hashlib.sha1(open(f, 'rb').read()).hexdigest()[:10]
+    for f in sorted(glob.glob(os.path.join(ROOT, 'picker', '*.css'))):   # the styles' sheets, as the layout asks for them (_layouts/picker.html)
+        out[os.path.relpath(f, ROOT).replace(os.sep, '/')] = hashlib.sha1(open(f, 'rb').read()).hexdigest()[:10]
+    h = hashlib.sha1()   # style.css, which Jekyll makes from style.scss and _sass/: the hash of those, with the site's config it reads
+    for f in [os.path.join(ROOT, 'style.scss'), os.path.join(ROOT, '_config.yml')] + sorted(glob.glob(os.path.join(ROOT, '_sass', '*.scss'))):
+        if os.path.exists(f):
+            h.update(open(f, 'rb').read())
+    out['style.css'] = h.hexdigest()[:10]
+    os.makedirs(os.path.join(ROOT, '_data'), exist_ok=True)
+    json.dump(out, open(os.path.join(ROOT, '_data', 'code_v.json'), 'w'), sort_keys=True, separators=(',', ':'))
+
+
 def main():
     if '--publish-all' in sys.argv:   # the workflow's one test of the line (exit 0 with it, 1 without)
         sys.exit(0 if publish_all() else 1)
@@ -1251,6 +1268,7 @@ def main():
         return stage_public(os.path.abspath(sys.argv[sys.argv.index('--stage-public') + 1]))
     if '--private' in sys.argv:
         return private(os.path.abspath(sys.argv[sys.argv.index('--private') + 1]))
+    code_versions()
     for d in ('downloads', 'atlas-data', '_maps'):
         shutil.rmtree(os.path.join(ROOT, d), ignore_errors=True)
         os.makedirs(os.path.join(ROOT, d))

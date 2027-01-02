@@ -1172,7 +1172,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       var p = lay = new Promise(function (res, rej) {
         if (window.layout) return res(window.layout);
         var s = document.createElement('script');
-        s.src = V.renderers + 'layout/layout.js' + V.build; s.onload = function () { res(window.layout); window.dispatchEvent(new Event('m2-layout')); }; s.onerror = function () { rej('layout tools not found'); };
+        s.src = V.renderers + 'layout/layout.js' + (V.codeVer ? V.codeVer('layout/layout.js') : V.build); s.onload = function () { res(window.layout); window.dispatchEvent(new Event('m2-layout')); }; s.onerror = function () { rej('layout tools not found'); };
         document.head.appendChild(s);
       });
       p.asked = !quiet;
