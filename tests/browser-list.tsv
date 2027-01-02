@@ -302,7 +302,7 @@ overlay-undo.js	7	-	{base}
 overlay-view.js	5	-	{base}
 own-map-menu.js	6	-	--data={data}
 own-to-github.js	7	-	
-owner-reads.js	manual	-	needs gh with read access to the data repository; about 4 minutes, --local writes the release's stamp
+owner-reads.js	7	-	
 pad-away.js	8	-	
 pad-settings.js	9	-	
 page-full.js	10	-	
@@ -356,7 +356,7 @@ save-html-error.js	7	-
 save-paths.js	9	3	{base} {data}
 say-free.js	10	-	--data={data}
 sbgn-complex-delete.js	1	-	
-sbgn-images-first-draw.js	manual	-	needs gh with read access to the data repository; about 2 minutes
+sbgn-images-first-draw.js	8	-	
 sbgn-images-live.js	2	-	--data={data}
 sbgn-name-drag.js	3	-	
 sbgn-overlap-live.js	4	-	
