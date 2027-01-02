@@ -3,4 +3,3 @@
 # the date written. The release check warns when a line is older than two days; the oldest line is taken first.
 # until (from 21 December, C6 of the test files; the test files' notes/test-files-book/strategy.md, rule 5): the date by which the line is fixed or looked at again; every line has one (the older lines given 2026-12-28 at the test files' phase-end review).
 test	since	kind	seen	written	until
-gate-drag.js	2027-01-02	stale	not traced: the Edit window's button cd:PROTEIN never visible within 30 s after the Edit tab, on the live site (release e703f18a and later) as with the working tree; seen by the D8 session, not from its change	2027-01-02	2027-01-04

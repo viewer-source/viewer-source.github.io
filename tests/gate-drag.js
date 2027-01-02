@@ -4,14 +4,15 @@
 // target). Not drawn: let go on nothing, on the species it started from, between species with Reduced notation unticked.
 // Unchanged: an AND gate's drag on a species moves the map; a NOT gate's drag on empty space moves the map. Nothing is
 // saved (no token). No script error anywhere.
-//   node tests/gate-drag.js [address] [--local]   (--local: the working tree's editor and renderers routed in)
+//   node tests/gate-drag.js [address] [--local]   (address: a map, or a site whose acly map is used; --local: the working tree's editor and renderers routed in)
 var mapAddr = require('./lib/map-id.js'), OM = require('./lib/open-map.js');   // the acly map from the test set (kept-for-tests), as a person adds a file
 var settle = require('./lib/settle.js');   // waits for the page's pending work, the fixed time its limit
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var path = require('path'), fs = require('fs'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
-var url = args[0] || 'https://viewer-source.github.io/#test-acly-celldesigner';
+var url = args[0] || 'https://viewer-source.github.io/';
+if (url.indexOf('#') < 0) url = url.replace(/\/?$/, '/') + '#test-acly-celldesigner';   // a site address alone is the base: the test's CellDesigner map opened there (the site's first map has no CellDesigner palette)
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
   page.on('pageerror', function (e) { errs.push(e.message); });
