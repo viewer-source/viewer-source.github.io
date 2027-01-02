@@ -4611,13 +4611,42 @@
       return a ? Object.assign({}, c, { x: a[0], y: a[1], r: a[2] }) : c;
     });
   }
+  var eIx;
+  function edgeIndex() {
+    var sig = edges2.length + ":" + points.length;
+    if (eIx && eIx.e === edges2 && eIx.sig === sig && eIx.t === shared.text) return eIx;
+    var at2 = {}, of = {};
+    edges2.forEach(function(e, k) {
+      [e.s, e.t].forEach(function(n) {
+        if (n != null) (at2[n] = at2[n] || []).push(k);
+      });
+      e.pts.forEach(function(pi) {
+        (of[pi] = of[pi] || []).push(k);
+      });
+    });
+    eIx = { e: edges2, sig, t: shared.text, at: at2, of };
+    return eIx;
+  }
   function yLines(ks, pp) {
     if (!gE || shared.afSbgn || !lastFor || lastFor[3] || !window.yrender || !window.yrender.live || pp && pp.n2 != null) return false;
     var t = lastFor[0], out;
     try {
       if (!ySession(t).s) return false;
       var boxes = {}, paths = {}, ways = {}, moved = /* @__PURE__ */ new Set();
-      nodes2.forEach(function(n, i) {
+      var maybe = new Set(mv ? mv.n : []);
+      [shared.poseNow, shared.liveC, shared.liveG].forEach(function(o) {
+        if (o) Object.keys(o).forEach(function(k) {
+          maybe.add(+k);
+        });
+      });
+      if (shared.keyed && shared.keyed.n) shared.keyed.n.forEach(function(i) {
+        maybe.add(i);
+      });
+      Array.from(maybe).sort(function(a, b) {
+        return a - b;
+      }).forEach(function(i) {
+        var n = nodes2[i];
+        if (!n) return;
         var p = shared.poseNow && shared.poseNow[i], a = bx(i), b = restBox(i);
         if (p && p.way) ways[n.id] = p.way;
         if (a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2] || a[3] !== b[3]) {
@@ -4625,7 +4654,25 @@
           moved.add(i);
         }
       });
-      edges2.forEach(function(e, k) {
+      var X = edgeIndex(), ek = new Set(ks);
+      if (pp && pp.to && pp.k != null) ek.add(pp.k);
+      moved.forEach(function(i) {
+        (X.at[i] || []).forEach(function(k) {
+          ek.add(k);
+        });
+      });
+      [mv && mv.p, shared.keyed && shared.keyed.p].forEach(function(P) {
+        if (P) P.forEach(function(pi) {
+          (X.of[pi] || []).forEach(function(k) {
+            ek.add(k);
+          });
+        });
+      });
+      Array.from(ek).sort(function(a, b) {
+        return a - b;
+      }).forEach(function(k) {
+        var e = edges2[k];
+        if (!e) return;
         var pts = e.pts.map(pt), mine2 = pp && pp.to && pp.k === k, plain = drag && shared.loose && shared.loose.has(e.id);
         if (!mine2 && !ks.has(k)) {
           if (!moved.has(e.s) && !moved.has(e.t) && !e.pts.some(function(pi, j2) {
@@ -36412,9 +36459,13 @@
   function sw(units) {
     return ' style="stroke-width:' + f1(units * V.z) + 'px"';
   }
+  var gwNow;
   function gw() {
-    var k = (window.devicePixelRatio || 1) * V.pz();
-    return ' style="stroke-width:' + Math.max(V.z, 2 / k).toFixed(2) + 'px"';
+    if (gwNow == null) {
+      var k = (window.devicePixelRatio || 1) * V.pz();
+      gwNow = ' style="stroke-width:' + Math.max(V.z, 2 / k).toFixed(2) + 'px"';
+    }
+    return gwNow;
   }
   function handleMarks(b, cls, u) {
     var hs = Math.max(2, HANDLE * V.z), off2 = 3.3 * V.z, o = "";
@@ -36696,8 +36747,8 @@
     return shared.hpMemo[1];
   }
   function beadIds() {
-    if (!shared.F.beads || !shared.F.beads() || !window.sbgn_edit || !window.sbgn_edit.beadIds || shared.text.indexOf("style.bead") < 0) return [];
-    if (!shared.bdMemo || shared.bdMemo[0] !== shared.text) shared.bdMemo = [shared.text, window.sbgn_edit.beadIds(shared.text)];
+    if (!shared.F.beads || !shared.F.beads() || !window.sbgn_edit || !window.sbgn_edit.beadIds) return [];
+    if (!shared.bdMemo || shared.bdMemo[0] !== shared.text) shared.bdMemo = [shared.text, shared.text.indexOf("style.bead") < 0 ? [] : window.sbgn_edit.beadIds(shared.text)];
     return shared.bdMemo[1];
   }
   function beadDir(i) {
@@ -37442,6 +37493,7 @@
     return hidLast[id] || null;
   }
   function paint() {
+    gwNow = null;
     palShow();
     if (!on && V.current && V.current.id !== aheadFor) aheadSoon();
     if (V.img && V.img.querySelectorAll) {
@@ -38181,6 +38233,7 @@
     return out;
   }
   var snapMemo;
+  var snapSeen;
   function onCircleN(j) {
     if (snapMemo && j in snapMemo.circ) return snapMemo.circ[j];
     var on2 = railed.some(function(f) {
@@ -38400,11 +38453,22 @@
     d.marks = [];
     d.ext = [];
     d.crosses = [];
-    var T = 6 / V.z, b0 = boxOf(d.n), cand = { x: [], y: [] }, moved = mv.n, up2 = /* @__PURE__ */ new Set();
-    nodes2.forEach(function(n, i) {
-      if (n.inside.indexOf(d.n) >= 0) up2.add(i);
-    });
+    var T = 6 / V.z, b0 = boxOf(d.n), cand = { x: [], y: [] }, moved = mv.n;
     var r = V.view.getBoundingClientRect(), v0 = [-V.tx / V.z + x0, -V.ty / V.z + y0], v1 = [(r.width / V.pz() - V.tx) / V.z + x0, (r.height / V.pz() - V.ty) / V.z + y0];
+    var S = snapSeen;
+    if (!S || S.t !== shared.text || S.mv !== mv || S.size !== moved.size || S.n !== d.n || S.nodes !== nodes2 || S.v0[0] !== v0[0] || S.v0[1] !== v0[1] || S.v1[0] !== v1[0] || S.v1[1] !== v1[1]) {
+      var up2 = /* @__PURE__ */ new Set(), seenBoxes = [];
+      nodes2.forEach(function(n, i) {
+        if (n.inside.indexOf(d.n) >= 0) up2.add(i);
+      });
+      nodes2.forEach(function(n, i) {
+        if (moved.has(i) || up2.has(i)) return;
+        var o = boxOf(i);
+        if (o[0] > v1[0] || o[1] > v1[1] || o[0] + o[2] < v0[0] || o[1] + o[3] < v0[1]) return;
+        seenBoxes.push(o);
+      });
+      S = snapSeen = { t: shared.text, mv, size: moved.size, n: d.n, nodes: nodes2, v0, v1, boxes: seenBoxes };
+    }
     snapMemo = { circ: {}, v0, v1 };
     d.slant = null;
     var B = [b0[0] + d.dx, b0[1] + d.dy, b0[2], b0[3]];
@@ -38424,10 +38488,8 @@
     });
     var cx = B[0] + B[2] / 2, cy = B[1] + B[3] / 2;
     var others = [];
-    nodes2.forEach(function(n, i) {
-      if (moved.has(i) || up2.has(i)) return;
-      var o = boxOf(i);
-      if (o[0] > v1[0] || o[1] > v1[1] || o[0] + o[2] < v0[0] || o[1] + o[3] < v0[1]) return;
+    S.boxes.forEach(function(o0) {
+      var o = o0.slice();
       others.push(o);
       add2("x", cx, o[0] + o[2] / 2, 2, { c: o, ax: "x" });
       add2("y", cy, o[1] + o[3] / 2, 2, { c: o, ax: "y" });
@@ -38912,6 +38974,7 @@
     mv = null;
     shared.poseNow = null;
     snapMemo = null;
+    snapSeen = null;
     shared.loose = null;
     if (d && d.made != null) {
       setText(unpush());
@@ -38981,6 +39044,7 @@
     mv = null;
     shared.poseNow = null;
     snapMemo = null;
+    snapSeen = null;
     if (!d.port && !d.rs) shared.frozen = true;
     if (d.port) {
       if (d.port.n2 != null) reconnect(d.port);

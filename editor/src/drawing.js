@@ -207,20 +207,46 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (!R || !R.some(function (c) { return c.id && as[c.id]; })) return null;
       return R.map(function (c) { var a = c.id && as[c.id]; return a ? Object.assign({}, c, { x: a[0], y: a[1], r: a[2] }) : c; });
     }
+    // the arcs at each node and at each point (indexes in edges2), made again when edges2 is another list or has changed
+    var eIx;
+    function edgeIndex() {
+      var sig = edges2.length + ':' + points.length;
+      if (eIx && eIx.e === edges2 && eIx.sig === sig && eIx.t === shared.text) return eIx;
+      var at = {}, of = {};
+      edges2.forEach(function (e, k) {
+        [e.s, e.t].forEach(function (n) { if (n != null) (at[n] = at[n] || []).push(k); });
+        e.pts.forEach(function (pi) { (of[pi] = of[pi] || []).push(k); });
+      });
+      eIx = { e: edges2, sig: sig, t: shared.text, at: at, of: of };
+      return eIx;
+    }
     function yLines(ks, pp) {
       if (!gE || shared.afSbgn || !lastFor || lastFor[3] || !window.yrender || !window.yrender.live || (pp && pp.n2 != null)) return false;
       var t = lastFor[0], out;   // the text of the drawing on screen
       try {
         if (!ySession(t).s) return false;
         var boxes = {}, paths = {}, ways = {}, moved = new Set();
-        nodes2.forEach(function (n, i) {   // a node the drag poses at its posed box (bx) and way, so its lines end on its outline there
+        // only the nodes whose box can differ from where they rest: those the drag moves, poses or grows, and those the
+        // keys moved (bx and restBox give boxOf for every other), in the order of nodes2
+        var maybe = new Set(mv ? mv.n : []);
+        [shared.poseNow, shared.liveC, shared.liveG].forEach(function (o) { if (o) Object.keys(o).forEach(function (k) { maybe.add(+k); }); });
+        if (shared.keyed && shared.keyed.n) shared.keyed.n.forEach(function (i) { maybe.add(i); });
+        Array.from(maybe).sort(function (a, b) { return a - b; }).forEach(function (i) {   // a node the drag poses at its posed box (bx) and way, so its lines end on its outline there
+          var n = nodes2[i]; if (!n) return;
           var p = shared.poseNow && shared.poseNow[i], a = bx(i), b = restBox(i);
           if (p && p.way) ways[n.id] = p.way;
           if (a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2] || a[3] !== b[3]) { boxes[n.id] = a; moved.add(i); }
         });
         // every arc with an end or a bend point moving, its points as they are now (an arc whose two ends move is
-        // shifted whole, but may be drawn again with a process at it)
-        edges2.forEach(function (e, k) {
+        // shifted whole, but may be drawn again with a process at it); looked at: the arcs asked, the one whose end is
+        // dragged, those at a node moved and those holding a point the drag or the keys move (pt and restPt agree
+        // on every other point)
+        var X = edgeIndex(), ek = new Set(ks);
+        if (pp && pp.to && pp.k != null) ek.add(pp.k);
+        moved.forEach(function (i) { (X.at[i] || []).forEach(function (k) { ek.add(k); }); });
+        [mv && mv.p, shared.keyed && shared.keyed.p].forEach(function (P) { if (P) P.forEach(function (pi) { (X.of[pi] || []).forEach(function (k) { ek.add(k); }); }); });
+        Array.from(ek).sort(function (a, b) { return a - b; }).forEach(function (k) {
+          var e = edges2[k]; if (!e) return;
           var pts = e.pts.map(pt), mine = pp && pp.to && pp.k === k, plain = drag && shared.loose && shared.loose.has(e.id);   // plain: let go by a part (circles.js), drawn straight, its ends at a node's centre
           if (!mine && !ks.has(k)) {
             if (!moved.has(e.s) && !moved.has(e.t) && !e.pts.some(function (pi, j) { var r = restPt(pi); return r[0] !== pts[j][0] || r[1] !== pts[j][1]; })) return;

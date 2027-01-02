@@ -2853,7 +2853,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function sw(units) { return ' style="stroke-width:' + f1(units * V.z) + 'px"'; }
     // guides as yEd's: 1 map unit wide, as yEd's grow with the zoom, but never under 2 screen pixels,
     // so a guide zoomed out stays apart from the 1 px grid lines
-    function gw() { var k = (window.devicePixelRatio || 1) * V.pz(); return ' style="stroke-width:' + Math.max(V.z, 2 / k).toFixed(2) + 'px"'; }
+    var gwNow;   // worked out once per paint (the page's zoom read for each of hundreds of guides before)
+    function gw() { if (gwNow == null) { var k = (window.devicePixelRatio || 1) * V.pz(); gwNow = ' style="stroke-width:' + Math.max(V.z, 2 / k).toFixed(2) + 'px"'; } return gwNow; }
     function handleMarks(b, cls, u) {   // eight handles round box b in the map's units, so they grow and shrink with the zoom as
       // yEd's: 5 units wide, their centres 3.3 units outside the box (as measured on yEd)
       var hs = Math.max(2, HANDLE * V.z), off = 3.3 * V.z, o = '';
@@ -3117,8 +3118,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // the processes put on their line (Process on its line, experimental: Put on line, m2EditTurn), by id, for the map as it is now; none where
     // the format keeps none (F.beads: SBGN-ML and GraphML, not CellDesigner)
     function beadIds() {
-      if (!shared.F.beads || !shared.F.beads() || !window.sbgn_edit || !window.sbgn_edit.beadIds || shared.text.indexOf('style.bead') < 0) return [];
-      if (!shared.bdMemo || shared.bdMemo[0] !== shared.text) shared.bdMemo = [shared.text, window.sbgn_edit.beadIds(shared.text)];
+      if (!shared.F.beads || !shared.F.beads() || !window.sbgn_edit || !window.sbgn_edit.beadIds) return [];
+      if (!shared.bdMemo || shared.bdMemo[0] !== shared.text) shared.bdMemo = [shared.text, shared.text.indexOf('style.bead') < 0 ? [] : window.sbgn_edit.beadIds(shared.text)];   // the text looked through once (a whole scan of Recon 2's 33 MB at every move before)
       return shared.bdMemo[1];
     }
     // where a bead's two lines end in the file: on the level box's outline for a GraphML map (F.beads 'outline': yEd draws no
@@ -3637,6 +3638,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // a map moved to the website while it has hidden places: the words of its last check in this visit (own.js tabAsk)
     function hidPublish(id) { return hidLast[id] || null; }
     function paint() {
+      gwNow = null;
       palShow();
       if (!on && V.current && V.current.id !== aheadFor) aheadSoon();   // another map shown: made ready after its own 2 s
       if (V.img && V.img.querySelectorAll) {
@@ -4213,6 +4215,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       return out;
     }
     var snapMemo;   // per move, set by snapNode: the circle members found and the part of the map in sight
+    var snapSeen;   // per drag, set by snapNode: the boxes in sight of the nodes that stay
     function onCircleN(j) {   // a circle's member: circles.js gives its guides
       if (snapMemo && j in snapMemo.circ) return snapMemo.circ[j];
       var on = railed.some(function (f) { return f(nodes2[j].id); });
@@ -4380,9 +4383,22 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     }
     function snapNode(d) {
       d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = [];
-      var T = 6 / V.z, b0 = boxOf(d.n), cand = { x: [], y: [] }, moved = mv.n, up = new Set();
-      nodes2.forEach(function (n, i) { if (n.inside.indexOf(d.n) >= 0) up.add(i); });   // its own compartments: no guide
+      var T = 6 / V.z, b0 = boxOf(d.n), cand = { x: [], y: [] }, moved = mv.n;
       var r = V.view.getBoundingClientRect(), v0 = [-V.tx / V.z + x0, -V.ty / V.z + y0], v1 = [(r.width / V.pz() - V.tx) / V.z + x0, (r.height / V.pz() - V.ty) / V.z + y0];
+      // the boxes in sight of the nodes that stay, read once for the drag: nothing is written before the drop, and the
+      // same text, move, node and view give the same list (the whole map read at every move before)
+      var S = snapSeen;
+      if (!S || S.t !== shared.text || S.mv !== mv || S.size !== moved.size || S.n !== d.n || S.nodes !== nodes2 || S.v0[0] !== v0[0] || S.v0[1] !== v0[1] || S.v1[0] !== v1[0] || S.v1[1] !== v1[1]) {
+        var up = new Set(), seenBoxes = [];
+        nodes2.forEach(function (n, i) { if (n.inside.indexOf(d.n) >= 0) up.add(i); });   // its own compartments: no guide
+        nodes2.forEach(function (n, i) {
+          if (moved.has(i) || up.has(i)) return;
+          var o = boxOf(i);
+          if (o[0] > v1[0] || o[1] > v1[1] || o[0] + o[2] < v0[0] || o[1] + o[3] < v0[1]) return;   // only what is in sight
+          seenBoxes.push(o);
+        });
+        S = snapSeen = { t: shared.text, mv: mv, size: moved.size, n: d.n, nodes: nodes2, v0: v0, v1: v1, boxes: seenBoxes };
+      }
       snapMemo = { circ: {}, v0: v0, v1: v1 }; d.slant = null;
       var B = [b0[0] + d.dx, b0[1] + d.dy, b0[2], b0[3]];
       function add(ax, cur, to, rank, why) { var c = to - cur; if (Math.abs(c) <= T) cand[ax].push({ c: c, rank: rank, why: why }); }
@@ -4396,10 +4412,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       });
       var cx = B[0] + B[2] / 2, cy = B[1] + B[3] / 2;
       var others = [];
-      nodes2.forEach(function (n, i) {
-        if (moved.has(i) || up.has(i)) return;
-        var o = boxOf(i);
-        if (o[0] > v1[0] || o[1] > v1[1] || o[0] + o[2] < v0[0] || o[1] + o[3] < v0[1]) return;   // only what is in sight
+      S.boxes.forEach(function (o0) {
+        var o = o0.slice();
         others.push(o);
         add('x', cx, o[0] + o[2] / 2, 2, { c: o, ax: 'x' }); add('y', cy, o[1] + o[3] / 2, 2, { c: o, ax: 'y' });
         add('x', B[0], o[0], 3, { s: o, at: 0 }); add('x', B[0] + B[2], o[0] + o[2], 3, { s: o, at: 1 });
@@ -4682,7 +4696,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function dragCancel() {   // Esc while a drag runs (a move, a resize, a line's end, a bend point, an area): nothing changed, the release after does nothing
       if (!drag && !band) return false;
       ownDo('live', null);
-      var d = drag; drag = null; band = null; mv = null; shared.poseNow = null; snapMemo = null; shared.loose = null;
+      var d = drag; drag = null; band = null; mv = null; shared.poseNow = null; snapMemo = null; snapSeen = null; shared.loose = null;
       if (d && d.made != null) { setText(unpush()); parse(); shared.selP = []; shared.selE = [d.made - 1]; }   // a bend point this drag made: gone again
       else if (d && d.keepE) { shared.selE = d.keepE; shared.selP = []; }
       unshift(); sizeOff(); if (d && d.made != null) render(); paint();   // the file unchanged otherwise: the drawing as it was is enough
@@ -4723,7 +4737,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     }
     function dragEnd(e) {   // the end of a drag of the selection, a port or a resize
       ownDo('live', null);
-      var d = drag; drag = null; var sets = mv; mv = null; shared.poseNow = null; snapMemo = null;   // the file holds the pose from here (the drawing keeps it until drawn again)   // the moved groups and live arcs stay until the map is drawn again
+      var d = drag; drag = null; var sets = mv; mv = null; shared.poseNow = null; snapMemo = null; snapSeen = null;   // the file holds the pose from here (the drawing keeps it until drawn again)   // the moved groups and live arcs stay until the map is drawn again
       if (!d.port && !d.rs) shared.frozen = true;   // the copies too: the file now has the new places, the picture not yet
       if (d.port) {   // dragged: the port set; a click: that end selected, the line staying lit, for the arrow keys
         if (d.port.n2 != null) reconnect(d.port);
