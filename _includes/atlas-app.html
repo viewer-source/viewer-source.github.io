@@ -653,6 +653,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-editwin .m2-ed-pmap { margin: 0 0 10px; padding: 0 0 8px; border-bottom: var(--m2-hair) solid var(--m2-divider, var(--m2-frame)); font-size: 12px; line-height: 16px; color: var(--m2-ed-name); }   /* the map's choices for new nodes (palDrop, create.js), under the palette's own line, a line under them as under Properties (Switch where maps are saved below it) */
   #m2-editwin .m2-ed-pmap[hidden] { display: none; }
   .m2.m2-ed-between:not(.m2-editing) #m2-editwin { visibility: hidden; }   /* through a map switch (core.js between) the panel keeps its place, empty, until editing is on the next map: the window of the map before takes no presses, so it is not shown, as at a reload (book viewer/reload-blinks-15) */
+  .m2.m2-ed-between:not(.m2-editing) #m2-ed-gridcv { visibility: hidden; }   /* nor the grid: the next map is the viewer's until editing is on it, as at a reload (the website tag follows editing, keepBar) */
   #m2-editwin .m2-ed-pmap .m2-ed-ptab { margin: 0; table-layout: fixed; } #m2-editwin .m2-ed-pmap .m2-ed-ptab th { width: var(--m2-label-col); box-sizing: border-box; }   /* Style, Colours, Background: the label column of Grid size, so every control starts at one place; fixed, so a long value (Mist and sage) shortens with its ellipsis in a narrow panel and never pushes the label column narrower */
   #m2-editwin .m2-ed-pmap .m2-ed-pdd { display: flex; align-items: center; gap: 4px; width: 100%; height: var(--m2-control-h); box-sizing: border-box; margin: 0; padding: 0 4px; border: var(--m2-hair) solid var(--m2-dd-edge, var(--m2-button)); border-radius: var(--m2-radius-button); background: var(--m2-dd-bg, var(--m2-bg)); color: var(--m2-ed-value); font: inherit; text-align: left; cursor: pointer; }   /* a Properties field with its arrow */
   #m2-editwin .m2-ed-pmap .m2-ed-pdd:hover:not(:disabled), #m2-editwin .m2-ed-pmap .m2-ed-pdd[aria-expanded="true"] { border-color: var(--m2-sign-edge); background: var(--m2-bg); color: var(--m2-ed-value); }   /* a field, not a button: no accent */
@@ -7958,7 +7959,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function keepBar() {
       var bar = document.getElementById('m2-keepbar'), v = document.getElementById('m2-view'), m = keepMap();
       remindRows(); safariCheck();
-      var up = (grid.classList.contains('m2-editing') || grid.classList.contains('m2-ed-between')) && hasToken() && spacesFlow() && !!m && ((isHeld(m) && !m.liveRefused) || !inMine(m) || m.publishedAt === 'live');   // the owner editing a map visitors see: a website map (its row, a Tests map, its working version gone live)
+      var up = grid.classList.contains('m2-editing') && hasToken() && spacesFlow() && !!m && ((isHeld(m) && !m.liveRefused) || !inMine(m) || m.publishedAt === 'live');   // the owner editing a map visitors see: a website map (its row, a Tests map, its working version gone live)
       v.classList.toggle('m2-site-edit', up);
       if (up && !siteWas && remindOn('site')) siteAsk();
       siteWas = up;

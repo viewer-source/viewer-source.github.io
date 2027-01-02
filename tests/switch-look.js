@@ -1,6 +1,7 @@
-// Another map opened while editing a website map (an arrow key, a click in the list): the map window keeps the editing
-// look through the switch, frame by frame, until editing is on the next map (book/website-editing.md):
-//   1. every animation frame from the switch on: the website tag (m2-site-edit) and the grid shown.
+// Another map opened while editing a website map (an arrow key, a click in the list): through the switch the map window
+// shows the next map as the viewer's, with no editing look, until editing is on it, as at a reload (book
+// viewer/reload-blinks-15; it replaces the look held through the switch, book/website-editing.md):
+//   1. every animation frame from the switch on: no website tag (m2-site-edit) and no grid while editing is not on.
 //   2. at the end: editing on the next map, tagged.
 //   3. editing ended by E: no tag, no grid.
 //   4. the Edit window's panel through a switch: empty until editing is on the next map, never the window of the map
@@ -60,7 +61,7 @@ var A = 'sbgn-glycolysis-lines-2', B = 'mapk-cascade-lines-2';   // two website 
         var v = document.getElementById('m2-view'), out = [], t0 = performance.now();
         (function f() {
           var g = document.getElementById('m2-ed-gridcv');
-          out.push({ t: Math.round(performance.now() - t0), frame: v.classList.contains('m2-site-edit'), grid: !!g && g.style.display !== 'none' && g.parentNode === v, editing: !!document.querySelector('.m2-editing') });
+          out.push({ t: Math.round(performance.now() - t0), frame: v.classList.contains('m2-site-edit'), grid: !!g && g.style.display !== 'none' && g.parentNode === v && getComputedStyle(g).visibility !== 'hidden', editing: !!document.querySelector('.m2-editing') });
           if (performance.now() - t0 < 4000) requestAnimationFrame(f); else res(out);
         })();
         location.hash = id;
@@ -68,8 +69,8 @@ var A = 'sbgn-glycolysis-lines-2', B = 'mapk-cascade-lines-2';   // two website 
     }, await mapAddr.hash(page, id));
   };
   for (var i = 0; i < 2; i++) {
-    var to = i ? A : B, s = await sw(to), gaps = s.filter(function (x) { return !x.frame || !x.grid; }), last = s[s.length - 1];
-    ok('1. to ' + to + ': no frame of ' + s.length + ' without the website tag and the grid', !gaps.length, gaps.length + ' frames: ' + JSON.stringify(gaps.slice(0, 4)));
+    var to = i ? A : B, s = await sw(to), gaps = s.filter(function (x) { return !x.editing && (x.frame || x.grid); }), last = s[s.length - 1];
+    ok('1. to ' + to + ': no frame of ' + s.length + ' with the website tag or the grid before editing is on', !gaps.length, gaps.length + ' frames: ' + JSON.stringify(gaps.slice(0, 4)));
     ok('2. editing on ' + to + ' at the end, tagged', last.editing && last.frame && last.grid, JSON.stringify(last));
     await settle(page, 800);
   }
