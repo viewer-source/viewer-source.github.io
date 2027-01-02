@@ -404,11 +404,11 @@
   function drawReloads(box) {   // atlas-app.html top: html.m2-hold only where this key is '1', a tick kept in this browser
     var lab = el('label', 'm2-dev-offer'), c = el('input');
     c.type = 'checkbox'; c.checked = get('atlas-dev-smooth-reload') === '1';
-    lab.title = 'Keep the page before on screen until the new one is ready, at most 0.4 s';
+    lab.title = 'The last page stays on screen as a static picture, not answering, until the new one is ready';
     c.addEventListener('change', function () { put('atlas-dev-smooth-reload', c.checked ? '1' : null); });
-    lab.appendChild(c); lab.appendChild(document.createTextNode(' Hold the page until it is ready'));
+    lab.appendChild(c); lab.appendChild(document.createTextNode(' Static picture at reload up to 0.4 s'));
     box.appendChild(lab);
-    box.appendChild(el('div', 'm2-ui-note m2-dev-gap', 'Off: the page is shown as it is built. Takes effect at the next reload.'));
+    box.appendChild(el('div', 'm2-ui-note m2-dev-gap', 'Off: no static picture, the page is shown as it is built. Takes effect at the next reload.'));
   }
   function drawReads(box) {   // core.js m2GhReads: counted against the hourly allowance, free (a 304), held (not sent in a wait)
     var d = window.m2GhReads ? window.m2GhReads() : null, tb = el('table', 'm2-dev-reads');
