@@ -199,7 +199,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // answer is a 429 made here: never a 403, which the callers take as a token refused (the private maps let go)
     function ghWait() { var t = 0; try { t = +localStorage.getItem('atlas-gh-wait') || 0; } catch (e) { failed("core.js ghWait", e); } return t > Date.now() ? t : 0; }
     function ghLimited(until) {
-      var d = new Date(until), msg = 'GitHub\'s hourly allowance for this token is spent; GitHub is asked again at ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      var d = new Date(until), msg = 'GitHub\'s hourly allowance is spent; GitHub is asked again at ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       return new Response(JSON.stringify({ message: msg }), { status: 429, statusText: 'Rate limit', headers: { 'Content-Type': 'application/json', 'x-ratelimit-reset': String(Math.floor(until / 1000)) } });
     }
     // the wait said to the owner once per wait, in a window at the page's foot (the map stays in view): a read refused
@@ -208,7 +208,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if ((gh.said || 0) >= until) return;
       gh.said = until;
       var at = new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      setTimeout(function () { windowSay('GitHub\'s hourly limit reached, your maps come back at ' + at + '.', null, null, true); }, 0);
+      setTimeout(function () { windowSay('GitHub\'s hourly allowance is spent. Your maps come back at ' + at + '.', null, null, true); }, 0);
     }
     // What is left of the hour: GitHub's x-ratelimit headers of every answer, and its free /rate_limit asked once a visit
     // (not counted against the allowance); said in the list's first line only under ALLOW_SAY left (allowText), and this
@@ -512,7 +512,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       var when = at ? ' (read ' + new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ')' : '';
       var kept = f.kept ? ', so the list shows your maps as last read from GitHub' + when + ', kept in this browser' : ', so your maps cannot be listed now';
       var pen = 'sign in below with the site\'s new token (or paste it in the Edit window, the pencil, and press Connect)';
-      if (f.kind === 'limit') return 'GitHub\'s hourly allowance for your token is used up' + kept + '. Read again at ' + new Date(f.at || Date.now() + 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.';
+      if (f.kind === 'limit') return 'GitHub\'s hourly allowance is spent' + kept + '. Read again at ' + new Date(f.at || Date.now() + 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.';
       if (f.kind === 'token') return 'GitHub no longer accepts this site\'s token (expired or withdrawn)' + kept + '. To read them again, ' + pen + '.';
       if (f.kind === 'access') return 'This site\'s token cannot read ' + (repo() || 'the data repository') + kept + '. Sign in below with a token that can read it.';
       return 'GitHub not reached' + kept + '. Tried again in a minute.';

@@ -2847,7 +2847,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         var why = whyFailed(e);
         if (why !== 'other') { mineStuck[rid(s.id)] = 1; sendFailed(why); }   // kept in this browser, sent with the connection back (opsDrain)
         else if (site === s && ghTooLarge(e)) warn('Not on GitHub, kept in this browser only: ' + ((mine[rid(s.id)] || {}).title || s.id) + ' (' + (e.tooLarge ? e.message : 'too large for GitHub') + '). Download it to keep a copy.');
-        else if (site === s) warn('Not on GitHub (' + String(e && e.message ? e.message : e).replace(/\.$/, '').replace(/^GitHub refused \((.*)\)$/, '$1') + '). Kept in this browser, sent again with your next change.');
+        else if (site === s) warn('Not on GitHub: kept in this browser, sent again with your next change (' + String(e && e.message ? e.message : e).replace(/\.$/, '').replace(/^GitHub refused \((.*)\)$/, '$1') + ').');
       });
     }
     // every map of the reader's not on GitHub, or with changes GitHub does not have (a save that failed, a disconnect,

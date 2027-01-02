@@ -4,7 +4,7 @@
 // its sign the colour of its neighbours'; no tabs: a click on an element shows its record alone, the Overlays button brings Overlays back, Overlays in Settings' type (12 px, its title 13 px); a data file added there (13 rows, 11 names on the map), set to Shown on This folder, draws the map and the next one:
 // an element in the data filled on its main shape, every other filled shape of it white (state variables, units, a
 // multimer's unit) with one dataset and with two (two bands), its labels black, an element not in the data faded;
-// the count opens the rows that matched nothing; a click on CYGB shows its values in a section Data above Annotations;
+// the count opens the rows that matched nothing; a click on CYGB shows its values in a section Data above Identifiers;
 // unticking every dataset gives the map's own picture back; a second file kept beside the first, both kept in this
 // browser over a reload (the panel shown again and the map drawn with the ticked one at once), two cards open at once and kept so over the reload, a card's file and type behind its (i), each removed by its x; no request leaves the page
 // carrying the data.
@@ -221,7 +221,7 @@ function viewerHunks() {
       ok('two datasets: ' + n + ' in two bands', es.length > 0 && es.every(function (e) { return e.bands === 2; }), JSON.stringify(es.map(function (e) { return e.bands; })));
       ok('two datasets: every other shape of ' + n + ' white', es.every(function (e) { return e.others.every(white); }), JSON.stringify(es.map(function (e) { return e.others; })));
     });
-    // a click on CYGB: its values in Data, above Annotations
+    // a click on CYGB: its values in Data, above Identifiers
     var at = await labelAt('CYGB', true);
     ok('CYGB drawn with the data', !!at);
     if (at) {
@@ -233,7 +233,7 @@ function viewerHunks() {
       });
       ok('a click on CYGB opens its record', /CYGB/.test(info.title || '') && !info.tabs, JSON.stringify(info));
       ok('its values in Data: day 3 and day 7', info.data.join(' | ') === 'day 3: 1.9 | day 7: 0.8', info.data.join(' | '));
-      ok('Data above Annotations', info.hs.indexOf('Data') >= 0 && (info.hs.indexOf('Annotations') < 0 || info.hs.indexOf('Data') < info.hs.indexOf('Annotations')), info.hs.join(','));
+      ok('Data above Identifiers', info.hs.indexOf('Data') >= 0 && (info.hs.indexOf('Identifiers') < 0 || info.hs.indexOf('Data') < info.hs.indexOf('Identifiers')), info.hs.join(','));
       await page.click('#m2-rail .m2-ri[data-win="plug"]'); await settle(page, 300);
       ok('the Overlays button brings Overlays back', !!(await page.$('#m2-info .m2-ov-head')));
     }

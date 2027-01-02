@@ -367,7 +367,7 @@
   function drawThemes(box) {
     var T = window.m2ThemeTool; if (!T) { box.appendChild(el('div', 'm2-ui-note', 'This page has no themes.')); return; }
     var now = T.now(), tried = themeTried(), list = T.list(), keys = list.map(function (t) { return t.key; }), order = themeOrder();
-    box.appendChild(el('div', 'm2-ui-note', 'A theme ticked is offered in Settings to everyone; one not ticked is shown only from here. Settings lists them in this order: drag a row by its handle to move it.'));
+    box.appendChild(el('div', 'm2-ui-note', 'A theme ticked is offered in this browser\'s Settings; one not ticked is shown only from here. Settings lists them in this order: drag a row by its handle to move it.'));
     var rowsBox = el('div', 'm2-dev-theme-rows'); box.appendChild(rowsBox);
     list.forEach(function (t) {
       var r = el('div', 'm2-dev-row m2-dev-theme-row'), b = el('button', 'm2-ui-radio' + (now === t.key ? ' m2-on' : ''), t.name), lab = el('label', 'm2-dev-offer'), c = el('input');

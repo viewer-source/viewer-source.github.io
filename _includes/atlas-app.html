@@ -911,7 +911,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-setwin .m2-set-tick input { flex: none; margin: 0; font: inherit; line-height: inherit; accent-color: var(--m2-accent); --m2-tick: var(--m2-accent); cursor: pointer; }   /* the label's font and line, so 1lh below is its line, not the control font's each engine sets */
   /* the paddings (Editing): Padding, then each kind's name and its short list on the right, the rows the Settings
      column's 204 px, each list as wide as its value */
-  #m2-setwin .m2-set-padk { margin: 4px 0 6px; color: var(--m2-label-line, var(--m2-ed-name)); }   /* Limits, New maps, Padding, Circles: a line in the labels' grey, the explanation after a colon (book viewer/interface-recipe-3) */
+  #m2-setwin .m2-set-padk { margin: 4px 0 6px; color: var(--m2-label-line, var(--m2-ed-name)); }   /* Limits, New maps start with, Padding: a line in the labels' grey, the explanation after a colon (book viewer/interface-recipe-3) */
   #m2-setwin .m2-set-pad { display: grid; grid-template-columns: var(--m2-label-col) minmax(0, 1fr); align-items: center; gap: 6px; max-width: 320px; margin: 0 0 6px; color: var(--m2-ed-name); white-space: nowrap; }   /* a row: its name in the label column, its drop-down filling the rest, one column for every drop-down of Settings */
   #m2-setwin .m2-set-pad select, #m2-setwin .m2-set-pad #m2-set-pad-comp, #m2-setwin .m2-set-pad #m2-set-pad-cx, #m2-setwin .m2-set-names select { width: 100%; min-width: 0; max-width: none; text-overflow: ellipsis; }
   #m2-setwin .m2-set-names > span { min-width: 0; }
@@ -1527,7 +1527,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   }
   function closedWhy(r) {
     return r.status === 401 ? 'The token was not accepted.' : r.status === 404 ? 'The token cannot read the maps.' :
-      r.status === 403 && r.headers.get('x-ratelimit-remaining') === '0' ? 'GitHub is busy. Try again in a few minutes.' :
+      r.status === 403 && r.headers.get('x-ratelimit-remaining') === '0' ? 'GitHub\'s hourly allowance is spent. Try again at ' + new Date((+r.headers.get('x-ratelimit-reset') * 1000) || Date.now() + 3600000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.' :
       r.status === 429 ? 'GitHub is busy. Try again in a few minutes.' :
       r.status === 403 ? 'The token has no access to the maps.' :
       r.status >= 500 ? 'GitHub is not answering (' + r.status + '). Try again later.' : 'GitHub refused (' + r.status + ').';
@@ -2761,7 +2761,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     { id: 'edit-macromolecule', cd: false, head: 'Map, edit mode', name: 'Macromolecule (SBGN-ML)', items: ['Save changes', '|', 'Edit label', 'Cut', 'Copy', '|', 'Add state variable', 'Add unit of information', 'Change identity', 'Annotate', 'Make multimer or Make <its kind>', 'Set or replace image…', 'Fit box to image', 'Remove image', 'Name by members', 'Repack complex', 'Take off the circle', 'Distribute evenly', 'Make a circle (experimental)', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-naf', cd: false, head: 'Map, edit mode', name: 'Nucleic acid feature (SBGN-ML)', items: ['Save changes', '|', 'Edit label', 'Cut', 'Copy', '|', 'Add state variable', 'Add unit of information', 'Add unit of information ct:mRNA or ct:gene', 'Annotate', 'Set or replace image…', 'Fit box to image', 'Remove image', 'Name by members', 'Repack complex', 'Take off the circle', 'Distribute evenly', 'Make a circle (experimental)', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-af', cd: false, head: 'Map, edit mode', name: 'Activity (Activity Flow)', items: ['Save changes', '|', 'Edit label', 'Cut', 'Copy', '|', 'Change identity', 'Annotate', 'Add unit of information', 'Edit unit of information', 'Unit of information ct:mRNA or ct:gene', 'Remove unit of information', 'Name by members', 'Repack complex', 'Take off the circle', 'Distribute evenly', 'Make a circle (experimental)', '|', 'Select all of this kind', '|', 'Delete'] },
-    { id: 'edit-glyph', head: 'Map, edit mode', name: 'Other node, complex', items: ['Save changes', '|', 'Edit label', 'Cut', 'Copy', '|', 'Change identity', 'Annotate', 'Set or replace image…', 'Fit box to image', 'Remove image', 'Name by members', 'Repack complex', 'Take off the circle', 'Distribute evenly', 'Make a circle (experimental)', '|', 'Select all of this kind', '|', 'Delete'] },
+    { id: 'edit-glyph', head: 'Map, edit mode', name: 'Other item or complex', items: ['Save changes', '|', 'Edit label', 'Cut', 'Copy', '|', 'Change identity', 'Annotate', 'Set or replace image…', 'Fit box to image', 'Remove image', 'Name by members', 'Repack complex', 'Take off the circle', 'Distribute evenly', 'Make a circle (experimental)', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-sv', cd: false, head: 'Map, edit mode', name: 'State variable or unit of information (SBGN-ML)', items: ['Save changes', '|', 'Delete'] },
     { id: 'edit-cd-species', cd: true, head: 'Map, edit mode', name: 'Species (CellDesigner)', items: ['Save changes', '|', 'Edit label', 'Cut', 'Copy', '|', 'Add state variable', 'Add structural state', 'Add unit of information', 'Change identity', 'Annotate', 'Make multimer or Make <its kind>', 'Set or replace image…', 'Fit box to image', 'Remove image', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-circle', cd: false, head: 'Map, edit mode', name: 'Circle (SBGN-ML, GraphML)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Distribute evenly', '|', 'Remove circle'] },
@@ -4342,6 +4342,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     'HMDB': 'https://hmdb.ca/metabolites/'
   };
   var IDS = ['ChEBI', 'LIPID MAPS', 'HGNC symbol', 'HGNC', 'Entrez', 'Ensembl', 'RefSeq', 'UniProt', 'KEGG', 'HMDB', 'InChI', 'InChIKey'];
+  // each database named as Properties names it (create.js REF_DB): the key's own name where no other is given
+  var ID_NAME = { Entrez: 'NCBI Gene' };
+  var REF_NAME = { pubmed: 'PubMed', doi: 'DOI', pmc: 'PMC', rhea: 'Rhea', reactome: 'Reactome', uniprot: 'UniProt', chebi: 'ChEBI', go: 'GO', mesh: 'MeSH', kegg: 'KEGG', ec: 'EC', 'ec-code': 'EC' };
   // wide windows: the right column; narrower: over the right side of the map
   var wide = window.matchMedia('(min-width: 1030px)'), narrow = window.matchMedia(columns(true));
   function placeInfo() {
@@ -4837,7 +4840,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     info.appendChild(el('h4', null, 'References'));
     var ul = el('ul', 'm2-refs');
     n.references.forEach(function (c) {
-      var li = el('li'), a = el('a', null, c.db.toUpperCase() + ': ' + c.id);
+      var li = el('li'), a = el('a', null, (REF_NAME[c.db] || c.db.toUpperCase()) + ': ' + c.id);
       // the reference's role (the disease context, or the step itself) and what it shows, where given
       if (c.role) li.appendChild(el('span', 'm2-role m2-role-' + (c.role === 'step' ? 'step' : 'context'), c.role === 'step' ? 'Step' : c.role));
       if (c.title) li.appendChild(document.createTextNode([c.authors, c.year].filter(Boolean).join(' ') + '. ' + c.title + ' ' + c.journal + '. '));
@@ -5048,7 +5051,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // the HGNC symbol, and not the HGNC ID, which opens the same page
     var ids = IDS.filter(function (n) { return p[n] && !(n === 'HGNC' && p['HGNC symbol']); });
     if (!ids.length) { info.appendChild(el('p', 'm2-ui-note m2-no-ids', 'No identifiers')); return; }
-    info.appendChild(el('h4', null, 'Annotations'));
+    info.appendChild(el('h4', null, 'Identifiers'));
     var ul = el('ul');
     ids.forEach(function (n) {
       var li = el('li');
@@ -5056,7 +5059,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       (LINK[n] ? String(p[n]).split(/,\s*/) : [String(p[n])]).forEach(function (v, i) {
         if (i) li.appendChild(document.createTextNode(', '));
         if (LINK[n]) {
-          var a = el('a', null, n.toUpperCase() + ': ' + v);
+          var a = el('a', null, (ID_NAME[n] || n) + ': ' + v);
           a.href = LINK[n] + encodeURIComponent(v).replace(/%3A/g, ':'); a.target = '_blank'; a.rel = 'noopener';
           li.appendChild(a);
         } else {

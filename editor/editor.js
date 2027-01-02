@@ -19498,7 +19498,7 @@
         mineStuck[rid(s.id)] = 1;
         sendFailed(why);
       } else if (site === s && ghTooLarge(e)) warn("Not on GitHub, kept in this browser only: " + ((mine[rid(s.id)] || {}).title || s.id) + " (" + (e.tooLarge ? e.message : "too large for GitHub") + "). Download it to keep a copy.");
-      else if (site === s) warn("Not on GitHub (" + String(e && e.message ? e.message : e).replace(/\.$/, "").replace(/^GitHub refused \((.*)\)$/, "$1") + "). Kept in this browser, sent again with your next change.");
+      else if (site === s) warn("Not on GitHub: kept in this browser, sent again with your next change (" + String(e && e.message ? e.message : e).replace(/\.$/, "").replace(/^GitHub refused \((.*)\)$/, "$1") + ").");
     });
   }
   var upRun;
@@ -32305,7 +32305,7 @@
     return t > Date.now() ? t : 0;
   }
   function ghLimited(until) {
-    var d = new Date(until), msg = "GitHub's hourly allowance for this token is spent; GitHub is asked again at " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    var d = new Date(until), msg = "GitHub's hourly allowance is spent; GitHub is asked again at " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     return new Response(JSON.stringify({ message: msg }), { status: 429, statusText: "Rate limit", headers: { "Content-Type": "application/json", "x-ratelimit-reset": String(Math.floor(until / 1e3)) } });
   }
   function ghLimitSay(until) {
@@ -32313,7 +32313,7 @@
     gh.said = until;
     var at2 = new Date(until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     setTimeout(function() {
-      windowSay("GitHub's hourly limit reached, your maps come back at " + at2 + ".", null, null, true);
+      windowSay("GitHub's hourly allowance is spent. Your maps come back at " + at2 + ".", null, null, true);
     }, 0);
   }
   var ALLOW_SAY;
@@ -32811,7 +32811,7 @@
     var when = at2 ? " (read " + new Date(at2).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + ")" : "";
     var kept = f.kept ? ", so the list shows your maps as last read from GitHub" + when + ", kept in this browser" : ", so your maps cannot be listed now";
     var pen = "sign in below with the site's new token (or paste it in the Edit window, the pencil, and press Connect)";
-    if (f.kind === "limit") return "GitHub's hourly allowance for your token is used up" + kept + ". Read again at " + new Date(f.at || Date.now() + 6e4).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".";
+    if (f.kind === "limit") return "GitHub's hourly allowance is spent" + kept + ". Read again at " + new Date(f.at || Date.now() + 6e4).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".";
     if (f.kind === "token") return "GitHub no longer accepts this site's token (expired or withdrawn)" + kept + ". To read them again, " + pen + ".";
     if (f.kind === "access") return "This site's token cannot read " + (repo() || "the data repository") + kept + ". Sign in below with a token that can read it.";
     return "GitHub not reached" + kept + ". Tried again in a minute.";

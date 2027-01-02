@@ -1,5 +1,5 @@
 // View mode: a click on an element with no identifiers opens the same panel as an annotated one, its heading
-// "<Kind>: <name>", what the map's file holds for it and "No identifiers" in place of Annotations (the build keeps every
+// "<Kind>: <name>", what the map's file holds for it and "No identifiers" in place of Identifiers (the build keeps every
 // named element in the click data, build.py); an annotated element's panel is unchanged; a compartment opens on its
 // outline and its inside stays empty map space. Each element is found in the map's own picture by its name, so the
 // test does not lean on the click data it checks.
@@ -71,7 +71,7 @@ function locate(page, label, role) {
     return page.evaluate(function () {
       var info = document.getElementById('m2-info'), h = info.querySelector('.m2-info-head h3');
       return { head: h && h.offsetParent ? h.textContent : '', none: !!info.querySelector('.m2-no-ids'),
-        ann: Array.prototype.some.call(info.querySelectorAll('h4'), function (x) { return x.textContent === 'Annotations'; }),
+        ann: Array.prototype.some.call(info.querySelectorAll('h4'), function (x) { return x.textContent === 'Identifiers'; }),
         text: info.innerText.replace(/\s+/g, ' ').slice(0, 200) };
     });
   };
@@ -97,7 +97,7 @@ function locate(page, label, role) {
   if (bx) {
     p = await click(bx, 0.5, 0.5);
     ok('a click on 2 PG opens its panel: "Simple chemical: 2 PG" (SBGN\'s term on an SBGN-ML map)', p.head === 'Simple chemical: 2 PG', JSON.stringify(p));
-    ok('its panel says "No identifiers", no Annotations', p.none && !p.ann, JSON.stringify(p));
+    ok('its panel says "No identifiers", no Identifiers', p.none && !p.ann, JSON.stringify(p));
     ok('its name under the heading, as an annotated one\'s full name', /^Simple chemical: 2 PG 2 PG /.test(p.text), JSON.stringify(p));
     await shut();
   }
@@ -112,7 +112,7 @@ function locate(page, label, role) {
   bx = await locate(page, 'cAMP');
   if (bx) {
     p = await click(bx, 0.5, 0.5);
-    ok('an annotated one unchanged: "Simple chemical: cAMP" with its Annotations, no "No identifiers"', p.head === 'Simple chemical: cAMP' && p.ann && !p.none, JSON.stringify(p));
+    ok('an annotated one unchanged: "Simple chemical: cAMP" with its Identifiers, no "No identifiers"', p.head === 'Simple chemical: cAMP' && p.ann && !p.none, JSON.stringify(p));
     await shut();
   } else ok('cAMP found in the picture', false);
 

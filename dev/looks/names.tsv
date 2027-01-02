@@ -17,12 +17,12 @@
 name	scope	role	what	fallback	probe	floor
 --m2-ed-value	#m2-editwin, #m2-setwin	main text	values, drop-downs and choices in Settings and the Edit window		#m2-setwin select|color	4.5
 --m2-ed-name	#m2-editwin, #m2-setwin	secondary text	the names of items in Settings and the Edit window (Theme, Grid size, Label)		#m2-editwin .m2-ed-gsize|color	4.5
---m2-label-line	#m2-setwin	secondary text	the line labels in Settings (Limits, New maps, Padding, Circles)	var(--m2-ed-name)	#m2-setwin .m2-set-padk|color	4.5
+--m2-label-line	#m2-setwin	secondary text	the line labels in Settings (Limits, New maps start with, Padding)	var(--m2-ed-name)	#m2-setwin .m2-set-padk|color	4.5
 --m2-head	#m2-setwin	section titles	the section titles in Settings (Display, List, Notation, Editing)	by theme (var(--m2-faint))	#m2-setwin .m2-set-k|color	4.5
 --m2-sign	:root	signs	the grey signs and icons of the panels: the icon row, the Edit tools, the circled i		#m2-editwin .m2-ed-tools .m2-ui-sign|color	3
 --m2-sign-hover	:root	signs	a sign under the pointer		#m2-editwin .m2-ed-tools .m2-ui-sign|color|hover	3
 --m2-sign-on	:root	signs	a pressed sign (a tool or a choice held on)		.m2-ui-sign[aria-pressed="true"], .m2-ui-sign.m2-on|color	3
---m2-cross	:root	signs	the close cross and the group chevrons		.m2-ui-close svg|stroke	3
+--m2-cross	:root	signs	the close cross and the folder chevrons		.m2-ui-close svg|stroke	3
 --m2-glyph	:root	palette glyphs	the glyphs of the Edit window's palette at rest (macromolecule, process, arcs ...)	var(--m2-sign)	#m2-editwin .m2-ed-palette .m2-ui-sign|color	3
 --m2-glyph-hover	:root	palette glyphs	a palette glyph under the pointer	var(--m2-sign-hover)	#m2-editwin .m2-ed-palette .m2-ui-sign|color|hover	3
 --m2-glyph-on	:root	palette glyphs	the palette glyph in hand (chosen)	var(--m2-sign-on)	#m2-editwin .m2-ed-palette .m2-ui-sign[aria-pressed="true"]|color	3
