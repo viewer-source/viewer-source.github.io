@@ -124,6 +124,10 @@ self.addEventListener('fetch', function (e) {
     }));
     return;
   }
+  if (FIRST === 'kept' && u.pathname.indexOf(SCOPE + 'fonts/') === 0) {   // the site's fonts and their sheets (a sheet in the page's head holds its first paint): the copy at once, the network's kept behind it
+    e.respondWith(kept(req.url).then(function (k) { var got = network(req, e); return k || got.then(function (g) { return g || Response.error(); }); }));
+    return;
+  }
   e.respondWith(fallback(network(req, e), req.url));
 });
 

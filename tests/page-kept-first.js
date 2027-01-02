@@ -4,7 +4,7 @@
 // The browser fetches a worker's script past the routes, so the site is served here from localhost: every address
 // passed on to the live site, /sw.js the working tree's, a release made by the server (the page marked, one code file
 // at a new version).
-//   node tests/page-kept-first.js [--local]
+//   [LAG=560] node tests/page-kept-first.js [--local]
 // --local: the page with the working tree's changes to atlas-app.html since REV (default HEAD), as the demo's build fills
 // them in (the switch's registration is the page's)
 var { chromium } = require('playwright'), http = require('http'), cp = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
@@ -15,7 +15,7 @@ if ((process.env.HTTPS_PROXY || process.env.https_proxy) && !process.env.NODE_US
 var LIVE = 'https://viewer-source.github.io', here = path.join(__dirname, '..'), bad = 0, S = { release: 0, kill: false, hold: 0, asked: {}, vers: {} };
 function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); }
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-var seen = {}, FILE = '', local = process.argv.indexOf('--local') > 0;
+var LAG = +(process.env.LAG || 0), seen = {}, FILE = '', local = process.argv.indexOf('--local') > 0;
 function hunks() {
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];
   var fill = function (t) { return t.split('{{ include.index | relative_url }}').join('/index.json'); };
@@ -48,6 +48,7 @@ function live(u) { if (!seen[u]) seen[u] = fetch(LIVE + u, { redirect: 'manual',
         body = Buffer.from(h);
       }
       if (p === '/' && S.hold) await wait(S.hold);
+      if (LAG) await wait(LAG);   // LAG=ms: every answer held, a slow line's stand-in (the harness's slow4g: 560)
       res.writeHead(r.status, { 'content-type': r.type || 'application/octet-stream', 'cache-control': p === '/sw.js' ? 'no-store' : 'no-cache' });
       res.end(body);
     } catch (e) { res.writeHead(502); res.end(); }
