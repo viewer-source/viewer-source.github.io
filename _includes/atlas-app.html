@@ -3656,15 +3656,17 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   });
   // the drawing on a layer of its own while the map moves; not while editing with parts past the drawing's box (a node
   // moved past its edge, until the map is drawn again): overflow shows them there, paint containment would cut them off
+  var panAsked = false;   // looked at once per move of the map (the editor's answer compares its texts)
   function panLayer() {
-    if (view.classList.contains('m2-pan-layer')) return;
-    if (!grid.classList.contains('m2-editing') || (ed && ed.framed && ed.framed())) view.classList.add('m2-pan-layer');
+    if (panAsked) return;
+    panAsked = true;
+    if (!(grid.classList.contains('m2-editing') || grid.classList.contains('m2-ed-pre')) || (ed && ed.framed && ed.framed())) view.classList.add('m2-pan-layer');
   }
   function drop(e) {   // a pointer whose release never came: it no longer drags the map
     if (vband && vband.id === e.pointerId) { vband = null; return; }
     if (!pts[e.pointerId]) return;
     delete pts[e.pointerId]; press = null; last = null; mid = null;
-    if (!Object.keys(pts).length) { view.classList.remove('m2-drag', 'm2-pan-layer'); vel = []; two = false; }
+    if (!Object.keys(pts).length) { view.classList.remove('m2-drag', 'm2-pan-layer'); panAsked = false; vel = []; two = false; }
   }
   view.addEventListener('lostpointercapture', drop);
   view.addEventListener('pointermove', function (e) {
@@ -3727,7 +3729,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       var sum = 0; vel.forEach(function (x) { sum += x[1]; });
       fling(sum / Math.max(16, vel[vel.length - 1][0] - vel[0][0]));
     }
-    if (!left) { view.classList.remove('m2-drag', 'm2-pan-layer'); vel = []; two = false; }
+    if (!left) { view.classList.remove('m2-drag', 'm2-pan-layer'); panAsked = false; vel = []; two = false; }
   }
   view.addEventListener('pointerup', release);
   view.addEventListener('pointercancel', release);
@@ -8278,8 +8280,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   var ed = { paint: function () { if (editor) editor.paint(); }, away: function () { if (editor) editor.away(); },
              leaving: function (m) { if (editor) editor.leaving(m); }, left: function (m) { if (editor) editor.left(m); },
              pictured: function (failed) { if (editor && editor.pictured) editor.pictured(failed); },
-             again: function () { if (editor && editor.again) editor.again(); },
-             framed: function () { return !!(editor && editor.framed && editor.framed()); },   // the editor's drawing is of the map as it stands (nothing past its box)   // an Edit window waiting for a public version's working map (workFor) goes on
+             again: function () { if (editor && editor.again) editor.again(); },   // an Edit window waiting for a public version's working map (workFor) goes on
+             framed: function () { return !!(editor && editor.framed && editor.framed()); },   // the editor's drawing is of the map as it stands (nothing past its box)
              keep: keep, boxes: boxes };
 })();
 </script>

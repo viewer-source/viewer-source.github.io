@@ -1482,7 +1482,7 @@
       // changed, and those with an arc to such a node (its middle, outline and the arc's points are what they are
       // worked out from); all of them when the circles changed. The rest are as the last draw left them, which is as read
       var H = null;
-      if (!ringsNew && !opt.allHubs) {   // allHubs: every one worked out again, as before (tests/live-hubs.js compares the two)
+      if (rk === null && !ringsNew && !opt.allHubs) {   // with circles given, every one (a hub bent by a circle may lie at no node moved); allHubs: every one, as before (tests/live-hubs.js compares the two)
         var N = new Set(reread), hub = function (n) { return m.nodes[n] && HUBS.has(m.nodes[n].kind); };
         touched.forEach(function (id) { var e = byE[id][0]; N.add(get(e, 'source')); N.add(get(e, 'target')); });
         H = new Set();

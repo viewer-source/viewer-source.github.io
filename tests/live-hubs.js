@@ -3,7 +3,7 @@
 // against the whole way (opt.allHubs: every process and gate worked out again at every draw, as before): for every
 // GraphML map, two sessions given the same run of moves (a node shifted, shifted further with a bend point of its arc
 // moved, another node shifted and the first put back, a node resized, everything put back, a process moved rigidly
-// with its neighbours and bend points) must give the same drawings, draw by draw; four runs a map, from other nodes.
+// with its neighbours and bend points, then a node on a circle drawn twice with the same circle) must give the same drawings, draw by draw; four runs a map, from other nodes.
 //   node tests/live-hubs.js [GraphML files or folders ...]   (default: maps/ and test-maps/ of the data repository beside, else of the viewer folder)
 var fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), DP = require('@xmldom/xmldom').DOMParser;
@@ -23,11 +23,10 @@ var bad = 0, maps = 0, draws = 0, seen = {};
 files.forEach(function (f, fi) {
   var t = fs.readFileSync(f, 'utf8'), key = t.length + ':' + t.slice(0, 200) + t.slice(-200);
   if (seen[key]) return; seen[key] = 1;
-  var r = new DP().parseFromString(t, 'application/xml').documentElement, box = {}, kind = {}, edges = [];
+  var r = new DP().parseFromString(t, 'application/xml').documentElement, box = {}, edges = [];
   all(r, GNS, 'node').forEach(function (n) {
     var g = all(n, YNS, 'Geometry')[0]; if (!g) return;
     box[n.getAttribute('id')] = ['x', 'y', 'width', 'height'].map(function (k) { return parseFloat(g.getAttribute(k)); });
-    kind[n.getAttribute('id')] = /SBGN (process|class)|Process|Operator|and|or|not/i.test(n.textContent.slice(0, 3000)) ? 1 : 0;
   });
   all(r, GNS, 'edge').forEach(function (e) {
     var pa = all(e, YNS, 'Path')[0];
@@ -58,12 +57,16 @@ files.forEach(function (f, fi) {
     [o(b, sh(b, 0, 0, 8)), {}],
     [{}, {}],
     [rigid, rp],
+    [{}, {}],
+    [o(a, sh(a, 12, -7)), {}, ring()],
+    [o(a, sh(a, 14, -7)), {}, ring()],
     [{}, {}]
   ];
+  function ring() { var q = box[a], c = [q[0] + q[2] / 2, q[1] + q[3] / 2], m = [a].concat(edges.filter(function (e) { return e.s === a || e.t === a; }).map(function (e) { return e.s === a ? e.t : e.s; }).filter(function (n) { return box[n]; }).slice(0, 3)); return [{ id: 'c1', x: c[0] + 40, y: c[1], r: 40, m: m }]; }
   function sorted(out) { if (!out) return 'null'; var s = {}; ['e', 'n'].forEach(function (k) { s[k] = {}; Object.keys(out[k]).sort().forEach(function (id) { s[k][id] = out[k][id]; }); }); return JSON.stringify(s); }
   function o(n, v) { var x = {}; x[n] = v; return x; }
   runs.forEach(function (run, i) {
-    var x = sorted(A.draw(run[0], run[1], [])), y = sorted(B.draw(run[0], run[1], []));   // the same drawings, whatever order the keys come in
+    var x = sorted(A.draw(run[0], run[1], [], null, run[2])), y = sorted(B.draw(run[0], run[1], [], null, run[2]));   // the same drawings, whatever order the keys come in
     draws++;
     if (x !== y) { bad++; if (bad < 20) console.log(path.relative(data, f) + ': draw ' + (i + 1) + ' differs (' + x.length + ' against ' + y.length + ' characters)'); }
   });
