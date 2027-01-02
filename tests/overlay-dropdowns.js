@@ -42,7 +42,7 @@ function viewerHunks() {
     }
     await page.goto(base, { waitUntil: 'load' });
     await page.evaluate(function () { localStorage.removeItem('atlas-overlays:' + location.pathname); });
-    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#test-enos-celldesigner'), { waitUntil: 'load' });
+    await page.goto('about:blank'); await page.goto(await mapAddr.url(base + '#' + (process.env.MAP || 'test-enos-celldesigner')), { waitUntil: 'load' });
     await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && /\.svg|^blob:/.test(i.src || ''); }, null, { timeout: 30000 });
     await settle(page, 2000);
     if (!(await page.$('#m2-info .m2-ov-list, #m2-info .m2-ov-drop'))) await page.click('#m2-rail .m2-ri[data-win="plug"]');
