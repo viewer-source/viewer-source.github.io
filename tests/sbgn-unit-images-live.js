@@ -158,7 +158,7 @@ var MAP = 'test-glycolysis-sbgn', SVI = 'n23_sv0', UII = 'n23_ui0', SV2 = 'n24_s
     var t6 = await now(), uid = kids(glyphs.filter(function (x) { return x.getAttribute('id') === aid; })[0], 'glyph').filter(function (c) { return c.getAttribute('class') === 'unit of information'; })[0].getAttribute('id');
     ok('6. a style names the activity\'s unit, drawn at its key', images(t6)[uid] === 'glyphs/red-unit.png' && !!(await drawnU(aid + '#u0')), JSON.stringify(images(t6)));
     var m6 = await menuAt([U[0] + U[2] / 2, U[1] + U[3] / 2]);
-    ok('6. its right-click: the activity\'s items and the image\'s', m6.some(function (x) { return /^Make /.test(x); }) && m6.indexOf('Replace image\u2026') >= 0, m6.join(' | '));
+    ok('6. its right-click: the activity\'s items and the image\'s', m6.some(function (x) { return /^Change identity/.test(x); }) && m6.indexOf('Replace image\u2026') >= 0, m6.join(' | '));
     await page.keyboard.press('Escape');
   }
   ok('no script error', !errs.length, errs.slice(0, 3).join(' | '));

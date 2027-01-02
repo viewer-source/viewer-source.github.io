@@ -112,7 +112,9 @@ var LIVE = ['tm-w1', 'tm-w2'], GA = 'ga2d00', GI = 'gb2d00', GE = 'gc2d00', GZ =
   var tab = function () { return page.evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'); return t ? t.getAttribute('data-space') : ''; }); };
   var toTab = async function (s) { if ((await tab()) !== s) { await page.click('.m2-space-sw [data-space="' + s + '"]'); await settle(page, 2000); } };
   var R = function (id) { return '#m2-list .m2-map:not(.m2-binned)[data-key~="' + id + '"]'; }, H = clip.headSel;
-  var menu = async function (sel) { await page.locator(sel).scrollIntoViewIfNeeded(); await page.click(sel, { button: 'right' }); await settle(page, 300); return page.$$eval('.m2-cx[role="menu"] > button', function (l) { return l.map(function (x) { return x.firstChild ? x.firstChild.textContent.trim() : ''; }); }); };
+  var menu = async function (sel) {
+    for (var i = 0; ; i++) try { await page.locator(sel).scrollIntoViewIfNeeded(); break; } catch (e) { if (i > 2 || !/not attached/.test(e.message)) throw e; await settle(page, 300); }   // the list drawn again as its pending work ends: the row found anew
+    await page.click(sel, { button: 'right' }); await settle(page, 300); return page.$$eval('.m2-cx[role="menu"] > button', function (l) { return l.map(function (x) { return x.firstChild ? x.firstChild.textContent.trim() : ''; }); }); };
   var labels = async function (sel) { var l = await menu(sel); await page.keyboard.press('Escape'); await settle(page, 200); return l; };
   var choose = async function (sel, item) { await menu(sel); var r = await clip.pick(page, item); await settle(page, 3000); return r === true; };
   var undo = async function () { await page.keyboard.press(mod + '+z'); await settle(page, 3000); }, redo = async function () { await page.keyboard.press(mod + '+Shift+z'); await settle(page, 3000); };

@@ -4,7 +4,8 @@
 // writable, writes never sent; an If-None-Match that matches the answer's ETag is answered 304, as GitHub does (a 304
 // is not counted against the hourly allowance). A load is over once no read came for QUIET s (default 20).
 // Checks: a warm reload and a reload after one change read at most WARM reads (default 40) counted against the
-// allowance; the changed map is read (its file once) and its new version shown in the list. Passed on the working
+// allowance; the changed map is read (its file once) and its new version shown in the list. A cold load waits, besides, until
+// the maps are kept (the pack is worked on with no read for a while). Passed on the working
 // tree (--local), it writes tests/owner-reads-stamp.json, which release/check.js reads (release/owner-reads-stamp.js):
 // a release is refused when the code that reads GitHub changed since, or a reload read over 20 files. The play keeps
 // what never changes (a file by its blob sha) in the system's temporary folder, so a run after the first asks GitHub
@@ -162,7 +163,12 @@ var packBy = {}; Object.keys(packFiles).forEach(function (n) { packBy[packFiles[
     return n;
   };
   await page.goto(URL0, { waitUntil: 'load' });
-  var t = await settle(), n0 = report('cold', t), p0 = await privCount();
+  var t = await settle();
+  // the first opening reads the pack's parts in bulk and then works on them with no read for a while (over QUIET s on a
+  // loaded machine): the cold load is over once the maps are kept, and no read came for QUIET s after that
+  for (var tk = Date.now(); Object.keys(await kept()).length <= 100 && Date.now() - tk < MAX * 1000;) await page.waitForTimeout(2000);
+  t += await settle();
+  var n0 = report('cold', t), p0 = await privCount();
   ok('cold load: the owner\'s maps arrived (' + p0 + ' in the list)', p0 > 100);
   var k0 = await kept(); ok('cold load: the owner\'s maps kept in this browser (' + Object.keys(k0).length + ')', Object.keys(k0).length > 100);
   if (limit) {

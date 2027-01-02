@@ -46,7 +46,7 @@ if (!data) { console.log('give --data=<clone of the site\'s data repository>'); 
       return [0.5, 0.35, 0.65, 0.25, 0.75].map(function (f) { var p = q.getPointAtLength(L * f); return [m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f]; }); }, id);
     for (var p of ps) {
       await page.mouse.click(p[0], p[1], { button: 'right' }); await settle(page, 200);
-      var l = await page.$$eval('.m2-cx > *', function (l) { return l.map(function (x) { return x.classList.contains('m2-sep') ? '|' : (x.querySelector('button') || x).textContent.replace(/[⌫▶]|Del$/g, '').trim(); }); });
+      var l = await page.$$eval('.m2-cx > *', function (l) { return l.map(function (x) { return x.classList.contains('m2-sep') ? '|' : (x.querySelector('button') || x).textContent.replace(/[⌫▶]|Del(ete)?$/g, '').trim(); }); });
       if (l.indexOf('Select all lines') >= 0) return l;
       await page.keyboard.press('Escape');   // the menu, not the selection
     }
