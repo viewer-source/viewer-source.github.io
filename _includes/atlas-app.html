@@ -383,6 +383,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   #m2-epanel { display: none; grid-column: 3; grid-row: 1; position: relative; min-width: 0; box-sizing: border-box; width: var(--m2-info-w, 230px); }
   .m2.m2-edit-right.m2-win-edit:not(.m2-edit-off) { grid-template-columns: var(--m2-list-w, 260px) minmax(600px, 1fr) var(--m2-info-w, 230px); }
   .m2-edit-right.m2-win-edit:not(.m2-edit-off) #m2-epanel { display: block; }
+  .m2-edit-right.m2-win-edit.m2-ed-shell-on #m2-epanel { display: block; }   /* the Edit window's copy at a reload in edit mode, while the editor's code is still loading (m2-edit-off): shown where the editor's will be, so the map window keeps its width (book viewer/reload-blinks-14) */
   .m2-edit-right.m2-win-edit:not(.m2-edit-off) > .m2-info:not(.m2-over), .m2-edit-right.m2-win-edit:not(.m2-edit-off) #m2-split-r { display: none !important; }
   #m2-epanel #m2-editwin { display: block; max-height: none; overflow: visible; }   /* on the right the panel scrolls, sized to the map window's foot (listHeight); the cap above is the left place's */
   #m2-epanel-in { max-height: calc(100vh / var(--zoom, 1) - 60px); overflow-y: auto; overscroll-behavior: contain; }   /* not pinned: it goes up with the map window when the page scrolls, as the list's column does */
@@ -4072,7 +4073,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (!S.rec) return;
       var ew = document.getElementById('m2-editwin'), sh = document.createElement('div');
       sh.className = 'm2-ed-shell'; sh.innerHTML = S.rec.html;
-      ew.classList.add('m2-ed-shelled'); ew.appendChild(sh); S.el = sh;
+      ew.classList.add('m2-ed-shelled'); ew.appendChild(sh); S.el = sh; grid.classList.add('m2-ed-shell-on');
       if (window.ResizeObserver) (S.ro = new ResizeObserver(function () { if (S.el) ew.style.minHeight = S.el.offsetHeight + 'px'; })).observe(sh);   // the window as tall as the copy, before each paint (the copy lies over its own, shorter parts)
       sh.addEventListener('mousedown', function (e) { if (e.target.closest && e.target.closest('select, input, textarea')) e.preventDefault(); }, true);   // a list not opened on the copy
       sh.addEventListener('click', hold, true); sh.addEventListener('dblclick', hold, true);
@@ -4103,6 +4104,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       clearTimeout(S.timer); S.wait(false);
       var ew = document.getElementById('m2-editwin'), h = S.held;
       if (S.el) { S.el.remove(); ew.classList.remove('m2-ed-shelled'); ew.style.minHeight = ''; }
+      grid.classList.remove('m2-ed-shell-on');
       if (S.ro) { S.ro.disconnect(); S.ro = null; }
       if (S.gridEl) S.gridEl.remove();
       grid.classList.remove('m2-ed-pre');
