@@ -51,7 +51,23 @@ function activate() {
 }
 self.addEventListener('message', function (e) {   // the page asks which layout and scope answer it
   if (e.data === 'kept?' && e.source) e.source.postMessage({ kept: NAME, net: down ? 'down' : 'up' });
+  // { fresh: the asking page's release }: a newer release kept whole is said to it (fresh: its release), else one is
+  // looked for behind it (stage, which says it to every page once kept); FIRST 'kept' only
+  if (e.data && typeof e.data.fresh === 'number' && FIRST === 'kept' && !KILL) {
+    var src = e.source, at = e.data.fresh;
+    e.waitUntil(kept(self.registration.scope).then(function (k) {
+      if (!k) return;
+      return k.clone().text().then(function (t) {
+        var s = stampOf(t);
+        if (s > at) { if (src) src.postMessage({ fresh: s }); return; }
+        return stage(self.registration.scope, k);
+      });
+    }).catch(function (x) { failed("sw.js fresh", x); }));
+  }
 });
+// a page's release: its build time (the page's BUILD, '?v=<seconds>'); 0 when it names none
+function stampOf(t) { var m = /var BUILD = '\?v=(\d+)'/.exec(t || ''); return m ? +m[1] : 0; }
+function freshSay(s) { return self.clients.matchAll({ type: 'window' }).then(function (cs) { cs.forEach(function (c) { c.postMessage({ fresh: s }); }); }); }
 
 function keyOf(url) { var u = new URL(url); return u.origin + u.pathname; }
 function keep(req, r) {   // a whole answer kept under its path, with the address it came from
@@ -116,19 +132,28 @@ self.addEventListener('fetch', function (e) {
 // put under their full address (the staged copies; a path's copy stays the page's served now), then the page is kept.
 // One failed: the page is not kept, so the next load stays on the release it has, whole. A staged copy goes to its path's
 // place when the page asks for it (fromStage); a new staging drops the staged copies of an earlier one.
+// Never backwards: a page whose release is not newer than the kept one's (a CDN's older copy) is left. Once kept, every
+// page of this scope is told (freshSay), so it can take the release at a quiet moment (atlas-app.html freshTake).
+// One staging at a time: a navigation and a page's ask at once share it.
+var staging = null;
 function stage(url, k) {
-  return fetch(url, { cache: 'no-cache', credentials: 'same-origin' }).then(function (r) {
+  if (staging) return staging;
+  staging = fetch(url, { cache: 'no-cache', credentials: 'same-origin' }).then(function (r) {
     net(false);
     if (!r || r.status !== 200 || r.type !== 'basic') return;
     return Promise.all([r.clone().text(), k.text()]).then(function (t) {
       if (t[0] === t[1]) return;
+      var s = stampOf(t[0]), was = stampOf(t[1]);
+      if (s && was && s <= was) return;
       return caches.open(NAME).then(function (c) {
         return c.keys().then(function (ks) { return Promise.all(ks.filter(function (q) { return !!new URL(q.url).search; }).map(function (q) { return c.delete(q); })); })
           .then(function () { return code(c, t[0]); })
-          .then(function (ok) { if (ok) return keep(new Request(url), r); });
+          .then(function (ok) { if (ok) return keep(new Request(url), r).then(function () { if (s) return freshSay(s); }); });
       });
     });
-  }, function (x) { if (!x || x.name !== 'AbortError') net(true); }).catch(function (e) { failed("sw.js stage", e); });
+  }, function (x) { if (!x || x.name !== 'AbortError') net(true); }).catch(function (e) { failed("sw.js stage", e); })
+    .then(function () { staging = null; });
+  return staging;
 }
 function code(c, t) {   // true once every code file the page names, kept here at another version, is staged at its own
   var m = /var CODE_V = (\{[^\n]*?\});/.exec(t), cv = null, urls = {};

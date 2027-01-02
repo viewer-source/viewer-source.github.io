@@ -12,7 +12,7 @@ if ((process.env.HTTPS_PROXY || process.env.https_proxy) && !process.env.NODE_US
   var run = cp.spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: Object.assign({}, process.env, { NODE_USE_ENV_PROXY: '1', NODE_NO_WARNINGS: '1', NO_PROXY: 'localhost,127.0.0.1', no_proxy: 'localhost,127.0.0.1' }) });
   process.exit(run.status === null ? 1 : run.status);
 }
-var LIVE = 'https://viewer-source.github.io', here = path.join(__dirname, '..'), bad = 0, S = { release: false, kill: false, hold: 0, asked: {} };
+var LIVE = 'https://viewer-source.github.io', here = path.join(__dirname, '..'), bad = 0, S = { release: 0, kill: false, hold: 0, asked: {}, vers: {} };
 function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); }
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 var seen = {}, FILE = '', local = process.argv.indexOf('--local') > 0;
@@ -40,9 +40,12 @@ function live(u) { if (!seen[u]) seen[u] = fetch(LIVE + u, { redirect: 'manual',
         if (miss && !S.missSaid) { S.missSaid = 1; ok('the working tree applies to the page', false, miss + ' of ' + H.length); }
         body = Buffer.from(tx);
       }
-      if (p === '/' && S.release) {
-        var h = body.toString(), m = /var CODE_V = (\{[^\n]*?\});/.exec(h), cv = JSON.parse(m[1]);
-        S.ver = cv[FILE] = 'rel' + Date.now().toString(36); h = h.replace(m[0], 'var CODE_V = ' + JSON.stringify(cv) + ';').replace('</body>', '<meta name="m2-release-test" content="new"></body>'); body = Buffer.from(h);
+      if (p === '/' && S.release) {   // release n: one code file at a new version, the page marked n, its build time n minutes later
+        var h = body.toString(), m = /var CODE_V = (\{[^\n]*?\});/.exec(h), cv = JSON.parse(m[1]), b = /var BUILD = '\?v=(\d+)'/.exec(h);
+        if (!S.vers[S.release]) S.vers[S.release] = 'rel' + S.release + Date.now().toString(36);
+        S.ver = cv[FILE] = S.vers[S.release]; h = h.replace(m[0], 'var CODE_V = ' + JSON.stringify(cv) + ';').replace('</body>', '<meta name="m2-release-test" content="' + S.release + '"></body>');
+        if (b) h = h.replace(b[0], "var BUILD = '?v=" + (+b[1] + 60 * S.release) + "'");
+        body = Buffer.from(h);
       }
       if (p === '/' && S.hold) await wait(S.hold);
       res.writeHead(r.status, { 'content-type': r.type || 'application/octet-stream', 'cache-control': p === '/sw.js' ? 'no-store' : 'no-cache' });
@@ -55,7 +58,7 @@ function live(u) { if (!seen[u]) seen[u] = fetch(LIVE + u, { redirect: 'manual',
   await ctx.addInitScript(function () { try { localStorage.setItem('atlas-sw-test', '1'); localStorage.setItem('atlas-sw-first', 'kept'); localStorage.setItem('atlas-remind-off', '{"site":1}'); } catch (e) {} });
   var page = ctx.pages()[0] || await ctx.newPage(), errs = [];
   page.on('pageerror', function (e) { errs.push(e.message); });
-  var state = function () { return page.evaluate(function () { var c = navigator.serviceWorker.controller; return { ctl: c ? c.scriptURL : '', mark: !!document.querySelector('meta[name="m2-release-test"]') }; }); };
+  var state = function () { return page.evaluate(function () { var c = navigator.serviceWorker.controller; var t = document.querySelector('meta[name="m2-release-test"]'); return { ctl: c ? c.scriptURL : '', mark: t ? +t.content : 0 }; }); };
   await page.goto(base + '#glycolysis-cardiac', { waitUntil: 'load' }); await wait(6000);
   await page.reload({ waitUntil: 'load' }); await wait(6000);
   await page.reload({ waitUntil: 'load' }); await wait(4000);
@@ -71,17 +74,42 @@ function live(u) { if (!seen[u]) seen[u] = fetch(LIVE + u, { redirect: 'manual',
       .then(function (ks) { var p = ks.map(function (k) { return new URL(k.url).pathname.slice(1); }); return Object.keys(cv).filter(function (f) { return p.indexOf(f) >= 0 && /\.js$/.test(f); })[0] || ''; });
   });
   ok('a code file kept to stage', !!FILE, FILE);
-  S.release = true;
-  await page.reload({ waitUntil: 'load' }); s = await state();
-  ok('the reload after a release still shows the release kept', !s.mark);
+  var navs = 0; page.on('framenavigated', function (f) { if (f === page.mainFrame()) navs++; });
+  var markBy = async function (n, ms) { var t = Date.now(); while (Date.now() - t < ms) { try { if ((await state()).mark === n) return Date.now() - t; } catch (e) {} await wait(250); } return -1; };
+  S.release = 1;
+  var tr = Date.now(); await page.reload({ waitUntil: 'load' }); s = await state(); navs = 0;
+  ok('the reload after a release shows the release kept at once', !s.mark);
   for (var i = 0; i < 40 && !S.asked['/' + FILE + '?v=' + S.ver]; i++) await wait(500);
   ok('the new release\'s code file fetched behind it', !!S.asked['/' + FILE + '?v=' + S.ver], FILE + '?v=' + S.ver);
-  await wait(3000);
-  var n0 = S.asked['/' + FILE + '?v=' + S.ver] || 0;
-  await page.reload({ waitUntil: 'load' }); await wait(3000); s = await state();
-  ok('the next reload shows the new release', s.mark);
+  var n0 = S.asked['/' + FILE + '?v=' + S.ver] || 0, by = await markBy(1, 20000);   // part 4: taken by the page itself
+  ok('the new release taken by the page itself, no reload asked', by >= 0 && navs === 1, (by >= 0 ? ((Date.now() - tr) / 1000).toFixed(1) + ' s from the reload' : 'not within 20 s') + ', page loads ' + navs);
   var got = await page.evaluate(function (u) { return fetch(u).then(function (r) { return r.status; }); }, base + FILE + '?v=' + S.ver);
   ok('its code file answered from the staged copy, not the network', got === 200 && (S.asked['/' + FILE + '?v=' + S.ver] || 0) === n0, 'network asks ' + n0 + ' -> ' + (S.asked['/' + FILE + '?v=' + S.ver] || 0));
+  await wait(8000);
+  ok('taken once: no further load of its own', navs === 1, 'page loads ' + navs);
+  // not while a name is typed: a text field focused with text in it, then left
+  await page.evaluate(function () { var b = document.createElement('input'); b.id = 'test-typed'; document.body.appendChild(b); b.focus(); }); await page.keyboard.type('gly');
+  S.release = 2; await page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); });   // the page asks the worker again (as at a return to the tab)
+  for (i = 0; i < 40 && !S.asked['/' + FILE + '?v=' + S.vers[2]]; i++) await wait(500);
+  await wait(9000); s = await state();
+  ok('not taken while a text field is typed in', s.mark === 1, 'shows ' + s.mark);
+  await page.evaluate(function () { document.getElementById('test-typed').blur(); });
+  by = await markBy(2, 15000);
+  ok('taken once the field is left, with no press for 4 s', by >= 0, by >= 0 ? (by / 1000).toFixed(1) + ' s after' : 'not within 15 s');
+  // not while a save waits in the outbox
+  await page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-outbox', 1); r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains('saves')) r.result.createObjectStore('saves'); }; r.onsuccess = function () { var d = r.result, t = d.transaction('saves', 'readwrite'); t.objectStore('saves').put({ key: 'test|x', id: 'x', text: '' }, 'test|x'); t.oncomplete = function () { d.close(); res(); }; }; }); });
+  S.release = 3; await page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); });
+  for (i = 0; i < 40 && !S.asked['/' + FILE + '?v=' + S.vers[3]]; i++) await wait(500);
+  await wait(9000); s = await state();
+  ok('not taken while a save waits in the outbox', s.mark === 2, 'shows ' + s.mark);
+  await page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-outbox'); r.onsuccess = function () { var d = r.result, t = d.transaction('saves', 'readwrite'); t.objectStore('saves').clear(); t.oncomplete = function () { d.close(); res(); }; }; }); });
+  by = await markBy(3, 15000);
+  ok('taken once the outbox is empty', by >= 0, by >= 0 ? (by / 1000).toFixed(1) + ' s after' : 'not within 15 s');
+  // never backwards: a CDN's older copy (release 2 again) after 3 is kept
+  S.release = 2; await page.reload({ waitUntil: 'load' }); await wait(8000); s = await state();
+  ok('an older release behind the kept one is never taken', s.mark === 3, 'shows ' + s.mark);
+  await page.reload({ waitUntil: 'load' }); await wait(2000); s = await state();
+  ok('nor kept for the next reload', s.mark === 3, 'shows ' + s.mark);
   S.kill = true; await page.close(); page = await ctx.newPage(); await page.goto(base, { waitUntil: 'load' }); await wait(5000); await page.close(); await wait(3000);
   page = await ctx.newPage(); await page.goto(base, { waitUntil: 'load' }); await wait(4000);
   var k = await page.evaluate(function () { return Promise.all([navigator.serviceWorker.getRegistrations(), caches.keys()]).then(function (x) { return { regs: x[0].length, caches: x[1].filter(function (n) { return n.indexOf('offline-') === 0; }).length }; }); });

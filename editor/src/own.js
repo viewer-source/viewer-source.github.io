@@ -5333,6 +5333,10 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function placesDrop() { plc = null; plcTag = null; try { localStorage.removeItem(PLC_KEY); } catch (e) { failed("own.js placesDrop", e); } }   // places.tsv's copy in this browser (the private folders' names, map IDs and titles) let go with the token
     var own;
     function __run29() {   // run at start, in order (__start)
+    window.addEventListener('online', function () {   // the connection back: a listing that found GitHub unreached read now, not at its minute
+      if (listFailKind() !== 'net' || !privOn()) return;
+      clearTimeout(privLimitT); privLimitT = null; privRead();
+    });
     window.addEventListener('pointerdown', function (e) {   // where the last press was: the list, else elsewhere (a menu keeps it as it was)
       var t = e.target.closest ? e.target : e.target.parentElement;
       if (t && t.closest('.m2-cx, #m2-ed-undo, #m2-ed-redo')) return;   // the Undo and Redo buttons follow the press before them

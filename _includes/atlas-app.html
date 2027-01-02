@@ -7174,6 +7174,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (e.data && e.data.net && (e.data.net === 'down') !== offDown) {   // the connection as the worker meets it
         offDown = e.data.net === 'down'; offCheck(); if (!offDown) offSoon(); else offProbe();
       }
+      if (e.data && typeof e.data.fresh === 'number') freshSeen(e.data.fresh);
       if (!e.data || !e.data.kept || e.data.kept === offName) return;
       var was = offName; offName = e.data.kept;
       if (was || !offHeld) { offAsked = {}; offFirst(); offPage(); }   // the first visit, or another worker or layout took over (the page's files kept in its cache too)
@@ -7202,7 +7203,57 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       offAsked[a.href] = 1; netFetch(a.href, { priority: 'low' }).then(function (r) { return r.ok && r.blob(); }).catch(function () { delete offAsked[a.href]; });
     });
   }
-  function offAsk() { var w = offWorker(), c = w && w.controller; if (c) c.postMessage('kept?'); }
+  function offAsk() { var w = offWorker(), c = w && w.controller; if (c) { c.postMessage('kept?'); c.postMessage({ fresh: FRESH_AT }); } }
+  // A newer release kept whole behind this page (sw.js FIRST 'kept': staged with its code, the worker says so) is taken
+  // by the page itself at a quiet moment: nothing waiting in the outbox (a save under way stays there until GitHub has
+  // it), no button held and no press, key or wheel for FRESH_QUIET ms, no text field or name being typed in, no question
+  // open. Taken by a reload answered from the kept copy, so the new release comes whole (its page and the code it names)
+  // with the map where it was (the reload's record, atlas-reload); never two releases in one page. Once per release: a
+  // reload that still shows the older one (the copy let go meanwhile) is not repeated. Hidden, it waits for no quiet.
+  var FRESH_AT = +BUILD.slice(3) || 0, FRESH_QUIET = 4000, freshTo = 0, freshTimer = 0, freshIn = 0, freshHeld = false;
+  try { var fw = +sessionStorage.getItem('atlas-fresh') || 0; if (fw && fw <= FRESH_AT) sessionStorage.removeItem('atlas-fresh'); } catch (e) { failed("atlas-app.html fresh", e); }
+  ['pointerdown', 'keydown', 'wheel', 'input'].forEach(function (t) { window.addEventListener(t, function () { freshIn = Date.now(); if (t === 'pointerdown') freshHeld = true; }, { capture: true, passive: true }); });
+  ['pointerup', 'pointercancel'].forEach(function (t) { window.addEventListener(t, function () { freshHeld = false; freshIn = Date.now(); }, { capture: true, passive: true }); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) freshTry(); else { offAsk(); } });
+  function freshSeen(s) {
+    if (!(s > FRESH_AT) || s <= freshTo) return;
+    try { if (+sessionStorage.getItem('atlas-fresh') === s) return; } catch (e) { return; }   // this release's reload was made and did not bring it
+    freshTo = s; freshTry();
+  }
+  function freshTyping() {
+    var a = document.activeElement;
+    if (!a) return false;
+    if (a.isContentEditable || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT') return true;
+    return a.tagName === 'INPUT' && !/^(button|checkbox|radio|range|color|file|submit|reset|image)$/i.test(a.type || '');
+  }
+  function freshStores() {   // true when the outbox and the list's changes hold nothing (the databases looked for first: opening one makes it)
+    if (!window.indexedDB) return Promise.resolve(true);
+    if (!indexedDB.databases) return Promise.resolve(false);
+    var count = function (db, st) {
+      return new Promise(function (res) {
+        var r = indexedDB.open(db);
+        r.onerror = r.onblocked = function () { res(1); };
+        r.onsuccess = function () { var d = r.result; try { if (!d.objectStoreNames.contains(st)) { d.close(); return res(0); } var q = d.transaction(st, 'readonly').objectStore(st).count(); q.onsuccess = function () { d.close(); res(q.result); }; q.onerror = function () { d.close(); res(1); }; } catch (x) { d.close(); res(1); } };
+      });
+    };
+    return indexedDB.databases().then(function (l) {
+      var has = {}; (l || []).forEach(function (d) { if (d && d.name) has[d.name] = 1; });
+      return Promise.all([has['atlas-outbox'] ? count('atlas-outbox', 'saves') : 0, has['atlas-ops'] ? count('atlas-ops', 'ops') : 0]);
+    }).then(function (n) { return !n[0] && !n[1]; }, function () { return false; });
+  }
+  function freshTry() {
+    clearTimeout(freshTimer);
+    if (!(freshTo > FRESH_AT)) return;
+    var hid = document.hidden, wait = hid ? 0 : FRESH_QUIET - (Date.now() - freshIn);
+    if (!hid && (freshHeld || wait > 0)) return void (freshTimer = setTimeout(freshTry, Math.max(wait, 500)));
+    if (freshTyping() || (own && own.naming && own.naming()) || document.querySelector('.m2-me-veil')) return void (freshTimer = setTimeout(freshTry, 2000));
+    freshStores().then(function (empty) {
+      if (!(freshTo > FRESH_AT)) return;
+      if (!empty || (!document.hidden && Date.now() - freshIn < FRESH_QUIET) || freshHeld || freshTyping()) return void (freshTimer = setTimeout(freshTry, 3000));
+      try { sessionStorage.setItem('atlas-fresh', String(freshTo)); } catch (e) { return; }
+      location.reload();
+    });
+  }
   function offRefresh() {   // the paths the worker keeps now, whatever the connection (Keep for offline's items)
     if (!offName || !window.caches) return Promise.resolve();
     return offOpen().then(function (c) { return c ? c.keys() : []; }).then(function (ks) {

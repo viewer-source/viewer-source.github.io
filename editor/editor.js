@@ -24021,6 +24021,12 @@
   }
   var own;
   function __run292() {
+    window.addEventListener("online", function() {
+      if (listFailKind() !== "net" || !privOn()) return;
+      clearTimeout(privLimitT);
+      privLimitT = null;
+      privRead();
+    });
     window.addEventListener("pointerdown", function(e) {
       var t = e.target.closest ? e.target : e.target.parentElement;
       if (t && t.closest(".m2-cx, #m2-ed-undo, #m2-ed-redo")) return;
