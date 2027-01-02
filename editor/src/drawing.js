@@ -181,7 +181,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var yLive, liveY;
     function __run3() {   // run at start, in order (__start)
     yLive = null;
-    liveY = { glyphs: function () {}, lines: yLines, holders: null };
+    liveY = { glyphs: function () {}, lines: yLines, holders: null, ahead: function (t) { yAhead(t); } };
     }
     function svgEl(svg) {   // a group of the renderer's drawing as an element of this page
       var g = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' + svg + '</svg>', 'image/svg+xml').documentElement.firstElementChild;

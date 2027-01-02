@@ -1819,6 +1819,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     function showDrawing(r) {
         if (r[1].length) warn('Drawn with warnings: ' + r[1].join('; '));
         var svg = r[0]; lastSvg = svg; lastFor = [shared.text, shared.F.beside(), site && site.id, shared.afSbgn];   // [3]: drawn in the SBGN AF view, never kept, saved or downloaded (drawing.js)
+        var lv = on && !shared.afSbgn && shared.F.live && shared.F.live();   // the format's live drawing of a move made ready now, at idle, for this drawing (a drawing made ahead or adopted drew nothing here: the first move of a drag waited for it)
+        if (lv && lv.ahead) lv.ahead(shared.text);
         if (!on && site && V.kept && V.kept.id === site.id && V.kept.text != null) {   // left before this redraw ended: the kept file and drawing as drawn, and on screen
           V.kept.text = src(); V.kept.svg = viewSvg(svg, shared.text);
           V.kept.pic = document.importNode(new DOMParser().parseFromString(V.kept.svg, 'image/svg+xml').documentElement, true);

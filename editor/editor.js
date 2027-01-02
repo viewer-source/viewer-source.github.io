@@ -4569,7 +4569,9 @@
   function __run3() {
     yLive = null;
     liveY = { glyphs: function() {
-    }, lines: yLines, holders: null };
+    }, lines: yLines, holders: null, ahead: function(t) {
+      yAhead(t);
+    } };
   }
   function svgEl(svg) {
     var g = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' + svg + "</svg>", "image/svg+xml").documentElement.firstElementChild;
@@ -34916,6 +34918,8 @@
     var svg = r[0];
     lastSvg = svg;
     lastFor = [shared.text, shared.F.beside(), site && site.id, shared.afSbgn];
+    var lv = on && !shared.afSbgn && shared.F.live && shared.F.live();
+    if (lv && lv.ahead) lv.ahead(shared.text);
     if (!on && site && V.kept && V.kept.id === site.id && V.kept.text != null) {
       V.kept.text = src();
       V.kept.svg = viewSvg(svg, shared.text);
