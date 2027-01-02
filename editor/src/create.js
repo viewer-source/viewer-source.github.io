@@ -3526,7 +3526,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (res.online && res.said) h += '<div class="m2-ui-note m2-ed-pfw">' + esc(res.said) + '</div>';
       h += res.rows.map(function (r, i) {
         var link = '<a class="m2-ed-pfa" href="' + ea(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.db + ' ' + r.val) + '</a>';
-        var body = '<span class="m2-ed-pfn">' + esc(r.name) + '</span>' + link + '<span class="m2-ui-note m2-ed-pfw">' + esc(r.note + (r.current ? ' · current' : '')) + '</span>';
+        var body = '<span class="m2-ed-pfn">' + esc(r.name) + '</span>' + link + '<span class="m2-ui-note m2-ed-pfw">' + esc(r.note + (r.current ? ' · on it' : '')) + '</span>';
         return pickRow(i, body, r.current, r.current || res.rows.length === 1);
       }).join('');
       var R = annNow(), lab = R ? findName(R.id) : '';
@@ -3610,7 +3610,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
         L.className = 'm2-ed-pfl m2-ed-pxfl';
         L.innerHTML = '<div class="m2-ui-note m2-ed-pfh">' + escHtml(F.head) + '</div>' + F.rows.map(function (r, i) {
           var link = '<a class="m2-ed-pfa" href="' + escAttr(r.url) + '" target="_blank" rel="noopener noreferrer">Rhea ' + escHtml(r.id) + '</a>';
-          return pickRow(i, '<span class="m2-ed-pfn">' + escHtml(r.eq) + '</span>' + link + '<span class="m2-ui-note m2-ed-pfw">' + escHtml(r.note + (r.current ? ' · current' : '')) + '</span>', r.current, r.current || F.rows.length === 1);
+          return pickRow(i, '<span class="m2-ed-pfn">' + escHtml(r.eq) + '</span>' + link + '<span class="m2-ui-note m2-ed-pfw">' + escHtml(r.note + (r.current ? ' · on it' : '')) + '</span>', r.current, r.current || F.rows.length === 1);
         }).join('') + pickFoot(F.rows.length);
         pickSync(L);
         px.querySelector('.m2-ed-pxfrow').hidden = false;

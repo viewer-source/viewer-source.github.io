@@ -26,7 +26,7 @@ var RANK = { curated: 1, exact: 2, previous: 3, alias: 4, form: 5 };
 
 // a map's file name as a short word (eicosanoids-celldesigner: eicosanoids)
 function mapWord(m) { return String(m || '').replace(/-(celldesigner|sbgn|graphml|sbml)\b.*$/, '').replace(/[-_]+/g, ' ').trim(); }
-function curated(maps) { var w = (maps || []).map(mapWord).filter(Boolean); return w.length ? 'curated: ' + w[0] + (w.length > 1 ? ' +' + (w.length - 1) : '') : 'curated'; }
+function curated(maps) { var w = (maps || []).map(mapWord).filter(function (x, i, a) { return x && a.indexOf(x) === i; }); return w.length ? w.length + ' curated map' + (w.length > 1 ? 's' : '') : 'a curated map'; }   // a map in two formats counted once
 
 // ---- the rows of each kind ----
 function geneRow(kind, r, note, rank) {

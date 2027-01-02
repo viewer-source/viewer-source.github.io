@@ -8,6 +8,9 @@
 //      tests/lib/gh-mock.js, no real token), in the editor's other messages and in the closed sites' sign-in; the
 //      message of a map GitHub did not take says what happened, then what to do, the reason last (a map too large keeps
 //      the form of the list of maps not sent, each name with its own reason).
+//   4. Find's grey line under a match learned from curated maps says on how many ("9 curated maps", a map in two
+//      formats once, the count read from the site's learned table) and "on it" for the one the item already has, on one
+//      line at the right panel's narrowest (200 px: 120 px for the line).
 //   node tests/words-three-places.js [base address] [--local]   (--local: the working tree's page changes, editor and dev/ files)
 var mapAddr = require('./lib/map-id.js'), settle = require('./lib/settle.js'), hunks = require('./lib/page-hunks.js'), path = require('path');
 var { chromium } = require('playwright'), fs = require('fs');
@@ -98,6 +101,28 @@ async function routes(ctx) {   // --local: the page's changes since origin/main 
   ok('3. the editor\'s messages say the limit one way', !/hourly limit reached|allowance for (this|your) token/.test(ed) && /GitHub(\\'|')s hourly allowance is spent; GitHub is asked again at/.test(ed));
   ok('3. a closed site\'s sign-in says the allowance, not "busy", when it is spent', /remaining'\) === '0' \? 'GitHub\\'s hourly allowance is spent\. Try again at '/.test(pg));
   ok('3. a map not sent for a reason of GitHub\'s: what happened, what to do, the reason last', /['"]Not on GitHub: kept in this browser, sent again with your next change \(['"] \+/.test(ed));
+  await ctx.close();
+  // 4. Find's grey line, in the Edit window at the right panel's narrowest
+  ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }); await routes(ctx); page = await ctx.newPage();
+  page.on('pageerror', function (e) { errs.push(e.message); });
+  var gz = await (await ctx.request.get(new URL('annotation/learned.tsv.gz', base).href)).body();
+  var atp = require('zlib').gunzipSync(gz).toString().split('\n').map(function (l) { return l.split('\t'); }).filter(function (c) { return c[0] === 'ATP' && c[1] === 'molecule' && c[2] === 'chebi:CHEBI:15422'; })[0];
+  var nMaps = atp ? atp[3].split('|').map(function (m) { return m.replace(/-(celldesigner|sbgn|graphml|sbml)\b.*$/, ''); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).length : 0;
+  await page.goto(await mapAddr.url(base + '#test-glycolysis-sbgn'), { waitUntil: 'load' });
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
+  await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('#m2-editwin button[data-make]', { state: 'visible', timeout: 30000 }); await settle(page, 2000);
+  await page.evaluate(function () { document.querySelector('.m2').style.setProperty('--m2-info-w', '200px'); }); await settle(page, 800);
+  var at = await page.evaluate(function () { var g = [].filter.call(document.querySelectorAll('[data-n]'), function (x) { return x.tagName === 'g' && x.textContent.trim() === 'ATP' && x.getBoundingClientRect().width > 10; })[0]; if (!g) return null; var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  var fl = null;
+  if (at) {
+    await page.mouse.click(at[0], at[1]); await settle(page, 1200);
+    if (await page.$eval('.m2-ed-padd', function (r) { return r.hidden; }).catch(function () { return false; })) { await page.click('.m2-ed-pplus'); await settle(page, 300); }   // the + opens Add and Find
+    var fb = page.locator('.m2-ed-prefs button:visible').filter({ hasText: /^Find$/ }).first();
+    if (await fb.count()) { await fb.click(); await page.waitForSelector('.m2-ed-pfw', { timeout: 20000 }).catch(function () {}); await settle(page, 800); }
+    fl = await page.evaluate(function () { var e = document.querySelector('.m2-ed-pfw'); if (!e) return null; var lh = parseFloat(getComputedStyle(e).lineHeight) || 16; return { t: e.textContent, h: e.getBoundingClientRect().height, lh: lh, w: document.querySelector('#m2-epanel, #m2-editwin').getBoundingClientRect().width }; });
+  }
+  ok('4. ATP\'s match: "' + nMaps + ' curated maps · on it" (the count of the site\'s learned table)', !!fl && nMaps > 1 && fl.t === nMaps + ' curated maps · on it', JSON.stringify(fl) + ' maps ' + nMaps);
+  ok('4. the line on one row with the right panel at its narrowest', !!fl && fl.h < fl.lh * 1.6, JSON.stringify(fl));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');

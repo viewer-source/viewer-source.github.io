@@ -107,7 +107,7 @@ var CD = require('../renderers/converter/cd_make.js');
     await pick(p1);
     await find();
     L = await list();
-    ok(tag + 'Find on a process holding its reaction: the list, 23728 current', L.open && L.rows.some(function (x) { return x.link === 'Rhea 23728' && /current/.test(x.note); }), JSON.stringify(L));
+    ok(tag + 'Find on a process holding its reaction: the list, 23728 on it', L.open && L.rows.some(function (x) { return x.link === 'Rhea 23728' && /· on it$/.test(x.note); }), JSON.stringify(L));
     await undo();
   }
   // a signalling step: a protein among a process's ins or outs, no Rhea reaction to offer (create.js pxNow)

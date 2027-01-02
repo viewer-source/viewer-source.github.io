@@ -2629,8 +2629,10 @@
         return String(m || "").replace(/-(celldesigner|sbgn|graphml|sbml)\b.*$/, "").replace(/[-_]+/g, " ").trim();
       }
       function curated(maps) {
-        var w = (maps || []).map(mapWord).filter(Boolean);
-        return w.length ? "curated: " + w[0] + (w.length > 1 ? " +" + (w.length - 1) : "") : "curated";
+        var w = (maps || []).map(mapWord).filter(function(x, i, a) {
+          return x && a.indexOf(x) === i;
+        });
+        return w.length ? w.length + " curated map" + (w.length > 1 ? "s" : "") : "a curated map";
       }
       function geneRow(kind, r, note4, rank) {
         var one = r.uniprot.length === 1;
@@ -29279,7 +29281,7 @@
     if (res.online && res.said) h += '<div class="m2-ui-note m2-ed-pfw">' + esc2(res.said) + "</div>";
     h += res.rows.map(function(r, i) {
       var link2 = '<a class="m2-ed-pfa" href="' + ea(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc2(r.db + " " + r.val) + "</a>";
-      var body = '<span class="m2-ed-pfn">' + esc2(r.name) + "</span>" + link2 + '<span class="m2-ui-note m2-ed-pfw">' + esc2(r.note + (r.current ? " \xB7 current" : "")) + "</span>";
+      var body = '<span class="m2-ed-pfn">' + esc2(r.name) + "</span>" + link2 + '<span class="m2-ui-note m2-ed-pfw">' + esc2(r.note + (r.current ? " \xB7 on it" : "")) + "</span>";
       return pickRow(i, body, r.current, r.current || res.rows.length === 1);
     }).join("");
     var R = annNow(), lab = R ? findName(R.id) : "";
@@ -29431,7 +29433,7 @@
       L.className = "m2-ed-pfl m2-ed-pxfl";
       L.innerHTML = '<div class="m2-ui-note m2-ed-pfh">' + escHtml(F.head) + "</div>" + F.rows.map(function(r, i) {
         var link2 = '<a class="m2-ed-pfa" href="' + escAttr(r.url) + '" target="_blank" rel="noopener noreferrer">Rhea ' + escHtml(r.id) + "</a>";
-        return pickRow(i, '<span class="m2-ed-pfn">' + escHtml(r.eq) + "</span>" + link2 + '<span class="m2-ui-note m2-ed-pfw">' + escHtml(r.note + (r.current ? " \xB7 current" : "")) + "</span>", r.current, r.current || F.rows.length === 1);
+        return pickRow(i, '<span class="m2-ed-pfn">' + escHtml(r.eq) + "</span>" + link2 + '<span class="m2-ui-note m2-ed-pfw">' + escHtml(r.note + (r.current ? " \xB7 on it" : "")) + "</span>", r.current, r.current || F.rows.length === 1);
       }).join("") + pickFoot(F.rows.length);
       pickSync(L);
       px.querySelector(".m2-ed-pxfrow").hidden = false;
