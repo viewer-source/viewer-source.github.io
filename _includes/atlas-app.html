@@ -7091,24 +7091,41 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   function check() {
     if (document.visibilityState !== 'visible') return;
     fetch('{{ include.index | relative_url }}' + (sentAny() ? '?t=' + Date.now() : ''), { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : null; })   // ?t: past a CDN copy older than this page's own writes, only while one waits for its build
-      .then(function (text) {
-        if (!text || text === listText) return;
-        var first = !listText;
-        listText = text;
-        var old = current, was = chosen, before = maps;
-        setMaps(JSON.parse(text));
-        forgetOld(before);
-        if (first) { placeInfo(); if (document.getElementById('m2-search').value) loadIndex(); return route(); }
-        if (index) { index = null; loadIndex(); }
-        var m = old && byId[old.id];
-        if (old && !m && byId[arrived[old.id]]) { buildList(document.getElementById('m2-search').value); return go(arrived[old.id]); }   // a map added to the site, now built
-        if (m && ver(m) !== ver(old)) show(m, true);
-        else if (m && !(ed && ed.keep(m))) current = m;
-        if (was) chosen = byId[was.id] || m || chosen;
-        buildList(document.getElementById('m2-search').value);
-        prefetch();
-      }).catch(function (e) { failed("atlas-app.html check", e); });
+      .then(take).catch(function (e) { failed("atlas-app.html check", e); });
   }
+  // The list at a reload: the copy the site's worker kept (sw.js) is taken at once, so the first map never waits on the
+  // network; check's answer follows it and, when it differs, replaces it in place as every 30 s (a map changed swapped,
+  // one added listed). Read from the worker's cache without making it (caches.match with cacheName makes none).
+  function listKept() {
+    var c = 'serviceWorker' in navigator && navigator.serviceWorker.controller && window.caches;
+    if (!c || CLOSED) return Promise.resolve(null);
+    var u = new URL('{{ include.index | relative_url }}', location.href);
+    return caches.keys().then(function (ks) {
+      var k = ks.filter(function (n) { var sc = n.slice(n.indexOf(':') + 1); return n.indexOf('offline-') === 0 && u.pathname.indexOf(sc) === 0; })
+        .sort(function (a, b) { return b.length - a.length; })[0];   // the innermost scope that holds the index
+      return k ? caches.match(u.origin + u.pathname, { cacheName: k }) : null;
+    }).then(function (r) { return r && r.ok ? r.text() : null; }).catch(function (e) { failed("atlas-app.html listKept", e); return null; });
+  }
+  function take(text) {
+    try {
+      if (!text || text === listText) return;
+      var list = JSON.parse(text), first = !listText;   // read before it is taken: a kept copy that does not read leaves the network's answer first
+      listText = text;
+      var old = current, was = chosen, before = maps;
+      setMaps(list);
+      forgetOld(before);
+      if (first) { placeInfo(); if (document.getElementById('m2-search').value) loadIndex(); return route(); }
+      if (index) { index = null; loadIndex(); }
+      var m = old && byId[old.id];
+      if (old && !m && byId[arrived[old.id]]) { buildList(document.getElementById('m2-search').value); return go(arrived[old.id]); }   // a map added to the site, now built
+      if (m && ver(m) !== ver(old)) show(m, true);
+      else if (m && !(ed && ed.keep(m))) current = m;
+      if (was) chosen = byId[was.id] || m || chosen;
+      buildList(document.getElementById('m2-search').value);
+      prefetch();
+    } catch (e) { failed("atlas-app.html take", e); }
+  }
+  listKept().then(function (t) { if (t && !listText) take(t); });
   check();
   setInterval(check, 30000);
   document.addEventListener('visibilitychange', check);

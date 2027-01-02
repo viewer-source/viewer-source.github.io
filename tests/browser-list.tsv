@@ -208,6 +208,7 @@ list-f2.js	2	-
 list-fold-rebuild.js	1	-	
 list-fold-still.js	2	-	
 list-group-place.js	3	-	--data={data}
+list-kept-first.js	9	-	
 list-keys.js	4	-	
 list-map-menu.js	5	-	
 list-more-name.js	6	-	
