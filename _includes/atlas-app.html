@@ -185,6 +185,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     --m2-frame: #ddd;            /* the edge of the map window */
     --m2-bg: #fff;               /* map window, panel, cards, buttons */
     --m2-pop: #fff;              /* what floats over the page: right-click menus, pop-ups, ask windows, the floating annotation panel; a theme with tinted panels gives them its panel colour */
+    --m2-pick-bg: #2c2c2e; --m2-pick-text: #f2f2f7; --m2-pick-edge: #48484a;   /* a drop-down's open list, dark in every theme (book viewer/overlays-normalisation-11) */
     --m2-side: transparent;      /* the panels beside the map (the list's column, the Edit window, the annotations): the page's own */
     --m2-sign: #70757a;          /* the grey signs and icons of the panels: the icon row, the Edit tools, the palette, the circled i, small buttons; step A of book viewer/interface-recipe-6 on the owner's word (was #80868b, faded once the names went darker; #5f6368 tried first) */
     --m2-sign-hover: #70757a;    /* a sign under the pointer, on its --m2-soft square */
@@ -1274,7 +1275,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   .m2-cx button, .m2-cx a { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; box-sizing: border-box; padding: 4px 12px; border: 0; background: none; font: inherit; color: var(--m2-text); text-align: left; text-decoration: none; cursor: pointer; }
   .m2-cx:not(.m2-cx-still) button:hover, .m2-cx:not(.m2-cx-still) a:hover, .m2-cx button:focus-visible, .m2-cx a:focus-visible, .m2-cx .m2-cx-open > button { background: var(--m2-accent); color: var(--m2-on-accent); outline: none; }
   .m2-cx svg { width: 13px; height: 13px; flex: none; }
-  .m2-cx .m2-cx-aside { opacity: .6; }   /* lighter than the name, on the menu's ground and on the lit item alike */
+  .m2-cx .m2-cx-aside { opacity: .6; }
+  .m2-cx.m2-cx-pick { background: var(--m2-pick-bg); border-color: var(--m2-pick-edge); color: var(--m2-pick-text); }   /* a drop-down's list: dark in every theme, as the owner's Mac draws its own */
+  .m2-cx.m2-cx-pick button { color: var(--m2-pick-text); } .m2-cx.m2-cx-pick button.m2-cx-dim, .m2-cx.m2-cx-pick button.m2-cx-dim:not([aria-haspopup]) { color: var(--m2-pick-text); opacity: .45; }   /* lighter than the name, on the menu's ground and on the lit item alike */
   .m2-cx-tip { position: fixed; z-index: 51; max-width: 260px; padding: 4px 8px; background: var(--m2-pop); border: var(--m2-hair) solid var(--m2-line); border-radius: var(--m2-radius-button); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); font-size: var(--m2-type); color: var(--m2-text); }
   .m2-cx button.m2-cx-radio { justify-content: flex-start; gap: 6px; padding-left: 8px; } .m2-cx button.m2-cx-radio::before { content: "\2713"; flex: none; width: 1em; text-align: center; visibility: hidden; } .m2-cx button.m2-cx-radio[aria-checked="true"]::before { visibility: visible; }   /* a choice's mark, as the system menus' check */
   .m2-cx button:disabled, .m2-cx:not(.m2-cx-still) button:disabled:hover { color: var(--m2-muted, #5f6368); cursor: default; background: none; }
@@ -3189,7 +3192,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // [name, action, greyed, key shown beside it, submenu] or null for a line. An item with a submenu (a list of groups
   // with groups inside them) shows an arrow; its list opens beside it on hovering, the right arrow key or a click on the
   // arrow, and closes with the left arrow key; an item with its own action as well (a group) is chosen by a click on it
-  window.m2ListMenu = function (x, y, items, lid) { listMenu(x, y, items, lid); };   // the Overlays panel's menus (overlay/panel.js), the list's look and keys
+  window.m2ListMenu = function (x, y, items, lid, pick) { listMenu(x, y, items, lid, pick); };   // pick: a drop-down's list (Overlays' Scale, Shown on, Names column, Normalise), drawn dark in every theme   // the Overlays panel's menus (overlay/panel.js), the list's look and keys
   function menuTip(b, text) {   // a menu item's sentence in a small box under it (touch: no hover to show its tooltip)
     document.querySelectorAll('.m2-cx-tip').forEach(function (x) { x.remove(); });
     var r = b.getBoundingClientRect(), k = pz(), tip = el('div', 'm2-cx-tip', text);
@@ -3197,8 +3200,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     tip.style.left = Math.max(4, Math.min(r.left, winW() - tip.offsetWidth * k - 4)) / k + 'px'; tip.style.top = (r.bottom + 2) / k + 'px';
     setTimeout(function () { tip.remove(); }, 4000);
   }
-  function listMenu(x, y, items, lid) {
-    var box = el('div', 'm2-cx'), boxes = [box];   // boxes: the menu and the submenus open, the deepest last
+  function listMenu(x, y, items, lid, pick) {
+    var box = el('div', 'm2-cx' + (pick ? ' m2-cx-pick' : '')), boxes = [box], typed = '', typedAt = 0;   // boxes: the menu and the submenus open, the deepest last
     box.setAttribute('role', 'menu');
     var close = function () {
       boxes.forEach(function (b) { b.remove(); }); document.querySelectorAll('.m2-cx-tip').forEach(function (x) { x.remove(); }); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', key, true);
@@ -3208,6 +3211,15 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     var shut = function (lv) { boxes.splice(lv + 1).forEach(function (b) { b.remove(); }); Array.prototype.forEach.call(boxes[lv].querySelectorAll('.m2-cx-open'), function (w) { w.classList.remove('m2-cx-open'); }); };   // the submenus under level lv closed
     var key = function (ev) {
       if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); return close(); }
+      if (pick && ev.key.length === 1 && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {   // type to jump, as a drop-down: the next item starting with the letters typed
+        ev.preventDefault(); ev.stopPropagation();
+        var now = Date.now(); typed = now - typedAt < 800 ? typed + ev.key.toLowerCase() : ev.key.toLowerCase(); typedAt = now;
+        var all = Array.prototype.slice.call(box.querySelectorAll('button:not(:disabled)')), at = all.indexOf(document.activeElement);
+        var name = function (b) { return (b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent : b.textContent).trim().toLowerCase(); };
+        var order = all.slice(at + (typed.length > 1 ? 0 : 1)).concat(all.slice(0, at + (typed.length > 1 ? 0 : 1)));
+        var hit = order.filter(function (b) { return name(b).indexOf(typed) === 0; })[0]; if (hit) hit.focus();
+        return;
+      }
       var lv = boxes.length - 1; while (lv > 0 && !boxes[lv].contains(document.activeElement)) lv--;
       var cur = boxes[lv], f = document.activeElement;
       if (ev.key === 'ArrowRight' && f && f.m2kids && cur.contains(f)) { ev.preventDefault(); ev.stopPropagation(); return f.m2open(true); }
@@ -3282,7 +3294,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     box.style.top = Math.max(4, Math.min(y, winH() - box.offsetHeight * k - 4)) / k + 'px';
     document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', key, true);
     window.addEventListener('blur', close); window.addEventListener('resize', close); document.getElementById('m2-list').addEventListener('wheel', close, { passive: true });
-    var f = box.querySelector('button:not(:disabled)'); if (f) f.focus({ focusVisible: false });   // the keys start on it, lit only once a key moves; the pointer's item alone lit
+    var f = (pick && box.querySelector('button[aria-checked="true"]:not(:disabled)')) || box.querySelector('button:not(:disabled)'); if (f) f.focus({ focusVisible: !!pick });   // the keys start on it, lit only once a key moves (a drop-down's list: on the value in force, lit)
   }
   // Map size: one step from where the slider was taken to where it was let go (input runs while it moves, change at the end)
   var sizeWas = null;

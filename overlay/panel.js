@@ -720,10 +720,10 @@
       }]
     ];
   }
-  function openMenu(x, y, items, lid, top) {   // top: the row, its ⋯ kept in sight while the menu is open
+  function openMenu(x, y, items, lid, top, pick) {   // top: the row, its ⋯ kept in sight while the menu is open; pick: a drop-down's list
     if (!window.m2ListMenu) return;
     var before = document.querySelectorAll('.m2-cx').length;
-    window.m2ListMenu(x, y, items(), lid);
+    window.m2ListMenu(x, y, items(), lid, pick);
     var box = document.querySelectorAll('.m2-cx')[before];
     if (!box || !top) return;
     top.classList.add('m2-ov-menuopen');
@@ -749,9 +749,29 @@
     var row = el('div', 'm2-ov-normrow'), b = el('button', 'm2-ui-quiet m2-ov-norm');
     b.type = 'button'; b.appendChild(document.createTextNode(NORM[now])); b.insertAdjacentHTML('beforeend', CHEV_NORM);
     b.title = sentence(now, sc, true); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-label', NORM[now] + ': ' + label);
-    b.addEventListener('click', function (ev) { ev.stopPropagation(); var r = b.getBoundingClientRect(); openMenu(Math.round(r.left), Math.round(r.bottom + 2), function () { return normItems(keys, now, set, sc); }, 'overlay-normalise', null); });
+    b.addEventListener('click', function (ev) { ev.stopPropagation(); var r = b.getBoundingClientRect(); openMenu(Math.round(r.left), Math.round(r.bottom + 2), function () { return normItems(keys, now, set, sc); }, 'overlay-normalise', null, true); });
     row.appendChild(b);
     return row;
+  }
+  // a drop-down of the panel (Scale, Shown on, Names column) opens the same dark list as the grey Normalise line, never the
+  // browser's own (whose colours follow the computer's appearance): the select keeps its look when closed and its value,
+  // set and announced by change as before; a click, a touch, Space, Enter or the arrow keys open the list
+  function pickSelect(sel, lid) {
+    var open = function () {
+      if (sel.disabled) return;
+      var r = sel.getBoundingClientRect();
+      openMenu(Math.round(r.left), Math.round(r.bottom + 2), function () {
+        return Array.prototype.map.call(sel.options, function (o) {
+          var it = [o.textContent, function () { if (sel.value !== o.value) { sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); } }, o.disabled, null, null, o.title || ''];
+          it.on = o.selected; if (o.title) it.tip = o.title; return it;
+        });
+      }, lid, null, true);
+    };
+    ['mousedown', 'touchstart'].forEach(function (n) { sel.addEventListener(n, function (ev) { ev.preventDefault(); sel.focus(); open(); }, { passive: false }); });
+    sel.addEventListener('keydown', function (ev) {
+      if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); open(); }
+    });
+    return sel;
   }
   var DOTS = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="6" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18" cy="12" r="1.6" fill="currentColor"/></svg>';
   function dotsFor(top, items, lid, nameSpan, label) {   // the row's ⋯ at its right end, and a right-click anywhere on the row: the same menu
@@ -990,7 +1010,7 @@
     var tip = function () { sel.title = 'For every ticked dataset, after its normalisation: ' + MENU[sel.value].replace(/^(\w+)/, function (w) { return w.toLowerCase(); }); };
     tip();
     sel.addEventListener('change', function () { tip(); s.method = sel.value; ver++; save(); redraw(); });
-    lab.appendChild(sel); box.appendChild(lab);
+    pickSelect(sel, 'overlay-scale'); lab.appendChild(sel); box.appendChild(lab);
   }
   // where a file is shown: this map, this folder (left out for a map in no folder) or every map of the list; set on this
   // map, so the file stays on screen; a change never drops a file
@@ -1002,7 +1022,7 @@
       var op = el('option', null, o[1]); op.value = o[0]; if (o[0] === f.scope || (o[0] === 'map' && f.scope === 'folder' && !here.folder)) op.selected = true; sel.appendChild(op);
     });
     sel.addEventListener('change', function () { f.scope = sel.value; f.home = { map: here.map, folder: here.folder }; ver++; save(); redraw(); });
-    lab.appendChild(sel);
+    pickSelect(sel, 'overlay-shown-on'); lab.appendChild(sel);
     return lab;
   }
   // a card's details: its distribution with the end numbers, the rows not on this map, Remove; the rest (the counts in
@@ -1027,7 +1047,7 @@
       ns.setAttribute('aria-label', 'Names column');
       t.texts.forEach(function (c) { var op = el('option', null, t.titles[c] || ('column ' + (c + 1))); op.value = String(c); if (c === used) op.selected = true; ns.appendChild(op); });
       ns.addEventListener('change', function () { f.names = Number(ns.value); ver++; save(); redraw(); });
-      var nl = el('label', 'm2-ov-row', 'Names column '); nl.appendChild(ns); info.appendChild(nl);
+      var nl = el('label', 'm2-ov-row', 'Names column '); pickSelect(ns, 'overlay-names'); nl.appendChild(ns); info.appendChild(nl);
     }
     var acts = el('div', 'm2-ov-acts'), open = !!f.info[i];
     if (x) {

@@ -284,6 +284,7 @@ original.js	5	-
 outside-files.js	manual	-	run by the test sets (tools/test-set/run_set.sh)
 overlay-as-given.js	manual	-	needs gh with read access to the data repository (the owner's iNOS map); about 1 minute
 overlay-dark.js	3	-	
+overlay-dropdowns.js	5	-	
 overlay-edit-modes.js	manual	-	needs gh with read access to the data repository (the owner connected); about 3 minutes
 overlay-esc.js	8	-	{base}
 overlay-fill.js	2	-	{base}
