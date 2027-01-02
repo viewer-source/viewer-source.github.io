@@ -101,7 +101,7 @@ self.addEventListener('fetch', function (e) {
     e.respondWith(answer);
     return;
   }
-  if (u.search && (req.cache === 'default' || req.cache === 'force-cache')) {
+  if (u.search && (req.cache === 'default' || req.cache === 'force-cache' || FIRST === 'kept')) {   // 'kept': a version names fixed content, so a reload's ask past the cache (no-cache) takes the copy of that very version too
     e.respondWith((FIRST === 'kept' ? fromStage(req.url, e) : Promise.resolve(null)).then(function (s) { return s || kept(req.url); }).then(function (k) {
       if (k && k.headers.get(FROM) === req.url) return k;
       return fallback(network(req, e), req.url);
