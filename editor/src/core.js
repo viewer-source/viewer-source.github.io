@@ -2002,7 +2002,6 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       shownWhole();
     }
     function shownWhole() {   // a reload in edit mode: the page shown once editing has started, in one step
-      if (window.m2EditShell) window.m2EditShell(on && V.current === map);   // the Edit window drawn from the reload's record gives way to this one in the same frame, its held presses carried out
       if (window.m2Shown) window.m2Shown();
     }
     function stop() {

@@ -54,7 +54,8 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
     window.__early = 0;
     var t0 = performance.now(), look = function () {
       var g = document.querySelector('.m2');
-      if (g && !document.documentElement.classList.contains('m2-hold') && g.classList.contains('m2-win-edit') && !g.classList.contains('m2-editing') && !document.querySelector('#m2-editwin > .m2-ed-shell')) window.__early++;   // the Edit window drawn whole from the reload's record (editShell) is not a blink
+      var tl = document.querySelector('#m2-editwin .m2-ed-tools'), r = tl && tl.getBoundingClientRect();
+      if (g && !document.documentElement.classList.contains('m2-hold') && g.classList.contains('m2-win-edit') && !g.classList.contains('m2-editing') && tl && r.width > 0 && getComputedStyle(tl).visibility !== 'hidden') window.__early++;   // the Edit window's tools shown before they answer; the map alone (the viewer's, it pans) and the empty panel are the page as far as it works
       if (performance.now() - t0 < 5000) requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
@@ -124,7 +125,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
     ok('the map where it was', (await view()) === v0, v0 + ' | ' + (await view()));
     ok('the node still selected', (await selCount()) === sel0, (await selCount()) + ' handles');
     ok('the saved move there', (await now()) === moved);
-    ok('no frame shown before editing started without the whole Edit window', (await page.evaluate(function () { return window.__early; })) === 0, (await page.evaluate(function () { return window.__early; })) + ' frames');
+    ok('no frame shows the Edit window before editing started', (await page.evaluate(function () { return window.__early; })) === 0, (await page.evaluate(function () { return window.__early; })) + ' frames');
     // a reload before the autosave: the question as before
     await page.keyboard.press('Escape'); await idle(page, 200);   // the node kept selected: a click on it would open its name
     await pickNode(); await nudge();

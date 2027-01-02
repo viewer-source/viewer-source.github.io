@@ -35200,7 +35200,6 @@
     shownWhole();
   }
   function shownWhole() {
-    if (window.m2EditShell) window.m2EditShell(on && V.current === map);
     if (window.m2Shown) window.m2Shown();
   }
   function stop() {
