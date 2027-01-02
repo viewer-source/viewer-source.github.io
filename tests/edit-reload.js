@@ -55,7 +55,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
     var t0 = performance.now(), look = function () {
       var g = document.querySelector('.m2');
       var tl = document.querySelector('#m2-editwin .m2-ed-tools'), r = tl && tl.getBoundingClientRect();
-      if (g && !document.documentElement.classList.contains('m2-hold') && g.classList.contains('m2-win-edit') && !g.classList.contains('m2-editing') && tl && r.width > 0 && getComputedStyle(tl).visibility !== 'hidden') window.__early++;   // the Edit window's tools shown before they answer; the map alone (the viewer's, it pans) and the empty panel are the page as far as it works
+      if (g && !document.documentElement.classList.contains('m2-hold') && g.classList.contains('m2-edit-off') && g.classList.contains('m2-win-edit') && !g.classList.contains('m2-editing') && tl && r.width > 0 && getComputedStyle(tl).visibility !== 'hidden') window.__early++;   // the Edit window's tools shown before they answer; the map alone (the viewer's, it pans) and the empty panel are the page as far as it works
       if (performance.now() - t0 < 5000) requestAnimationFrame(look);
     };
     requestAnimationFrame(look);

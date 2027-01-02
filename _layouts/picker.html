@@ -7,7 +7,7 @@
     // a press while the page is still arriving, before any stylesheet (they hold every later script): kept for the
     // viewer's page to carry out once it is shown (atlas-app.html m2Shown; book viewer/reload-blinks-14)
     window.m2Early = null; window.m2EarlyOn = 1;
-    document.addEventListener('click', function (e) { if (document.readyState === 'loading' || document.documentElement.classList.contains('m2-hold')) window.m2Early = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
+    document.addEventListener('click', function (e) { if (document.documentElement.classList.contains('m2-hold') || (document.readyState === 'loading' && !window.m2RailOn)) window.m2Early = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
     </script>
     {% capture m2bt %}{{ site.time | date: '%s' }}{% endcapture %}
     <link rel="stylesheet" href="/fonts/comfortaa.css" />

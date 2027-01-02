@@ -399,7 +399,17 @@
     ['Looks', function () { return 'Looks of the interface laid over the page, whatever the theme'; }, lookParts],
     ['Panel widths', function () { return 'The panels\' default widths tried, apart from looks'; }, widthParts],
     ['Themes', function () { return 'Which themes Settings offers; any theme shown from here'; }, drawThemes],
-    ['GitHub reads', function () { return 'This visit\'s requests to GitHub by kind, and what is left of the hour'; }, drawReads]);
+    ['GitHub reads', function () { return 'This visit\'s requests to GitHub by kind, and what is left of the hour'; }, drawReads],
+    ['Reloads', function () { return 'How a reload is shown in this browser'; }, drawReloads]);
+  function drawReloads(box) {   // atlas-app.html top: html.m2-hold only where this key is '1', a tick kept in this browser
+    var lab = el('label', 'm2-dev-offer'), c = el('input');
+    c.type = 'checkbox'; c.checked = get('atlas-dev-smooth-reload') === '1';
+    lab.title = 'Keep the page before on screen until the new one is ready, at most 0.4 s';
+    c.addEventListener('change', function () { put('atlas-dev-smooth-reload', c.checked ? '1' : null); });
+    lab.appendChild(c); lab.appendChild(document.createTextNode(' Hold the page until it is ready'));
+    box.appendChild(lab);
+    box.appendChild(el('div', 'm2-ui-note m2-dev-gap', 'Off: the page is shown as it is built. Takes effect at the next reload.'));
+  }
   function drawReads(box) {   // core.js m2GhReads: counted against the hourly allowance, free (a 304), held (not sent in a wait)
     var d = window.m2GhReads ? window.m2GhReads() : null, tb = el('table', 'm2-dev-reads');
     if (!d) return box.appendChild(el('div', 'm2-ui-note', 'Not known on this page (no editor).'));

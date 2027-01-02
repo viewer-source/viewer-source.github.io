@@ -127,17 +127,18 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // Whole on a reload, as if nothing happened: the page stays unpainted
   // until its first map's picture is in (m2Shown), at most 0.4 s (Chrome keeps the page before only up to 0.5 s), so no half-built frame is seen; with nothing painted,
   // Chrome keeps the page before on screen until then (paint holding), so a reload swaps in one step. visibility, not
-  // display: the layout is still measured (fit, the list's width)
-  document.documentElement.classList.add('m2-hold');
+  // display: the layout is still measured (fit, the list's width). Held only in a browser that chose it in the developer
+  // window's Reloads (dev/looks.js, atlas-dev-smooth-reload '1'); else the page is shown as it is built
+  try { if (localStorage.getItem('atlas-dev-smooth-reload') === '1') document.documentElement.classList.add('m2-hold'); } catch (e) { failed("atlas-app.html smooth reload", e); }
   // a press while the page is still arriving (its controls not there yet, or held unpainted): never lost. The last one is
   // carried out once the page is shown, on the icon column's button now at that place, if it came in the last 5 s (a full
   // screen still has the browser's leave from the press then); nothing else on the page is pressed for it (book viewer/reload-blinks-14:
-  // at a reload on a slow line the owner's presses on Edit, Search and Full screen did nothing for 14 s)
-  if (!window.m2EarlyOn) { window.m2Early = null; window.m2EarlyOn = 1; document.addEventListener('click', function (e) { if (document.readyState === 'loading' || document.documentElement.classList.contains('m2-hold')) window.m2Early = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true); }   // a layout without its own (the picker layout has it first in its head)
+  // at a reload on a slow line the owner's presses on Edit, Search and Full screen did nothing for 14 s). Not held, the
+  // page is seen while it arrives: a press is kept only until the icon column answers (m2RailOn), so none counts twice
+  if (!window.m2EarlyOn) { window.m2Early = null; window.m2EarlyOn = 1; document.addEventListener('click', function (e) { if (document.documentElement.classList.contains('m2-hold') || (document.readyState === 'loading' && !window.m2RailOn)) window.m2Early = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true); }   // a layout without its own (the picker layout has it first in its head)
   window.m2Shown = function () {
-    var d = document.documentElement, was = d.classList.contains('m2-hold');
-    d.classList.remove('m2-hold');
-    if (!was || !window.m2Early) return;
+    document.documentElement.classList.remove('m2-hold');
+    if (!window.m2Early) return;
     var p = window.m2Early; window.m2Early = null;
     setTimeout(function () {
       if (Date.now() - p.at > 5000) return;
@@ -4120,6 +4121,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     document.querySelectorAll('#m2-rail .m2-ri').forEach(function (b) { b.classList.toggle('m2-open', on && ((open && b.dataset.win === w) || (right && edOn && b.dataset.win === 'edit'))); });
     plugMark();   // the Overlays button pressed only while its panel is in view
   }
+  window.m2RailOn = 1;   // the icon column answers from here: a press on it is no longer kept for later (m2Early, top)
   document.querySelectorAll('#m2-rail .m2-ri').forEach(function (b) {
     b.addEventListener('click', function () {
       if (b.dataset.win === 'full') return;   // full: the page full screen (pageFull)

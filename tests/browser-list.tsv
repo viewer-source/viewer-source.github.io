@@ -341,6 +341,7 @@ rate-limit.js	1	-
 records-by-id.js	8	-	
 references.js	1	-	
 release-browsers.js	manual	-	its own job in Other browsers (set release), at the serious stages
+reload-hold.js	10	-	{base}
 reload-burst-view.js	2	-	
 repack-bottom.js	2	-	--data={data}
 repack-one.js	3	-	

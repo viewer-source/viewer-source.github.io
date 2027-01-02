@@ -81,8 +81,19 @@ function norm(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCas
     Math.abs(where.t - about.t) < 2 && Math.abs(where.h - about.h) < 2 && Math.abs(where.w - about.w * 2 / 3) < 3 && Math.abs(where.l + where.w / 2 - (about.l + about.w / 2)) < 3);
   ok('no greyed page behind it', !(await page.$('.m2-me-veil')));
   ok('the first time on the tool Right-click menus, its editor in the window', await page.$eval('#m2-dev .m2-dev-tool', function (s) { return s.value; }) === 'Right-click menus' && !!(await page.$('#m2-dev .m2-me .m2-me-pickmenu')));
-  ok('the tools in the drop-down: Right-click menus, Looks, Panel widths, Themes, GitHub reads', (await page.$$eval('#m2-dev .m2-dev-tool option', function (l) { return l.map(function (o) { return o.value; }).join(', '); })) === 'Right-click menus, Looks, Panel widths, Themes, GitHub reads');
+  ok('the tools in the drop-down: Right-click menus, Looks, Panel widths, Themes, GitHub reads, Reloads', (await page.$$eval('#m2-dev .m2-dev-tool option', function (l) { return l.map(function (o) { return o.value; }).join(', '); })) === 'Right-click menus, Looks, Panel widths, Themes, GitHub reads, Reloads');
   ok('the menus tool keeps its hover text', /Arrange the items and lines of every right-click menu/.test(await page.getAttribute('#m2-dev .m2-dev-tool', 'title')));
+  // the Reloads tool: one tick, off by default, kept in this browser (atlas-dev-smooth-reload '1'), the page held at a reload only where ticked (tests/reload-hold.js)
+  var toolWas = await page.$eval('#m2-dev .m2-dev-tool', function (s) { return s.value; });
+  await page.selectOption('#m2-dev .m2-dev-tool', 'Reloads'); await settle(page, 200);
+  var rl = await page.evaluate(function () { var c = document.querySelector('#m2-dev .m2-dev-body input[type="checkbox"]'); return c ? { on: c.checked, text: c.parentNode.textContent.trim(), tip: c.parentNode.title, key: localStorage.getItem('atlas-dev-smooth-reload') } : null; });
+  ok('the Reloads tool: one tick, not ticked by default', rl && !rl.on && rl.key === null && /ready/.test(rl.text) && /0\.4 s/.test(rl.tip), JSON.stringify(rl));
+  await page.click('#m2-dev .m2-dev-body input[type="checkbox"]');
+  var k1 = await page.evaluate(function () { return localStorage.getItem('atlas-dev-smooth-reload'); });
+  await page.click('#m2-dev .m2-dev-body input[type="checkbox"]');
+  var k2 = await page.evaluate(function () { return localStorage.getItem('atlas-dev-smooth-reload'); });
+  ok('the Reloads tick kept in this browser: ticked \'1\', not ticked no key', k1 === '1' && k2 === null, k1 + ' / ' + k2);
+  await page.selectOption('#m2-dev .m2-dev-tool', toolWas); await settle(page, 200);
   ok('no item chosen: no column of other menus, the hint says how', !(await page.$('#m2-dev .m2-me-stack')) && /Click an item to see the other menus holding it/.test(await page.textContent('#m2-dev .m2-me-say')));
   await page.click('#m2-dev .m2-me-pickmenu[data-id="edit-macromolecule"]'); await settle(page, 200);
   await page.click('#m2-dev .m2-me-main .m2-me-row:text-is("Delete")'); await settle(page, 300);
