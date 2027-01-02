@@ -1159,7 +1159,7 @@
     '.m2-ov-group { margin: 4px -4px 2px; padding: 2px 4px; border-radius: var(--m2-radius); transition: background .6s; } .m2-ov-ghead input { margin: 2px 0 0; }' +   // a section: the file's name in the list's text; its chevron the sign kind (recipe.css)
     '.m2-ov-gbody { margin: 1px 0 4px 22px; }' +
     '.m2-ov-normrow { margin: 1px 0 0; padding-left: calc(var(--m2-tick-size, 14px) + 6px); line-height: 0; } .m2-ov-normrow .m2-ov-norm, .m2-ov-normrow .m2-ov-norm:hover:not(:disabled) { display: inline-flex; align-items: center; gap: 3px; line-height: 16px; white-space: nowrap; }' +   // the choice in force: quiet text (recipe.css) with its arrow, under the name
-    '.m2-ov-name { min-width: 0; } .m2-ov-title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .m2-ov-method { display: block; font-size: 11px; opacity: .6; }' +
+    '.m2-ov-name { min-width: 0; } .m2-ov-title { display: block; overflow-wrap: anywhere; } .m2-ov-method { display: block; font-size: 11px; opacity: .6; }' +
     '.m2-ov-n { flex: none; margin-left: auto; font-size: 11px; opacity: .72; margin-top: 1px; white-space: nowrap; }' +   // the count holds the row\'s right end
     '.m2-ov-line > .m2-ov-more { margin-left: -4px; }' +   // the chevron right after the name, as a folder\'s in the list of maps (book overlays-row-dots-1, B)
     '.m2-ov-more { font-size: 12px; line-height: 1; width: 18px; height: 18px; }' +

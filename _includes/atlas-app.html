@@ -6221,7 +6221,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
   // after 0.5 s of the pointer at rest; while one shows, the next comes at once. Placed beside a side panel for its rows
   // (the left panel's to its right, the edit panel's to its left), under a button in a toolbar or anywhere else. In the
   // map list a name is shown only when the row cuts it, with what the row's marks mean. Mouse only; gone at a press, a
-  // scroll or the list rebuilt.
+  // scroll, a choice made in it or the list rebuilt.
   var listTip = (function () {
     var tip = null, timer = 0, at = null, last = 0, BAR = '[role=toolbar], .m2-ri, .m2-set-tools, .m2-ed-tools, .m2-ed-prow, .m2-ed-plook';
     function textOf(t) {
@@ -6264,6 +6264,8 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     });
     var pressed = null;
     document.addEventListener('pointerdown', function (e) { pressed = at || (e.target.closest && e.target.closest('[title], [data-t], #m2-list [data-tip]')) || null; hide(); }, true);
+    // a choice made without a press (a drop-down's value by the keys, or set by a script): no press came to hide it
+    document.addEventListener('change', function (e) { pressed = at || (e.target.closest && e.target.closest('[title], [data-t]')) || null; hide(); }, true);
     document.addEventListener('scroll', hide, true);
     window.addEventListener('blur', hide);
     document.addEventListener('mouseleave', hide);
