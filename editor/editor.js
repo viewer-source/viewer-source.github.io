@@ -33595,8 +33595,10 @@
     return joinOpen(s, body);
   }
   var openSay;
+  var rejoin;
   function __run452() {
     openSay = null;
+    rejoin = null;
   }
   function sayOpen() {
     if (openSay && site && (site.id === openSay.id || V.keyOf && site.id === V.keyOf(openSay.id))) warn(openSay.t);
@@ -33654,24 +33656,18 @@
           quiet();
           return;
         }
-        if (now !== t) {
-          var j2 = joined(t, now, x.text);
-          outboxKeep(Object.assign(recOf2(s, j2.text), j2.broken ? { sha: null, saved: t } : { sha: x.sha, saved: x.text }, { also: null })).catch(function(e) {
-            failed13("core.js joinOpen", e);
-          });
-        }
         var m = V.current && V.current.id === s.id ? V.current : V.byId[s.id];
-        clearTimeout(saveTimer);
-        saveTimer = null;
-        shared.dirty = false;
         if (x.say) passAfter = x.say;
-        if (m) {
-          editUnlock();
-          on = false;
-          editMap(m);
-        } else if (x.say) {
-          passAfter = null;
-          passSay(x.say, true);
+        if (m) reopen(s, t, x, m);
+        else {
+          if (now !== t) keepJoined(s, t, x, now);
+          clearTimeout(saveTimer);
+          saveTimer = null;
+          shared.dirty = false;
+          if (x.say) {
+            passAfter = null;
+            passSay(x.say, true);
+          }
         }
       });
     }, function(e) {
@@ -33683,6 +33679,37 @@
       var why = sendWhy(e);
       if (why === "other") warn("Not on GitHub, kept in this browser (" + e + ").");
       else sendFailed(why);
+    });
+  }
+  function keepJoined(s, t, x, now) {
+    var j2 = joined(t, now, x.text);
+    return outboxKeep(Object.assign(recOf2(s, j2.text), j2.broken ? { sha: null, saved: t } : { sha: x.sha, saved: x.text }, { also: null })).catch(function(e) {
+      failed13("core.js joinOpen", e);
+    });
+  }
+  function reopen(s, t, x, m) {
+    var now = src(), kept = now !== t ? keepJoined(s, t, x, now) : Promise.resolve();
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    shared.dirty = false;
+    stuck = true;
+    var r = rejoin = {
+      site: s,
+      snap: now,
+      keep: function() {
+        if (src() !== now) keepJoined(s, t, x, src());
+      },
+      again: function() {
+        (function w() {
+          if (on && site === s && (drawing || drag || band || shared.typing)) return setTimeout(w, 100);
+          if (on && site === s) reopen(s, t, x, m);
+        })();
+      }
+    };
+    editUnlock();
+    forget(s.id);
+    kept.then(function() {
+      if (rejoin === r && on && site === s) editMap(m);
     });
   }
   function settled() {
@@ -35051,6 +35078,18 @@
     takenIn = null;
   }
   function begin(g, t, n, h, s, same2, t0, F, own2) {
+    if (rejoin) {
+      var rj = rejoin;
+      rejoin = null;
+      if (on && site === rj.site) {
+        keyFlush();
+        if (drawing || drag || band || shared.typing || src() !== rj.snap) {
+          ++opening2;
+          rj.again();
+          return;
+        }
+      }
+    }
     var was = takeMap();
     resetMap();
     hidBase = null;
@@ -35169,6 +35208,10 @@
     if (!on) return;
     keyFlush();
     if (saveTimer) push();
+    if (rejoin && rejoin.site === site) {
+      rejoin.keep();
+      rejoin = null;
+    }
     editUnlock();
     leftMoves = { site, n: undo.length };
     var moved = undo.length > 0 || edits > 0;

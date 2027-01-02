@@ -990,9 +990,9 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     // is there; the reader's version t is kept as a map of theirs right under it (own.js keepBeside), said, and editing
     // goes on in it. openSay: { id, t }, the same words said again while the copy (its list id) is open for editing,
     // until the reader's next change
-    var openSay;
+    var openSay, rejoin;   // rejoin: a joined version being opened while the map stays editable (reopen)
     function __run45() {   // run at start, in order (__start)
-    openSay = null;
+    openSay = null; rejoin = null;
     }
     function sayOpen() { if (openSay && site && (site.id === openSay.id || (V.keyOf && site.id === V.keyOf(openSay.id)))) warn(openSay.t); }   // openSay.id: the copy's record id, listed under its key (its ID)
     function clashed(s, t, where) {   // t: the text last written, taken for the copy unless the map is still being edited (its moves since then too)
@@ -1025,23 +1025,43 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
           if (!(on && site === s)) { if (x.say) passSay(x.say, true); return; }
           var now = src();
           if (x.text === t) { if (x.say) passSay(x.say, true); if (now === t) shared.dirty = false; else { clearTimeout(saveTimer); saveTimer = setTimeout(push, AUTOSAVE); } quiet(); return; }
-          // the joined version holds changes made elsewhere: editing goes on from it, the map opened again, moves made
-          // meanwhile joined in through the outbox; a join of those that fails keeps them on the version before, so their
-          // send joins again (and keeps the other side as a copy) in place of writing over what was joined
-          if (now !== t) {
-            var j2 = joined(t, now, x.text);
-            outboxKeep(Object.assign(recOf(s, j2.text), j2.broken ? { sha: null, saved: t } : { sha: x.sha, saved: x.text }, { also: null })).catch(function (e) { failed("core.js joinOpen", e); });
-          }
+          // the joined version holds changes made elsewhere: editing goes on from it, the map opened again (reopen)
           var m = V.current && V.current.id === s.id ? V.current : V.byId[s.id];
-          clearTimeout(saveTimer); saveTimer = null; shared.dirty = false;
           if (x.say) passAfter = x.say;
-          if (m) { editUnlock(); on = false; editMap(m); } else if (x.say) { passAfter = null; passSay(x.say, true); }
+          if (m) reopen(s, t, x, m);
+          else {
+            if (now !== t) keepJoined(s, t, x, now);
+            clearTimeout(saveTimer); saveTimer = null; shared.dirty = false;
+            if (x.say) { passAfter = null; passSay(x.say, true); }
+          }
         });
       }, function (e) {
         if (site === s) { s.clashed = false; stuck = false; quiet(); }
         var why = sendWhy(e);
         if (why === 'other') warn('Not on GitHub, kept in this browser (' + e + ').'); else sendFailed(why);
       });
+    }
+    // moves made on t since the join (now) joined with GitHub's joined version x.text and kept in the outbox, taken up by
+    // the opening; a join of those that fails keeps them on the version before, so their send joins again (and keeps the
+    // other side as a copy) in place of writing over what was joined
+    function keepJoined(s, t, x, now) {
+      var j2 = joined(t, now, x.text);
+      return outboxKeep(Object.assign(recOf(s, j2.text), j2.broken ? { sha: null, saved: t } : { sha: x.sha, saved: x.text }, { also: null })).catch(function (e) { failed("core.js joinOpen", e); });
+    }
+    // The joined version opened while the map stays editable (about 1.5 s, longer on a slow connection: GitHub read, the
+    // file made into the editor's GraphML): moves made meanwhile are never lost (the outage test, 2 January 2027). Its
+    // saves are held meanwhile (stuck: a save now would carry the text without the other side's change, and GitHub,
+    // given x.sha, would take it); the moves made up to now go with the opening through the outbox; at the switch
+    // (begin) a move made since, or one still under way, starts the opening again with it, and leaving the map keeps
+    // them (stop)
+    function reopen(s, t, x, m) {
+      var now = src(), kept = now !== t ? keepJoined(s, t, x, now) : Promise.resolve();
+      clearTimeout(saveTimer); saveTimer = null; shared.dirty = false; stuck = true;
+      var r = rejoin = { site: s, snap: now,
+        keep: function () { if (src() !== now) keepJoined(s, t, x, src()); },
+        again: function () { (function w() { if (on && site === s && (drawing || drag || band || shared.typing)) return setTimeout(w, 100); if (on && site === s) reopen(s, t, x, m); })(); } };
+      editUnlock(); forget(s.id);   // the map's GitHub version read afresh by the opening: the joined one
+      kept.then(function () { if (rejoin === r && on && site === s) editMap(m); });
     }
     function settled() {   // a move still being drawn into the file, or a drag or an area still held: waited for, so src() holds it and no drag outlives the reopen (its node numbers are the old text's)
       return new Promise(function (res) { (function w() { if (drawing || drag || band) setTimeout(w, 100); else res(); })(); });
@@ -1914,6 +1934,13 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
     takenIn = null;
     }   // what the opening changed in the file (cd_make sbgn), said once the map is drawn
     function begin(g, t, n, h, s, same, t0, F, own) {   // same: { width, height, x0, y0, scale } of the picture on screen, drawn from this very file; t0: the file as read, where the opening changed it; F: the map's format object; own: its fields of the map's lifetime (CellDesigner { cd }, SBGN-ML { sb, sbLast })
+      if (rejoin) {   // a joined version opened while its map stayed editable (reopen): a move made meanwhile goes with it
+        var rj = rejoin; rejoin = null;
+        if (on && site === rj.site) {
+          keyFlush();   // the arrow keys' last run into the text
+          if (drawing || drag || band || shared.typing || src() !== rj.snap) { ++opening; rj.again(); return; }
+        }
+      }
       var was = takeMap();   // the map before, put back if this one cannot be read
       resetMap();   // every field of the map, gesture, drawing and cache lifetimes as at the start (state.js), then the new map's own
       hidBase = null; hidFresh = true; hidMemo = null; hidInfo = null; hidDrawn = null;   // hidden elements: what the opening finds is said in its window, not as new
@@ -1983,6 +2010,7 @@ function failed(where, e) { var l = self.__failures || (self.__failures = []); i
       if (!on) return;
       keyFlush();   // the arrow keys' last run settled on this map, not on the next one opened (its 150 ms timer)
       if (saveTimer) push();   // a move still waiting is saved now
+      if (rejoin && rejoin.site === site) { rejoin.keep(); rejoin = null; }   // left while its joined version was opened (reopen): the moves since kept
       editUnlock();   // another tab may send this map's waiting save from now on
       leftMoves = { site: site, n: undo.length };   // before histKeep, which empties undo
       var moved = undo.length > 0 || edits > 0;   // every move undone counts too: the kept picture follows the text left
